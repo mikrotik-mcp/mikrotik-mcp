@@ -3,12 +3,20 @@
   "title": "add_route",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable .id of a static route in the same address family. Omitted settings, including disabled and blackhole, are inherited. To copy a blackhole as unicast, specify type=unicast and a gateway.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "dst_address": {
       "type": "string",
+      "minLength": 1,
       "description": "CIDR e.g. \"0.0.0.0/0\", \"192.168.1.0/24\""
     },
     "gateway": {
-      "type": "string"
+      "description": "Next hop. Omit for blackhole or to inherit a static route gateway.",
+      "type": "string",
+      "minLength": 1
     },
     "distance": {
       "description": "1-255 (lower = higher priority)",
@@ -38,7 +46,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     },
     "vrf_interface": {
@@ -61,5 +68,5 @@
       "enum": ["unicast", "blackhole"]
     }
   },
-  "required": ["dst_address", "gateway"]
+  "required": ["dst_address"]
 }

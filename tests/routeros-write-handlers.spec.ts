@@ -208,6 +208,8 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!tool.inputSchema) return [];
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
+    if (tool.name === "add_ipv6_route")
+      Object.assign(args, { dst_address: "2001:db8:2::/64", gateway: "2001:db8:1::1" });
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";

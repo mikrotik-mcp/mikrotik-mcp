@@ -1,6 +1,7 @@
 /** IPv6 routing table — `/ipv6 route`. */
+import { terse, tersePrint } from "./_terse";
 import { checkGateway } from "../core/schema";
-import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
+import { isRouterOS6 } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -9,8 +10,9 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-import { parseItemId } from "./_resolve-rule-id";
+
 import { z } from "zod";
+import { addStaticRoute, routeCopyFrom } from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -29,66 +31,6 @@ import type { ToolContext } from "../core/context";
 
 /** Same v7 reality as `/ip route`: bare `blackhole`, no unreachable/prohibit. */
 const RouteType = z.enum(["unicast", "blackhole"]);
-
-interface AddIpv6RouteArgs {
-  dst_address: string;
-  gateway?: string;
-  type?: "unicast" | "blackhole";
-  distance?: number;
-  scope?: number;
-  target_scope?: number;
-  routing_table?: string;
-  pref_src?: string;
-  check_gateway?: string;
-  vrf_interface?: string;
-  route_tag?: number;
-  suppress_hw_offload?: boolean;
-  comment?: string;
-  disabled?: boolean;
-}
-
-/** Shared `add_ipv6_route` body, reused by `add_ipv6_default_route`. */
-async function addIpv6Route(a: AddIpv6RouteArgs, ctx: ToolContext): Promise<string> {
-  if (a.route_tag !== undefined && (await isRouterOS725OrLater(ctx)))
-    return "Error: Static IPv6 routes do not accept route-tag.";
-  ctx.info(`Adding IPv6 route: dst=${a.dst_address}, gateway=${a.gateway}`);
-  const cmd = new Cmd("/ipv6 route add")
-    .set("dst-address", a.dst_address)
-    .opt("gateway", a.gateway)
-    .raw(routeTypeArg(a.type))
-    .opt("distance", a.distance)
-    .opt("scope", a.scope)
-    .opt("target-scope", a.target_scope)
-    .opt("routing-table", a.routing_table)
-    .opt("pref-src", a.pref_src)
-    .opt("check-gateway", a.check_gateway)
-    .opt("vrf-interface", a.vrf_interface)
-    .opt("route-tag", a.route_tag)
-    .bool("suppress-hw-offload", a.suppress_hw_offload)
-    .opt("comment", a.comment)
-    .flag("disabled", a.disabled)
-    .build();
-
-  const result = await executeMikrotikCommand(cmd, ctx);
-  const t = result.trim();
-  if (t) {
-    const id = parseItemId(t);
-    if (id) {
-      const details = await executeMikrotikCommand(`/ipv6 route print detail where .id=${id}`, ctx);
-      return details.trim()
-        ? `IPv6 route added successfully:\n\n${details}`
-        : `IPv6 route added with ID: ${result}`;
-    }
-    return `Failed to add IPv6 route: ${result}`;
-  }
-  const details = await executeMikrotikCommand(
-    `/ipv6 route print detail where dst-address=${quoted(a.dst_address)}`,
-    ctx,
-  );
-  return details.trim()
-    ? `IPv6 route added successfully:\n\n${details}`
-    : "IPv6 route addition completed but unable to verify.";
-}
 
 /** Shared enable/disable body for a single IPv6 route. */
 async function setIpv6RouteDisabled(
@@ -115,6 +57,7 @@ export const ipv6RouteTools: ToolModule = [
       "use to configure next-hop forwarding, black-hole drops, or VRF-targeted routes for IPv6 prefixes. " +
       "For the IPv4 equivalent use add_route. " +
       "To set the gateway-of-last-resort (::/0) use add_ipv6_default_route instead. " +
+      "Use copy_from to inherit a static route, including its enabled state. Supply disabled=true to stage a copy. " +
       "Returns the created route's full detail including its `.id`.\n\n" +
       "Notes:\n" +
       "    dst_address: destination prefix, e.g. '2001:db8:1::/64'.\n" +
@@ -122,7 +65,8 @@ export const ipv6RouteTools: ToolModule = [
       "        traffic (no gateway needed). RouterOS v7 has no 'unreachable'/'prohibit'.\n" +
       "    routing_table: target a named routing table/FIB.",
     inputSchema: {
-      dst_address: z.string().describe("Destination prefix, e.g. '2001:db8:1::/64'"),
+      copy_from: routeCopyFrom,
+      dst_address: z.string().min(1).describe("Destination prefix, e.g. '2001:db8:1::/64'"),
       gateway: z
         .string()
         .optional()
@@ -146,10 +90,10 @@ export const ipv6RouteTools: ToolModule = [
         .optional()
         .describe("Disable hardware offloading for this route"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      return addIpv6Route(a, ctx);
+      return addStaticRoute("/ipv6 route", a, ctx);
     },
   }),
 
@@ -172,7 +116,7 @@ export const ipv6RouteTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      return addIpv6Route({ ...a, dst_address: "::/0" }, ctx);
+      return addStaticRoute("/ipv6 route", { ...a, dst_address: "::/0" }, ctx);
     },
   }),
 
@@ -185,9 +129,17 @@ export const ipv6RouteTools: ToolModule = [
       "use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. " +
       "For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. " +
       "Accepts optional filters: dst_filter (substring match on destination prefix), gateway_filter, " +
-      "routing_table_filter, active_only, disabled_only, dynamic_only. " +
+      "routing_table_filter, distance_filter, active_only, disabled_only, dynamic_only, static_only. " +
       "Returns a formatted route table or a not-found message.",
     inputSchema: {
+      terse,
+      detail: z.boolean().default(false),
+      show_ids: z
+        .boolean()
+        .default(false)
+        .describe("Include stable RouterOS IDs for changes and copy_from."),
+      distance_filter: z.number().int().min(1).max(255).optional(),
+      static_only: z.boolean().default(false),
       dst_filter: z.string().optional(),
       gateway_filter: z.string().optional(),
       routing_table_filter: z.string().optional(),
@@ -201,11 +153,19 @@ export const ipv6RouteTools: ToolModule = [
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
       if (a.routing_table_filter) filters.push(`routing-table=${quoted(a.routing_table_filter)}`);
+      if (a.distance_filter !== undefined)
+        filters.push(`distance=${quoteValue(a.distance_filter)}`);
+      if (a.static_only) filters.push("static=yes");
       if (a.active_only) filters.push("active=yes");
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
-      const result = await executeMikrotikCommand(`/ipv6 route print${whereClause(filters)}`, ctx);
+      if (a.terse) return tersePrint("/ipv6 route", whereClause(filters), ctx, a.show_ids);
+      const result = await executeMikrotikCommand(
+        `/ipv6 route print${a.detail ? " detail" : ""}${a.show_ids ? " show-ids" : ""}${whereClause(filters)}`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to list routes: ${result}`;
       return isEmpty(result)
         ? "No IPv6 routes found matching the criteria."
         : `IPV6 ROUTES:\n\n${result}`;

@@ -10,7 +10,7 @@ export const terse = z
   .optional()
   .describe("Return redacted native terse layout for the first 100 matches, capped at 16 KiB.");
 export async function tersePrint(
-  menu: "/ip route" | "/interface" | "/container" | "/system health",
+  menu: "/ip route" | "/ipv6 route" | "/interface" | "/container" | "/system health",
   where: string,
   ctx: ToolContext,
   showIds = false,

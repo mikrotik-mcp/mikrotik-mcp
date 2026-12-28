@@ -3,6 +3,7 @@ import { rowId } from "./_row-operation";
 import { checkGateway, routeDistance, unsetProperties } from "../core/schema";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
+import { addStaticRoute, routeCopyFrom } from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
@@ -28,7 +29,7 @@ import {
   Cmd,
   quoted,
 } from "../core/routeros";
-import { parseItemId, notFoundMessage, ruleResolver } from "./_resolve-rule-id";
+import { notFoundMessage, ruleResolver } from "./_resolve-rule-id";
 
 /**
  * `/ip route` ids move. Every add/remove renumbers the row positions, and a
@@ -72,69 +73,6 @@ async function readUpdatedRoute(
  * bare keyword and `unreachable`/`prohibit` no longer exist (see routeTypeArg).
  */
 const RouteType = z.enum(["unicast", "blackhole"]);
-
-interface AddRouteArgs {
-  dst_address: string;
-  gateway: string;
-  distance?: number;
-  scope?: number;
-  target_scope?: number;
-  routing_table?: string;
-  routing_mark?: string;
-  comment?: string;
-  disabled?: boolean;
-  vrf_interface?: string;
-  pref_src?: string;
-  check_gateway?: string;
-  suppress_hw_offload?: boolean;
-  type?: "unicast" | "blackhole";
-}
-
-/** Shared `add_route` body, reused by `add_default_route`. */
-async function addRoute(
-  a: AddRouteArgs,
-  ctx: Parameters<typeof executeMikrotikCommand>[1],
-): Promise<string> {
-  ctx.info(`Adding route: dst=${a.dst_address}, gateway=${a.gateway}`);
-  const legacy = await isRouterOS6(ctx);
-  const cmd = new Cmd("/ip route add")
-    .set("dst-address", a.dst_address)
-    .set("gateway", a.gateway)
-    .opt("distance", a.distance)
-    .opt("scope", a.scope)
-    .opt("target-scope", a.target_scope)
-    // RouterOS v7 renamed the route's `routing-mark` property to `routing-table`
-    // (v6's name is accepted here as a deprecated alias for back-compat).
-    .opt(legacy ? "routing-mark" : "routing-table", a.routing_table ?? a.routing_mark)
-    .opt("comment", a.comment)
-    .flag("disabled", a.disabled)
-    .opt("vrf-interface", a.vrf_interface)
-    .opt("pref-src", a.pref_src)
-    .opt("check-gateway", a.check_gateway)
-    .bool("suppress-hw-offload", a.suppress_hw_offload)
-    .raw(legacy && a.type ? `type=${a.type}` : routeTypeArg(a.type))
-    .build();
-
-  const result = await executeMikrotikCommand(cmd, ctx);
-  const t = result.trim();
-  if (t) {
-    const id = parseItemId(t);
-    if (id) {
-      const details = await executeMikrotikCommand(`/ip route print detail where .id=${id}`, ctx);
-      return details.trim()
-        ? `Route added successfully:\n\n${details}`
-        : `Route added with ID: ${result}`;
-    }
-    return `Failed to add route: ${result}`;
-  }
-  const details = await executeMikrotikCommand(
-    `/ip route print detail where dst-address=${quoted(a.dst_address)} and gateway=${quoted(a.gateway)}`,
-    ctx,
-  );
-  return details.trim()
-    ? `Route added successfully:\n\n${details}`
-    : "Route addition completed but unable to verify.";
-}
 
 /** Shared enable/disable body for a single route. */
 async function setRouteDisabled(
@@ -226,10 +164,16 @@ export const routeTools: ToolModule = [
       "`distance` sets priority (1–255, lower wins); `routing_table` assigns the route to a " +
       'policy-routing table (must already exist — see add_routing_table); `check_gateway` ("ping" ' +
       'or "arp") enables active gateway monitoring. ' +
+      "Use copy_from to inherit a static route, including its enabled state. Supply disabled=true to stage a copy. " +
       "Returns the created route's detail including its `.id`.",
     inputSchema: {
-      dst_address: z.string().describe('CIDR e.g. "0.0.0.0/0", "192.168.1.0/24"'),
-      gateway: z.string(),
+      copy_from: routeCopyFrom,
+      dst_address: z.string().min(1).describe('CIDR e.g. "0.0.0.0/0", "192.168.1.0/24"'),
+      gateway: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Next hop. Omit for blackhole or to inherit a static route gateway."),
       distance: routeDistance().optional().describe("1-255 (lower = higher priority)"),
       scope: z.number().int().min(0).max(255).optional(),
       target_scope: z.number().int().min(0).max(255).optional(),
@@ -242,7 +186,7 @@ export const routeTools: ToolModule = [
         .optional()
         .describe("Deprecated alias for routing_table (RouterOS v6 name)"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
       vrf_interface: z.string().optional(),
       pref_src: z.string().optional(),
       check_gateway: checkGateway.optional(),
@@ -256,7 +200,7 @@ export const routeTools: ToolModule = [
       ),
     },
     async handler(a, ctx) {
-      return addRoute(a, ctx);
+      return addStaticRoute("/ip route", a, ctx);
     },
   }),
 
@@ -274,6 +218,11 @@ export const routeTools: ToolModule = [
       "Returns all matching route entries.",
     inputSchema: {
       terse,
+      detail: z.boolean().default(false),
+      show_ids: z
+        .boolean()
+        .default(false)
+        .describe("Include stable RouterOS IDs for changes and copy_from."),
       dst_filter: z.string().optional(),
       gateway_filter: z.string().optional(),
       routing_table_filter: z
@@ -307,8 +256,12 @@ export const routeTools: ToolModule = [
       if (a.dynamic_only) filters.push("dynamic=yes");
       if (a.static_only) filters.push("static=yes");
 
-      if (a.terse) return tersePrint("/ip route", whereClause(filters), ctx);
-      const result = await executeMikrotikCommand(`/ip route print${whereClause(filters)}`, ctx);
+      if (a.terse) return tersePrint("/ip route", whereClause(filters), ctx, a.show_ids);
+      const result = await executeMikrotikCommand(
+        `/ip route print${a.detail ? " detail" : ""}${a.show_ids ? " show-ids" : ""}${whereClause(filters)}`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to list routes: ${result}`;
       return isEmpty(result) ? "No routes found matching the criteria." : `ROUTES:\n\n${result}`;
     },
   }),
@@ -648,7 +601,8 @@ export const routeTools: ToolModule = [
       check_gateway: checkGateway.default("ping"),
     },
     async handler(a, ctx) {
-      return addRoute(
+      return addStaticRoute(
+        "/ip route",
         {
           dst_address: "0.0.0.0/0",
           gateway: a.gateway,
@@ -677,21 +631,7 @@ export const routeTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding blackhole route: dst=${a.dst_address}`);
-      const cmd = new Cmd("/ip route add")
-        .set("dst-address", a.dst_address)
-        .raw((await isRouterOS6(ctx)) ? "type=blackhole" : "blackhole")
-        .set("distance", a.distance)
-        .opt("comment", a.comment)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      const t = result.trim();
-      if (t) {
-        if (parseItemId(t)) return `Blackhole route added successfully. ID: ${result}`;
-        return `Failed to add blackhole route: ${result}`;
-      }
-      return "Blackhole route added successfully.";
+      return addStaticRoute("/ip route", { ...a, type: "blackhole" }, ctx);
     },
   }),
 

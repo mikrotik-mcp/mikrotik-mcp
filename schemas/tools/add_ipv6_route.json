@@ -3,8 +3,14 @@
   "title": "add_ipv6_route",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable .id of a static route in the same address family. Omitted settings, including disabled and blackhole, are inherited. To copy a blackhole as unicast, specify type=unicast and a gateway.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "dst_address": {
       "type": "string",
+      "minLength": 1,
       "description": "Destination prefix, e.g. '2001:db8:1::/64'"
     },
     "gateway": {
@@ -57,7 +63,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

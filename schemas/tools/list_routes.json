@@ -7,6 +7,15 @@
       "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
       "type": "boolean"
     },
+    "detail": {
+      "default": false,
+      "type": "boolean"
+    },
+    "show_ids": {
+      "default": false,
+      "description": "Include stable RouterOS IDs for changes and copy_from.",
+      "type": "boolean"
+    },
     "dst_filter": {
       "type": "string"
     },

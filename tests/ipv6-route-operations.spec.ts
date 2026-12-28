@@ -15,6 +15,45 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test.each([
+  ["add_route", "list_routes", "/ip route", "198.51.100.0/24"],
+  ["add_ipv6_route", "list_ipv6_routes", "/ipv6 route", "2001:db8:144::/64"],
+])(
+  "%s copies a static route and verifies only the new ID",
+  async (add, list, path, dst_address) => {
+    const input = { dst_address, copy_from: "*B" };
+    await expect(run(add, { ...input, copy_from: "1" })).rejects.toThrow();
+    expect(await run(add, { dst_address })).toContain("gateway");
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("skipped")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce(`dst-address=${dst_address}`);
+    expect(await run(add, input)).toContain("No matching static");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      `:if ([:len [${path} find where .id=*B and static=yes]] = 1) do={ :put [${path} add copy-from=*B dst-address=${dst_address}] } else={ :put "skipped" }`,
+    );
+    expect(
+      await run(add, { ...input, type: "unicast", gateway: "lab", disabled: false }),
+    ).toContain("ID: *F");
+    expect(command.mock.calls[1]?.[0]).toContain("gateway=lab disabled=no !blackhole");
+    expect(command.mock.calls[2]?.[0]).toBe(`${path} print detail where .id=*F and static=yes`);
+    command.mockResolvedValueOnce("*1").mockResolvedValueOnce("no such item");
+    expect(await run(add, { dst_address, type: "blackhole", disabled: true })).toContain(
+      "readback failed",
+    );
+    expect(command.mock.calls[3]?.[0]).toBe(
+      `:put [${path} add dst-address=${dst_address} disabled=yes blackhole]`,
+    );
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*F");
+    await run(list, { show_ids: true, detail: true, static_only: true });
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`${path} print detail show-ids where static=yes`);
+    await run(list, { show_ids: true, terse: true, distance_filter: 15 });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`${path} find where distance=15`);
+    expect(command.mock.calls.at(-1)?.[0]).toContain("print terse without-paging show-ids");
+  },
+);
+
 test("update_ipv6_route scopes a patch to the confirmed ID without defaults", async () => {
   const input = { id: "*B", confirm: true };
   expect(await run("update_ipv6_route", input)).toMatch(/^Error/);

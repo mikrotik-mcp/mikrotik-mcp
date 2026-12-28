@@ -18,7 +18,7 @@ description: "Static IPv6 routes, incl. default and blackhole routes (`/ipv6 rou
 
 **Add IPv6 Static Route** · Risk: **write**
 
-Adds an IPv6 static route (`/ipv6 route add`) to the routing table — use to configure next-hop forwarding, black-hole drops, or VRF-targeted routes for IPv6 prefixes. For the IPv4 equivalent use add_route. To set the gateway-of-last-resort (::/0) use add_ipv6_default_route instead. Returns the created route's full detail including its `.id`.
+Adds an IPv6 static route (`/ipv6 route add`) to the routing table — use to configure next-hop forwarding, black-hole drops, or VRF-targeted routes for IPv6 prefixes. For the IPv4 equivalent use add_route. To set the gateway-of-last-resort (::/0) use add_ipv6_default_route instead. Use copy_from to inherit a static route, including its enabled state. Supply disabled=true to stage a copy. Returns the created route's full detail including its `.id`.
 
 Notes:
 dst_address: destination prefix, e.g. '2001:db8:1::/64'.
@@ -26,22 +26,23 @@ type: 'unicast' (default) routes via gateway; 'blackhole' discards
 traffic (no gateway needed). RouterOS v7 has no 'unreachable'/'prohibit'.
 routing_table: target a named routing table/FIB.
 
-| Parameter             | Required | Definition                                                                                            |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `dst_address`         | Yes      | Destination prefix, e.g. '2001:db8:1::/64' `{"type":"string"}`                                        |
-| `gateway`             | No       | Next-hop IPv6 address or interface (required for unicast) `{"type":"string"}`                         |
-| `type`                | No       | `{"type":"string","enum":["unicast","blackhole"]}`                                                    |
-| `distance`            | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                        |
-| `scope`               | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                        |
-| `target_scope`        | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                        |
-| `routing_table`       | No       | `{"type":"string"}`                                                                                   |
-| `pref_src`            | No       | `{"type":"string"}`                                                                                   |
-| `check_gateway`       | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                |
-| `vrf_interface`       | No       | `{"type":"string"}`                                                                                   |
-| `route_tag`           | No       | Route tag for matching in routing filters `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `suppress_hw_offload` | No       | Disable hardware offloading for this route `{"type":"boolean"}`                                       |
-| `comment`             | No       | `{"type":"string"}`                                                                                   |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| Parameter             | Required | Definition                                                                                                                                                                                                                                        |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`           | No       | Stable .id of a static route in the same address family. Omitted settings, including disabled and blackhole, are inherited. To copy a blackhole as unicast, specify type=unicast and a gateway. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `dst_address`         | Yes      | Destination prefix, e.g. '2001:db8:1::/64' `{"type":"string","minLength":1}`                                                                                                                                                                      |
+| `gateway`             | No       | Next-hop IPv6 address or interface (required for unicast) `{"type":"string"}`                                                                                                                                                                     |
+| `type`                | No       | `{"type":"string","enum":["unicast","blackhole"]}`                                                                                                                                                                                                |
+| `distance`            | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                    |
+| `scope`               | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                                                                                    |
+| `target_scope`        | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                                                                                    |
+| `routing_table`       | No       | `{"type":"string"}`                                                                                                                                                                                                                               |
+| `pref_src`            | No       | `{"type":"string"}`                                                                                                                                                                                                                               |
+| `check_gateway`       | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                                                                                                                                                            |
+| `vrf_interface`       | No       | `{"type":"string"}`                                                                                                                                                                                                                               |
+| `route_tag`           | No       | Route tag for matching in routing filters `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                             |
+| `suppress_hw_offload` | No       | Disable hardware offloading for this route `{"type":"boolean"}`                                                                                                                                                                                   |
+| `comment`             | No       | `{"type":"string"}`                                                                                                                                                                                                                               |
+| `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                              |
 
 ## add_ipv6_default_route
 
@@ -62,16 +63,21 @@ Adds an IPv6 default route (::/0) (`/ipv6 route add`) via the specified gateway 
 
 **List IPv6 Routes** · Risk: **read**
 
-Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. Accepts optional filters: dst_filter (substring match on destination prefix), gateway_filter, routing_table_filter, active_only, disabled_only, dynamic_only. Returns a formatted route table or a not-found message.
+Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. Accepts optional filters: dst_filter (substring match on destination prefix), gateway_filter, routing_table_filter, distance_filter, active_only, disabled_only, dynamic_only, static_only. Returns a formatted route table or a not-found message.
 
-| Parameter              | Required | Definition                           |
-| ---------------------- | -------- | ------------------------------------ |
-| `dst_filter`           | No       | `{"type":"string"}`                  |
-| `gateway_filter`       | No       | `{"type":"string"}`                  |
-| `routing_table_filter` | No       | `{"type":"string"}`                  |
-| `active_only`          | No       | `{"default":false,"type":"boolean"}` |
-| `disabled_only`        | No       | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`         | No       | `{"default":false,"type":"boolean"}` |
+| Parameter              | Required | Definition                                                                                            |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `terse`                | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}` |
+| `detail`               | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| `show_ids`             | No       | Include stable RouterOS IDs for changes and copy_from. `{"default":false,"type":"boolean"}`           |
+| `distance_filter`      | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                        |
+| `static_only`          | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| `dst_filter`           | No       | `{"type":"string"}`                                                                                   |
+| `gateway_filter`       | No       | `{"type":"string"}`                                                                                   |
+| `routing_table_filter` | No       | `{"type":"string"}`                                                                                   |
+| `active_only`          | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| `disabled_only`        | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| `dynamic_only`         | No       | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## get_ipv6_route
 

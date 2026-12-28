@@ -34,16 +34,16 @@ test("add route builds optional fields and verifies returned ID", async () => {
   expect(issued()[0]).toContain("routing-table=VPN");
   expect(issued()[0]).toContain('comment="backup link"');
   expect(issued()[0]).toContain("blackhole");
-  expect(issued()[1]).toBe("/ip route print detail where .id=*A");
+  expect(issued()[1]).toBe("/ip route print detail where .id=*A and static=yes");
   expect(out).toContain("Route added successfully");
 });
 
 test("add route reports an unverified empty response and a device failure", async () => {
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("");
+  command.mockResolvedValueOnce("");
   expect(await run("add_route", { dst_address: "192.0.2.0/24", gateway: "10.0.0.1" })).toContain(
     "unable to verify",
   );
-  expect(issued()[1]).toContain('where dst-address="192.0.2.0/24" and gateway="10.0.0.1"');
+  expect(issued()).toHaveLength(1);
   command.mockClear().mockResolvedValueOnce("failure: denied");
   expect(await run("add_route", { dst_address: "192.0.2.0/24", gateway: "10.0.0.1" })).toContain(
     "Failed to add route: failure: denied",
