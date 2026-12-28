@@ -12,6 +12,7 @@ import {
 } from "../core/routeros-config-fields";
 import { dedicatedOperations } from "../core/routeros-menus";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
+import { inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
@@ -1003,15 +1004,8 @@ export const routerConfigTools: ToolModule = [
           return `Error: Could not inspect target ${a.operation} fields.`;
         }
       } else if (a.live) {
-        const cmd = new Cmd("/console inspect")
-          .set("request", "child")
-          .set("path", path.slice(1).replaceAll("/", ","))
-          .raw("without-paging");
-        const reply = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
-        if (looksLikeError(reply)) return "Error: Could not inspect target fields.";
-        available = new Set(
-          Array.from(reply.matchAll(/^\s*child\s+(\S+)\s+arg\b/gm), (m) => m[1]!),
-        );
+        available = await inspectArguments(path, ctx);
+        if (!available) return "Error: Could not inspect target fields.";
         if (!available.size) return "Error: No argument names recognized on this target.";
       }
       const details = new Map<string, { type: string; mandatory: number; since: string | null }>();

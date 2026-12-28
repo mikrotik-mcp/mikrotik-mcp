@@ -6,6 +6,8 @@
  * input schema, a risk preset, and a handler that builds a RouterOS command via
  * `Cmd` and runs it through `executeMikrotikCommand`.
  */
+import { writeInterface } from "./_checked-write";
+import { switchRouting } from "./_switch-update";
 import { z } from "zod";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -30,6 +32,7 @@ export const vlanTools: ToolModule = [
     inputSchema: {
       arp_accept: z.boolean().optional(),
 
+      ...switchRouting,
       mvrp: z.boolean().optional(),
 
       name: interfaceName("Name for the new VLAN interface, e.g. 'vlan100'"),
@@ -66,6 +69,7 @@ export const vlanTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .bool("mvrp", a.mvrp)
+        .bool("l3-hw-offloading", a.l3_hw_offloading)
         .opt("mtu", a.mtu)
         .opt("forced-mac-address", a.forced_mac_address)
         .flag("use-service-tag", a.use_service_tag)
@@ -77,13 +81,16 @@ export const vlanTools: ToolModule = [
         .opt("loop-protect-send-interval", a.loop_protect_send_interval)
         .build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await writeInterface("/interface/vlan", "add", a, cmd, ctx);
+      if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to create VLAN interface: ${result}`;
 
       const details = await executeMikrotikCommand(
         `/interface vlan print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (looksLikeError(details))
+        return "Error: Interface creation unconfirmed. Refresh before retrying.";
       return details.trim()
         ? `VLAN interface created successfully:\n\n${details}`
         : "VLAN interface creation completed but unable to verify.";
@@ -158,6 +165,7 @@ export const vlanTools: ToolModule = [
     inputSchema: {
       arp_accept: z.boolean().optional(),
 
+      ...switchRouting,
       mvrp: z.boolean().optional(),
       unset: unsetProperties,
       name: z.string().describe("Current name of the VLAN interface to update"),
@@ -192,6 +200,7 @@ export const vlanTools: ToolModule = [
         .opt("interface", a.interface)
         .opt("comment", a.comment)
         .bool("mvrp", a.mvrp)
+        .bool("l3-hw-offloading", a.l3_hw_offloading)
         .bool("disabled", a.disabled)
         .opt("mtu", a.mtu)
         .opt("forced-mac-address", a.forced_mac_address)
@@ -208,7 +217,8 @@ export const vlanTools: ToolModule = [
       // No updates were supplied -> the command would just be the `set [find ...]` stem.
       if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await writeInterface("/interface/vlan", "set", a, cmd, ctx);
+      if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to update VLAN interface: ${result}`;
 
       const target = a.new_name ?? a.name;
@@ -216,6 +226,8 @@ export const vlanTools: ToolModule = [
         `/interface vlan print detail where name=${quoted(target)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Interface update unconfirmed. Refresh before retrying.";
       return `VLAN interface updated successfully:\n\n${details}`;
     },
   }),

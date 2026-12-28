@@ -7,6 +7,7 @@
  * tool-module pattern from `vlan.ts`.
  */
 import { cliOptions } from "./_cli-options";
+import { writeInterface } from "./_checked-write";
 import { z } from "zod";
 import {
   bridgePortPriority,
@@ -49,6 +50,10 @@ const snoopingVlans = z
 const bridgeInterval = z.string().trim().min(1).max(64);
 const relayId = z.string().min(1).max(255);
 const bridgeOptions = cliOptions({
+  "hello-time": z
+    .string()
+    .regex(/^(?:[1-9]|10)s$/)
+    .describe("BPDU interval on supporting builds, 1s to 10s. No effect with protocol-mode=none."),
   "dhcp-agent-circuit-id": relayId,
   "dhcp-agent-remote-id": relayId,
   "dhcpv6-agent-circuit-id": relayId,
@@ -219,13 +224,16 @@ export const bridgeTools: ToolModule = [
         .flag("disabled", a.disabled);
       const cmd = bridgeOptions.append(builder, a).build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await writeInterface("/interface/bridge", "add", a, cmd, ctx);
+      if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to create bridge: ${result}`;
 
       const details = await executeMikrotikCommand(
         `/interface bridge print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (looksLikeError(details))
+        return "Error: Interface creation unconfirmed. Refresh before retrying.";
       return details.trim()
         ? `Bridge created successfully:\n\n${details}`
         : "Bridge creation completed but unable to verify.";
@@ -437,7 +445,8 @@ export const bridgeTools: ToolModule = [
       // No updates were supplied -> the command would just be the `set [find ...]` stem.
       if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await writeInterface("/interface/bridge", "set", a, cmd, ctx);
+      if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to update bridge: ${result}`;
 
       const target = a.new_name ?? a.name;
@@ -445,6 +454,8 @@ export const bridgeTools: ToolModule = [
         new Cmd("/interface bridge print detail where").set("name", target).build(),
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Interface update unconfirmed. Refresh before retrying.";
       return `Bridge updated successfully:\n\n${details}`;
     },
   }),

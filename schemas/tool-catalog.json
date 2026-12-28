@@ -13553,6 +13553,14 @@
           "arp_accept": {
             "type": "boolean"
           },
+          "l3_hw_offloading": {
+            "description": "Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling.",
+            "type": "boolean"
+          },
+          "confirm_l3_offloading": {
+            "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
+            "type": "boolean"
+          },
           "mvrp": {
             "type": "boolean"
           },
@@ -13687,6 +13695,14 @@
         "type": "object",
         "properties": {
           "arp_accept": {
+            "type": "boolean"
+          },
+          "l3_hw_offloading": {
+            "description": "Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling.",
+            "type": "boolean"
+          },
+          "confirm_l3_offloading": {
+            "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
             "type": "boolean"
           },
           "mvrp": {
@@ -15509,6 +15525,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "hello_time": {
+            "type": "string",
+            "pattern": "^(?:[1-9]|10)s$",
+            "description": "BPDU interval on supporting builds, 1s to 10s. No effect with protocol-mode=none."
+          },
           "dhcp_agent_circuit_id": {
             "type": "string",
             "minLength": 1,
@@ -15829,6 +15850,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "hello_time": {
+            "type": "string",
+            "pattern": "^(?:[1-9]|10)s$",
+            "description": "BPDU interval on supporting builds, 1s to 10s. No effect with protocol-mode=none."
+          },
           "dhcp_agent_circuit_id": {
             "type": "string",
             "minLength": 1,

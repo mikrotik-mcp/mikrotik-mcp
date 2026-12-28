@@ -17,23 +17,25 @@ description: "802.1Q VLAN interfaces (`/interface vlan`)."
 
 Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent physical or bridge interface. This creates only a VLAN sub-interface, NOT bridge port membership, PVID, firewall isolation or SSID mapping. For a bridge member use the bridge as routed parent; read get_vlan_segmentation_guide before migration. Set `use_service_tag=true` for 802.1ad QinQ double-tagging. For listing existing VLAN interfaces use `list_vlan_interfaces`; for editing an existing VLAN use `update_vlan_interface`. Returns the created interface's full detail including its name, which is the identifier accepted by `get_vlan_interface`, `update_vlan_interface`, and `remove_vlan_interface`. ARP modes include enabled (default), disabled, proxy-arp, local-proxy-arp and reply-only.
 
-| Parameter                    | Required | Definition                                                                                                       |
-| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                             |
-| `mvrp`                       | No       | `{"type":"boolean"}`                                                                                             |
-| `name`                       | Yes      | Name for the new VLAN interface, e.g. 'vlan100' `{"type":"string","pattern":"^\\S+$"}`                           |
-| `vlan_id`                    | Yes      | 802.1Q VLAN ID (1-4094) `{"type":"integer","minimum":1,"maximum":4094}`                                          |
-| `interface`                  | Yes      | Parent interface, e.g. 'ether1' or 'bridge' `{"type":"string"}`                                                  |
-| `comment`                    | No       | `{"type":"string"}`                                                                                              |
-| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                             |
-| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                |
-| `forced_mac_address`         | No       | RouterOS 7.25+ forced VLAN interface MAC address `{"type":"string"}`                                             |
-| `use_service_tag`            | No       | Use 802.1ad service tag (QinQ) `{"default":false,"type":"boolean"}`                                              |
-| `arp`                        | No       | `{"default":"enabled","type":"string","enum":["enabled","disabled","proxy-arp","reply-only","local-proxy-arp"]}` |
-| `arp_timeout`                | No       | `{"type":"string"}`                                                                                              |
-| `loop_protect`               | No       | Loop protection: default, on, off `{"type":"string","enum":["default","on","off"]}`                              |
-| `loop_protect_disable_time`  | No       | Time to disable interface on loop detection, e.g. '5m' (0 = forever) `{"type":"string"}`                         |
-| `loop_protect_send_interval` | No       | Interval between loop-protect probe packets, e.g. '5s' `{"type":"string"}`                                       |
+| Parameter                    | Required | Definition                                                                                                                       |
+| ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                                             |
+| `l3_hw_offloading`           | No       | Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling. `{"type":"boolean"}` |
+| `confirm_l3_offloading`      | No       | Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing. `{"type":"boolean"}`      |
+| `mvrp`                       | No       | `{"type":"boolean"}`                                                                                                             |
+| `name`                       | Yes      | Name for the new VLAN interface, e.g. 'vlan100' `{"type":"string","pattern":"^\\S+$"}`                                           |
+| `vlan_id`                    | Yes      | 802.1Q VLAN ID (1-4094) `{"type":"integer","minimum":1,"maximum":4094}`                                                          |
+| `interface`                  | Yes      | Parent interface, e.g. 'ether1' or 'bridge' `{"type":"string"}`                                                                  |
+| `comment`                    | No       | `{"type":"string"}`                                                                                                              |
+| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                                             |
+| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                |
+| `forced_mac_address`         | No       | RouterOS 7.25+ forced VLAN interface MAC address `{"type":"string"}`                                                             |
+| `use_service_tag`            | No       | Use 802.1ad service tag (QinQ) `{"default":false,"type":"boolean"}`                                                              |
+| `arp`                        | No       | `{"default":"enabled","type":"string","enum":["enabled","disabled","proxy-arp","reply-only","local-proxy-arp"]}`                 |
+| `arp_timeout`                | No       | `{"type":"string"}`                                                                                                              |
+| `loop_protect`               | No       | Loop protection: default, on, off `{"type":"string","enum":["default","on","off"]}`                                              |
+| `loop_protect_disable_time`  | No       | Time to disable interface on loop detection, e.g. '5m' (0 = forever) `{"type":"string"}`                                         |
+| `loop_protect_send_interval` | No       | Interval between loop-protect probe packets, e.g. '5s' `{"type":"string"}`                                                       |
 
 ## list_vlan_interfaces
 
@@ -67,6 +69,8 @@ Modifies properties of an existing VLAN sub-interface (`/interface vlan set [fin
 | Parameter                    | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `l3_hw_offloading`           | No       | Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling. `{"type":"boolean"}`                                                                                                                             |
+| `confirm_l3_offloading`      | No       | Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing. `{"type":"boolean"}`                                                                                                                                  |
 | `mvrp`                       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`                      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`                       | Yes      | Current name of the VLAN interface to update `{"type":"string"}`                                                                                                                                                                                             |

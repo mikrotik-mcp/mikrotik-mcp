@@ -6,6 +6,14 @@
     "arp_accept": {
       "type": "boolean"
     },
+    "l3_hw_offloading": {
+      "description": "Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling.",
+      "type": "boolean"
+    },
+    "confirm_l3_offloading": {
+      "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
+      "type": "boolean"
+    },
     "mvrp": {
       "type": "boolean"
     },

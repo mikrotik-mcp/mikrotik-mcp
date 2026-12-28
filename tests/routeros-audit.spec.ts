@@ -993,6 +993,79 @@ test("update_bonding_interface builds the requested command", async () => {
   expect(issued()).toContain("min-links=2");
 });
 
+test.each([
+  ["create_bridge", "bridge", "add", { name: "lab", hello_time: "1s" }, "hello-time", "1s", "lab"],
+  [
+    "update_bridge",
+    "bridge",
+    "set",
+    { name: "lab", new_name: "newlab", hello_time: "10s" },
+    "hello-time",
+    "10s",
+    "newlab",
+  ],
+  [
+    "create_vlan_interface",
+    "vlan",
+    "add",
+    { name: "guest", vlan_id: 100, interface: "bridge", l3_hw_offloading: false },
+    "l3-hw-offloading",
+    "no",
+    "guest",
+  ],
+  [
+    "update_vlan_interface",
+    "vlan",
+    "set",
+    { name: "guest", new_name: "renamed", l3_hw_offloading: true, confirm_l3_offloading: true },
+    "l3-hw-offloading",
+    "yes",
+    "renamed",
+  ],
+] as const)(
+  "%s checks for %s support and verifies the saved value",
+  async (name, menu, op, input, key, value, target) => {
+    const inspect = `child ${key} arg`;
+    command.mockResolvedValueOnce(`child ${key}-status arg`);
+    expect(await run(name, input)).toContain("No change sent");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(issued()).toContain(`interface,${menu},${op}`);
+    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    expect(await run(name, input)).toContain("unconfirmed");
+    command
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("verified");
+    expect(await run(name, input)).toContain("successfully");
+    expect(command.mock.calls.at(-3)?.[0]).toContain(`${key}=${value}`);
+    expect(command.mock.calls.at(-2)?.[0]).toBe(
+      `/interface ${menu} print count-only where name=${target} and ${key}=${value}`,
+    );
+  },
+);
+test("bridge hello time and hardware routing reject unsafe or ambiguous changes before IO", async () => {
+  for (const hello_time of ["0s", "11s", "2m", "1s;"])
+    expect(() => parse("create_bridge", { name: "lab", hello_time })).toThrow();
+  expect(
+    await run("update_bridge", { name: "lab", hello_time: "2s", unset: ["hello_time"] }),
+  ).toContain("explicitly");
+  for (const [tool, input] of [
+    ["create_vlan_interface", { name: "guest", interface: "bridge", vlan_id: 100 }],
+    ["update_vlan_interface", { name: "guest" }],
+  ] as const) {
+    expect(await run(tool, { ...input, l3_hw_offloading: true })).toContain(
+      "confirm_l3_offloading",
+    );
+  }
+  for (const prop of ["l3-hw-offloading", "l3_hw_offloading"]) {
+    expect(await run("update_vlan_interface", { name: "lab", unset: [prop] })).toContain(
+      "explicitly",
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("create_vlan_interface builds the requested command", async () => {
   await run("create_vlan_interface", {
     name: "guest",

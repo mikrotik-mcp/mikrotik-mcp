@@ -19,6 +19,17 @@ export const switchRouting = {
     ),
 };
 
+export function routingChangeError(input: {
+  l3_hw_offloading?: boolean;
+  confirm_l3_offloading?: boolean;
+  unset?: string[];
+}) {
+  if (input.unset?.some((key) => key.replaceAll("_", "-") === "l3-hw-offloading"))
+    return "Error: Set l3-hw-offloading explicitly instead of unsetting it.";
+  if (input.l3_hw_offloading && !input.confirm_l3_offloading)
+    return "Error: Review the hardware routing path and firewall impact before setting confirm_l3_offloading=true.";
+}
+
 type SwitchPath = "/interface ethernet switch" | "/interface ethernet switch port";
 type Requested = Record<string, number | boolean | undefined>;
 
@@ -28,15 +39,19 @@ export async function applySwitchUpdate(
   selector: string,
   cmd: Cmd,
   requested: Requested,
-  input: Record<string, unknown> & { unset?: string[]; confirm_l3_offloading?: boolean },
+  input: Record<string, unknown> & {
+    unset?: string[];
+    confirm_l3_offloading?: boolean;
+    l3_hw_offloading?: boolean;
+  },
 ) {
   if (input.unset?.some((key) => input[key.replaceAll("-", "_")] !== undefined))
     return "Error: Cannot set and unset the same switch property.";
   cmd.unset(input.unset);
   if (cmd.build() === `${path} set` && Object.values(requested).every((v) => v === undefined))
     return "No updates specified.";
-  if (requested["l3-hw-offloading"] === true && input.confirm_l3_offloading !== true)
-    return "Error: Review the hardware routing path and firewall impact before setting confirm_l3_offloading=true.";
+  const error = routingChangeError(input);
+  if (error) return error;
   const idInput = selector.startsWith("*");
   if (idInput && !rowId.safeParse(selector).success) return "Error: Invalid switch row ID.";
   const id = await resolveSingleRowId(
