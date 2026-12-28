@@ -18,6 +18,7 @@ import { WRITE_IDEMPOTENT, WRITE, READ, defineTool, DANGEROUS } from "../core/re
 import type { ToolModule } from "../core/registry";
 import {
   SERIAL_READY,
+  parseItemId,
   readBackUnavailable,
   whereClause,
   looksLikeError,
@@ -376,16 +377,17 @@ export const systemConfigTools: ToolModule = [
       const find = new Cmd("/port find where")
         .raw(`name=${serialLiteral(Buffer.from(a.port))}`)
         .raw(`and inactive=no and used-by="" and channels>${quoteValue(channel)}`)
-        .raw(bytes.some((b) => b > 127) ? "and data-bits=8" : undefined)
-        .build();
+        .raw(bytes.some((b) => b > 127) ? "and data-bits=8" : undefined);
       const resolved = await executeMikrotikCommand(
-        `:foreach p in=[${find}] do={:put ([:tostr $p] . "," . [/port get $p baud-rate])}`,
+        `:foreach p in=[${find.build()}] do={:put ([:tostr $p] . "," . [/port get $p baud-rate])}`,
         ctx,
       );
       const match = /^(\*[0-9a-fA-F]+),(auto|[1-9]\d*)$/.exec(resolved.trim());
-      if (!match)
+      const id = match && parseItemId(match[1]);
+      const rate = match?.[2] === "auto" ? "auto" : Number(match?.[2]);
+      if (!id || (rate !== "auto" && !Number.isSafeInteger(rate)))
         return "Error: Expected one active, unused port with this channel. Non-ASCII requires 8 data bits. Check list_ports.";
-      const [, id, baud] = match;
+      const baud = String(rate);
       const terminal = new Cmd("/system serial-terminal").set("port", id).set("channel", channel);
       if (a.write === undefined)
         return `In this router's interactive Shell, run ${terminal.build()}. To disconnect press Ctrl+A, then Q.`;
@@ -409,12 +411,10 @@ export const systemConfigTools: ToolModule = [
       if (a.confirm_target !== token)
         return "Error: Serial target or text changed. Review a new preview.";
       // Allow 12 bits per byte (start, 8 data, parity, 2 stop) at the slowest rate for auto.
-      const serialDrainMs =
-        500 + Math.ceil((bytes.length * 12000) / (baud === "auto" ? 50 : Number(baud)));
+      const serialDrainMs = 500 + Math.ceil((bytes.length * 12000) / (rate === "auto" ? 50 : rate));
       const cmd = terminal.raw(`write=${serialLiteral(bytes)}`).build();
-      const guard = `:if ([:len [${find} and .id=${id} and baud-rate=${baud}]]=1) do={${
-        cmd
-      }} else={:put "mcp-port-unavailable"}`;
+      find.raw("and").set(".id", id).raw("and").set("baud-rate", baud);
+      const guard = `:if ([:len [${find.build()}]]=1) do={${cmd}} else={:put "mcp-port-unavailable"}`;
       try {
         const out = await executeMikrotikCommand(guard, ctx, {
           serialDrainMs,

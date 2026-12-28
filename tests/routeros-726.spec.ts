@@ -3462,6 +3462,8 @@ test.each([
       "null",
       JSON.stringify(align ? [node, arg("interface")] : [node]),
       JSON.stringify([node, arg("number"), arg("numbers"), arg("duration")]),
+      JSON.stringify([node, arg(selector), arg(selector), arg("duration")]),
+      JSON.stringify([node, arg(`${selector}=*A`), arg("duration")]),
     ]) {
       command.mockResolvedValueOnce(reply);
       expect(await run(name, input)).toContain("selector");
@@ -3475,7 +3477,7 @@ test.each([
           ...(power ? { disks_safe: false } : {}),
         }),
       ).toMatch(/^Error/);
-    expect(command).toHaveBeenCalledTimes(3);
+    expect(command).toHaveBeenCalledTimes(5);
     command
       .mockResolvedValueOnce(args)
       .mockResolvedValueOnce("1")
@@ -4208,10 +4210,22 @@ test("serial terminal checks the channel and prepares an interactive Shell witho
   );
   expect(command.mock.calls[0]?.[0]).toContain('inactive=no and used-by="" and channels>0');
   expect(command).toHaveBeenCalledOnce();
-  for (const row of ["", "*2,9600\n*3,9600", "*2,no", "unknown"]) {
+  for (const row of [
+    "",
+    "*2,9600\n*3,9600",
+    "*2,no",
+    "unknown",
+    "*2,*3,9600",
+    "*2,9600]",
+    "*2,9007199254740993",
+  ]) {
     command.mockResolvedValueOnce(row);
     expect(await run(name, { port: "serial1", write: "OK" })).toContain("unused port");
   }
+  command.mockResolvedValueOnce("*0a,auto");
+  const preview = await run(name, { port: "serial1", write: "OK" });
+  if (typeof preview !== "string") throw new TypeError("Missing serial preview");
+  expect(JSON.parse(preview)).toMatchObject({ id: "*0a", baud: "auto" });
   for (const args of [
     { channel: -1 },
     { channel: 0.1 },

@@ -282,13 +282,11 @@ async function deviceSelector(action: string, ctx: ToolContext) {
       !args.includes("duration")
     )
       return;
-    const selectors = args.filter(
-      (name) =>
-        (name === "id" && action === "/task/terminate") ||
-        name === "number" ||
-        name === "numbers" ||
-        (name === "interface" && action.startsWith("/interface/")),
-    );
+    // Emit only local keys and count repeated advertisements as ambiguous.
+    const allowed = ["number", "numbers"];
+    if (action === "/task/terminate") allowed.push("id");
+    if (action.startsWith("/interface/")) allowed.push("interface");
+    const selectors = args.flatMap((arg) => allowed.filter((key) => key === arg));
     return selectors.length === 1 ? selectors[0] : undefined;
   } catch {
     return undefined;
