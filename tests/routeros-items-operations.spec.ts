@@ -178,7 +178,12 @@ test.each([
   "/interface/wifi/sniffer",
   "/interface/wireless/snooper/flat-snoop",
 ])("radio measurement %s is short and excludes identifying fields", async (action) => {
-  const input = { action, id: "*2", confirm_target: `${action} *2` };
+  const input = {
+    action,
+    id: "*2",
+    confirm_target: `${action} *2`,
+    ...(action.startsWith("/interface/wifi/spectral-") ? { range: "2400-2500" } : {}),
+  };
   expect(await run("sample_routeros_radio", { ...input, id: "*3" })).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
   command
@@ -190,6 +195,166 @@ test.each([
   expect(command.mock.calls[1]?.[0]).toContain("duration=3s proplist=");
   expect(command.mock.calls[1]?.[0]).not.toMatch(/raw|address|ssid|file=|stream-/);
   expect(await run("sample_routeros_radio", input)).toMatch(/^Error/);
+});
+
+const spectrum = (action: string, opts: Record<string, unknown> = {}) =>
+  run("sample_routeros_radio", { action, id: "*2", confirm_target: `${action} *2`, ...opts });
+const wifiScan = "/interface/wifi/spectral-scan";
+const wifiHistory = "/interface/wifi/spectral-history";
+const wirelessScan = "/interface/wireless/spectral-scan";
+const wirelessHistory = "/interface/wireless/spectral-history";
+
+test("WiFi spectrum uses MHz endpoints, signal statistics and explicit projection", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("freq=2412 magn=-70");
+  expect(
+    await spectrum(wifiScan, {
+      range: "2400-2500",
+      resolution: "1.25mhz",
+      data: "min",
+      peak_mode: "max",
+      peak_hold_duration: 5,
+      show_interference: false,
+      duration: "2s",
+      freeze_frame_interval: "20ms",
+      proplist: ["freq", "magn"],
+      as_value: true,
+    }),
+  ).toContain("2412");
+  expect(command.mock.lastCall?.[0]).toBe(
+    ":put [/interface wifi spectral-scan number=*2 duration=2s proplist=freq,magn range=2400-2500 resolution=1.25mhz data=min peak-mode=max peak-hold-duration=5 show-interference=no freeze-frame-interval=20ms as-value without-paging]",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("freq=5800");
+  await spectrum(wifiHistory, {
+    range: "5180-5805",
+    interval: "5s",
+    data: "max",
+    show_interference: true,
+  });
+  expect(command.mock.lastCall?.[0]).toBe(
+    "/interface wifi spectral-history number=*2 duration=3s proplist=freq,dbm,interference range=5180-5805 data=max show-interference=yes interval=5s",
+  );
+});
+
+test("legacy history and scan use separate controls and output columns", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("signal -60");
+  await spectrum(wirelessHistory, {
+    range: "current-channel",
+    samples: 10,
+    buckets: 8,
+    value: "interference",
+    audible: false,
+    interval: "20ms",
+  });
+  expect(command.mock.lastCall?.[0]).toBe(
+    "/interface wireless spectral-history number=*2 duration=3s proplist=freq,interference range=current-channel samples=10 buckets=8 value=interference audible=no interval=20ms",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("signal -60");
+  await spectrum(wirelessScan, {
+    range: "2.4ghz",
+    peak_hold_time: "30s",
+    samples: 20,
+    buckets: 6,
+    show_interference: true,
+  });
+  expect(command.mock.lastCall?.[0]).toContain(
+    "range=2.4ghz show-interference=yes samples=20 buckets=6 peak-hold-time=30s without-paging",
+  );
+});
+
+test("spectrum options reject missing ranges, incompatible drivers and excessive intervals before any device command", async () => {
+  for (const [action, options] of [
+    [wifiScan, {}],
+    [wifiHistory, { range: "current-channel" }],
+    [wifiScan, { range: "2399-2401" }],
+    [wifiScan, { range: "2400-2500", samples: 5 }],
+    [wifiHistory, { range: "2400-2500", peak_mode: "max" }],
+    [wirelessScan, { data: "min" }],
+    [wirelessScan, { interval: "1s" }],
+    [wirelessScan, { proplist: ["magn"] }],
+    [wirelessHistory, { value: "interference", audible: true }],
+    [wirelessHistory, { as_value: true }],
+    ["/interface/lte/scan", { range: "2400-2500" }],
+    [wirelessScan, { save_file_name: "lab" }],
+  ] as const)
+    expect(await spectrum(action, options)).toMatch(/^Error:/);
+  for (const opts of [
+    { range: "2500-2400" },
+    { range: "2400-7001" },
+    { range: "2400-2500;:put" },
+    { duration: "0s" },
+    { duration: "3001ms" },
+    { samples: 0 },
+    { buckets: 0 },
+    { interval: "19ms" },
+    { freeze_frame_interval: "30001ms" },
+    { peak_hold_time: "31s" },
+    { save_file_name: "../lab" },
+  ])
+    await expect(spectrum(wirelessScan, opts)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("only legacy spectrum can write a fresh, confirmed output file", async () => {
+  const opts = { save_file_name: "lab_1", confirm_target: `${wirelessScan} *2 lab_1` };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await spectrum(wirelessScan, opts)).toContain("already exists");
+  expect(command.mock.lastCall?.[0]).toBe('/file print count-only where name~"^lab_1"');
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const count of ["0", "1"]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await spectrum(wirelessScan, opts)).toContain(
+      count === "1" ? "file created" : "unconfirmed",
+    );
+    expect(command.mock.calls.at(-2)?.[0]).toContain("save-file-name=lab_1");
+  }
+});
+
+test("driver-specific spectrum settings require exact command support", async () => {
+  const modern = { range: "2400-2500", interval: "250ms" };
+  const old = { average_samples: 10, classify_samples: 50 };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("self spectral-history cmd\nchild interval arg");
+  expect(await spectrum(wifiScan, modern)).toContain("did not advertise interval");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("self spectral-history cmd\nchild average-samples arg");
+  expect(await spectrum(wirelessHistory, old)).toContain("did not advertise classify-samples");
+  expect(command).toHaveBeenCalledTimes(4);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("self spectral-scan cmd\nchild interval arg")
+    .mockResolvedValueOnce("freq=2412");
+  expect(await spectrum(wifiScan, modern)).toContain("2412");
+  expect(command.mock.lastCall?.[0]).toContain("interval=250ms");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(
+      "self spectral-history cmd\nchild average-samples arg\nchild classify-samples arg",
+    )
+    .mockResolvedValueOnce("freq=5180");
+  expect(await spectrum(wirelessHistory, old)).toContain("5180");
+  expect(command.mock.lastCall?.[0]).toContain("average-samples=10 classify-samples=50");
+});
+
+test("the coverage report distinguishes the four spectrum commands", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  for (const [path, required, absent] of [
+    [wifiScan, "peak-hold-duration", "buckets"],
+    [wifiHistory, "interval", "samples"],
+    [wirelessScan, "save-file-name", "resolution"],
+    [wirelessHistory, "value", "as-value"],
+  ] as const) {
+    const radio = bindings(path, []).find((b) => b.tool === "sample_routeros_radio");
+    expect(radio?.fields).toEqual(
+      expect.arrayContaining(["range", "number", "duration", required]),
+    );
+    expect(radio?.fields).not.toContain(absent);
+  }
 });
 
 test("temporary policies distinguish service-wide and selected targets", async () => {

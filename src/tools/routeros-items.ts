@@ -1,6 +1,8 @@
 /** Fixed RouterOS table operations. No arbitrary menus, selectors or CLI fragments. */
 import {
   snapshotCommands,
+  spectralFields,
+  spectralCommonFields,
   serviceActions,
   itemActions,
   itemSelector,
@@ -16,6 +18,7 @@ import {
 import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
 import { projectedRows } from "./_projected-rows";
+import { inspectArguments } from "./_checked-write";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
@@ -480,6 +483,24 @@ const signalCommands = {
     "channel,signal-strength",
   ],
 } as const;
+function spectrumTime(minMs: number, maxMs: number) {
+  return z
+    .string()
+    .max(32)
+    .refine((value) => {
+      const ns = routerOSDurationNanos(value);
+      return ns !== null && ns >= BigInt(minMs) * 1000000n && ns <= BigInt(maxMs) * 1000000n;
+    }, "Time outside the supported measurement interval")
+    .optional();
+}
+
+function spectralRange(value: string) {
+  const pair = /^(\d{1,4}(?:\.\d{1,3})?)-(\d{1,4}(?:\.\d{1,3})?)$/.exec(value);
+  return (
+    !!pair && Number(pair[1]) > 0 && Number(pair[1]) < Number(pair[2]) && Number(pair[2]) <= 7000
+  );
+}
+
 const signalInput = {
   action: z.enum([
     "/interface/wifi/spectral-history",
@@ -493,7 +514,85 @@ const signalInput = {
     "/interface/wireless/snooper/flat-snoop",
   ]),
   id: stableId,
-  confirm_target: z.string().describe("Repeat the action and interface .id separated by a space."),
+  confirm_target: z
+    .string()
+    .describe(
+      "Repeat the action and interface .id, then save_file_name if set, separated by spaces.",
+    ),
+  range: z
+    .union([
+      z.enum(["2.4ghz", "5ghz", "current-channel"]),
+      z.string().max(17).refine(spectralRange),
+    ])
+    .optional()
+    .describe(
+      "Spectrum only. WiFi requires start-end in MHz within 2400-7000, e.g. 2400-2500. Legacy wireless also accepts a band or current-channel.",
+    ),
+  resolution: z
+    .enum(["312khz", "625khz", "1.25mhz", "2.5mhz", "5mhz", "10mhz", "20mhz", "40mhz", "80mhz"])
+    .optional()
+    .describe("WiFi frequency step."),
+  data: z.enum(["avg", "min", "max"]).optional().describe("WiFi signal statistic per interval."),
+  peak_mode: z.enum(["disabled", "avg", "max"]).optional().describe("WiFi spectral-scan only."),
+  peak_hold_duration: z
+    .int()
+    .nonnegative()
+    .optional()
+    .describe("WiFi spectral-scan peak hold in seconds."),
+  show_interference: z
+    .boolean()
+    .optional()
+    .describe("Classify interference on WiFi or legacy spectral-scan."),
+  samples: z.int().positive().optional().describe("Legacy wireless samples per frequency."),
+  average_samples: z
+    .int()
+    .positive()
+    .optional()
+    .describe("Legacy history power samples per frequency, only if advertised by the radio."),
+  classify_samples: z
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      "Legacy history interference samples per frequency, only if advertised by the radio.",
+    ),
+  buckets: z.int().positive().optional().describe("Legacy wireless frequency buckets."),
+  peak_hold_time: spectrumTime(0, 30000).describe("Legacy spectral-scan peak hold from 0s to 30s."),
+  save_file_name: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/)
+    .optional()
+    .describe(
+      "Legacy spectral-scan only. New filename stem at the router root. Include it in confirm_target.",
+    ),
+  value: z
+    .enum(["avg", "avg-peak", "interference", "max", "min"])
+    .optional()
+    .describe("Legacy spectral-history statistic."),
+  audible: z
+    .boolean()
+    .optional()
+    .describe(
+      "Play legacy spectral-history on the radio's speaker. Incompatible with value=interference.",
+    ),
+  interval: spectrumTime(20, 5000).describe(
+    "Spectral history line interval from 20ms to 5s. Also accepted on WiFi spectral-scan if advertised.",
+  ),
+  duration: spectrumTime(1, 3000).describe(
+    "Spectrum measurement duration up to 3s. Defaults to 3s.",
+  ),
+  freeze_frame_interval: spectrumTime(20, 30000).describe(
+    "Spectrum display refresh from 20ms to 30s.",
+  ),
+  as_value: z.boolean().optional().describe("Return spectral-scan rows as values."),
+  proplist: z
+    .array(z.enum(["freq", "magn", "peak", "interference", "graph", "dbm", "avg", "min", "max"]))
+    .min(1)
+    .max(6)
+    .optional()
+    .describe(
+      "Spectrum output columns supported by this action. Omit for signal metrics without the graph.",
+    ),
 };
 const pairingInput = {
   action: z.enum([
@@ -1432,20 +1531,80 @@ export const itemTools: ToolModule = [
     title: "Sample spectrum or signal quality on one radio",
     annotations: DANGEROUS,
     description:
-      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. On authorized equipment only. May temporarily disconnect the radio or mobile modem. No SSIDs, station addresses, packet bytes, file output, streaming or custom filters requested. Driver support varies.",
+      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
     inputSchema: signalInput,
     async handler(input, ctx) {
-      const { action, id, confirm_target } = z.object(signalInput).parse(input);
-      if (confirm_target !== `${action} ${id}`) return "Error: Confirm action and interface.";
+      const { action, id, confirm_target, ...options } = z.object(signalInput).parse(input);
+      const file = options.save_file_name;
+      if (confirm_target !== [action, id, ...(file ? [file] : [])].join(" "))
+        return "Error: Confirm action, interface and any output filename.";
       const [menu, selector, fields] = signalCommands[action];
-      if ((await countById(cliMenu(menu), id, ctx)) !== 1)
-        return "Error: Expected one radio interface.";
+      const allowed = spectralFields[action]?.split(" ").concat(spectralCommonFields);
+      const history = action.endsWith("spectral-history");
+      const columns = fields.split(",");
+      if (allowed && !history) columns.push("graph");
+      if (history && menu === "/interface/wireless") columns.push("interference");
+      if (options.proplist?.some((field) => !columns.includes(field)))
+        return "Error: Unsupported spectrum column for this action.";
+      if (
+        allowed &&
+        menu === "/interface/wifi" &&
+        (!options.range ||
+          !spectralRange(options.range) ||
+          Number(options.range.split("-")[0]) < 2400)
+      )
+        return "Error: WiFi spectrum requires an increasing MHz range within 2400-7000.";
+      if (options.value === "interference" && options.audible)
+        return "Error: Interference classification cannot be played aloud.";
       const cmd = new Cmd(cliMenu(action))
         .set(selector, id)
-        .set("duration", "3s")
-        .set("proplist", fields);
-      if (!action.endsWith("spectral-history")) cmd.raw("without-paging");
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+        .set("duration", options.duration ?? "3s")
+        .set(
+          "proplist",
+          options.proplist?.join(",") ??
+            (options.value === "interference" ? "freq,interference" : fields),
+        );
+      const needsProbe: string[] = [];
+      for (const [key, value] of Object.entries(options)) {
+        if (value === undefined) continue;
+        const field = key.replaceAll("_", "-");
+        if (!allowed?.includes(field))
+          return `Error: Unsupported spectrum option for this action: ${key}`;
+        // Documented options absent from both the 7.25.3 and 7.26rc4 command trees.
+        if (
+          field === "average-samples" ||
+          field === "classify-samples" ||
+          (field === "interval" && !history)
+        )
+          needsProbe.push(field);
+        if (field === "duration" || Array.isArray(value)) continue;
+        if (field === "as-value") cmd.raw(options.as_value ? "as-value" : undefined);
+        else if (typeof value === "boolean") cmd.bool(field, value);
+        else cmd.set(field, value);
+      }
+      if ((await countById(cliMenu(menu), id, ctx)) !== 1)
+        return "Error: Expected one radio interface.";
+      if (needsProbe.length) {
+        const supported = await inspectArguments(action, ctx, true).catch(() => undefined);
+        const missing = needsProbe.find((field) => !supported?.has(field));
+        if (missing) return `Error: Device did not advertise ${missing} for ${action}.`;
+      }
+      const check = file
+        ? new Cmd("/file print count-only where").raw(`name~${quoted(`^${file}`)}`).build()
+        : undefined;
+      if (check && (await executeMikrotikCommand(check, ctx)).trim() !== "0")
+        return "Error: File prefix already exists or could not be checked. Choose a new name.";
+      if (!history) cmd.raw("without-paging");
+      const raw = await executeMikrotikCommand(
+        options.as_value ? `:put [${cmd.build()}]` : cmd.build(),
+        ctx,
+        { maxMs: 10000 },
+      );
+      if (check) {
+        if (looksLikeError(raw) || (await executeMikrotikCommand(check, ctx)).trim() !== "1")
+          return "Error: Spectrum output file unconfirmed. Check the router before retrying.";
+        if (!raw.trim()) return "Spectrum output file created.";
+      }
       if (looksLikeError(raw) || !raw.trim())
         return "Error: No measurements. Verify driver and device support.";
       if (/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload)\b/i.test(raw))

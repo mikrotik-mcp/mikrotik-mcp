@@ -2025,6 +2025,18 @@ export const serviceActions = [
   "/user-manager/database/optimize-db",
 ] as const;
 
+// The history commands have different arguments from the scan commands, even on the same radio.
+export const spectralFields: Readonly<Record<string, string>> = {
+  "/interface/wifi/spectral-scan":
+    "range resolution data peak-mode peak-hold-duration show-interference as-value interval",
+  "/interface/wifi/spectral-history": "range resolution data show-interference interval",
+  "/interface/wireless/spectral-scan":
+    "range samples buckets peak-hold-time show-interference save-file-name as-value",
+  "/interface/wireless/spectral-history":
+    "range samples average-samples classify-samples buckets value audible interval",
+};
+export const spectralCommonFields = ["duration", "freeze-frame-interval", "proplist"];
+
 export const snapshotCommands = {
   "/cmr/device/dashboard": ["numbers", "once"],
   "/cmr/device/apptraffic": ["numbers", "once"],

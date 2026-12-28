@@ -20,6 +20,8 @@ import {
   dedicatedOperations,
   nestedAddFields,
   snapshotCommands,
+  spectralFields,
+  spectralCommonFields,
 } from "../../core/routeros-menus";
 import {
   rowAddFields,
@@ -349,6 +351,12 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
           ? ["as-value"]
           : [],
     );
+  if (Object.hasOwn(spectralFields, path))
+    add("sample_routeros_radio", [
+      "number",
+      ...spectralCommonFields,
+      ...spectralFields[path]!.split(" "),
+    ]);
   if (Object.hasOwn(snapshotCommands, path))
     add("diagnose_routeros_item", [
       snapshotCommands[path as keyof typeof snapshotCommands][0],

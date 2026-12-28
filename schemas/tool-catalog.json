@@ -11137,7 +11137,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. On authorized equipment only. May temporarily disconnect the radio or mobile modem. No SSIDs, station addresses, packet bytes, file output, streaming or custom filters requested. Driver support varies.",
+      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11163,7 +11163,127 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat the action and interface .id separated by a space."
+            "description": "Repeat the action and interface .id, then save_file_name if set, separated by spaces."
+          },
+          "range": {
+            "description": "Spectrum only. WiFi requires start-end in MHz within 2400-7000, e.g. 2400-2500. Legacy wireless also accepts a band or current-channel.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["2.4ghz", "5ghz", "current-channel"]
+              },
+              {
+                "type": "string",
+                "maxLength": 17
+              }
+            ]
+          },
+          "resolution": {
+            "description": "WiFi frequency step.",
+            "type": "string",
+            "enum": [
+              "312khz",
+              "625khz",
+              "1.25mhz",
+              "2.5mhz",
+              "5mhz",
+              "10mhz",
+              "20mhz",
+              "40mhz",
+              "80mhz"
+            ]
+          },
+          "data": {
+            "description": "WiFi signal statistic per interval.",
+            "type": "string",
+            "enum": ["avg", "min", "max"]
+          },
+          "peak_mode": {
+            "description": "WiFi spectral-scan only.",
+            "type": "string",
+            "enum": ["disabled", "avg", "max"]
+          },
+          "peak_hold_duration": {
+            "description": "WiFi spectral-scan peak hold in seconds.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "show_interference": {
+            "description": "Classify interference on WiFi or legacy spectral-scan.",
+            "type": "boolean"
+          },
+          "samples": {
+            "description": "Legacy wireless samples per frequency.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "average_samples": {
+            "description": "Legacy history power samples per frequency, only if advertised by the radio.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "classify_samples": {
+            "description": "Legacy history interference samples per frequency, only if advertised by the radio.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "buckets": {
+            "description": "Legacy wireless frequency buckets.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "peak_hold_time": {
+            "description": "Legacy spectral-scan peak hold from 0s to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "save_file_name": {
+            "description": "Legacy spectral-scan only. New filename stem at the router root. Include it in confirm_target.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$"
+          },
+          "value": {
+            "description": "Legacy spectral-history statistic.",
+            "type": "string",
+            "enum": ["avg", "avg-peak", "interference", "max", "min"]
+          },
+          "audible": {
+            "description": "Play legacy spectral-history on the radio's speaker. Incompatible with value=interference.",
+            "type": "boolean"
+          },
+          "interval": {
+            "description": "Spectral history line interval from 20ms to 5s. Also accepted on WiFi spectral-scan if advertised.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "duration": {
+            "description": "Spectrum measurement duration up to 3s. Defaults to 3s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Spectrum display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "as_value": {
+            "description": "Return spectral-scan rows as values.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Spectrum output columns supported by this action. Omit for signal metrics without the graph.",
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["freq", "magn", "peak", "interference", "graph", "dbm", "avg", "min", "max"]
+            }
           },
           "reason": {
             "type": "string",
