@@ -14,6 +14,7 @@ import {
   inventoryFields,
   valueSourceMenus,
   tableQueryFields,
+  tableSummaryFields,
   menuPrintModes,
   printSelectors,
   printModes,
@@ -31,6 +32,12 @@ const legacyFields: Partial<Record<Menu, string>> = {
     "name,owner,speed,type,category,device-name,location,parent,ports,usb-version,vendor",
   "/interface/ethernet/pon": "name,status",
   "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
+};
+
+const since726: Partial<Record<Menu, readonly string[]>> = {
+  "/interface/ethernet": ["hw-version", "omcc-version", "sw-version", "vendor-id"],
+  "/interface/ethernet/switch/port": ["egress-rate", "ingress-rate"],
+  "/interface/ethernet/switch/port-isolation": ["current-forwarding-override"],
 };
 
 const menus = Object.keys(tableQueryFields) as [Menu, ...Menu[]];
@@ -317,9 +324,13 @@ export const inventoryTools: ToolModule = [
       )
         return "Error: Use supported entry_type and chain selectors only with print. Omit duplicate filters.";
       const previous = legacyFields[a.menu];
-      const version = previous ? await routerOSVersion(ctx.device) : null;
+      const newer = since726[a.menu];
+      const version = previous || newer ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
-      const available = (previous && older ? previous : tableQueryFields[a.menu]).split(",");
+      const legacyColumns = previous && older ? previous : undefined;
+      const available = (legacyColumns ?? tableQueryFields[a.menu])
+        .split(",")
+        .filter((field) => !older || !newer?.includes(field));
       if (
         a.group_by &&
         (!available.includes(a.group_by) ||
@@ -361,7 +372,9 @@ export const inventoryTools: ToolModule = [
         return "Error: Use values only with get or find on a supported menu.";
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
         return "Error: Omit fields, order_by and count_only when using ids_only.";
-      const selected = [...new Set(a.fields ?? available)];
+      const selected = [
+        ...new Set(a.fields ?? (legacyColumns ?? tableSummaryFields[a.menu]).split(",")),
+      ];
       const sortKey = a.order_by?.replace(/^-/, "");
       if (
         selected.some((k) => !available.includes(k)) ||

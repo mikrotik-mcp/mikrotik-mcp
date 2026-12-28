@@ -2033,6 +2033,10 @@ test("get and find never accept private keys, free text bodies or credential fie
     ["/container/envs", "value"],
     ["/log", "message"],
     ["/file", "contents"],
+    ["/disk", "encryption-key"],
+    ["/disk", "nvme-tcp-server-secret"],
+    ["/interface/ethernet", "loid-password"],
+    ["/interface/ethernet/pon", "registration-id"],
     ["/iot/lora/servers", "key"],
     ["/tool/netwatch", "up-script"],
     ["/zerotier", "identity"],
@@ -2192,6 +2196,40 @@ test("print config uses a matching find source and typed projections", async () 
   expect(command.mock.calls[1]![0]).toContain("print as-value config");
   expect(JSON.parse(settings as string).values).toEqual({ mode: "advanced" });
 });
+test.each([
+  ["/interface/ethernet", "rx-fcs-error"],
+  ["/interface/ethernet/switch", "tx-queue7-packet"],
+  ["/interface/ethernet/switch/port", "tx-drop-queue0-byte"],
+  ["/disk", "unrecovered-integrity-errors"],
+])("requests %s counter %s only when selected", async (menu, key) => {
+  const name = "read_routeros_table";
+  const args = { menu, print_mode: "stats-detail" };
+  command.mockResolvedValue(JSON.stringify({ total: 1, rows: [{ ".id": "*2", [key]: 0 }] }));
+  const summary = JSON.parse((await run(name, args)) as string);
+  expect(summary.fields).not.toContain(key);
+  expect(command.mock.calls[0]?.[0]).not.toContain(key);
+  const projected = JSON.parse((await run(name, { ...args, fields: [key] })) as string);
+  expect(projected.rows).toEqual([{ ".id": "*2", [key]: 0 }]);
+  expect(command.mock.calls[1]?.[0]).toContain(`stats-detail proplist=${key} from=$page`);
+  expect(cliToolForQuery(`${menu}/print stats-detail proplist=${key}`)).toBe(name);
+});
+
+test.each([
+  ["/interface/ethernet", "omcc-version"],
+  ["/interface/ethernet/switch/port", "egress-rate"],
+  ["/interface/ethernet/switch/port-isolation", "current-forwarding-override"],
+])("gates %s %s by device version", async (menu, key) => {
+  const args = { menu, id: "*2", value_name: key };
+  version.minor = 25;
+  expect(await run("read_routeros_table", args)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  command.mockResolvedValueOnce("value=1\r\n");
+  expect(JSON.parse((await run("read_routeros_table", args)) as string).values).toEqual({
+    [key]: "1",
+  });
+});
+
 test("from on Ethernet only degrades implicit switch fields, never an explicit request", async () => {
   const menu = "/interface/ethernet",
     from = ["*2"];

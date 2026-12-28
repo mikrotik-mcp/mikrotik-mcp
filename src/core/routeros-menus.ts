@@ -1118,7 +1118,7 @@ export const filterById = new Set([
 ]);
 
 // Additional menus already have dedicated summaries. Allow explicit public projections.
-export const tableQueryFields = {
+export const tableSummaryFields = {
   ...inventoryFields,
   "/certificate": "name,dynamic,state,status,expires-after,key-size,trusted,revoked,fingerprint",
   "/container":
@@ -1369,6 +1369,31 @@ export const tableQueryFields = {
   "/zerotier/interface":
     "name,disabled,running,dynamic,status,type,network,mac-address,bridge,mtu,arp-timeout,instance",
   "/zerotier/peer": "instance",
+} as const;
+
+// Only explicit selections should request hardware-specific counters.
+const ethernetCounters = [
+  "rx-1024-1518,rx-1024-max,rx-128-255,rx-1519-max,rx-256-511,rx-512-1023,rx-64,rx-65-127,rx-align-error,rx-broadcast,rx-carrier-error,rx-code-error,rx-control,rx-error-events,rx-fcs-error,rx-fragment,rx-ip-header-checksum-error,rx-jabber,rx-length-error,rx-multicast,rx-overflow,rx-pause,rx-tcp-checksum-error,rx-too-long,rx-too-short,rx-udp-checksum-error,rx-unicast,rx-unknown-op",
+  "tx-drop-queue0-byte,tx-drop-queue0-packet,tx-drop-queue1-byte,tx-drop-queue1-packet,tx-drop-queue2-byte,tx-drop-queue2-packet,tx-drop-queue3-byte,tx-drop-queue3-packet,tx-drop-queue4-byte,tx-drop-queue4-packet,tx-drop-queue5-byte,tx-drop-queue5-packet,tx-drop-queue6-byte,tx-drop-queue6-packet,tx-drop-queue7-byte,tx-drop-queue7-packet",
+  "tx-queue-custom0-drop-byte,tx-queue-custom0-drop-packet,tx-queue-custom1-drop-byte,tx-queue-custom1-drop-packet,tx-queue0-byte,tx-queue0-packet,tx-queue1-byte,tx-queue1-packet,tx-queue2-byte,tx-queue2-packet,tx-queue3-byte,tx-queue3-packet,tx-queue4-byte,tx-queue4-packet,tx-queue5-byte,tx-queue5-packet,tx-queue6-byte,tx-queue6-packet,tx-queue7-byte,tx-queue7-packet",
+  "tx-rx-1024-1518,tx-rx-1024-max,tx-rx-128-255,tx-rx-1519-max,tx-rx-256-511,tx-rx-512-1023,tx-rx-64,tx-rx-65-127",
+  "tx-1024-1518,tx-1024-max,tx-128-255,tx-1519-max,tx-256-511,tx-512-1023,tx-64,tx-65-127,tx-broadcast,tx-carrier-sense-error,tx-collision,tx-control,tx-deferred,tx-drop-byte,tx-drop-packet,tx-excessive-collision,tx-excessive-deferred,tx-fcs-error,tx-fragment,tx-jabber,tx-late-collision,tx-multicast,tx-multiple-collision,tx-pause,tx-pause-honored,tx-single-collision,tx-too-long,tx-too-short,tx-total-collision,tx-underrun,tx-unicast",
+  "current-learned,custom-drop-packet,fc-fec-block-corrected,fc-fec-block-uncorrected,fc-fec-rx-block,not-learned,policy-drop-packet,rs-fec-codewords,rs-fec-corrected,rs-fec-symbol-error,rs-fec-uncorrected",
+].join(",");
+
+export const tableQueryFields = {
+  ...tableSummaryFields,
+  "/disk": `${tableSummaryFields["/disk"]},active-time,available-spare,available-spare-threshold,compress,controller-busy-time,critical-temperature,critical-temperature-time,critical-warning,discard-bytes,discard-merges,discard-ops,discard-time,file-offset,file-size,flush-ops,flush-time,free-inodes,fs-label,fw-version,host-read-cmds,host-write-cmds,in-flight-ops,interface-speed,io-ops,iscsi-address,iscsi-export,iscsi-port,iscsi-server-port,last-seen,media-interface,media-sharing,mount-filesystem,mount-read-only,nfs-address,nfs-sharing,nvme-tcp-address,nvme-tcp-export,nvme-tcp-port,nvme-tcp-server-port,parent,partition-number,partition-offset,partition-size,percentage-used,power-cycles,power-on-time,raid-chunk-size,raid-device-count,raid-master,raid-max-component-size,raid-member-failed,raid-member-state,raid-role,raid-type,ramdisk-size,read-merges,read-ops,read-ops-per-second,read-rate,read-time,sector-size,slot-default,smb-address,smb-encryption,smb-server-encryption,smb-sharing,sshfs-address,sshfs-port,state,swap,temperature,temperatures,tmpfs-max-size,total-inodes,unrecovered-integrity-errors,unsafe-shutdowns,use,wait-time,warning-temperature,warning-temperature-time,write-merges,write-ops,write-ops-per-second,write-rate,write-time`,
+  "/disk/btrfs/filesystem": `${tableSummaryFields["/disk/btrfs/filesystem"]},default-subvolume`,
+  "/disk/btrfs/subvolume": `${tableSummaryFields["/disk/btrfs/subvolume"]},creation-time,dead,fs,mount,mountpoint,parent,recv-time,recv-trans-id,send-time,send-trans-id,snapshot,snapshots,subvolume-id,top-level`,
+  "/disk/btrfs/transfer": `${tableSummaryFields["/disk/btrfs/transfer"]},fs,send-parent,send-subvolumes,ssh-address,ssh-port`,
+  "/interface/ethernet": `${tableSummaryFields["/interface/ethernet"]},${ethernetCounters},arp-accept,combo-mode,disable-running-check,fec-mode,hw-version,loop-protect,loop-protect-disable-time,loop-protect-send-interval,loop-protect-status,mdix-enable,omcc-version,orig-mac-address,rx-flow-control,sfp-ignore-rx-los,sfp-rate-select,sfp-shutdown-temperature,sw-version,tx-flow-control,vendor-id`,
+  "/interface/ethernet/switch": `${tableSummaryFields["/interface/ethernet/switch"]},${ethernetCounters},cpu-flow-control,mirror-source,mirror-target,switch-all-ports`,
+  "/interface/ethernet/switch/host": `${tableSummaryFields["/interface/ethernet/switch/host"]},copy-to-cpu,redirect-to-cpu,share-vlan-learned,timeout`,
+  "/interface/ethernet/switch/port": `${tableSummaryFields["/interface/ethernet/switch/port"]},${ethernetCounters},default-vlan-id,egress-rate,ingress-rate`,
+  "/interface/ethernet/switch/port-isolation": `${tableSummaryFields["/interface/ethernet/switch/port-isolation"]},current-forwarding-override,forwarding-override`,
+  "/interface/ethernet/switch/rule": `${tableSummaryFields["/interface/ethernet/switch/rule"]},copy-to-cpu,dscp,dst-address,dst-address6,dst-mac-address,dst-port,flow-label,internal-priority,mac-protocol,mirror,new-dst-ports,new-vlan-id,new-vlan-priority,rate,redirect-to-cpu,src-address,src-address6,src-mac-address,src-port,traffic-class,vlan-header,vlan-priority`,
+  "/interface/ethernet/switch/vlan": `${tableSummaryFields["/interface/ethernet/switch/vlan"]},independent-learning,switch`,
 } as const;
 
 export const settingsQueryFields = {
