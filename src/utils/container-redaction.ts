@@ -19,8 +19,17 @@ export function redactContainerText(text: string): string {
   );
 }
 
+export function isAppMountCommand(text: string) {
+  return (
+    (text.includes("/app ") &&
+      (text.includes('$"extra-mounts"') || text.includes("extra-mounts="))) ||
+    text.includes("/file print count-only where type=directory and !shared and name=")
+  );
+}
+
 /** Keep command bytes intact for transport; log only the container command path. */
 export function containerCommandForLog(command: string): string {
+  if (isAppMountCommand(command)) return "/app [mount paths omitted]";
   if (command.includes("/app ") && (command.includes("yaml=") || command.includes(" environment")))
     return "/app [arguments omitted]";
   if (!/\/container(?:[\s/]|$)/.test(command)) return command;
@@ -44,6 +53,7 @@ export function redactContainerInput(tool: string, args: unknown): unknown {
       [
         "env",
         "env-current",
+        "extra_mounts",
         "environment",
         "value",
         "cmd",

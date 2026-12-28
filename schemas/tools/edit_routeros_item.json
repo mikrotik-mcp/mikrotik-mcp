@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "app_definition": {
-      "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes and required_devices. Replacement overwrites all variables and resources. Omitted resource lists clear those settings. Does not enable the app.",
+      "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes and required_devices. Replacement overwrites all variables and resources. Omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
       "type": "object",
       "properties": {
         "name": {
@@ -14,6 +14,32 @@
         "current": {
           "type": "object",
           "properties": {
+            "extra_mounts": {
+              "description": "Additional router directories for main. Use existing, unshared absolute source paths and non-overlapping absolute targets. Review all file access before activation.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "read_only": {
+                    "type": "boolean",
+                    "description": "Use true for read-only access. False lets the app change router files when enabled."
+                  }
+                },
+                "required": ["source", "target", "read_only"],
+                "additionalProperties": false
+              }
+            },
             "ports": {
               "description": "Router to container redirects on activation. Without a web mapping, RouterOS can assign web to the first unnamed TCP port.",
               "maxItems": 32,
@@ -45,7 +71,7 @@
               }
             },
             "volumes": {
-              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. No router filesystem mounts.",
+              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. For existing router directories use extra_mounts.",
               "maxItems": 16,
               "type": "array",
               "items": {
@@ -111,6 +137,32 @@
         "replacement": {
           "type": "object",
           "properties": {
+            "extra_mounts": {
+              "description": "Additional router directories for main. Use existing, unshared absolute source paths and non-overlapping absolute targets. Review all file access before activation.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "read_only": {
+                    "type": "boolean",
+                    "description": "Use true for read-only access. False lets the app change router files when enabled."
+                  }
+                },
+                "required": ["source", "target", "read_only"],
+                "additionalProperties": false
+              }
+            },
             "ports": {
               "description": "Router to container redirects on activation. Without a web mapping, RouterOS can assign web to the first unnamed TCP port.",
               "maxItems": 32,
@@ -142,7 +194,7 @@
               }
             },
             "volumes": {
-              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. No router filesystem mounts.",
+              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. For existing router directories use extra_mounts.",
               "maxItems": 16,
               "type": "array",
               "items": {

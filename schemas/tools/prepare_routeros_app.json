@@ -59,6 +59,32 @@
               "description": "Use the app certificate and HTTPS reverse proxy for web access.",
               "type": "boolean"
             },
+            "extra_mounts": {
+              "description": "Additional router directories for main. Use existing, unshared absolute source paths and non-overlapping absolute targets. Review all file access before activation.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "read_only": {
+                    "type": "boolean",
+                    "description": "Use true for read-only access. False lets the app change router files when enabled."
+                  }
+                },
+                "required": ["source", "target", "read_only"],
+                "additionalProperties": false
+              }
+            },
             "ports": {
               "description": "Router to container redirects on activation. Without a web mapping, RouterOS can assign web to the first unnamed TCP port.",
               "maxItems": 32,
@@ -90,7 +116,7 @@
               }
             },
             "volumes": {
-              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. No router filesystem mounts.",
+              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. For existing router directories use extra_mounts.",
               "maxItems": 16,
               "type": "array",
               "items": {

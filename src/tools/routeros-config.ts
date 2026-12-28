@@ -14,6 +14,8 @@ import {
   appDefinition,
   writeAppDefinition,
   appService,
+  appMountError,
+  matchAppMounts,
   appResources,
   matchEmptyAppLists,
   verifyAppLists,
@@ -2293,7 +2295,7 @@ export const routerConfigTools: ToolModule = [
 
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
-    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use app_definition alone to replace the main service of a disabled custom /app created by prepare_routeros_app. Include the image, ordered non-secret environment, ports, volumes and required_devices in current and replacement. An empty array clears variables. Omitting resources from replacement clears them. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
+    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use app_definition alone to replace the main service of a disabled custom /app created by prepare_routeros_app. Include the image, ordered non-secret environment, ports, volumes and required_devices in current and replacement. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -3291,7 +3293,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare native RouterOS app settings or a disabled app",
     annotations: DANGEROUS,
     description:
-      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes and required USB serial devices. Activation may publish ports and grant hardware access. No command overrides, router filesystem mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes and required USB serial devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. No command overrides or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
     inputSchema: {
       request: appRequest,
       confirm_target: z
@@ -3343,8 +3345,10 @@ export const routerConfigTools: ToolModule = [
         }
         return "Error: Settings unconfirmed. Verify app settings manually.";
       }
-      const { yaml, commands, lists } = appService(r.name, r);
+      const { yaml, commands, lists, mounts } = appService(r.name, r);
       if (Buffer.byteLength(yaml) > 4096) return "Error: App YAML exceeds 4096 bytes.";
+      const problem = await appMountError(ctx, r);
+      if (problem) return problem;
       const check = new Cmd("/app print count-only where").set("name", r.name);
       if ((await count(check)) !== "0") return "Error: App name already present or unsupported.";
       if (r.copy_from) {
@@ -3364,7 +3368,8 @@ export const routerConfigTools: ToolModule = [
         .opt("network", r.network)
         .opt("network-pvid", r.network_pvid)
         .bool("network-outgoing-access", r.network_outgoing_access)
-        .bool("use-https", r.use_https);
+        .bool("use-https", r.use_https)
+        .opt("extra-mounts", mounts.length ? mounts.join(",") : undefined);
       // A copy can retain the old image even when RouterOS stores the new YAML.
       if (r.copy_from) cmd.set("container-command-lines", "");
       check
@@ -3372,10 +3377,9 @@ export const routerConfigTools: ToolModule = [
         .set("yaml", yaml)
         .raw("and")
         .set("container-command-lines", commands)
-        .raw(
-          "and custom=yes and !running and !devices and !extra-mounts and !secrets and !configs",
-        );
+        .raw("and custom=yes and !running and !devices and !secrets and !configs");
       matchEmptyAppLists(check, lists);
+      matchAppMounts(check, mounts);
       if (r.network) check.raw("and").set("network", r.network);
       if (r.network_pvid !== undefined) check.raw("and").set("network-pvid", r.network_pvid);
       if (r.network_outgoing_access !== undefined)
@@ -3900,7 +3904,7 @@ export const routerConfigTools: ToolModule = [
                     ? "string"
                     : "array",
               input_hint:
-                "Use app_definition alone with name, current and replacement. Include the tagged image, ordered non-secret environment, ports, volumes and required_devices in each. Use [] for no variables. Omitted resources are cleared. Only disabled custom apps matching the generated single-service YAML are supported.",
+                "Use app_definition alone with name, current and replacement. Include the tagged image, ordered non-secret environment, ports, volumes and required_devices in each. Use [] for no variables. Omitted service resources are cleared. Change extra_mounts separately with identical YAML and both arrays explicit. Use [] to detach all router directories. Only disabled custom apps matching the generated single-service YAML are supported.",
               advertised: available?.has(name),
               sensitive: true,
               can_unset: false,
@@ -4031,7 +4035,7 @@ export const routerConfigTools: ToolModule = [
             sensitive:
               !!credential ||
               inputKey === "secret" ||
-              (a.menu === "/app" && name === "environment") ||
+              (a.menu === "/app" && (name === "environment" || name === "extra-mounts")) ||
               name === "pin" ||
               name === "tcp-md5-key" ||
               name === "encryption-key" ||

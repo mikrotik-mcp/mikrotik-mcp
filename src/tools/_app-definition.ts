@@ -48,6 +48,10 @@ const ports = z
       !rows.some((r) => r.name === "web" && r.protocol !== "tcp")
     );
   }, "Use distinct router ports per protocol and unique names. Reserve web for TCP.");
+const absolutePath = z
+  .string()
+  .max(256)
+  .regex(/^\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/);
 const volumes = z
   .array(
     z.strictObject({
@@ -55,10 +59,7 @@ const volumes = z
         .string()
         .max(128)
         .regex(/^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/),
-      target: z
-        .string()
-        .max(256)
-        .regex(/^\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/),
+      target: absolutePath,
       read_only: z.boolean(),
     }),
   )
@@ -70,7 +71,28 @@ const volumes = z
       new Set([...names].map((s) => s.replaceAll("/", "-"))).size === names.size
     );
   }, "Duplicate target or colliding app storage names.");
+const extraMounts = z
+  .array(
+    z.strictObject({
+      source: absolutePath.refine(
+        (path) => path.includes("/", 1),
+        "Use a dedicated directory below the storage root.",
+      ),
+      target: absolutePath,
+      read_only: z
+        .boolean()
+        .describe(
+          "Use true for read-only access. False lets the app change router files when enabled.",
+        ),
+    }),
+  )
+  .max(8);
 export const appResources = {
+  extra_mounts: extraMounts
+    .optional()
+    .describe(
+      "Additional router directories for main. Use existing, unshared absolute source paths and non-overlapping absolute targets. Review all file access before activation.",
+    ),
   ports: ports
     .optional()
     .describe(
@@ -79,7 +101,7 @@ export const appResources = {
   volumes: volumes
     .optional()
     .describe(
-      "Named volumes or relative paths inside the app storage. Supply absolute container targets. No router filesystem mounts.",
+      "Named volumes or relative paths inside the app storage. Supply absolute container targets. For existing router directories use extra_mounts.",
     ),
   required_devices: z
     .array(z.string().regex(/^\/dev\/tty(?:USB|ACM)[0-9]{1,3}$/))
@@ -101,12 +123,40 @@ export const appDefinition = z
   .strictObject({ name: appName, current: definition, replacement: definition })
   .optional()
   .describe(
-    "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes and required_devices. Replacement overwrites all variables and resources. Omitted resource lists clear those settings. Does not enable the app.",
+    "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes and required_devices. Replacement overwrites all variables and resources. Omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
   );
 
 type MainService = Omit<z.infer<typeof definition>, "environment"> & {
   environment?: z.infer<typeof variables>;
 };
+
+export async function appMountError(ctx: ToolContext, spec: MainService) {
+  const targets = spec.volumes?.map((v) => v.target) ?? [];
+  const sources = new Set<string>();
+  for (const { source, target } of spec.extra_mounts ?? []) {
+    if (
+      targets.some((t) => t === target || t.startsWith(`${target}/`) || target.startsWith(`${t}/`))
+    )
+      return "Error: Router mounts cannot overlap another mount or app volume.";
+    targets.push(target);
+    sources.add(source.slice(1));
+  }
+  for (const name of sources) {
+    // /file matches relative names even though /app stores absolute paths.
+    const check = new Cmd("/file print count-only where type=directory and !shared and").set(
+      "name",
+      name,
+    );
+    if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+      return "Error: Each extra mount requires one accessible, unshared source directory. No changes made.";
+  }
+}
+
+export function matchAppMounts(cmd: Cmd, mounts: string[]) {
+  // Comparing the comma-separated CLI value misses multi-mount rows.
+  if (mounts.length) cmd.raw(`and ([:tostr $"extra-mounts"] = ${quoted(mounts.join(";"))})`);
+  else cmd.raw("and !extra-mounts");
+}
 
 export function appService(name: string, spec: MainService) {
   const { image, ports = [], volumes = [], required_devices = [] } = spec;
@@ -145,7 +195,10 @@ export function appService(name: string, spec: MainService) {
     "required-mounts": [...new Set(volumes.map((v) => v.source.replaceAll("/", "-")))],
     "required-hw-devices": required_devices.map((d) => `${d.slice(5)}:none:default`),
   };
-  return { yaml, commands: `main:none:${image}`, lists };
+  const mounts = (spec.extra_mounts ?? []).map(
+    (m) => `main:${m.source}:${m.target}:${m.read_only ? "ro" : "rw"}`,
+  );
+  return { yaml, commands: `main:none:${image}`, lists, mounts };
 }
 
 type AppLists = ReturnType<typeof appService>["lists"];
@@ -174,18 +227,25 @@ export async function writeAppDefinition(
     next = appService(input.name, input.replacement);
   if ([old, next].some((s) => Buffer.byteLength(s.yaml) > 4096))
     return "Error: App YAML exceeds 4096 bytes.";
+  const mounted = old.mounts.length || next.mounts.length;
+  if (mounted && (!input.current.extra_mounts || !input.replacement.extra_mounts))
+    return "Error: Specify extra_mounts in current and replacement. Use [] for none.";
+  // A YAML write can silently clear extra-mounts, even in the same set command.
+  if (mounted && old.yaml !== next.yaml)
+    return "Error: Edit extra_mounts separately. Explicitly clear router mounts before changing YAML.";
   const find = (s: typeof old, commands = s.commands) => {
     const selector = new Cmd("/app find where")
       .set(".id", id)
       .raw("and")
       .set("name", input.name)
       .raw(
-        "and disabled=yes and custom=yes and auto-update=no and !running and !devices and !extra-mounts and !secrets and !configs and",
+        "and disabled=yes and custom=yes and auto-update=no and !running and !devices and !secrets and !configs and",
       )
       .set("yaml", s.yaml)
       .raw("and")
       .set("container-command-lines", commands);
     matchEmptyAppLists(selector, s.lists);
+    matchAppMounts(selector, s.mounts);
     return `[${selector.build()}]`;
   };
   const matches = async (selector: string, lists: AppLists) => {
@@ -202,6 +262,18 @@ export async function writeAppDefinition(
     const target = find(old);
     if (!(await matches(target, old.lists)))
       return "Error: Expected the exact disabled custom app, original image, environment and resources without unmanaged settings or auto-update.";
+    if (mounted) {
+      const problem = await appMountError(ctx, input.replacement);
+      if (problem) return problem;
+      const mounts = next.mounts.join(",");
+      if (
+        mounts !== old.mounts.join(",") &&
+        !(await write(new Cmd("/app set").raw(target).set("extra-mounts", mounts)))
+      )
+        return unknown;
+      if (!(await matches(find(next), next.lists))) return unknown;
+      return "Disabled app and router directory mounts verified. Review file access before activation.";
+    }
     if (
       old.yaml !== next.yaml &&
       !(await write(new Cmd("/app set").raw(target).set("yaml", next.yaml)))

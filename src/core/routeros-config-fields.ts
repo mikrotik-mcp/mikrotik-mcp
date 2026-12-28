@@ -2574,6 +2574,7 @@ export const appDefinitionFields: Readonly<Record<string, string>> = {
   "firewall-redirects": "app_definition.replacement.ports",
   "required-mounts": "app_definition.replacement.volumes",
   "required-hw-devices": "app_definition.replacement.required_devices",
+  "extra-mounts": "app_definition.replacement.extra_mounts",
 };
 export const editorFields = new Map<string, ReadonlySet<string>>();
 for (const [menu, spec] of Object.entries({

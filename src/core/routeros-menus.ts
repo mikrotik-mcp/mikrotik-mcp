@@ -2033,7 +2033,7 @@ export const nestedAddFields: Readonly<
   "/app": {
     action: "add",
     values:
-      "copy-from environment firewall-redirects network network-outgoing-access network-pvid required-hw-devices required-mounts use-https",
+      "copy-from environment extra-mounts firewall-redirects network network-outgoing-access network-pvid required-hw-devices required-mounts use-https",
     aliases: {
       "firewall-redirects": "ports",
       "required-hw-devices": "required_devices",

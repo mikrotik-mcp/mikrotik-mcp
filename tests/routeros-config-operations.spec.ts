@@ -1500,6 +1500,7 @@ test("disabled app definition checks both YAML and the effective image on the sa
       "app_definition.replacement.ports",
       "app_definition.replacement.volumes",
       "app_definition.replacement.required_devices",
+      "app_definition.replacement.extra_mounts",
     ]);
   }
   // 7.26rc4 changed YAML and variables but kept the previous image.
@@ -1524,6 +1525,107 @@ test("disabled app definition checks both YAML and the effective image on the sa
   }
   expect(JSON.stringify(auditArguments("edit_routeros_item", appEdit, false))).not.toContain("sky");
 });
+const hostDocs = { source: "/disk1/private-docs", target: "/srv/docs", read_only: true };
+const hostData = { source: "/disk1/reviewed-data", target: "/srv/data", read_only: false };
+test("disabled app additions check mount source directories and match the exact ordered paths privately", async () => {
+  const tool = "prepare_routeros_app";
+  const request = {
+    action: "add",
+    name: "docs",
+    image: "example/demo:1",
+    extra_mounts: [hostDocs, hostData],
+  };
+  const preview = z.string().parse(await run(tool, { request }));
+  expect(preview).not.toContain("private-docs");
+  const confirm_target = preview.match(/confirm (add .+)\.$/)![1];
+  expect(
+    await run(tool, { request: { ...request, extra_mounts: [hostData] }, confirm_target }),
+  ).toContain("changed");
+  const submit = () => run(tool, { request, confirm_target });
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await submit()).toContain("unshared source directory");
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockReset();
+  for (const r of ["1", "1", "0", "", "1"]) command.mockResolvedValueOnce(r);
+  expect(await submit()).toContain("verified");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  expect(calls[0]).toBe(
+    "/file print count-only where type=directory and !shared and name=disk1/private-docs",
+  );
+  expect(calls[3]).toContain(
+    "extra-mounts=main:/disk1/private-docs:/srv/docs:ro,main:/disk1/reviewed-data:/srv/data:rw",
+  );
+  expect(calls[4]).toContain(
+    '([:tostr $"extra-mounts"] = "main:/disk1/private-docs:/srv/docs:ro;main:/disk1/reviewed-data:/srv/data:rw")',
+  );
+  for (const cmd of calls) {
+    expect(redactSecrets(cmd)).not.toContain("private-docs");
+    expect(formatLogMessage(cmd)).not.toContain("private-docs");
+  }
+  expect(JSON.stringify(auditArguments(tool, { request }, false))).not.toContain("private-docs");
+});
+
+const editMounts = (old: unknown, next: unknown, overrides = {}) => {
+  const { name, current } = appEdit.app_definition;
+  return run("edit_routeros_item", {
+    ...appEdit,
+    app_definition: {
+      name,
+      current: { ...current, extra_mounts: old },
+      replacement: { ...current, extra_mounts: next, ...overrides },
+    },
+  });
+};
+test("mount changes require explicit lists, stable YAML and dedicated paths", async () => {
+  for (const source of [
+    "/",
+    "/disk1",
+    "/disk1/../etc",
+    "/disk1//docs",
+    "relative/path",
+    "/disk1/file:name",
+    "/disk1/file,other",
+    "/disk1/[routerIP]",
+  ])
+    await expect(editMounts([], [{ ...hostDocs, source }])).rejects.toThrow();
+  await expect(
+    editMounts([], [{ source: hostDocs.source, target: hostDocs.target }]),
+  ).rejects.toThrow();
+  expect(await editMounts([hostDocs], undefined)).toContain("Specify extra_mounts");
+  expect(await editMounts(undefined, [hostDocs])).toContain("Specify extra_mounts");
+  expect(await editMounts([hostDocs], [], { image: "example/demo:3" })).toContain("separately");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*1");
+  expect(await editMounts([], [hostDocs, { ...hostData, target: "/srv/docs/nested" }])).toContain(
+    "overlap",
+  );
+  expect(command).toHaveBeenCalledOnce();
+});
+test("app mount replacements guard the old list, verify the new one and detach missing sources without a YAML write", async () => {
+  command.mockResolvedValueOnce("");
+  expect(await editMounts([hostDocs], [hostData])).toContain("exact disabled");
+  expect(command).toHaveBeenCalledOnce();
+  command.mockReset();
+  for (const r of ["*1", "1", "", "*1"]) command.mockResolvedValueOnce(r);
+  expect(await editMounts([hostDocs], [hostData])).toContain("verified");
+  const write = command.mock.calls[2][0];
+  expect(write).toContain("/app set [/app find where .id=*1");
+  expect(write).toContain('[:tostr $"extra-mounts"] = "main:/disk1/private-docs:/srv/docs:ro"');
+  expect(write).toContain("] extra-mounts=main:/disk1/reviewed-data:/srv/data:rw");
+  expect(redactSecrets(write)).not.toContain("reviewed-data");
+  expect(command.mock.calls[3][0]).toContain("reviewed-data");
+  command.mockReset();
+  for (const r of ["*1", "", "*1"]) command.mockResolvedValueOnce(r);
+  expect(await editMounts([hostDocs], [])).toContain("verified");
+  expect(command.mock.calls[1][0]).toContain('] extra-mounts=""');
+  expect(command.mock.calls[2][0]).toContain("and !extra-mounts");
+  command.mockReset();
+  for (const r of ["*1", "1", "", ""]) command.mockResolvedValueOnce(r);
+  expect(await editMounts([], [hostDocs])).toContain("unconfirmed");
+  expect(command.mock.calls.filter(([cmd]) => cmd.startsWith("/app set"))).toHaveLength(1);
+});
+
 test("app replacement checks effective resources, respects explicit web and verifies clearing", async () => {
   const { name, current } = appEdit.app_definition;
   const full = {
