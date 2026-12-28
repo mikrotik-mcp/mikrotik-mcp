@@ -13,6 +13,7 @@ description: "Generic interface listing and enable/disable (`/interface`)."
 - [Monitor Live Interface Traffic Rates](#monitor_interface_traffic)
 - [List Interface Lists](#list_interface_lists)
 - [List Interface List Members](#list_interface_list_members)
+- [Check Interface, Peer and Route Disabled Flags](#get_disabled_flags)
 - [Enable a Network Interface](#enable_interface)
 - [Disable a Network Interface](#disable_interface)
 - [Reset counters on one interface](#reset_interface_counters)
@@ -104,13 +105,24 @@ Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN
 
 **List Interface List Members** · Risk: **read**
 
-Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`.
+Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`. Use show_ids for stable IDs. D marks dynamic rows.
 
 | Parameter          | Required | Definition                                                                 |
 | ------------------ | -------- | -------------------------------------------------------------------------- |
 | `list_filter`      | No       | Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN' `{"type":"string"}` |
 | `interface_filter` | No       | Partial interface name match `{"type":"string"}`                           |
 | `dynamic_only`     | No       | Only show dynamic members `{"default":false,"type":"boolean"}`             |
+| `show_ids`         | No       | `{"type":"boolean"}`                                                       |
+
+## get_disabled_flags
+
+**Check Interface, Peer and Route Disabled Flags** · Risk: **read**
+
+Read only disabled flags for up to 16 exact RouterOS IDs in one request. Select fresh IDs from list_interfaces, list_wireguard_peers or list_routes. Missing and unavailable targets are distinct from enabled rows.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                   |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `targets` | Yes      | `{"minItems":1,"maxItems":16,"type":"array","items":{"type":"object","properties":{"menu":{"type":"string","enum":["/interface","/interface wireguard peers","/ip route"]},"id":{"type":"string","pattern":"^\\*[0-9a-fA-F]+$","description":"Stable .id from a fresh listing"}},"required":["menu","id"]}}` |
 
 ## enable_interface
 

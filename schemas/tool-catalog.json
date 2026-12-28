@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1499,
+  "toolCount": 1500,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -15081,7 +15081,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`.",
+      "description": "Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`. Use show_ids for stable IDs. D marks dynamic rows.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15098,8 +15098,49 @@
             "default": false,
             "description": "Only show dynamic members",
             "type": "boolean"
+          },
+          "show_ids": {
+            "type": "boolean"
           }
         }
+      }
+    },
+    {
+      "name": "get_disabled_flags",
+      "title": "Check Interface, Peer and Route Disabled Flags",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read only disabled flags for up to 16 exact RouterOS IDs in one request. Select fresh IDs from list_interfaces, list_wireguard_peers or list_routes. Missing and unavailable targets are distinct from enabled rows.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "targets": {
+            "minItems": 1,
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "menu": {
+                  "type": "string",
+                  "enum": ["/interface", "/interface wireguard peers", "/ip route"]
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^\\*[0-9a-fA-F]+$",
+                  "description": "Stable .id from a fresh listing"
+                }
+              },
+              "required": ["menu", "id"]
+            }
+          }
+        },
+        "required": ["targets"]
       }
     },
     {
@@ -33411,7 +33452,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional filtering by chain, action, address, protocol, interface, or state flags. Use get_firewall_rule_counters with family=ipv6 for stable .ids, comment lookups and traffic counters. For IPv4 filter rules use list_filter_rules; for IPv6 NAT use list_ipv6_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules; for IPv6 raw use list_ipv6_raw_rules.",
+      "description": "Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional filtering by chain, action, address, protocol, interface, or state flags. Use show_ids for stable IDs, in_interface and out_interface for exact directional matches, or get_firewall_rule_counters with family=ipv6 for counters. For IPv4 filter rules use list_filter_rules; for IPv6 NAT use list_ipv6_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules; for IPv6 raw use list_ipv6_raw_rules.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -33433,6 +33474,17 @@
           },
           "interface_filter": {
             "type": "string"
+          },
+          "in_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "show_ids": {
+            "type": "boolean"
           },
           "disabled_only": {
             "default": false,

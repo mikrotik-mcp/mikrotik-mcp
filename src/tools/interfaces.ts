@@ -1,11 +1,22 @@
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
 /** Generic interfaces — `/interface`. */
 import { terse, tersePrint } from "./_terse";
+import { rowId } from "./_row-operation";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, whereClause, looksLikeError, isEmpty, quoted } from "../core/routeros";
+
+const flagTargets = z
+  .array(
+    z.object({
+      menu: z.enum(["/interface", "/interface wireguard peers", "/ip route"]),
+      id: rowId,
+    }),
+  )
+  .min(1)
+  .max(16);
 
 const InterfaceType = z.enum([
   "ether",
@@ -267,7 +278,7 @@ export const interfaceTools: ToolModule = [
     description:
       "Lists interface-list membership entries (`/interface list member print`), including " +
       "dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). " +
-      "Filter by `list_filter`, `interface_filter`, or `dynamic_only`.",
+      "Filter by `list_filter`, `interface_filter`, or `dynamic_only`. Use show_ids for stable IDs. D marks dynamic rows.",
     inputSchema: {
       list_filter: z
         .string()
@@ -275,6 +286,7 @@ export const interfaceTools: ToolModule = [
         .describe("Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN'"),
       interface_filter: z.string().optional().describe("Partial interface name match"),
       dynamic_only: z.boolean().default(false).describe("Only show dynamic members"),
+      show_ids: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Listing interface list members");
@@ -283,15 +295,56 @@ export const interfaceTools: ToolModule = [
       if (a.interface_filter) filters.push(`interface~${quoted(a.interface_filter)}`);
       if (a.dynamic_only) filters.push("dynamic=yes");
       const result = await executeMikrotikCommand(
-        `/interface list member print${whereClause(filters)}`,
+        new Cmd("/interface list member print")
+          .raw(a.show_ids ? "show-ids" : undefined)
+          .raw(whereClause(filters).trim())
+          .build(),
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Interface membership listing failed.";
       return isEmpty(result)
         ? "No interface list members found matching the criteria."
         : `INTERFACE LIST MEMBERS:\n\n${result}`;
     },
   }),
 
+  defineTool({
+    name: "get_disabled_flags",
+    title: "Check Interface, Peer and Route Disabled Flags",
+    annotations: READ,
+    description:
+      "Read only disabled flags for up to 16 exact RouterOS IDs in one request. Select fresh IDs from list_interfaces, list_wireguard_peers or list_routes. Missing and unavailable targets are distinct from enabled rows.",
+    inputSchema: {
+      targets: flagTargets,
+    },
+    async handler(a, ctx) {
+      const targets = flagTargets.parse(a.targets);
+      const cmd = new Cmd(":do {");
+      for (const { menu, id } of targets) {
+        const find = new Cmd(`${menu} find where`).set(".id", id).build();
+        const get = new Cmd(`${menu} get`).raw(id).raw("disabled").build();
+        cmd.raw(
+          // RouterOS can return false for a nonexistent peer. Check existence after reading.
+          `:do { :local flag "unavailable"; :do { :set flag [${get}] } on-error={}; :if ([:len [${find}]]=0) do={:put "missing"} else={:put $flag} };`,
+        );
+      }
+      const values = (await executeMikrotikCommand(cmd.raw("}").build(), ctx))
+        .trim()
+        .split(/\r?\n/);
+      if (
+        values.length !== targets.length ||
+        values.some((v) => !["true", "false", "missing", "unavailable"].includes(v))
+      )
+        return "Error: Unable to verify disabled flags.";
+      return JSON.stringify(
+        targets.map((target, i) => ({
+          ...target,
+          disabled: values[i] === "true" || values[i] === "false" ? values[i] === "true" : null,
+          status: values[i] === "missing" || values[i] === "unavailable" ? values[i] : "found",
+        })),
+      );
+    },
+  }),
   defineTool({
     name: "enable_interface",
     title: "Enable a Network Interface",

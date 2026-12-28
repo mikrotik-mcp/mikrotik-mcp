@@ -21,6 +21,17 @@
     "interface_filter": {
       "type": "string"
     },
+    "in_interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "show_ids": {
+      "type": "boolean"
+    },
     "disabled_only": {
       "default": false,
       "type": "boolean"

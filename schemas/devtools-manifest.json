@@ -421,6 +421,7 @@
         "monitor_interface_traffic",
         "list_interface_lists",
         "list_interface_list_members",
+        "get_disabled_flags",
         "enable_interface",
         "disable_interface",
         "reset_interface_counters",
@@ -4936,6 +4937,18 @@
     },
     {
       "name": "list_interface_list_members",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_disabled_flags",
       "module": "interfaces",
       "group": "Interfaces",
       "noDevice": false,

@@ -87,7 +87,7 @@ Creates an IPv6 firewall FILTER rule (`/ipv6 firewall filter`) — the accept/dr
 
 **List IPv6 Firewall Filter Rules** · Risk: **read**
 
-Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional filtering by chain, action, address, protocol, interface, or state flags. Use get_firewall_rule_counters with family=ipv6 for stable .ids, comment lookups and traffic counters. For IPv4 filter rules use list_filter_rules; for IPv6 NAT use list_ipv6_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules; for IPv6 raw use list_ipv6_raw_rules.
+Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional filtering by chain, action, address, protocol, interface, or state flags. Use show_ids for stable IDs, in_interface and out_interface for exact directional matches, or get_firewall_rule_counters with family=ipv6 for counters. For IPv4 filter rules use list_filter_rules; for IPv6 NAT use list_ipv6_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules; for IPv6 raw use list_ipv6_raw_rules.
 
 | Parameter            | Required | Definition                           |
 | -------------------- | -------- | ------------------------------------ |
@@ -97,6 +97,9 @@ Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional fil
 | `dst_address_filter` | No       | `{"type":"string"}`                  |
 | `protocol_filter`    | No       | `{"type":"string"}`                  |
 | `interface_filter`   | No       | `{"type":"string"}`                  |
+| `in_interface`       | No       | `{"type":"string","minLength":1}`    |
+| `out_interface`      | No       | `{"type":"string","minLength":1}`    |
+| `show_ids`           | No       | `{"type":"boolean"}`                 |
 | `disabled_only`      | No       | `{"default":false,"type":"boolean"}` |
 | `invalid_only`       | No       | `{"default":false,"type":"boolean"}` |
 | `dynamic_only`       | No       | `{"default":false,"type":"boolean"}` |

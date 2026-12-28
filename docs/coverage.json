@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1499,
+  "toolCount": 1500,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -319,6 +319,7 @@
         "monitor_interface_traffic",
         "list_interface_lists",
         "list_interface_list_members",
+        "get_disabled_flags",
         "enable_interface",
         "disable_interface",
         "reset_interface_counters",

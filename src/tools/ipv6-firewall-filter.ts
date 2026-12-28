@@ -389,7 +389,7 @@ export const ipv6FirewallFilterTools: ToolModule = [
     annotations: READ,
     description:
       "Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional filtering by chain, action, address, protocol, interface, or state flags. " +
-      "Use get_firewall_rule_counters with family=ipv6 for stable .ids, comment lookups and traffic counters. " +
+      "Use show_ids for stable IDs, in_interface and out_interface for exact directional matches, or get_firewall_rule_counters with family=ipv6 for counters. " +
       "For IPv4 filter rules use list_filter_rules; for IPv6 NAT use list_ipv6_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules; for IPv6 raw use list_ipv6_raw_rules.",
     inputSchema: {
       chain_filter: z.string().optional(),
@@ -398,6 +398,9 @@ export const ipv6FirewallFilterTools: ToolModule = [
       dst_address_filter: z.string().optional(),
       protocol_filter: z.string().optional(),
       interface_filter: z.string().optional(),
+      in_interface: z.string().min(1).optional(),
+      out_interface: z.string().min(1).optional(),
+      show_ids: z.boolean().optional(),
       disabled_only: z.boolean().default(false),
       invalid_only: z.boolean().default(false),
       dynamic_only: z.boolean().default(false),
@@ -416,14 +419,20 @@ export const ipv6FirewallFilterTools: ToolModule = [
           `(in-interface~${quoted(a.interface_filter)} or out-interface~${quoted(a.interface_filter)})`,
         );
       }
+      if (a.in_interface) filters.push(`in-interface=${quoted(a.in_interface)}`);
+      if (a.out_interface) filters.push(`out-interface=${quoted(a.out_interface)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.invalid_only) filters.push("invalid=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
       const result = await executeMikrotikCommand(
-        `/ipv6 firewall filter print${whereClause(filters)}`,
+        new Cmd("/ipv6 firewall filter print")
+          .raw(a.show_ids ? "show-ids" : undefined)
+          .raw(whereClause(filters).trim())
+          .build(),
         ctx,
       );
+      if (looksLikeError(result)) return "Error: IPv6 filter listing failed.";
       return isEmpty(result)
         ? "No IPv6 firewall filter rules found matching the criteria."
         : `IPV6 FIREWALL FILTER RULES:\n\n${result}`;

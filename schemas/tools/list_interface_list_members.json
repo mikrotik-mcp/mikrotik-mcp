@@ -15,6 +15,9 @@
       "default": false,
       "description": "Only show dynamic members",
       "type": "boolean"
+    },
+    "show_ids": {
+      "type": "boolean"
     }
   }
 }
