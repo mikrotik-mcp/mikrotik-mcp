@@ -1416,6 +1416,7 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/dns/adlist": { values: "comment file url", switches: "disabled ssl-verify" },
   "/ip/dhcp-server": rowSetFields["/ip/dhcp-server"]!,
   "/ipv6/dhcp-server": rowSetFields["/ipv6/dhcp-server"]!,
   "/ipv6/dhcp-client": rowSetFields["/ipv6/dhcp-client"]!,
@@ -1595,6 +1596,7 @@ export const resetFields: FieldMap = {
   "/routing/bgp/instance": rowSetFields["/routing/bgp/instance"]!,
   "/routing/bgp/vpls": rowSetFields["/routing/bgp/vpls"]!,
   "/routing/bgp/vpn": rowSetFields["/routing/bgp/vpn"]!,
+  "/routing/filter/rule": { values: "chain comment rule", switches: "disabled" },
   "/routing/filter/select-rule": rowSetFields["/routing/filter/select-rule"]!,
   "/routing/gmp": rowSetFields["/routing/gmp"]!,
   "/routing/id": {

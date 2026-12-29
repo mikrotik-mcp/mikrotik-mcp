@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "On v7 list only rule or comment. Both are cleared with an empty string. Omit cleared fields from the update.",
       "type": "array",
       "items": {
         "type": "string",
@@ -13,10 +13,12 @@
     },
     "rule_id": {
       "type": "string",
-      "description": "Rule id, e.g. \"*3\""
+      "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+      "description": "Stable rule .id or zero-based row position. Prefer the .id."
     },
     "chain": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "rule": {
       "type": "string"

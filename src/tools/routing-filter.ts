@@ -10,12 +10,14 @@ import {
   defineTool,
 } from "../core/registry";
 import { unsetProperties } from "../core/schema";
+import { ruleResolver } from "./_resolve-rule-id";
+import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
-  yesno,
+  readBackUnavailable,
   whereClause,
   looksLikeError,
   isEmpty,
@@ -27,6 +29,36 @@ import {
 
 const UNSUPPORTED =
   "Routing filters are not available on this device (requires RouterOS v7 with the routing package).";
+
+const filterChain = z.string().min(1);
+const ruleReference = z
+  .string()
+  .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
+  .describe("Stable rule .id or zero-based row position. Prefer the .id.");
+async function missingRule(menu: string, ctx: ToolContext) {
+  const result = await executeMikrotikCommand(new Cmd(`${menu} print count-only`).build(), ctx);
+  return commandUnsupported(result)
+    ? UNSUPPORTED
+    : "Error: Routing filter rule not found. Refresh list_routing_filter_rules.";
+}
+
+/** Check the saved expression on the selected row even if other rules have the same chain. */
+export async function filterMismatch(
+  ctx: ToolContext,
+  menu: string,
+  id: string,
+  fields: { chain?: string; rule?: string; comment?: string; disabled?: boolean },
+) {
+  const check = new Cmd(`${menu} print count-only where`).set(".id", id);
+  if (fields.chain !== undefined) check.raw("and").set("chain", fields.chain);
+  if (fields.rule !== undefined)
+    check.raw("and").set(menu === "/routing filter" ? "action" : "rule", fields.rule);
+  if (fields.disabled !== undefined) check.raw("and").bool("disabled", fields.disabled);
+  if (fields.comment === "") check.raw("and !comment");
+  else if (fields.comment !== undefined) check.raw("and").set("comment", fields.comment);
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return `Error: Routing filter rule ${id} unconfirmed. Inspect the row before retrying.`;
+}
 
 export const routingFilterTools: ToolModule = [
   // ── Filter rules (chain + script-like rule) ───────────────────────────────
@@ -51,7 +83,7 @@ export const routingFilterTools: ToolModule = [
       const filters: string[] = [];
       if (a.chain_filter) filters.push(`chain=${quoted(a.chain_filter)}`);
       const result = await executeMikrotikCommand(
-        `${menu} print detail${whereClause(filters)}`,
+        `${menu} print detail${legacy ? "" : " show-ids"}${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -73,18 +105,16 @@ export const routingFilterTools: ToolModule = [
       "`place_before` takes a `.id` from list_routing_filter_rules to control insertion order. " +
       "Returns the new rule's `.id` on success. For route selection actions use list_routing_filter_select_rules.",
     inputSchema: {
-      chain: z.string().describe("Filter chain name, e.g. 'bgp-in'"),
+      chain: filterChain.describe("Filter chain name, e.g. 'bgp-in'"),
       rule: z
         .string()
         .describe('Match/action expression, e.g. "if (dst-len <= 24) { accept } else { reject }"'),
       comment: z.string().optional(),
       copy_from: addSelectors.copy_from,
       disabled: z.boolean().optional(),
-      place_before: z
-        .string()
-        .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
+      place_before: ruleReference
         .optional()
-        .describe("Insert before a rule ID or row number. Copies require a stable .id."),
+        .describe("Insert before a stable rule ID or zero-based row position."),
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
@@ -98,7 +128,20 @@ export const routingFilterTools: ToolModule = [
         .set(legacy ? "action" : "rule", legacy ? a.rule.trim().replace(/;$/, "") : a.rule)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
+      if (!legacy) {
+        const before =
+          a.place_before && /^\d+$/.test(a.place_before)
+            ? await ruleResolver(menu)(a.place_before, ctx)
+            : a.place_before;
+        if (before === null) return missingRule(menu, ctx);
+        return addVerifiedRow(
+          menu,
+          cmd,
+          ctx,
+          { copy_from: a.copy_from, place_before: before },
+          (id) => filterMismatch(ctx, menu, id, a),
+        );
+      }
       cmd.opt("place-before", a.place_before);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
@@ -119,9 +162,11 @@ export const routingFilterTools: ToolModule = [
       '(e.g. `"*3"`). Returns the updated rule\'s full detail. ' +
       "To toggle only enabled/disabled state use set_routing_filter_rule_enabled.",
     inputSchema: {
-      unset: unsetProperties,
-      rule_id: z.string().describe('Rule id, e.g. "*3"'),
-      chain: z.string().optional(),
+      unset: unsetProperties.describe(
+        "On v7 list only rule or comment. Both are cleared with an empty string. Omit cleared fields from the update.",
+      ),
+      rule_id: ruleReference,
+      chain: filterChain.optional(),
       rule: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -132,24 +177,47 @@ export const routingFilterTools: ToolModule = [
         return "Error: RouterOS 6 supports only simple accept, discard or reject actions here.";
       const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info(`Updating routing filter rule ${a.rule_id}`);
-      const base = `${menu} set ${quoteValue(a.rule_id)}`;
-      const cmd = new Cmd(base);
-      if (a.chain !== undefined) cmd.set("chain", a.chain);
-      if (a.rule !== undefined)
-        cmd.set(legacy ? "action" : "rule", legacy ? a.rule.trim().replace(/;$/, "") : a.rule);
-      if (a.comment !== undefined) cmd.set("comment", a.comment);
-      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
-
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
+      // CHR rejects !rule and !comment. Empty strings clear these fields.
+      if (
+        !legacy &&
+        a.unset?.some(
+          (key: string) => (key !== "rule" && key !== "comment") || a[key] !== undefined,
+        )
+      )
+        return "Error: Only rule and comment can be cleared. Omit the field from the update when using unset.";
+      const rule = legacy
+        ? a.rule?.trim().replace(/;$/, "")
+        : a.unset?.includes("rule")
+          ? ""
+          : a.rule;
+      const comment = !legacy && a.unset?.includes("comment") ? "" : a.comment;
+      if (
+        a.chain === undefined &&
+        rule === undefined &&
+        comment === undefined &&
+        a.disabled === undefined &&
+        !a.unset?.length
+      )
+        return "No updates specified.";
+      const id = await ruleResolver(menu)(a.rule_id, ctx);
+      if (!id) return missingRule(menu, ctx);
+      const cmd = new Cmd(`${menu} set`).set("numbers", id).opt("chain", a.chain);
+      if (rule !== undefined) cmd.set(legacy ? "action" : "rule", rule);
+      const built = cmd
+        .opt("comment", comment)
+        .bool("disabled", a.disabled)
+        .unset(legacy ? a.unset : undefined)
+        .build();
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update routing filter rule: ${result}`;
-      const details = await executeMikrotikCommand(
-        `${menu} print detail where .id=${quoteValue(a.rule_id)}`,
-        ctx,
-      );
+      const error = await filterMismatch(ctx, menu, id, { ...a, rule, comment });
+      if (error) return error;
+      const read = new Cmd(`${menu} print detail${legacy ? "" : " show-ids"} where`).set(".id", id);
+      const details = await executeMikrotikCommand(read.build(), ctx);
+      if (readBackUnavailable(details))
+        return `Error: Rule ${id} matched but details are unavailable. Read the list before retrying.`;
       return `Routing filter rule updated successfully:\n\n${details}`;
     },
   }),
@@ -163,15 +231,23 @@ export const routingFilterTools: ToolModule = [
       '`rule_id` takes the `.id` from list_routing_filter_rules (e.g. `"*3"`). ' +
       "This is destructive — the rule cannot be recovered. " +
       "To deactivate without deleting use set_routing_filter_rule_enabled.",
-    inputSchema: { rule_id: z.string().describe('Rule id, e.g. "*3"') },
+    inputSchema: { rule_id: ruleReference },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
       const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info(`Removing routing filter rule ${a.rule_id}`);
-      const result = await executeMikrotikCommand(`${menu} remove ${quoteValue(a.rule_id)}`, ctx);
+      const id = await ruleResolver(menu)(a.rule_id, ctx);
+      if (!id) return missingRule(menu, ctx);
+      const result = await executeMikrotikCommand(
+        new Cmd(`${menu} remove`).set("numbers", id).build(),
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to remove routing filter rule: ${result}`;
-      return `Routing filter rule '${a.rule_id}' removed successfully.`;
+      const check = new Cmd(`${menu} print count-only where`).set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Removal unconfirmed. Refresh list_routing_filter_rules.";
+      return `Routing filter rule '${id}' removed successfully.`;
     },
   }),
 
@@ -186,20 +262,23 @@ export const routingFilterTools: ToolModule = [
       "To permanently delete a rule use remove_routing_filter_rule; " +
       "to modify the rule's chain or expression use update_routing_filter_rule.",
     inputSchema: {
-      rule_id: z.string().describe('Rule id, e.g. "*3"'),
+      rule_id: ruleReference,
       enabled: z.boolean(),
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
       const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info(`Setting routing filter rule ${a.rule_id} enabled=${a.enabled}`);
-      const result = await executeMikrotikCommand(
-        `${menu} set ${quoteValue(a.rule_id)} disabled=${yesno(!a.enabled)}`,
-        ctx,
-      );
+      const id = await ruleResolver(menu)(a.rule_id, ctx);
+      if (!id) return missingRule(menu, ctx);
+      const cmd = new Cmd(`${menu} set`).set("numbers", id).bool("disabled", !a.enabled);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update routing filter rule: ${result}`;
-      return `Routing filter rule '${a.rule_id}' ${a.enabled ? "enabled" : "disabled"}.`;
+      return (
+        (await filterMismatch(ctx, menu, id, { disabled: !a.enabled })) ??
+        `Routing filter rule '${id}' ${a.enabled ? "enabled" : "disabled"}.`
+      );
     },
   }),
 

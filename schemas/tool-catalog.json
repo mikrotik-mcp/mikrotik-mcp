@@ -12061,7 +12061,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12115,6 +12115,7 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/dns/adlist",
               "/ip/dhcp-server",
               "/ipv6/dhcp-server",
               "/ipv6/dhcp-client",
@@ -12212,6 +12213,7 @@
               "/routing/bgp/instance",
               "/routing/bgp/vpls",
               "/routing/bgp/vpn",
+              "/routing/filter/rule",
               "/routing/filter/select-rule",
               "/routing/gmp",
               "/routing/id",
@@ -14948,6 +14950,7 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/dns/adlist",
               "/ip/dhcp-server",
               "/ipv6/dhcp-server",
               "/ipv6/dhcp-client",
@@ -15045,6 +15048,7 @@
               "/routing/bgp/instance",
               "/routing/bgp/vpls",
               "/routing/bgp/vpn",
+              "/routing/filter/rule",
               "/routing/filter/select-rule",
               "/routing/gmp",
               "/routing/id",
@@ -15255,7 +15259,6 @@
               "/iot/lora",
               "/iot/mqtt/brokers",
               "/iot/wiliot/servers",
-              "/ip/dns/adlist",
               "/ip/firewall/service-port",
               "/ip/hotspot/service-port",
               "/ip/ipsec/key/rsa",
@@ -15313,7 +15316,6 @@
               "/radius",
               "/routing/bgp/connection",
               "/routing/fantasy",
-              "/routing/filter/rule",
               "/system/scheduler",
               "/system/script",
               "/system/script/environment",
@@ -39103,6 +39105,7 @@
         "properties": {
           "chain": {
             "type": "string",
+            "minLength": 1,
             "description": "Filter chain name, e.g. 'bgp-in'"
           },
           "rule": {
@@ -39121,7 +39124,7 @@
             "type": "boolean"
           },
           "place_before": {
-            "description": "Insert before a rule ID or row number. Copies require a stable .id.",
+            "description": "Insert before a stable rule ID or zero-based row position.",
             "type": "string",
             "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
           }
@@ -39144,7 +39147,7 @@
         "type": "object",
         "properties": {
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "On v7 list only rule or comment. Both are cleared with an empty string. Omit cleared fields from the update.",
             "type": "array",
             "items": {
               "type": "string",
@@ -39153,10 +39156,12 @@
           },
           "rule_id": {
             "type": "string",
-            "description": "Rule id, e.g. \"*3\""
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+            "description": "Stable rule .id or zero-based row position. Prefer the .id."
           },
           "chain": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "rule": {
             "type": "string"
@@ -39187,7 +39192,8 @@
         "properties": {
           "rule_id": {
             "type": "string",
-            "description": "Rule id, e.g. \"*3\""
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+            "description": "Stable rule .id or zero-based row position. Prefer the .id."
           }
         },
         "required": ["rule_id"]
@@ -39209,7 +39215,8 @@
         "properties": {
           "rule_id": {
             "type": "string",
-            "description": "Rule id, e.g. \"*3\""
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+            "description": "Stable rule .id or zero-based row position. Prefer the .id."
           },
           "enabled": {
             "type": "boolean"

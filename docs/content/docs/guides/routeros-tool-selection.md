@@ -602,6 +602,33 @@ For [IPv4 relay](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/),
 
 For `update_bridge`, `update_vlan_interface` and `update_ip_dhcp_relay`, supply the current `name` and the desired `new_name`. The tools check for collisions and verify the replacement on the original row ID. To check a neighboring port, read `lldp-system-name`, `lldp-port-description` and `lldp-ttl` from `/ip/neighbor/lldp` with `read_routeros_table`. Treat these values as claims from the peer.
 
+## Reset a routing filter or DNS adlist
+
+Use `list_routing_filter_rules` to read the stable ID of a [routing filter rule](https://manual.mikrotik.com/docs/cli-reference/routing/filter/rule/).
+A position can change after another operator inserts a rule. The add, update, toggle and remove tools resolve positions before writing.
+For a single edit, pass `comment: ""` to clear the comment or `rule: ""` to clear the expression. Review the chain before enabling an empty rule.
+
+For a reset, preview `reset_routeros_properties` with the actual ID and the intended chain, expression and disabled state.
+On CHR 7.26rc4 an omitted comment survived reset. Set it explicitly if it must change.
+
+```json
+{
+  "menu": "/routing/filter/rule",
+  "id": "*A",
+  "properties": {
+    "chain": "lab",
+    "rule": "if (dst-len > 24) { reject }",
+    "disabled": true,
+    "comment": "Review before enabling"
+  }
+}
+```
+
+For a disabled [DNS adlist](https://manual.mikrotik.com/docs/cli-reference/ip/dns/adlist/), use `menu: "/ip/dns/adlist"` and supply `disabled: true` with one existing router file or one HTTPS URL of the same source type.
+Omitting the source can erase it. The tool rejects duplicate sources and requests `ssl-verify=yes` for URLs.
+Check the preview and repeat the request with its `confirm_target`. Source verification confirms the saved row and disabled state.
+CHR 7.26rc4 omitted the TLS setting on readback. Check the certificate and import status separately.
+
 ## Set a routing selection rule
 
 Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and one [selection action](https://manual.mikrotik.com/docs/cli-reference/routing/filter/select-rule/). For example, set `properties` to `{"chain":"lab","do-select-num":"distance>smallest-none-best","disabled":true}`. Grouping takes a target chain, as in `"do-group-prfx":"dst>next"`. Use `describe_routeros_fields` to list the supported properties and comparisons.

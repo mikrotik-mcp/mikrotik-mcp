@@ -1,3 +1,4 @@
+import { filterMismatch } from "./routing-filter";
 import { isPonChange, ponInputs, writePon } from "./_pon";
 import { cmrActions, cmrActionFields, writeCmrActions, describeCmrAction } from "./_cmr-actions";
 import {
@@ -351,6 +352,75 @@ const macsecCiphers = z
     "Ordered comma-separated list of aes-gcm-128, aes-gcm-256, aes-gcm-xpn-128 or aes-gcm-xpn-256. Verify support on both peers.",
   );
 const selectRule = "/routing/filter/select-rule";
+const filterRule = "/routing/filter/rule";
+const filterReset = z.object({
+  chain: z.string().min(1),
+  rule: z.string(),
+  comment: z.string().optional(),
+  disabled: z.boolean(),
+});
+const dnsAdlist = "/ip/dns/adlist";
+const sourceFields = {
+  url: z.string().url().max(1024).optional(),
+  file: z
+    .string()
+    .min(1)
+    .max(255)
+    .refine(
+      (value: string) =>
+        !/[\\:\p{Cc}]/u.test(value) &&
+        value.split("/").every((p: string) => !!p && p.trim() === p && p !== "." && p !== ".."),
+      "Use a relative path from /file print.",
+    )
+    .optional()
+    .describe("Existing RouterOS DNS blocklist file. Use the exact name from /file print."),
+  comment: z.string().max(512).optional().describe("Adlist comment. An empty string clears it."),
+};
+const adlistReset = z.object({
+  ...sourceFields,
+  disabled: z.literal(true),
+  "ssl-verify": z.literal(true).optional(),
+});
+
+function listURL(a: { file?: string; url?: string }) {
+  if ((a.file === undefined) === (a.url === undefined))
+    return "Error: Supply exactly one URL or router file.";
+  const url = a.url === undefined ? undefined : new URL(a.url);
+  if (url && (url.protocol !== "https:" || url.username || url.password || url.search || url.hash))
+    return "Error: Use an HTTPS URL without credentials, query or fragment.";
+  return url;
+}
+
+async function checkListSource(ctx: ToolContext, check: Cmd, file?: string, id?: string) {
+  if (file !== undefined) {
+    const staged = new Cmd("/file print count-only where")
+      .set("name", file)
+      .raw("and type!=directory and type!=disk");
+    if ((await executeMikrotikCommand(staged.build(), ctx)).trim() !== "1")
+      return "Error: Expected one existing adlist file.";
+  }
+  const duplicate = id
+    ? new Cmd(check.build()).raw(`and .id!=${quoted(id)}`).build()
+    : check.build();
+  if ((await executeMikrotikCommand(duplicate, ctx)).trim() !== "0")
+    return "Error: Duplicate or inaccessible list source.";
+}
+
+function adlistGuard(url: boolean) {
+  return url ? "and !file" : 'and (!url or url="")';
+}
+
+function guardAdlist(cmd: Cmd, selected: string, url: boolean) {
+  // RouterOS can retain a previous file alongside a new URL. Guard the row in the same request.
+  const match = new Cmd("/ip dns adlist find where")
+    .set(".id", selected)
+    .raw("and disabled=yes")
+    .raw(adlistGuard(url));
+  return new Cmd(`:if ([:len [${match.build()}]]=1) do={`)
+    .raw(cmd.build())
+    .raw('; :put "changed" } else={ :put "skipped" }');
+}
+
 const routeNumbers =
   "bgp-input-local-as bgp-input-remote-as bgp-local-pref bgp-med bgp-out-med bgp-output-local-as bgp-output-remote-as bgp-path-len bgp-path-peer-prepend bgp-path-prepend bgp-weight distance dst-len ospf-ext-metric ospf-ext-tag ospf-metric ospf-tag rip-ext-metric rip-ext-tag rip-metric rip-tag scope target-scope".split(
     " ",
@@ -2823,7 +2893,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target, confirm_scripts } = z
@@ -2872,6 +2942,21 @@ export const routerConfigTools: ToolModule = [
       if (updates) {
         properties.mode ??= "https";
         properties["check-certificate"] ??= "yes";
+      }
+      const filter = menu === filterRule ? filterReset.safeParse(properties) : undefined;
+      if (filter && !filter.success)
+        return "Error: Supply chain, rule and disabled for a routing filter reset.";
+      const list = menu === dnsAdlist ? adlistReset.safeParse(properties) : undefined;
+      if (list) {
+        if (!list.success)
+          return "Error: Reset requires disabled=true, a local file or HTTPS URL and certificate verification for HTTPS.";
+        const url = listURL(list.data);
+        if (typeof url === "string") return url;
+        if (url) {
+          properties.url = url.href;
+          properties["ssl-verify"] = true;
+        } else if (list.data["ssl-verify"] !== undefined)
+          return "Error: Use ssl-verify only with a URL.";
       }
       if (dhcp) properties[dhcpHooks[dhcp]] ??= "";
       const keys = Object.keys(properties);
@@ -2955,6 +3040,14 @@ export const routerConfigTools: ToolModule = [
         const issue = await clockDateError(properties.date, ctx);
         if (issue) return issue;
       }
+      if (list?.success && id) {
+        const source = new Cmd("/ip dns adlist print count-only where").set(
+          list.data.file ? "file" : "url",
+          properties.file ?? properties.url,
+        );
+        const problem = await checkListSource(ctx, source, list.data.file, id);
+        if (problem) return problem;
+      }
       const verifyHook = dhcp
         ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
         : undefined;
@@ -2979,8 +3072,8 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       const snapshot = async () => {
         if (id && !(await exists(path, id, ctx, guard, currentName))) return;
-        if (id && dhcp) {
-          // Bind only writable state to the preview. Never transfer existing script bodies.
+        if (id && (dhcp || list)) {
+          // Bind only writable state. Keep script bodies and previous list URLs on the router.
           const fields = fieldsOf(spec, true);
           const query = new Cmd(`${path} print as-value`)
             .set(
@@ -2989,6 +3082,7 @@ export const routerConfigTools: ToolModule = [
             )
             .raw("where")
             .set(".id", id);
+          if (list) query.raw("and disabled=yes").raw(adlistGuard(!!properties.url));
           const digest = await executeMikrotikCommand(
             `:local rows [${query.build()}]; :if ([:len $rows]=1) do={ :put [:convert [:serialize to=json options=json.no-string-conversion value=$rows] from=raw to=hex transform=sha512] }`,
             ctx,
@@ -3039,14 +3133,16 @@ export const routerConfigTools: ToolModule = [
       const before = await snapshot();
       if (!before)
         return currentName === undefined
-          ? "Error: Cannot verify one readable, static reset target."
+          ? list
+            ? "Error: Expected a disabled adlist of the same source type."
+            : "Error: Cannot verify one readable, static reset target."
           : "Error: Check the static interface ID and current name. Rename the interface separately.";
       const verified = verifiedResetSettings[menu];
       if (verified) {
         const problem = resetSettingsError(menu, parseKeyValues(before), properties, args);
         if (problem) return problem;
       }
-      const command = cmd.build();
+      const command = list && id ? guardAdlist(cmd, id, !!properties.url).build() : cmd.build();
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
       const approval = createHash("sha256")
@@ -3059,6 +3155,31 @@ export const routerConfigTools: ToolModule = [
       try {
         const sent = performance.now();
         const reply = await executeMikrotikCommand(command, ctx);
+        if (list && id) {
+          if (reply.trim() === "skipped")
+            return "Error: Expected a disabled adlist of the same source type.";
+          if (reply.trim() !== "changed")
+            return "Error: Adlist reset unconfirmed. Read the row before retrying.";
+          // CHR omits ssl-verify even after an explicit yes. Check only observable fields.
+          const check = new Cmd("/ip dns adlist print count-only where")
+            .set(".id", id)
+            .raw("and disabled=yes")
+            .raw(adlistGuard(!!properties.url))
+            .raw("and")
+            .set(properties.url ? "url" : "file", properties.url ?? properties.file);
+          if (properties.comment === "") check.raw("and !comment");
+          else if (properties.comment !== undefined)
+            check.raw("and").set("comment", properties.comment);
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+            return "Error: Adlist reset unconfirmed. Verify the source and disabled state.";
+          return "Disabled adlist source verified. Check TLS verification and import status separately.";
+        }
+        if (filter?.success && id && !reply.trim()) {
+          return (
+            (await filterMismatch(ctx, path, id, filter.data)) ??
+            "Reset accepted. Requested routing filter settings verified. Omitted fields may persist."
+          );
+        }
         if (addressList && id && !reply.trim()) {
           // A successful timed reset makes the row dynamic, invalidating the static precondition.
           return (
@@ -4406,24 +4527,7 @@ export const routerConfigTools: ToolModule = [
       copy_from: addSelectors.copy_from.describe(
         "For add only. Copy a stable .id and supply a new source. Adlists must be disabled and of the same source type.",
       ),
-      url: z.string().url().max(1024).optional(),
-      file: z
-        .string()
-        .min(1)
-        .max(255)
-        .refine(
-          (value: string) =>
-            !/[\\:\p{Cc}]/u.test(value) &&
-            value.split("/").every((p: string) => !!p && p.trim() === p && p !== "." && p !== ".."),
-          "Use a relative path from /file print.",
-        )
-        .optional()
-        .describe("Existing RouterOS DNS blocklist file. Use the exact name from /file print."),
-      comment: z
-        .string()
-        .max(512)
-        .optional()
-        .describe("Adlist comment. An empty string clears it."),
+      ...sourceFields,
       id: z
         .string()
         .regex(/^\*[0-9A-Fa-f]+$/)
@@ -4439,14 +4543,8 @@ export const routerConfigTools: ToolModule = [
       const adlist = a.action.startsWith("/ip/dns/adlist/");
       if (!adlist && (a.file !== undefined || a.comment !== undefined))
         return "Error: CRL sources accept only HTTPS URLs.";
-      if ((a.file === undefined) === (a.url === undefined))
-        return "Error: Supply exactly one URL or router file.";
-      const url = a.url === undefined ? undefined : new URL(a.url);
-      if (
-        url &&
-        (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
-      )
-        return "Error: Use an HTTPS URL without credentials, query or fragment.";
+      const url = listURL(a);
+      if (typeof url === "string") return url;
       if (
         (editing && a.copy_from !== undefined) ||
         editing !== (a.id !== undefined) ||
@@ -4455,13 +4553,6 @@ export const routerConfigTools: ToolModule = [
       )
         return "Error: Confirm the exact action, hostname or file, and ID when editing or copying. Use copy_from only for add.";
       const menu = adlist ? "/ip dns adlist" : "/certificate crl";
-      if (a.file !== undefined) {
-        const staged = new Cmd("/file print count-only where")
-          .set("name", a.file)
-          .raw("and type!=directory and type!=disk");
-        if ((await executeMikrotikCommand(staged.build(), ctx)).trim() !== "1")
-          return "Error: Expected one existing adlist file.";
-      }
       if (!adlist && (await isRouterOS7253(ctx)))
         return "Error: RouterOS 7.25.3 accepts only HTTP for CRLs. This tool requires HTTPS. No change made.";
       const selected = a.id ?? a.copy_from;
@@ -4470,12 +4561,10 @@ export const routerConfigTools: ToolModule = [
       const field = url ? "url" : "file";
       const source = url?.href ?? a.file;
       const check = new Cmd(`${menu} print count-only where`).set(field, source);
-      const duplicate =
-        editing && adlist
-          ? new Cmd(check.build()).raw(`and .id!=${quoted(a.id)}`).build()
-          : check.build();
-      if ((!editing || adlist) && (await executeMikrotikCommand(duplicate, ctx)).trim() !== "0")
-        return "Error: Duplicate or inaccessible list source.";
+      if (!editing || adlist) {
+        const problem = await checkListSource(ctx, check, a.file, editing ? a.id : undefined);
+        if (problem) return problem;
+      }
       const cmd = new Cmd(menu + (editing ? " set" : " add"))
         .opt("numbers", a.id)
         .opt("copy-from", a.copy_from)
@@ -4487,14 +4576,7 @@ export const routerConfigTools: ToolModule = [
       }
       let raw: string;
       if (selected && adlist) {
-        // RouterOS can retain a previous file alongside a new URL. Guard the row in the same request.
-        const match = new Cmd(`${menu} find where`)
-          .set(".id", selected)
-          .raw("and disabled=yes")
-          .raw(url ? "and !file" : 'and (!url or url="")');
-        const update = new Cmd(`:if ([:len [${match.build()}]]=1) do={`)
-          .raw(cmd.build())
-          .raw('; :put "changed" } else={ :put "skipped" }');
+        const update = guardAdlist(cmd, selected, !!url);
         raw = (await executeMikrotikCommand(update.build(), ctx)).trim();
         if (raw === "skipped") return "Error: Expected a disabled adlist of the same source type.";
         if (raw !== "changed") return "Error: Adlist change unconfirmed. Recheck before retrying.";

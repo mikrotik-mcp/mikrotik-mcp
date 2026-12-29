@@ -1056,8 +1056,9 @@ test.each([
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("*A\n*F\n*B");
+    .mockResolvedValueOnce("1");
+  if (name === "add_routing_filter_rule") command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("*A\n*F\n*B");
   expect(await run(name, input)).toContain("was applied");
   const write = command.mock.calls[2]?.[0];
   expect(write).toContain(`:put [${path} add `);
@@ -9007,4 +9008,139 @@ test("MACsec verification, failure, history and audit keep both key fields priva
       expect(JSON.stringify(output)).not.toContain(value);
   }
   expect(redactSecrets("cake=lab")).toBe("cake=lab");
+});
+
+test("routing filters resolve row positions once and verify the saved expression on that ID", async () => {
+  const menu = "/routing filter rule";
+  await run("list_routing_filter_rules", {});
+  expect(command.mock.calls[0][0]).toContain("print detail show-ids");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*F\n*A")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('*A X chain=lab rule=""');
+  const args = { rule_id: "1", unset: ["rule", "comment"] };
+  expect(await run("update_routing_filter_rule", args)).toContain("*A");
+  expect(command.mock.calls[1][0]).toBe(`${menu} set numbers=*A rule="" comment=""`);
+  expect(command.mock.calls[2][0]).toBe(
+    `${menu} print count-only where .id=*A and rule="" and !comment`,
+  );
+  expect(command.mock.calls[3][0]).toContain("show-ids where .id=*A");
+  command.mockClear();
+  expect(await run("update_routing_filter_rule", { ...args, rule: "reject" })).toContain(
+    "Only rule",
+  );
+  expect(await run("update_routing_filter_rule", { ...args, unset: ["chain"] })).toContain(
+    "Only rule",
+  );
+  for (const name of [
+    "update_routing_filter_rule",
+    "remove_routing_filter_rule",
+    "set_routing_filter_rule_enabled",
+  ])
+    await expect(run(name, { rule_id: "*1,*2", enabled: false })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("filter add returns a verified ID and failed readbacks do not report success", async () => {
+  const args = { chain: "lab", rule: "if (dst-len > 24) { reject }", disabled: true };
+  command.mockResolvedValueOnce("*F");
+  expect(await run("add_routing_filter_rule", args)).toContain("verified *F");
+  expect(command.mock.calls[0][0]).toContain(":put [/routing filter rule add");
+  expect(command.mock.calls[2][0]).toContain(
+    'where .id=*F and chain=lab and rule="if (dst-len > 24) { reject }" and disabled=yes',
+  );
+  for (const [name, value] of [
+    ["update_routing_filter_rule", "0"],
+    ["set_routing_filter_rule_enabled", "0"],
+    ["remove_routing_filter_rule", "1"],
+  ] as const) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce(value);
+    expect(await run(name, { rule_id: "*F", enabled: true, comment: "test" })).toContain(
+      "unconfirmed",
+    );
+  }
+  command.mockResolvedValueOnce("0");
+  expect(await run("remove_routing_filter_rule", { rule_id: "*F" })).toContain("not found");
+});
+test.each([
+  [
+    "/routing/filter/rule",
+    { chain: "lab", rule: "reject", comment: "edge", disabled: true },
+    "chain comment rule disabled",
+  ],
+  [
+    "/ip/dns/adlist",
+    { url: "https://example.org/list", comment: "edge", disabled: true },
+    "url file ssl-verify comment disabled",
+  ],
+  [
+    "/ip/dns/adlist",
+    { file: "list.txt", comment: "", disabled: true },
+    "url file ssl-verify comment disabled",
+  ],
+] as const)(
+  "reset on %s verifies saved fields, rejects missing rows and stale previews",
+  async (menu, properties, fields) => {
+    const tool = "reset_routeros_properties";
+    const request = { menu, properties, id: "*A" };
+    expect(cliToolForQuery(`${menu}/reset`)).toBe(tool);
+    const inspect = [
+      "self reset cmd",
+      ...`numbers ${fields}`.split(" ").map((k) => `child ${k} arg`),
+    ].join("\n");
+    const list = menu === "/ip/dns/adlist";
+    const preview = (state = "a") => {
+      if ("file" in properties) command.mockResolvedValueOnce("1");
+      if (list) command.mockResolvedValueOnce("0");
+      return command
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(list ? state.repeat(128) : state);
+    };
+    preview();
+    const plan = JSON.parse((await run(tool, request)) as string);
+    expect(plan.command).toContain("reset numbers=*A");
+    if (list) expect(plan.command).toContain("find where .id=*A and disabled=yes");
+    if ("url" in properties) expect(plan.command).toContain("ssl-verify=yes");
+    const apply = () => run(tool, { ...request, confirm_target: plan.confirm_target });
+    preview("b");
+    expect(await apply()).toContain("Preview again");
+    for (const [count, result] of [
+      ["0", "unconfirmed"],
+      ["1", "verified"],
+    ] as const) {
+      preview()
+        .mockResolvedValueOnce(list ? "changed" : "")
+        .mockResolvedValueOnce(count);
+      expect(await apply()).toContain(result);
+      const check = command.mock.calls.at(-1)?.[0];
+      expect(check).toContain("print count-only where .id=*A");
+      expect(check).toContain("disabled=yes");
+      expect(check).toContain("file" in properties ? "!comment" : "comment=edge");
+    }
+  },
+);
+test("filter resets require a chain and adlist resets cannot enable a list or bypass HTTPS", async () => {
+  const reset = (menu: string, properties: Record<string, unknown>) =>
+    run("reset_routeros_properties", { menu, id: "*1", properties });
+  expect(await reset("/routing/filter/rule", { rule: "reject", disabled: true })).toContain(
+    "chain",
+  );
+  const ad = "/ip/dns/adlist",
+    url = "https://example.org/list";
+  for (const values of [
+    {},
+    { url, disabled: false },
+    { url, file: "list.txt" },
+    { file: "../list.txt" },
+    { file: "list.txt", "ssl-verify": true },
+    { url: "http://example.org" },
+    { url, "ssl-verify": false },
+  ]) {
+    expect(await reset(ad, { disabled: true, ...values })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  expect(await reset(ad, { url, disabled: true })).toContain("Duplicate");
+  expect(command.mock.calls[0][0]).toContain('and .id!="*1"');
 });

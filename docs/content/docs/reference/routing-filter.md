@@ -34,12 +34,12 @@ Adds a routing filter rule to a named chain (`/routing filter rule add`) — def
 
 | Parameter      | Required | Definition                                                                                                                                                           |
 | -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chain`        | Yes      | Filter chain name, e.g. 'bgp-in' `{"type":"string"}`                                                                                                                 |
+| `chain`        | Yes      | Filter chain name, e.g. 'bgp-in' `{"type":"string","minLength":1}`                                                                                                   |
 | `rule`         | Yes      | Match/action expression, e.g. "if (dst-len <= 24) { accept } else { reject }" `{"type":"string"}`                                                                    |
 | `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
 | `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 | `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
-| `place_before` | No       | Insert before a rule ID or row number. Copies require a stable .id. `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}`                                      |
+| `place_before` | No       | Insert before a stable rule ID or zero-based row position. `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}`                                               |
 
 ## update_routing_filter_rule
 
@@ -47,14 +47,14 @@ Adds a routing filter rule to a named chain (`/routing filter rule add`) — def
 
 Updates an existing routing filter rule's chain, script expression, comment, or enabled state (`/routing filter rule set`) on RouterOS v7. `rule_id` takes the `.id` from list_routing_filter_rules (e.g. `"*3"`). Returns the updated rule's full detail. To toggle only enabled/disabled state use set_routing_filter_rule_enabled.
 
-| Parameter  | Required | Definition                                                                                                                                                                                                                                                   |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unset`    | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `rule_id`  | Yes      | Rule id, e.g. "*3" `{"type":"string"}`                                                                                                                                                                                                                       |
-| `chain`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `rule`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `comment`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| Parameter  | Required | Definition                                                                                                                                                                               |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unset`    | No       | On v7 list only rule or comment. Both are cleared with an empty string. Omit cleared fields from the update. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `rule_id`  | Yes      | Stable rule .id or zero-based row position. Prefer the .id. `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}`                                                                  |
+| `chain`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                        |
+| `rule`     | No       | `{"type":"string"}`                                                                                                                                                                      |
+| `comment`  | No       | `{"type":"string"}`                                                                                                                                                                      |
+| `disabled` | No       | `{"type":"boolean"}`                                                                                                                                                                     |
 
 ## remove_routing_filter_rule
 
@@ -62,9 +62,9 @@ Updates an existing routing filter rule's chain, script expression, comment, or 
 
 Permanently removes a routing filter rule (`/routing filter rule remove`) on RouterOS v7. `rule_id` takes the `.id` from list_routing_filter_rules (e.g. `"*3"`). This is destructive — the rule cannot be recovered. To deactivate without deleting use set_routing_filter_rule_enabled.
 
-| Parameter | Required | Definition                             |
-| --------- | -------- | -------------------------------------- |
-| `rule_id` | Yes      | Rule id, e.g. "*3" `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                              |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `rule_id` | Yes      | Stable rule .id or zero-based row position. Prefer the .id. `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}` |
 
 ## set_routing_filter_rule_enabled
 
@@ -72,10 +72,10 @@ Permanently removes a routing filter rule (`/routing filter rule remove`) on Rou
 
 Enables or disables a routing filter rule (`/routing filter rule set disabled=`) on RouterOS v7 without removing it. `rule_id` takes the `.id` from list_routing_filter_rules (e.g. `"*3"`). Set `enabled=true` to activate or `enabled=false` to deactivate. To permanently delete a rule use remove_routing_filter_rule; to modify the rule's chain or expression use update_routing_filter_rule.
 
-| Parameter | Required | Definition                             |
-| --------- | -------- | -------------------------------------- |
-| `rule_id` | Yes      | Rule id, e.g. "*3" `{"type":"string"}` |
-| `enabled` | Yes      | `{"type":"boolean"}`                   |
+| Parameter | Required | Definition                                                                                                              |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `rule_id` | Yes      | Stable rule .id or zero-based row position. Prefer the .id. `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}` |
+| `enabled` | Yes      | `{"type":"boolean"}`                                                                                                    |
 
 ## list_routing_filter_select_rules
 

@@ -5,6 +5,7 @@
   "properties": {
     "chain": {
       "type": "string",
+      "minLength": 1,
       "description": "Filter chain name, e.g. 'bgp-in'"
     },
     "rule": {
@@ -23,7 +24,7 @@
       "type": "boolean"
     },
     "place_before": {
-      "description": "Insert before a rule ID or row number. Copies require a stable .id.",
+      "description": "Insert before a stable rule ID or zero-based row position.",
       "type": "string",
       "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
     }

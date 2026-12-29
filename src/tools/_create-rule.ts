@@ -3,7 +3,13 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { rowId } from "./_row-operation";
 import { routerOSVersion } from "../core/routeros-v6";
-import { Cmd, extractCreatedId, readBackUnavailable, looksLikeError } from "../core/routeros";
+import {
+  Cmd,
+  commandUnsupported,
+  extractCreatedId,
+  readBackUnavailable,
+  looksLikeError,
+} from "../core/routeros";
 import { parseRecords } from "../core/routeros-parse";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
 
@@ -64,6 +70,7 @@ export async function addVerifiedRow(
     return "Error: Destination already exists or could not be verified. No row added.";
   cmd.opt("copy-from", source).opt("place-before", before);
   const reply = (await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx)).trim();
+  if (commandUnsupported(reply)) return "Error: Creation is not supported on this router.";
   if (looksLikeError(reply))
     return "Error: RouterOS rejected creation. Check the table before retrying.";
   // CHR may replace a Btrfs subvolume's temporary add ID immediately.

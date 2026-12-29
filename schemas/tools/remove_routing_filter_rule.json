@@ -5,7 +5,8 @@
   "properties": {
     "rule_id": {
       "type": "string",
-      "description": "Rule id, e.g. \"*3\""
+      "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+      "description": "Stable rule .id or zero-based row position. Prefer the .id."
     }
   },
   "required": ["rule_id"]
