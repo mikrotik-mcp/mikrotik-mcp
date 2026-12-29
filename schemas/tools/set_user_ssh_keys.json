@@ -12,7 +12,7 @@
       "minLength": 1
     },
     "info": {
-      "description": "Key label. A trailing OpenSSH comment takes precedence.",
+      "description": "Key label. An inline key's trailing comment takes precedence. For file imports the explicit label takes precedence.",
       "type": "string"
     },
     "reason": {

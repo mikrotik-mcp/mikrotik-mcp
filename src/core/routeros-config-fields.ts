@@ -2663,7 +2663,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     "/special-login": { values: "channel copy-from disabled port user" },
     "/user": { values: `${dedicatedEditFields["/user"]!.values} disabled password` },
     "/user/group": { values: dedicatedEditFields["/user/group"]!.values },
-    "/user/ssh-keys": { values: "user key info comment", aliases: { user: "username" } },
+    "/user/ssh-keys": { values: "user key info comment copy-from", aliases: { user: "username" } },
     "/task": {
       values:
         "append copy-from file-name max-lines max-size no-header-paging save-interval save-timestamp source switch-to",

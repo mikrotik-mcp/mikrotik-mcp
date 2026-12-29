@@ -21,8 +21,8 @@ const fingerprint = `SHA256:${digest}`;
 const username = "guest";
 const target = JSON.stringify(["lab", username, fingerprint]);
 const add = "add_user_ssh_key";
-function row(fp = fingerprint, user = username) {
-  return ["*B", user, "ed25519", "", fp, "my laptop", ""]
+function row(fp = fingerprint, user = username, info = "my laptop", comment = "") {
+  return ["*B", user, "ed25519", "", fp, info, comment]
     .map((v) => `${Buffer.byteLength(v)}:${v},\r\n`)
     .join("");
 }
@@ -41,12 +41,16 @@ test("SSH add previews a fingerprint locally and binds it to the device and user
   ])
     expect(await run(add, { ...input, confirm_target: wrong })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("*b").mockResolvedValueOnce(row());
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*b")
+    .mockResolvedValueOnce(row(fingerprint, username, "laptop", "work laptop"));
   expect(await run(add, { ...input, confirm_target: target })).toContain("*B verified");
-  expect(command.mock.calls[0]?.[0]).toBe(
-    `:put [/user ssh-keys add user=guest key="${key} laptop" info=alternate comment="work laptop"]`,
+  expect(command.mock.calls[0]?.[0]).toContain("and user=guest");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    `:put [/user ssh-keys add user=[/user find where name="guest"] key="${key} laptop" info=alternate comment="work laptop"]`,
   );
-  expect(command.mock.calls[1]?.[0]).toContain("/user ssh-keys print as-value where user=guest");
+  expect(command.mock.calls[2]?.[0]).toContain("/user ssh-keys print as-value where user=guest");
 });
 
 test("SSH inline assignment rejects private, multiline and malformed data without device I/O", async () => {
@@ -69,12 +73,12 @@ test("SSH assignment does not trust a stale row, an unrelated fingerprint or a f
     row().replace("*B", "*C"),
     "unparseable",
   ]) {
-    command.mockResolvedValueOnce("*B").mockResolvedValueOnce(response);
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("*B").mockResolvedValueOnce(response);
     expect(await run(add, { username, key, confirm_target: target })).toContain("unconfirmed");
   }
-  command.mockResolvedValueOnce(`failure: ${key}`);
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce(`failure: ${key}`);
   expect(await run(add, { username, key, confirm_target: target })).not.toContain(key);
-  expect(command).toHaveBeenCalledTimes(9);
+  expect(command).toHaveBeenCalledTimes(14);
 });
 
 test("SSH import carries the info label and does not mistake a negative acknowledgement for success", async () => {
@@ -88,8 +92,91 @@ test("SSH import carries the info label and does not mistake a negative acknowle
   expect(await run("set_user_ssh_keys", input)).toContain("Failed to import");
   expect(await run("set_user_ssh_keys", input)).toContain("imported successfully");
   expect(command.mock.calls[1]?.[0]).toBe(
-    '/user ssh-keys import user=guest public-key-file="public key.pub" info="my laptop"',
+    '/user ssh-keys import user=[/user find where name="guest"] public-key-file="public key.pub" info="my laptop"',
   );
+});
+
+test("SSH copies bind the source ID to a local preview and verify inherited labels", async () => {
+  const copy_from = "*a";
+  const args = { username, key, copy_from };
+  const confirm_target = JSON.stringify(["lab", username, fingerprint, "*A"]);
+  expect(await run(add, args)).toContain(confirm_target);
+  expect(await run(add, { ...args, confirm_target: target })).toMatch(/^Error:/);
+  expect(await run(add, { ...args, copy_from: "*B", confirm_target })).toMatch(/^Error:/);
+  await expect(run(add, { ...args, copy_from: "*A;quit" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const source = "2:*A,5:other,9:my laptop,4:work,";
+  const apply = () => run(add, { ...args, confirm_target });
+  const prepare = () =>
+    command
+      .mockReset()
+      .mockResolvedValueOnce(source)
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*B");
+  prepare().mockResolvedValueOnce(row(fingerprint, username, "my laptop", "work"));
+  expect(await apply()).toContain("*B verified");
+  expect(command.mock.calls[0]?.[0]).toContain("ssh-keys print as-value where .id=*A");
+  expect(command.mock.calls[1]?.[0]).toContain("count-only where fingerprint=");
+  expect(command.mock.calls[1]?.[0]).not.toContain("user=");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    `user=[/user find where name="guest"] key="${key}" copy-from=*A`,
+  );
+  for (const wrong of [
+    row(),
+    row(fingerprint, username, "other", "work"),
+    row("other", username, "my laptop", "work"),
+  ]) {
+    prepare().mockResolvedValueOnce(wrong);
+    expect(await apply()).toContain("unconfirmed");
+  }
+  prepare().mockResolvedValueOnce(row(fingerprint, username, "", ""));
+  expect(await run(add, { ...args, confirm_target, info: "", comment: "" })).toContain("verified");
+  expect(command.mock.calls[2]?.[0]).toContain('copy-from=*A info="" comment=""');
+});
+
+test("SSH copies reject missing sources, reused keys, duplicate assignments and stale IDs", async () => {
+  const input = {
+    username,
+    key,
+    copy_from: "*A",
+    confirm_target: JSON.stringify(["lab", username, fingerprint, "*A"]),
+  };
+  const source = "2:*A,5:other,0:,0:,";
+  for (const answer of [
+    "",
+    source.replace("*A", "*C"),
+    source.replace("5:other", `${fingerprint.length}:${fingerprint}`),
+  ]) {
+    command.mockReset().mockResolvedValueOnce(answer);
+    expect(await run(add, input)).toMatch(/^Error:/);
+    expect(command).toHaveBeenCalledTimes(1);
+  }
+  command.mockReset().mockResolvedValueOnce(source).mockResolvedValueOnce("1");
+  expect(await run(add, input)).toContain("already assigned");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const reply of ["", "*A"]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce(source)
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce(reply);
+    expect(await run(add, input)).toContain("unconfirmed");
+  }
+  command.mockReset().mockResolvedValueOnce("0").mockRejectedValueOnce(new Error(key));
+  expect(await run(add, { username, key, confirm_target: target })).toContain("unconfirmed");
+});
+
+test("SSH public imports verify explicit info and escape the exact user inside the selector", async () => {
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("2:*B,5:guest,5:other,");
+  expect(
+    await run("set_user_ssh_keys", { username, key_file: "public.pub", info: "laptop" }),
+  ).toContain("Failed to import");
+  command.mockReset().mockResolvedValueOnce("").mockResolvedValueOnce("failure: no user");
+  await run("set_user_ssh_keys", { username: 'lab"] ; quit', key_file: "public.pub" });
+  expect(command.mock.calls[1]?.[0]).toContain('user=[/user find where name="lab\\"] ; quit"]');
 });
 
 test("SSH inventory projects metadata and removal verifies a single stable ID", async () => {

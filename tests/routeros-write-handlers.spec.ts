@@ -297,6 +297,7 @@ beforeEach(() => {
         text.includes("/ip pool print count-only where next-pool=") ||
         text.includes("/ip pool print count-only where .id=") ||
         text.includes("/ip dhcp-server print count-only where address-pool=") ||
+        text.includes("/user ssh-keys print count-only where fingerprint=") ||
         text.includes("/user print count-only where group=")
       )
         return "0";

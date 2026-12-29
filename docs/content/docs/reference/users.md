@@ -224,16 +224,17 @@ Export the router's user accounts and user-group configuration as a RouterOS scr
 
 **Assign an OpenSSH Public Key to a User** · Risk: **dangerous**
 
-Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to preview the device, username and SHA256 fingerprint locally. Verify them independently and repeat the target to apply. Use set_user_ssh_keys for files. Adding a key can disable password login for this user. Verify alternate management access first.
+Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to preview the device, username and SHA256 fingerprint locally. Verify them independently and repeat the target to apply. With copy_from, confirm the source ID too and supply a fresh public key. Use set_user_ssh_keys for files. Adding a key can disable password login for this user. Verify alternate management access first.
 
-| Parameter        | Required | Definition                                                                                                                                                                        |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `username`       | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `key`            | Yes      | Single public OpenSSH RSA, Ed25519 or ECDSA line. No private keys or PEM. `{"type":"string","maxLength":16384}`                                                                   |
-| `info`           | No       | Key label. A trailing OpenSSH comment takes precedence. `{"type":"string"}`                                                                                                       |
-| `comment`        | No       | `{"type":"string"}`                                                                                                                                                               |
-| `confirm_target` | No       | Repeat the exact device, username and fingerprint from the preview. `{"type":"string"}`                                                                                           |
-| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                               |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`       | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                        |
+| `copy_from`      | No       | Stable source .id from list_user_ssh_keys. Inherit info and comment unless overridden. Requires a new public key unused on the router. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `key`            | Yes      | Single public OpenSSH RSA, Ed25519 or ECDSA line. No private keys or PEM. `{"type":"string","maxLength":16384}`                                                                          |
+| `info`           | No       | Key label. An inline key's trailing comment takes precedence. For file imports the explicit label takes precedence. `{"type":"string"}`                                                  |
+| `comment`        | No       | `{"type":"string"}`                                                                                                                                                                      |
+| `confirm_target` | No       | Repeat the exact target from the preview, including the source ID when copying. `{"type":"string"}`                                                                                      |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`        |
 
 ## set_user_ssh_keys
 
@@ -245,7 +246,7 @@ Import a public key file already on the router with /user ssh-keys import. Route
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `username` | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `key_file` | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `info`     | No       | Key label. A trailing OpenSSH comment takes precedence. `{"type":"string"}`                                                                                                       |
+| `info`     | No       | Key label. An inline key's trailing comment takes precedence. For file imports the explicit label takes precedence. `{"type":"string"}`                                           |
 | `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## list_user_ssh_keys

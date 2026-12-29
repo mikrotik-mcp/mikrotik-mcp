@@ -7,20 +7,25 @@
       "type": "string",
       "minLength": 1
     },
+    "copy_from": {
+      "description": "Stable source .id from list_user_ssh_keys. Inherit info and comment unless overridden. Requires a new public key unused on the router.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "key": {
       "type": "string",
       "maxLength": 16384,
       "description": "Single public OpenSSH RSA, Ed25519 or ECDSA line. No private keys or PEM."
     },
     "info": {
-      "description": "Key label. A trailing OpenSSH comment takes precedence.",
+      "description": "Key label. An inline key's trailing comment takes precedence. For file imports the explicit label takes precedence.",
       "type": "string"
     },
     "comment": {
       "type": "string"
     },
     "confirm_target": {
-      "description": "Repeat the exact device, username and fingerprint from the preview.",
+      "description": "Repeat the exact target from the preview, including the source ID when copying.",
       "type": "string"
     },
     "reason": {

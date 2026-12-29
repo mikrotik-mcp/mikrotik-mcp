@@ -150,9 +150,17 @@ const sshUser = z.string().trim().min(1);
 const keyInfo = z
   .string()
   .optional()
-  .describe("Key label. A trailing OpenSSH comment takes precedence.");
+  .describe(
+    "Key label. An inline key's trailing comment takes precedence. For file imports the explicit label takes precedence.",
+  );
 const sshWarning =
   "Adding a key can disable password login for this user. Verify alternate management access first.";
+// RouterOS accepts a unique account prefix for user=. Resolve the exact owner inside the write.
+function publicKeyOwner(username: string) {
+  const find = new Cmd("/user find where").raw(`name=${quoted(username)}`);
+  return `user=[${find.build()}]`;
+}
+
 function userKeys(username: string, ctx: ToolContext) {
   return projectedRecords(
     new Cmd("/user ssh-keys print as-value where").set("user", username),
@@ -203,7 +211,7 @@ async function importUserKey(
       extra ||
       added.user !== user ||
       !rowId.safeParse(added[".id"]).success ||
-      (privateKey && info && added.info !== info)
+      (info && added.info !== info)
     )
       return uncertain;
     return privateKey
@@ -841,11 +849,16 @@ export const userTools: ToolModule = [
     name: "add_user_ssh_key",
     title: "Assign an OpenSSH Public Key to a User",
     annotations: DANGEROUS,
-    description: `Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to preview the device, username and SHA256 fingerprint locally. Verify them independently and repeat the target to apply. Use set_user_ssh_keys for files. ${
+    description: `Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to preview the device, username and SHA256 fingerprint locally. Verify them independently and repeat the target to apply. With copy_from, confirm the source ID too and supply a fresh public key. Use set_user_ssh_keys for files. ${
       sshWarning
     }`,
     inputSchema: {
       username: sshUser,
+      copy_from: rowId
+        .optional()
+        .describe(
+          "Stable source .id from list_user_ssh_keys. Inherit info and comment unless overridden. Requires a new public key unused on the router.",
+        ),
       key: z
         .string()
         .max(16384)
@@ -855,41 +868,84 @@ export const userTools: ToolModule = [
       confirm_target: z
         .string()
         .optional()
-        .describe("Repeat the exact device, username and fingerprint from the preview."),
+        .describe(
+          "Repeat the exact target from the preview, including the source ID when copying.",
+        ),
     },
     async handler(a, ctx) {
       const parsed = inspectPublicKey(a.key);
       if (!parsed) return "Error: Expected a valid single OpenSSH public key.";
-      const target = JSON.stringify([ctx.device ?? "default", a.username, parsed.fingerprint]);
+      const source = a.copy_from?.toUpperCase();
+      const target = JSON.stringify([
+        ctx.device ?? "default",
+        a.username,
+        parsed.fingerprint,
+        ...(source ? [source] : []),
+      ]);
       const label =
-        parsed.hasLabel && a.info !== undefined
-          ? " The key's trailing comment overrides info."
-          : "";
+        parsed.label && a.info !== undefined ? " The key's trailing comment overrides info." : "";
       if (a.confirm_target === undefined)
         return `Preview only. ${sshWarning}${label} Confirm with confirm_target: ${target}`;
       if (a.confirm_target !== target)
-        return "Error: Confirm the exact device, username and key fingerprint.";
+        return "Error: Confirm the exact device, username, key fingerprint and any copy source.";
+
+      let info = parsed.label || a.info;
+      let comment = a.comment;
+      if (source) {
+        const rows = await projectedRecords(
+          new Cmd("/user ssh-keys print as-value where").set(".id", source),
+          [".id", "fingerprint", "info", "comment"],
+          ctx,
+        );
+        const row = rows?.[0];
+        if (!row?.fingerprint || rows?.length !== 1 || row[".id"]?.toUpperCase() !== source)
+          return "Error: Missing or unreadable source. Refresh list_user_ssh_keys.";
+        if (row.fingerprint === parsed.fingerprint)
+          return "Error: Use a new public key for the copy.";
+        info ??= row.info;
+        comment ??= row.comment;
+      }
+      const duplicate = new Cmd("/user ssh-keys print count-only where").set(
+        "fingerprint",
+        parsed.fingerprint,
+      );
+      if (!source) duplicate.raw("and").set("user", a.username);
+      if ((await executeMikrotikCommand(duplicate.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: Public key already assigned or unavailable for verification. Check list_user_ssh_keys.";
       const cmd = new Cmd("/user ssh-keys add")
-        .set("user", a.username)
+        .raw(publicKeyOwner(a.username))
         .set("key", a.key)
-        .opt("info", a.info)
-        .opt("comment", a.comment);
+        .opt("copy-from", source);
+      if (a.info !== undefined) cmd.set("info", a.info);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      const uncertain =
+        "Error: Public key assignment unconfirmed. Check list_user_ssh_keys before retrying.";
       const result = await executeMikrotikCommand(
         new Cmd(":put").raw(`[${cmd.build()}]`).build(),
         ctx,
-      );
+      ).catch(() => undefined);
+      if (result === undefined) return uncertain;
       if (looksLikeError(result)) return "Error: RouterOS rejected the public key.";
       const id = rowId.safeParse(result.trim());
+      if (
+        (!id.success && (source || result.trim())) ||
+        (source && id.data?.toUpperCase() === source)
+      )
+        return uncertain;
       const rows = await userKeys(a.username, ctx);
       const found = rows?.filter(
-        (r) =>
-          r.user === a.username &&
-          r.fingerprint === parsed.fingerprint &&
-          (!id.success || r[".id"]?.toUpperCase() === id.data.toUpperCase()),
+        (r) => r.user === a.username && r.fingerprint === parsed.fingerprint,
       );
-      const verified = rowId.safeParse(found?.[0]?.[".id"]);
-      if (found?.length !== 1 || !verified.success || (!id.success && result.trim()))
-        return "Error: Public key assignment unconfirmed. Check list_user_ssh_keys before retrying.";
+      const assigned = found?.[0];
+      const verified = rowId.safeParse(assigned?.[".id"]);
+      if (
+        found?.length !== 1 ||
+        !verified.success ||
+        (id.success && verified.data.toUpperCase() !== id.data.toUpperCase()) ||
+        (info !== undefined && assigned?.info !== info) ||
+        (comment !== undefined && assigned?.comment !== comment)
+      )
+        return uncertain;
       return `SSH public key ${verified.data} verified for ${a.username} (${parsed.fingerprint}).${label}`;
     },
   }),
@@ -907,10 +963,10 @@ export const userTools: ToolModule = [
     },
     async handler(a, ctx) {
       const cmd = new Cmd("/user ssh-keys import")
-        .set("user", a.username)
+        .raw(publicKeyOwner(a.username))
         .set("public-key-file", a.key_file)
         .opt("info", a.info);
-      return importUserKey(cmd, a.username, false, ctx);
+      return importUserKey(cmd, a.username, false, ctx, a.info);
     },
   }),
   defineTool({

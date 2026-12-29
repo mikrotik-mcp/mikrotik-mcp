@@ -15,7 +15,7 @@ export function inspectPublicKey(line: string) {
     const blob = key.getPublicSSH();
     if (blob.toString("base64").replace(/=+$/, "") !== match[2]!.replace(/=+$/, "")) return;
     const digest = createHash("sha256").update(blob).digest("base64").replace(/=+$/, "");
-    return { type: key.type, fingerprint: `SHA256:${digest}`, hasLabel: !!match[3] };
+    return { type: key.type, fingerprint: `SHA256:${digest}`, label: match[3]?.trim() };
   } catch {
     // Reject malformed wire data without echoing parser exceptions.
   }
