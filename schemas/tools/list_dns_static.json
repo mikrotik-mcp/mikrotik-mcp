@@ -13,6 +13,15 @@
       "type": "string",
       "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
     },
+    "forward_to": {
+      "description": "Exact FWD target IP or named resolver group. Implies forwarding_fields.",
+      "type": "string",
+      "minLength": 1
+    },
+    "forwarding_fields": {
+      "description": "Project ID, name, regexp, type, forward-to, match-subdomain and disabled.",
+      "type": "boolean"
+    },
     "disabled_only": {
       "default": false,
       "type": "boolean"

@@ -131,15 +131,17 @@ Creates a static DNS record in `/ip dns static` — the local override table tha
 
 **List DNS Static Records** · Risk: **read**
 
-Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. "A", "CNAME", "MX"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.
+Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. "A", "CNAME", "MX"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). Use forwarding_fields or forward_to to see explicit forward-to and match-subdomain values. Inspect named groups with list_dns_forwarders. To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.
 
-| Parameter        | Required | Definition                                                                             |
-| ---------------- | -------- | -------------------------------------------------------------------------------------- |
-| `name_filter`    | No       | `{"type":"string"}`                                                                    |
-| `address_filter` | No       | `{"type":"string"}`                                                                    |
-| `type_filter`    | No       | `{"type":"string","enum":["A","AAAA","CNAME","NS","MX","TXT","SRV","FWD","NXDOMAIN"]}` |
-| `disabled_only`  | No       | `{"default":false,"type":"boolean"}`                                                   |
-| `regexp_only`    | No       | `{"default":false,"type":"boolean"}`                                                   |
+| Parameter           | Required | Definition                                                                                                |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `name_filter`       | No       | `{"type":"string"}`                                                                                       |
+| `address_filter`    | No       | `{"type":"string"}`                                                                                       |
+| `type_filter`       | No       | `{"type":"string","enum":["A","AAAA","CNAME","NS","MX","TXT","SRV","FWD","NXDOMAIN"]}`                    |
+| `forward_to`        | No       | Exact FWD target IP or named resolver group. Implies forwarding_fields. `{"type":"string","minLength":1}` |
+| `forwarding_fields` | No       | Project ID, name, regexp, type, forward-to, match-subdomain and disabled. `{"type":"boolean"}`            |
+| `disabled_only`     | No       | `{"default":false,"type":"boolean"}`                                                                      |
+| `regexp_only`       | No       | `{"default":false,"type":"boolean"}`                                                                      |
 
 ## get_dns_static
 

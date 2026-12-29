@@ -18,6 +18,7 @@ import {
   quoted,
 } from "../core/routeros";
 
+import { projectedRecords } from "./_projected-rows";
 import { rowId } from "./_row-operation";
 import { dnsForwarderTools } from "./_dns-forwarders";
 
@@ -359,12 +360,22 @@ export const dnsTools: ToolModule = [
       "Supports optional filters: name_filter (substring match on hostname), address_filter " +
       '(substring match on IP), type_filter (exact record type, e.g. "A", "CNAME", "MX"), ' +
       "disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). " +
+      "Use forwarding_fields or forward_to to see explicit forward-to and match-subdomain values. Inspect named groups with list_dns_forwarders. " +
       "To retrieve full field detail for one specific entry by `.id` use get_dns_static. " +
       "Returns a table of all matching static DNS records with their `.id` values.",
     inputSchema: {
       name_filter: z.string().optional(),
       address_filter: z.string().optional(),
       type_filter: recordType.optional(),
+      forward_to: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact FWD target IP or named resolver group. Implies forwarding_fields."),
+      forwarding_fields: z
+        .boolean()
+        .optional()
+        .describe("Project ID, name, regexp, type, forward-to, match-subdomain and disabled."),
       disabled_only: z.boolean().default(false),
       regexp_only: z.boolean().default(false),
     },
@@ -377,6 +388,18 @@ export const dnsTools: ToolModule = [
       if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.regexp_only) filters.push('regexp~"."');
+      if (a.forward_to) filters.push(`forward-to=${quoted(a.forward_to)}`);
+      if (a.forwarding_fields || a.forward_to) {
+        const rows = await projectedRecords(
+          new Cmd("/ip dns static print as-value").raw(whereClause(filters).trim()),
+          [".id", "name", "regexp", "type", "forward-to", "match-subdomain", "disabled"],
+          ctx,
+        );
+        if (!rows) return "Error: Could not read static DNS forwarding fields.";
+        return rows.length
+          ? JSON.stringify(rows)
+          : "No static DNS entries found matching the criteria.";
+      }
 
       const read = `/ip dns static print detail show-ids${whereClause(filters)}`;
       const result = await executeMikrotikCommand(

@@ -32706,7 +32706,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. \"A\", \"CNAME\", \"MX\"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.",
+      "description": "Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. \"A\", \"CNAME\", \"MX\"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). Use forwarding_fields or forward_to to see explicit forward-to and match-subdomain values. Inspect named groups with list_dns_forwarders. To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -32720,6 +32720,15 @@
           "type_filter": {
             "type": "string",
             "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
+          },
+          "forward_to": {
+            "description": "Exact FWD target IP or named resolver group. Implies forwarding_fields.",
+            "type": "string",
+            "minLength": 1
+          },
+          "forwarding_fields": {
+            "description": "Project ID, name, regexp, type, forward-to, match-subdomain and disabled.",
+            "type": "boolean"
           },
           "disabled_only": {
             "default": false,
