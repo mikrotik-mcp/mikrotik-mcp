@@ -36,6 +36,7 @@ import {
   quoteValue,
 } from "../core/routeros";
 
+const isAead = (name: string) => /^(?:aes-(?:128|192|256)-gcm|chacha20poly1305)$/.test(name.trim());
 const proposalAuth = z
   .string()
   .optional()
@@ -172,9 +173,7 @@ async function writeNamed(
     a[prop] = clearValues[kind][field];
   }
   if (kind === "proposal") {
-    const aead = input.enc_algorithms
-      ?.split(",")
-      .every((name) => /^(?:aes-(?:128|192|256)-gcm|chacha20poly1305)$/.test(name.trim()));
+    const aead = input.enc_algorithms?.split(",").every(isAead);
     if (aead && input.auth_algorithms)
       return "Error: AEAD provides authentication. Omit auth_algorithms.";
     if (!aead && input.auth_algorithms === "")
@@ -344,17 +343,17 @@ async function identityMethod(
   return { method };
 }
 
+// CHR returns empty values for these explicit defaults.
+const identityDefaults: Record<string, string> = {
+  "mode-config": "none",
+  "remote-certificate": "none",
+  "policy-template-group": "default",
+  "match-by": "remote-id",
+  "my-id": "auto",
+  "remote-id": "auto",
+};
 async function verifyIdentity(id: string, a: Record<string, unknown>, ctx: ToolContext) {
   const checks: string[] = [];
-  // CHR returns empty values for these explicit defaults.
-  const defaults: Record<string, string> = {
-    "mode-config": "none",
-    "remote-certificate": "none",
-    "policy-template-group": "default",
-    "match-by": "remote-id",
-    "my-id": "auto",
-    "remote-id": "auto",
-  };
   for (const field of [
     "peer",
     "auth-method",
@@ -375,7 +374,7 @@ async function verifyIdentity(id: string, a: Record<string, unknown>, ctx: ToolC
     const value = typeof input === "boolean" ? yesno(input) : input;
     if (typeof value !== "string") continue;
     const actual = `[:tostr [${identityValue(id, field)}]]`;
-    const empty = defaults[field] === value ? ` || (${actual}="")` : "";
+    const empty = identityDefaults[field] === value ? ` || (${actual}="")` : "";
     checks.push(`((${actual}=${quoted(value)})${empty})`);
   }
   if (!checks.length) return;
@@ -455,6 +454,226 @@ async function isPublicKeyFile(file: string, ctx: ToolContext) {
   return (await executeMikrotikCommand(probe.build(), ctx)).trim() === "true";
 }
 const ipsecAddress = z.union([z.ipv4(), z.ipv6()]);
+
+const peerMenu = "/ip/ipsec/peer";
+const profileMenu = "/ip/ipsec/profile";
+const proposalMenu = "/ip/ipsec/proposal";
+const policyMenu = "/ip/ipsec/policy";
+const identityMenu = "/ip/ipsec/identity";
+export const ipsecResetWarnings: Readonly<Record<string, string>> = {
+  "/interface/xfrm": "Repeat name, disabled=true and a numeric MTU on a disabled XFRM interface.",
+  [profileMenu]:
+    "Repeat the non-default name, all algorithms, lifetime, lifebytes, NAT traversal, current PPK mode, proposal check and DPD settings. Omit the failure count only if DPD is disabled. Disable dependent peers first.",
+  [proposalMenu]:
+    "Repeat name and disabled=true on a disabled non-default proposal. Disable dependent policies. Supply algorithms, PFS group and lifetime. Use empty auth-algorithms with AEAD.",
+  [peerMenu]:
+    "Repeat the disabled IKEv2 peer's name, address with prefix, profile and any local-address. Supply port for initiators (0 for default) and omit it for responders. Specify disabled=true, passive and send-initial-contact. Replace an existing PPK with ppk_secret. The preview restores the endpoint with set.",
+  [policyMenu]:
+    "Repeat disabled=true, template, both prefixes, protocol and proposal on a disabled static policy. Repeat group for a template. Otherwise repeat action, both ports and, for encryption, disabled peer, level, tunnel and ipsec-protocols. The preview restores both prefixes with set.",
+  [identityMenu]:
+    "Repeat disabled=true, disabled peer, auth-method, my-id, remote-id, match-by, generate-policy, mode-config, policy-template-group and any notrack-chain. For PSK replace ipsec_secret. For EAP repeat username, methods and remote certificate and replace ipsec_password. For digital signatures repeat both certificates.",
+};
+type ResetValues = Record<string, string | number | boolean>;
+const resetArguments = (v: ResetValues) =>
+  Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replaceAll("-", "_"), x]));
+const prefix = z.union([z.cidrv4(), z.cidrv6()]);
+const algorithmList = z.string().regex(/^[a-z0-9-]+(?:,[a-z0-9-]+)*$/);
+const validTimer = wholeSecondTimer("1h", 1);
+
+/** Pin the row and its traffic selectors before resetting any IPsec state. */
+export function ipsecResetTarget(
+  menu: string,
+  path: string,
+  id: string,
+  v: ResetValues,
+  credentials: Record<string, string | undefined>,
+) {
+  const error = `Error: ${ipsecResetWarnings[menu]}`;
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  const repeat = (...fields: string[]) => {
+    for (const k of fields) {
+      const x = v[k];
+      if (x === undefined || (typeof x === "string" && !x.trim())) return false;
+      find.raw("and");
+      if (typeof x === "boolean") find.bool(k, x);
+      else find.set(k, x);
+    }
+    return true;
+  };
+  const target: { find: Cmd; guard?: string; reapply?: Cmd } = { find };
+  if (menu !== profileMenu) {
+    if (v.disabled !== true) return error;
+    find.raw("and disabled=yes");
+  }
+  if (menu === profileMenu || menu === proposalMenu) {
+    if (
+      typeof v.name !== "string" ||
+      v.name === "default" ||
+      !repeat("name") ||
+      !validTimer.safeParse(v.lifetime).success
+    )
+      return error;
+    find.raw("and !default");
+    const profile = menu === profileMenu;
+    const uses = new Cmd(profile ? "/ip ipsec peer find where" : "/ip ipsec policy find where")
+      .set(profile ? "profile" : "proposal", v.name)
+      .raw("and disabled!=yes");
+    target.guard = `[:len [${uses.build()}]]=0`;
+    if (profile) {
+      const interval = dpdInterval.safeParse(v["dpd-interval"]);
+      if (
+        !interval.success ||
+        !interval.data ||
+        !z.uint32().safeParse(v.lifebytes).success ||
+        typeof v["nat-traversal"] !== "boolean" ||
+        !repeat("ppk") ||
+        ![
+          "dh-group",
+          "enc-algorithm",
+          "hash-algorithm",
+          "prf-algorithm",
+          "ppk",
+          "proposal-check",
+        ].every((k) => algorithmList.safeParse(v[k]).success)
+      )
+        return error;
+      const off = ["disable-dpd", "0s"].includes(seconds(interval.data));
+      if (
+        off
+          ? v["dpd-maximum-failures"] !== undefined
+          : !z.int().min(1).max(100).safeParse(v["dpd-maximum-failures"]).success
+      )
+        return error;
+    } else {
+      const enc = algorithmList.safeParse(v["enc-algorithms"]);
+      if (!enc.success || !algorithmList.safeParse(v["pfs-group"]).success) return error;
+      const aead = enc.data.split(",").every(isAead);
+      if (
+        aead ? v["auth-algorithms"] !== "" : !algorithmList.safeParse(v["auth-algorithms"]).success
+      )
+        return error;
+    }
+    return target;
+  }
+  find.raw("and !dynamic");
+  if (menu === peerMenu) {
+    if (
+      v["exchange-mode"] !== "ike2" ||
+      !prefix.safeParse(v.address).success ||
+      (v["local-address"] !== undefined && !ipsecAddress.safeParse(v["local-address"]).success) ||
+      typeof v.passive !== "boolean" ||
+      typeof v["send-initial-contact"] !== "boolean" ||
+      !repeat("name", "address", "exchange-mode", "profile")
+    )
+      return error;
+    if (v["local-address"] === undefined) find.raw("and !local-address");
+    else repeat("local-address");
+    if (v.passive) {
+      if (v.port !== undefined) return error;
+      find.raw("and passive=yes");
+    } else {
+      if (typeof v.port !== "number" || !peerPort.safeParse(v.port).success) return error;
+      if (v.port === 0) find.raw("and !port");
+      else repeat("port");
+      find.raw("and !passive");
+    }
+    // CHR 7.26rc4 loses address and port and forces passive mode on reset.
+    target.reapply = new Cmd(`${path} set`)
+      .set("numbers", id)
+      .set("address", v.address!)
+      .bool("passive", v.passive)
+      .opt("port", v.port);
+    return target;
+  }
+  if (menu === policyMenu) {
+    find.raw("and !default and !active");
+    if (
+      typeof v.template !== "boolean" ||
+      !prefix.safeParse(v["src-address"]).success ||
+      !prefix.safeParse(v["dst-address"]).success ||
+      !repeat("src-address", "dst-address", "protocol")
+    )
+      return error;
+    // On 7.26rc4 both network selectors can become ::/0 despite explicit reset arguments.
+    target.reapply = new Cmd(`${path} set`)
+      .set("numbers", id)
+      .set("src-address", v["src-address"]!)
+      .set("dst-address", v["dst-address"]!);
+    const issue = policyConflict(resetArguments(v));
+    if (issue) return issue;
+    if (v.template) {
+      if (!repeat("template", "group", "proposal")) return error;
+      return target;
+    }
+    find.raw("and !template");
+    if (v.group !== undefined || !repeat("action", "src-port", "dst-port")) return error;
+    if (v.action === "discard") return target;
+    if (v.action !== "encrypt" || !repeat("proposal", "level", "tunnel", "ipsec-protocols"))
+      return error;
+  }
+  if (!repeat("peer")) return error;
+  const peer = new Cmd("/ip ipsec peer find where")
+    .set("name", v.peer!)
+    .raw("and !dynamic and disabled=yes");
+  target.guard = `[:len [${peer.build()}]]=1`;
+  if (menu === identityMenu) {
+    find.raw("and !key and !remote-key");
+    if (!repeat("auth-method", "generate-policy") || v["remote-id"] === "ignore") return error;
+    for (const [key, def] of Object.entries(identityDefaults)) {
+      if (key === "remote-certificate") continue;
+      if (v[key] === def) find.raw(`and !${key}`);
+      else if (!repeat(key)) return error;
+    }
+    if (v["notrack-chain"] === undefined) find.raw("and !notrack-chain");
+    else if (!repeat("notrack-chain")) return error;
+    const psk = v["auth-method"] === "pre-shared-key",
+      eap = v["auth-method"] === "eap";
+    if (psk !== !!credentials.ipsec_secret || eap !== !!credentials.ipsec_password) return error;
+    if (psk) {
+      find.raw("and !username");
+      if (
+        v["match-by"] !== "remote-id" ||
+        v.certificate !== undefined ||
+        v["remote-certificate"] !== undefined
+      )
+        return error;
+    } else {
+      if (v["remote-certificate"] === "none" || !repeat("remote-certificate")) return error;
+      if (!eap && (v["auth-method"] !== "digital-signature" || !repeat("certificate")))
+        return error;
+    }
+    if (eap) {
+      if (
+        v.certificate !== undefined ||
+        !eapMethods.safeParse(v["eap-methods"]).success ||
+        !repeat("username", "eap-methods")
+      )
+        return error;
+      find.raw("and !certificate");
+    } else if (v.username !== undefined || v["eap-methods"] !== undefined) return error;
+  }
+  return target;
+}
+
+/** Reuse the same on-device default and list comparisons as IPsec create and update. */
+export async function verifyIpsecReset(
+  ctx: ToolContext,
+  menu: string,
+  id: string,
+  values: ResetValues,
+) {
+  const fields = resetArguments(values);
+  if (menu === identityMenu) return verifyIdentity(id, fields, ctx);
+  const kind =
+    menu === profileMenu
+      ? "profile"
+      : menu === proposalMenu
+        ? "proposal"
+        : menu === peerMenu
+          ? "peer"
+          : "policy";
+  return verifyIpsec(kind, id, fields, ctx);
+}
 
 async function readIpsecTable(
   read: Cmd,

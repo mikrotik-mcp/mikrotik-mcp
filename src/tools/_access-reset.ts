@@ -2,7 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { resetCredentials, tunnelResetFields } from "../core/routeros-config-fields";
+import { ipsecResetTarget } from "./ipsec";
+import {
+  ipsecResetFields,
+  resetCredentials,
+  tunnelResetFields,
+} from "../core/routeros-config-fields";
 
 export const syncRule = "/file/sync";
 export const serialRule = "/port/remote-access";
@@ -111,13 +116,28 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
-  if (Object.hasOwn(tunnelResetFields, menu)) {
+  if (Object.hasOwn(ipsecResetFields, menu)) {
+    const target = ipsecResetTarget(menu, path, id, values, inputs);
+    if (typeof target === "string") return target;
+    return protectedReset(
+      ctx,
+      menu,
+      path,
+      id,
+      cmd,
+      inputs,
+      target.find,
+      target.guard,
+      target.reapply,
+    );
+  }
+  if (Object.hasOwn(tunnelResetFields, menu) || menu === "/interface/xfrm") {
     const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
     for (const key of ["name", "local-address", "remote-address", "tunnel-id", "mac-address"]) {
       if (values[key] !== undefined) find.raw("and").set(key, values[key]);
     }
     // IPv6 and 6to4 reset reject keys on CHR 7.26rc4. Never clear a key as a workaround.
-    if (!resetCredentials[menu]) find.raw("and !ipsec-secret");
+    if (menu !== "/interface/xfrm" && !resetCredentials[menu]) find.raw("and !ipsec-secret");
     return protectedReset(ctx, menu, path, id, cmd, inputs, find);
   }
   if (menu === syncRule || menu === serialRule || menu === netinstallRule) {
@@ -357,6 +377,7 @@ function protectedReset(
   inputs: Record<string, string | undefined>,
   find: Cmd,
   unused = "",
+  reapply?: Cmd,
 ) {
   const preview = new Cmd(cmd.build());
   const proofs: string[] = [];
@@ -365,7 +386,8 @@ function protectedReset(
   for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
     if (!value) {
-      if (menu === socksify || field === "will-message") find.raw("and").set(field, "");
+      if (menu === socksify || field === "will-message" || field === "ppk-secret")
+        find.raw("and").set(field, "");
       else find.raw(`and !${field}`);
       continue;
     }
@@ -393,6 +415,11 @@ function protectedReset(
   const read = guard(
     `:local state [${get.build()}]; :put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,
   );
+  if (reapply) {
+    const suffix = `; ${reapply.build()}`;
+    cmd.raw(suffix);
+    preview.raw(suffix);
+  }
   const redacted = guard(preview.build(), true);
   return {
     command: guard(cmd.build()),

@@ -127,6 +127,7 @@ import {
   editorInputName,
   resetFields,
   tunnelResetFields,
+  ipsecResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -155,6 +156,7 @@ import {
   packetTypes,
   normalizeGroupMethods,
 } from "../core/user-manager-fields";
+import { verifyIpsecReset, ipsecResetWarnings } from "./ipsec";
 import { verifyTunnelDscp, tunnelMacError } from "./ipv6-tunnels";
 import {
   eventScriptError,
@@ -338,6 +340,8 @@ function preview(menu: string, spec: FieldList, creating = false) {
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Object.keys(tunnelResetFields).map((menu) => [menu, "Tunnel"])),
+  ...Object.fromEntries(Object.keys(ipsecResetFields).map((menu) => [menu, "IPsec"])),
+  "/interface/xfrm": "XFRM interface",
   [romonPort]: "RoMON port",
   [ntpKey]: "NTP key",
   [packageSource]: "Package source",
@@ -3086,8 +3090,14 @@ const syncReplacement = syncPassword
   );
 const ipsecReplacement = z.string().min(1).max(512).optional();
 const resetInput = {
+  ppk_secret: settingsCredential.describe(
+    "Replacement static PPK for a disabled IKEv2 peer. Send separately over a trusted connection.",
+  ),
+  ipsec_password: settingsCredential.describe(
+    "Replacement password for a disabled EAP identity with a remote certificate. Send separately over a trusted connection.",
+  ),
   ipsec_secret: ipsecReplacement.describe(
-    "Replacement key for disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+    "Replacement key for a disabled IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
   ),
   sync_password: syncReplacement,
   confirm_files: confirmFiles,
@@ -4101,6 +4111,8 @@ export const routerConfigTools: ToolModule = [
         sim_pin: parsed.sim_pin,
         sync_password: parsed.sync_password,
         ipsec_secret: parsed.ipsec_secret,
+        ppk_secret: parsed.ppk_secret,
+        ipsec_password: parsed.ipsec_password,
         authentication_password: parsed.authentication_password,
         encryption_password: parsed.encryption_password,
         socks5_user: parsed.socks5_user,
@@ -4139,6 +4151,7 @@ export const routerConfigTools: ToolModule = [
         : undefined;
       const warning =
         tunnelWarning ??
+        ipsecResetWarnings[menu] ??
         resetWarnings[menu] ??
         containerWarning[menu] ??
         accessWarnings[menu] ??
@@ -4360,6 +4373,13 @@ export const routerConfigTools: ToolModule = [
         );
         if (problem) return problem;
       }
+      if (
+        menu === "/interface/xfrm" &&
+        (properties.disabled !== true ||
+          !interfaceName().safeParse(properties.name).success ||
+          !numericField(mtuBytes()).safeParse(properties.mtu).success)
+      )
+        return `Error: ${warning}`;
       if (tunnel) {
         const checked = tunnelReset.safeParse(properties);
         if (!checked.success || (parsed.ipsec_secret && properties["allow-fast-path"] !== false))
@@ -4806,6 +4826,11 @@ export const routerConfigTools: ToolModule = [
                       : "HotSpot");
             if (!after || !guarded.verified(after))
               return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
+            if (Object.hasOwn(ipsecResetFields, menu))
+              return (
+                (await verifyIpsecReset(ctx, menu, id, properties)) ??
+                "IPsec reset verified. Check dependencies and negotiation settings before enabling."
+              );
             return (
               (await verifyHook?.(id)) ??
               (await verifyRowSettings(ctx, path, id, properties)) ??

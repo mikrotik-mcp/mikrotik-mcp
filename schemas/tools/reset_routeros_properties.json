@@ -3,8 +3,20 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "ppk_secret": {
+      "description": "Replacement static PPK for a disabled IKEv2 peer. Send separately over a trusted connection.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "ipsec_password": {
+      "description": "Replacement password for a disabled EAP identity with a remote certificate. Send separately over a trusted connection.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "ipsec_secret": {
-      "description": "Replacement key for disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+      "description": "Replacement key for a disabled IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -172,6 +184,12 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/ip/ipsec/profile",
+        "/ip/ipsec/proposal",
+        "/ip/ipsec/peer",
+        "/ip/ipsec/identity",
+        "/ip/ipsec/policy",
+        "/interface/xfrm",
         "/interface/gre",
         "/interface/ipip",
         "/interface/eoip",

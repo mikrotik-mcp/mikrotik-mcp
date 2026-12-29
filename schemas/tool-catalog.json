@@ -12076,8 +12076,20 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "ppk_secret": {
+            "description": "Replacement static PPK for a disabled IKEv2 peer. Send separately over a trusted connection.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "ipsec_password": {
+            "description": "Replacement password for a disabled EAP identity with a remote certificate. Send separately over a trusted connection.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "ipsec_secret": {
-            "description": "Replacement key for disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+            "description": "Replacement key for a disabled IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12245,6 +12257,12 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ip/ipsec/profile",
+              "/ip/ipsec/proposal",
+              "/ip/ipsec/peer",
+              "/ip/ipsec/identity",
+              "/ip/ipsec/policy",
+              "/interface/xfrm",
               "/interface/gre",
               "/interface/ipip",
               "/interface/eoip",
@@ -15207,6 +15225,12 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ip/ipsec/profile",
+              "/ip/ipsec/proposal",
+              "/ip/ipsec/peer",
+              "/ip/ipsec/identity",
+              "/ip/ipsec/policy",
+              "/interface/xfrm",
               "/interface/gre",
               "/interface/ipip",
               "/interface/eoip",
@@ -15576,7 +15600,6 @@
               "/interface/macsec",
               "/interface/ppp-client",
               "/interface/ppp-server",
-              "/interface/xfrm",
               "/iot/bluetooth/advertisers/ad-structures",
               "/iot/bluetooth/whitelist",
               "/iot/lora/servers",
@@ -15629,10 +15652,6 @@
               "/interface/wireless",
               "/ip/cloud/back-to-home-file",
               "/ip/cloud/back-to-home-user",
-              "/ip/ipsec/identity",
-              "/ip/ipsec/peer",
-              "/ip/ipsec/policy",
-              "/ip/ipsec/proposal",
               "/ip/ssh/known-hosts",
               "/ppp/profile",
               "/ppp/secret",
@@ -15649,7 +15668,6 @@
               "/interface/ethernet/switch",
               "/file",
               "/interface/ethernet/switch/host",
-              "/ip/ipsec/profile",
               "/ip/service",
               "/routing/route",
               "/interface/l2tp-server/server",

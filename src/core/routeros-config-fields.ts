@@ -2908,7 +2908,34 @@ const netwatchSwitches = new Set(
     " ",
   ),
 );
+export const ipsecResetFields: FieldMap = {
+  "/ip/ipsec/profile": {
+    values:
+      "name dh-group enc-algorithm hash-algorithm prf-algorithm lifetime lifebytes dpd-interval dpd-maximum-failures ppk proposal-check",
+    switches: "nat-traversal",
+  },
+  "/ip/ipsec/proposal": {
+    values: dedicatedEditFields["/ip/ipsec/proposal"]!.values,
+    switches: "disabled",
+  },
+  "/ip/ipsec/peer": {
+    values: "name address local-address exchange-mode profile port comment",
+    switches: "disabled passive send-initial-contact",
+  },
+  "/ip/ipsec/identity": {
+    values: dedicatedEditFields["/ip/ipsec/identity"]!.values,
+    switches: "disabled",
+  },
+  "/ip/ipsec/policy": {
+    // RouterOS derives both SA endpoints from the peer even when a write succeeds.
+    values:
+      "action comment dst-address dst-port group ipsec-protocols level peer proposal protocol src-address src-port",
+    switches: "disabled template tunnel",
+  },
+};
 export const resetFields: FieldMap = {
+  ...ipsecResetFields,
+  "/interface/xfrm": rowSetFields["/interface/xfrm"]!,
   ...otherResetFields,
   "/system/scheduler": {
     values: "name comment days interval on-event policy start-date start-time",
@@ -3624,6 +3651,8 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/ip/ipsec/peer": { "ppk-secret": "ppk_secret" },
+  "/ip/ipsec/identity": { secret: "ipsec_secret", password: "ipsec_password" },
   "/interface/gre": { "ipsec-secret": "ipsec_secret" },
   "/interface/ipip": { "ipsec-secret": "ipsec_secret" },
   "/interface/eoip": { "ipsec-secret": "ipsec_secret" },

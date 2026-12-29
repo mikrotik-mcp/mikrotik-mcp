@@ -2093,6 +2093,208 @@ const eventCases: typeof hotspotCases = [
     { confirm_scripts: true },
   ],
 ];
+const disabledIpsec = { disabled: true, comment: "review358" };
+const peerReset = {
+  ...disabledIpsec,
+  name: "peer358",
+  address: "192.0.2.2/32",
+  "local-address": "192.0.2.1",
+  "exchange-mode": "ike2",
+  profile: "phase358",
+  port: 500,
+  passive: false,
+  "send-initial-contact": true,
+};
+const templateReset = {
+  ...disabledIpsec,
+  template: true,
+  "src-address": "192.0.2.0/28",
+  "dst-address": "198.51.100.0/28",
+  protocol: "all",
+  proposal: "esp358",
+};
+const identityReset = {
+  ...disabledIpsec,
+  peer: "peer358",
+  "my-id": "fqdn:lab.invalid",
+  "remote-id": "fqdn:other.invalid",
+  "generate-policy": "no",
+  "match-by": "remote-id",
+  "mode-config": "none",
+  "policy-template-group": "default",
+};
+const ipsecCases: typeof hotspotCases = [
+  ["/ip/ipsec/peer", peerReset, { ppk_secret: "ppk-fixture" }],
+  [
+    "/ip/ipsec/policy",
+    {
+      ...templateReset,
+      template: false,
+      peer: "peer358",
+      protocol: "tcp",
+      "src-port": 443,
+      "dst-port": 8443,
+      action: "encrypt",
+      level: "require",
+      tunnel: true,
+      "ipsec-protocols": "esp",
+    },
+    {},
+  ],
+  [
+    "/ip/ipsec/profile",
+    {
+      name: "phase358",
+      "dh-group": "ecp256,ecp384",
+      "enc-algorithm": "aes-256",
+      "hash-algorithm": "sha256",
+      "prf-algorithm": "sha256",
+      lifetime: "6h",
+      "nat-traversal": true,
+      ppk: "psk",
+      "proposal-check": "strict",
+      lifebytes: 1048576,
+      "dpd-interval": "45s",
+      "dpd-maximum-failures": 5,
+    },
+    {},
+  ],
+  [
+    "/ip/ipsec/proposal",
+    {
+      ...disabledIpsec,
+      name: "esp358",
+      "auth-algorithms": "",
+      "enc-algorithms": "aes-256-gcm",
+      "pfs-group": "ecp256",
+      lifetime: "30m",
+    },
+    {},
+  ],
+  [
+    "/ip/ipsec/identity",
+    { ...identityReset, "auth-method": "pre-shared-key", "notrack-chain": "chain358" },
+    { ipsec_secret: "psk-fixture" },
+  ],
+  ["/interface/xfrm", { ...disabledIpsec, name: "xfrm358", mtu: 1400 }, {}],
+  ["/ip/ipsec/policy", { ...templateReset, group: "default" }, {}],
+  [
+    "/ip/ipsec/identity",
+    {
+      ...identityReset,
+      "auth-method": "eap",
+      "eap-methods": "eap-peap",
+      username: "lab",
+      "remote-certificate": "remote",
+    },
+    { ipsec_password: "eap-fixture" },
+  ],
+  [
+    "/ip/ipsec/identity",
+    {
+      ...identityReset,
+      "auth-method": "digital-signature",
+      "match-by": "certificate",
+      certificate: "local",
+      "remote-certificate": "remote",
+    },
+    {},
+  ],
+];
+test.each(ipsecCases)(
+  "IPsec and XFRM verify disabled or unused %s on the same row",
+  async (menu, properties, credentials) => {
+    const request = { menu, properties, id: "*A", ...credentials };
+    let state = "a".repeat(128),
+      verified = true,
+      writes = 0;
+    const fields = [
+      "numbers",
+      ...Object.keys(properties),
+      ...Object.keys(resetCredentials[menu] ?? {}),
+    ];
+    command.mockImplementation(async (text) => {
+      if (text.includes("/console inspect"))
+        return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+      if (text.includes(" reset numbers=")) {
+        writes++;
+        return "";
+      }
+      if (text.includes(":local state [")) return `${state}\r\ntrue`;
+      if (text.startsWith(":put (") || text.startsWith(":do {")) return String(verified);
+      if (text.includes("print count-only")) return verified ? "1" : "0";
+      throw new Error("Unexpected IPsec command");
+    });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    const [guard, write] = plan.command.split(" reset numbers=*A ");
+    expect(guard).toContain(".id=*A");
+    for (const k of Object.keys(properties)) expect(write).toContain(`${k}=`);
+    if (menu.endsWith("/profile") || menu.endsWith("/proposal")) {
+      expect(guard).toContain("!default");
+      expect(guard).toContain("disabled!=yes");
+      if (menu.endsWith("/profile")) expect(guard).toContain("and ppk=psk");
+    } else expect(guard).toContain("disabled=yes");
+    if (menu.endsWith("/peer")) {
+      expect(write).toContain(
+        "; /ip ipsec peer set numbers=*A address=192.0.2.2/32 passive=no port=500",
+      );
+      const plain = await run(resetTool, { menu, id: "*A", properties });
+      expect(JSON.parse(z.string().parse(plain)).command).toContain('ppk-secret=""');
+    }
+    if (menu.endsWith("/policy")) {
+      expect(guard).toContain("!default and !active");
+      expect(write).toContain(
+        "; /ip ipsec policy set numbers=*A src-address=192.0.2.0/28 dst-address=198.51.100.0/28",
+      );
+    }
+    if (menu.endsWith("/identity")) expect(guard).toContain("!key and !remote-key");
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    for (const [key, value] of Object.entries(credentials)) {
+      expect(write).toContain(`"<${key}>"`);
+      expect(JSON.stringify([plan, command.mock.calls])).not.toContain(value);
+      expect(await run(resetTool, { ...apply, [key]: "other-fixture" })).toContain("changed");
+    }
+    state = "b".repeat(128);
+    expect(await run(resetTool, apply)).toContain("changed");
+    expect(writes).toBe(0);
+    state = "a".repeat(128);
+    expect(await run(resetTool, apply)).toContain("verified");
+    verified = false;
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+  },
+);
+test("IPsec resets reject incompatible credentials, algorithms and missing selector fields", async () => {
+  for (const [i, patch, extra] of [
+    [0, { passive: true }],
+    [0, { address: "" }],
+    [0, { disabled: false }],
+    [0, { "ppk-secret": "inline" }],
+    [1, { "dst-address": "invalid" }],
+    [1, { "sa-dst-address": "192.0.2.1" }],
+    [1, { level: "" }],
+    [2, { name: "default" }],
+    [2, { "dpd-interval": "disable-dpd" }],
+    [2, { "nat-traversal": undefined }],
+    [3, { "auth-algorithms": "sha256" }],
+    [3, { name: "default" }],
+    [4, { certificate: "unexpected" }],
+    [4, {}, { ipsec_secret: undefined }],
+    [4, {}, { ipsec_password: "wrong" }],
+    [5, { mtu: 12 }],
+    [6, { peer: "p" }],
+    [7, { "remote-certificate": "none" }],
+    [8, { "remote-id": "ignore" }],
+  ] as const) {
+    const [menu, base, credentials] = ipsecCases[i]!;
+    const properties = Object.fromEntries(
+      Object.entries({ ...base, ...patch }).filter(([, v]) => v !== undefined),
+    );
+    expect(
+      await run(resetTool, { menu, id: "*A", properties, ...credentials, ...extra }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 const tunnelBase = {
   name: "lab357",
   disabled: true,
