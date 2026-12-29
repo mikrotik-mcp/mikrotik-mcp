@@ -107,7 +107,7 @@ test("group in use cannot be deleted", async () => {
 test("active user detail explicitly requests group and filters local logins even for radius=false", async () => {
   await run("get_active_users", { group: "ops team", via: "ssh", radius: false, detail: true });
   expect(command.mock.calls[0]?.[0]).toContain(
-    'proplist=name,address,via,when,group,radius,by-romon where group="ops team" via=ssh radius=no]',
+    'proplist=name,address,via,when,group,radius,by-romon where group="ops team" and via="ssh" and radius=no]',
   );
   await run("get_active_users", { radius: false });
   expect(command.mock.calls[1]?.[0]).toContain("print as-value where radius=no]");

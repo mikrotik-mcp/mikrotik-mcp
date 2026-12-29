@@ -1765,6 +1765,80 @@ test("list_mac_server_sessions uses the full menu and a quoted interface", async
   expect(issued()).toContain('/tool mac-server sessions print where interface="guest port"');
 });
 
+test.each([
+  ["update_mac_server", "/tool mac-server"],
+  ["update_mac_winbox", "/tool mac-server mac-winbox"],
+])("%s rejects prefixes and verifies the exact interface list", async (name, menu) => {
+  expect(() => parse(name, { allowed_interface_list: "" })).toThrow();
+  command
+    .mockResolvedValueOnce("missing")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("verified");
+  const args = { allowed_interface_list: "staff LAN" };
+  expect(await run(name, args)).toContain("No change");
+  expect(await run(name, args)).toContain("unconfirmed");
+  expect(await run(name, args)).toContain("allowed-interface-list: staff LAN");
+  for (const [cmd] of command.mock.calls) {
+    expect(cmd).toContain('/interface list find where name="staff LAN"');
+    expect(cmd).toContain(
+      `[:len $ids]!=1) do={ :put "missing" } else={ ${menu} set allowed-interface-list=[:pick $ids 0]`,
+    );
+    expect(cmd).toContain(`[${menu} get allowed-interface-list]="staff LAN"`);
+  }
+});
+
+test("MAC ping updates require matching readback", async () => {
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("false");
+  expect(await run("update_mac_ping", { enabled: false })).toContain("unconfirmed");
+  expect(await run("update_mac_ping", { enabled: false })).toContain("enabled: no");
+});
+
+test("filter MAC sessions by interface, MAC and inclusive uptime", async () => {
+  const name = "list_mac_server_sessions";
+  expect(() => parse(name, { src_address: "192.0.2.1" })).toThrow();
+  expect(await run(name, { min_uptime_seconds: 1, max_uptime_seconds: 0 })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  await run(name, {
+    interface_filter: "guest port",
+    src_address: "0a:00:00:00:44:55",
+    min_uptime_seconds: 0,
+    max_uptime_seconds: 30,
+    show_ids: true,
+  });
+  expect(issued()).toBe(
+    '/tool mac-server sessions print detail show-ids where interface="guest port" and src-address="0A:00:00:00:44:55" and uptime>="0s" and uptime<="30s"',
+  );
+});
+
+test("active user session selectors combine an exact ID, date and RoMON origin", async () => {
+  const args = { name: "ops", user_id: "*B", when: "2026-12-29 00:10:16", by_romon: false };
+  await run("get_active_users", args);
+  expect(issued()).toContain(
+    'where name="ops" and when="2026-12-29 00:10:16" and .id=*B and !by-romon]',
+  );
+  await run("get_active_users", { by_romon: "0a:00:00:00:44:55" });
+  expect(issued()).toContain('where by-romon="0A:00:00:00:44:55"]');
+  expect(() => parse("get_active_users", { user_id: "0" })).toThrow();
+  expect(() => parse("get_active_users", { by_romon: "not a MAC" })).toThrow();
+});
+
+test.each([
+  ["no", "!by-romon"],
+  ["true", "by-romon"],
+  ["0A:00:00:00:44:55", 'by-romon="0A:00:00:00:44:55"'],
+])("user table distinguishes RoMON flags and MAC addresses for %s", async (value, where) => {
+  await run("read_routeros_table", {
+    menu: "/user/active",
+    count_only: true,
+    filters: [{ field: "by-romon", value }],
+  });
+  expect(issued()).toBe(`/user active print count-only where ${where}`);
+});
+
 test("both special login names read the same bindings", async () => {
   await run("list_special_login", {});
   await run("list_special_logins", {});

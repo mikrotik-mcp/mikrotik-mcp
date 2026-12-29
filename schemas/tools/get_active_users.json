@@ -39,6 +39,29 @@
       "description": "Select RADIUS logins or local logins.",
       "type": "boolean"
     },
+    "user_id": {
+      "description": "Session .id from /user active, independent of MAC server row IDs.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "when": {
+      "description": "Exact session start time as printed by this router.",
+      "type": "string",
+      "minLength": 1
+    },
+    "by_romon": {
+      "description": "Select sessions by RoMON origin. Use true, false or the exact agent MAC.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "format": "mac",
+          "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+        }
+      ]
+    },
     "detail": {
       "default": false,
       "description": "Include group, radius and by-romon in each row.",

@@ -238,7 +238,12 @@ function settingsWritten(commands: string[]): Map<string, string> {
     // Strings are taken out first, so a `;` or `=` inside one is not read as syntax.
     const strings: string[] = [];
     const masked = command.replace(/"(?:\\.|[^"\\])*"/g, (text) => `§${strings.push(text) - 1}§`);
-    for (const part of masked.split(/[;\n]/)) {
+    // Resolve an exact interface-list reference before stripping bracketed selectors.
+    const resolved = masked.replace(
+      /^(:do \{ :local ids \[\/interface list find where name=(§\d+§)\]; :if \(\[:len \$ids\]!=1\) do=\{ :put §\d+§ \} else=\{ \/tool mac-server(?: mac-winbox)? set allowed-interface-list=)\[:pick \$ids 0\](?=;)/,
+      "$1$2",
+    );
+    for (const part of resolved.split(/[;\n]/)) {
       const at = part.search(/(?:^|[\s/{])set(?:\s|$)/);
       if (at < 0) continue;
       let rest = part.slice(at).replace(/^[\s/{]*set/, "");
@@ -256,6 +261,16 @@ function settingsWritten(commands: string[]): Map<string, string> {
   }
   return written;
 }
+
+test("exact interface-list writes retain their input provenance", () => {
+  const cmd =
+    ':do { :local ids [/interface list find where name="staff LAN"]; :if ([:len $ids]!=1) do={ :put "missing" } else={ /tool mac-server set allowed-interface-list=[:pick $ids 0]; } }';
+  const value = (text: string) => settingsWritten([text]).get("allowed-interface-list");
+  expect(value(cmd)).toBe('"staff LAN"');
+  expect(value(cmd.replace("[:pick $ids 0]", "all"))).toBe("all");
+  expect(value(cmd.replace("[:pick $ids 0]", "[:pick $other 0]"))).not.toBe('"staff LAN"');
+  expect(value(cmd.replace("name=", "name~"))).not.toBe('"staff LAN"');
+});
 
 /** Every text a given argument can become in a command: true is `yes`, a list is each item. */
 function textsOf(value: unknown): string[] {

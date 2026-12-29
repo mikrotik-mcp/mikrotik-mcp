@@ -121,7 +121,11 @@ Use `list_user_manager_sessions` with `show_ids=true` to see the stable row IDs.
 
 Use `copy_user_manager_session` only when you intend to duplicate a historical accounting record. **The duplicate includes usage counters and can inflate reports.** It does not reconnect the user. Match `copy_from` to the stable row ID, provide `expected_user` and `expected_acct_session_id`, supply an audit `reason`, and explicitly confirm with `confirm_duplicate_accounting=true`. The tool requires a single inactive match with an end time. If verification fails, inspect both IDs before any retry.
 
-For the current router management sessions, use `get_active_users` with `detail=true` to include group, RADIUS and RoMON information. For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
+For current router management sessions, use `get_active_users` with `detail=true` for group, RADIUS and RoMON information. Filter by `user_id` and the exact printed `when` value to check a session. Set `by_romon` to a boolean or the agent MAC. Use the management session's `.id`, address and login time with `disconnect_user`.
+
+Use `list_mac_server_sessions` for MAC-Telnet clients. Select `interface_filter`, `src_address` or inclusive `min_uptime_seconds` and `max_uptime_seconds`. The IDs from `show_ids=true` belong to this table only. MAC WinBox sessions are excluded. Both `update_mac_server` and `update_mac_winbox` require an exact interface-list name. Check management connectivity before changing either list.
+
+For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
 
 ## OSPF and IS-IS neighbors
 

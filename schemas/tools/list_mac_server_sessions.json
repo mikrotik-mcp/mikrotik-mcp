@@ -5,6 +5,26 @@
   "properties": {
     "interface_filter": {
       "type": "string"
+    },
+    "src_address": {
+      "description": "Exact client MAC address.",
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
+    "min_uptime_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "max_uptime_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "show_ids": {
+      "description": "Show MAC server row IDs. These differ from /user active IDs.",
+      "type": "boolean"
     }
   }
 }

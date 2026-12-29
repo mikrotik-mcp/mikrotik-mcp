@@ -549,6 +549,16 @@ export const inventoryTools: ToolModule = [
       const filters = [];
       for (const filter of a.filters ?? []) {
         const { field, value } = filter;
+        // by-romon holds a MAC address. Equality to "no" misses direct sessions.
+        if (
+          a.menu === "/user/active" &&
+          field === "by-romon" &&
+          typeof value === "string" &&
+          ["yes", "no", "true", "false"].includes(value)
+        ) {
+          filters.push({ field, value: value === "yes" || value === "true" });
+          continue;
+        }
         if (a.menu !== "/ip/ipsec/installed-sa" || (field !== "AH" && field !== "ESP")) {
           filters.push(filter);
           continue;

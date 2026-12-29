@@ -364,6 +364,17 @@ describe("RouterOS compliance engine", () => {
     },
   );
 
+  test.each([
+    ["allowed-interface-list: allowedStaff", "pass"],
+    ["allowed-interface-list=all-ports", "pass"],
+    ['allowed-interface-list="all"', "warn"],
+    ["failure: cannot read", "skip"],
+  ])("matches only the built-in all list in %s", (value, status) => {
+    const state = { ...hardened(), macServer: value, macWinbox: value };
+    for (const id of ["net-mac-server-restricted", "net-mac-winbox-restricted"])
+      expect(finding(state, id).status).toBe(status);
+  });
+
   test("missing observations are skipped, never silently scored as secure", () => {
     const state = hardened();
     delete state.ssh["strong-crypto"];

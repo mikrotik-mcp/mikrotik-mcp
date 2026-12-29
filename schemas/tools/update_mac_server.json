@@ -5,7 +5,8 @@
   "properties": {
     "allowed_interface_list": {
       "type": "string",
-      "description": "Interface-list name, or 'all' / 'none'"
+      "minLength": 1,
+      "description": "Exact interface-list name, including built-in lists such as 'all' and 'none'."
     }
   },
   "required": ["allowed_interface_list"]

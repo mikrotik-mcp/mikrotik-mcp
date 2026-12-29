@@ -3,7 +3,31 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import type { ToolContext } from "../core/context";
+import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+
+const allowedList = z
+  .string()
+  .min(1)
+  .describe("Exact interface-list name, including built-in lists such as 'all' and 'none'.");
+async function setAllowedList(
+  ctx: ToolContext,
+  menu: "/tool mac-server" | "/tool mac-server mac-winbox",
+  name: string,
+) {
+  // RouterOS silently expands a unique prefix. Bind the write to an exact interface-list ID.
+  const find = new Cmd("/interface list find where").raw(`name=${quoted(name)}`).build();
+  const set = new Cmd(`${menu} set`).raw("allowed-interface-list=[:pick $ids 0]").build();
+  const script = new Cmd(
+    `:do { :local ids [${find}]; :if ([:len $ids]!=1) do={ :put "missing" } else={ ${set}; :if ([${menu} get allowed-interface-list]=${quoted(name)}) do={ :put "verified" } } }`,
+  ).build();
+  const result = (await executeMikrotikCommand(script, ctx)).trim();
+  if (result === "missing") return "Error: No unique exact interface-list match. No change made.";
+  if (result !== "verified")
+    return "Error: MAC access change unconfirmed. Read the allowed interface list before retrying.";
+  const service = menu === "/tool mac-server" ? "MAC server" : "MAC Winbox server";
+  return `${service} updated successfully:\n\nallowed-interface-list: ${name}`;
+}
 
 export const macServerTools: ToolModule = [
   // ── MAC-Telnet server ───────────────────────────────────────────────────────
@@ -37,17 +61,10 @@ export const macServerTools: ToolModule = [
       "Notes:\n" +
       "    allowed_interface_list: interface-list name, or 'all' / 'none'.",
     inputSchema: {
-      allowed_interface_list: z.string().describe("Interface-list name, or 'all' / 'none'"),
+      allowed_interface_list: allowedList,
     },
     async handler(a, ctx) {
-      ctx.info("Updating mac-server settings");
-      const cmd = new Cmd("/tool mac-server set")
-        .set("allowed-interface-list", a.allowed_interface_list)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update mac-server: ${result}`;
-      const details = await executeMikrotikCommand("/tool mac-server print", ctx);
-      return `MAC server updated successfully:\n\n${details}`;
+      return setAllowedList(ctx, "/tool mac-server", a.allowed_interface_list);
     },
   }),
 
@@ -82,17 +99,10 @@ export const macServerTools: ToolModule = [
       "'all', or 'none'. For MAC-Telnet interface control use `update_mac_server`; " +
       "for MAC-ping toggle use `update_mac_ping`. Returns the updated settings after the change.",
     inputSchema: {
-      allowed_interface_list: z.string().describe("Interface-list name, or 'all' / 'none'"),
+      allowed_interface_list: allowedList,
     },
     async handler(a, ctx) {
-      ctx.info("Updating mac-winbox settings");
-      const cmd = new Cmd("/tool mac-server mac-winbox set")
-        .set("allowed-interface-list", a.allowed_interface_list)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update mac-winbox: ${result}`;
-      const details = await executeMikrotikCommand("/tool mac-server mac-winbox print", ctx);
-      return `MAC Winbox server updated successfully:\n\n${details}`;
+      return setAllowedList(ctx, "/tool mac-server mac-winbox", a.allowed_interface_list);
     },
   }),
 
@@ -132,8 +142,10 @@ export const macServerTools: ToolModule = [
       const cmd = new Cmd("/tool mac-server ping set").bool("enabled", a.enabled).build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update mac-ping: ${result}`;
-      const details = await executeMikrotikCommand("/tool mac-server ping print", ctx);
-      return `MAC ping updated successfully:\n\n${details}`;
+      const enabled = await executeMikrotikCommand(":put [/tool mac-server ping get enabled]", ctx);
+      if (enabled.trim() !== String(a.enabled))
+        return "Error: MAC ping change unconfirmed. Check get_mac_ping before retrying.";
+      return `MAC ping updated successfully:\n\nenabled: ${a.enabled ? "yes" : "no"}`;
     },
   }),
 
@@ -145,21 +157,38 @@ export const macServerTools: ToolModule = [
     description:
       "List active MAC-Telnet sessions (`/tool mac-server sessions`). Shows currently " +
       "connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access " +
-      "to the router without an IP. Optionally filter by `interface_filter` (interface name " +
-      "string). Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ " +
+      "to the router without an IP. Filter by interface, client MAC and inclusive uptime in seconds. Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ " +
       "`update_mac_winbox`). Returns all active session entries or a no-sessions message.",
     inputSchema: {
       interface_filter: z.string().optional(),
+      src_address: z.mac().optional().describe("Exact client MAC address."),
+      min_uptime_seconds: z.number().int().min(0).max(0xffffffff).optional(),
+      max_uptime_seconds: z.number().int().min(0).max(0xffffffff).optional(),
+      show_ids: z
+        .boolean()
+        .optional()
+        .describe("Show MAC server row IDs. These differ from /user active IDs."),
     },
     async handler(a, ctx) {
       ctx.info("Listing mac-server sessions");
+      if (
+        a.min_uptime_seconds !== undefined &&
+        a.max_uptime_seconds !== undefined &&
+        a.min_uptime_seconds > a.max_uptime_seconds
+      )
+        return "Error: Minimum uptime exceeds maximum uptime.";
       const filters: string[] = [];
       if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/tool mac-server sessions print${whereClause(filters)}`,
-        ctx,
-      );
+      if (a.src_address) filters.push(`src-address=${quoted(a.src_address.toUpperCase())}`);
+      if (a.min_uptime_seconds !== undefined)
+        filters.push(`uptime>=${quoted(`${a.min_uptime_seconds}s`)}`);
+      if (a.max_uptime_seconds !== undefined)
+        filters.push(`uptime<=${quoted(`${a.max_uptime_seconds}s`)}`);
+      const cmd = new Cmd("/tool mac-server sessions print")
+        .raw(a.show_ids ? "detail show-ids" : undefined)
+        .raw(filters.length ? `where ${filters.join(" and ")}` : undefined);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Unable to read MAC server sessions.";
       return isEmpty(result)
         ? "No active MAC-server sessions."
         : `MAC SERVER SESSIONS:\n\n${result}`;

@@ -30,9 +30,9 @@ Update the MAC-Telnet server's `allowed-interface-list` (`/tool mac-server set`)
 Notes:
 allowed_interface_list: interface-list name, or 'all' / 'none'.
 
-| Parameter                | Required | Definition                                                 |
-| ------------------------ | -------- | ---------------------------------------------------------- |
-| `allowed_interface_list` | Yes      | Interface-list name, or 'all' / 'none' `{"type":"string"}` |
+| Parameter                | Required | Definition                                                                                                      |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `allowed_interface_list` | Yes      | Exact interface-list name, including built-in lists such as 'all' and 'none'. `{"type":"string","minLength":1}` |
 
 ## get_mac_winbox
 
@@ -48,9 +48,9 @@ No tool-specific parameters.
 
 Update the MAC-Winbox server's `allowed-interface-list` (`/tool mac-server mac-winbox set`). Controls which interfaces accept Winbox connections over MAC (Layer-2, no IP required). Set to an interface-list name, 'all', or 'none'. For MAC-Telnet interface control use `update_mac_server`; for MAC-ping toggle use `update_mac_ping`. Returns the updated settings after the change.
 
-| Parameter                | Required | Definition                                                 |
-| ------------------------ | -------- | ---------------------------------------------------------- |
-| `allowed_interface_list` | Yes      | Interface-list name, or 'all' / 'none' `{"type":"string"}` |
+| Parameter                | Required | Definition                                                                                                      |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `allowed_interface_list` | Yes      | Exact interface-list name, including built-in lists such as 'all' and 'none'. `{"type":"string","minLength":1}` |
 
 ## get_mac_ping
 
@@ -74,8 +74,12 @@ Enable or disable the MAC-ping server (`/tool mac-server ping set`). Toggles whe
 
 **List Active MAC-Telnet Sessions** · Risk: **read**
 
-List active MAC-Telnet sessions (`/tool mac-server sessions`). Shows currently connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access to the router without an IP. Optionally filter by `interface_filter` (interface name string). Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ `update_mac_winbox`). Returns all active session entries or a no-sessions message.
+List active MAC-Telnet sessions (`/tool mac-server sessions`). Shows currently connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access to the router without an IP. Filter by interface, client MAC and inclusive uptime in seconds. Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ `update_mac_winbox`). Returns all active session entries or a no-sessions message.
 
-| Parameter          | Required | Definition          |
-| ------------------ | -------- | ------------------- |
-| `interface_filter` | No       | `{"type":"string"}` |
+| Parameter            | Required | Definition                                                                                                                                  |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interface_filter`   | No       | `{"type":"string"}`                                                                                                                         |
+| `src_address`        | No       | Exact client MAC address. `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}` |
+| `min_uptime_seconds` | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                       |
+| `max_uptime_seconds` | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                       |
+| `show_ids`           | No       | Show MAC server row IDs. These differ from /user active IDs. `{"type":"boolean"}`                                                           |

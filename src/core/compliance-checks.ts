@@ -149,6 +149,11 @@ function textHasEnabled(text: string): boolean {
   return /enabled\s*[=:]\s*yes/i.test(text);
 }
 
+function macAccessList(text: string) {
+  const value = /^[ \t]*allowed-interface-list[ \t]*[=:][ \t]*([^\r\n]*)/m.exec(text)?.[1]?.trim();
+  return value?.replace(/^"(.*)"$/, "$1");
+}
+
 /** Find a service row by name. */
 function findService(
   services: Record<string, string>[],
@@ -715,8 +720,9 @@ export const ALL_CHECKS: ComplianceCheck[] = [
     severity: "medium",
     title: "MAC server restricted",
     evaluate: (s) => {
-      if (!s.macServer) return { status: "skip", label: "MAC server settings not available" };
-      return /allowed-interface-list\s*[=:]\s*all/i.test(s.macServer)
+      const list = macAccessList(s.macServer);
+      if (!list) return { status: "skip", label: "MAC server settings not available" };
+      return list === "all"
         ? {
             status: "warn",
             label: "MAC server allowed on all interfaces — restrict to management only",
@@ -731,8 +737,9 @@ export const ALL_CHECKS: ComplianceCheck[] = [
     severity: "medium",
     title: "MAC Winbox restricted",
     evaluate: (s) => {
-      if (!s.macWinbox) return { status: "skip", label: "MAC Winbox settings not available" };
-      return /allowed-interface-list\s*[=:]\s*all/i.test(s.macWinbox)
+      const list = macAccessList(s.macWinbox);
+      if (!list) return { status: "skip", label: "MAC Winbox settings not available" };
+      return list === "all"
         ? {
             status: "warn",
             label: "MAC Winbox allowed on all interfaces — restrict to management only",

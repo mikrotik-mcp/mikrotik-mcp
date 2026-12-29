@@ -573,7 +573,7 @@ export const userTools: ToolModule = [
     annotations: READ,
     description:
       "List currently logged-in user sessions (`/user active print`), showing who is connected right now via SSH, Winbox, web, telnet, or API, with source address and session start time. " +
-      "Filter by exact name, group, address, via or radius. Set detail to include group, RADIUS status and RoMON origin. For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.",
+      "Filter by exact name, group, address, via, radius, by_romon, when or user_id. Set detail to include group, RADIUS status and RoMON origin. For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.",
     inputSchema: {
       name: z.string().min(1).optional().describe("Exact logged-in account name."),
       group: z.string().min(1).optional().describe("Exact user group."),
@@ -595,6 +595,18 @@ export const userTools: ToolModule = [
         ])
         .optional(),
       radius: z.boolean().optional().describe("Select RADIUS logins or local logins."),
+      user_id: rowId
+        .optional()
+        .describe("Session .id from /user active, independent of MAC server row IDs."),
+      when: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact session start time as printed by this router."),
+      by_romon: z
+        .union([z.boolean(), z.mac()])
+        .optional()
+        .describe("Select sessions by RoMON origin. Use true, false or the exact agent MAC."),
       detail: z
         .boolean()
         .default(false)
@@ -606,14 +618,23 @@ export const userTools: ToolModule = [
       const cmd = new Cmd("/user active print as-value").raw(
         a.detail ? "proplist=name,address,via,when,group,radius,by-romon" : "",
       );
-      if (a.name || a.group || a.address || a.via || a.radius !== undefined)
-        cmd
-          .raw("where")
-          .opt("name", a.name)
-          .opt("group", a.group)
-          .opt("address", a.address)
-          .opt("via", a.via)
-          .bool("radius", a.radius);
+      const filters = Object.entries({
+        name: a.name,
+        group: a.group,
+        address: a.address,
+        via: a.via,
+        when: a.when,
+      }).flatMap(([key, value]) => (value === undefined ? [] : [`${key}=${quoted(value)}`]));
+      if (a.radius !== undefined) filters.push(new Cmd("").bool("radius", a.radius).build().trim());
+      if (a.user_id) filters.push(new Cmd("").set(".id", a.user_id).build().trim());
+      if (a.by_romon !== undefined)
+        filters.push(
+          typeof a.by_romon === "boolean"
+            ? new Cmd("").switch("by-romon", a.by_romon).build().trim()
+            : `by-romon=${quoted(a.by_romon.toUpperCase())}`,
+        );
+      // Implicit conjunction before .id fails with "missing value for where".
+      if (filters.length) cmd.raw("where").raw(filters.join(" and "));
       const extra = a.detail
         ? ' . " group=" . ($row->"group") . " radius=" . ($row->"radius") . " by-romon=" . ($row->"by-romon")'
         : "";
@@ -621,6 +642,7 @@ export const userTools: ToolModule = [
         `:foreach row in=[${cmd.build()}] do={:put (".id=" . ($row->".id") . " name=" . ($row->"name") . " address=" . ($row->"address") . " via=" . ($row->"via") . " when=" . ($row->"when")${extra})}`,
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Unable to read active users.";
       if (isEmpty(result)) return "No active users found.";
       return `ACTIVE USERS:\n\n${result}`;
     },

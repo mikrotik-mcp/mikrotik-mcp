@@ -179,16 +179,19 @@ Delete a custom user group (`/user group remove [find name=...]`). Refuses to re
 
 **List Active User Sessions** · Risk: **read**
 
-List currently logged-in user sessions (`/user active print`), showing who is connected right now via SSH, Winbox, web, telnet, or API, with source address and session start time. Filter by exact name, group, address, via or radius. Set detail to include group, RADIUS status and RoMON origin. For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.
+List currently logged-in user sessions (`/user active print`), showing who is connected right now via SSH, Winbox, web, telnet, or API, with source address and session start time. Filter by exact name, group, address, via, radius, by_romon, when or user_id. Set detail to include group, RADIUS status and RoMON origin. For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.
 
-| Parameter | Required | Definition                                                                                                                                  |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`    | No       | Exact logged-in account name. `{"type":"string","minLength":1}`                                                                             |
-| `group`   | No       | Exact user group. `{"type":"string","minLength":1}`                                                                                         |
-| `address` | No       | Exact source IP or MAC address. `{"type":"string","minLength":1}`                                                                           |
-| `via`     | No       | `{"type":"string","enum":["unknown","winbox","console","telnet","ftp","web","ssh","mac-telnet","bandwidth-test","api","romon","rest-api"]}` |
-| `radius`  | No       | Select RADIUS logins or local logins. `{"type":"boolean"}`                                                                                  |
-| `detail`  | No       | Include group, radius and by-romon in each row. `{"default":false,"type":"boolean"}`                                                        |
+| Parameter  | Required | Definition                                                                                                                                                                                                                |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`     | No       | Exact logged-in account name. `{"type":"string","minLength":1}`                                                                                                                                                           |
+| `group`    | No       | Exact user group. `{"type":"string","minLength":1}`                                                                                                                                                                       |
+| `address`  | No       | Exact source IP or MAC address. `{"type":"string","minLength":1}`                                                                                                                                                         |
+| `via`      | No       | `{"type":"string","enum":["unknown","winbox","console","telnet","ftp","web","ssh","mac-telnet","bandwidth-test","api","romon","rest-api"]}`                                                                               |
+| `radius`   | No       | Select RADIUS logins or local logins. `{"type":"boolean"}`                                                                                                                                                                |
+| `user_id`  | No       | Session .id from /user active, independent of MAC server row IDs. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                       |
+| `when`     | No       | Exact session start time as printed by this router. `{"type":"string","minLength":1}`                                                                                                                                     |
+| `by_romon` | No       | Select sessions by RoMON origin. Use true, false or the exact agent MAC. `{"anyOf":[{"type":"boolean"},{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}]}` |
+| `detail`   | No       | Include group, radius and by-romon in each row. `{"default":false,"type":"boolean"}`                                                                                                                                      |
 
 ## disconnect_user
 
