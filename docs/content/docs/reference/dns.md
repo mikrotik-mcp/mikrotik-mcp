@@ -175,9 +175,13 @@ Deactivates a static DNS record (`/ip dns static set disabled=yes`) without dele
 
 **Get DNS Cache Entries** · Risk: **read**
 
-Lists all hostnames currently held in the router's DNS resolver cache (`/ip dns cache print`). Use to inspect what the router has already resolved and what is available without re-querying upstream servers. For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use get_dns_cache_statistics. To clear the cache use flush_dns_cache. Returns the full cache table, or a message if the cache is empty.
+Lists all hostnames currently held in the router's DNS resolver cache (`/ip dns cache print`). Use to inspect what the router has already resolved and what is available without re-querying upstream servers. For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use get_dns_cache_statistics. To clear the cache use flush_dns_cache. Use all_records for answers, answer for an exact match or answer_prefix for a literal prefix.
 
-No tool-specific parameters.
+| Parameter       | Required | Definition                                                                                                |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `all_records`   | No       | Read /ip dns cache all, including answer data. `{"type":"boolean"}`                                       |
+| `answer`        | No       | Exact answer data. Implies all_records. `{"type":"string","minLength":1}`                                 |
+| `answer_prefix` | No       | Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records. `{"type":"string","minLength":1}` |
 
 ## flush_dns_cache
 
@@ -191,9 +195,13 @@ No tool-specific parameters.
 
 **Get DNS Cache Statistics** · Risk: **read**
 
-Reports DNS cache utilization metrics — extracts cache-size, cache-used, and cache-max-ttl from `/ip dns print`, then appends the live count of cached entries from `/ip dns cache print count-only`. Use to assess cache utilization without listing every entry. Works on RouterOS v6 and v7 (there is no `/ip dns cache print stats` command). To see all cached entries use get_dns_cache. To change cache-size or cache-max-ttl use set_dns_servers. Returns cache-related fields and the total entry count.
+Reports DNS cache utilization metrics — extracts cache-size, cache-used, and cache-max-ttl from `/ip dns print`, then appends the live count of cached entries from `/ip dns cache print count-only`. Use to assess cache utilization without listing every entry. Works on RouterOS v6 and v7 (there is no `/ip dns cache print stats` command). To see all cached entries use get_dns_cache. To change cache-size or cache-max-ttl use set_dns_servers. Cache settings are global. Filter the count by answer or answer_prefix, as in get_dns_cache.
 
-No tool-specific parameters.
+| Parameter       | Required | Definition                                                                                                |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `all_records`   | No       | Read /ip dns cache all, including answer data. `{"type":"boolean"}`                                       |
+| `answer`        | No       | Exact answer data. Implies all_records. `{"type":"string","minLength":1}`                                 |
+| `answer_prefix` | No       | Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records. `{"type":"string","minLength":1}` |
 
 ## add_dns_regexp
 

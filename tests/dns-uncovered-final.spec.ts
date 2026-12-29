@@ -101,3 +101,28 @@ test("set_dns_servers runs nothing when the request cannot be carried out", asyn
   ).toContain("Give one of them");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("cache details and counts match the same literal IPv4 and IPv6 prefixes", async () => {
+  for (const prefix of ["192.0.2.", "2001:db8:"]) {
+    command.mockResolvedValueOnce("type=A data=192.0.2.1");
+    expect(await run("get_dns_cache", { answer_prefix: prefix })).toContain("data=");
+    const detail = command.mock.calls.at(-1)![0];
+    expect(detail).toContain("/ip dns cache all print detail where data~");
+    if (prefix.includes(".")) expect(detail).toContain(String.raw`^192\\.0\\.2\\.`);
+    command.mockResolvedValueOnce("cache-size: 4MiB").mockResolvedValueOnce("0");
+    expect(await run("get_dns_cache_statistics", { answer_prefix: prefix })).toContain(
+      "cached-entries: 0",
+    );
+    expect(command.mock.calls.at(-1)![0]).toBe(detail.replace("detail", "count-only"));
+  }
+});
+
+test("exact answer and complete cache reads distinguish missing data from errors", async () => {
+  await run("get_dns_cache", { all_records: true });
+  expect(command.mock.calls[0][0]).toBe("/ip dns cache all print detail");
+  await run("get_dns_cache", { answer: "192.0.2.1" });
+  expect(command.mock.calls[1][0]).toMatch(/where data="?192\.0\.2\.1"?$/);
+  await expect(run("get_dns_cache", { answer: "a", answer_prefix: "b" })).rejects.toThrow("Choose");
+  command.mockResolvedValueOnce("cache-size: 4MiB").mockResolvedValueOnce("failure: unsupported");
+  expect(await run("get_dns_cache_statistics", { answer: "a" })).toContain("Error:");
+});

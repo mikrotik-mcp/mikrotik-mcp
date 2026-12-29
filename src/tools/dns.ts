@@ -49,6 +49,32 @@ const recordFields = {
   comment: z.string().optional(),
   disabled: z.boolean().optional(),
 };
+const cacheFilters = {
+  all_records: z.boolean().optional().describe("Read /ip dns cache all, including answer data."),
+  answer: z.string().min(1).optional().describe("Exact answer data. Implies all_records."),
+  answer_prefix: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records."),
+};
+
+/** Match the same answer set for cache inspection and utilization counts. */
+function cacheRead(a: z.infer<z.ZodObject<typeof cacheFilters>>, count: boolean) {
+  if (a.answer !== undefined && a.answer_prefix !== undefined)
+    throw new Error("Choose answer or answer_prefix.");
+  const all = a.all_records || a.answer !== undefined || a.answer_prefix !== undefined;
+  const cmd = new Cmd(all ? "/ip dns cache all print" : "/ip dns cache print").raw(
+    count ? "count-only" : all ? "detail" : undefined,
+  );
+  if (a.answer !== undefined) cmd.raw("where").set("data", a.answer);
+  if (a.answer_prefix !== undefined) {
+    const literal = a.answer_prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    cmd.raw(`where data~${quoted(`^${literal}`)}`);
+  }
+  return cmd.build();
+}
+
 type StaticRecord = z.infer<z.ZodObject<typeof recordFields>>;
 const clearable = z.enum([
   "address_list",
@@ -481,10 +507,12 @@ export const dnsTools: ToolModule = [
       "For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use " +
       "get_dns_cache_statistics. " +
       "To clear the cache use flush_dns_cache. " +
-      "Returns the full cache table, or a message if the cache is empty.",
-    async handler(_a, ctx) {
+      "Use all_records for answers, answer for an exact match or answer_prefix for a literal prefix.",
+    inputSchema: cacheFilters,
+    async handler(a, ctx) {
       ctx.info("Getting DNS cache");
-      const result = await executeMikrotikCommand("/ip dns cache print", ctx);
+      const result = await executeMikrotikCommand(cacheRead(a, false), ctx);
+      if (looksLikeError(result)) return "Error: DNS cache read failed.";
       return isEmpty(result) ? "DNS cache is empty." : `DNS CACHE:\n\n${result}`;
     },
   }),
@@ -518,9 +546,11 @@ export const dnsTools: ToolModule = [
       "(there is no `/ip dns cache print stats` command). " +
       "To see all cached entries use get_dns_cache. " +
       "To change cache-size or cache-max-ttl use set_dns_servers. " +
-      "Returns cache-related fields and the total entry count.",
-    async handler(_a, ctx) {
+      "Cache settings are global. Filter the count by answer or answer_prefix, as in get_dns_cache.",
+    inputSchema: cacheFilters,
+    async handler(a, ctx) {
       ctx.info("Getting DNS cache statistics");
+      const read = cacheRead(a, true);
       // RouterOS exposes cache stats on the DNS settings, not as a cache sub-command.
       const settings = await executeMikrotikCommand("/ip dns print", ctx);
       if (looksLikeError(settings)) return `Failed to get DNS cache statistics: ${settings}`;
@@ -531,7 +561,9 @@ export const dnsTools: ToolModule = [
       const stats = cacheLines.length ? cacheLines.join("\n") : settings.trim();
 
       // Add the live count of cached entries.
-      const count = (await executeMikrotikCommand("/ip dns cache print count-only", ctx)).trim();
+      const count = (await executeMikrotikCommand(read, ctx)).trim();
+      if (looksLikeError(count) || (read.includes("cache all") && !/^\d+$/.test(count)))
+        return "Error: DNS cache count unavailable.";
       const entryLine = /^\d+$/.test(count) ? `cached-entries: ${count}\n` : "";
 
       return `DNS CACHE STATISTICS:\n\n${entryLine}${stats}`;
