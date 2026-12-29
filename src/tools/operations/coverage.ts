@@ -361,7 +361,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       fields: ["numbers", "file", "url", "comment"],
     });
   if (path === "/ip/hotspot/active/login")
-    add("redeem_hotspot_voucher", ["ip", "mac-address", "user", "password"]);
+    add("redeem_hotspot_voucher", ["ip", "mac-address", "user", "password", "domain"]);
   if (path === "/system/keymat-provider/qkd-get-status")
     add("check_qkd_provider", ["numbers", "sae-id"]);
   if (path === "/tool/sniffer/quick")

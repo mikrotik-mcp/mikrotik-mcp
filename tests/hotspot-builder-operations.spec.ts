@@ -153,6 +153,63 @@ test("voucher redemption requires a unique waiting guest and a local voucher, th
   expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(input.voucher_password);
 });
 
+test("domain vouchers require consent, a MAC-bound local account and a verified RADIUS session", async () => {
+  const name = "redeem_hotspot_voucher";
+  const guest = { ip: "192.0.2.3", mac: "02:ab:22:33:44:55", batch: "hotel" };
+  const consent = `${guest.ip} ${guest.mac}`;
+  const input = {
+    ...guest,
+    domain: "guest.test",
+    voucher_user: "guest123",
+    voucher_password: "issued123Voucher456",
+    confirm_guest: `${consent} guest.test`,
+  };
+  for (const args of [
+    { ...input, confirm_guest: consent },
+    { ...input, voucher_user: undefined },
+    { ...input, voucher_password: "g012abc" },
+    { ...input, domain: undefined, confirm_guest: consent },
+    { ...input, domain: undefined, voucher_user: undefined, confirm_guest: consent },
+  ])
+    expect(await run(name, args)).toMatch(/^Error/);
+  await expect(run(name, { ...input, domain: "guest.test;print" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+
+  for (let i = 0; i < 6; i++) {
+    command.mockReset();
+    for (let n = 0; n < i; n++) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce(i === 3 ? "2" : "0");
+    expect(await run(name, input)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(i + 1);
+    expect(JSON.stringify(command.mock.calls)).not.toContain(input.voucher_password);
+  }
+  for (const count of ["0", "1"]) {
+    command.mockReset();
+    for (let n = 0; n < 6; n++) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(count);
+    const result = await run(name, input);
+    expect(result).toMatch(count === "1" ? /^Confirmed/ : /^Error/);
+    expect(result).not.toContain(input.voucher_password);
+    const commands = command.mock.calls.map(([c]) => c);
+    expect(commands[1]).toContain(
+      '/user-manager user print count-only where comment="voucher-batch: hotel" and name=guest123 and disabled=no and caller-id=02:AB:22:33:44:55',
+    );
+    expect(commands[2]).toContain("split-user-domain=yes");
+    expect(commands[3]).toBe('/radius print count-only where service~"hotspot" and disabled=no');
+    expect(commands[4]).toContain("address=127.0.0.1");
+    expect(commands[4]).toContain("domain=guest.test");
+    expect(commands[5]).toContain("/user-manager get enabled");
+    expect(commands[5]).toContain(
+      "/user-manager router print count-only where address=127.0.0.1 and disabled=no",
+    );
+    expect(commands[6]).toContain("user=guest123 password=issued123Voucher456 domain=guest.test");
+    expect(commands[7]).toContain(
+      "user=guest123 and login-by=admin and radius=yes and domain=guest.test",
+    );
+    expect(commands).toHaveLength(8);
+  }
+});
+
 test("HotSpot copies do not inherit OTP secrets and reject active destinations", async () => {
   const args = { name: "guest", password: "testphrase", confirm: true, copy_from: "*A" };
   expect(await run("add_hotspot_user", { ...args, disabled: false })).toContain("disabled");

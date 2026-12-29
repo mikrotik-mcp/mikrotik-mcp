@@ -32782,7 +32782,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Redeem a single known, locally generated guest voucher on the guest's confirmed IPv4 and MAC address. Only supports the named batch from generate_hotspot_vouchers. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.",
+      "description": "Redeem one known voucher for a consenting guest at the confirmed IPv4 and MAC. Use generate_hotspot_vouchers without a domain. For a domain, use a MAC-bound voucher in User Manager on this router with comment 'voucher-batch: <batch>' and a single local HotSpot RADIUS server. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -32801,13 +32801,34 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"
           },
-          "voucher_password": {
+          "domain": {
+            "description": "Exact local User Manager RADIUS domain. Requires voucher_user and a split-domain HotSpot profile.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"
+            "maxLength": 253,
+            "format": "hostname",
+            "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+          },
+          "voucher_user": {
+            "description": "User Manager voucher name without the domain. Omit for a local HotSpot voucher.",
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+          },
+          "voucher_password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"
+              },
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9]{16,32}$"
+              }
+            ],
+            "description": "Issued voucher code or the User Manager voucher's 16–32 character alphanumeric password."
           },
           "confirm_guest": {
             "type": "string",
-            "description": "Repeat the consenting guest's IPv4, a space and MAC."
+            "description": "Repeat the consenting guest's IPv4 and MAC separated by a space. For User Manager append a space and the exact domain."
           },
           "reason": {
             "type": "string",

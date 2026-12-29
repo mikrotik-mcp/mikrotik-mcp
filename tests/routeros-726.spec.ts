@@ -3496,7 +3496,7 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
   expect(bindings("/tool/speed-test", [])[0]?.fields).toContain("test-duration");
   for (const [path, fields] of Object.entries({
     "/iot/bluetooth/decode-ad": ["data", "key", "as-value"],
-    "/ip/hotspot/active/login": ["ip", "mac-address", "user", "password"],
+    "/ip/hotspot/active/login": ["ip", "mac-address", "user", "password", "domain"],
     "/system/keymat-provider/qkd-get-status": ["numbers", "sae-id"],
     "/tool/sniffer/quick": [
       "interface",

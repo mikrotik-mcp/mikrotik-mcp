@@ -684,7 +684,7 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 | Prepare Netinstall or request a downgrade | `request_routeros_installation`  | Distinguish the cache operation from installation. Verify the target version, client identity, backups and physical recovery access. Installation can erase the target. |
 | Prepare a native app                      | `prepare_routeros_app`           | The setup path configures disk and network settings. The add path creates a disabled app. Review the selected bridge and address before enabling it.                    |
 | Trust an SSH host                         | `pin_router_ssh_host`            | Obtain the Ed25519 SHA256 fingerprint independently. This adds a pin for an outbound router connection and leaves existing pins alone.                                  |
-| Sign in a guest                           | `redeem_hotspot_voucher`         | Confirm the guest's consent, IP, MAC and locally generated batch. A failed verification can follow a successful sign-in. Check active sessions before retrying.         |
+| Sign in a guest                           | `redeem_hotspot_voucher`         | Confirm the guest's IP, MAC and batch. Only local User Manager vouchers support a domain. A failed verification can follow a successful sign-in. Check active sessions. |
 | Reset synthetic test logs                 | `reset_diagnostic_log_fixture`   | Only the detached `mcp-fixture` memory buffer with the expected number of exact synthetic messages qualifies. Production logs are outside this workflow.                |
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
@@ -1007,6 +1007,16 @@ Use a trusted client and transport. A reset may erase a stored MAC password hidd
 In the IP garden choose one of `dst-address` and `dst-host`. When copying a host rule to an address rule, supply `dst-host=""` to clear the inherited name. When editing in the reverse direction, include `unset=["dst-address"]`. A destination port requires TCP, UDP, UDP-Lite, DCCP or SCTP. Use `unset` to remove a port condition. Port zero is retained by IP rules and can disappear from HTTP rules.
 
 For users and vouchers, specify uptime in whole seconds up to `4294967295s`. Both `1h30m` and `01:30:00` work. Send large byte limits as decimal strings to preserve the exact count.
+
+## Redeem one guest voucher
+
+Only sign in a consenting guest with one known, issued voucher. For a local HotSpot batch from `generate_hotspot_vouchers`, supply its code in `voucher_password` and repeat the IP and MAC in `confirm_guest`. Omit `domain` and `voucher_user`. A [domain login](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/active/login/) with a local HotSpot code was rejected on CHR 7.26rc4.
+
+For an existing [User Manager](https://manual.mikrotik.com/docs/cli-reference/user-manager/user/) voucher on the same router, use the following settings.
+
+- Set the account comment to `voucher-batch: hotel` for batch `hotel`. Bind `caller-id` to the guest MAC with uppercase colon-separated octets. Use a distinct random alphanumeric password of 16 to 32 characters. Keep it out of the reason.
+- Register the local router at `127.0.0.1` in User Manager. Use one active HotSpot RADIUS server on UDP at that address with the User Manager authentication port, the requested domain and an automatic or loopback source address. The [HotSpot profile](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/profile/) must use RADIUS, split user domains, leave the default domain empty and send the same MAC format.
+- Pass the account name in `voucher_user`, the password in `voucher_password` and the domain separately. For example, confirm `192.0.2.3 02:11:22:33:44:55 guest.test` for domain `guest.test`. The tool checks the waiting host and account before sending one request. It verifies the active user, address, MAC, domain, RADIUS flag and login method. Never retry a failed or uncertain login automatically.
 
 ## Reset Kid Control and Web Proxy rules
 

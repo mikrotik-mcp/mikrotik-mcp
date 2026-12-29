@@ -95,6 +95,8 @@ export const hotspotOtpSecret = z
   .describe(
     "Base32 key for time-based one-time passwords. Missing padding is added. Never returned.",
   );
+const voucherCode = /^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$/;
+const managerPassword = /^[A-Za-z0-9]{16,32}$/;
 const BATCH = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
 
 export const hotspotBuilderTools: ToolModule = [
@@ -743,41 +745,105 @@ export const hotspotBuilderTools: ToolModule = [
     title: "Sign in one consenting guest with a known HotSpot voucher",
     annotations: DANGEROUS,
     description:
-      "Redeem a single known, locally generated guest voucher on the guest's confirmed IPv4 and MAC address. Only supports the named batch from generate_hotspot_vouchers. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.",
+      "Redeem one known voucher for a consenting guest at the confirmed IPv4 and MAC. Use generate_hotspot_vouchers without a domain. For a domain, use a MAC-bound voucher in User Manager on this router with comment 'voucher-batch: <batch>' and a single local HotSpot RADIUS server. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.",
     inputSchema: {
       ip: z.ipv4(),
       mac: z.mac(),
       batch: z.string().regex(BATCH),
-      voucher_password: z.string().regex(/^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$/),
-      confirm_guest: z.string().describe("Repeat the consenting guest's IPv4, a space and MAC."),
+      domain: z
+        .hostname()
+        .max(253)
+        .optional()
+        .describe(
+          "Exact local User Manager RADIUS domain. Requires voucher_user and a split-domain HotSpot profile.",
+        ),
+      voucher_user: z
+        .string()
+        .regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/)
+        .optional()
+        .describe(
+          "User Manager voucher name without the domain. Omit for a local HotSpot voucher.",
+        ),
+      voucher_password: z
+        .union([z.string().regex(voucherCode), z.string().regex(managerPassword)])
+        .describe(
+          "Issued voucher code or the User Manager voucher's 16–32 character alphanumeric password.",
+        ),
+      confirm_guest: z
+        .string()
+        .describe(
+          "Repeat the consenting guest's IPv4 and MAC separated by a space. For User Manager append a space and the exact domain.",
+        ),
     },
     async handler(a, ctx) {
-      if (a.confirm_guest !== `${a.ip} ${a.mac}`) return "Error: Confirm the guest IP and MAC.";
-      const host = new Cmd("/ip hotspot host print count-only where")
-        .set("address", a.ip)
-        .raw("and")
-        .set("mac-address", a.mac)
-        .raw("and authorized=no and bypassed=no");
-      const voucher = new Cmd("/ip hotspot user print count-only where")
+      if (a.confirm_guest !== [a.ip, a.mac, a.domain].filter(Boolean).join(" "))
+        return "Error: Confirm the guest IP, MAC and any domain.";
+      if (
+        a.domain
+          ? !a.voucher_user ||
+            !managerPassword.test(a.voucher_password) ||
+            a.voucher_user === a.voucher_password
+          : a.voucher_user !== undefined || !voucherCode.test(a.voucher_password)
+      )
+        return "Error: Use a local code alone or supply a domain and the issued User Manager voucher name and password.";
+      const user = a.voucher_user ?? a.voucher_password;
+      const waiting = (cmd: Cmd) =>
+        cmd
+          .set("address", a.ip)
+          .raw("and")
+          .set("mac-address", a.mac)
+          .raw("and authorized=no and bypassed=no");
+      const host = waiting(new Cmd("/ip hotspot host print count-only where"));
+      const voucher = new Cmd(
+        a.domain
+          ? "/user-manager user print count-only where"
+          : "/ip hotspot user print count-only where",
+      )
         .set("comment", BATCH_TAG + a.batch)
         .raw("and")
-        .set("name", a.voucher_password)
+        .set("name", user)
         .raw("and disabled=no");
+      const checks = [host, voucher];
+      if (a.domain) {
+        voucher.raw("and").set("caller-id", a.mac.toUpperCase());
+        // A domain login selects RADIUS. Reject remote destinations and fallback servers.
+        const radius = '/radius print count-only where service~"hotspot" and disabled=no';
+        checks.push(
+          waiting(
+            new Cmd(
+              "/ip hotspot profile print count-only where name=[/ip hotspot get [find where name=[/ip hotspot host get [find where",
+            ),
+          ).raw(
+            '] server]] profile] and use-radius=yes and split-user-domain=yes and radius-default-domain="" and radius-mac-format="XX:XX:XX:XX:XX:XX"',
+          ),
+          new Cmd(radius),
+          new Cmd(radius)
+            .raw(
+              "and address=127.0.0.1 and (src-address=127.0.0.1 or src-address=0.0.0.0) and protocol=udp and accounting-backup=no and authentication-port=[/user-manager get authentication-port] and",
+            )
+            .set("domain", a.domain),
+          new Cmd(
+            ":if ([/user-manager get enabled]) do={ /user-manager router print count-only where address=127.0.0.1 and disabled=no and protocol=udp }",
+          ),
+        );
+      }
       const login = new Cmd("/ip hotspot active login")
         .set("ip", a.ip)
         .set("mac-address", a.mac)
-        .set("user", a.voucher_password)
-        .set("password", a.voucher_password);
+        .set("user", user)
+        .set("password", a.voucher_password)
+        .opt("domain", a.domain);
       const verify = new Cmd("/ip hotspot active print count-only where")
         .set("address", a.ip)
         .raw("and")
         .set("mac-address", a.mac)
         .raw("and")
-        .set("user", a.voucher_password);
+        .set("user", user);
+      if (a.domain) verify.raw("and login-by=admin and radius=yes and").set("domain", a.domain);
       try {
-        for (const check of [host, voucher])
+        for (const check of checks)
           if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-            return "Error: Cannot confirm the guest and voucher. Check the batch and waiting hosts.";
+            return "Error: Cannot confirm the guest and voucher. Check the batch, waiting host and any local RADIUS settings.";
         const raw = await executeMikrotikCommand(login.build(), ctx);
         if (
           looksLikeError(raw) ||
