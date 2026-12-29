@@ -11,7 +11,7 @@
       "type": "boolean"
     },
     "key_free": {
-      "description": "Exclude public keys from the router projection",
+      "description": "Exclude keys and include responder and persistent-keepalive by peer ID. Unavailable means omitted or unsupported, never an assumed default.",
       "type": "boolean"
     }
   }

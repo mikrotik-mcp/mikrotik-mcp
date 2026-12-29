@@ -549,27 +549,47 @@ export const wireguardTools: ToolModule = [
     inputSchema: {
       interface_filter: z.string().optional(),
       disabled_only: z.boolean().default(false),
-      key_free: z.boolean().optional().describe("Exclude public keys from the router projection"),
+      key_free: z
+        .boolean()
+        .optional()
+        .describe(
+          "Exclude keys and include responder and persistent-keepalive by peer ID. Unavailable means omitted or unsupported, never an assumed default.",
+        ),
     },
     async handler(a, ctx) {
       ctx.info("Listing WireGuard peers");
-      const projection = a.key_free
+      const base = a.key_free
         ? peerListFields.filter((field) => field !== "public-key")
         : peerListFields;
-      const read = new Cmd("/interface wireguard peers print")
-        .raw("as-value")
-        .raw(`proplist=${projection.join(",")}`);
-      if (a.interface_filter || a.disabled_only) {
-        read.raw("where");
-        if (a.interface_filter) read.set("interface", a.interface_filter);
-        if (a.disabled_only) read.set("disabled", "yes");
-      }
+      const projection = a.key_free ? [...base, "persistent-keepalive", "responder"] : base;
       // as-value includes the internal item ID and does not truncate columns to the SSH terminal width.
       const fields = [".id", ...projection].map((field) => quoted(field)).join(";");
-      const result = await executeMikrotikCommand(
-        `:foreach peer in=[${read.build()}] do={ :foreach field in={${fields}} do={ :local value [:tostr ($peer->$field)]; :if ([:len $value]=0) do={ :put ($field . "=" . "unavailable") } else={ :put ($field . "=" . $value) } }; :put "" }`,
-        ctx,
-      );
+      async function list(columns: string[]) {
+        const read = new Cmd("/interface wireguard peers print as-value").raw(
+          `proplist=${columns.join(",")}`,
+        );
+        if (a.interface_filter || a.disabled_only) {
+          read.raw("where");
+          if (a.interface_filter) read.set("interface", a.interface_filter);
+          if (a.disabled_only) read.set("disabled", "yes");
+        }
+        return executeMikrotikCommand(
+          `:foreach peer in=[${read.build()}] do={ :foreach field in={${fields}} do={ :local value [:tostr ($peer->$field)]; :if ([:len $value]=0) do={ :put ($field . "=" . "unavailable") } else={ :put ($field . "=" . $value) } }; :put "" }`,
+          ctx,
+        );
+      }
+      // Older versions reject the entire property list when a field is unknown.
+      const unsupported = /input does not match any value of value-name/i;
+      let result = await list(projection).catch((error: unknown) => {
+        if (!a.key_free || !unsupported.test(String(error))) throw error;
+        return "input does not match any value of value-name";
+      });
+      if (a.key_free && unsupported.test(result)) result = await list(base);
+      if (
+        looksLikeError(result) ||
+        (a.key_free && /(?:public|private|preshared)-key=/i.test(result))
+      )
+        return "Error: Unable to read WireGuard peer metadata.";
       return isEmpty(result)
         ? "No WireGuard peers found."
         : `WIREGUARD PEERS:\n\n${redactSecrets(result)}`;

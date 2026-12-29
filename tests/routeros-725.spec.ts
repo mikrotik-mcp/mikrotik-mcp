@@ -189,3 +189,47 @@ test("key-free peer inventory projects identity without requesting keys", async 
   expect(command.mock.calls[0][0]).toContain("proplist=name,comment,interface");
   expect(command.mock.calls[0][0]).not.toContain("key");
 });
+
+test("key-free peer reads preserve reported false, zero, configured and missing values by ID", async () => {
+  const rows = [
+    ".id=*8\nresponder=true\npersistent-keepalive=00:00:25",
+    ".id=*2\nresponder=false\npersistent-keepalive=00:00:00",
+    ".id=*F\nresponder=unavailable\npersistent-keepalive=unavailable",
+  ].join("\n\n");
+  command.mockResolvedValueOnce(rows);
+  expect(await invoke(wireguardTools, "list_wireguard_peers", { key_free: true })).toContain(rows);
+  const read = command.mock.calls[0][0];
+  expect(read).toContain("persistent-keepalive,responder]");
+  expect(read).toContain('"persistent-keepalive";"responder"');
+  expect(read).toContain("[:len $value]=0");
+  expect(read).not.toContain("key");
+});
+test.each([true, false])(
+  "unsupported WireGuard columns keep the same filters and no keys (throws=%s)",
+  async (throws) => {
+    const error = "input does not match any value of value-name";
+    if (throws) command.mockRejectedValueOnce(new Error(error));
+    else command.mockResolvedValueOnce(error);
+    command.mockResolvedValueOnce(
+      ".id=*1\nresponder=unavailable\npersistent-keepalive=unavailable",
+    );
+    expect(
+      await invoke(wireguardTools, "list_wireguard_peers", {
+        key_free: true,
+        interface_filter: "lab",
+      }),
+    ).toContain("responder=unavailable");
+    const fallback = command.mock.calls[1][0];
+    expect(fallback).toContain("where interface=lab");
+    expect(fallback.split(" where")[0]).not.toMatch(/responder|persistent-keepalive/);
+    expect(fallback).toContain('"persistent-keepalive";"responder"');
+    expect(fallback).not.toContain("key");
+  },
+);
+test("key-free peer read suppresses unexpected key fields", async () => {
+  command.mockResolvedValueOnce("public-key=privateFixture");
+  expect(await invoke(wireguardTools, "list_wireguard_peers", { key_free: true })).toContain(
+    "Error:",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+});
