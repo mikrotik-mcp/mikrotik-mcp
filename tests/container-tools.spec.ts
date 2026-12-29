@@ -860,6 +860,24 @@ test.each(["1", "0"])(
   },
 );
 
+test("container memory reads keep zero distinct from unavailable without entering the image", async () => {
+  exec.mockResolvedValueOnce(
+    "*1 name=web memory-current=0\n*2 name=db memory-current=<unavailable>",
+  );
+  const rows = await run("list_containers", { memory_only: true, flag_filter: "running" });
+  expect(rows).toContain("memory-current=0");
+  expect(rows).toContain("memory-current=<unavailable>");
+  expect(calls()[0]).toContain("[/container find where running=yes]");
+  expect(calls()[0]).toContain('->"memory-current"');
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("memory-current=1024");
+  expect(await run("get_container", { id: "*A", runtime_fields: true })).toContain(
+    "memory-current=1024",
+  );
+  expect(calls().at(-1)).toContain('"memory-current"');
+  expect(calls().join(" ")).not.toContain("/container shell");
+  expect(await run("list_containers", { memory_only: true, terse: true })).toContain("Error:");
+});
+
 test("matches container names literally without accepting a second regex", async () => {
   expect(await run("list_containers", { exact_name: "web", name_filter: "web" })).toContain(
     "Error:",

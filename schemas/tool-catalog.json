@@ -78069,11 +78069,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
+      "description": "Discover container .ids, exact names/tags and lifecycle status/flags. Use memory_only for live memory counters without executing inside images. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "memory_only": {
+            "description": "Return ID, name and memory-current in bytes if available. Cannot combine with detail or terse.",
+            "type": "boolean"
+          },
           "terse": {
             "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
             "type": "boolean"
@@ -78170,7 +78174,7 @@
           },
           "runtime_fields": {
             "default": false,
-            "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. dns lists explicit servers. default-dns lists the router defaults. Unavailable properties are marked explicitly.",
+            "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
             "type": "boolean"
           }
         }

@@ -3,6 +3,10 @@
   "title": "list_containers",
   "type": "object",
   "properties": {
+    "memory_only": {
+      "description": "Return ID, name and memory-current in bytes if available. Cannot combine with detail or terse.",
+      "type": "boolean"
+    },
     "terse": {
       "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
       "type": "boolean"

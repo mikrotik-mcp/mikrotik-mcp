@@ -675,8 +675,14 @@ const deviceTools: ToolModule = [
     title: "List Containers",
     annotations: READ,
     description:
-      "Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
+      "Discover container .ids, exact names/tags and lifecycle status/flags. Use memory_only for live memory counters without executing inside images. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
     inputSchema: {
+      memory_only: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return ID, name and memory-current in bytes if available. Cannot combine with detail or terse.",
+        ),
       terse,
       exact_name: z.string().min(1).optional().describe("Exact container name. Omit name_filter."),
       name_filter: z
@@ -717,6 +723,16 @@ const deviceTools: ToolModule = [
       if (a.status_filter !== undefined) filters.push(`status~${quoteValue(a.status_filter)}`);
       if (a.flag_filter) filters.push(`${a.flag_filter}=yes`);
       const where = filters.length ? ` where ${filters.join(" and ")}` : "";
+      if (a.memory_only) {
+        if (a.terse || a.detail) return "Error: Choose memory_only, detail or terse.";
+        const find = new Cmd("/container find").raw(where.trim() || undefined);
+        const read = new Cmd(`:foreach id in=[${find.build()}] do={`)
+          .raw(':local row [/container get $id]; :local usage [:tostr ($row->"memory-current")];')
+          .raw(':if ([:len $usage]=0) do={ :set usage "<unavailable>" };')
+          .raw(':put ($id." name=".($row->"name")." memory-current=".$usage) }');
+        const rows = await containerRead(read.build(), ctx);
+        return rows.trim() ? redactContainerText(rows) : "No matching containers.";
+      }
       if (a.terse) return tersePrint("/container", where, ctx);
       const cmd = new Cmd("/container print")
         .raw(a.detail ? "detail" : undefined)
@@ -757,7 +773,7 @@ const deviceTools: ToolModule = [
         .boolean()
         .default(false)
         .describe(
-          "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. dns lists explicit servers. default-dns lists the router defaults. Unavailable properties are marked explicitly.",
+          "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
         ),
     },
     async handler(a, ctx) {
@@ -795,6 +811,7 @@ const deviceTools: ToolModule = [
           "check-certificate",
           "memory-high",
           "memory-max",
+          "memory-current",
           "shm-size",
           "cpu-list",
           "stop-on-unhealthy",
@@ -802,7 +819,7 @@ const deviceTools: ToolModule = [
           "hostname",
         ];
         const cmd = new Cmd(`:foreach k in={${fields.map(quoted).join(";")}} do={`).raw(
-          `:do { :put ($k."=".[:tostr [/container get ${id} $k]]) } on-error={ :put ($k."=<unavailable>") } }`,
+          `:do { :local v [:tostr [/container get ${id} $k]]; :if (($k="memory-current") && ([:len $v]=0)) do={ :set v "<unavailable>" }; :put ($k."=".$v) } on-error={ :put ($k."=<unavailable>") } }`,
         );
         return redactContainerText(await containerRead(cmd.build(), ctx));
       }
