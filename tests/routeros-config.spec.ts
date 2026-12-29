@@ -34,6 +34,8 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 beforeEach(() => command.mockReset());
 
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/ip/socksify" && spec.values?.includes("copy-from"))
+    return { properties: { name: "lab" }, expected: "name=lab" };
   if (menu === "/interface/macsec/profile")
     return spec.values?.includes("copy-from")
       ? {
@@ -167,9 +169,11 @@ test("every supported table edit binds exactly one present row and one selected 
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       check,
       `${path} set numbers=*A ${expected}`,
-      staged || menu === "/zerotier/peer/hint" || menu.startsWith("/interface/macsec")
-        ? `${check} and ${expected}`
-        : check,
+      menu === "/ip/socksify"
+        ? `${check} and !dynamic and ${expected}`
+        : staged || menu === "/zerotier/peer/hint" || menu.startsWith("/interface/macsec")
+          ? `${check} and ${expected}`
+          : check,
     ]);
   }
 });
@@ -711,7 +715,8 @@ test("all creation menus discover their own fields and check the returned stable
     if (transfer) command.mockResolvedValueOnce("0");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
-    if (menu.startsWith("/interface/macsec")) command.mockResolvedValueOnce("1");
+    if (menu === "/ip/socksify" || menu.startsWith("/interface/macsec"))
+      command.mockResolvedValueOnce("1");
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
@@ -729,6 +734,9 @@ test("all creation menus discover their own fields and check the returned stable
       `:put [${path} add ${expected}]`,
       ...(subvolume ? [`:put [${find}]`] : []),
       `${path} print count-only where .id=*F`,
+      ...(menu === "/ip/socksify"
+        ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
+        : []),
       ...(menu.startsWith("/interface/macsec")
         ? [`${path} print count-only where .id=*F and ${expected.replace(" ", " and ")}`]
         : []),

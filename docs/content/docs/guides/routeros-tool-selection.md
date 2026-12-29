@@ -295,6 +295,14 @@ When editing a User Manager account, the dashboard activates a selected service 
 
 Use `read_routeros_table` for `/user-manager/payment`. CHR 7.26rc4 rejected manual creation with internal error 3 and left the table empty, even with User Manager and profiles enabled. The payment gateway stayed disabled. On this build the tool stops before adding a payment row. For an existing transaction, `edit_routeros_item` checks the ID and verifies the new `user-message` on the router without returning its text.
 
+## SOCKSify records
+
+Use `add_routeros_item` with `/ip/socksify` and a unique `name`. The local `port` defaults to 952 and must be unique even on disabled records. Both ports accept 1 to 65535. `socks5-server` takes an IPv4 address and `socks5-port` defaults to 1080. Set `connection-timeout` in seconds from 0 to 3000. Zero disables the timeout.
+
+To copy a record, set `properties.copy-from` to its stable ID and supply a new name, a new local port and `disabled=true`. The tool clears omitted credentials. Supply `properties.socks5-user` and the separate `socks5_password` input for new credentials. RouterOS detail output can expose both values. The tool verifies the copy by ID without returning credentials.
+
+`edit_routeros_item` verifies saved properties. [RouterOS applies changes to a running service](https://manual.mikrotik.com/docs/network-management/socks/socksify/) after you disable and re-enable it. The tool does not restart it automatically.
+
 ## MACsec links
 
 Use `add_routeros_item` with `/interface/macsec/profile` and supply `name` and an ordered comma-separated `ciphers` list. Lower `server-priority` values win the key server election. The range is 0 to 255.

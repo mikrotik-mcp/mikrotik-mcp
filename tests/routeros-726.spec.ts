@@ -632,9 +632,10 @@ test("generic add validates selectors and verifies the inserted position in each
     "/dude/ros/route": { device: "lab" },
     "/system/ntp/client/servers": { address: "192.0.2.156" },
     "/interface/macsec": { name: "new-entry", interface: "ether3", disabled: true },
+    "/ip/socksify": { name: "new-entry", port: 1052, disabled: true },
   };
   for (const [field, total] of [
-    ["copy-from", 136],
+    ["copy-from", 137],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -703,6 +704,7 @@ test("generic add validates selectors and verifies the inserted position in each
               ? "done"
               : menu === "/interface/lte" ||
                   menu.startsWith("/interface/macsec") ||
+                  menu === "/ip/socksify" ||
                   menu === "/iot/lora/servers" ||
                   menu === "/certificate/scep-server/ra"
                 ? "1"
@@ -1532,6 +1534,88 @@ test("SOCKSify requires a disabled record and upstream username, keeping credent
   command.mockRejectedValueOnce(new Error(socks5_password));
   expect(await add(props)).toContain("unconfirmed");
 });
+test("SOCKSify copies verify the new ID, upstream settings and omitted credentials on the router", async () => {
+  const menu = "/ip/socksify";
+  const copy = { name: "new", port: 2001, "copy-from": "*A", disabled: true };
+  const add = (properties: Record<string, unknown>, socks5_password?: string) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties, socks5_password });
+  for (const props of [
+    { port: 2001 },
+    { ...copy, disabled: false },
+    { name: "new", "copy-from": "*A", disabled: true },
+    { ...copy, "socks5-server": "2001:db8::1" },
+    { ...copy, "socks5-port": 0 },
+    { ...copy, "socks5-user": "ب".repeat(128) },
+  ])
+    expect(await add(props)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const create = () =>
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+  create().mockResolvedValueOnce("1");
+  expect(await add(copy)).toContain("verified *F");
+  expect(command.mock.calls[1]?.[0]).toContain('socks5-user="" socks5-password="" copy-from=*A');
+  const check = command.mock.calls[3]![0];
+  expect(check).toContain("where .id=*F and !dynamic and name=new and port=2001 and disabled=yes");
+  expect(check).toContain('socks5-user="" and socks5-password=""');
+  for (const key of ["socks5-server", "socks5-port", "connection-timeout"])
+    expect(check).toContain(`and ${key}=[/ip socksify get number=*A value-name=${key}]`);
+  create().mockResolvedValueOnce("0");
+  const next = { ...copy, "socks5-server": "192.0.2.1", "socks5-user": "private-user" };
+  expect(await add(next, "fixture-password")).toContain("unconfirmed");
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "socks5-server=192.0.2.1 and socks5-user=private-user and socks5-password=fixture-password",
+  );
+  for (const [cmd] of command.mock.calls)
+    expect(redactAuditText(cmd)).not.toMatch(/private-user|fixture-password/);
+  create().mockResolvedValueOnce("1");
+  expect(await add(next)).toContain("verified *F");
+  expect(command.mock.calls[1]?.[0]).toContain('socks5-user=private-user socks5-password=""');
+});
+
+test("SOCKSify validates both ports and reports saved edits without exposing the upstream user", async () => {
+  const menu = "/ip/socksify";
+  const { assertMemorySafe } = await import("../src/memory/knowledge");
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  for (const properties of [
+    { port: 65536 },
+    { "socks5-port": "65536" },
+    { "socks5-server": "example.test" },
+    { "socks5-user": "x\0y" },
+    { name: " " },
+  ])
+    expect(await edit(properties)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  for (const operation of ["add", "set"]) {
+    const info = JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation, field: "socks5-user" })),
+    );
+    expect(info.fields[0]).toMatchObject({
+      type: "string",
+      sensitive: true,
+      input_hint: expect.stringContaining("255"),
+    });
+  }
+  expect(() => assertMemorySafe('{"socks5-user":"private-user"}')).toThrow("credential vault");
+  expect(redactAuditText('partial {"socks5-user":"private-user"')).not.toContain("private-user");
+  expect(await edit({ port: 1, "socks5-port": "65535", "socks5-server": "192.0.2.1" })).toContain(
+    "disable and re-enable",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "where .id=*A and !dynamic and port=1 and socks5-port=65535 and socks5-server=192.0.2.1",
+  );
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private-user"));
+  expect(await edit({ "socks5-user": "private-user" })).toMatch(
+    /^Error: SOCKSify edit unconfirmed/,
+  );
+});
+
 test("LDP instance TCP authentication uses the version-aware dedicated setter", async () => {
   const menu = "/mpls/ldp",
     field = "tcp-md5-key";

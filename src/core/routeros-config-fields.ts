@@ -3742,10 +3742,7 @@ export const rowAddFields: FieldMap = {
     values: "action comment dst-address dst-port src-address src-port copy-from place-before",
     switches: "disabled",
   },
-  "/ip/socksify": {
-    values: "comment connection-timeout name port socks5-port socks5-server socks5-user",
-    switches: "disabled",
-  },
+  "/ip/socksify": copyable(rowSetFields["/ip/socksify"]!),
   "/ip/upnp/interfaces": {
     values: "forced-ip interface type copy-from",
     switches: "disabled",
@@ -3965,6 +3962,7 @@ export const requiredOnCreate: Readonly<Record<string, string>> = {
   "/ip/nat-pmp/interfaces": "interface type",
   "/ip/packing": "interface",
   "/ip/reverse-proxy": "sni ip-address port",
+  "/ip/socksify": "name",
   "/ip/upnp/interfaces": "interface type",
   "/ipv6/dhcp-client/option": "name code",
   "/ipv6/dhcp-relay/option": "name code",

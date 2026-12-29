@@ -140,6 +140,9 @@ function fieldsOf(spec: FieldList, creating = false) {
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
+const socksify = "/ip/socksify";
+const socksifyHint =
+  "Use a unique name and local port. Copies require disabled=true and clear omitted SOCKS5 credentials. Changes to a running service apply after you disable and re-enable it.";
 const macsec = "/interface/macsec";
 const macsecHint =
   "Treat cak and ckn as secrets. A copy needs a new name, an unused Ethernet parent and disabled=true. Omitted key fields get fresh values.";
@@ -149,6 +152,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    ...(menu === socksify && { socksify: socksifyHint }),
     ...(menu === macsec && {
       macsec: macsecHint,
     }),
@@ -292,6 +296,23 @@ const macsecCiphers = z
     "Ordered comma-separated list of aes-gcm-128, aes-gcm-256, aes-gcm-xpn-128 or aes-gcm-xpn-256. Verify support on both peers.",
   );
 const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [socksify]: {
+    name: z.string().trim().min(1).describe("Unique SOCKSify service name."),
+    port: numericField(portNumber()).describe("Unique local TCP port, 1..65535. Default 952."),
+    "socks5-port": numericField(portNumber()).describe(
+      "Upstream TCP port, 1..65535. Default 1080.",
+    ),
+    "socks5-server": z
+      .ipv4()
+      .describe("Upstream IPv4 address. The default 0.0.0.0 is unconfigured."),
+    "connection-timeout": integer(0, 3000).describe("0..3000 seconds. Zero disables the timeout."),
+    "socks5-user": z
+      .string()
+      .refine((v) => !v.includes("\0") && new TextEncoder().encode(v).length <= 255)
+      .describe(
+        "Upstream username, at most 255 bytes without NUL. RouterOS detail output may expose it.",
+      ),
+  },
   [macsec]: macsecFields,
   [macsecProfile]: {
     ciphers: macsecCiphers,
@@ -436,6 +457,29 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else check.set(field, value);
   }
 }
+async function verifySocksify(
+  ctx: ToolContext,
+  id: string,
+  changes: NonNullable<z.infer<typeof properties>>,
+  creating = false,
+) {
+  const { "copy-from": source, comment, ...settings } = changes;
+  const check = new Cmd("/ip socksify print count-only where").set(".id", id).raw("and !dynamic");
+  if (creating && settings.disabled === undefined) check.raw("and disabled=yes");
+  matchSettings(check, settings);
+  if (comment === "") check.raw("and !comment");
+  else if (comment !== undefined) check.raw("and").set("comment", String(comment));
+  if (typeof source === "string") {
+    for (const key of ["socks5-server", "socks5-port", "connection-timeout"]) {
+      if (settings[key] !== undefined) continue;
+      const read = new Cmd("/ip socksify get").set("number", source).set("value-name", key);
+      check.raw(`and ${key}=[${read.build()}]`);
+    }
+  }
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: SOCKSify settings unconfirmed. Verify the record before retrying.";
+}
+
 async function writeMacsec(
   ctx: ToolContext,
   menu: string,
@@ -871,7 +915,6 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/iot/lora": z.object({ "antenna-gain": integer(-128, 127) }).partial(),
   "/iot/lora/channels": z.object({ "freq-off": integer(-400000, 400000) }).partial(),
   "/ip/packing": z.object({ "aggregated-size": integer(20, 16384) }).partial(),
-  "/ip/socksify": z.object({ "connection-timeout": integer(0, 3000) }).partial(),
   "/routing/pimsm/bsr/rp-candidate": z.object({ holdtime: integer(150, 65535) }).partial(),
   "/routing/settings": z.object({ "check-gateway-ping-count": integer(0, 65535) }).partial(),
   "/system/leds": z.object({ "modem-signal-threshold": integer(-113, -51) }).partial(),
@@ -2970,6 +3013,8 @@ export const routerConfigTools: ToolModule = [
       } catch (error) {
         if (missingCircuit(error)) return circuitError;
         if (rotating) return "Error: Credential change unconfirmed. Verify state before retrying.";
+        if (menu === socksify)
+          return "Error: SOCKSify edit unconfirmed. Check the row before retrying.";
         if (changes["will-message"] === undefined) throw error;
         return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
       }
@@ -2989,6 +3034,11 @@ export const routerConfigTools: ToolModule = [
           ? "Edit accepted. Row settings verified without reading the credential."
           : "Error: Credential change unconfirmed. Verify state before retrying.";
       }
+      if (menu === socksify)
+        return (
+          (await verifySocksify(ctx, id, changes)) ??
+          "Edit accepted. Saved SOCKSify settings verified. Changes to a running service apply after you disable and re-enable it."
+        );
       if (appNetworkChange || netinstallChange) {
         const check = new Cmd(`${path} print count-only where`)
           .set(".id", id)
@@ -3163,6 +3213,28 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (menu === socksify) {
+        if (missingIdentity()) return "Error: Supply a unique SOCKSify name.";
+        const settings = { ...changes };
+        if (source) {
+          if (changes.disabled !== true || changes.port === undefined)
+            return "Error: Supply a new local port and disabled=true for the SOCKSify copy.";
+          // Native copy-from retains both credentials even when the upstream address changes.
+          if (changes["socks5-user"] === undefined) {
+            settings["socks5-user"] = "";
+            cmd.set("socks5-user", "");
+          }
+          settings["socks5-password"] = args.socks5_password ?? "";
+          if (!args.socks5_password) cmd.set("socks5-password", "");
+        }
+        return addVerifiedRow(
+          path,
+          cmd,
+          ctx,
+          { copy_from: typeof source === "string" ? source : undefined },
+          (id) => verifySocksify(ctx, id, settings, true),
+        ).catch(() => "Error: SOCKSify creation unconfirmed. Verify the record before retrying.");
+      }
       if (menu === "/interface/lte") {
         if (missingIdentity())
           return "Error: Supply master and one apn-profile for an LTE interface.";
@@ -3360,7 +3432,6 @@ export const routerConfigTools: ToolModule = [
       return wifi_passphrase ||
         wifi_eap_password ||
         ospf_auth_key ||
-        args.socks5_password ||
         mac_auth_password ||
         ppp_password ||
         sim_pin ||
@@ -4323,11 +4394,14 @@ export const routerConfigTools: ToolModule = [
                                               : undefined
                                           : a.menu === macsec && name === "copy-from"
                                             ? macsecHint
-                                            : (bgpHint?.description ?? numeric?.description),
+                                            : a.menu === socksify && name === "copy-from"
+                                              ? socksifyHint
+                                              : (bgpHint?.description ?? numeric?.description),
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
               credential ||
+              (a.menu === socksify && ["name", "socks5-user", "socks5-server"].includes(name)) ||
               (a.menu === macsec &&
                 ["cak", "ckn", "interface", "name", "profile"].includes(name)) ||
               (a.menu === macsecProfile && ["name", "ciphers"].includes(name)) ||
@@ -4381,6 +4455,7 @@ export const routerConfigTools: ToolModule = [
               (a.menu === "/app" && (name === "environment" || name === "extra-mounts")) ||
               name === "pin" ||
               (a.menu === macsec && (name === "cak" || name === "ckn")) ||
+              name === "socks5-user" ||
               name === "tcp-md5-key" ||
               name === "encryption-key" ||
               name === "sim-pin" ||
