@@ -2786,7 +2786,7 @@ test("7.25.3 rejects unsupported credential arguments before writing", async () 
 test("Netwatch rejects unsupported 7.26 options before sending a command to 7.25.3", async () => {
   for (const [tool, props] of [
     ["add_netwatch", { type: "https-get", sni: "example.org" }],
-    ["update_netwatch", { thr_fail_count: 0 }],
+    ["update_netwatch", { thr_fail_count: 1 }],
     ["update_netwatch", { unset: ["http-path"] }],
   ] as const) {
     expect(await run(tool, { host: "192.0.2.1", ...props })).toContain("7.26");

@@ -2424,6 +2424,84 @@ test("SOCKS access checks inverted ranges, address families and removal of filte
   ).toContain("unconfirmed");
   expect(command.mock.calls.at(-1)?.[0]).toContain("and !src-port and !dst-address");
 });
+test("Netwatch resets bind a disabled probe and verify thresholds and all three event hooks", async () => {
+  const menu = "/tool/netwatch";
+  const spec = resetFields[menu]!;
+  const fields = [spec.values, spec.switches].join(" ").split(" ");
+  expect(fields).toHaveLength(41);
+  const properties = {
+    host: "example.org@main",
+    type: "dns",
+    name: "resolver",
+    disabled: true,
+    "thr-resolve-time": "1us",
+    "thr-fail-count": 4294967295,
+    "test-script": "observe",
+  };
+  const input = { menu, id: "*A", properties, confirm_scripts: true };
+  let saved = "a".repeat(128),
+    policy = "read;test",
+    hooks = "true",
+    matched = "1";
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return ["self reset cmd", "child numbers arg", ...fields.map((k) => `child ${k} arg`)].join(
+        "\n",
+      );
+    if (text.startsWith(":put [/system script find")) return "*3";
+    if (text.startsWith(":put [/system script get")) return policy;
+    if (text.startsWith(":local rows")) return saved;
+    if (text.includes(" reset numbers=")) return "";
+    if (text.startsWith(":put ((")) return hooks;
+    if (text.includes("print count-only")) return matched;
+    throw new Error("Unexpected Netwatch command");
+  });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  expect(plan.command).toContain(
+    "find where .id=*A and disabled=yes and host=example.org@main and type=dns and name=resolver",
+  );
+  expect(plan.command).toContain('up-script=""');
+  expect(plan.command).toContain('down-script=""');
+  expect(plan.command).toContain("test-script=observe");
+  const apply = { ...input, confirm_target: plan.confirm_target };
+  policy = "read;policy";
+  expect(await run(resetTool, apply)).toContain("limited");
+  policy = "read";
+  saved = "b".repeat(128);
+  expect(await run(resetTool, apply)).toContain("changed");
+  saved = "";
+  expect(await run(resetTool, apply)).toContain("disabled probe");
+  expect(command.mock.calls.some(([text]) => text.includes(" reset numbers="))).toBe(false);
+  saved = "a".repeat(128);
+  expect(await run(resetTool, apply)).toContain("verified");
+  expect(command.mock.calls.at(-1)![0]).toContain("thr-resolve-time=1us");
+  matched = "0";
+  expect(await run(resetTool, apply)).toContain("settings unconfirmed");
+  hooks = "false";
+  expect(await run(resetTool, apply)).toContain("bindings unconfirmed");
+});
+
+test("Netwatch reset rejects incompatible or unsafe inputs before accessing the router", async () => {
+  for (const changes of [
+    { disabled: false },
+    { type: "https-get", "check-certificate": false, certificate: "none" },
+    { "up-script": ":delay 1s" },
+    { "down-script": "observe" },
+    { "thr-fail-count": 0 },
+    { "thr-resolve-time": "100ns" },
+    { "packet-size": 100 },
+    { interval: "1s", timeout: "2s" },
+  ])
+    expect(
+      await run(resetTool, {
+        menu: "/tool/netwatch",
+        id: "*A",
+        properties: { host: "example.org", type: "dns", disabled: true, ...changes },
+      }),
+    ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+
 const poolReset = { menu: "/ip/pool", id: "*A", properties: { ranges: "192.0.2.5-192.0.2.10" } };
 const inspectReset = "self reset cmd\nchild numbers arg\nchild ranges arg\nchild comment arg";
 function readPool(state = "*A name=old") {

@@ -110,8 +110,8 @@ const probeOptions = {
     .string()
     .regex(/^[^\s/:]+$/)
     .optional(),
-  thr_fail_count: z.number().int().nonnegative().optional(),
-  thr_resolve_time: z.string().trim().min(1).optional(),
+  thr_fail_count: z.number().int().min(1).max(4294967295).optional(),
+  thr_resolve_time: latency,
   http_codes: z
     .string()
     .trim()
@@ -210,6 +210,56 @@ async function probeError(
       return "Error: Selected Netwatch options require RouterOS 7.26 or later.";
   }
 }
+const resetHook = eventScriptName.or(z.literal("")).default("");
+const probeReset = z
+  .strictObject({
+    ...probeOptions,
+    host: z.string().trim().min(1),
+    type: probeOptions.type.unwrap(),
+    name: z.string().optional(),
+    disabled: z.literal(true),
+    port: portNumber().optional(),
+    src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+    comment: z.string().optional(),
+    up_script: resetHook,
+    down_script: resetHook,
+    test_script: resetHook,
+  })
+  .omit({ confirm_scripts: true });
+
+/** Keep the probe offline while replacing thresholds and binding reviewed event scripts. */
+export async function prepareNetwatchReset(
+  ctx: ToolContext,
+  properties: Record<string, string | number | boolean>,
+  confirmed?: boolean,
+) {
+  const result = probeReset.safeParse(
+    Object.fromEntries(Object.entries(properties).map(([k, v]) => [k.replaceAll("-", "_"), v])),
+  );
+  if (!result.success) {
+    const issue = result.error.issues[0]!;
+    return `Error: Netwatch ${issue.path.join(".").replaceAll("_", "-")} — ${issue.message}. Supply host, type and disabled=true.`;
+  }
+  const a = result.data;
+  if (a.type === "https-get" && (!a.check_certificate || !a.certificate))
+    return "Error: Specify check-certificate=true and certificate (or none) for an HTTPS reset.";
+  const hooks = {
+    "up-script": a.up_script,
+    "down-script": a.down_script,
+    "test-script": a.test_script,
+  };
+  const error =
+    (await probeError(a, ctx)) ??
+    (await eventScriptError(ctx, Object.values(hooks).filter(Boolean), confirmed, true));
+  if (error) return error;
+  if (a.http_codes) a.http_codes = a.http_codes.replace(/\s/g, "");
+  for (const [k, v] of Object.entries(a)) properties[k.replaceAll("_", "-")] = v;
+  return async (id: string) => {
+    if (!(await eventScriptsMatch(ctx, "/tool netwatch", id, hooks)))
+      return "Error: Netwatch script bindings unconfirmed. Verify the row before retrying.";
+  };
+}
+
 function applyProbe(cmd: Cmd, a: ProbeOptions) {
   return cmd
     .opt("type", a.type)
@@ -1461,7 +1511,9 @@ export const networkToolTools: ToolModule = [
         )
           return "Error: Unsupported or conflicting Netwatch unset field.";
       }
-      cmd.unset(a.unset);
+      // CHR rejects !comment on Netwatch. An explicit empty string removes it.
+      if (a.unset?.includes("comment")) cmd.set("comment", "");
+      cmd.unset(a.unset?.filter((key: string) => key !== "comment"));
       if (cmd.build() === before) return "Error: No changes requested.";
       const invalid = await eventScriptError(
         ctx,
@@ -1478,6 +1530,8 @@ export const networkToolTools: ToolModule = [
         .set(".id", id)
         .raw("and")
         .set("host", a.new_host ?? a.host);
+      if (a.unset?.includes("comment")) check.raw("and !comment");
+      if (a.unset?.includes("comment")) check.raw("and !comment");
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Netwatch update unconfirmed. Refresh before retrying.";
       const clear = a.unset?.map((k: string) => k.replaceAll("_", "-")) ?? [];

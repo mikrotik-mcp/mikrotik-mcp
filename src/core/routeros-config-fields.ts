@@ -2855,8 +2855,19 @@ export const wifiResetFields: FieldMap = {
   "/interface/wifi/network/radio": rowSetFields["/interface/wifi/network/radio"]!,
   "/interface/wifi/security": rowSetFields["/interface/wifi/security"]!,
 };
+const netwatchSwitches = new Set(
+  "disabled accept-icmp-time-exceeded check-certificate early-failure-detection early-success-detection ignore-initial-down ignore-initial-up".split(
+    " ",
+  ),
+);
 export const resetFields: FieldMap = {
   ...otherResetFields,
+  "/tool/netwatch": {
+    values: dedicatedEditFields["/tool/netwatch"]!.values!.split(" ")
+      .filter((k) => !netwatchSwitches.has(k))
+      .join(" "),
+    switches: [...netwatchSwitches].join(" "),
+  },
   "/ip/hotspot/user": {
     values: dedicatedEditFields["/ip/hotspot/user"]!.values,
     switches: "disabled",

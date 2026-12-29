@@ -741,6 +741,14 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset a Netwatch probe
+
+Use `update_netwatch` for individual changes. A failure threshold is an integer from 1 to 4294967295. To remove an explicit threshold, pass `thr-fail-count` in `unset`. DNS resolution thresholds accept whole microseconds from 0 to 4294967295. CHR 7.26rc4 stores `100ns` as zero, so the tools reject that input.
+
+For a full reset, disable the probe and read it with `get_netwatch`. Preview `reset_routeros_properties` with `menu="/tool/netwatch"`, its stable `id` and the current `host`, `type`, `disabled=true` and existing `name` in `properties`. Omit the name only if absent. For HTTPS include `check-certificate=true` and the certificate name or `none`.
+
+Repeat thresholds and other overrides you need. Reset clears omitted event scripts. Bind a reviewed saved script with `up-script`, `down-script` or `test-script` and top-level `confirm_scripts=true`. Only scripts with permission checks enabled and policies limited to read, write, test and reboot are accepted. Review the preview and repeat it with `confirm_target`. The tool checks the requested settings and all three bindings. Inspect the effective defaults and any retained comment before enabling the probe.
+
 ## Reset SOCKS and reverse proxy records
 
 Use `reset_routeros_properties` with `menu`, the stable `id` and `properties`. Only disabled rows are eligible. Include `disabled=true`, review the preview and resubmit the same inputs with `confirm_target`. Check the saved policy before enabling the row.

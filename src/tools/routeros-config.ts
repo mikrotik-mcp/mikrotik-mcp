@@ -1,3 +1,4 @@
+import { prepareNetwatchReset } from "./network-tools";
 import {
   protectedReset,
   resetWarnings,
@@ -1789,6 +1790,7 @@ async function verifyRowSettings(
   }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (path === "/tool netwatch" && key.endsWith("-script")) continue;
     if (path === "/ip socks users" && key === "rate-limit") {
       const rate = socksRateText(String(value));
       if (rate === undefined) return "Error: Cannot verify SOCKS rate.";
@@ -1830,9 +1832,11 @@ async function verifyRowSettings(
     else matchSettings(check, { [key]: value });
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return path.startsWith("/ip ")
-      ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
-      : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
+    return path === "/tool netwatch"
+      ? "Error: Netwatch settings unconfirmed. Verify the probe before retrying."
+      : path.startsWith("/ip ")
+        ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
+        : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
 }
 async function verifySocksify(
   ctx: ToolContext,
@@ -3875,7 +3879,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Netwatch resets require a disabled probe, disabled=true, current host, type and any existing name. For HTTPS include check-certificate=true and certificate. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const parsed = z.object(resetInput).parse(input);
@@ -3909,6 +3913,7 @@ export const routerConfigTools: ToolModule = [
       const routing = Object.hasOwn(routingResetFields, menu);
       const manager = Object.hasOwn(managerResetFields, menu);
       const container = Object.hasOwn(containerResetFields, menu);
+      const netwatch = menu === "/tool/netwatch";
       if (parsed.confirm_image_metadata_loss && (menu !== "/container" || !properties))
         return "Error: Only /container accepts confirm_image_metadata_loss with properties.";
       if (tcp_md5_key && (!properties || !resetCredentials[menu]?.["tcp-md5-key"]))
@@ -3959,13 +3964,15 @@ export const routerConfigTools: ToolModule = [
         resetWarnings[menu] ??
         containerWarning[menu] ??
         accessWarnings[menu] ??
-        (proxyRules.includes(menu)
-          ? "Select a disabled rule and specify disabled=true and action. Repeat every condition you need. Omitted filters can leave an unrestricted match. Supply action-data explicitly for redirect or url-append."
-          : menu === kidControl
-            ? "Repeat name and disabled=true on a disabled profile. Omitted days restore factory hours. A blank day grants no access. tur-* removes rate limits only during allowed time. Pauses can survive reset."
-            : menu === kidDevice
-              ? "Repeat the name, mac-address and exact profile in user on a disabled static device. Specify disabled=true. Omission can erase the assignment."
-              : undefined) ??
+        (netwatch
+          ? "Repeat the current host, type and existing name on a disabled probe with disabled=true. HTTPS requires check-certificate=true and certificate. Reset clears omitted scripts and may reset thresholds or retain comments. Use reviewed script names with confirm_scripts=true."
+          : proxyRules.includes(menu)
+            ? "Select a disabled rule and specify disabled=true and action. Repeat every condition you need. Omitted filters can leave an unrestricted match. Supply action-data explicitly for redirect or url-append."
+            : menu === kidControl
+              ? "Repeat name and disabled=true on a disabled profile. Omitted days restore factory hours. A blank day grants no access. tur-* removes rate limits only during allowed time. Pauses can survive reset."
+              : menu === kidDevice
+                ? "Repeat the name, mac-address and exact profile in user on a disabled static device. Specify disabled=true. Omission can erase the assignment."
+                : undefined) ??
         (manager
           ? "Keep User Manager off and repeat the existing name or profile and limitation pair. Include profile display name and price, limit schedule, group methods or attribute IDs. For users and routers supply disabled=true and replacement secret. Repeat the group and any OTP key via otp_secret for users, address and protocol for routers. Omitted overrides may clear quotas, schedules or attributes. Check all dependent subscribers before enabling."
           : undefined) ??
@@ -4065,6 +4072,10 @@ export const routerConfigTools: ToolModule = [
           return "Error: Use ssl-verify only with a URL.";
       }
       if (dhcp) properties[dhcpHooks[dhcp]] ??= "";
+      const verifyNetwatch = netwatch
+        ? await prepareNetwatchReset(ctx, properties, confirm_scripts)
+        : undefined;
+      if (typeof verifyNetwatch === "string") return verifyNetwatch;
       const protectedAccess =
         menu === socksUser ||
         menu === socksify ||
@@ -4250,9 +4261,14 @@ export const routerConfigTools: ToolModule = [
       const service = Object.hasOwn(serviceResetFields, menu);
       // Recheck identity at write time. Reset otherwise accepts a blank user and all-zero MAC.
       const policy =
-        id && policyRows.has(menu)
+        id && (policyRows.has(menu) || netwatch)
           ? new Cmd("where").set(".id", id).raw("and disabled=yes")
           : undefined;
+      if (policy && netwatch) {
+        policy.raw("and").set("host", properties.host!).raw("and").set("type", properties.type!);
+        if (properties.name === undefined) policy.raw("and !name");
+        else policy.raw("and").set("name", properties.name);
+      }
       if (policy && menu === reverseProxy) {
         policy.raw("and !dynamic");
         for (const key of ["sni", "ip-address", "port", "vrf"])
@@ -4348,6 +4364,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && netwatch)
+        return "Error: Expected a disabled probe with the same host, type and name.";
       if (!before && [socksUser, socksAccess, socksify, reverseProxy].includes(menu))
         return "Error: Verify the disabled static row, name and endpoints. Replace configured credentials and check active SOCKS sessions.";
       if (!before && (fileRows.includes(menu) || menu === smbUser))
@@ -4560,6 +4578,12 @@ export const routerConfigTools: ToolModule = [
             `Reset accepted. Requested logging action settings verified. Review omitted defaults.${
               properties.target === "email" ? logEmailNote : ""
             }`
+          );
+        if (after && id && verifyNetwatch)
+          return (
+            (await verifyNetwatch(id)) ??
+            (await verifyRowSettings(ctx, path, id, properties)) ??
+            "Disabled Netwatch probe, requested settings and script bindings verified. Review omitted defaults before enabling."
           );
         if (after && id && verifiedIpRows.has(menu))
           return (

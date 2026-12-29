@@ -3497,9 +3497,9 @@ test.each([
       http_host: "example.com",
       http_path: "/ready",
       sni: "example.com",
-      thr_fail_count: 0,
+      thr_fail_count: 1,
     },
-    "http-host=example.com http-path=/ready sni=example.com thr-fail-count=0",
+    "http-host=example.com http-path=/ready sni=example.com thr-fail-count=1",
   ],
   [
     "update_netwatch",
@@ -3610,7 +3610,7 @@ test("Netwatch add emits the documented options for each probe type", async () =
       start_delay: "10ms",
       startup_delay: "1:00",
       comment: "lab",
-      thr_fail_count: 0,
+      thr_fail_count: 1,
     },
     {
       type: "https-get",
@@ -3683,6 +3683,10 @@ test.each(["add_netwatch", "update_netwatch"])(
       { packet_size: 49 },
       { thr_loss_percent: 15.01 },
       { thr_loss_count: 4294967296 },
+      { thr_fail_count: 0 },
+      { thr_fail_count: 4294967296 },
+      { thr_resolve_time: "100ns" },
+      { thr_resolve_time: "4294s967296us" },
       ...[
         "099",
         "600",
@@ -3700,6 +3704,15 @@ test.each(["add_netwatch", "update_netwatch"])(
     expect(command).not.toHaveBeenCalled();
   },
 );
+test("Netwatch clears comments by assigning an empty string and checking absence", async () => {
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("update_netwatch", { host: "192.0.2.1", unset: ["comment", "port"] })).toContain(
+    "accepted",
+  );
+  expect(command.mock.calls[1]![0]).toContain('comment="" !port');
+  expect(command.mock.calls[2]![0]).toContain("and !comment");
+});
+
 test("Netwatch DNS validates the destination, allowing a move from a literal address to a DNS name", async () => {
   for (const host of ["127.0.0.1", "127.0.0.1@main", "::1", "example.com:43", "192.0.2.1/32"]) {
     expect(await run("add_netwatch", { type: "dns", host })).toContain("DNS name");

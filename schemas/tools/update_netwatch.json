@@ -64,12 +64,14 @@
     },
     "thr_fail_count": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 4294967295
     },
     "thr_resolve_time": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms."
     },
     "http_codes": {
       "type": "string",
