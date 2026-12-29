@@ -180,7 +180,7 @@ export function redactSecrets(text: string): string {
   return text
     .replace(REDACT_RE, '$1="***"')
     .replace(
-      /^([ \t]*(?:secret|key|cak|ckn|challenge-password|activation-code|confirmation-code|matching-id|management-protection-key|mschapv2-password|private-pre-shared-key|wpa2?-pre-shared-key|network-password|network-key|plc-actual-network-key|secret-download-key|sim-pin|pin|password|loid|loid-password|ploam-password|registration-id|serial-number|radius-password|web-private-password|paypal-password|paypal-signature|socks5-password|socks5-user|authentication-password|encryption-password|self-encryption-password|encryption-key|connection-request-password|ipsec-secret|ppk-secret|private-key|preshared-key):)[ \t]*[^\r\n]*/gm,
+      /^([ \t]*(?:secret|key|cak|ckn|challenge-password|activation-code|confirmation-code|matching-id|nv2-preshared-key|nv2-sync-secret|management-protection-key|mschapv2-password|private-pre-shared-key|wpa2?-pre-shared-key|network-password|network-key|plc-actual-network-key|secret-download-key|sim-pin|pin|password|loid|loid-password|ploam-password|registration-id|serial-number|radius-password|web-private-password|paypal-password|paypal-signature|socks5-password|socks5-user|authentication-password|encryption-password|self-encryption-password|encryption-key|connection-request-password|ipsec-secret|ppk-secret|private-key|preshared-key):)[ \t]*[^\r\n]*/gm,
       "$1 ***",
     );
 }

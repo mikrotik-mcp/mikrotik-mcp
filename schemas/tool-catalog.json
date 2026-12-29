@@ -20632,7 +20632,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile or explicit Wi-Fi credentials. Set disabled=true for copies and explicit credentials. Driver-specific options depend on hardware and RouterOS version.",
+      "description": "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires a non-Nv2 parent and defaults to ap-bridge. Use update_wireless_interface for Nv2 on physical radios. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile or explicit Wi-Fi credentials. Set disabled=true for copies and explicit credentials. Driver-specific options depend on hardware and RouterOS version.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21500,35 +21500,36 @@
             "minLength": 1
           },
           "nv2_cell_radius": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "nv2_downlink_ratio": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "nv2_mode": {
-            "type": "string",
-            "enum": ["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "nv2_noise_floor_offset": {
-            "type": "string",
-            "minLength": 1
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "nv2_qos": {
-            "type": "string",
-            "enum": ["default", "frame-priority"]
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "nv2_queue_count": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "nv2_security": {
-            "type": "string",
-            "const": "enabled"
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
+          },
+          "tdma_period_size": {
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "on_fail_retry_time": {
             "type": "string",
@@ -21586,10 +21587,6 @@
             "minLength": 1,
             "description": "Comma-separated values from 1Mbps, 2Mbps, 5.5Mbps, 11Mbps"
           },
-          "tdma_period_size": {
-            "type": "string",
-            "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]
-          },
           "tx_chains": {
             "type": "string",
             "minLength": 1,
@@ -21644,15 +21641,7 @@
           },
           "wireless_protocol": {
             "type": "string",
-            "enum": [
-              "802.11",
-              "any",
-              "nstreme",
-              "nv2",
-              "nv2-nstreme",
-              "nv2-nstreme-802.11",
-              "unspecified"
-            ]
+            "enum": ["802.11", "any", "unspecified"]
           },
           "wmm_support": {
             "type": "string",
@@ -21668,6 +21657,14 @@
           },
           "comment": {
             "type": "string"
+          },
+          "nv2_preshared_key": {
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
+          },
+          "nv2_sync_secret": {
+            "description": "Unavailable on virtual APs. Use update_wireless_interface on a physical radio.",
+            "not": {}
           },
           "name": {
             "type": "string",
@@ -22616,7 +22613,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates settings on an existing named wireless/Wi-Fi interface (`<auto-detected path> set [find name=...] ...`). Supports BOTH modern RouterOS v7 `/interface wifi` (and `wifiwave2`) dotted properties AND legacy `/interface wireless` properties automatically: on modern `/interface wifi`, maps `ssid`, `country`, `tx_power`, `hide_ssid`, `multicast_enhance`, `qos_classifier`, `chains` → `configuration.*`; `frequency`, `band`, `channel_width`, `skip_dfs_channels` → `channel.*`; `authentication_types`, `ft`, `ft_over_ds`, `wps` → `security.*`; `rrm`, `wnm`, `steering_profile` → `steering.*`. Also supports renaming (`new_name`), toggling `disabled`, updating `comment`/`mtu`/`arp`, and unsetting properties via `unset`. Verifies the interface exists before applying; returns 'No updates specified.' if no optional fields are provided. To only enable or disable the interface prefer enable_wireless_interface or disable_wireless_interface; to create a new interface use create_wireless_interface; to delete one use remove_wireless_interface. For inline wifi_passphrase or wifi_eap_password, select driver wifi and a disabled static interface. Supply disabled=true and authentication_types. EAP needs a username, PEAP or TTLS and server certificate verification. Credential changes return public state confirmation only. Enable separately.",
+      "description": "Updates settings on an existing named wireless/Wi-Fi interface (`<auto-detected path> set [find name=...] ...`). Supports BOTH modern RouterOS v7 `/interface wifi` (and `wifiwave2`) dotted properties AND legacy `/interface wireless` properties automatically: on modern `/interface wifi`, maps `ssid`, `country`, `tx_power`, `hide_ssid`, `multicast_enhance`, `qos_classifier`, `chains` → `configuration.*`; `frequency`, `band`, `channel_width`, `skip_dfs_channels` → `channel.*`; `authentication_types`, `ft`, `ft_over_ds`, `wps` → `security.*`; `rrm`, `wnm`, `steering_profile` → `steering.*`. Also supports renaming (`new_name`), toggling `disabled`, updating `comment`/`mtu`/`arp`, and unsetting properties via `unset`. Verifies the interface exists before applying; returns 'No updates specified.' if no optional fields are provided. To only enable or disable the interface prefer enable_wireless_interface or disable_wireless_interface; to create a new interface use create_wireless_interface; to delete one use remove_wireless_interface. For inline wifi_passphrase or wifi_eap_password, select driver wifi and a disabled static interface. Supply disabled=true and authentication_types. EAP needs a username, PEAP or TTLS and server certificate verification. For Nv2 use a physical radio with driver wireless. Stage nv2_preshared_key or nv2_sync_secret with disabled=true. Select an Nv2 protocol and enable Nv2 security for a PSK. Sync secrets require a sync-master or sync-slave AP. Credential changes return public state confirmation only. Enable separately.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23501,16 +23498,26 @@
           },
           "nv2_downlink_ratio": {
             "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 20,
+            "maximum": 80
           },
           "nv2_mode": {
             "type": "string",
             "enum": ["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]
           },
           "nv2_noise_floor_offset": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^(?:default|[0-9]|1[0-9]|20)$"
+              }
+            ]
           },
           "nv2_qos": {
             "type": "string",
@@ -23518,12 +23525,16 @@
           },
           "nv2_queue_count": {
             "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 8
           },
           "nv2_security": {
             "type": "string",
             "const": "enabled"
+          },
+          "tdma_period_size": {
+            "type": "string",
+            "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]
           },
           "on_fail_retry_time": {
             "type": "string",
@@ -23580,10 +23591,6 @@
             "type": "string",
             "minLength": 1,
             "description": "Comma-separated values from 1Mbps, 2Mbps, 5.5Mbps, 11Mbps"
-          },
-          "tdma_period_size": {
-            "type": "string",
-            "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]
           },
           "tx_chains": {
             "type": "string",
@@ -23662,6 +23669,18 @@
           },
           "comment": {
             "type": "string"
+          },
+          "nv2_preshared_key": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\0\\r\\n]+$",
+            "description": "Shared by Nv2 peers. Use driver wireless, disabled=true and nv2_security=enabled on a physical radio."
+          },
+          "nv2_sync_secret": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\0\\r\\n]+$",
+            "description": "Shared by synchronized Nv2 APs. Up to 32 bytes. Use a disabled physical wireless AP with sync-master or sync-slave."
           }
         },
         "required": ["name"]

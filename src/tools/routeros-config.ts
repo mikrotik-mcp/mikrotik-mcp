@@ -4500,6 +4500,7 @@ export const routerConfigTools: ToolModule = [
                 (name === "environment" || name === "extra-mounts" || name === "secrets")) ||
               name === "pin" ||
               (a.menu === macsec && (name === "cak" || name === "ckn")) ||
+              name === "nv2-preshared-key" ||
               name === "management-protection-key" ||
               name === "socks5-user" ||
               name === "tcp-md5-key" ||

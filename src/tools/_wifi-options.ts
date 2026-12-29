@@ -552,6 +552,41 @@ const modern = cliOptions(
   },
   wifiInputNames,
 );
+const nv2Fields = {
+  "nv2-cell-radius": uint,
+  "nv2-downlink-ratio": uint.min(20).max(80),
+  "nv2-mode": z.enum(["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]),
+  "nv2-noise-floor-offset": z.union([uint.max(20), value.regex(/^(?:default|[0-9]|1[0-9]|20)$/)]),
+  "nv2-qos": z.enum(["default", "frame-priority"]),
+  "nv2-queue-count": uint.min(1).max(8),
+  "nv2-security": z.literal("enabled"),
+  "tdma-period-size": z.enum(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]),
+};
+export const nv2Options = cliOptions(nv2Fields);
+const nv2Secret = value.regex(/^[^\0\r\n]+$/);
+export const nv2Credentials = cliOptions({
+  "nv2-preshared-key": nv2Secret.describe(
+    "Shared by Nv2 peers. Use driver wireless, disabled=true and nv2_security=enabled on a physical radio.",
+  ),
+  "nv2-sync-secret": nv2Secret
+    .refine((v) => new TextEncoder().encode(v).length <= 32, "Maximum 32 bytes")
+    .describe(
+      "Shared by synchronized Nv2 APs. Up to 32 bytes. Use a disabled physical wireless AP with sync-master or sync-slave.",
+    ),
+});
+// A legacy add can only create a virtual AP. Reject stale client inputs before Zod can strip them.
+export const virtualWireless = {
+  ...Object.fromEntries(
+    [...nv2Options.names.keys(), ...nv2Credentials.names.keys()].map((k) => [
+      k,
+      z
+        .never()
+        .optional()
+        .describe("Unavailable on virtual APs. Use update_wireless_interface on a physical radio."),
+    ]),
+  ),
+  wireless_protocol: z.enum(["802.11", "any", "unspecified"]).optional(),
+};
 const legacy = cliOptions({
   ...shared,
   "adaptive-noise-immunity": z.enum(["ap-and-client-mode", "client-mode", "none"]),
@@ -600,13 +635,7 @@ const legacy = cliOptions({
   "multicast-buffering": z.enum(["enabled", "disabled"]),
   "multicast-helper": z.enum(["default", "dhcp", "disabled", "full"]),
   "noise-floor-threshold": value,
-  "nv2-cell-radius": uint,
-  "nv2-downlink-ratio": uint,
-  "nv2-mode": z.enum(["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]),
-  "nv2-noise-floor-offset": value,
-  "nv2-qos": z.enum(["default", "frame-priority"]),
-  "nv2-queue-count": uint,
-  "nv2-security": z.literal("enabled"),
+  ...nv2Fields,
   "on-fail-retry-time": value,
   "preamble-mode": z.enum(["both", "long", "short"]),
   "prism-cardtype": z.enum(["100mW", "200mW", "30mW"]),
@@ -623,7 +652,6 @@ const legacy = cliOptions({
   "station-roaming": z.enum(["disabled", "enabled"]),
   "supported-rates-a/g": agRates,
   "supported-rates-b": bRates,
-  "tdma-period-size": z.enum(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]),
   "tx-chains": list(["0", "1", "2", "3"]),
   "tx-power": power,
   "tx-power-mode": z.enum(["all-rates-fixed", "card-rates", "default", "manual-table"]),

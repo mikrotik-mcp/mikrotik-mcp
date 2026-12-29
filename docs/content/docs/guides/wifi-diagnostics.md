@@ -174,6 +174,24 @@ and audit reasons.
 interface references and modern configuration references. Failed checks stop
 the removal. Verify other dependencies before deleting a shared preset.
 
+## Nv2 on a physical radio
+
+Legacy [virtual APs](https://manual.mikrotik.com/docs/wireless/abgn/wireless-interface/)
+cannot use Nv2. Use `update_wireless_interface` on an existing physical radio
+with `driver=wireless`. Check its virtual APs before changing the protocol.
+They stop working when the parent uses Nv2.
+
+For a new [Nv2 link](https://manual.mikrotik.com/docs/wireless/abgn/nv2/),
+disable the radio first. Supply `disabled=true`, `wireless_protocol=nv2`,
+`nv2_security=enabled` and the matching `nv2_preshared_key` on each peer.
+Nv2 ignores the 802.11 security profile. To synchronize APs, set `nv2_mode`
+to `sync-master` or `sync-slave` and supply their shared `nv2_sync_secret`
+(up to 32 bytes). Set `nv2_downlink_ratio` (20–80 percent) and
+`tdma_period_size` on the master. Slaves inherit both.
+
+Use a trusted client. The tool checks the radio ID, settings and key presence
+without retrieving the keys. Enable separately and check the link on hardware.
+
 ## Client access rules
 
 `list_wireless_access_list` reads ordered rules and their internal IDs. Optional

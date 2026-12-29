@@ -62,7 +62,7 @@ function Control({
   }
   if (
     field.type === "string" &&
-    /password|secret|passphrase|management[-_]protection[-_]key|^socks5-user$|^cak$|^ckn$|^paypal_signature$|^value$|^data_hex$|^url$/i.test(
+    /password|secret|passphrase|nv2[-_]preshared[-_]key|management[-_]protection[-_]key|^socks5-user$|^cak$|^ckn$|^paypal_signature$|^value$|^data_hex$|^url$/i.test(
       name,
     )
   )

@@ -883,16 +883,26 @@
     },
     "nv2_downlink_ratio": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 20,
+      "maximum": 80
     },
     "nv2_mode": {
       "type": "string",
       "enum": ["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]
     },
     "nv2_noise_floor_offset": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?:default|[0-9]|1[0-9]|20)$"
+        }
+      ]
     },
     "nv2_qos": {
       "type": "string",
@@ -900,12 +910,16 @@
     },
     "nv2_queue_count": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 8
     },
     "nv2_security": {
       "type": "string",
       "const": "enabled"
+    },
+    "tdma_period_size": {
+      "type": "string",
+      "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]
     },
     "on_fail_retry_time": {
       "type": "string",
@@ -962,10 +976,6 @@
       "type": "string",
       "minLength": 1,
       "description": "Comma-separated values from 1Mbps, 2Mbps, 5.5Mbps, 11Mbps"
-    },
-    "tdma_period_size": {
-      "type": "string",
-      "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]
     },
     "tx_chains": {
       "type": "string",
@@ -1044,6 +1054,18 @@
     },
     "comment": {
       "type": "string"
+    },
+    "nv2_preshared_key": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\0\\r\\n]+$",
+      "description": "Shared by Nv2 peers. Use driver wireless, disabled=true and nv2_security=enabled on a physical radio."
+    },
+    "nv2_sync_secret": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\0\\r\\n]+$",
+      "description": "Shared by synchronized Nv2 APs. Up to 32 bytes. Use a disabled physical wireless AP with sync-master or sync-slave."
     }
   },
   "required": ["name"]

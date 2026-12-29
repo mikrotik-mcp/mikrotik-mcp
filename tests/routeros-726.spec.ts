@@ -2367,6 +2367,8 @@ test.each([
 test("dedicated set discovery keeps additional inputs out of edit and generic writes", async () => {
   for (const [menu, field] of [
     ["/interface/lte", "pin"],
+    ["/interface/wireless", "nv2-preshared-key"],
+    ["/interface/wireless", "nv2-sync-secret"],
     ["/routing/bgp/connection", "tcp-md5-key"],
     ["/interface/ovpn-client", "password"],
     ["/tool/traffic-monitor", "on-event"],

@@ -346,7 +346,8 @@ test("explicit legacy selection on mixed devices uses a parent even without a ra
     default_forwarding: false,
   });
   expect(command.mock.calls[0]?.[0]).toBe("/interface wireless print count-only");
-  const add = command.mock.calls[1]?.[0];
+  expect(command.mock.calls[1]?.[0]).toContain("where name=wlan1 and (wireless-protocol=802.11");
+  const add = command.mock.calls[2]?.[0];
   for (const part of [
     "master-interface=wlan1",
     "basic-rates-a/g=6Mbps,12Mbps",
@@ -598,6 +599,150 @@ test("stage exact legacy management overrides and clear both omitted client secr
     'and management-protection-key="" and private-pre-shared-key=""',
   );
 });
+const nv2 = {
+  driver: "wireless",
+  name: "wlan1",
+  disabled: true,
+  wireless_protocol: "nv2",
+  nv2_security: "enabled",
+  nv2_preshared_key: "fixture shared",
+};
+test("virtual APs reject Nv2 settings, incompatible parents and copies with Nv2 keys", async () => {
+  const add = (args = {}) =>
+    run("create_wireless_interface", {
+      driver: "wireless",
+      name: "guest",
+      master_interface: "wlan1",
+      disabled: true,
+      ...args,
+    });
+  for (const args of [
+    { nv2_preshared_key: "test" },
+    { nv2_mode: "sync-master" },
+    { tdma_period_size: "2" },
+    { wireless_protocol: "nv2-nstreme" },
+  ])
+    await expect(add(args)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await add()).toContain("virtual AP");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await add({ copy_from: "*A" })).toContain("without stored Nv2 credentials");
+  expect(command.mock.calls.every(([c]) => !c.includes(" add "))).toBe(true);
+});
+test("Nv2 validates AP modes, disabled credential writes, byte limits and numeric bounds", async () => {
+  const edit = (patch = {}) => run("update_wireless_interface", { ...nv2, ...patch });
+  for (const patch of [
+    { disabled: false },
+    { driver: "wifi" },
+    { driver: undefined },
+    { master_interface: "radio1" },
+    { wireless_protocol: "802.11" },
+    { security_profile: "ignored" },
+    { unset: ["ssid"] },
+    { mode: "station", nv2_mode: "sync-master" },
+    { nv2_sync_secret: "test", nv2_mode: "dynamic-downlink" },
+    { nv2_mode: "sync-slave", nv2_downlink_ratio: 60 },
+  ])
+    expect(await edit(patch)).toMatch(/^Error:/);
+  for (const patch of [
+    { nv2_preshared_key: "" },
+    { nv2_preshared_key: "a\nb" },
+    { nv2_sync_secret: "é".repeat(17) },
+    { nv2_downlink_ratio: 19 },
+    { nv2_downlink_ratio: 81 },
+    { nv2_queue_count: 9 },
+    { nv2_noise_floor_offset: 21 },
+    { nv2_noise_floor_offset: "-1" },
+  ])
+    await expect(edit(patch)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("Nv2 writes by physical radio ID, checks effective settings and conceals keys", async () => {
+  const { auditArguments, redactAuditText } = await import("../src/observability/event");
+  const { assertMemorySafe } = await import("../src/memory/knowledge");
+  const args = {
+    ...nv2,
+    new_name: "tower",
+    mode: "ap-bridge",
+    nv2_mode: "sync-master",
+    nv2_sync_secret: "fixture sync",
+    nv2_downlink_ratio: 80,
+    nv2_noise_floor_offset: 0,
+    nv2_queue_count: 8,
+    tdma_period_size: "2",
+  };
+  for (const reply of ["1", "*A", "1", "", "1"]) command.mockResolvedValueOnce(reply);
+  const tool = "update_wireless_interface";
+  expect(await run(tool, args)).toContain("Verified physical radio");
+  const calls = command.mock.calls.map(([c]) => c);
+  expect(calls[2]).toContain('where .id=*A and name=wlan1 and default-name~"."');
+  expect(calls[2]).toContain("disabled=yes");
+  expect(calls[3]).toContain("/interface wireless set numbers=*A name=tower");
+  expect(calls[3]).toContain('nv2-preshared-key="fixture shared" nv2-sync-secret="fixture sync"');
+  for (const part of [
+    "name=tower",
+    "nv2-security=enabled",
+    "nv2-mode=sync-master",
+    "nv2-downlink-ratio=80",
+    "nv2-queue-count=8",
+    "nv2-noise-floor-offset=0",
+    "tdma-period-size=2",
+    'nv2-sync-secret!=""',
+    'nv2-preshared-key!=""',
+  ])
+    expect(calls[4]).toContain(part);
+  expect(calls.filter((c) => c.includes("fixture"))).toHaveLength(1);
+  expect(JSON.stringify(auditArguments(tool, args, false))).not.toContain("fixture");
+  for (const field of ["nv2-preshared-key", "nv2-sync-secret"]) {
+    for (const text of [
+      `${field}: fixture secret`,
+      JSON.stringify({ [field.replaceAll("-", "_")]: "fixture secret" }),
+    ]) {
+      expect(redactAuditText(text)).not.toContain("fixture");
+      expect(() => assertMemorySafe(text)).toThrow("credential vault");
+    }
+  }
+  expect(redactAuditText(calls[3]!)).not.toContain("fixture");
+});
+test("protocol any can use Nv2 only on a station and verifies PSK presence", async () => {
+  const rotate = (mode: string) =>
+    run("update_wireless_interface", {
+      ...nv2,
+      mode,
+      wireless_protocol: "any",
+      nv2_security: undefined,
+    });
+  expect(await rotate("ap-bridge")).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  for (const reply of ["1", "*1", "1", "", "0"]) command.mockResolvedValueOnce(reply);
+  expect(await rotate("station")).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toContain("nv2-security=enabled");
+  expect(command.mock.calls[4]?.[0]).toContain(
+    'nv2-preshared-key!="" and wireless-protocol=any and mode=station',
+  );
+});
+test("Nv2 rotation checks existing state and never replays or echoes a rejected write", async () => {
+  const edit = () =>
+    run("update_wireless_interface", {
+      driver: "wireless",
+      name: "wlan1",
+      disabled: true,
+      nv2_sync_secret: "é".repeat(16),
+    });
+  for (const reply of ["1", "*1", "0"]) command.mockResolvedValueOnce(reply);
+  expect(await edit()).toMatch(/^Error:/);
+  const check = command.mock.calls.at(-1)?.[0];
+  expect(check).toContain('wireless-protocol~"^nv2"');
+  expect(check).toContain("mode=ap-bridge or mode=bridge");
+  expect(check).toContain("nv2-mode=sync-master or nv2-mode=sync-slave");
+  for (const reply of ["1", "*1", "1"]) command.mockResolvedValueOnce(reply);
+  command.mockRejectedValueOnce(new Error("é".repeat(16)));
+  const result = await edit();
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("é");
+  expect(command.mock.calls.filter(([c]) => c.includes(" set "))).toHaveLength(1);
+});
 const copySettings = { copy_from: "*A", disabled: true };
 test.each(["wifi", "wireless"])("copies an exact %s client with verified scope", async (driver) => {
   const input = {
@@ -659,13 +804,15 @@ test.each(["wifi", "wireless"])(
   "stages a disabled %s interface copy and verifies its ID",
   async (driver) => {
     const input = { driver, name: "guest", master_interface: "radio1", ...copySettings };
-    command
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("*F")
-      .mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("1");
+    if (driver === "wireless") command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     expect(await run("create_wireless_interface", input)).toContain("verified *F");
-    const cmd = command.mock.calls[2]?.[0];
+    if (driver === "wireless")
+      expect(command.mock.calls[2]?.[0]).toContain(
+        'and nv2-preshared-key="" and nv2-sync-secret=""',
+      );
+    const cmd = command.mock.calls.at(-2)?.[0];
     for (const part of ["master-interface=radio1", "disabled=yes", "copy-from=*A"])
       expect(cmd).toContain(part);
   },

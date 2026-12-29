@@ -24,6 +24,9 @@ import {
   legacyBand,
   wifiVersionError,
   wirelessSettings,
+  virtualWireless,
+  nv2Credentials,
+  nv2Options,
   applyWirelessSettings,
   profileInputs,
   appendProfile,
@@ -186,13 +189,14 @@ export const wirelessTools: ToolModule = [
     title: "Create Wireless Interface",
     annotations: WRITE,
     description:
-      "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile or explicit Wi-Fi credentials. Set disabled=true for copies and explicit credentials. Driver-specific options depend on hardware and RouterOS version.",
+      "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires a non-Nv2 parent and defaults to ap-bridge. Use update_wireless_interface for Nv2 on physical radios. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile or explicit Wi-Fi credentials. Set disabled=true for copies and explicit credentials. Driver-specific options depend on hardware and RouterOS version.",
     inputSchema: {
       driver,
       copy_from: addSelectors.copy_from.describe(
         "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
       ),
       ...wirelessSettings,
+      ...virtualWireless,
       name: interfaceName("Name for the new wireless interface"),
       disabled: z.boolean().default(false),
     },
@@ -225,6 +229,24 @@ export const wirelessTools: ToolModule = [
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
+      if (!modern) {
+        const compatible =
+          "and (wireless-protocol=802.11 or wireless-protocol=any or wireless-protocol=unspecified)";
+        const parent = new Cmd(`${interfaceType} print count-only where`)
+          .set("name", a.master_interface!)
+          .raw(compatible)
+          .raw("and (mode=ap-bridge or mode=bridge or mode=station or mode=wds-slave)");
+        if ((await executeMikrotikCommand(parent.build(), ctx)).trim() !== "1")
+          return "Error: Expected a parent supporting virtual APs. Nv2 cannot host a virtual AP.";
+        if (a.copy_from) {
+          const source = new Cmd(`${interfaceType} print count-only where`)
+            .set(".id", a.copy_from)
+            .raw('and nv2-preshared-key="" and nv2-sync-secret=""')
+            .raw(compatible);
+          if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+            return "Error: Choose a non-Nv2 source without stored Nv2 credentials.";
+        }
+      }
       if (a.copy_from || credentials)
         return addVerifiedRow(interfaceType, cmd, ctx, { copy_from: a.copy_from }).catch(
           () => "Error: Wireless interface creation interrupted. Check the table before retrying.",
@@ -1131,15 +1153,51 @@ For legacy systems:
       "Verifies the interface exists before applying; returns 'No updates specified.' if no optional fields are provided. " +
       "To only enable or disable the interface prefer enable_wireless_interface or disable_wireless_interface; " +
       "to create a new interface use create_wireless_interface; to delete one use remove_wireless_interface. " +
-      "For inline wifi_passphrase or wifi_eap_password, select driver wifi and a disabled static interface. Supply disabled=true and authentication_types. EAP needs a username, PEAP or TTLS and server certificate verification. Credential changes return public state confirmation only. Enable separately.",
+      "For inline wifi_passphrase or wifi_eap_password, select driver wifi and a disabled static interface. Supply disabled=true and authentication_types. EAP needs a username, PEAP or TTLS and server certificate verification. For Nv2 use a physical radio with driver wireless. Stage nv2_preshared_key or nv2_sync_secret with disabled=true. Select an Nv2 protocol and enable Nv2 security for a PSK. Sync secrets require a sync-master or sync-slave AP. Credential changes return public state confirmation only. Enable separately.",
     inputSchema: {
       driver,
       unset: unsetProperties,
       name: z.string(),
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
       ...wirelessSettings,
+      ...nv2Credentials.schema,
     },
     async handler(a, ctx) {
+      const nv2Key = nv2Credentials.supplied(a);
+      const nv2 = nv2Key || nv2Options.supplied(a) || a.wireless_protocol?.startsWith("nv2");
+      const sync = a.nv2_mode?.startsWith("sync-");
+      const ap =
+        !!a.nv2_sync_secret ||
+        [...nv2Options.names.keys()].some(
+          (k) => k !== "nv2_security" && a[k as keyof typeof a] !== undefined,
+        );
+      if (
+        nv2Key &&
+        (a.driver !== "wireless" ||
+          !a.disabled ||
+          a.unset?.length ||
+          a.wifi_passphrase ||
+          a.wifi_eap_password)
+      )
+        return "Error: Stage Nv2 credentials with driver wireless, disabled=true and no unset or Wi-Fi credentials.";
+      // With protocol=any only stations can select an Nv2 network.
+      const canUseAny = !ap && (!a.mode || a.mode.startsWith("station"));
+      if (
+        nv2 &&
+        (a.master_interface ||
+          (a.wireless_protocol &&
+            !a.wireless_protocol.startsWith("nv2") &&
+            !(canUseAny && a.wireless_protocol === "any")))
+      )
+        return "Error: Select an Nv2 protocol on a physical radio.";
+      if (a.wireless_protocol === "nv2" && a.security_profile)
+        return "Error: Nv2 ignores security_profile. Use nv2_security and nv2_preshared_key.";
+      if (ap && a.mode && a.mode !== "ap-bridge" && a.mode !== "bridge")
+        return "Error: Configure Nv2 scheduling and synchronization only on an AP.";
+      if (a.nv2_sync_secret && a.nv2_mode && !sync)
+        return "Error: An Nv2 sync secret requires sync-master or sync-slave.";
+      if (a.nv2_mode === "sync-slave" && (a.nv2_downlink_ratio !== undefined || a.tdma_period_size))
+        return "Error: A sync-slave inherits the downlink ratio and period from the master.";
       const credentials = a.wifi_passphrase || a.wifi_eap_password;
       if (credentials && (a.driver !== "wifi" || !a.disabled || a.unset?.length))
         return "Error: Select driver wifi, supply disabled=true and omit unset for inline credentials.";
@@ -1150,16 +1208,52 @@ For legacy systems:
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
 
       let id: string | undefined;
-      const check = (id: string, name: string) =>
-        new Cmd("/interface wifi print count-only where")
+      const check = (id: string, name: string, after = false) => {
+        const row = new Cmd(`${interfaceType} print count-only where`)
           .set(".id", id)
           .raw("and")
-          .set("name", name)
-          .raw("and disabled=yes and !dynamic");
-      if (credentials) {
-        id = await resolveSingleRowId("/interface wifi", "name", a.name, undefined, ctx);
+          .set("name", name);
+        if (!nv2) return row.raw("and disabled=yes and !dynamic");
+        row.raw('and default-name~"." and (!master-interface or master-interface=none)');
+        if (nv2Key) row.raw("and disabled=yes");
+        if (a.wireless_protocol === "any" && !a.mode) row.raw('and mode~"^station"');
+        if (!a.wireless_protocol) {
+          if (!canUseAny) row.raw('and wireless-protocol~"^nv2"');
+          else if (a.mode) row.raw('and (wireless-protocol~"^nv2" or wireless-protocol=any)');
+          else
+            row.raw(
+              'and (wireless-protocol~"^nv2" or (wireless-protocol=any and mode~"^station"))',
+            );
+        }
+        if (!a.nv2_mode && (a.nv2_downlink_ratio !== undefined || a.tdma_period_size))
+          row.raw("and nv2-mode!=sync-slave");
+        if (ap && !a.mode) row.raw("and (mode=ap-bridge or mode=bridge)");
+        if (a.nv2_preshared_key && !a.nv2_security) row.raw("and nv2-security=enabled");
+        if (a.nv2_sync_secret && !a.nv2_mode)
+          row.raw("and (nv2-mode=sync-master or nv2-mode=sync-slave)");
+        if ((a.nv2_security || a.nv2_preshared_key) && (after || !a.nv2_preshared_key))
+          row.raw('and nv2-preshared-key!=""');
+        if ((sync || a.nv2_sync_secret) && (after || !a.nv2_sync_secret))
+          row.raw('and nv2-sync-secret!=""');
+        if (after) {
+          if (a.wireless_protocol) row.raw("and").set("wireless-protocol", a.wireless_protocol);
+          if (a.mode) row.raw("and").set("mode", a.mode);
+          for (const [key, field] of nv2Options.names) {
+            const value = a[key as keyof typeof a];
+            if (typeof value === "string" || typeof value === "number")
+              row.raw("and").set(field, value);
+          }
+        }
+        return row;
+      };
+      if (credentials || nv2) {
+        if (nv2 && interfaceType !== "/interface wireless")
+          return "Error: Nv2 requires legacy wireless.";
+        id = await resolveSingleRowId(interfaceType, "name", a.name, undefined, ctx);
         if (!id || (await executeMikrotikCommand(check(id, a.name).build(), ctx)).trim() !== "1")
-          return "Error: Expected a disabled static Wi-Fi interface.";
+          return nv2
+            ? "Error: Check the physical radio, Nv2 protocol, AP mode and key requirements. Disable before changing credentials."
+            : "Error: Expected a disabled static Wi-Fi interface.";
       } else {
         const count = await executeMikrotikCommand(
           `${interfaceType} print count-only where name=${quoted(a.name)}`,
@@ -1170,7 +1264,7 @@ For legacy systems:
         if (count.trim() !== "1") return "Error: Could not verify a unique wireless interface.";
       }
       const builder = id
-        ? new Cmd("/interface wifi set").set("numbers", id)
+        ? new Cmd(`${interfaceType} set`).set("numbers", id)
         : new Cmd(`${interfaceType} set [find name=${quoted(a.name)}]`);
       const stem = builder.build();
       builder.opt("name", a.new_name);
@@ -1178,13 +1272,13 @@ For legacy systems:
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a, a.unset);
       if (unsupported) return unsupported;
+      if (nv2Key) nv2Credentials.append(builder, a);
       const cmd = builder.build();
       if (cmd === stem) return "No updates specified.";
 
       if (id) {
-        const verify = check(id, a.new_name ?? a.name)
-          .raw("and")
-          .set("security.authentication-types", a.authentication_types);
+        const verify = check(id, a.new_name ?? a.name, true);
+        if (!nv2) verify.raw("and").set("security.authentication-types", a.authentication_types);
         if (a.wifi_eap_password)
           verify
             .raw("and")
@@ -1195,7 +1289,9 @@ For legacy systems:
           if (looksLikeError(await executeMikrotikCommand(cmd, ctx)))
             return "Error: RouterOS rejected the Wi-Fi change.";
           if ((await executeMikrotikCommand(verify.build(), ctx)).trim() === "1")
-            return "Verified disabled interface and authentication settings without reading credentials.";
+            return nv2
+              ? "Verified physical radio and Nv2 settings without reading credentials."
+              : "Verified disabled interface and authentication settings without reading credentials.";
         } catch {
           // Transport errors can echo the password. Never replay a credential write.
         }
