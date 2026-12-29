@@ -105,3 +105,10 @@ test("preserves device outcomes and never retries ambiguous writes", async () =>
   );
   expect(command).toHaveBeenCalledTimes(7);
 });
+
+test("DHCP setup requires a positive whole-second lease within the RouterOS range", async () => {
+  for (const lease_time of ["0s", "1500ms", "4294967296s"])
+    expect(() => run({ lease_time })).toThrow();
+  expect(await run({ lease_time: "4294967295s" })).toContain("lease-time=4294967295s");
+  expect(command).not.toHaveBeenCalled();
+});

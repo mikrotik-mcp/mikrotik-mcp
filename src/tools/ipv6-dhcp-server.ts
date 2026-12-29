@@ -3,7 +3,7 @@ import { z } from "zod";
 import { copyDhcpRow } from "./_checked-write";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
-import { routeDistance } from "../core/schema";
+import { dhcp6LeaseTime, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -43,10 +43,7 @@ export const ipv6DhcpServerTools: ToolModule = [
         .min(1)
         .optional()
         .describe("IPv6 address pool. RouterOS defaults to static-only."),
-      lease_time: z
-        .string()
-        .optional()
-        .describe("Lease duration (default 3d), e.g. '1d', '12h', '30m'"),
+      lease_time: dhcp6LeaseTime.optional(),
       binding_script: z.string().optional(),
       rapid_commit: z.boolean().optional(),
       dns_none: z.boolean().optional(),

@@ -558,6 +558,11 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     "/iot/lora/joineui": { type: ["blacklist", "whitelist"] },
     "/iot/lora/netid": { type: ["blacklist", "whitelist"] },
     "/iot/lora/servers": { protocol: ["CUPS", "LNS", "UDP"] },
+    "/ip/dhcp-client": {
+      "add-default-route": ["no", "special-classless", "yes"],
+      "use-broadcast": ["always", "both", "never"],
+      "check-gateway": checkGateway.options,
+    },
     "/ip/dhcp-server": {
       authoritative: ["after-10sec-delay", "after-2sec-delay", "no", "yes"],
       "bootp-support": ["dynamic", "none", "static"],

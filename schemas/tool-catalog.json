@@ -12061,11 +12061,15 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
+          },
           "menu": {
             "type": "string",
             "enum": [
@@ -12111,6 +12115,11 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/dhcp-server",
+              "/ipv6/dhcp-server",
+              "/ipv6/dhcp-client",
+              "/ip/dhcp-client",
+              "/ip/dhcp-server/alert",
               "/ip/ipsec/mode-config",
               "/ip/ipsec/policy/group",
               "/openflow",
@@ -14939,6 +14948,11 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/dhcp-server",
+              "/ipv6/dhcp-server",
+              "/ipv6/dhcp-client",
+              "/ip/dhcp-client",
+              "/ip/dhcp-server/alert",
               "/ip/ipsec/mode-config",
               "/ip/ipsec/policy/group",
               "/openflow",
@@ -15241,7 +15255,6 @@
               "/iot/lora",
               "/iot/mqtt/brokers",
               "/iot/wiliot/servers",
-              "/ip/dhcp-server",
               "/ip/dns/adlist",
               "/ip/firewall/service-port",
               "/ip/hotspot/service-port",
@@ -15249,8 +15262,6 @@
               "/ip/smb/shares",
               "/ip/tftp",
               "/ip/traffic-flow/target",
-              "/ipv6/dhcp-client",
-              "/ipv6/dhcp-server",
               "/mpls/ldp",
               "/routing/bgp/template",
               "/routing/ospf/interface-template",
@@ -15283,8 +15294,6 @@
               "/interface/wireless",
               "/ip/cloud/back-to-home-file",
               "/ip/cloud/back-to-home-user",
-              "/ip/dhcp-client",
-              "/ip/dhcp-server/alert",
               "/ip/firewall/filter",
               "/ip/firewall/mangle",
               "/ip/firewall/nat",
@@ -30580,7 +30589,8 @@
           "lease_time": {
             "default": "30m",
             "type": "string",
-            "maxLength": 48
+            "maxLength": 48,
+            "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "apply": {
             "default": false,
@@ -30639,8 +30649,17 @@
             "minLength": 1
           },
           "bootp_lease_time": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Use lease-time or a RouterOS duration in whole seconds (0..4294967295)."
+              },
+              {
+                "type": "string",
+                "const": "forever"
+              }
+            ],
+            "description": "Use lease-time, forever or a duration in whole seconds (0..4294967295)."
           },
           "dynamic_lease_identifiers": {
             "type": "string",
@@ -30678,8 +30697,8 @@
             "type": "string"
           },
           "lease_time": {
-            "description": "Lease duration (RouterOS default 30m), e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "address_pool": {
             "type": "string"
@@ -30692,7 +30711,8 @@
             "enum": ["yes", "no", "after-2sec-delay", "after-10sec-delay"]
           },
           "delay_threshold": {
-            "type": "string"
+            "type": "string",
+            "description": "Use none or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "add_arp": {
             "description": "Add dynamic ARP entry for each lease (use with reply-only ARP on the interface)",
@@ -33653,8 +33673,8 @@
             "minLength": 1
           },
           "lease_time": {
-            "description": "Lease duration (default 3d), e.g. '1d', '12h', '30m'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 3d or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "binding_script": {
             "type": "string"

@@ -200,3 +200,139 @@ test("alert script creation and explicit empty clears check the saved value", as
     expect(command.mock.calls.at(-1)?.[0]).toContain('get number=*2 value-name=on-alert]]=""');
   }
 });
+
+const resetTool = "reset_routeros_properties";
+const resetServer = {
+  menu: "/ip/dhcp-server",
+  id: "*B",
+  properties: { name: "lab", interface: "ether2", disabled: true },
+};
+test.each([
+  ["/ip/dhcp-server", "lease-script", { name: "site", "lease-time": "2h" }],
+  ["/ip/dhcp-client", "script", { name: "client", "add-default-route": "no" }],
+  ["/ip/dhcp-server/alert", "on-alert", { "alert-timeout": "none" }],
+  ["/ipv6/dhcp-server", "binding-script", { name: "six", "lease-time": "0s", "dns-none": true }],
+  ["/ipv6/dhcp-client", "script", { request: "address,prefix", "pool-name": "lab" }],
+] as const)(
+  "%s reset binds a static snapshot and checks the requested settings and hook",
+  async (menu, hook, fields) => {
+    const properties = { interface: "ether2", disabled: true, ...fields };
+    const request = { menu, id: "*A", properties };
+    const inspect = [
+      "self reset cmd",
+      ...["numbers", hook, ...Object.keys(properties)].map((k) => `child ${k} arg`),
+    ].join("\n");
+    const read = (state = "a") =>
+      command
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(state.repeat(128));
+    read();
+    const plan = JSON.parse((await run(resetTool, request)) as string);
+    expect(plan.command).toContain(`reset numbers=*A interface=ether2 disabled=yes`);
+    expect(plan.command).toContain(`${hook}=""`);
+    expect(plan.warning).toContain("script");
+    if (!menu.endsWith("/alert")) expect(command.mock.calls[1][0]).toContain("and !dynamic");
+    expect(command.mock.calls[2][0]).toContain("transform=sha512");
+    expect(command.mock.calls[2][0]).not.toContain("print detail");
+    const apply = () => run(resetTool, { ...request, confirm_target: plan.confirm_target });
+    read("b");
+    expect(await apply()).toContain("Preview again");
+    for (const [result, message] of [
+      ["0", "unconfirmed"],
+      ["1", "verified"],
+    ]) {
+      read()
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("c".repeat(128))
+        .mockResolvedValueOnce("true")
+        .mockResolvedValueOnce(result);
+      expect(await apply()).toContain(message);
+      expect(command.mock.calls.at(-2)?.[0]).toContain(`get number=*A value-name=${hook}`);
+      expect(command.mock.calls.at(-1)?.[0]).toContain(
+        "where .id=*A and interface=ether2 and disabled=yes",
+      );
+    }
+  },
+);
+test("DHCP resets never accept an implicit target, ignored route distance, or unreviewed script", async () => {
+  const base = resetServer.properties;
+  for (const [menu, properties] of [
+    ["/ip/dhcp-server", { interface: "lan", disabled: true }],
+    ["/ip/dhcp-server", { name: "server", disabled: true }],
+    ["/ip/dhcp-client", { interface: "ether2", name: "client" }],
+    ["/ip/dhcp-server", { ...base, "bootp-lease-time": "5m" }],
+    ["/ip/dhcp-server", { ...base, "lease-script": "audit" }],
+    ["/ip/dhcp-server", { ...base, "lease-time": "1500ms" }],
+    ["/ip/dhcp-client", { ...base, "add-default-route": "no", "default-route-distance": 4 }],
+    ["/ip/dhcp-server/alert", { interface: "lan", disabled: true, "alert-timeout": "1.5s" }],
+    ["/ipv6/dhcp-client", { interface: "lan", disabled: true, request: "prefix" }],
+    ["/ipv6/dhcp-client", { interface: "lan", disabled: true, request: "info,address" }],
+    [
+      "/ipv6/dhcp-client",
+      { interface: "lan", disabled: true, request: "address", "default-route-distance": 3 },
+    ],
+    ["/ipv6/dhcp-server", { ...base, "lease-time": "500ms" }],
+  ] as const)
+    expect(await run(resetTool, { menu, id: "*A", properties })).toMatch(/^Error:/);
+  expect(
+    await run(resetTool, {
+      ...resetServer,
+      properties: { ...base, "lease-script": ":put 1" },
+      confirm_scripts: true,
+    }),
+  ).toContain("saved script name");
+  expect(command).not.toHaveBeenCalled();
+});
+test("DHCP rechecks saved script permissions and detects ignored hooks after reset", async () => {
+  const args = {
+    ...resetServer,
+    properties: { ...resetServer.properties, "lease-script": "onLease" },
+    confirm_scripts: true,
+  };
+  const inspect =
+    "self reset cmd\nchild numbers arg\nchild interface arg\nchild name arg\nchild disabled arg\nchild lease-script arg";
+  const read = () =>
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("a".repeat(128));
+  read();
+  const plan = JSON.parse((await run(resetTool, args)) as string);
+  expect(command.mock.calls[0][0]).toContain("dont-require-permissions=no");
+  expect(plan.command).toContain("lease-script=onLease");
+  const apply = () => run(resetTool, { ...args, confirm_target: plan.confirm_target });
+  command.mockResolvedValueOnce("");
+  expect(await apply()).toContain("permission checks");
+  read()
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("b".repeat(128))
+    .mockResolvedValueOnce("false");
+  expect(await apply()).toContain("script unconfirmed");
+});
+test("server lease times reject truncation across creation, setup and edits", async () => {
+  for (const lease_time of ["1500ms", "4294967296s"]) {
+    const server = { interface: "ether2", name: "site", lease_time };
+    for (const name of ["create_dhcp_server", "create_ipv6_dhcp_server"])
+      await expect(run(name, server)).rejects.toThrow();
+    for (const menu of ["/ip/dhcp-server", "/ipv6/dhcp-server"])
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          id: "*1",
+          confirm_target: `${menu} *1`,
+          properties: { "lease-time": lease_time },
+        }),
+      ).toMatch(/^Error:/);
+  }
+  for (const patch of [
+    { lease_time: "0s" },
+    { delay_threshold: "10ms" },
+    { bootp_lease_time: "1.1s" },
+  ])
+    await expect(run("create_dhcp_server", { interface: "ether2", ...patch })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});

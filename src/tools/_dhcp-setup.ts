@@ -3,7 +3,7 @@ import { addressInterval, numeric } from "../core/address-interval";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, defineTool } from "../core/registry";
 import { Cmd, quoted } from "../core/routeros";
-import { routerOSDurationSeconds } from "../core/routeros-time";
+import { dhcpLeaseTime } from "../core/schema";
 
 export function validDhcpPool(network: string, gateway: string, ranges: string, relay?: string) {
   const net = addressInterval(network, 4);
@@ -51,11 +51,7 @@ export const setupDhcpServer = defineTool({
       .array(z.ipv4())
       .optional()
       .describe("When sending DNS, omit or leave empty to inherit the router DNS settings."),
-    lease_time: z
-      .string()
-      .max(48)
-      .refine((v) => (routerOSDurationSeconds(v) ?? 0) > 0)
-      .default("30m"),
+    lease_time: dhcpLeaseTime.max(48).default("30m"),
     apply: z
       .boolean()
       .default(false)

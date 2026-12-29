@@ -52,7 +52,8 @@
     "lease_time": {
       "default": "30m",
       "type": "string",
-      "maxLength": 48
+      "maxLength": 48,
+      "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
     },
     "apply": {
       "default": false,

@@ -567,6 +567,33 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Reset a DHCP client, server or alert
+
+Use `reset_routeros_properties` for `/ip/dhcp-client`, `/ipv6/dhcp-client`, `/ip/dhcp-server`, `/ipv6/dhcp-server` or `/ip/dhcp-server/alert`. Read the static row first. Supply its stable `id` and specify `interface` and `disabled` explicitly. Both servers and the IPv4 client require a name because a reset can erase it.
+
+For example, preview a staged [DHCPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/) reset with the following arguments. Replace the ID and interface with values from the device.
+
+```json
+{
+  "menu": "/ipv6/dhcp-client",
+  "id": "*A",
+  "properties": {
+    "interface": "ether2",
+    "disabled": true,
+    "request": "address,prefix",
+    "pool-name": "delegated",
+    "use-peer-dns": false,
+    "add-default-route": false
+  }
+}
+```
+
+A prefix request requires a pool name. Use `info` alone for an information-only request. Configure a default route distance only when adding a route. Specify peer DNS and route preferences explicitly if reverting to defaults could disrupt connectivity.
+
+Reset clears the previous `script`, `lease-script`, `binding-script` or `on-alert`. To keep or replace a hook, supply a reviewed saved script name in `properties` with `confirm_scripts: true` at the top level. Review the preview before repeating the same request with `confirm_target`. If configuration changed, preview again. Check the row before enabling it.
+
+Use whole seconds for lease durations. The IPv4 minimum is one second. [DHCPv6 servers](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/) also accept zero. A BOOTP lease override needs dynamic BOOTP support. [Alert timeouts](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/alert/) also accept `none`.
+
 ## Verify DHCP relays and neighbor discovery
 
 For [IPv4 relay](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/), pass a comma-separated list of server addresses in `dhcp_server`. Use `dhcp_server_vrf` for the routing context. IPv6 accepts a scope on each server, for example `fe80::1%ether3,2001:db8::23`. For either family, `delay_threshold` must resolve to whole seconds from 0 to 4294967295. Use `none` or zero to disable the threshold. On CHR 7.26rc4, `500ms` disabled the threshold and `1500ms` became one second. The tools reject both values.

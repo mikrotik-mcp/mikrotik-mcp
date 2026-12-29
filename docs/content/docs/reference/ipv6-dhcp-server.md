@@ -40,7 +40,7 @@ dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option
 | `name`                   | Yes      | `{"type":"string"}`                                                                                                                                                  |
 | `interface`              | Yes      | `{"type":"string"}`                                                                                                                                                  |
 | `address_pool`           | No       | IPv6 address pool. RouterOS defaults to static-only. `{"type":"string","minLength":1}`                                                                               |
-| `lease_time`             | No       | Lease duration (default 3d), e.g. '1d', '12h', '30m' `{"type":"string"}`                                                                                             |
+| `lease_time`             | No       | Use 3d or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                  |
 | `binding_script`         | No       | `{"type":"string"}`                                                                                                                                                  |
 | `rapid_commit`           | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `dns_none`               | No       | `{"type":"boolean"}`                                                                                                                                                 |

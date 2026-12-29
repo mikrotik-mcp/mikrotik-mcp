@@ -284,13 +284,18 @@ export async function eventScriptError(
   }
 }
 
-const dhcpHooks = {
+export const dhcpHooks = {
   "/ip dhcp-server": "lease-script",
   "/ip dhcp-client": "script",
   "/ipv6 dhcp-server": "binding-script",
   "/ipv6 dhcp-client": "script",
   "/ip dhcp-server alert": "on-alert",
 } as const;
+
+export function dhcpPath(menu: string) {
+  const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+  return Object.hasOwn(dhcpHooks, path) ? (path as keyof typeof dhcpHooks) : undefined;
+}
 
 // DHCP supports saved script names directly. MQTT and HotSpot require command text.
 export async function prepareRowScripts(
@@ -300,16 +305,9 @@ export async function prepareRowScripts(
   confirmed?: boolean,
   id?: string,
 ) {
-  if (
-    id &&
-    (menu === "/ip/dhcp-server" || menu === "/ipv6/dhcp-server" || menu === "/ipv6/dhcp-client")
-  ) {
-    const path =
-      menu === "/ip/dhcp-server"
-        ? "/ip dhcp-server"
-        : menu === "/ipv6/dhcp-server"
-          ? "/ipv6 dhcp-server"
-          : "/ipv6 dhcp-client";
+  const dhcp = dhcpPath(menu);
+  if (id && dhcp) {
+    const path = dhcp;
     const field = dhcpHooks[path];
     const value = changes[field];
     if (value === undefined) return;

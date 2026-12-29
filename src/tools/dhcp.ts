@@ -1,6 +1,12 @@
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
-import { confirmScripts, eventScriptName } from "../core/schema";
+import {
+  dhcpLeaseTime,
+  dhcpBootpTime,
+  dhcpDelay,
+  confirmScripts,
+  eventScriptName,
+} from "../core/schema";
 import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-write";
 import { createPool } from "./ip-pool";
 import { setupDhcpServer } from "./_dhcp-setup";
@@ -56,7 +62,7 @@ export const dhcpTools: ToolModule = [
       use_reconfigure: z.boolean().optional(),
       allow_dual_stack_queue: z.boolean().optional(),
       parent_queue: z.string().trim().min(1).optional(),
-      bootp_lease_time: z.string().trim().min(1).optional(),
+      bootp_lease_time: dhcpBootpTime.optional(),
       dynamic_lease_identifiers: z.string().trim().min(1).optional(),
       insert_queue_before: z.string().trim().min(1).optional(),
       support_broadband_tr101: z.boolean().optional(),
@@ -71,14 +77,11 @@ export const dhcpTools: ToolModule = [
         .optional()
         .describe("RouterOS generates a name if omitted. Required on copy."),
       interface: z.string(),
-      lease_time: z
-        .string()
-        .optional()
-        .describe('Lease duration (RouterOS default 30m), e.g. "1d", "12h", "30m", "1h30m"'),
+      lease_time: dhcpLeaseTime.optional(),
       address_pool: z.string().optional(),
       disabled: z.boolean().optional(),
       authoritative: Authoritative.optional(),
-      delay_threshold: z.string().optional(),
+      delay_threshold: dhcpDelay.optional(),
       add_arp: z
         .boolean()
         .optional()

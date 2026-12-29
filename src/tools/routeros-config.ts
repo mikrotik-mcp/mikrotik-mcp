@@ -57,6 +57,8 @@ import { verifyTunnelDscp, tunnelMacError } from "./ipv6-tunnels";
 import {
   eventScriptError,
   prepareRowScripts,
+  dhcpPath,
+  dhcpHooks,
   inspectArguments,
   pppQuotaWrite,
 } from "./_checked-write";
@@ -80,6 +82,10 @@ import {
   routeDistance,
   routerDateTime,
   eventScriptName,
+  dhcpLeaseTime,
+  dhcp6LeaseTime,
+  dhcpDelay,
+  dhcpBootpTime,
   dhcpRelayDelay,
   wifiSsidValue,
   dhcpv6Servers,
@@ -490,6 +496,13 @@ const datapathNumber = openflowNumber(0, 65535);
 const datapathMac =
   /^(?:[\da-f]{12}|[\da-f]{1,2}(?::[\da-f]{1,2}){5}|[\da-f]{1,2}(?:-[\da-f]{1,2}){5}|[\da-f]{4}(?:\.[\da-f]{4}){2})$/i;
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/ip/dhcp-server": {
+    "lease-time": scalarText(dhcpLeaseTime),
+    "delay-threshold": scalarText(dhcpDelay),
+    "bootp-lease-time": scalarText(dhcpBootpTime),
+  },
+  "/ipv6/dhcp-server": { "lease-time": scalarText(dhcp6LeaseTime) },
+  "/ip/dhcp-server/alert": { "alert-timeout": scalarText(dhcpDelay) },
   [ipsecSettings]: {
     "ddos-cookie-threshold": scalarText(
       z
@@ -774,6 +787,93 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else check.set(field, value);
   }
 }
+function dhcpResetError(
+  path: keyof typeof dhcpHooks,
+  values: NonNullable<z.infer<typeof properties>>,
+) {
+  if (
+    typeof values.interface !== "string" ||
+    !values.interface.trim() ||
+    typeof values.disabled !== "boolean"
+  )
+    return "Error: Supply interface and disabled explicitly for a DHCP reset.";
+  if (
+    (path.endsWith("dhcp-server") || path === "/ip dhcp-client") &&
+    (typeof values.name !== "string" || !values.name.trim())
+  )
+    return "Error: Supply name. Reset otherwise clears the DHCP name.";
+  if (path === "/ipv6 dhcp-client") {
+    const request = values.request;
+    if (
+      typeof request !== "string" ||
+      !["address", "prefix", "address,prefix", "prefix,address", "info"].includes(request)
+    )
+      return "Error: Specify request as address, prefix, both separated by a comma, or info alone.";
+    if (
+      request.includes("prefix") &&
+      (typeof values["pool-name"] !== "string" || !values["pool-name"].trim())
+    )
+      return "Error: Supply pool-name when requesting a prefix.";
+  }
+  if (
+    path === "/ip dhcp-server" &&
+    values["bootp-lease-time"] !== undefined &&
+    values["bootp-support"] !== "dynamic"
+  )
+    return "Error: Set bootp-support=dynamic to use bootp-lease-time.";
+  if (
+    path.endsWith("dhcp-client") &&
+    values["default-route-distance"] !== undefined &&
+    (path === "/ipv6 dhcp-client"
+      ? values["add-default-route"] !== true
+      : values["add-default-route"] === "no")
+  )
+    return "Error: Enable add-default-route to set default-route-distance.";
+}
+
+// CHR omits these defaults in print and get. Only accept absence for the matching value.
+const dhcpDefaults: Record<string, string | number | boolean> = {
+  "add-arp": false,
+  "add-dns-entries": false,
+  "allow-dual-stack-queue": true,
+  "always-broadcast": false,
+  authoritative: "yes",
+  "bootp-support": "static",
+  "conflict-detection": true,
+  "delay-threshold": "none",
+  "insert-queue-before": "first",
+  "ipv6-only-preferred": false,
+  "parent-queue": "none",
+  relay: "0.0.0.0",
+  "server-address": "0.0.0.0",
+  "use-framed-as-classless": true,
+  dscp: 0,
+  "vlan-priority": 0,
+  "use-interface-duid": false,
+};
+async function verifyDhcpReset(
+  ctx: ToolContext,
+  path: keyof typeof dhcpHooks,
+  id: string,
+  values: NonNullable<z.infer<typeof properties>>,
+) {
+  const check = new Cmd(`${path} print count-only where`).set(".id", id);
+  for (const [key, value] of Object.entries(values)) {
+    if (key === dhcpHooks[path]) continue;
+    const fallback =
+      key === "rapid-commit" && path === "/ipv6 dhcp-client" ? true : dhcpDefaults[key];
+    if (value === "" || (key === "delay-threshold" && routerOSDurationNanos(String(value)) === 0n))
+      check.raw("and").switch(key, false);
+    else if (fallback !== undefined && String(fallback) === String(value)) {
+      const term = new Cmd("").set(key, typeof value === "boolean" ? yesno(value) : value).build();
+      check.raw("and (").raw(term).raw("or").switch(key, false).raw(")");
+    } else matchSettings(check, { [key]: value });
+  }
+  if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+    return "Error: DHCP reset unconfirmed. Verify the saved fields before retrying.";
+  return "Reset accepted. Requested DHCP settings and event binding verified. Review omitted defaults.";
+}
+
 async function verifyOpenflow(
   ctx: ToolContext,
   path: string,
@@ -1701,6 +1801,10 @@ const settingsInput = {
 
 // Do not reset learned entries, protocol-generated records or the main routing table.
 const resetHasDynamic = new Set([
+  "/ip/dhcp-client",
+  "/ip/dhcp-server",
+  "/ipv6/dhcp-client",
+  "/ipv6/dhcp-server",
   "/ip/firewall/address-list",
   "/ipv6/firewall/address-list",
   "/interface/bridge",
@@ -1804,6 +1908,7 @@ function resetSettingsError(
 }
 
 const resetInput = {
+  confirm_scripts: confirmScripts,
   menu: menuOf(resetFields),
   id: stableId.optional().describe("Stable .id for a row. Omit for a settings menu."),
   properties,
@@ -2718,20 +2823,25 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
-      const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
+      const { menu, id, properties, confirm_target, confirm_scripts } = z
+        .object(resetInput)
+        .parse(input);
+      const dhcp = dhcpPath(menu);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-        menu === ipsecMode
-          ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-          : menu.startsWith("/tool/graphing/")
-            ? " Omitted allow-address can expose graphs to all clients."
-            : menu === "/system/clock"
-              ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-              : ""
+        dhcp
+          ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+          : menu === ipsecMode
+            ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+            : menu.startsWith("/tool/graphing/")
+              ? " Omitted allow-address can expose graphs to all clients."
+              : menu === "/system/clock"
+                ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                : ""
       }`;
       const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
       if (properties === undefined)
@@ -2763,6 +2873,7 @@ export const routerConfigTools: ToolModule = [
         properties.mode ??= "https";
         properties["check-certificate"] ??= "yes";
       }
+      if (dhcp) properties[dhcpHooks[dhcp]] ??= "";
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
       if (queue) {
@@ -2772,6 +2883,10 @@ export const routerConfigTools: ToolModule = [
       if (keys.length || menu === selectRule) {
         const problem = await applyFields(ctx, menu, cmd, spec, properties);
         if (problem) return problem;
+      }
+      if (dhcp) {
+        const error = dhcpResetError(dhcp, properties);
+        if (error) return error;
       }
       if (queue) {
         if (!String(properties.name ?? "").trim())
@@ -2840,6 +2955,10 @@ export const routerConfigTools: ToolModule = [
         const issue = await clockDateError(properties.date, ctx);
         if (issue) return issue;
       }
+      const verifyHook = dhcp
+        ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
+        : undefined;
+      if (typeof verifyHook === "string") return verifyHook;
       const args = await inspectArguments(`${menu}/reset`, ctx, true);
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -2860,6 +2979,22 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       const snapshot = async () => {
         if (id && !(await exists(path, id, ctx, guard, currentName))) return;
+        if (id && dhcp) {
+          // Bind only writable state to the preview. Never transfer existing script bodies.
+          const fields = fieldsOf(spec, true);
+          const query = new Cmd(`${path} print as-value`)
+            .set(
+              "proplist",
+              [...fields.values, ...fields.switches].filter((k) => args.has(k)).join(","),
+            )
+            .raw("where")
+            .set(".id", id);
+          const digest = await executeMikrotikCommand(
+            `:local rows [${query.build()}]; :if ([:len $rows]=1) do={ :put [:convert [:serialize to=json options=json.no-string-conversion value=$rows] from=raw to=hex transform=sha512] }`,
+            ctx,
+          ).catch(() => "");
+          return /^[a-f0-9]{128}$/i.test(digest.trim()) ? digest.trim() : undefined;
+        }
         // Detail omits port-id and includes live fast-path counters. Bind the preview to writable state.
         if (id && (menu === openflow || menu === openflowPort)) {
           const fields = fieldsOf(spec, true);
@@ -2954,6 +3089,10 @@ export const routerConfigTools: ToolModule = [
           )
         )
           return "Error: Clock reset did not match the requested local settings. Check get_system_clock before retrying.";
+        if (after && id && dhcp) {
+          if (!verifyHook) return "Error: Cannot verify the DHCP event binding.";
+          return (await verifyHook(id)) ?? (await verifyDhcpReset(ctx, dhcp, id, properties));
+        }
         if (after && id && ipsecRow)
           return (
             (await verifyIpsecRow(ctx, path, id, properties)) ??
@@ -4775,6 +4914,7 @@ export const routerConfigTools: ToolModule = [
     },
     async handler(a, ctx) {
       const path = `${a.menu}/${a.operation}`;
+      const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
       const member =
         a.menu === "/zerotier/controller/member" &&
         (a.operation === "edit" || a.operation === "set");
@@ -5099,7 +5239,9 @@ export const routerConfigTools: ToolModule = [
                                             ? macsecHint
                                             : a.menu === socksify && name === "copy-from"
                                               ? socksifyHint
-                                              : (bgpHint?.description ?? validator?.description),
+                                              : dhcp && name === dhcpHooks[dhcp]
+                                                ? "Use a reviewed saved script name with confirm_scripts=true. Reset clears an omitted hook."
+                                                : (bgpHint?.description ?? validator?.description),
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:

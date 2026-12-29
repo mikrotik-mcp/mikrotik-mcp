@@ -27,6 +27,13 @@ export function wholeSecondTimer(keyword: string, minimum: 0 | 1 = 0) {
     .describe(hint);
 }
 
+export const dhcpLeaseTime = wholeSecondTimer("30m", 1);
+export const dhcp6LeaseTime = wholeSecondTimer("3d");
+export const dhcpBootpTime = wholeSecondTimer("lease-time")
+  .or(z.literal("forever"))
+  .describe("Use lease-time, forever or a duration in whole seconds (0..4294967295).");
+export const dhcpDelay = wholeSecondTimer("none");
+
 export const dhcpRelayDelay = z
   .string()
   .trim()

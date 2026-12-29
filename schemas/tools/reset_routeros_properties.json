@@ -3,6 +3,10 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
+    },
     "menu": {
       "type": "string",
       "enum": [
@@ -48,6 +52,11 @@
         "/tool/graphing",
         "/ipv6/nd/prefix/default",
         "/ipv6/nd/settings",
+        "/ip/dhcp-server",
+        "/ipv6/dhcp-server",
+        "/ipv6/dhcp-client",
+        "/ip/dhcp-client",
+        "/ip/dhcp-server/alert",
         "/ip/ipsec/mode-config",
         "/ip/ipsec/policy/group",
         "/openflow",

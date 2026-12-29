@@ -1416,6 +1416,18 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/dhcp-server": rowSetFields["/ip/dhcp-server"]!,
+  "/ipv6/dhcp-server": rowSetFields["/ipv6/dhcp-server"]!,
+  "/ipv6/dhcp-client": rowSetFields["/ipv6/dhcp-client"]!,
+  "/ip/dhcp-client": {
+    values:
+      "add-default-route check-gateway comment default-route-distance default-route-tables dhcp-options dscp interface name script use-broadcast vlan-priority",
+    switches: "allow-reconfigure disabled use-peer-dns use-peer-ntp",
+  },
+  "/ip/dhcp-server/alert": {
+    values: "alert-timeout comment interface on-alert valid-server",
+    switches: "disabled",
+  },
   "/ip/ipsec/mode-config": rowSetFields["/ip/ipsec/mode-config"]!,
   "/ip/ipsec/policy/group": { values: "interface name" },
   "/openflow": rowSetFields["/openflow"]!,

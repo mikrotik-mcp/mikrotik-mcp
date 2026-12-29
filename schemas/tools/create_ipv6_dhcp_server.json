@@ -38,8 +38,8 @@
       "minLength": 1
     },
     "lease_time": {
-      "description": "Lease duration (default 3d), e.g. '1d', '12h', '30m'",
-      "type": "string"
+      "type": "string",
+      "description": "Use 3d or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "binding_script": {
       "type": "string"
