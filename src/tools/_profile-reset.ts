@@ -5,7 +5,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { resetCredentials } from "../core/routeros-config-fields";
 import { bgpResetError, bgpAddressText, bgpAsText } from "./_bgp-reset";
-import { appendWifiCredentials, mac, wifiInterfaceReset } from "./_wifi-options";
+import { appendWifiCredentials, mac, singleWifiClient, wifiInterfaceReset } from "./_wifi-options";
 
 type Values = Record<string, string | number | boolean>;
 
@@ -19,6 +19,7 @@ function matches(key: string, value: unknown, want: Values[string]) {
   if (Array.isArray(value)) {
     const requested = String(want).split(",");
     if (
+      key === "days" ||
       key.endsWith("authentication-types") ||
       key.endsWith("encryption") ||
       ["input.add-path", "output.add-path", "afi", "output.redistribute"].includes(key)
@@ -28,13 +29,31 @@ function matches(key: string, value: unknown, want: Values[string]) {
   }
   if (typeof value !== "string" && typeof value !== "number") return false;
   if (String(value) === String(want)) return true;
-  if (key === "radio-mac" || key === "mac-address")
+  if (key === "vlan-id" && want === "none") return value === 0;
+  if (key === "time") {
+    const [range, ...days] = String(value).split(",");
+    const [target, ...requested] = String(want).split(",");
+    const times = range!.split("-").map(routerOSDurationNanos);
+    const expected = target!.split("-").map(routerOSDurationNanos);
+    return (
+      times.length === expected.length &&
+      times.every((n, i) => n !== null && n === expected[i]) &&
+      days.sort().join(",") === requested.sort().join(",")
+    );
+  }
+  if (
+    key === "radio-mac" ||
+    key === "mac-address" ||
+    key === "mac-address-mask" ||
+    key === "iw-hessid"
+  )
     return String(value).toUpperCase() === String(want).toUpperCase();
   if (key === "as" || key === "remote.as") return String(value) === bgpAsText(String(want));
   if (key === "local.address" || key === "remote.address")
     return bgpAddressText(String(value)) === bgpAddressText(String(want));
   if (key.endsWith("ft-mobility-domain")) return Number(value) === Number(want);
   if (
+    key !== "allow-signal-out-of-range" &&
     !/(?:interval|interim-update|mac-caching|lifetime|deadline|key-update|period|time)$/.test(key)
   )
     return false;
@@ -73,7 +92,11 @@ export async function profileReset(
 ) {
   const caps = menu.startsWith("/caps-man/");
   const shared = sharedCapsProfile(menu);
-  const iface = menu === "/interface/wifi" || (caps && !shared);
+  const access = menu.endsWith("/access-list");
+  const legacy = menu === "/interface/wireless/access-list";
+  const connect = menu.endsWith("/connect-list");
+  const group = menu.endsWith("/multi-passphrase");
+  const iface = menu === "/interface/wifi" || (caps && !shared && !access);
   // Actual configuration hides profile names that can change between preview and execution.
   const source = menu === "/caps-man/actual-interface-configuration" ? "/caps-man interface" : path;
   const bgp = menu.startsWith("/routing/bgp/");
@@ -81,13 +104,32 @@ export async function profileReset(
   const { wifi_passphrase: psk, wifi_eap_password: password, tcp_md5_key: tcpKey } = secrets;
   const network = menu.endsWith("/network");
   const radio = menu.endsWith("/radio");
-  const key = radio ? "labels" : network ? "ssid" : "name";
+  const key = access
+    ? "mac-address"
+    : connect
+      ? "interface"
+      : group
+        ? "group"
+        : radio
+          ? "labels"
+          : network
+            ? "ssid"
+            : "name";
   const identity = values[key];
   if (shared && (typeof identity !== "string" || !identity.trim()))
     return "Error: Supply the current CAPsMAN profile name.";
-  if ((!shared && values.disabled !== true) || typeof identity !== "string" || !identity.trim())
+  const wildcard = access && identity === undefined;
+  if (
+    (!shared && values.disabled !== true) ||
+    (!wildcard && (typeof identity !== "string" || !identity.trim()))
+  )
     return `Error: Supply the current ${key} and disabled=true for a ${bgp ? "BGP" : "WiFi"} reset.`;
-  if (radio && (psk || password)) return "Error: Radio overrides do not take credentials.";
+  if (connect && typeof values.connect !== "boolean")
+    return "Error: Supply connect for the disabled connection rule.";
+  if (group && !psk)
+    return "Error: Supply a replacement wifi_passphrase for the disabled group entry.";
+  if ((access || group) && psk && psk.length < 8)
+    return "Error: Use at least eight characters for a client key.";
   if (password?.includes("\0")) return "Error: NUL is unsupported in a WiFi password.";
   const find = new Cmd(`${source} find where`).set(".id", id);
   if (!shared) find.raw("and disabled=yes");
@@ -103,22 +145,54 @@ export async function profileReset(
   }
   if (template) find.raw("and !default");
   if (network || radio) find.raw("and managed=no");
-  find.raw(`and ${key}=${quoted(identity)}`);
+  find.raw(wildcard ? "and !mac-address" : `and ${key}=${quoted(identity!)}`);
+  if (access) {
+    const mask = values["mac-address-mask"];
+    const full = "FF:FF:FF:FF:FF:FF";
+    if (
+      (!wildcard && !mac.safeParse(identity).success) ||
+      (mask !== undefined && !mac.safeParse(mask).success)
+    )
+      return "Error: Invalid MAC address or mask.";
+    if (!legacy)
+      find.raw(
+        mask === undefined || String(mask).toUpperCase() === full
+          ? `and (!mac-address-mask or mac-address-mask=${full})`
+          : `and mac-address-mask=${quoted(mask)}`,
+      );
+    if (legacy ? typeof values.authentication !== "boolean" : !values.action)
+      return "Error: Supply the access action or legacy authentication flag.";
+    if (psk || secrets.management_protection_key || secrets.wireless_private_key) {
+      if (
+        !singleWifiClient(identity, mask) ||
+        (legacy ? !values.authentication : values.action !== "accept") ||
+        values["multi-passphrase-group"] !== undefined
+      )
+        return "Error: Client keys require one unicast MAC and an accept rule without a passphrase group.";
+      if (menu === "/interface/wifi/access-list") find.raw("and !multi-passphrase-group");
+    }
+    if (
+      legacy &&
+      (values["private-algo"] ?? "none") !== (secrets.wireless_private_key ? "aes-ccm" : "none")
+    )
+      return "Error: Use private-algo=aes-ccm with wireless_private_key or none without a key.";
+  }
   const credentials = resetCredentials[menu] ?? {};
   const expected: Values = { ...values };
   const preview = new Cmd(cmd.build());
   for (const [field, input] of Object.entries(credentials)) {
-    const secret = secrets[input];
+    const secret = field === "private-key" ? secrets[input]?.toLowerCase() : secrets[input];
     if (secret) {
+      if (access || group) cmd.set(field, secret);
       preview.set(field, `<${input}>`);
       expected[field] = createHash("sha512").update(salt).update(secret).digest("hex");
-    } else find.raw(`and !${field}`);
+    } else find.raw(legacy ? `and ${field}=""` : `and !${field}`);
   }
   if (bgp) {
     const problem = await bgpResetError(ctx, menu, values);
     if (problem) return problem;
     cmd.opt("tcp-md5-key", tcpKey);
-  } else {
+  } else if (!access && !group && !connect) {
     if (menu === "/interface/wifi") {
       const parsed = wifiInterfaceReset.safeParse(values);
       if (!parsed.success)
@@ -165,8 +239,14 @@ export async function profileReset(
         `:if ($k=${quoted(field)}) do={ :set ($state->$k) [:convert ("${salt}" . $v) from=raw to=hex transform=sha512] }`,
     )
     .join("; ");
+  // Legacy client rows include empty strings for absent keys. Remove only those before hashing.
+  const strip = legacy
+    ? `${Object.keys(credentials)
+        .map((field) => `:if (($state->"${field}")="") do={ :set ($state->"${field}") }`)
+        .join("; ")}; `
+    : "";
   const read = guard(
-    `:local state [${get.build()}]; :foreach k,v in=$state do={ :if ([:typeof $v]="time" or $k="remote.address") do={ :set ($state->$k) [:tostr $v] }${protect ? `; ${protect}` : ""} }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
+    `:local state [${get.build()}]; ${strip}:foreach k,v in=$state do={ :if ([:typeof $v]="time" or $k="remote.address") do={ :set ($state->$k) [:tostr $v] }${protect ? `; ${protect}` : ""} }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
   );
   const redacted = guard(preview.build());
   return {
@@ -182,7 +262,7 @@ export async function profileReset(
           (iface && (state.running !== false || state.dynamic === true)) ||
           (template && state.default === true) ||
           ((network || radio) && state.managed !== false) ||
-          !matches(key, state[key], identity)
+          (wildcard ? state[key] !== undefined : !matches(key, state[key], identity!))
         )
           return;
         for (const field of Object.keys(credentials)) {

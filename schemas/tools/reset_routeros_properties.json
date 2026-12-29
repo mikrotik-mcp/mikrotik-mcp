@@ -3,6 +3,17 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "management_protection_key": {
+      "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\0\\r\\n]+$"
+    },
+    "wireless_private_key": {
+      "description": "Legacy wireless client AES-CCM key, 32 hex digits. Only for a disabled single-client rule.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{32}$"
+    },
     "tcp_md5_key": {
       "description": "Explicit replacement for a disabled BGP connection's TCP authentication key. Never put it in properties.",
       "type": "string",
@@ -261,6 +272,11 @@
         "/ipv6/firewall/mangle",
         "/ipv6/firewall/nat",
         "/ipv6/firewall/raw",
+        "/interface/wifi/access-list",
+        "/caps-man/access-list",
+        "/interface/wireless/access-list",
+        "/interface/wireless/connect-list",
+        "/interface/wifi/security/multi-passphrase",
         "/interface/wifi",
         "/caps-man/configuration",
         "/caps-man/security",

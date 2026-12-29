@@ -7947,7 +7947,7 @@ test.each([
   ["/interface/wifi/network", "max-clients", "1000", "1001"],
   ["/interface/wifi/network/radio", "configuration.antenna-gain", "30", "-1"],
   ["/interface/wifi/security", "ft-mobility-domain", "0xAA11", "aa11"],
-  ["/interface/wifi/security/multi-passphrase", "vlan-id", "0", "4096"],
+  ["/interface/wifi/security/multi-passphrase", "vlan-id", "4095", "4096"],
   ["/interface/wifi/interworking", "wan-measurement-duration", "65535", "65536"],
   ["/interface/wireless/interworking-profiles", "wan-uplink-load", "0", "256"],
   ["/iot/bluetooth/advertisers", "min-interval", "20ms", "19ms"],
@@ -8194,14 +8194,25 @@ test("LDP instance key update requires a stable ID, confirmation and nonempty ke
   expect(command).not.toHaveBeenCalled();
 });
 
-test("7.26 preserves Wi-Fi VLAN zero and checks NTP labels without reading key material", async () => {
+test("7.26 translates Wi-Fi VLAN zero to none and checks NTP labels without reading key material", async () => {
   command.mockResolvedValueOnce("*F");
   await run("provision_routeros_credential", {
     target: { kind: "wifi", group: "lab", vlan_id: 0 },
     confirm_menu: "/interface/wifi/security/multi-passphrase",
     secret: "test-secret",
   });
-  expect(command.mock.calls[0]?.[0]).toContain("vlan-id=0");
+  expect(command.mock.calls[0]?.[0]).toContain("vlan-id=none");
+  const wifi = "/interface/wifi/security/multi-passphrase";
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  await run("edit_routeros_item", {
+    menu: wifi,
+    id: "*A",
+    confirm_target: `${wifi} *A`,
+    properties: { "vlan-id": "0" },
+  });
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("set numbers=*A vlan-id=none"))).toBe(
+    true,
+  );
   const menu = "/system/ntp/key";
   for (const checked of ["true", "false"]) {
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce(checked);

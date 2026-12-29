@@ -2752,6 +2752,17 @@ const wifiSwitches = new Set([
   ),
   "disable-running-check",
 ]);
+export const wifiListResetFields: FieldMap = {
+  "/interface/wifi/access-list": rowSetFields["/interface/wifi/access-list"]!,
+  "/caps-man/access-list": rowSetFields["/caps-man/access-list"]!,
+  "/interface/wireless/access-list": {
+    ...rowSetFields["/interface/wireless/access-list"]!,
+    values: `${rowSetFields["/interface/wireless/access-list"]!.values} private-algo`,
+  },
+  "/interface/wireless/connect-list": rowSetFields["/interface/wireless/connect-list"]!,
+  "/interface/wifi/security/multi-passphrase":
+    rowSetFields["/interface/wifi/security/multi-passphrase"]!,
+};
 export const wifiResetFields: FieldMap = {
   "/interface/wifi": {
     values: [
@@ -2775,6 +2786,7 @@ export const wifiResetFields: FieldMap = {
 export const resetFields: FieldMap = {
   ...otherResetFields,
   ...firewallResetFields,
+  ...wifiListResetFields,
   ...wifiResetFields,
   ...bgpResetFields,
 };
@@ -3458,6 +3470,14 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...editableResetCredentials,
+  "/interface/wifi/access-list": { passphrase: "wifi_passphrase" },
+  "/interface/wifi/security/multi-passphrase": { passphrase: "wifi_passphrase" },
+  "/caps-man/access-list": sharedCredentials["/caps-man/access-list"]!,
+  "/interface/wireless/access-list": {
+    "private-pre-shared-key": "wifi_passphrase",
+    "management-protection-key": "management_protection_key",
+    "private-key": "wireless_private_key",
+  },
   "/interface/wifi": stationCredentials,
   "/caps-man/configuration": { "security.passphrase": "wifi_passphrase" },
   "/caps-man/security": { passphrase: "wifi_passphrase" },

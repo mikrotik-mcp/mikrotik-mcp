@@ -459,6 +459,9 @@ test("preview resolves the access rule position and keeps radius and signal sett
 test("legacy access rules retain rate limits and do not downgrade query-radius to rejection", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("*A");
   const input = { driver: "wireless", mac: "aa:bb:cc:dd:ee:ff" };
+  await expect(
+    run("create_wireless_access_list", { ...input, action: "accept", client_tx_limit: 17 }),
+  ).rejects.toThrow();
   expect(await run("create_wireless_access_list", { ...input, action: "query-radius" })).toContain(
     "Error:",
   );
@@ -467,16 +470,18 @@ test("legacy access rules retain rate limits and do not downgrade query-radius t
     ...input,
     action: "accept",
     ap_tx_limit: 0,
+    client_tx_limit: 24,
     forwarding: false,
     vlan_mode: "use-tag",
-    vlan_id: 12,
+    vlan_id: 4095,
   });
   const add = command.mock.calls[2]?.[0];
   for (const part of [
     "ap-tx-limit=0",
+    "client-tx-limit=24",
     "forwarding=no",
     "vlan-mode=use-tag",
-    "vlan-id=12",
+    "vlan-id=4095",
     "authentication=yes",
   ])
     expect(add).toContain(part);

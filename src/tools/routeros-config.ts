@@ -77,6 +77,7 @@ import {
   resetFields,
   resetSettingsFields,
   firewallResetFields,
+  wifiListResetFields,
   wifiResetFields,
   bgpResetFields,
   resetCredentials,
@@ -170,13 +171,14 @@ import {
   isRouterOS725OrLater,
 } from "../core/routeros-v6";
 import {
-  mac,
   managementKey,
   stationPassword,
   wifiVersionError,
   wifiMacCaching,
   wifiInterimUpdate,
   wifiSignalGrace,
+  wirelessRate,
+  singleWifiClient,
   wifiSignalRange,
   wifiBeacon,
   wifiDays,
@@ -878,7 +880,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/caps-man/configuration": { ssid: wifiTiming.ssid },
   "/caps-man/interface": { "configuration.ssid": wifiTiming.ssid },
   "/caps-man/actual-interface-configuration": { "configuration.ssid": wifiTiming.ssid },
-  "/interface/wireless/access-list": accessSignal,
+  "/interface/wireless/access-list": {
+    ...accessSignal,
+    "ap-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
+    "client-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
+  },
+  "/interface/wireless/connect-list": accessSignal,
   "/interface/wifi/provisioning": {
     "supported-bands": provisioningBands.or(z.literal("")).describe(provisioningBands.description!),
     "supported-hw-caps": provisioningCapabilities
@@ -1787,6 +1794,8 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/cmr/wifi": z.object({ ...wifiNetwork, "vlan-id": wifiVlan }).partial(),
   "/cmr/wifi/radio": wifiRadio,
   "/interface/bridge/msti": z.object({ identifier: integer(1, 31) }).partial(),
+  "/caps-man/access-list": z.object({ "vlan-id": integer(1, 4095) }).partial(),
+  "/interface/wireless/access-list": z.object({ "vlan-id": integer(1, 4095) }).partial(),
   "/interface/wifi/access-list": z.object({ "vlan-id": wifiVlan }).partial(),
   "/interface/wifi/configuration": z
     .object({ ...wifiNetwork, "antenna-gain": integer(0, 30), "tx-power": integer(0, 40) })
@@ -1795,7 +1804,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/wifi/network/radio": wifiRadio,
   "/interface/wifi/security": z.object({ "ft-mobility-domain": domainId }).partial(),
   "/interface/wifi/security/multi-passphrase": z
-    .object({ group: label, "vlan-id": z.union([integer(0, 4095), z.literal("none")]) })
+    .object({ group: label, "vlan-id": wifiVlan, expires: routerDateTime })
     .partial(),
   "/interface/wireless/interworking-profiles": z
     .object({
@@ -2014,6 +2023,9 @@ async function applyFields(
     if (!row && !changes["copy-from"] && changes.chain === undefined)
       return "Error: Supply a chain for the selection rule.";
   }
+  // Multi-passphrase get returns 0 for none, but even 7.26rc4 refuses vlan-id=0.
+  if (menu === "/interface/wifi/security/multi-passphrase" && String(changes["vlan-id"]) === "0")
+    changes["vlan-id"] = "none";
   const checked = fieldChecks[menu]?.safeParse(changes);
   if (checked && !checked.success) {
     const issue = checked.error.issues[0]!;
@@ -2291,6 +2303,14 @@ function resetSettingsError(
 }
 
 const resetInput = {
+  management_protection_key: managementKey,
+  wireless_private_key: z
+    .string()
+    .regex(/^[0-9a-fA-F]{32}$/)
+    .optional()
+    .describe(
+      "Legacy wireless client AES-CCM key, 32 hex digits. Only for a disabled single-client rule.",
+    ),
   tcp_md5_key: bgpTcpKey
     .optional()
     .describe(
@@ -2647,13 +2667,7 @@ function applyWifiCredentials(
   ) {
     const address = changes["mac-address"];
     const mask = "FF:FF:FF:FF:FF:FF";
-    if (
-      typeof address !== "string" ||
-      !mac.safeParse(address).success ||
-      address === "00:00:00:00:00:00" ||
-      Number.parseInt(address.slice(0, 2), 16) & 1 ||
-      String(changes["mac-address-mask"] ?? mask).toUpperCase() !== mask
-    )
+    if (!singleWifiClient(address, changes["mac-address-mask"]))
       return "Error: Match one unicast MAC address.";
     if (menu === "/interface/wireless/access-list") {
       if (
@@ -2846,7 +2860,9 @@ const provisionInput = {
       vlan_id: z
         .union([z.literal("none"), z.number().int().min(0).max(4095)])
         .optional()
-        .describe("0 requires RouterOS 7.26+. Clients assigned a VLAN need AP VLAN offload."),
+        .describe(
+          "Use none or 0 for no VLAN override. Clients assigned a VLAN need AP VLAN offload.",
+        ),
       expires: routerDateTime.optional(),
       isolation: z.boolean().optional(),
       comment: credentialComment,
@@ -3213,7 +3229,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const {
@@ -3226,49 +3242,65 @@ export const routerConfigTools: ToolModule = [
         tcp_md5_key,
         wifi_passphrase,
         wifi_eap_password,
+        management_protection_key,
+        wireless_private_key,
       } = z.object(resetInput).parse(input);
       const dhcp = dhcpPath(menu);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const firewall = Object.hasOwn(firewallResetFields, menu);
-      const profile = Object.hasOwn(wifiResetFields, menu);
+      const wifiList = Object.hasOwn(wifiListResetFields, menu);
+      const profile = wifiList || Object.hasOwn(wifiResetFields, menu);
       const bgp = Object.hasOwn(bgpResetFields, menu);
       if (tcp_md5_key && (menu !== "/routing/bgp/connection" || !properties))
         return "Error: Supply tcp_md5_key only with BGP connection reset properties.";
-      if ((wifi_passphrase || wifi_eap_password) && (!profile || !properties))
-        return "Error: Supply WiFi credentials only with WiFi profile reset properties.";
+      const wifiSecrets = {
+        wifi_passphrase,
+        wifi_eap_password,
+        management_protection_key,
+        wireless_private_key,
+      };
+      const allowed = Object.values(resetCredentials[menu] ?? {});
+      if (
+        Object.entries(wifiSecrets).some(
+          ([k, v]) => v !== undefined && (!properties || !allowed.includes(k)),
+        )
+      )
+        return "Error: Supply WiFi credentials only with the matching WiFi reset properties.";
       const shared = sharedCapsProfile(menu);
-      const warning = shared
-        ? "Supply the current name of a CAPsMAN profile with no interface, configuration or provisioning references. Reset can remove security settings. Replace a stored WPA2 key explicitly with wifi_passphrase."
-        : bgp
-          ? "Specify the current name and disabled=true. On connections include instance, local.role and an explicit replacement for any TCP key. Omitting remote.address selects unnumbered BGP on the specified local.address interface. Reset can remove remote AS restrictions, filters and inherited policy. Comments, connect, listen and TTL settings can persist. Review all template consumers before enabling."
-          : profile
-            ? "Omitted WiFi overrides can be cleared, including authentication and VLAN settings. Comments may persist. Supply the current name, SSID or radio labels and disabled=true. Replace existing credentials explicitly. Check inherited settings and dependent interfaces before enabling."
-            : firewall
-              ? "Only disabled static rules can be reset. Specify chain, action and disabled=true. Omitted matchers can be cleared, broadening the rule. The comment can persist. Use an empty comment to clear it. Inspect the complete rule before enabling it separately."
-              : `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-                  menu === "/ip/cloud"
-                    ? " Supply ddns-enabled and update-time. Reset can delete the DNS name. On VPN-capable routers supply back-to-home-vpn explicitly. Enabling creates VPN access and firewall rules. Reset is blocked while Back To Home runs."
-                    : menu === "/certificate/settings"
-                      ? " Specify builtin-trust-store, crl-use and crl-download. Changing trusted authorities or revocation policy can break TLS connections."
-                      : menu === "/snmp"
-                        ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
-                        : wifiControl(menu)
-                          ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
-                          : menu === logActionMenu
-                            ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
-                                logEmailNote
-                              }`
-                            : dhcp
-                              ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
-                              : menu === ipsecMode
-                                ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-                                : menu.startsWith("/tool/graphing/")
-                                  ? " Omitted allow-address can expose graphs to all clients."
-                                  : menu === "/system/clock"
-                                    ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                                    : ""
-                }`;
+      const warning = wifiList
+        ? "Supply disabled=true and the existing MAC and mask for access rules, interface for connection rules or group for multi-passphrases. Repeat the access decision or connect flag. Supply replacement keys separately. Omitted matchers, isolation, VLAN and expiry settings can be cleared. Review before enabling."
+        : shared
+          ? "Supply the current name of a CAPsMAN profile with no interface, configuration or provisioning references. Reset can remove security settings. Replace a stored WPA2 key explicitly with wifi_passphrase."
+          : bgp
+            ? "Specify the current name and disabled=true. On connections include instance, local.role and an explicit replacement for any TCP key. Omitting remote.address selects unnumbered BGP on the specified local.address interface. Reset can remove remote AS restrictions, filters and inherited policy. Comments, connect, listen and TTL settings can persist. Review all template consumers before enabling."
+            : profile
+              ? "Omitted WiFi overrides can be cleared, including authentication and VLAN settings. Comments may persist. Supply the current name, SSID or radio labels and disabled=true. Replace existing credentials explicitly. Check inherited settings and dependent interfaces before enabling."
+              : firewall
+                ? "Only disabled static rules can be reset. Specify chain, action and disabled=true. Omitted matchers can be cleared, broadening the rule. The comment can persist. Use an empty comment to clear it. Inspect the complete rule before enabling it separately."
+                : `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
+                    menu === "/ip/cloud"
+                      ? " Supply ddns-enabled and update-time. Reset can delete the DNS name. On VPN-capable routers supply back-to-home-vpn explicitly. Enabling creates VPN access and firewall rules. Reset is blocked while Back To Home runs."
+                      : menu === "/certificate/settings"
+                        ? " Specify builtin-trust-store, crl-use and crl-download. Changing trusted authorities or revocation policy can break TLS connections."
+                        : menu === "/snmp"
+                          ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
+                          : wifiControl(menu)
+                            ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
+                            : menu === logActionMenu
+                              ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
+                                  logEmailNote
+                                }`
+                              : dhcp
+                                ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+                                : menu === ipsecMode
+                                  ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+                                  : menu.startsWith("/tool/graphing/")
+                                    ? " Omitted allow-address can expose graphs to all clients."
+                                    : menu === "/system/clock"
+                                      ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                                      : ""
+                  }`;
       if (trap_community_id && (menu !== "/snmp" || !properties))
         return "Error: Supply trap_community_id with /snmp reset properties only.";
       const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
@@ -3346,8 +3378,7 @@ export const routerConfigTools: ToolModule = [
       const guarded =
         (profile || bgp) && id
           ? await profileReset(ctx, menu, path, id, cmd, properties, {
-              wifi_passphrase,
-              wifi_eap_password,
+              ...wifiSecrets,
               tcp_md5_key,
             })
           : undefined;
@@ -4959,15 +4990,10 @@ export const routerConfigTools: ToolModule = [
           cmd.set("address", target.address);
           break;
         case "wifi":
-          if (target.vlan_id === 0) {
-            const version = await routerOSVersion(ctx.device);
-            if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
-              return "Error: Wi-Fi passphrase VLAN 0 requires RouterOS 7.26 or later.";
-          }
           cmd
             .set("group", target.group)
             .bool("disabled", true)
-            .opt("vlan-id", target.vlan_id)
+            .opt("vlan-id", target.vlan_id === 0 ? "none" : target.vlan_id)
             .opt("expires", target.expires)
             .bool("isolation", target.isolation);
           break;

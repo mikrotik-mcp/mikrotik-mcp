@@ -25,6 +25,8 @@ import {
   wifiVersionError,
   wirelessSettings,
   wifiSignalGrace,
+  singleWifiClient,
+  wirelessRate,
   wifiSignalRange,
   wifiDays,
   virtualWireless,
@@ -106,8 +108,8 @@ const wifiAccess = cliOptions({
 });
 const legacyAccess = cliOptions({
   forwarding: z.boolean(),
-  "ap-tx-limit": z.number().int().nonnegative(),
-  "client-tx-limit": z.number().int().nonnegative(),
+  "ap-tx-limit": wirelessRate,
+  "client-tx-limit": wirelessRate,
   "vlan-mode": z.enum(["default", "no-tag", "use-tag", "use-service-tag"]),
 });
 const accessOptions = cliOptions({
@@ -964,10 +966,7 @@ For legacy systems:
       const mask: string | undefined = a.mac_address_mask?.toUpperCase();
       if (
         (a.copy_from || a.management_protection_key) &&
-        (!a.disabled ||
-          address === "00:00:00:00:00:00" ||
-          Number.parseInt(address.slice(0, 2), 16) & 1 ||
-          (mask && mask !== "FF:FF:FF:FF:FF:FF"))
+        (!a.disabled || !singleWifiClient(address, mask))
       )
         return "Error: Copy or set a management key only for an exact unicast MAC with disabled=true.";
       if (mask && mask !== "FF:FF:FF:FF:FF:FF") {
@@ -994,10 +993,7 @@ For legacy systems:
         return "Error: Legacy access options require wireless.";
       if (
         !modern &&
-        (wifiAccess.supplied(a) ||
-          a.action === "query-radius" ||
-          a.vlan_id === "none" ||
-          a.vlan_id === 4095)
+        (wifiAccess.supplied(a) || a.action === "query-radius" || a.vlan_id === "none")
       )
         return "Error: Modern access options require Wi-Fi.";
       accessOptions.append(cmd, a);

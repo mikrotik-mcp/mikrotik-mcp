@@ -18,6 +18,12 @@ export const wifiBeacon = z
   );
 export const wifiMacCaching = wholeSecondTimer("disabled");
 export const wifiInterimUpdate = wholeSecondTimer("disabled", 1);
+// Legacy wireless rounds each limit up to whole bytes per second.
+export const wirelessRate = z
+  .int()
+  .nonnegative()
+  .multipleOf(8)
+  .describe("Bits per second in steps of eight. Use 0 for no limit.");
 export const wifiSignalGrace = wholeSecondTimer("always");
 export const wifiSignalRange = z
   .string()
@@ -30,6 +36,16 @@ export const wifiSignalRange = z
 
 const uint = z.number().int().nonnegative();
 export const mac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
+/** Client keys must never be copied to a group or a wildcard rule. */
+export function singleWifiClient(address: unknown, mask: unknown) {
+  return (
+    typeof address === "string" &&
+    mac.safeParse(address).success &&
+    address !== "00:00:00:00:00:00" &&
+    !(Number.parseInt(address.slice(0, 2), 16) & 1) &&
+    (mask === undefined || (typeof mask === "string" && mask.toUpperCase() === "FF:FF:FF:FF:FF:FF"))
+  );
+}
 const distance = z
   .union([z.number().nonnegative(), z.string().regex(/^(?:dynamic|indoors|\d+(?:\.\d+)?)$/)])
   .describe("Link distance in km. Legacy wireless also accepts dynamic or indoors.");

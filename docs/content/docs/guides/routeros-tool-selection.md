@@ -667,6 +667,35 @@ If the row stores a credential, supply its replacement through the separate `wif
 
 Review the redacted preview and repeat the same inputs with `confirm_target`. If the server restarts, preview again. Verification covers stored overrides on that disabled row. Check inherited security, VLANs and dependent interfaces before enabling it.
 
+## Reset wireless client rules and passphrases
+
+Read the disabled row first. Use `reset_routeros_properties` with its stable ID and `disabled=true`. A reset can clear omitted matchers, VLAN settings, isolation or expiry. Check the preview and repeat the same request with `confirm_target`. Review the saved rule and its position before enabling it.
+
+| Menu                                                      | Include in the request                                                                                                                                                                                    |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/interface/wifi/access-list` and `/caps-man/access-list` | Keep the current MAC address and mask. Specify `action`. Omit the address only for a row without an address.                                                                                              |
+| `/interface/wireless/access-list`                         | Keep the client MAC and specify `authentication`. Use multiples of eight bits per second for both transmit limits. RouterOS rounds other values up.                                                       |
+| `/interface/wireless/connect-list`                        | Keep the current interface and specify `connect`. Check the security profile and SSID before enabling.                                                                                                    |
+| `/interface/wifi/security/multi-passphrase`               | Keep the current `group` and provide a replacement `wifi_passphrase` separately. Use `none` for no VLAN override. The tool translates a readback value of zero to `none` for creation, editing and reset. |
+
+```json
+{
+  "menu": "/interface/wifi/access-list",
+  "id": "*2",
+  "reason": "Reapply the reviewed rejection rule for this client while it is disabled",
+  "properties": {
+    "disabled": true,
+    "mac-address": "02:00:00:00:04:40",
+    "action": "reject",
+    "signal-range": "-90..-35",
+    "time": "08:00:00-18:00:00",
+    "days": "mon,tue"
+  }
+}
+```
+
+Replace every stored key explicitly using separate inputs over a trusted connection. Client keys require one unicast MAC and an accept rule without a passphrase group. Use `wifi_passphrase` for the client PSK. Legacy wireless also supports `management_protection_key` and the 32-digit hexadecimal `wireless_private_key` with `private-algo=aes-ccm`. The latter option supports AES-CCM only.
+
 ## Reset a WiFi or CAPsMAN interface
 
 Use `reset_routeros_properties` for `/interface/wifi`, `/caps-man/interface` or `/caps-man/actual-interface-configuration`. Choose a static, stopped, disabled interface. Supply its stable ID, current name and `disabled=true`. If you include the radio MAC, parent interface or MLD name, preserve the current value. Use exact names for referenced profiles.

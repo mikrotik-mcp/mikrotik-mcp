@@ -4,6 +4,7 @@ import {
   resetCredentials,
   firewallResetFields,
   wifiResetFields,
+  wifiListResetFields,
   bgpResetFields,
   verifiedResetSettings,
   rowAddFields,
@@ -1891,6 +1892,141 @@ test("CAPsMAN reset checks all references and binds actual changes to the source
     "changed",
   );
   expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+});
+
+const clientMac = "02:00:00:00:03:40";
+test.each(Object.keys(wifiListResetFields))(
+  "%s reset previews every list override and protects the keys",
+  async (menu) => {
+    const legacy = menu === "/interface/wireless/access-list";
+    const group = menu.endsWith("/multi-passphrase");
+    const connect = menu.endsWith("/connect-list");
+    const base = {
+      disabled: true,
+      ...(group
+        ? { group: "Lab group" }
+        : connect
+          ? { interface: "wlan1", connect: false }
+          : {
+              "mac-address": clientMac,
+              ...(legacy ? { authentication: true } : { action: "accept" }),
+            }),
+    };
+    const spec = wifiListResetFields[menu]!;
+    const row = { ".id": "*A", ...base };
+    const args = { menu, id: "*A", ...(group ? { wifi_passphrase: "private-test-key" } : {}) };
+    const examples: Record<string, string | number> = {
+      "mac-address": clientMac,
+      "mac-address-mask": "FF:FF:FF:FF:FF:FF",
+      "signal-range": "-90..-35",
+      "allow-signal-out-of-range": "60s",
+      time: "8h-18h",
+      days: "mon,tue",
+      "vlan-id": 21,
+      "client-tx-limit": 12344,
+      "ap-tx-limit": 12344,
+      "private-algo": "none",
+      interface: "wlan1",
+      group: "Lab group",
+      expires: "2030-01-02 12:00:00",
+      "iw-hessid": clientMac,
+    };
+    for (const key of `${spec.values} ${spec.switches}`.split(" ")) {
+      const value = spec.switches!.split(" ").includes(key)
+        ? key === "disabled"
+        : (examples[key] ?? configChoices[menu]?.[key]?.[0] ?? "1");
+      profileRead(menu, row);
+      const result = await run(resetTool, { ...args, properties: { ...base, [key]: value } });
+      expect(result, `${menu} ${key}`).not.toContain("Error:");
+      const plan = JSON.parse(z.string().parse(result));
+      expect(plan.command.replaceAll('"', "")).toContain(
+        ` ${key}=${value === true ? "yes" : value === false ? "no" : String(value)} `,
+      );
+      expect(plan.command).toContain("find where .id=*A and disabled=yes");
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+    }
+    for (const [key, input] of Object.entries(resetCredentials[menu] ?? {})) {
+      const aes = key === "private-key";
+      const secret = aes ? "ab".repeat(16) : "private-test-key";
+      profileRead(menu, row);
+      const request = {
+        ...args,
+        properties: { ...base, ...(aes ? { "private-algo": "aes-ccm" } : {}) },
+        [input]: secret,
+      };
+      const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+      expect(plan.command.replaceAll('"', "")).toContain(` ${key}=<${input}>`);
+      expect(JSON.stringify(plan)).not.toContain(secret);
+      expect(
+        await run(resetTool, {
+          ...request,
+          [input]: aes ? "cd".repeat(16) : "different-key",
+          confirm_target: plan.confirm_target,
+        }),
+      ).toContain("changed");
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+      expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+        "unconfirmed",
+      );
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(`${key}=${secret}`))).toBe(true);
+    }
+  },
+);
+test("client reset rejects broad keys, wrong decisions and rounded legacy limits", async () => {
+  const base = { disabled: true, "mac-address": clientMac };
+  const wifi = "/interface/wifi/access-list",
+    legacy = "/interface/wireless/access-list";
+  for (const [menu, properties, credentials] of [
+    [
+      wifi,
+      { ...base, action: "accept", "mac-address-mask": "FF:FF:FF:00:00:00" },
+      { wifi_passphrase: "private-test-key" },
+    ],
+    [wifi, { disabled: true, action: "accept" }, { wifi_passphrase: "private-test-key" }],
+    [wifi, { ...base, action: "reject" }, { wifi_passphrase: "private-test-key" }],
+    [
+      wifi,
+      { ...base, action: "accept", "multi-passphrase-group": "lab" },
+      { wifi_passphrase: "private-test-key" },
+    ],
+    [wifi, { ...base, action: "accept" }, { management_protection_key: "secret" }],
+    [legacy, { ...base, authentication: true, "private-key": "unsafe" }, {}],
+    [legacy, { ...base, authentication: true, "private-algo": "aes-ccm" }, {}],
+    [legacy, { ...base, authentication: true, "ap-tx-limit": 17 }, {}],
+    [legacy, { ...base, authentication: false }, { management_protection_key: "private-test-key" }],
+    ["/interface/wireless/connect-list", { disabled: true, interface: "wlan1" }, {}],
+    ["/interface/wifi/security/multi-passphrase", { disabled: true, group: "clients" }, {}],
+  ] as const)
+    expect(await run(resetTool, { menu, id: "*A", properties, ...credentials })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("WiFi list readback compares normalized clocks, ordered day flags and the none VLAN sentinel", async () => {
+  const menu = "/interface/wifi/access-list",
+    id = "*A";
+  const base = { disabled: true, "mac-address": clientMac, action: "reject" };
+  const row = { ".id": id, ...base };
+  profileRead(menu, row, {
+    ...row,
+    days: ["mon", "tue"],
+    "vlan-id": 0,
+    time: "8h-18h",
+    "allow-signal-out-of-range": "1m",
+  });
+  const req = {
+    menu,
+    id,
+    properties: {
+      ...base,
+      days: "tue,mon",
+      "vlan-id": "none",
+      time: "08:00:00-18:00:00",
+      "allow-signal-out-of-range": "60s",
+    },
+  };
+  const plan = JSON.parse(z.string().parse(await run(resetTool, req)));
+  expect(await run(resetTool, { ...req, confirm_target: plan.confirm_target })).toContain(
+    "verified",
+  );
 });
 
 test.each(Object.keys(wifiResetFields))(

@@ -2744,16 +2744,25 @@ test("native environment preserves RouterOS types, excludes secrets and omits ac
   expect(auditOutput("invoke_tool", { name }, "counter=12345", false)).not.toContain("12345");
 });
 
+test("7.25.3 accepts the multi-passphrase VLAN readback as none", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("provision_routeros_credential", {
+    target: { kind: "wifi", group: "lab", vlan_id: 0 },
+    confirm_menu: "/interface/wifi/security/multi-passphrase",
+    secret: "test-secret",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("vlan-id=none");
+});
+
 test("7.25.3 rejects unsupported credential arguments before writing", async () => {
   const menu = "/system/ntp/key";
-  for (const [target, confirm_menu] of [
-    [{ kind: "wifi", group: "lab", vlan_id: 0 }, "/interface/wifi/security/multi-passphrase"],
-    [{ kind: "ntp", key_id: 3, comment: "lab" }, menu],
-  ]) {
-    expect(
-      await run("provision_routeros_credential", { target, confirm_menu, secret: "test-secret" }),
-    ).toMatch(/^Error:/);
-  }
+  expect(
+    await run("provision_routeros_credential", {
+      target: { kind: "ntp", key_id: 3, comment: "lab" },
+      confirm_menu: menu,
+      secret: "test-secret",
+    }),
+  ).toMatch(/^Error:/);
   expect(
     await run("edit_routeros_item", {
       menu,
