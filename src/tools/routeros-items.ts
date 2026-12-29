@@ -30,7 +30,8 @@ import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registr
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
-import { routerDateTime } from "../core/schema";
+import { parseKeyValues } from "../core/routeros-parse";
+import { modemDiagnostic, routerDateTime } from "../core/schema";
 
 export const stableId = z
   .string()
@@ -308,6 +309,11 @@ const cmrLabels = z
     "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use.",
   );
 const snapshotInput = {
+  user_command: modemDiagnostic
+    .optional()
+    .describe(
+      "PPP client info only. Request signal quality (AT+CSQ) or firmware revision (AT+CGMR).",
+    ),
   action: z.enum(
     Object.keys(snapshotCommands) as [
       keyof typeof snapshotCommands,
@@ -1678,10 +1684,15 @@ export const itemTools: ToolModule = [
     title: "Read one device diagnostic sample",
     annotations: READ,
     description:
-      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. No modem commands or scans. May require specific drivers.",
+      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. No scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
-      const { action, id, labels, max_age_seconds, once } = z.object(snapshotInput).parse(input);
+      const { action, id, labels, max_age_seconds, once, user_command } = z
+        .object(snapshotInput)
+        .parse(input);
+      const ppp = action === "/interface/ppp-client/info";
+      if (user_command !== undefined && !ppp)
+        return "Error: Only PPP client info accepts user_command.";
       if (once !== undefined && action !== "/interface/bonding/monitor-slaves")
         return "Error: Only bonding monitor-slaves accepts once.";
       if (max_age_seconds !== undefined && action !== "/interface/lte/cell-monitor")
@@ -1709,6 +1720,38 @@ export const itemTools: ToolModule = [
       cmd.bool("once", once);
       if (max_age_seconds !== undefined) cmd.set("max-age", `${max_age_seconds}s`);
       if (flags) cmd.raw(flags);
+      if (ppp) {
+        const fields = ["manufacturer", "model", "revision"];
+        if (user_command) fields.push("user-command");
+        if (user_command === "AT+CSQ") fields.push("signal-strength", "frame-error-rate");
+        cmd.opt("user-command", user_command).set("proplist", fields.join(","));
+        const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 }).catch(
+          () => "",
+        );
+        // The first sample can be empty. RouterOS may report CSQ as native fields instead of user-command.
+        const last = parseKeyValues(
+          raw
+            .trim()
+            .split(/\r?\n\r?\n/)
+            .at(-1) ?? "",
+        );
+        const reply = last["user-command"];
+        if (
+          looksLikeError(raw) ||
+          /^(?:ERROR|\+CM[ES] ERROR:)/i.test(reply ?? "") ||
+          (user_command && !reply && !(user_command === "AT+CSQ" && last["signal-strength"]))
+        )
+          return "Error: Modem diagnostic unavailable.";
+        const result = fields
+          .filter((key) => last[key])
+          .map((key) => `${key}: ${last[key]}`)
+          .join("\n");
+        return result
+          ? redactSecrets(result)
+              .replace(/\d{12,}/g, "[redacted]")
+              .slice(0, 1024)
+          : "Error: No modem information returned.";
+      }
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
       if (!raw.trim() || looksLikeError(raw))
         return "Error: No usable diagnostic sample. Check device support.";

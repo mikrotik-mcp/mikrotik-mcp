@@ -2062,7 +2062,7 @@ export const snapshotCommands = {
   "/caps-man/interface/hw-info": ["interface", ""],
   "/caps-man/interface/possible-channels": ["interface", ""],
   "/interface/lte/show-capabilities": ["number", ""],
-  "/interface/ppp-client/info": ["number", "once proplist=manufacturer,model,revision"],
+  "/interface/ppp-client/info": ["number", "duration=3s interval=1s"],
   "/interface/lte/cell-monitor": ["number", "duration=3s proplist=band,rsrp,rsrq,rssi"],
   "/interface/wireless/align/monitor": [
     "interface",

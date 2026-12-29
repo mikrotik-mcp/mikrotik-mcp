@@ -441,6 +441,9 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (Object.hasOwn(snapshotCommands, path))
     add("diagnose_routeros_item", [
       snapshotCommands[path as keyof typeof snapshotCommands][0],
+      ...(path === "/interface/ppp-client/info"
+        ? ["user-command", "duration", "interval", "proplist"]
+        : []),
       ...(path === "/interface/lte/cell-monitor" ? ["max-age"] : []),
       ...(path === "/interface/bonding/monitor-slaves" ? ["once"] : []),
       ...(path === "/cmr/device/dashboard" || path === "/cmr/device/apptraffic" ? ["labels"] : []),

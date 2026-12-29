@@ -3,6 +3,11 @@
   "title": "diagnose_routeros_item",
   "type": "object",
   "properties": {
+    "user_command": {
+      "description": "PPP client info only. Request signal quality (AT+CSQ) or firmware revision (AT+CGMR).",
+      "type": "string",
+      "enum": ["AT+CSQ", "AT+CGMR"]
+    },
     "action": {
       "type": "string",
       "enum": [

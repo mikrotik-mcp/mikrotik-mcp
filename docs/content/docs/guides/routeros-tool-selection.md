@@ -488,6 +488,12 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Read a serial PPP modem
+
+Use `list_serial_ppp` to find the client ID. Pass that `id` and `action="/interface/ppp-client/info"` to `diagnose_routeros_item`. The first reading can arrive before the modem responds. The tool takes the final reading from a three-second sample and returns the manufacturer, model and revision when available.
+
+The optional [user command](https://manual.mikrotik.com/docs/cli-reference/interface/ppp-client/info/) accepts `AT+CSQ` for signal quality or `AT+CGMR` for firmware revision. RouterOS may report the signal as `signal-strength` and `frame-error-rate` instead of a `user-command` line. For a direct query, use `inspect_lte_modem` with `interface_type="ppp-client"` and the same command in `input`.
+
 ## Limit radio and sensor data
 
 - `decode_bluetooth_sensor_sample` reads [one supplied advertisement](https://manual.mikrotik.com/docs/internet-of-things/bluetooth/). For an encrypted MikroTik tag, supply its 32-digit hexadecimal `mtik_key` through a trusted client. Verify the key independently. RouterOS can return plausible values for a wrong key. The dashboard omits the sample and key.

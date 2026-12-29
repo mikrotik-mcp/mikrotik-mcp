@@ -13,7 +13,7 @@ import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { mtuBytes, routeDistance, interfaceName } from "../core/schema";
+import { modemDiagnostic, mtuBytes, routeDistance, interfaceName } from "../core/schema";
 import { prepareRename } from "./_checked-write";
 import { routerOSVersion } from "../core/routeros-v6";
 
@@ -383,7 +383,7 @@ export const lteTools: ToolModule = [
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       interface_type: z.enum(["lte", "ppp-client"]).default("lte"),
       metric: z.enum(["signal", "firmware", "eid_suffix"]).optional(),
-      input: z.enum(["AT+CSQ", "AT+CGMR"]).optional(),
+      input: modemDiagnostic.optional(),
       wait: z
         .boolean()
         .optional()

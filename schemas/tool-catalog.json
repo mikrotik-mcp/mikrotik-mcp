@@ -11040,11 +11040,16 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. No modem commands or scans. May require specific drivers.",
+      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. No scans. May require specific drivers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "user_command": {
+            "description": "PPP client info only. Request signal quality (AT+CSQ) or firmware revision (AT+CGMR).",
+            "type": "string",
+            "enum": ["AT+CSQ", "AT+CGMR"]
+          },
           "action": {
             "type": "string",
             "enum": [

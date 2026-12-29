@@ -74,7 +74,6 @@ test("diagnostics bind the selector and sampling options to the action", async (
     "/caps-man/interface/hw-info": ["interface", ""],
     "/caps-man/interface/possible-channels": ["interface", ""],
     "/interface/lte/show-capabilities": ["number", ""],
-    "/interface/ppp-client/info": ["number", "once proplist=manufacturer,model,revision"],
     "/interface/lte/cell-monitor": ["number", "duration=3s proplist=band,rsrp,rsrq,rssi"],
     "/interface/wireless/align/monitor": [
       "interface",
@@ -106,6 +105,67 @@ test.each([true, false])(
     );
   },
 );
+
+test("PPP info uses the last modem sample and limits the response to requested fields", async () => {
+  const name = "diagnose_routeros_item",
+    action = "/interface/ppp-client/info",
+    id = "*5";
+  const { bindings } = await import("../src/tools/operations/coverage");
+  expect(bindings(action, [])[0]).toMatchObject({
+    tool: name,
+    fields: ["number", "user-command", "duration", "interval", "proplist"],
+  });
+  for (const [user_command, reply, expected, extraFields] of [
+    [undefined, "revision: REV-17", "revision: REV-17", ""],
+    [
+      "AT+CSQ",
+      "signal-strength: -71 dBm\r\n frame-error-rate: ~2.26%",
+      "signal-strength: -71 dBm\nframe-error-rate: ~2.26%",
+      ",user-command,signal-strength,frame-error-rate",
+    ],
+    [
+      "AT+CGMR",
+      "user-command: REV-17 123456789012345",
+      "user-command: REV-17 [redacted]",
+      ",user-command",
+    ],
+  ] as const) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(
+        `manufacturer:   \r\n  model:\r\n\r\n manufacturer: Lab \r\n model: TestModem \r\n serial-number: private\r\n ${reply}`,
+      );
+    expect(await run(name, { action, id, user_command })).toBe(
+      `manufacturer: Lab\nmodel: TestModem\n${expected}`,
+    );
+    expect(command.mock.calls.at(-2)?.[0]).toBe(
+      "/interface ppp-client print count-only where .id=*5",
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      `/interface ppp-client info number=*5 duration=3s interval=1s${user_command ? ` user-command="${user_command}"` : ""} proplist=manufacturer,model,revision${extraFields}`,
+    );
+  }
+});
+
+test("PPP commands reject unsupported requests and empty or failed modem replies", async () => {
+  const name = "diagnose_routeros_item",
+    input = { action: "/interface/ppp-client/info", id: "*5", user_command: "AT+CGMR" };
+  for (const user_command of ["AT+CSQ;ATD", "AT+CGMR\r\n", "AT+CGSN", "ATZ"])
+    await expect(run(name, { ...input, user_command })).rejects.toThrow();
+  expect(await run(name, { ...input, action: "/disk/smart-info" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  for (const reply of [
+    "model: Lab",
+    "user-command: ERROR",
+    "user-command: +CME ERROR: unavailable",
+    "failure: rejected",
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(reply);
+    expect(await run(name, input)).toBe("Error: Modem diagnostic unavailable.");
+  }
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("model:    \r\nrevision: ");
+  expect(await run(name, { ...input, user_command: undefined })).toMatch(/^Error:/);
+});
 
 test("diagnostics refuse missing rows and malformed or mutating actions", async () => {
   const action = "/disk/smart-info";
