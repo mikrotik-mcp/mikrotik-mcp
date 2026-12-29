@@ -338,9 +338,17 @@ export async function prepareRowScripts(
     };
   }
   const ppp = menu === "/ppp/profile";
-  if (!ppp && menu !== "/iot/mqtt/subscriptions" && menu !== "/ip/hotspot/user/profile") return;
+  const vrrp = menu === "/interface/vrrp";
+  if (!ppp && !vrrp && menu !== "/iot/mqtt/subscriptions" && menu !== "/ip/hotspot/user/profile")
+    return;
   const mqtt = menu === "/iot/mqtt/subscriptions";
-  const path = ppp ? "/ppp profile" : mqtt ? "/iot mqtt subscriptions" : "/ip hotspot user profile";
+  const path = vrrp
+    ? "/interface vrrp"
+    : ppp
+      ? "/ppp profile"
+      : mqtt
+        ? "/iot mqtt subscriptions"
+        : "/ip hotspot user profile";
   if (
     mqtt &&
     id &&
@@ -351,11 +359,13 @@ export async function prepareRowScripts(
     return "Error: Clear or explicitly replace on-message before changing the subscription target.";
   const expected: Record<string, string> = {};
   const names: string[] = [];
-  for (const field of ppp
-    ? ["on-up", "on-down"]
-    : mqtt
-      ? ["on-message"]
-      : ["on-login", "on-logout"]) {
+  for (const field of vrrp
+    ? ["on-backup", "on-fail", "on-master"]
+    : ppp
+      ? ["on-up", "on-down"]
+      : mqtt
+        ? ["on-message"]
+        : ["on-login", "on-logout"]) {
     const name = changes[field] ?? (!id && changes["copy-from"] ? "" : undefined);
     if (name === undefined) continue;
     if (name === "") expected[field] = "";

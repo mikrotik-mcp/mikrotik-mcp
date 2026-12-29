@@ -12076,6 +12076,26 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "wireguard_private_key": {
+            "description": "Leave out to preserve the key. Replace only on a disabled interface without peers. For a managed peer repeat the current key.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"
+          },
+          "wireguard_preshared_key": {
+            "description": "Optional replacement preshared key for a disabled WireGuard peer. Omit to keep the current key.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"
+          },
+          "cak": {
+            "description": "Replacement MACsec CAK. Supply with ckn, or omit both to preserve.",
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{32}){1,2}$"
+          },
+          "ckn": {
+            "description": "Replacement MACsec CKN. Supply with cak, or omit both to preserve.",
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{2}){1,32}$"
+          },
           "ppp_password": {
             "description": "Replacement password for one disabled PPP secret or client. Send separately over a trusted connection. L2TP also requires ipsec_secret.",
             "type": "string",
@@ -12243,7 +12263,7 @@
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "secret": {
-            "description": "RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "description": "VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12273,6 +12293,11 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/wireguard",
+              "/interface/wireguard/peers",
+              "/interface/macsec/profile",
+              "/interface/macsec",
+              "/interface/vrrp",
               "/ppp/profile",
               "/radius",
               "/interface/dot1x/client",
@@ -15261,6 +15286,11 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/wireguard",
+              "/interface/wireguard/peers",
+              "/interface/macsec/profile",
+              "/interface/macsec",
+              "/interface/vrrp",
               "/ppp/profile",
               "/radius",
               "/interface/dot1x/client",
@@ -15634,7 +15664,6 @@
               "/cmr/alert",
               "/cmr/upgrade",
               "/interface/lte",
-              "/interface/macsec/profile",
               "/system/keymat-provider",
               "/user-manager/payment",
               "/certificate/scep-server",
@@ -15652,7 +15681,6 @@
               "/dude/ros/queue",
               "/dude/ros/route",
               "/dude/service",
-              "/interface/macsec",
               "/iot/bluetooth/advertisers/ad-structures",
               "/iot/bluetooth/whitelist",
               "/iot/lora/servers",
@@ -15688,9 +15716,6 @@
               "/disk",
               "/interface",
               "/interface/ethernet/switch/rule",
-              "/interface/vrrp",
-              "/interface/wireguard",
-              "/interface/wireguard/peers",
               "/interface/wireless",
               "/ip/cloud/back-to-home-file",
               "/ip/cloud/back-to-home-user",
@@ -17067,7 +17092,7 @@
           },
           "arp_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "v3_checksum_as_v2": {
             "type": "boolean",
@@ -17097,10 +17122,10 @@
             "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
           },
           "vrid": {
-            "description": "Virtual Router ID (1-255)",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 255
+            "minimum": 0,
+            "maximum": 255,
+            "description": "Use 1..255 for VRRP. RouterOS also stores reserved ID 0."
           },
           "priority": {
             "description": "Priority (higher becomes master)",
@@ -17109,8 +17134,10 @@
             "maximum": 254
           },
           "interval": {
-            "description": "Advertisement interval, e.g. '1s'",
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Advertisement interval, 10ms to 255s in 10ms increments."
           },
           "preemption_mode": {
             "description": "Allow higher-priority router to preempt master",
@@ -17131,7 +17158,9 @@
             "enum": ["none", "simple", "ah"]
           },
           "password": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 16,
+            "description": "VRRP authentication password, at most 16 bytes."
           },
           "sync_connection_tracking": {
             "description": "Sync firewall conntrack state between VRRP peers (RouterOS v7)",
@@ -17212,7 +17241,7 @@
           },
           "arp_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "v3_checksum_as_v2": {
             "type": "boolean",
@@ -17246,8 +17275,9 @@
           },
           "vrid": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 255
+            "minimum": 0,
+            "maximum": 255,
+            "description": "Use 1..255 for VRRP. RouterOS also stores reserved ID 0."
           },
           "priority": {
             "type": "integer",
@@ -17255,7 +17285,10 @@
             "maximum": 254
           },
           "interval": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Advertisement interval, 10ms to 255s in 10ms increments."
           },
           "preemption_mode": {
             "type": "boolean"
@@ -17273,7 +17306,9 @@
             "enum": ["none", "simple", "ah"]
           },
           "password": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 16,
+            "description": "VRRP authentication password, at most 16 bytes."
           },
           "sync_connection_tracking": {
             "type": "boolean"
@@ -53479,9 +53514,18 @@
             "type": "string"
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "MTU in bytes. Use auto or 0 for automatic sizing."
           },
           "comment": {
             "type": "string"
@@ -53607,9 +53651,18 @@
             "type": "string"
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "MTU in bytes. Use auto or 0 for automatic sizing."
           },
           "comment": {
             "type": "string"
@@ -53725,8 +53778,9 @@
             "type": "string"
           },
           "endpoint_port": {
+            "description": "Remote port, or zero to clear.",
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 65535
           },
           "preshared_key": {
@@ -53775,10 +53829,10 @@
             "maximum": 65535
           },
           "client_mtu": {
-            "description": "RouterOS 7.25+ MTU in generated client configuration",
             "type": "integer",
-            "minimum": 576,
-            "maximum": 65535
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "MTU in generated client configuration on RouterOS 7.25+. Use a size supported by the client and path. Zero clears it."
           },
           "comment": {
             "type": "string"
@@ -53886,8 +53940,9 @@
             "type": "string"
           },
           "endpoint_port": {
+            "description": "Remote port, or zero to clear.",
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 65535
           },
           "preshared_key": {
@@ -53944,10 +53999,10 @@
             ]
           },
           "client_mtu": {
-            "description": "RouterOS 7.25+ MTU in generated client configuration",
             "type": "integer",
-            "minimum": 576,
-            "maximum": 65535
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "MTU in generated client configuration on RouterOS 7.25+. Use a size supported by the client and path. Zero clears it."
           },
           "comment": {
             "type": "string"

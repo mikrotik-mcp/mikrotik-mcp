@@ -2118,6 +2118,88 @@ test("L2TPv3 cookies stay out of RouterOS logs", () => {
     'send-cookie="***" peer-cookie="***"',
   );
 });
+const linkCases: typeof hotspotCases = [
+  [
+    "/interface/wireguard",
+    {
+      disabled: true,
+      comment: "audit362",
+      name: "wg362",
+      "listen-port": 52362,
+      mtu: 1400,
+      vrf: "lab362",
+    },
+    { wireguard_private_key: `${"F".repeat(42)}U=` },
+  ],
+  [
+    "/interface/wireguard/peers",
+    {
+      disabled: true,
+      comment: "audit362",
+      name: "peer362",
+      interface: "wg362",
+      "allowed-address": "192.0.2.3/32,2001:db8:3::/64",
+      "client-address": "192.0.2.3/32,2001:db8:3::1/128",
+      "client-allowed-address": "192.0.2.0/24,2001:db8:3::/64",
+      "client-dns": "192.0.2.2,2001:db8:3::2",
+      "client-endpoint": "192.0.2.1:52362",
+      "client-keepalive": "25s",
+      "client-listen-port": 51820,
+      "client-mtu": 1410,
+      "endpoint-address": "198.51.100.1",
+      "endpoint-port": 52363,
+      "persistent-keepalive": "30s",
+      responder: true,
+      "public-key": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCQ=",
+    },
+    { wireguard_private_key: `${"E".repeat(43)}=`, wireguard_preshared_key: `${"I".repeat(43)}=` },
+  ],
+  [
+    "/interface/macsec/profile",
+    { name: "macprof362", ciphers: "aes-gcm-128,aes-gcm-256", "server-priority": 22 },
+    {},
+  ],
+  [
+    "/interface/macsec",
+    {
+      disabled: true,
+      comment: "audit362",
+      name: "mac362",
+      interface: "ether2",
+      profile: "macprof362",
+      mtu: 1400,
+    },
+    { cak: "12".repeat(32), ckn: "34".repeat(16) },
+  ],
+  [
+    "/interface/vrrp",
+    {
+      disabled: true,
+      comment: "audit362",
+      name: "vrrp362",
+      interface: "ether3",
+      arp: "enabled",
+      "arp-timeout": "1m",
+      authentication: "ah",
+      "connection-tracking-mode": "passive-active",
+      "connection-tracking-port": 8235,
+      "group-authority": "self",
+      interval: "1s",
+      "on-backup": "checked362",
+      "on-fail": "",
+      "on-master": "",
+      "preemption-mode": true,
+      priority: 120,
+      "remote-address": "192.0.2.4",
+      "sync-connection-tracking": true,
+      "v3-checksum-as-v2": false,
+      "v3-protocol": "ipv4",
+      version: 3,
+      vrid: 62,
+    },
+    { secret: "replacement-362", confirm_scripts: true },
+  ],
+];
 const accessCases: typeof hotspotCases = [
   [
     "/ppp/profile",
@@ -3177,6 +3259,7 @@ test.each([
   ...pppCases,
   ...vpnCases,
   ...accessCases,
+  ...linkCases,
   [
     "/tool/romon/port",
     { interface: "ether2", cost: 355, forbid: true, disabled: true, comment: "reviewed" },
@@ -3191,6 +3274,7 @@ test.each([
     expect(
       [
         ...Object.keys(properties),
+        ...(menu === "/interface/vrrp" ? ["group-master"] : []),
         ...(menu === "/interface/dot1x/server"
           ? properties["guest-vlan-id"]
             ? ["mac-auth-mode", "radius-mac-format", "reauth-timeout"]
@@ -3240,6 +3324,53 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu === "/interface/wireguard") {
+      expect(plan.command).toContain("/interface wireguard peers find where interface=wg362");
+      const kept = JSON.parse(
+        z
+          .string()
+          .parse(
+            await run(resetTool, { menu, id: "*A", properties: { ...properties, vrf: "main" } }),
+          ),
+      );
+      expect(kept.command).toContain("and !vrf");
+      expect(kept.command).toContain('private-key=($original->"private-key")');
+    }
+    if (menu === "/interface/wireguard/peers") {
+      expect(plan.command).toContain("disabled=yes and !dynamic");
+      expect(plan.command).toContain("/interface wireguard find where disabled=yes and name=wg362");
+      const minimal = JSON.parse(
+        z.string().parse(
+          await run(resetTool, {
+            menu,
+            id: "*A",
+            properties: { ...properties, responder: false, "client-mtu": 0 },
+          }),
+        ),
+      );
+      expect(minimal.command).toContain("and !responder");
+      expect(minimal.command).toContain("and !client-mtu");
+      expect(minimal.command).toContain('preshared-key=($original->"preshared-key")');
+    }
+    if (menu === "/interface/macsec/profile")
+      expect(plan.command).toContain("/interface macsec find where profile=macprof362");
+    if (menu === "/interface/macsec")
+      expect(await run(resetTool, { ...request, cak: undefined })).toContain("Error:");
+    if (menu === "/interface/vrrp") {
+      const legacy: Record<string, unknown> = { ...properties, "group-master": "self" };
+      expect(await run(resetTool, { ...request, properties: legacy })).toContain("Error:");
+      const { "group-authority": authority, ...alias } = legacy;
+      expect(authority).toBe("self");
+      const mapped = JSON.parse(
+        z.string().parse(await run(resetTool, { ...request, properties: alias })),
+      );
+      expect(mapped.command).toContain("group-authority=self");
+      expect(mapped.command).not.toContain("group-master=");
+      expect(
+        await run(resetTool, { ...request, properties: { ...properties, interval: "123ms" } }),
+      ).toContain("Error:");
+      expect(await run(resetTool, { ...request, secret: "X".repeat(17) })).toContain("Error:");
+    }
     if (menu === "/ppp/profile") {
       expect(plan.command).toContain("/ppp secret find where profile=");
       expect(plan.command).toContain("/interface sstp-server server get default-profile");
@@ -3374,7 +3505,11 @@ test.each([
                 ? "fe12fe12"
                 : input === "hotspot_otp_secret"
                   ? "MY======"
-                  : "other-fixture",
+                  : input.startsWith("wireguard_")
+                    ? `${"M".repeat(43)}=`
+                    : input === "cak" || input === "ckn"
+                      ? "fa".repeat(16)
+                      : "other-fixture",
         }),
       ).toContain("changed");
     saved = "b".repeat(128);

@@ -41,6 +41,38 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("Peer edits preserve configured client ports unless explicitly changed or cleared", async () => {
+  const peer_id = "*A";
+  for (const tool of ["enable_wireguard_peer", "disable_wireguard_peer", "update_wireguard_peer"]) {
+    command.mockClear();
+    await run(tool, { peer_id, comment: "keep" });
+    const write = command.mock.calls[1]![0];
+    expect(write).toContain("get number=*A value-name=client-listen-port");
+    expect(write).toContain('[:typeof $clientPort]="num"');
+    expect(write).toContain("client-listen-port=$clientPort");
+  }
+  for (const fields of [{ client_listen_port: 0 }, { unset: ["client_listen_port"] }]) {
+    command.mockClear();
+    await run("update_wireguard_peer", { peer_id, ...fields });
+    expect(command.mock.calls[1]![0]).not.toContain("$clientPort");
+  }
+  version.minor = 24;
+  command.mockClear();
+  await run("enable_wireguard_peer", { peer_id });
+  expect(command.mock.calls[1]![0]).toBe("/interface wireguard peers enable *A");
+});
+
+test("VRRP rejects lossy intervals and redacts passwords from readbacks and failures", async () => {
+  const name = "update_vrrp_interface";
+  await expect(run(name, { name: "lab", interval: "123ms" })).rejects.toThrow();
+  await expect(run(name, { name: "lab", password: "x".repeat(17) })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce('0 name=lab password="private362"');
+  expect(await run(name, { name: "lab", interval: "120ms", vrid: 0 })).not.toContain("private362");
+  command.mockRejectedValueOnce(new Error("private362"));
+  expect(await run(name, { name: "lab", password: "private362" })).toContain("unconfirmed");
+});
+
 test("PPP profiles need both directions of queue-type on 7.26", async () => {
   for (const name of ["create_ppp_profile", "update_ppp_profile"]) {
     for (const queue_type of ["default", "default/", "/default"])

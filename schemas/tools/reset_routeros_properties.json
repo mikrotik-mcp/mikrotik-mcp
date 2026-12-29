@@ -3,6 +3,26 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "wireguard_private_key": {
+      "description": "Leave out to preserve the key. Replace only on a disabled interface without peers. For a managed peer repeat the current key.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"
+    },
+    "wireguard_preshared_key": {
+      "description": "Optional replacement preshared key for a disabled WireGuard peer. Omit to keep the current key.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"
+    },
+    "cak": {
+      "description": "Replacement MACsec CAK. Supply with ckn, or omit both to preserve.",
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{32}){1,2}$"
+    },
+    "ckn": {
+      "description": "Replacement MACsec CKN. Supply with cak, or omit both to preserve.",
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{2}){1,32}$"
+    },
     "ppp_password": {
       "description": "Replacement password for one disabled PPP secret or client. Send separately over a trusted connection. L2TP also requires ipsec_secret.",
       "type": "string",
@@ -170,7 +190,7 @@
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "secret": {
-      "description": "RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+      "description": "VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -200,6 +220,11 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/wireguard",
+        "/interface/wireguard/peers",
+        "/interface/macsec/profile",
+        "/interface/macsec",
+        "/interface/vrrp",
         "/ppp/profile",
         "/radius",
         "/interface/dot1x/client",

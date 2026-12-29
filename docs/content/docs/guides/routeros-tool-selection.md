@@ -741,6 +741,17 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset disabled WireGuard, MACsec and VRRP interfaces
+
+Preview `reset_routeros_properties` with `menu` alone. Send the stable `id`, `disabled=true` and the current settings in `properties`. Check the preview and repeat the request with its `confirm_target`. Omitted comments and interface MTUs revert to defaults. Existing keys and VRRP passwords stay on the device unless you supply separate credential inputs over a trusted connection.
+
+- For `/interface/wireguard`, repeat the name, listen port and VRF. Use `main` for the default VRF and `auto` for automatic MTU. Replacing `wireguard_private_key` changes the public identity and requires an interface without peers.
+- For a [WireGuard peer](https://manual.mikrotik.com/docs/cli-reference/interface/wireguard/peers/), disable the parent too. Repeat the static peer's name, parent, public key, allowed addresses, responder flag and all configured client and endpoint settings. Use empty strings for absent `endpoint-address` and `client-endpoint`. A managed peer accepts only its existing `wireguard_private_key`. Coordinate `wireguard_preshared_key` replacements with the other end. For ordinary edits use `update_wireguard_peer`. It retains the client listen port on detected RouterOS 7.25+ unless explicitly changed or cleared.
+- For [MACsec](https://manual.mikrotik.com/docs/cli-reference/interface/macsec/), repeat the name, parent and profile. Replace `cak` and `ckn` together. For a profile, repeat its name, ciphers and server priority. Only unused custom profiles qualify.
+- For [VRRP](https://manual.mikrotik.com/docs/cli-reference/interface/vrrp/), repeat all election, authentication, ARP, version and sync settings. Include `connection-tracking-port` and `remote-address` only with sync enabled. Supply `group-authority` or its alias `group-master`. Use 10 ms increments between 10 ms and 255 seconds. Specify `on-backup`, `on-fail` and `on-master` as reviewed saved script names with `confirm_scripts=true` or empty strings to clear. For existing password authentication, `secret` replaces the password (16 bytes maximum).
+
+Check both ends before enabling the link. A verified reset confirms the saved settings. It cannot confirm reachability, key agreement or failover.
+
 ## Reset authentication policies, APNs and serial PPP
 
 Start with `reset_routeros_properties` and `menu` alone. Send the stable `id` and repeat the access settings shown for the selected row. Include `disabled=true` for RADIUS, 802.1X and serial PPP. Supply credentials separately over a trusted connection. Recheck the preview, then submit the same values with `confirm_target`. Omitted comments and link settings can return to defaults.

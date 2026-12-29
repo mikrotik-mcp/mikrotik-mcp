@@ -78,6 +78,7 @@ import {
   userProfile,
   hotspotUser,
   accessWarnings,
+  absentWireguardValue,
   ntpKey,
   romonPort,
   syncRule,
@@ -130,6 +131,7 @@ import {
   ipsecResetFields,
   pppResetFields,
   accessPolicyResetFields,
+  linkResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -186,6 +188,8 @@ import {
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { vrrpInterval } from "./vrrp";
+import { wireguardKeepalive, wireguardMtu, clientMtu, preservePeerPort } from "./wireguard";
 import { dot1xTimer } from "./dot1x-server";
 import { lteFields, ltePin, legacyLte } from "./lte";
 import { graphAddress, graphCommentError } from "./tool-graphing";
@@ -358,6 +362,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Object.keys(linkResetFields).map((menu) => [menu, "Network link"])),
   "/interface/ovpn-server/server": "OpenVPN",
   "/ppp/l2tp-secret": "L2TP",
   "/interface/l2tp-ether": "L2TP Ethernet",
@@ -1938,6 +1943,11 @@ async function verifyRowSettings(
       continue;
     if (path === "/tool netwatch" && key.endsWith("-script")) continue;
     if (path === "/iot mqtt subscriptions" && key === "on-message") continue;
+    if (path === "/interface vrrp" && key.startsWith("on-")) continue;
+    if (absentWireguardValue(path, key, value)) {
+      check.raw("and").switch(key, false);
+      continue;
+    }
     if (path === "/ppp profile" && (key === "on-up" || key === "on-down")) continue;
     if (path === "/ip socks users" && key === "rate-limit") {
       const rate = socksRateText(String(value));
@@ -2387,7 +2397,38 @@ const serialPPP = pppSizes(pppMtu.max(1600)).extend({
 });
 const vlanField = integer(1, 4094).optional();
 const reauthPeriod = wholeSecondTimer("1h", 1).optional();
+const wireguardKey = z
+  .string()
+  .regex(/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/)
+  .refine((k) => k !== `${"A".repeat(43)}=`, "Supply a nonzero 32-byte key.");
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/wireguard": z
+    .object({ "listen-port": listenPort, mtu: numericField(wireguardMtu) })
+    .partial(),
+  "/interface/wireguard/peers": z
+    .object({
+      "public-key": wireguardKey,
+      "client-listen-port": integer(0, 65535),
+      "endpoint-port": integer(0, 65535),
+      "client-mtu": numericField(clientMtu),
+      "persistent-keepalive": scalarText(wireguardKeepalive),
+      "client-keepalive": scalarText(wireguardKeepalive),
+    })
+    .partial(),
+  "/interface/vrrp": z
+    .object({
+      vrid: integer(0, 255),
+      priority: integer(1, 254),
+      version: integer(2, 3),
+      interval: scalarText(vrrpInterval),
+      "arp-timeout": scalarText(wholeSecondTimer("auto")),
+      "connection-tracking-port": listenPort,
+      "remote-address": z.ipv4(),
+      "v3-protocol": z.enum(["ipv4", "ipv6"]),
+      authentication: z.enum(["none", "simple", "ah"]),
+      "connection-tracking-mode": z.enum(["passive-active", "active-active"]),
+    })
+    .partial(),
   "/interface/ppp-client": serialPPP.extend({
     "info-channel": integer(0, 4294967295).optional(),
     "keepalive-timeout": integer(0, 4294967295).optional(),
@@ -3220,6 +3261,22 @@ const syncReplacement = syncPassword
   );
 const ipsecReplacement = z.string().min(1).max(512).optional();
 const resetInput = {
+  wireguard_private_key: wireguardKey
+    .optional()
+    .describe(
+      "Leave out to preserve the key. Replace only on a disabled interface without peers. For a managed peer repeat the current key.",
+    ),
+  wireguard_preshared_key: wireguardKey
+    .optional()
+    .describe(
+      "Optional replacement preshared key for a disabled WireGuard peer. Omit to keep the current key.",
+    ),
+  cak: macsecFields.cak
+    .optional()
+    .describe("Replacement MACsec CAK. Supply with ckn, or omit both to preserve."),
+  ckn: macsecFields.ckn
+    .optional()
+    .describe("Replacement MACsec CKN. Supply with cak, or omit both to preserve."),
   ppp_password: z
     .string()
     .min(1)
@@ -3305,7 +3362,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -3474,7 +3531,14 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
       ? preserveRestart(id, new Cmd("/container set").set("numbers", id).unset(keys), write)
       : path === "/ppp secret"
         ? pppQuotaWrite(write, id)
-        : write.build();
+        : path === "/interface wireguard peers" && !keys.includes("client-listen-port")
+          ? await preservePeerPort(
+              ctx,
+              id,
+              new Cmd(`${path} set`).set("numbers", id).unset(keys).build(),
+              write.build(),
+            )
+          : write.build();
   const check = `[:len [${match}]]=1`;
   const cmd = new Cmd(
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
@@ -3498,7 +3562,14 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
         )
       : path === "/ppp secret"
         ? pppQuotaWrite(change, id)
-        : change.build();
+        : path === "/interface wireguard peers"
+          ? await preservePeerPort(
+              ctx,
+              id,
+              new Cmd(`${path} set`).set("numbers", id).raw("comment=$newLabel").build(),
+              change.build(),
+            )
+          : change.build();
   const read = new Cmd(`${path} get`).set("number", id).set("value-name", "comment").build();
   // Never send the old label back. A missing row can also read as an empty string on CHR.
   const check = `[:len [${match}]]=1`;
@@ -4254,6 +4325,10 @@ export const routerConfigTools: ToolModule = [
       );
       const accounts = {
         ...containerSecrets,
+        wireguard_private_key: parsed.wireguard_private_key,
+        wireguard_preshared_key: parsed.wireguard_preshared_key,
+        cak: parsed.cak,
+        ckn: parsed.ckn,
         sim_pin: parsed.sim_pin,
         sync_password: parsed.sync_password,
         ipsec_secret: parsed.ipsec_secret,
@@ -4490,9 +4565,21 @@ export const routerConfigTools: ToolModule = [
         properties["on-login"] ??= "";
         properties["on-logout"] ??= "";
       }
-      // MQTT and HotSpot must expand reviewed script names into command text before applyFields.
+      if (menu === "/interface/vrrp" && properties["group-master"] !== undefined) {
+        if (properties["group-authority"] !== undefined)
+          return "Error: Supply only one VRRP group authority.";
+        // CHR accepts group-master on reset but silently drops it.
+        properties["group-authority"] = properties["group-master"];
+        delete properties["group-master"];
+      }
+      // Expand reviewed script names into command text before applyFields.
       const verifyHook =
-        menu === userProfile || subscription || dhcp || eventRow || menu === "/ppp/profile"
+        menu === userProfile ||
+        subscription ||
+        dhcp ||
+        eventRow ||
+        menu === "/ppp/profile" ||
+        menu === "/interface/vrrp"
           ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
           : undefined;
       if (typeof verifyHook === "string") return verifyHook;

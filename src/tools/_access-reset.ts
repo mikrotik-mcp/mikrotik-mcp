@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { vrrpPassword } from "./vrrp";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
@@ -10,6 +12,7 @@ import {
   ipsecResetFields,
   pppResetFields,
   accessPolicyResetFields,
+  linkResetFields,
   resetFields,
   resetCredentials,
   tunnelResetFields,
@@ -48,6 +51,16 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/interface/wireguard":
+    "Repeat disabled=true, name, listen-port and VRF (main for default). Omit wireguard_private_key to keep the current key. Replacing it changes the public identity and requires an interface without peers.",
+  "/interface/wireguard/peers":
+    "Repeat disabled=true, name, disabled parent interface, public-key, allowed-address, responder and all configured client and endpoint settings. Use empty strings for absent endpoints. Keys stay on the router unless replacing wireguard_preshared_key or repeating a managed peer's wireguard_private_key.",
+  "/interface/macsec":
+    "Repeat disabled=true, name, parent and profile. Leave both cak and ckn out to retain them. Replace them together only after coordinating with the other end.",
+  "/interface/macsec/profile":
+    "Repeat name, server-priority and ciphers of an unused non-default MACsec profile.",
+  "/interface/vrrp":
+    "Repeat the disabled interface's settings including group-authority (or group-master), version, election, sync and authentication settings. Repeat each event as a reviewed saved script name with confirm_scripts=true or an empty string to clear it. Omit secret to retain the password.",
   "/ppp/profile":
     "Repeat a non-default profile name and all existing policy fields. Only available without active PPP sessions, local references or PPP RADIUS. Specify both on-up and on-down as reviewed saved script names with confirm_scripts=true or empty strings to clear.",
   "/radius":
@@ -393,6 +406,86 @@ function accessPolicyTarget(
   return { find, guard };
 }
 
+/** RouterOS omits the default VRF, false responder flag and cleared peer options. */
+export function absentWireguardValue(path: string, key: string, value: Values[string]) {
+  if (path === "/interface wireguard") return key === "vrf" && value === "main";
+  if (path !== "/interface wireguard peers") return false;
+  if (key === "responder") return value === false;
+  if (key === "persistent-keepalive" || key === "client-keepalive")
+    return routerOSDurationNanos(String(value)) === 0n;
+  return ["client-listen-port", "endpoint-port", "client-mtu"].includes(key) && Number(value) === 0;
+}
+
+/** Bind a reset to the same disabled link, peer trust settings or unused profile. */
+function linkTarget(
+  menu: string,
+  path: string,
+  id: string,
+  v: Values,
+  inputs: Record<string, string | undefined>,
+) {
+  const error = `Error: ${accessWarnings[menu]}`;
+  if (typeof v.name !== "string" || !v.name.trim()) return error;
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  const spec = linkResetFields[menu]!;
+  const skip = new Set(["comment", "disabled", "mtu", "group-master"]);
+  const optional = new Set<string>();
+  let guard = "";
+  if (menu === "/interface/macsec/profile") {
+    find.raw("and !default");
+    guard = `[:len [${new Cmd("/interface macsec find where").set("profile", v.name).build()}]]=0`;
+  } else {
+    if (v.disabled !== true) return error;
+    find
+      .raw("and disabled=yes")
+      .raw(menu === "/interface/wireguard/peers" ? "and !dynamic" : "and !running");
+  }
+  if (menu === "/interface/wireguard" && inputs.wireguard_private_key)
+    guard = `[:len [${new Cmd("/interface wireguard peers find where").set("interface", v.name).build()}]]=0`;
+  if (menu === "/interface/wireguard/peers") {
+    if (!v.interface || !v["allowed-address"] || !v["public-key"]) return error;
+    guard = `[:len [${new Cmd("/interface wireguard find where disabled=yes and").set("name", v.interface).build()}]]=1`;
+    for (const key of [
+      "client-address",
+      "client-allowed-address",
+      "client-dns",
+      "client-listen-port",
+      "client-keepalive",
+      "client-mtu",
+      "persistent-keepalive",
+      "endpoint-port",
+    ])
+      optional.add(key);
+  }
+  if (menu === "/interface/macsec" && !!inputs.cak !== !!inputs.ckn) return error;
+  if (menu === "/interface/vrrp") {
+    for (const key of ["on-backup", "on-fail", "on-master"]) {
+      if (v[key] === undefined) return error;
+      skip.add(key);
+    }
+    for (const key of ["connection-tracking-port", "remote-address"]) {
+      if (v["sync-connection-tracking"] !== (v[key] !== undefined)) return error;
+      optional.add(key);
+    }
+    if (
+      inputs.secret !== undefined &&
+      (!inputs.secret ||
+        v.authentication === "none" ||
+        !vrrpPassword.safeParse(inputs.secret).success)
+    )
+      return error;
+  }
+  for (const key of [spec.values, spec.switches].filter(Boolean).join(" ").split(" ")) {
+    if (skip.has(key)) continue;
+    const value = v[key];
+    if (value === undefined && !optional.has(key)) return error;
+    if (value === undefined || absentWireguardValue(path, key, value)) find.raw(`and !${key}`);
+    else if (typeof value === "boolean") find.raw("and").bool(key, value);
+    else find.raw("and").set(key, value);
+  }
+  return { find, guard };
+}
+
 /** Compare credentials on the device. Never return an existing password, OTP key or event body. */
 export function accessReset(
   ctx: ToolContext,
@@ -403,8 +496,14 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
-  if (Object.hasOwn(accessPolicyResetFields, menu)) {
-    const target = accessPolicyTarget(menu, path, id, values, inputs);
+  if (Object.hasOwn(accessPolicyResetFields, menu) || Object.hasOwn(linkResetFields, menu)) {
+    const target = (Object.hasOwn(linkResetFields, menu) ? linkTarget : accessPolicyTarget)(
+      menu,
+      path,
+      id,
+      values,
+      inputs,
+    );
     if (typeof target === "string") return target;
     return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
   }
@@ -760,10 +859,18 @@ function protectedReset(
 ) {
   const preview = new Cmd(cmd.build());
   const proofs: string[] = [];
+  const keep: string[] = [];
   let identity = "";
   const get = new Cmd(`${path} get`).set("number", id);
   for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
+    if (value === undefined && Object.hasOwn(linkResetFields, menu)) {
+      keep.push(field);
+      const ref = `${field}=($original->"${field}")`;
+      cmd.raw(ref);
+      preview.raw(ref);
+      continue;
+    }
     if (!value) {
       if (
         menu === socksify ||
@@ -779,7 +886,15 @@ function protectedReset(
     }
     cmd.set(field, value);
     preview.set(field, `<${input}>`);
-    const expected = menu === romonPort ? JSON.stringify(value.split(",")) : value;
+    let expected = menu === romonPort ? JSON.stringify(value.split(",")) : value;
+    if (menu === "/interface/macsec") expected = value.toUpperCase();
+    if (input === "wireguard_private_key") {
+      // RouterOS stores the X25519 scalar in RFC 7748 section 5 form.
+      const bytes = Buffer.from(value, "base64");
+      bytes[0] = bytes[0]! & 248;
+      bytes[31] = (bytes[31]! & 127) | 64;
+      expected = bytes.toString("base64");
+    }
     const hash = createHash("sha512").update(salt).update(expected).digest("hex");
     const matches = (expression: string) =>
       `([:convert ("${salt}" . ${expression}) from=raw to=hex transform=sha512]="${hash}")`;
@@ -791,7 +906,8 @@ function protectedReset(
           : saved,
       ),
     );
-    if (field === "name") identity = ` and ${matches(`[${get.build()} value-name=name]`)}`;
+    if (field === "name" || (field === "private-key" && menu === "/interface/wireguard/peers"))
+      identity = ` and ${matches(`[${get.build()} value-name=${field}]`)}`;
   }
   const guard = (body: string, redact = false) => {
     const target = new Cmd(find.build());
@@ -806,9 +922,15 @@ function protectedReset(
     cmd.raw(suffix);
     preview.raw(suffix);
   }
-  const redacted = guard(preview.build(), true);
+  const write = (command: string) => {
+    if (!keep.length) return command;
+    const readable = keep.map((k) => `([:typeof ($original->"${k}")]="str")`).join(" and ");
+    const changed = keep.map((k) => `(($original->"${k}")!=($stored->"${k}"))`).join(" or ");
+    return `:local original [${get.build()}]; :if (${readable}) do={ ${command}; :local stored [${get.build()}]; :if (${changed}) do={ :put "mismatch" } } else={ :put "skipped" }`;
+  };
+  const redacted = guard(write(preview.build()), true);
   return {
-    command: guard(cmd.build()),
+    command: guard(write(cmd.build())),
     preview: redacted,
     approval: [redacted, proofs],
     async snapshot() {

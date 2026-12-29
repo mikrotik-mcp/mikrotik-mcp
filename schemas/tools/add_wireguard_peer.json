@@ -31,8 +31,9 @@
       "type": "string"
     },
     "endpoint_port": {
+      "description": "Remote port, or zero to clear.",
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "maximum": 65535
     },
     "preshared_key": {
@@ -81,10 +82,10 @@
       "maximum": 65535
     },
     "client_mtu": {
-      "description": "RouterOS 7.25+ MTU in generated client configuration",
       "type": "integer",
-      "minimum": 576,
-      "maximum": 65535
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "MTU in generated client configuration on RouterOS 7.25+. Use a size supported by the client and path. Zero clears it."
     },
     "comment": {
       "type": "string"

@@ -26,9 +26,18 @@
       "type": "string"
     },
     "mtu": {
-      "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ],
+      "description": "MTU in bytes. Use auto or 0 for automatic sizing."
     },
     "comment": {
       "type": "string"

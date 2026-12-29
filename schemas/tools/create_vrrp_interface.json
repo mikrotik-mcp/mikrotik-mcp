@@ -14,7 +14,7 @@
     },
     "arp_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "v3_checksum_as_v2": {
       "type": "boolean",
@@ -44,10 +44,10 @@
       "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
     },
     "vrid": {
-      "description": "Virtual Router ID (1-255)",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 255
+      "minimum": 0,
+      "maximum": 255,
+      "description": "Use 1..255 for VRRP. RouterOS also stores reserved ID 0."
     },
     "priority": {
       "description": "Priority (higher becomes master)",
@@ -56,8 +56,10 @@
       "maximum": 254
     },
     "interval": {
-      "description": "Advertisement interval, e.g. '1s'",
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Advertisement interval, 10ms to 255s in 10ms increments."
     },
     "preemption_mode": {
       "description": "Allow higher-priority router to preempt master",
@@ -78,7 +80,9 @@
       "enum": ["none", "simple", "ah"]
     },
     "password": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 16,
+      "description": "VRRP authentication password, at most 16 bytes."
     },
     "sync_connection_tracking": {
       "description": "Sync firewall conntrack state between VRRP peers (RouterOS v7)",

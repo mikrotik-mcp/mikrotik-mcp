@@ -7,15 +7,37 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, unsetProperties, portNumber } from "../core/schema";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { redactSecrets } from "../utils/redact-secrets";
+import { interfaceName, unsetProperties, portNumber, wholeSecondTimer } from "../core/schema";
 
+export const vrrpInterval = z
+  .string()
+  .trim()
+  .min(1)
+  .max(128, { abort: true })
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns >= 10000000n && ns <= 255000000000n && ns % 10000000n === 0n;
+  }, "Supply 10ms to 255s in 10ms increments.")
+  .describe("Advertisement interval, 10ms to 255s in 10ms increments.");
+export const vrrpPassword = z
+  .string()
+  .max(16)
+  .refine((v) => Buffer.byteLength(v) <= 16, "VRRP accepts at most 16 bytes.")
+  .describe("VRRP authentication password, at most 16 bytes.");
+const vrid = z
+  .int()
+  .min(0)
+  .max(255)
+  .describe("Use 1..255 for VRRP. RouterOS also stores reserved ID 0.");
 const VrrpAuth = z.enum(["none", "simple", "ah"]);
 const VrrpVersion = z.enum(["2", "3"]);
 const VrrpV3Proto = z.enum(["ipv4", "ipv6"]);
 
 const vrrpOptions = cliOptions({
   arp: z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]),
-  "arp-timeout": z.string().trim().min(1),
+  "arp-timeout": wholeSecondTimer("auto"),
   "v3-checksum-as-v2": z.boolean().describe("IPv4 VRRPv3 checksum compatibility."),
   "remote-address": z.ipv4(),
   "connection-tracking-mode": z.enum(["passive-active", "active-active"]),
@@ -36,7 +58,7 @@ export const vrrpTools: ToolModule = [
       ...vrrpOptions.schema,
       name: interfaceName("VRRP interface name, e.g. 'vrrp-lan'"),
       interface: z.string().describe("Underlying parent interface, e.g. 'bridge' or 'ether1'"),
-      vrid: z.number().int().min(1).max(255).optional().describe("Virtual Router ID (1-255)"),
+      vrid: vrid.optional(),
       priority: z
         .number()
         .int()
@@ -44,7 +66,7 @@ export const vrrpTools: ToolModule = [
         .max(254)
         .optional()
         .describe("Priority (higher becomes master)"),
-      interval: z.string().optional().describe("Advertisement interval, e.g. '1s'"),
+      interval: vrrpInterval.optional(),
       preemption_mode: z
         .boolean()
         .optional()
@@ -52,7 +74,7 @@ export const vrrpTools: ToolModule = [
       version: VrrpVersion.optional().describe("VRRP protocol version: '2' or '3'"),
       v3_protocol: VrrpV3Proto.optional().describe("Address family for VRRP v3: 'ipv4' or 'ipv6'"),
       authentication: VrrpAuth.optional(),
-      password: z.string().optional(),
+      password: vrrpPassword.optional(),
       sync_connection_tracking: z
         .boolean()
         .optional()
@@ -102,16 +124,19 @@ export const vrrpTools: ToolModule = [
         .bool("disabled", a.disabled);
       const cmd = vrrpOptions.append(builder, a);
       if (a.copy_from)
-        return addVerifiedRow("/interface vrrp", cmd, ctx, a).catch(
-          () => "Error: Copy unconfirmed. Check the table before retrying.",
-        );
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to create VRRP interface: ${result}`;
+        return addVerifiedRow("/interface vrrp", cmd, ctx, a)
+          .then(redactSecrets)
+          .catch(() => "Error: Copy unconfirmed. Check the table before retrying.");
+      const result = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
+      if (result === undefined || (a.password !== undefined && looksLikeError(result)))
+        return "Error: VRRP write unconfirmed. Verify state before retrying.";
+      if (looksLikeError(result))
+        return `Failed to create VRRP interface: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface vrrp print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `VRRP interface created successfully:\n\n${details}`;
+      return `VRRP interface created successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -135,7 +160,9 @@ export const vrrpTools: ToolModule = [
         `/interface vrrp print detail${whereClause(filters)}`,
         ctx,
       );
-      return isEmpty(result) ? "No VRRP interfaces found." : `VRRP INTERFACES:\n\n${result}`;
+      return isEmpty(result)
+        ? "No VRRP interfaces found."
+        : `VRRP INTERFACES:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -151,14 +178,14 @@ export const vrrpTools: ToolModule = [
       name: z.string().describe("Current VRRP interface name"),
       new_name: interfaceName("Optional new name").optional(),
       interface: z.string().optional(),
-      vrid: z.number().int().min(1).max(255).optional(),
+      vrid: vrid.optional(),
       priority: z.number().int().min(1).max(254).optional(),
-      interval: z.string().optional(),
+      interval: vrrpInterval.optional(),
       preemption_mode: z.boolean().optional(),
       version: VrrpVersion.optional(),
       v3_protocol: VrrpV3Proto.optional(),
       authentication: VrrpAuth.optional(),
-      password: z.string().optional(),
+      password: vrrpPassword.optional(),
       sync_connection_tracking: z.boolean().optional(),
       group_master: z
         .string()
@@ -205,15 +232,18 @@ export const vrrpTools: ToolModule = [
       const cmd = vrrpOptions.append(builder, a).unset(a.unset).build();
       if (events) return events.write(cmd);
       if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update VRRP interface: ${result}`;
+      const result = await executeMikrotikCommand(cmd, ctx).catch(() => undefined);
+      if (result === undefined || (a.password !== undefined && looksLikeError(result)))
+        return "Error: VRRP write unconfirmed. Verify state before retrying.";
+      if (looksLikeError(result))
+        return `Failed to update VRRP interface: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface vrrp print detail where name=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
       return isEmpty(details)
         ? `VRRP interface '${a.name}' not found.`
-        : `VRRP interface updated successfully:\n\n${details}`;
+        : `VRRP interface updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -234,7 +264,8 @@ export const vrrpTools: ToolModule = [
         `/interface vrrp remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove VRRP interface: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to remove VRRP interface: ${redactSecrets(result)}`;
       return `VRRP interface '${a.name}' removed successfully.`;
     },
   }),

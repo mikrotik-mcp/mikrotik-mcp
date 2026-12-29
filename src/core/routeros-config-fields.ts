@@ -2992,7 +2992,25 @@ export const accessPolicyResetFields: FieldMap = {
   "/interface/ppp-client": rowSetFields["/interface/ppp-client"]!,
   "/interface/ppp-server": rowSetFields["/interface/ppp-server"]!,
 };
+export const linkResetFields: FieldMap = {
+  "/interface/wireguard": {
+    values: dedicatedEditFields["/interface/wireguard"]!.values,
+    switches: "disabled",
+  },
+  "/interface/wireguard/peers": {
+    values: `${dedicatedUnset["/interface/wireguard/peers"]} allowed-address client-endpoint client-keepalive client-mtu comment endpoint-address endpoint-port interface name persistent-keepalive public-key`,
+    switches: "disabled responder",
+  },
+  "/interface/macsec/profile": rowSetFields["/interface/macsec/profile"]!,
+  "/interface/macsec": { values: "comment interface mtu name profile", switches: "disabled" },
+  "/interface/vrrp": {
+    values:
+      "group-master arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port group-authority interface interval name on-backup on-fail on-master priority remote-address v3-protocol version vrid",
+    switches: "disabled preemption-mode sync-connection-tracking v3-checksum-as-v2",
+  },
+};
 export const resetFields: FieldMap = {
+  ...linkResetFields,
   ...accessPolicyResetFields,
   "/ppp/l2tp-secret": rowSetFields["/ppp/l2tp-secret"]!,
   "/interface/ovpn-server/server": {
@@ -3723,6 +3741,13 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/interface/wireguard": { "private-key": "wireguard_private_key" },
+  "/interface/wireguard/peers": {
+    "private-key": "wireguard_private_key",
+    "preshared-key": "wireguard_preshared_key",
+  },
+  "/interface/macsec": { cak: "cak", ckn: "ckn" },
+  "/interface/vrrp": { password: "secret" },
   "/radius": { secret: "secret" },
   "/interface/dot1x/client": { password: "secret" },
   "/interface/lte/apn": { password: "secret" },

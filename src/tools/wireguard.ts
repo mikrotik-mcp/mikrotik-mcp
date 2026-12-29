@@ -11,11 +11,19 @@ import { addSelectors, addVerifiedRow, copyVpnRow } from "./_create-rule";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import type { ToolContext } from "../core/context";
-import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
+import { interfaceName, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, quoteValue, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import {
+  unsetFragments,
+  whereClause,
+  quoteValue,
+  looksLikeError,
+  isEmpty,
+  Cmd,
+  quoted,
+} from "../core/routeros";
 import { notFoundMessage, ruleResolver } from "./_resolve-rule-id";
 
 /**
@@ -30,7 +38,17 @@ const resolvePeerId = ruleResolver("/interface wireguard peers");
 const peerNotFound = (id: string): string =>
   notFoundMessage("WireGuard peer", id, "list_wireguard_peers");
 
-const clientListenPort = z.number().int().min(0).max(65535);
+export const wireguardMtu = z
+  .union([z.int().min(0).max(65536), z.literal("auto")])
+  .describe("MTU in bytes. Use auto or 0 for automatic sizing.");
+export const clientMtu = z
+  .int()
+  .min(0)
+  .max(4294967295)
+  .describe(
+    "MTU in generated client configuration on RouterOS 7.25+. Use a size supported by the client and path. Zero clears it.",
+  );
+const peerPort = z.number().int().min(0).max(65535);
 // CHR truncates fractional keepalives, so a subsecond value would silently disable them.
 function validKeepalive(value: string) {
   const nanos = routerOSDurationNanos(value);
@@ -43,6 +61,15 @@ export const wireguardKeepalive = z
   .max(128, { abort: true })
   .refine(validKeepalive, "Keepalive must be a whole number of seconds from 0 to 65535.")
   .describe("Whole seconds from 0 to 65535, e.g. 25, 25s or 00:00:25. Zero disables keepalive.");
+
+/** Even a comment or state toggle clears the generated client's port on CHR 7.26rc4. */
+export async function preservePeerPort(ctx: ToolContext, id: string, set: string, legacy = set) {
+  if (!(await isRouterOS725OrLater(ctx))) return legacy;
+  const read = new Cmd("/interface wireguard peers get")
+    .set("number", id)
+    .set("value-name", "client-listen-port");
+  return `:local clientPort [${read.build()}]; :if ([:typeof $clientPort]="num") do={ ${set} client-listen-port=$clientPort } else={ ${set} }`;
+}
 
 async function writeWireGuard(cmd: string, ctx: ToolContext) {
   if (!/(?:private-key|preshared-key)=/.test(cmd)) return executeMikrotikCommand(cmd, ctx);
@@ -95,7 +122,7 @@ export const wireguardTools: ToolModule = [
       ),
       listen_port: portNumber().optional(),
       private_key: z.string().optional(),
-      mtu: mtuBytes().optional(),
+      mtu: wireguardMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -247,7 +274,7 @@ export const wireguardTools: ToolModule = [
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
       listen_port: portNumber().optional(),
       private_key: z.string().optional(),
-      mtu: mtuBytes().optional(),
+      mtu: wireguardMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -415,7 +442,7 @@ export const wireguardTools: ToolModule = [
         .string()
         .optional()
         .describe('remote host IP or hostname e.g. "203.0.113.1"'),
-      endpoint_port: portNumber().optional(),
+      endpoint_port: peerPort.optional().describe("Remote port, or zero to clear."),
       preshared_key: z.string().optional(),
       persistent_keepalive: wireguardKeepalive.optional(),
       name: z.string().optional().describe("optional peer name label"),
@@ -444,16 +471,10 @@ export const wireguardTools: ToolModule = [
         .describe(
           "Client keepalive for the generated config. Whole seconds from 0 to 65535, e.g. 25s.",
         ),
-      client_listen_port: clientListenPort
+      client_listen_port: peerPort
         .optional()
         .describe("listen-port written into the generated client config"),
-      client_mtu: z
-        .number()
-        .int()
-        .min(576)
-        .max(65535)
-        .optional()
-        .describe("RouterOS 7.25+ MTU in generated client configuration"),
+      client_mtu: clientMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -655,7 +676,7 @@ export const wireguardTools: ToolModule = [
         ),
       allowed_address: z.string().optional(),
       endpoint_address: z.string().optional(),
-      endpoint_port: portNumber().optional(),
+      endpoint_port: peerPort.optional().describe("Remote port, or zero to clear."),
       preshared_key: z.string().optional(),
       persistent_keepalive: wireguardKeepalive.optional(),
       name: z.string().optional().describe("optional peer name label"),
@@ -682,16 +703,10 @@ export const wireguardTools: ToolModule = [
           "Client keepalive for the generated config. Whole seconds from 0 to 65535, e.g. 25s.",
         ),
       client_listen_port: z
-        .union([clientListenPort, z.literal("")])
+        .union([peerPort, z.literal("")])
         .optional()
         .describe("Client listen port; empty string unsets it on RouterOS 7.25+"),
-      client_mtu: z
-        .number()
-        .int()
-        .min(576)
-        .max(65535)
-        .optional()
-        .describe("RouterOS 7.25+ MTU in generated client configuration"),
+      client_mtu: clientMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -762,7 +777,13 @@ export const wireguardTools: ToolModule = [
 
       if (cmd === base) return "No updates specified.";
 
-      const result = await writeWireGuard(cmd, ctx);
+      const explicitPort =
+        a.client_listen_port !== undefined ||
+        unsetFragments(a.unset).includes("!client-listen-port");
+      const result = await writeWireGuard(
+        explicitPort ? cmd : await preservePeerPort(ctx, id, cmd),
+        ctx,
+      );
       if (looksLikeError(result))
         return `Failed to update WireGuard peer: ${redactSecrets(result)}`;
 
@@ -823,7 +844,13 @@ export const wireguardTools: ToolModule = [
       ctx.info(`Enabling WireGuard peer: peer_id=${a.peer_id}`);
       const id = await resolvePeerId(a.peer_id, ctx);
       if (!id) return peerNotFound(a.peer_id);
-      const result = await executeMikrotikCommand(`/interface wireguard peers enable ${id}`, ctx);
+      const set = new Cmd("/interface wireguard peers set")
+        .set("numbers", id)
+        .bool("disabled", false);
+      const result = await executeMikrotikCommand(
+        await preservePeerPort(ctx, id, set.build(), `/interface wireguard peers enable ${id}`),
+        ctx,
+      );
       if (looksLikeError(result))
         return `Failed to enable WireGuard peer: ${redactSecrets(result)}`;
       return `WireGuard peer ${id} enabled successfully.`;
@@ -848,7 +875,13 @@ export const wireguardTools: ToolModule = [
       ctx.info(`Disabling WireGuard peer: peer_id=${a.peer_id}`);
       const id = await resolvePeerId(a.peer_id, ctx);
       if (!id) return peerNotFound(a.peer_id);
-      const result = await executeMikrotikCommand(`/interface wireguard peers disable ${id}`, ctx);
+      const set = new Cmd("/interface wireguard peers set")
+        .set("numbers", id)
+        .bool("disabled", true);
+      const result = await executeMikrotikCommand(
+        await preservePeerPort(ctx, id, set.build(), `/interface wireguard peers disable ${id}`),
+        ctx,
+      );
       if (looksLikeError(result))
         return `Failed to disable WireGuard peer: ${redactSecrets(result)}`;
       return `WireGuard peer ${id} disabled successfully.`;
