@@ -2026,6 +2026,42 @@ const fileCases: typeof hotspotCases = [
     {},
   ],
 ];
+const wirelessSecurityCases: typeof hotspotCases = [
+  [
+    "/interface/wireless/security-profiles",
+    {
+      name: "Test370",
+      mode: "dynamic-keys",
+      "authentication-types": "wpa2-eap",
+      "unicast-ciphers": "aes-ccm",
+      "group-ciphers": "aes-ccm",
+      "eap-methods": "peap",
+      "mschapv2-username": "lab370",
+      "supplicant-identity": "test370",
+      "tls-mode": "verify-certificate",
+      "management-protection": "required",
+      "static-algo-0": "none",
+      "static-algo-1": "none",
+      "static-algo-2": "none",
+      "static-algo-3": "none",
+      "static-sta-private-algo": "none",
+      "static-transmit-key": "key-1",
+      "radius-mac-authentication": true,
+      "radius-mac-accounting": true,
+      "radius-eap-accounting": true,
+      "radius-mac-caching": "2m",
+      "radius-mac-format": "xx:xx:xx:xx:xx:xx",
+      "radius-mac-mode": "as-username-and-password",
+      "radius-called-format": "mac",
+      "group-key-update": "5m30s",
+      "interim-update": "1m",
+      "disable-pmkid": true,
+      comment: "reviewed370",
+      "tls-certificate": "none",
+    },
+    { mschapv2_password: "station-fixture-pass", management_protection_key: "mgmt-fixture-key" },
+  ],
+];
 const btrfsCases: typeof hotspotCases = [
   ["/disk/btrfs/filesystem", { label: "pool", "default-subvolume": "<FS_ROOT>" }, {}],
   [
@@ -3555,6 +3591,7 @@ test.each([
   ...fileCases,
   ...proxyCases,
   ...dudeCases,
+  ...wirelessSecurityCases,
   ...btrfsCases,
   ...managementCases,
   ...iotCases,
@@ -3655,6 +3692,71 @@ test.each([
       expect(
         await run(resetTool, { ...request, properties: { ...properties, comment: "ignored" } }),
       ).toContain("Error:");
+    }
+    if (menu === "/interface/wireless/security-profiles") {
+      expect(plan.command).toContain("!default and mode=dynamic-keys");
+      expect(plan.command).toContain("/interface wireless find where security-profile=Test370");
+      expect(plan.command).toContain(
+        "/interface wireless connect-list find where security-profile=Test370",
+      );
+      expect(plan.command).toContain('static-sta-private-key=""');
+      expect(plan.command).toContain('wpa2-pre-shared-key=""');
+      for (const extra of [
+        { name: "default" },
+        { mode: "none" },
+        { "authentication-types": "wpa-psk" },
+        { "group-ciphers": "tkip" },
+        { "static-algo-1": "40bit-wep" },
+        { "eap-methods": "unknown" },
+        { "eap-methods": "eap-tls" },
+        { "mschapv2-username": "" },
+        { "tls-mode": "dont-verify-certificate" },
+        { "group-key-update": "29s" },
+        { "group-key-update": "86401s" },
+        { "group-key-update": "30s500ms" },
+        { "radius-mac-caching": "0.5s" },
+        { "interim-update": "4294967296s" },
+      ])
+        expect(
+          await run(resetTool, { ...request, properties: { ...properties, ...extra } }),
+        ).toContain("Error:");
+      for (const key of ["mschapv2_password", "management_protection_key"])
+        expect(await run(resetTool, { ...request, [key]: undefined })).toContain("Error:");
+      const personal = {
+        menu,
+        id: "*A",
+        properties: {
+          name: "Lab370",
+          mode: "dynamic-keys",
+          "authentication-types": "wpa2-psk",
+          "unicast-ciphers": "aes-ccm",
+          "group-ciphers": "aes-ccm",
+          "management-protection": "required",
+          "disable-pmkid": true,
+          "static-algo-0": "none",
+          "static-algo-1": "none",
+          "static-algo-2": "none",
+          "static-algo-3": "none",
+          "static-sta-private-algo": "none",
+          "static-transmit-key": "key-1",
+          "radius-mac-authentication": true,
+          "radius-mac-accounting": true,
+          "radius-eap-accounting": true,
+          "radius-mac-caching": "2m",
+          "radius-mac-format": "xx:xx:xx:xx:xx:xx",
+          "radius-mac-mode": "as-username-and-password",
+          "radius-called-format": "mac",
+          "group-key-update": "5m30s",
+          "interim-update": "1m",
+          comment: "reviewed370",
+        },
+        management_protection_key: "mgmt-fixture-key",
+      };
+      for (const wifi_passphrase of [undefined, "short"])
+        expect(await run(resetTool, { ...personal, wifi_passphrase })).toContain("Error:");
+      const psk = await run(resetTool, { ...personal, wifi_passphrase: "personal-test-fixture" });
+      expect(psk).toContain("<wifi_passphrase>");
+      expect(psk).not.toContain("personal-test-fixture");
     }
     if (menu.startsWith("/disk/btrfs/")) {
       const wrong = (extra: Record<string, unknown>) =>

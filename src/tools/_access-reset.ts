@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
 import { routerOSDurationNanos } from "../core/routeros-time";
+import { legacyMethods, noLegacyKeys } from "./_wifi-options";
 import { vrrpPassword } from "./vrrp";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -18,6 +19,7 @@ import {
   iotServerResetFields,
   managementResetFields,
   btrfsResetFields,
+  legacySecurity,
   dudeResetFields,
   resetFields,
   resetCredentials,
@@ -63,6 +65,8 @@ export function dudeServiceNote(menu: string) {
     : "";
 }
 export const accessWarnings: Readonly<Record<string, string>> = {
+  [legacySecurity]:
+    "Reset only an unused, non-default dynamic-keys profile with no WPA1 or static keys. Repeat name, WPA2 authentication, AES-CCM ciphers, disable-pmkid and management protection. Supply replacement wifi_passphrase for PSK, mschapv2_password for PEAP or EAP-TTLS-MSCHAPv2 and management_protection_key for allowed or required protection. Omitted settings revert to defaults.",
   ...Object.fromEntries(
     Object.keys(dudeResetFields).map((menu) => [
       menu,
@@ -736,6 +740,79 @@ export function accessReset(
       .raw(`and .id!=${quoted(id)}`);
     return protectedReset(ctx, menu, path, id, cmd, inputs, find, `[:len [${conflict.build()}]]=0`);
   }
+  if (menu === legacySecurity) {
+    const error = `Error: ${accessWarnings[menu]}`;
+    const {
+      name,
+      mode,
+      "authentication-types": auth,
+      "management-protection": protection,
+      "eap-methods": methods,
+    } = values;
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      name === "default" ||
+      mode !== "dynamic-keys" ||
+      (auth !== "wpa2-psk" && auth !== "wpa2-eap") ||
+      values["group-ciphers"] !== "aes-ccm" ||
+      values["unicast-ciphers"] !== "aes-ccm" ||
+      Object.entries(values).some(
+        ([k, v]) => k.startsWith("static-") && k !== "static-transmit-key" && v !== "none",
+      ) ||
+      typeof values["disable-pmkid"] !== "boolean" ||
+      (protection !== "disabled" && protection !== "allowed" && protection !== "required") ||
+      (protection !== "disabled") !== !!inputs.management_protection_key
+    )
+      return error;
+    if (auth === "wpa2-psk") {
+      if (
+        (inputs.wifi_passphrase?.length ?? 0) < 8 ||
+        methods !== undefined ||
+        values["tls-mode"] !== undefined ||
+        values["tls-certificate"] !== undefined ||
+        values["supplicant-identity"] !== undefined
+      )
+        return error;
+    } else if (inputs.wifi_passphrase || !legacyMethods.safeParse(methods).success) return error;
+    const eap = String(methods ?? "").split(",");
+    const station = eap.includes("peap") || eap.includes("eap-ttls-mschapv2");
+    if (
+      station !== !!inputs.mschapv2_password ||
+      station !== !!String(values["mschapv2-username"] ?? "").trim()
+    )
+      return error;
+    if (
+      values["tls-mode"] !== undefined &&
+      !["verify-certificate", "verify-certificate-with-crl"].includes(String(values["tls-mode"]))
+    )
+      return error;
+    if (
+      eap.includes("eap-tls") &&
+      (!values["tls-mode"] || !values["tls-certificate"] || values["tls-certificate"] === "none")
+    )
+      return error;
+    const find = new Cmd(`${path} find where`)
+      .set(".id", id)
+      .raw("and !default and mode=dynamic-keys and")
+      .set("name", name)
+      .raw("and")
+      .set("authentication-types", auth)
+      .raw("and")
+      .set("management-protection", protection)
+      .raw(noLegacyKeys);
+    if (!values["disable-pmkid"]) find.raw("and disable-pmkid=no");
+    if (!values["radius-mac-authentication"]) find.raw("and radius-mac-authentication=no");
+    if (!values["tls-certificate"] || values["tls-certificate"] === "none")
+      find.raw("and tls-certificate=none");
+    const unused = ["/interface wireless", "/interface wireless connect-list"]
+      .map((menu) => {
+        const refs = new Cmd(`${menu} find where`).set("security-profile", name);
+        return `[:len [${refs.build()}]]=0`;
+      })
+      .join(" and ");
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, unused);
+  }
   if (Object.hasOwn(btrfsResetFields, menu)) {
     const error = `Error: ${accessWarnings[menu]}`;
     const find = new Cmd(`${path} find where`).set(".id", id);
@@ -1223,6 +1300,7 @@ function protectedReset(
     }
     if (!value) {
       if (
+        menu === legacySecurity ||
         menu === socksify ||
         menu === "/radius" ||
         menu === "/interface/dot1x/client" ||

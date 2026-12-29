@@ -165,11 +165,16 @@ test("invalid security combinations fail before creation", async () => {
     { driver: "wireless", eap_methods: "tls" },
     { driver: "wireless", eap_username: "lab" },
     { driver: "wireless", tls_mode: "verify-certificate" },
+    { driver: "wireless", group_key_update: "29s" },
+    { driver: "wireless", group_key_update: "1d1s" },
+    { driver: "wireless", group_key_update: "30.5s" },
     { driver: "wireless", authentication: "wpa3-eap" },
     { driver: "wireless", mschapv2_password: "example" },
   ])
     expect(await profile(input)).toMatch(/^Error:/);
   await expect(profile({ eap_certificate_mode: "dont-verify-certificate" })).rejects.toThrow();
+  await expect(profile({ driver: "wireless", radius_mac_caching: "1.5s" })).rejects.toThrow();
+  await expect(profile({ driver: "wireless", interim_update: "4294967296s" })).rejects.toThrow();
   expect(command.mock.calls.every(([c]) => !c.includes(" add "))).toBe(true);
 });
 test.each([

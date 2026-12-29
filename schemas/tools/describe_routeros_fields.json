@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/wireless/security-profiles",
         "/dude/device",
         "/dude/device-type",
         "/dude/notification",
@@ -432,7 +433,6 @@
         "/dude/ros/routerboard",
         "/interface/ethernet",
         "/interface/ethernet/pon",
-        "/interface/wireless/security-profiles",
         "/iot/bluetooth",
         "/iot/bluetooth/advertisers",
         "/iot/bluetooth/peripheral-devices",

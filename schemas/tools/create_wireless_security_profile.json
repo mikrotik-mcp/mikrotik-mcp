@@ -217,11 +217,11 @@
     },
     "radius_mac_caching": {
       "type": "string",
-      "minLength": 1
+      "description": "Use disabled or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "interim_update": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "management_protection_key": {
       "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",

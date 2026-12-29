@@ -250,6 +250,15 @@ export const wirelessMacFormats = [
   "xxxxxxxxxxxx",
   "xx xx xx xx xx xx",
 ] as const;
+export const noLegacyKeys =
+  'and wpa-pre-shared-key="" and static-key-0="" and static-key-1="" and static-key-2="" and static-key-3="" and static-sta-private-key=""';
+export const wirelessGroupUpdate = z
+  .string()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns % 1000000000n === 0n && ns >= 30000000000n && ns <= 86400000000000n;
+  }, "Use 30..86400 whole seconds.")
+  .describe("Legacy group key update interval, 30..86400 whole seconds.");
 const legacyProfile = cliOptions({
   "group-ciphers": z.literal("aes-ccm"),
   "unicast-ciphers": z.literal("aes-ccm"),
@@ -258,8 +267,8 @@ const legacyProfile = cliOptions({
   "radius-mac-format": z.enum(wirelessMacFormats),
   "radius-mac-authentication": z.boolean(),
   "radius-mac-accounting": z.boolean(),
-  "radius-mac-caching": value,
-  "interim-update": value,
+  "radius-mac-caching": wifiMacCaching,
+  "interim-update": wholeSecondTimer("0s"),
 });
 const modernProfile = cliOptions({
   ...personal,
@@ -270,7 +279,7 @@ const modernProfile = cliOptions({
 });
 const sharedProfile = cliOptions(commonProfile);
 const modernMethods = list(["tls", "peap", "ttls"]);
-const legacyMethods = list(["passthrough", "eap-tls", "peap", "eap-ttls-mschapv2"]);
+export const legacyMethods = list(["passthrough", "eap-tls", "peap", "eap-ttls-mschapv2"]);
 export const wifiCredentials = {
   wifi_passphrase: z
     .string()
@@ -421,6 +430,11 @@ export function appendProfile(
       )
     )
       return "Error: These settings require the Wi-Fi driver.";
+    if (
+      a.group_key_update !== undefined &&
+      !wirelessGroupUpdate.safeParse(a.group_key_update).success
+    )
+      return `Error: ${wirelessGroupUpdate.description}`;
     const tls = a.eap_methods?.split(",").includes("eap-tls");
     if (!tls && (a.tls_mode || a.tls_certificate))
       return "Error: Legacy TLS options require eap-tls.";

@@ -35,6 +35,7 @@ import {
   applyWirelessSettings,
   profileInputs,
   appendProfile,
+  noLegacyKeys,
   managementKey,
   mac,
 } from "./_wifi-options";
@@ -766,9 +767,7 @@ For legacy systems:
         const source = new Cmd(`${menu} print count-only where`).set(".id", a.copy_from);
         if (!modern) {
           // RouterOS also copies credentials for authentication methods the new profile won't use.
-          source.raw(
-            'and wpa-pre-shared-key="" and static-key-0="" and static-key-1="" and static-key-2="" and static-key-3="" and static-sta-private-key=""',
-          );
+          source.raw(noLegacyKeys);
           if (!a.passphrase) source.raw('and wpa2-pre-shared-key=""');
           if (!a.management_protection_key) source.raw('and management-protection-key=""');
           if (!a.mschapv2_password) source.raw('and mschapv2-password=""');

@@ -237,6 +237,14 @@ On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand s
 
 Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
 
+## Reset an unused legacy wireless security profile
+
+Use `reset_routeros_properties` with `/interface/wireless/security-profiles` and the current row ID. Detach the profile from interfaces and connect-list rules first. Even disabled rules count. The default profile and profiles containing WPA1 or static keys are excluded.
+
+Repeat the profile name, `mode=dynamic-keys`, the current `authentication-types` and `management-protection`, `disable-pmkid` and both `unicast-ciphers=aes-ccm` and `group-ciphers=aes-ccm`. Retain active MAC authentication and review RADIUS accounting, timeouts and certificate settings. Omitted properties revert to defaults. Use whole seconds for timers. Group key updates accept 30 seconds through one day.
+
+Supply replacement credentials outside `properties`. Use `wifi_passphrase` for `wpa2-psk`. For `wpa2-eap` list `eap-methods` and supply `mschapv2-username` in properties with `mschapv2_password` for PEAP or EAP-TTLS-MSCHAPv2. For EAP-TLS choose a certificate and a verifying `tls-mode`. [RouterOS applies this mode only to EAP-TLS](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/security-profiles/). Supply `management_protection_key` for allowed or required protection. Review the preview and repeat the request with `confirm_target`. Check association on the target radio before relying on the profile.
+
 ## Reset local objects in The Dude
 
 Back up The Dude database and check the server is running. For a [device](https://manual.mikrotik.com/docs/cli-reference/dude/device/), device type, notification, probe or service, read the object's stable ID and check references before renaming it. Use `reset_routeros_properties` with that ID and an explicit `name`. Review the preview and repeat the request with its `confirm_target`. Reset rejects a name held by another row. The router can have duplicate device, device type and service names.

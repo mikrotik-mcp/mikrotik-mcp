@@ -172,6 +172,12 @@
       "minLength": 1,
       "pattern": "^[^\\0\\r\\n]+$"
     },
+    "mschapv2_password": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\0\\r\\n]+$",
+      "description": "Legacy PEAP or EAP-TTLS-MSCHAPv2 station password."
+    },
     "wireless_private_key": {
       "description": "Legacy wireless client AES-CCM key, 32 hex digits. Only for a disabled single-client rule.",
       "type": "string",
@@ -237,6 +243,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/wireless/security-profiles",
         "/dude/device",
         "/dude/device-type",
         "/dude/notification",

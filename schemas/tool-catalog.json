@@ -12245,6 +12245,12 @@
             "minLength": 1,
             "pattern": "^[^\\0\\r\\n]+$"
           },
+          "mschapv2_password": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\0\\r\\n]+$",
+            "description": "Legacy PEAP or EAP-TTLS-MSCHAPv2 station password."
+          },
           "wireless_private_key": {
             "description": "Legacy wireless client AES-CCM key, 32 hex digits. Only for a disabled single-client rule.",
             "type": "string",
@@ -12310,6 +12316,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/wireless/security-profiles",
               "/dude/device",
               "/dude/device-type",
               "/dude/notification",
@@ -15327,6 +15334,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/wireless/security-profiles",
               "/dude/device",
               "/dude/device-type",
               "/dude/notification",
@@ -15753,7 +15761,6 @@
               "/dude/ros/routerboard",
               "/interface/ethernet",
               "/interface/ethernet/pon",
-              "/interface/wireless/security-profiles",
               "/iot/bluetooth",
               "/iot/bluetooth/advertisers",
               "/iot/bluetooth/peripheral-devices",
@@ -22774,11 +22781,11 @@
           },
           "radius_mac_caching": {
             "type": "string",
-            "minLength": 1
+            "description": "Use disabled or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "interim_update": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "management_protection_key": {
             "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",

@@ -3052,7 +3052,9 @@ export const dudeResetFields: FieldMap = {
   "/dude/probe": { values: "name" },
   "/dude/service": { values: "name" },
 };
+export const legacySecurity = "/interface/wireless/security-profiles";
 export const resetFields: FieldMap = {
+  [legacySecurity]: rowSetFields[legacySecurity]!,
   ...dudeResetFields,
   ...btrfsResetFields,
   ...managementResetFields,
@@ -3789,6 +3791,11 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  [legacySecurity]: {
+    "wpa2-pre-shared-key": "wifi_passphrase",
+    "mschapv2-password": "mschapv2_password",
+    "management-protection-key": "management_protection_key",
+  },
   "/user": { password: "secret" },
   "/iot/lora/servers": { key: "lora_auth_key" },
   "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },

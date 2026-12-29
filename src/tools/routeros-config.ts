@@ -139,6 +139,7 @@ import {
   iotServerResetFields,
   managementResetFields,
   btrfsResetFields,
+  legacySecurity,
   dudeResetFields,
   resetSettingsFields,
   firewallResetFields,
@@ -277,6 +278,7 @@ import {
 import {
   managementKey,
   stationPassword,
+  wirelessGroupUpdate,
   wifiVersionError,
   wifiMacCaching,
   wifiInterimUpdate,
@@ -377,6 +379,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  [legacySecurity]: "Legacy wireless profile",
   ...Object.fromEntries(Object.keys(dudeResetFields).map((menu) => [menu, "The Dude"])),
   ...Object.fromEntries(Object.keys(btrfsResetFields).map((menu) => [menu, "Btrfs"])),
   ...Object.fromEntries(
@@ -1366,6 +1369,11 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "client-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
   },
   "/interface/wireless/connect-list": accessSignal,
+  [legacySecurity]: {
+    "group-key-update": scalarText(wirelessGroupUpdate),
+    "interim-update": scalarText(wholeSecondTimer("0s")),
+    "radius-mac-caching": scalarText(wifiMacCaching),
+  },
   "/interface/wifi/provisioning": {
     "supported-bands": provisioningBands.or(z.literal("")).describe(provisioningBands.description!),
     "supported-hw-caps": provisioningCapabilities
@@ -3481,6 +3489,7 @@ const resetInput = {
     ),
   ospf_auth_key: ospfCredential,
   management_protection_key: managementKey,
+  mschapv2_password: stationPassword.optional(),
   wireless_private_key: z
     .string()
     .regex(/^[0-9a-fA-F]{32}$/)
@@ -4443,6 +4452,7 @@ export const routerConfigTools: ToolModule = [
       if (ospf_auth_key && (!properties || !resetCredentials[menu]?.["auth-key"]))
         return "Error: Supply ospf_auth_key only with OSPF interface or template reset properties.";
       const wifiSecrets = {
+        mschapv2_password: parsed.mschapv2_password,
         wifi_passphrase,
         wifi_eap_password,
         management_protection_key,
@@ -4824,7 +4834,7 @@ export const routerConfigTools: ToolModule = [
       }
       const guarded =
         protectedAccess && id
-          ? accessReset(ctx, menu, path, id, cmd, properties, accounts)
+          ? accessReset(ctx, menu, path, id, cmd, properties, { ...accounts, ...wifiSecrets })
           : container && id
             ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
             : (profile || bgp || routing || manager) && id
@@ -5214,6 +5224,11 @@ export const routerConfigTools: ToolModule = [
               return (
                 (await verifyRowSettings(ctx, path, id, properties)) ??
                 `The Dude reset verified. Check references to the previous name.${dudeServiceNote(menu)}`
+              );
+            if (menu === legacySecurity)
+              return (
+                (await verifyRowSettings(ctx, path, id, properties)) ??
+                "Unused legacy wireless security profile and replacement credentials verified. Check settings before assignment."
               );
             if (Object.hasOwn(btrfsResetFields, menu))
               return (
