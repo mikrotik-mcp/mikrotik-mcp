@@ -96,6 +96,8 @@ const SENSITIVE_KEYS = [
   "key-passphrase",
   "challenge-passphrase",
   "export-passphrase",
+  "dpp-uri",
+  "dpp_uri",
   "challenge-password",
   "eab-key-b64",
   "eab-hmac-key",

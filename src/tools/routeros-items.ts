@@ -23,6 +23,7 @@ import { inspectArguments } from "./_checked-write";
 import { ip } from "./operations/read";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
+import { createPublicKey } from "node:crypto";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -653,6 +654,32 @@ const signalInput = {
       "Spectrum output columns supported by this action. Omit for signal metrics without the graph.",
     ),
 };
+// Check the public bootstrap key and any explicit MAC before opening a pairing window.
+function matchesDppUri(uri: string, mac: string) {
+  if (!uri.startsWith("DPP:") || !uri.endsWith(";;") || /[\r\n\0]/.test(uri)) return false;
+  const fields = uri.slice(4, -2).split(";");
+  if (fields.some((field) => !/^[A-Z]:.+$/.test(field))) return false;
+  const addresses = fields.filter((field) => field.startsWith("M:"));
+  if (addresses.length > 1) return false;
+  if (addresses.length) {
+    const value = addresses[0]!.slice(2).toLowerCase();
+    if (value !== mac.toLowerCase() && value !== mac.replaceAll(":", "").toLowerCase())
+      return false;
+  }
+  const keys = fields.filter((field) => field.startsWith("K:"));
+  if (keys.length !== 1) return false;
+  const encoded = keys[0]!.slice(2);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return false;
+  try {
+    return (
+      createPublicKey({ key: Buffer.from(encoded, "base64"), format: "der", type: "spki" })
+        .asymmetricKeyType === "ec"
+    );
+  } catch {
+    return false;
+  }
+}
+
 const pairingInput = {
   action: z.enum([
     "/interface/wifi/wps-push-button",
@@ -667,7 +694,12 @@ const pairingInput = {
     .string()
     .regex(/^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/)
     .optional(),
-  ssid: z.string().min(1).max(32).optional(),
+  ssid: z
+    .string()
+    .min(1)
+    .max(32)
+    .refine((v) => Buffer.byteLength(v) <= 32, "Maximum 32 bytes")
+    .optional(),
   passphrase: z.string().min(8).max(63).optional(),
   profile: z
     .string()
@@ -683,6 +715,20 @@ const pairingInput = {
       "Repeater only. Use the local regulatory country from get_legacy_wireless_info (country-list).",
     )
     .optional(),
+  dpp_uri: z
+    .string()
+    .min(1)
+    .max(4096)
+    .optional()
+    .describe(
+      "WiFi wps-client only. DPP bootstrap URI from the trusted AP. Any M field must match mac.",
+    ),
+  duration: measurementTime(1000, 120000).describe(
+    "WPS client or repeater timeout from 1s to 2m. Defaults to 15s.",
+  ),
+  interval: measurementTime(20, 5000).describe(
+    "Status update interval for WPS client or repeater, 20ms through 5s.",
+  ),
   physical_pairing: z.boolean().optional(),
   confirm_target: z
     .string()
@@ -1983,7 +2029,7 @@ export const itemTools: ToolModule = [
     title: "Request one local wireless association",
     annotations: DANGEROUS,
     description:
-      "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup resets the master interface. Provide the MAC, SSID, passphrase and optionally the local country. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
+      "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. WiFi wps-client also accepts dpp_uri from the trusted AP. Repeater setup resets the master interface. Provide the MAC, SSID, passphrase and optionally the local country. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
     inputSchema: pairingInput,
     async handler(input, ctx) {
       const a = z.object(pairingInput).parse(input);
@@ -1994,6 +2040,8 @@ export const itemTools: ToolModule = [
       if ((push || client) && !a.physical_pairing)
         return "Error: Confirm a supervised physical pairing window.";
       if (
+        (!client && !repeater && (a.duration !== undefined || a.interval !== undefined)) ||
+        (a.dpp_uri !== undefined && action !== "/interface/wifi/wps-client") ||
         (!repeater && a.country !== undefined) ||
         push === (a.mac !== undefined) ||
         (client || repeater) !== (a.ssid !== undefined) ||
@@ -2001,11 +2049,15 @@ export const itemTools: ToolModule = [
         client !== (a.profile !== undefined)
       )
         return "Error: Verify fields for the requested association.";
+      if (a.dpp_uri && !matchesDppUri(a.dpp_uri, a.mac!))
+        return "Error: Check the DPP bootstrap URI and selected AP MAC.";
       if (a.confirm_target !== [action, id, a.mac].filter(Boolean).join(" "))
         return "Error: Confirm exact action, radio and applicable MAC.";
       const menu = cliMenu(action.slice(0, action.lastIndexOf("/")));
       if ((await countById(menu, id, ctx)) !== 1) return "Error: Expected one radio.";
       if (client) {
+        if (a.dpp_uri && !(await inspectArguments(action, ctx, true))?.has("dpp-uri"))
+          return "Error: DPP URI support not confirmed on this radio.";
         const check = new Cmd(
           menu === "/interface wifi"
             ? "/interface wifi security print count-only where"
@@ -2023,12 +2075,19 @@ export const itemTools: ToolModule = [
             .opt("create-profile", a.profile)
             .opt("passphrase", a.passphrase)
             .opt("country", a.country)
+            .opt("dpp-uri", a.dpp_uri)
             .set("proplist", "status")
-            .set("duration", "15s");
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 20000 });
+            .set("duration", a.duration ?? "15s")
+            .opt("interval", a.interval);
+        const maxMs = a.duration
+          ? Number(routerOSDurationNanos(a.duration)! / 1_000_000n) + 5000
+          : 20000;
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs });
         if (looksLikeError(result)) return "Error: Association request rejected.";
         return "Request submitted. Verify actual association and close any enrollment window.";
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("failure: interface not bound"))
+          return "Error: The selected interface is not bound to a radio.";
         return "Error: Wireless request outcome unknown. Verify locally before retrying.";
       }
     },

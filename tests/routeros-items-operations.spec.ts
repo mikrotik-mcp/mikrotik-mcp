@@ -930,3 +930,81 @@ test.each(["deep", "abort"])("UPS %s requires a fresh confirmation", async (hid_
     `/system ups self-test number=*A hid-test-type=${hid_test_type}`,
   );
 });
+
+test("DPP pairing validates the public bootstrap URI, checks support and hides it in diagnostics", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { redactAuditText, redact } = await import("../src/observability/event");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+    .publicKey.export({ format: "der", type: "spki" })
+    .toString("base64");
+  const action = "/interface/wifi/wps-client",
+    mac = "02:11:22:33:44:55";
+  const uri = `DPP:C:81/1;M:021122334455;K:${key};;`;
+  const input = {
+    action,
+    id: "*A",
+    mac,
+    ssid: "lab",
+    profile: "new",
+    physical_pairing: true,
+    confirm_target: `${action} *A ${mac}`,
+    dpp_uri: uri,
+    duration: "1m",
+    interval: "250ms",
+  };
+  const request = (args: Record<string, unknown> = {}) =>
+    run("manage_radio_association", { ...input, ...args });
+  for (const dpp_uri of [
+    "not-a-uri",
+    "DPP:K:invalid;;",
+    uri.replace("0211", "0011"),
+    uri.replace("K:", "M:021122334455;K:"),
+    uri.replace("K:", "K:a;K:"),
+    uri.slice(0, -1),
+    `${uri}\n`,
+  ])
+    expect(await request({ dpp_uri })).toMatch(/^Error/);
+  const old = "/interface/wireless/wps-client";
+  expect(await request({ action: old, confirm_target: `${old} *A ${mac}` })).toMatch(/^Error/);
+  for (const invalid of [
+    { duration: "0s" },
+    { duration: "121s" },
+    { interval: "19ms" },
+    { interval: "5001ms" },
+  ])
+    await expect(request(invalid)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("self wps-client cmd\nchild ssid arg");
+  expect(await request()).toContain("support");
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("self wps-client cmd\nchild dpp-uri arg")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("status=processing passphrase=private");
+  const result = await request();
+  expect(result).toContain("submitted");
+  expect(result).not.toContain("private");
+  const write = command.mock.calls[3]![0];
+  expect(write).toContain(`dpp-uri="${uri}" proplist=status duration=1m interval=250ms`);
+  expect(command).toHaveBeenLastCalledWith(write, ctx, { maxMs: 65000 });
+  await expect(request({ ssid: "é".repeat(17) })).rejects.toThrow();
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockRejectedValueOnce(new Error("failure: interface not bound"));
+  expect(await request({ dpp_uri: undefined })).toContain("not bound to a radio");
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const value of [redactSecrets(write), redactAuditText(write), JSON.stringify(redact(input))])
+    expect(value).not.toContain(key);
+  expect(bindings(action, [])).toContainEqual(
+    expect.objectContaining({
+      tool: "manage_radio_association",
+      fields: expect.arrayContaining(["dpp-uri", "number", "duration", "interval"]),
+    }),
+  );
+});

@@ -11478,7 +11478,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup resets the master interface. Provide the MAC, SSID, passphrase and optionally the local country. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
+      "description": "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. WiFi wps-client also accepts dpp_uri from the trusted AP. Repeater setup resets the master interface. Provide the MAC, SSID, passphrase and optionally the local country. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11523,6 +11523,22 @@
             "maxLength": 100,
             "pattern": "^[A-Za-z][A-Za-z0-9 .,'()&-]*$",
             "description": "Repeater only. Use the local regulatory country from get_legacy_wireless_info (country-list)."
+          },
+          "dpp_uri": {
+            "description": "WiFi wps-client only. DPP bootstrap URI from the trusted AP. Any M field must match mac.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "duration": {
+            "description": "WPS client or repeater timeout from 1s to 2m. Defaults to 15s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Status update interval for WPS client or repeater, 20ms through 5s.",
+            "type": "string",
+            "maxLength": 32
           },
           "physical_pairing": {
             "type": "boolean"

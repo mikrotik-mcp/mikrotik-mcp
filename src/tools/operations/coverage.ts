@@ -81,9 +81,12 @@ const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
   "/iot/bluetooth/decode-ad": "data",
   "/interface/wifi/roam": "addr",
-  "/interface/wireless/setup-repeater": "address ssid passphrase country",
-  "/interface/wifi/wps-client": "mac-address ssid create-profile",
-  "/interface/wireless/wps-client": "mac-address ssid create-profile",
+  "/interface/wireless/setup-repeater":
+    "number address ssid passphrase country duration interval proplist",
+  "/interface/wifi/wps-client":
+    "number mac-address ssid create-profile dpp-uri duration interval proplist",
+  "/interface/wireless/wps-client":
+    "number mac-address ssid create-profile duration interval proplist",
   "/interface/ovpn-client/import-ovpn-configuration":
     "file-name skip-cert-import key-passphrase ovpn-user ovpn-password",
   "/interface/ovpn-server/server/export-client-configuration":

@@ -135,6 +135,8 @@ For [802.1X servers](https://manual.mikrotik.com/docs/cli-reference/interface/do
 
 Use `auth_timeout` and `retrans_timeout` in 10 ms increments starting at 100 ms. Use whole seconds for `reauth_period` and `interim_update`. The legacy `reauth_timeout` is an alias of `reauth_period`. Only one can be set or cleared per request. MAC-specific settings are visible for verification when MAC authentication is active.
 
+Use `manage_radio_association` during a supervised pairing window. For [WiFi wps-client](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/wps-client/), supply the exact AP MAC, SSID, a new profile name and optionally the trusted AP's `dpp_uri`. Check the source of the QR code first. The URI must contain a public bootstrap key and any embedded MAC must match the selected AP. The legacy Wireless menu does not accept this option. Both clients and the legacy repeater accept `duration` (1 second to 2 minutes, default 15 seconds) and `interval` (20 ms to 5 seconds). Check association separately after submitting the request.
+
 Check `radius-mac-format` for the selected menu using `describe_routeros_fields`. [HotSpot](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/profile/) supports seven uppercase formats. [Legacy wireless](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/security-profiles/) also supports lowercase. 802.1X supports only colon, hyphen or no separator in either case.
 
 For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.

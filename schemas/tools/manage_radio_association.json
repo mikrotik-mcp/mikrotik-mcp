@@ -44,6 +44,22 @@
       "pattern": "^[A-Za-z][A-Za-z0-9 .,'()&-]*$",
       "description": "Repeater only. Use the local regulatory country from get_legacy_wireless_info (country-list)."
     },
+    "dpp_uri": {
+      "description": "WiFi wps-client only. DPP bootstrap URI from the trusted AP. Any M field must match mac.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "duration": {
+      "description": "WPS client or repeater timeout from 1s to 2m. Defaults to 15s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "interval": {
+      "description": "Status update interval for WPS client or repeater, 20ms through 5s.",
+      "type": "string",
+      "maxLength": 32
+    },
     "physical_pairing": {
       "type": "boolean"
     },
