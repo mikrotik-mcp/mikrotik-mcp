@@ -248,6 +248,16 @@ Keep independent administrative access when changing login settings. RouterOS ca
 - For a server identity backup, `export_ssh_host_key` requires the RouterOS `sensitive` policy. Choose an unused root filename prefix and supply `passphrase` to encrypt the private file. The tool checks the encryption header locally on the router. Omitting the passphrase can leave a plaintext private key. Restrict access to the files and remove them when finished.
 - To require a new password at the next interactive login, select `expire-password` in `maintain_router_user`. For example, confirm `expire-password *A guest` after checking the ID and username. The tool verifies the expired flag for that account.
 
+## Verify IPsec changes
+
+Use `create_ipsec_profile` for IKE settings and `create_ipsec_proposal` for phase 2. Both accept `lifetime` from 0 to 4,294,967,295 whole seconds. A [profile](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/profile/) also accepts a `dpd_interval` of up to one hour. Use `disable-dpd` or `0s` to turn detection off. Omit `dpd_maximum_failures` in that case.
+
+To clear a custom IKE port on a [peer](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/peer/), use `update_ipsec_peer` with `{"name":"branch","port":0}`. A passive peer ignores custom ports. The tool verifies public settings without reading back the PPK secret.
+
+For [policies](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/policy/), `ipsec_protocols` takes one value, `esp` or `ah`. Use `src_port` and `dst_port` on concrete policies. A port of `0` means `any`. Templates ignore port selectors. Omit encryption settings for `discard` and `none`.
+
+Creation returns a row ID. Edits and removals by name require exactly one match. If verification fails, inspect the saved row before retrying. Changing tunnel mode can also change the effective source and destination selectors. Review both before enabling the policy.
+
 ## Check IPsec identity settings
 
 Use `read_routeros_table` with `{"menu":"/ip/ipsec/identity","fields":["peer","auth-method","eap-methods","generate-policy","mode-config","policy-template-group","match-by","remote-certificate"]}`. Add `my-id`, `remote-id` or `notrack-chain` to inspect those bindings. The table excludes passwords and key material.

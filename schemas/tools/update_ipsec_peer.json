@@ -8,19 +8,21 @@
       "minLength": 1
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Restore the default values of these fields.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["comment", "port", "local_address", "local-address"]
       }
     },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Current name of the IPsec peer to update"
     },
     "new_name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "address": {
       "type": "string"
@@ -37,8 +39,9 @@
     },
     "port": {
       "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "UDP port for IKE. Use 0 to clear a custom port."
     },
     "passive": {
       "type": "boolean"

@@ -10,7 +10,7 @@
     },
     "ipsec_protocols": {
       "type": "string",
-      "minLength": 1
+      "enum": ["esp", "ah"]
     },
     "place_before": {
       "type": "string",

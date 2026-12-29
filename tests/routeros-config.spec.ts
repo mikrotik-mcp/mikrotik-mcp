@@ -482,7 +482,7 @@ test.each([
   ["create_ipsec_proposal", { name: "site" }],
   ["update_ipsec_proposal", { name: "site" }],
 ] as const)("%s passes comments to RouterOS", async (name, args) => {
-  if (name === "update_pppoe_server") command.mockResolvedValueOnce("*A");
+  if (name.startsWith("update_")) command.mockResolvedValueOnce("*A");
   command.mockResolvedValueOnce("").mockResolvedValueOnce("comment=lab");
   const comment = name.startsWith("create") ? "site one" : "";
   await run(name, { ...args, comment });

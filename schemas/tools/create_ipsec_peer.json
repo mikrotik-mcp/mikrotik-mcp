@@ -34,10 +34,10 @@
       "type": "string"
     },
     "port": {
-      "description": "UDP port for IKE negotiation (default 500)",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "UDP port for IKE. Use 0 to clear a custom port."
     },
     "passive": {
       "description": "Passive (responder only)",

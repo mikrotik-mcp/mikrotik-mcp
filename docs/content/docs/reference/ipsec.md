@@ -40,23 +40,23 @@ description: "IPsec IKEv1/IKEv2: profiles, peers, identities, proposals, policie
 
 **Create IPsec Phase-1 Profile** · Risk: **write**
 
-Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm set (DH group, encryption, hash, lifetime, NAT-T, DPD) shared by one or more peers. A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer, and for the authentication credentials use create_ipsec_identity. Copies return the verified ID. A new entry returns the newly created profile's detail print including its name.
+Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm set (DH group, encryption, hash, lifetime, NAT-T, DPD) shared by one or more peers. A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer, and for the authentication credentials use create_ipsec_identity. Returns the verified row ID. Review the saved settings before enabling a copy.
 
 | Parameter              | Required | Definition                                                                                                             |
 | ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`            | No       | Copy a stable .id into a new name. Omitted algorithms are inherited. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 | `ppk`                  | No       | IKEv2 PPK mode or configured key name `{"type":"string","minLength":1}`                                                |
 | `proposal_check`       | No       | `{"type":"string","enum":["obey","strict","claim","exact"]}`                                                           |
-| `lifebytes`            | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                            |
+| `lifebytes`            | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                  |
 | `name`                 | Yes      | Name for the new IPsec profile `{"type":"string","minLength":1}`                                                       |
 | `dh_group`             | No       | Diffie-Hellman group, e.g. 'modp2048' `{"type":"string"}`                                                              |
 | `enc_algorithm`        | No       | Encryption algorithm, e.g. 'aes-256' `{"type":"string"}`                                                               |
 | `hash_algorithm`       | No       | Hash algorithm, e.g. 'sha256' `{"type":"string"}`                                                                      |
 | `prf_algorithm`        | No       | PRF algorithm, e.g. 'auto' or 'sha256' `{"type":"string"}`                                                             |
-| `lifetime`             | No       | Phase-1 lifetime, e.g. '1d' `{"type":"string"}`                                                                        |
+| `lifetime`             | No       | Use 0s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                    |
 | `nat_traversal`        | No       | Enable NAT-T `{"type":"boolean"}`                                                                                      |
-| `dpd_interval`         | No       | Dead peer detection interval, e.g. '2m' `{"type":"string"}`                                                            |
-| `dpd_maximum_failures` | No       | DPD max failures before drop `{"type":"integer","minimum":1,"maximum":9007199254740991}`                               |
+| `dpd_interval`         | No       | Whole seconds from 0 to 3600. Use disable-dpd or 0s to turn DPD off. `{"type":"string"}`                               |
+| `dpd_maximum_failures` | No       | DPD max failures before drop `{"type":"integer","minimum":1,"maximum":100}`                                            |
 
 ## list_ipsec_profiles
 
@@ -82,24 +82,24 @@ Fetches full detail for a single IPsec phase-1 profile (`/ip ipsec profile print
 
 **Update IPsec Phase-1 Profile** · Risk: **write-idempotent**
 
-Updates an existing IPsec phase-1 profile (`/ip ipsec profile set`) by name — changes IKE algorithm, lifetime, NAT-T, or DPD settings without recreating the profile. For phase-2 algorithm changes use update_ipsec_proposal; for peer endpoint changes use update_ipsec_peer. Supply only the fields to change; unchanged fields are left as-is. Returns the updated profile detail on success.
+Updates an existing IPsec phase-1 profile (`/ip ipsec profile set`) by name — changes IKE algorithm, lifetime, NAT-T, or DPD settings without recreating the profile. For phase-2 algorithm changes use update_ipsec_proposal; for peer endpoint changes use update_ipsec_peer. Supply only the fields to change; unchanged fields are left as-is. Returns the verified row ID. Secret values are never read back.
 
-| Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ppk`                  | No       | IKEv2 PPK mode or configured key name `{"type":"string","minLength":1}`                                                                                                                                                                                      |
-| `proposal_check`       | No       | `{"type":"string","enum":["obey","strict","claim","exact"]}`                                                                                                                                                                                                 |
-| `lifebytes`            | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
-| `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `name`                 | Yes      | Current name of the IPsec profile to update `{"type":"string"}`                                                                                                                                                                                              |
-| `new_name`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `dh_group`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `enc_algorithm`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `hash_algorithm`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `prf_algorithm`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `lifetime`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `nat_traversal`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `dpd_interval`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `dpd_maximum_failures` | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                                                                                                  |
+| Parameter              | Required | Definition                                                                                                                                    |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ppk`                  | No       | IKEv2 PPK mode or configured key name `{"type":"string","minLength":1}`                                                                       |
+| `proposal_check`       | No       | `{"type":"string","enum":["obey","strict","claim","exact"]}`                                                                                  |
+| `lifebytes`            | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                         |
+| `unset`                | No       | Restore the default values of these fields. `{"type":"array","items":{"type":"string","enum":["lifebytes","prf_algorithm","prf-algorithm"]}}` |
+| `name`                 | Yes      | Current name of the IPsec profile to update `{"type":"string","minLength":1}`                                                                 |
+| `new_name`             | No       | `{"type":"string","minLength":1}`                                                                                                             |
+| `dh_group`             | No       | `{"type":"string"}`                                                                                                                           |
+| `enc_algorithm`        | No       | `{"type":"string"}`                                                                                                                           |
+| `hash_algorithm`       | No       | `{"type":"string"}`                                                                                                                           |
+| `prf_algorithm`        | No       | `{"type":"string"}`                                                                                                                           |
+| `lifetime`             | No       | Use 0s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                           |
+| `nat_traversal`        | No       | `{"type":"boolean"}`                                                                                                                          |
+| `dpd_interval`         | No       | Whole seconds from 0 to 3600. Use disable-dpd or 0s to turn DPD off. `{"type":"string"}`                                                      |
+| `dpd_maximum_failures` | No       | `{"type":"integer","minimum":1,"maximum":100}`                                                                                                |
 
 ## remove_ipsec_profile
 
@@ -107,15 +107,15 @@ Updates an existing IPsec phase-1 profile (`/ip ipsec profile set`) by name — 
 
 Removes an IPsec phase-1 profile (`/ip ipsec profile remove`) by exact name. Existence-checked before deletion — returns a not-found message if the profile does not exist rather than erroring. Removing a profile that is still referenced by active peers will cause those peers to lose their IKE algorithm configuration. For peers use remove_ipsec_peer; for proposals use remove_ipsec_proposal.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}` |
 
 ## create_ipsec_peer
 
 **Create IPsec Peer Endpoint** · Risk: **write**
 
-Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry that controls IKE exchange mode, remote address, and local source address. Use to define the far-end of a site-to-site VPN or a road-warrior responder (set address='0.0.0.0/0' and passive=true for responder-only). A peer defines WHO and HOW to reach; for the authentication credentials use create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for the traffic selector use create_ipsec_policy. exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2'). Copies return the verified ID. A new entry returns the newly created peer's full detail.
+Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry that controls IKE exchange mode, remote address, and local source address. Use to define the far-end of a site-to-site VPN or a road-warrior responder (set address='0.0.0.0/0' and passive=true for responder-only). A peer defines WHO and HOW to reach; for the authentication credentials use create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for the traffic selector use create_ipsec_policy. exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2'). Returns the verified row ID. Review the saved settings before enabling a copy.
 
 | Parameter              | Required | Definition                                                                                                                                                                              |
 | ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,7 +126,7 @@ Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry 
 | `profile`              | No       | Phase-1 profile name `{"type":"string"}`                                                                                                                                                |
 | `exchange_mode`        | No       | IKE exchange mode `{"type":"string","enum":["main","aggressive","ike2"]}`                                                                                                               |
 | `local_address`        | No       | `{"type":"string"}`                                                                                                                                                                     |
-| `port`                 | No       | UDP port for IKE negotiation (default 500) `{"type":"integer","minimum":1,"maximum":65535}`                                                                                             |
+| `port`                 | No       | UDP port for IKE. Use 0 to clear a custom port. `{"type":"integer","minimum":0,"maximum":65535}`                                                                                        |
 | `passive`              | No       | Passive (responder only) `{"type":"boolean"}`                                                                                                                                           |
 | `send_initial_contact` | No       | `{"type":"boolean"}`                                                                                                                                                                    |
 | `comment`              | No       | `{"type":"string"}`                                                                                                                                                                     |
@@ -156,23 +156,23 @@ Fetches full detail for a single configured IPsec peer (`/ip ipsec peer print de
 
 **Update IPsec Peer Endpoint** · Risk: **write-idempotent**
 
-Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes remote address, exchange mode, profile, local address, or passive flag without removing and recreating the peer. For IKE algorithm changes use update_ipsec_profile; for auth credential changes use create_ipsec_identity, update_ipsec_identity or remove_ipsec_identity. Supply only the fields to change; unchanged fields are left as-is. Returns the updated peer detail on success.
+Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes remote address, exchange mode, profile, local address, or passive flag without removing and recreating the peer. For IKE algorithm changes use update_ipsec_profile; for auth credential changes use create_ipsec_identity, update_ipsec_identity or remove_ipsec_identity. Supply only the fields to change; unchanged fields are left as-is. Returns the verified row ID. Secret values are never read back.
 
-| Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ppk_secret`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `name`                 | Yes      | Current name of the IPsec peer to update `{"type":"string"}`                                                                                                                                                                                                 |
-| `new_name`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `address`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `profile`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `exchange_mode`        | No       | `{"type":"string","enum":["main","aggressive","ike2"]}`                                                                                                                                                                                                      |
-| `local_address`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `port`                 | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
-| `passive`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `send_initial_contact` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `comment`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| Parameter              | Required | Definition                                                                                                                                         |
+| ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ppk_secret`           | No       | `{"type":"string","minLength":1}`                                                                                                                  |
+| `unset`                | No       | Restore the default values of these fields. `{"type":"array","items":{"type":"string","enum":["comment","port","local_address","local-address"]}}` |
+| `name`                 | Yes      | Current name of the IPsec peer to update `{"type":"string","minLength":1}`                                                                         |
+| `new_name`             | No       | `{"type":"string","minLength":1}`                                                                                                                  |
+| `address`              | No       | `{"type":"string"}`                                                                                                                                |
+| `profile`              | No       | `{"type":"string"}`                                                                                                                                |
+| `exchange_mode`        | No       | `{"type":"string","enum":["main","aggressive","ike2"]}`                                                                                            |
+| `local_address`        | No       | `{"type":"string"}`                                                                                                                                |
+| `port`                 | No       | UDP port for IKE. Use 0 to clear a custom port. `{"type":"integer","minimum":0,"maximum":65535}`                                                   |
+| `passive`              | No       | `{"type":"boolean"}`                                                                                                                               |
+| `send_initial_contact` | No       | `{"type":"boolean"}`                                                                                                                               |
+| `comment`              | No       | `{"type":"string"}`                                                                                                                                |
+| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                               |
 
 ## remove_ipsec_peer
 
@@ -180,9 +180,9 @@ Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes 
 
 Removes an IPsec peer entry (`/ip ipsec peer remove`) by exact name. Existence-checked before deletion — returns a not-found message if the peer does not exist rather than erroring. Removing a peer tears down any active IKE session associated with it; associated identities and policies remain and should be cleaned up separately via remove_ipsec_identity and remove_ipsec_policy.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}` |
 
 ## create_ipsec_identity
 
@@ -237,7 +237,7 @@ Removes an IPsec identity entry (`/ip ipsec identity remove`) by its internal `.
 
 **Create IPsec Phase-2 Proposal** · Risk: **write**
 
-Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/AH algorithm set (auth, encryption, PFS group, SA lifetime) used by IPsec policies. A proposal defines WHAT transforms protect the data inside the tunnel; for IKE algorithm settings (phase-1) use create_ipsec_profile instead. auth_algorithms e.g. 'sha256'; enc_algorithms e.g. 'aes-256-cbc'; pfs_group e.g. 'modp2048'; lifetime e.g. '30m'. Reference the proposal name in create_ipsec_policy via the proposal field. Copies return the verified ID. A new entry returns the newly created proposal's detail on success.
+Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/AH algorithm set (auth, encryption, PFS group, SA lifetime) used by IPsec policies. A proposal defines WHAT transforms protect the data inside the tunnel; for IKE algorithm settings (phase-1) use create_ipsec_profile instead. auth_algorithms e.g. 'sha256'; enc_algorithms e.g. 'aes-256-cbc'; pfs_group e.g. 'modp2048'; lifetime e.g. '30m'. Reference the proposal name in create_ipsec_policy via the proposal field. Returns the verified row ID. Review the saved settings before enabling a copy.
 
 | Parameter         | Required | Definition                                                                                                                                     |
 | ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -246,7 +246,7 @@ Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/A
 | `auth_algorithms` | No       | For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication. `{"type":"string"}` |
 | `enc_algorithms`  | No       | Encryption algorithms, e.g. 'aes-256-cbc' `{"type":"string"}`                                                                                  |
 | `pfs_group`       | No       | PFS group, e.g. 'modp2048' `{"type":"string"}`                                                                                                 |
-| `lifetime`        | No       | Phase-2 lifetime, e.g. '30m' `{"type":"string"}`                                                                                               |
+| `lifetime`        | No       | Use 0s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                            |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                            |
 | `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                                           |
 
@@ -274,19 +274,19 @@ Fetches full detail for a single IPsec phase-2 proposal (`/ip ipsec proposal pri
 
 **Update IPsec Phase-2 Proposal** · Risk: **write-idempotent**
 
-Updates an existing IPsec phase-2 proposal (`/ip ipsec proposal set`) by name — changes ESP/AH auth algorithms, encryption algorithms, PFS group, or SA lifetime without recreating the proposal. For IKE/phase-1 algorithm changes use update_ipsec_profile. Supply only the fields to change; unchanged fields are left as-is. Returns the updated proposal detail on success.
+Updates an existing IPsec phase-2 proposal (`/ip ipsec proposal set`) by name — changes ESP/AH auth algorithms, encryption algorithms, PFS group, or SA lifetime without recreating the proposal. For IKE/phase-1 algorithm changes use update_ipsec_profile. Supply only the fields to change; unchanged fields are left as-is. Returns the verified row ID. Secret values are never read back.
 
-| Parameter         | Required | Definition                                                                                                                                                                                                                                                   |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unset`           | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `name`            | Yes      | Current name of the IPsec proposal to update `{"type":"string"}`                                                                                                                                                                                             |
-| `new_name`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `auth_algorithms` | No       | For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication. `{"type":"string"}`                                                                                                               |
-| `enc_algorithms`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `pfs_group`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `lifetime`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| Parameter         | Required | Definition                                                                                                                                     |
+| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unset`           | No       | Restore the default values of these fields. `{"type":"array","items":{"type":"string","enum":["comment"]}}`                                    |
+| `name`            | Yes      | Current name of the IPsec proposal to update `{"type":"string","minLength":1}`                                                                 |
+| `new_name`        | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `auth_algorithms` | No       | For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication. `{"type":"string"}` |
+| `enc_algorithms`  | No       | `{"type":"string"}`                                                                                                                            |
+| `pfs_group`       | No       | `{"type":"string"}`                                                                                                                            |
+| `lifetime`        | No       | Use 0s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                            |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                            |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                           |
 
 ## remove_ipsec_proposal
 
@@ -294,20 +294,20 @@ Updates an existing IPsec phase-2 proposal (`/ip ipsec proposal set`) by name �
 
 Removes an IPsec phase-2 proposal (`/ip ipsec proposal remove`) by exact name. Existence-checked before deletion — returns a not-found message if the proposal does not exist rather than erroring. Removing a proposal referenced by active policies will cause those policies to lose their SA parameters. For phase-1 profiles use remove_ipsec_profile; for peers use remove_ipsec_peer.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}` |
 
 ## create_ipsec_policy
 
 **Create IPsec Traffic Policy** · Risk: **write**
 
-Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Copies return the verified ID. A new entry returns the full policy table detail after creation.
+Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Returns the verified row ID. Review the saved settings before enabling a copy.
 
 | Parameter         | Required | Definition                                                                                                                              |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`       | No       | Copy a stable .id with disabled=true. Review inherited settings before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`      |
-| `ipsec_protocols` | No       | `{"type":"string","minLength":1}`                                                                                                       |
+| `ipsec_protocols` | No       | `{"type":"string","enum":["esp","ah"]}`                                                                                                 |
 | `place_before`    | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                       |
 | `peer`            | No       | Peer name this policy applies to `{"type":"string"}`                                                                                    |
 | `src_address`     | No       | Source subnet, e.g. '10.0.0.0/24' `{"type":"string"}`                                                                                   |
@@ -413,7 +413,7 @@ Edit traffic selectors, peer, proposal, group, SA endpoints and action for one p
 | `sa_src_address`  | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}`                                                                  |
 | `sa_dst_address`  | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}`                                                                  |
 | `proposal`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `ipsec_protocols` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `ipsec_protocols` | No       | `{"type":"string","enum":["esp","ah"]}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `template`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `group`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |

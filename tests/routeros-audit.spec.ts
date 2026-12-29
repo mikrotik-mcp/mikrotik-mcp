@@ -937,6 +937,7 @@ test("update_ppp_profile builds the requested command", async () => {
 });
 
 test("create_ipsec_policy builds the requested command", async () => {
+  command.mockResolvedValueOnce("1");
   await run("create_ipsec_policy", { ipsec_protocols: "esp", place_before: "*1" });
   expect(issued()).toContain("ipsec-protocols=esp");
   expect(issued()).toContain("place-before=*1");
@@ -2353,7 +2354,7 @@ test("L2TP clients reject FastPath with IPsec before issuing the command", async
 });
 
 test("IPsec and TR-069 mask credential values on read-back", async () => {
-  command.mockResolvedValueOnce("").mockResolvedValueOnce('ppk-secret="private-value" name=office');
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("1").mockResolvedValueOnce("true");
   expect(
     await run("create_ipsec_peer", { name: "office", ppk_secret: "private-value" }),
   ).not.toContain("private-value");

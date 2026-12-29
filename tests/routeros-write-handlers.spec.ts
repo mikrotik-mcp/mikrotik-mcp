@@ -319,6 +319,7 @@ beforeEach(() => {
       text.startsWith(":put [/ip pool find where ") ||
       text.startsWith(":put [/ipv6 pool find where ") ||
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||
+      /^:put \[\/ip ipsec (peer|profile|proposal) find where name=/.test(text) ||
       text.startsWith(":put [/queue type find where name=") ||
       text.startsWith(":put [/routing rip instance find where name=")
     )
@@ -384,6 +385,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {
+    if (tool.name === "create_ipsec_peer" || tool.name === "update_ipsec_peer")
+      args.passive = false;
+    if (tool.name === "create_ipsec_policy" || tool.name === "update_ipsec_policy")
+      args.template = false;
     if (tool.name === "create_queue_type" || tool.name === "update_queue_type")
       return [
         {

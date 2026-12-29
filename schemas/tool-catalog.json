@@ -53430,7 +53430,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm set (DH group, encryption, hash, lifetime, NAT-T, DPD) shared by one or more peers. A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer, and for the authentication credentials use create_ipsec_identity. Copies return the verified ID. A new entry returns the newly created profile's detail print including its name.",
+      "description": "Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm set (DH group, encryption, hash, lifetime, NAT-T, DPD) shared by one or more peers. A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer, and for the authentication credentials use create_ipsec_identity. Returns the verified row ID. Review the saved settings before enabling a copy.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53452,7 +53452,7 @@
           "lifebytes": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "name": {
             "type": "string",
@@ -53476,22 +53476,22 @@
             "type": "string"
           },
           "lifetime": {
-            "description": "Phase-1 lifetime, e.g. '1d'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "nat_traversal": {
             "description": "Enable NAT-T",
             "type": "boolean"
           },
           "dpd_interval": {
-            "description": "Dead peer detection interval, e.g. '2m'",
-            "type": "string"
+            "type": "string",
+            "description": "Whole seconds from 0 to 3600. Use disable-dpd or 0s to turn DPD off."
           },
           "dpd_maximum_failures": {
             "description": "DPD max failures before drop",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 100
           }
         },
         "required": ["name"]
@@ -53548,7 +53548,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates an existing IPsec phase-1 profile (`/ip ipsec profile set`) by name — changes IKE algorithm, lifetime, NAT-T, or DPD settings without recreating the profile. For phase-2 algorithm changes use update_ipsec_proposal; for peer endpoint changes use update_ipsec_peer. Supply only the fields to change; unchanged fields are left as-is. Returns the updated profile detail on success.",
+      "description": "Updates an existing IPsec phase-1 profile (`/ip ipsec profile set`) by name — changes IKE algorithm, lifetime, NAT-T, or DPD settings without recreating the profile. For phase-2 algorithm changes use update_ipsec_proposal; for peer endpoint changes use update_ipsec_peer. Supply only the fields to change; unchanged fields are left as-is. Returns the verified row ID. Secret values are never read back.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53565,22 +53565,24 @@
           "lifebytes": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Restore the default values of these fields.",
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["lifebytes", "prf_algorithm", "prf-algorithm"]
             }
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Current name of the IPsec profile to update"
           },
           "new_name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "dh_group": {
             "type": "string"
@@ -53595,18 +53597,20 @@
             "type": "string"
           },
           "lifetime": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "nat_traversal": {
             "type": "boolean"
           },
           "dpd_interval": {
-            "type": "string"
+            "type": "string",
+            "description": "Whole seconds from 0 to 3600. Use disable-dpd or 0s to turn DPD off."
           },
           "dpd_maximum_failures": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 100
           }
         },
         "required": ["name"]
@@ -53627,7 +53631,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["name"]
@@ -53641,7 +53646,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry that controls IKE exchange mode, remote address, and local source address. Use to define the far-end of a site-to-site VPN or a road-warrior responder (set address='0.0.0.0/0' and passive=true for responder-only). A peer defines WHO and HOW to reach; for the authentication credentials use create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for the traffic selector use create_ipsec_policy. exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2'). Copies return the verified ID. A new entry returns the newly created peer's full detail.",
+      "description": "Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry that controls IKE exchange mode, remote address, and local source address. Use to define the far-end of a site-to-site VPN or a road-warrior responder (set address='0.0.0.0/0' and passive=true for responder-only). A peer defines WHO and HOW to reach; for the authentication credentials use create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for the traffic selector use create_ipsec_policy. exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2'). Returns the verified row ID. Review the saved settings before enabling a copy.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53677,10 +53682,10 @@
             "type": "string"
           },
           "port": {
-            "description": "UDP port for IKE negotiation (default 500)",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "UDP port for IKE. Use 0 to clear a custom port."
           },
           "passive": {
             "description": "Passive (responder only)",
@@ -53751,7 +53756,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes remote address, exchange mode, profile, local address, or passive flag without removing and recreating the peer. For IKE algorithm changes use update_ipsec_profile; for auth credential changes use create_ipsec_identity, update_ipsec_identity or remove_ipsec_identity. Supply only the fields to change; unchanged fields are left as-is. Returns the updated peer detail on success.",
+      "description": "Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes remote address, exchange mode, profile, local address, or passive flag without removing and recreating the peer. For IKE algorithm changes use update_ipsec_profile; for auth credential changes use create_ipsec_identity, update_ipsec_identity or remove_ipsec_identity. Supply only the fields to change; unchanged fields are left as-is. Returns the verified row ID. Secret values are never read back.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53761,19 +53766,21 @@
             "minLength": 1
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Restore the default values of these fields.",
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["comment", "port", "local_address", "local-address"]
             }
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Current name of the IPsec peer to update"
           },
           "new_name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "address": {
             "type": "string"
@@ -53790,8 +53797,9 @@
           },
           "port": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "UDP port for IKE. Use 0 to clear a custom port."
           },
           "passive": {
             "type": "boolean"
@@ -53824,7 +53832,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["name"]
@@ -53988,7 +53997,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/AH algorithm set (auth, encryption, PFS group, SA lifetime) used by IPsec policies. A proposal defines WHAT transforms protect the data inside the tunnel; for IKE algorithm settings (phase-1) use create_ipsec_profile instead. auth_algorithms e.g. 'sha256'; enc_algorithms e.g. 'aes-256-cbc'; pfs_group e.g. 'modp2048'; lifetime e.g. '30m'. Reference the proposal name in create_ipsec_policy via the proposal field. Copies return the verified ID. A new entry returns the newly created proposal's detail on success.",
+      "description": "Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/AH algorithm set (auth, encryption, PFS group, SA lifetime) used by IPsec policies. A proposal defines WHAT transforms protect the data inside the tunnel; for IKE algorithm settings (phase-1) use create_ipsec_profile instead. auth_algorithms e.g. 'sha256'; enc_algorithms e.g. 'aes-256-cbc'; pfs_group e.g. 'modp2048'; lifetime e.g. '30m'. Reference the proposal name in create_ipsec_policy via the proposal field. Returns the verified row ID. Review the saved settings before enabling a copy.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -54016,8 +54025,8 @@
             "type": "string"
           },
           "lifetime": {
-            "description": "Phase-2 lifetime, e.g. '30m'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "comment": {
             "type": "string"
@@ -54081,25 +54090,27 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates an existing IPsec phase-2 proposal (`/ip ipsec proposal set`) by name — changes ESP/AH auth algorithms, encryption algorithms, PFS group, or SA lifetime without recreating the proposal. For IKE/phase-1 algorithm changes use update_ipsec_profile. Supply only the fields to change; unchanged fields are left as-is. Returns the updated proposal detail on success.",
+      "description": "Updates an existing IPsec phase-2 proposal (`/ip ipsec proposal set`) by name — changes ESP/AH auth algorithms, encryption algorithms, PFS group, or SA lifetime without recreating the proposal. For IKE/phase-1 algorithm changes use update_ipsec_profile. Supply only the fields to change; unchanged fields are left as-is. Returns the verified row ID. Secret values are never read back.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Restore the default values of these fields.",
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["comment"]
             }
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Current name of the IPsec proposal to update"
           },
           "new_name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "auth_algorithms": {
             "description": "For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication.",
@@ -54112,7 +54123,8 @@
             "type": "string"
           },
           "lifetime": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "comment": {
             "type": "string"
@@ -54139,7 +54151,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["name"]
@@ -54153,7 +54166,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Copies return the verified ID. A new entry returns the full policy table detail after creation.",
+      "description": "Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Returns the verified row ID. Review the saved settings before enabling a copy.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -54165,7 +54178,7 @@
           },
           "ipsec_protocols": {
             "type": "string",
-            "minLength": 1
+            "enum": ["esp", "ah"]
           },
           "place_before": {
             "type": "string",
@@ -54599,7 +54612,7 @@
           },
           "ipsec_protocols": {
             "type": "string",
-            "minLength": 1
+            "enum": ["esp", "ah"]
           },
           "template": {
             "type": "boolean"

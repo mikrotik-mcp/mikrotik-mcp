@@ -24,7 +24,11 @@ test("update_ipsec_policy scopes a patch to the confirmed ID without defaults", 
     /^Error/,
   );
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
   expect(
     await run("update_ipsec_policy", { ...input, dst_address: "192.0.2.0/24", tunnel: false }),
   ).toContain("accepted");
@@ -423,7 +427,7 @@ test.each([
   "IPsec %s uses creation defaults only for fresh rows",
   async (kind, input, defaults, expected) => {
     const name = `create_ipsec_${kind}`;
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("");
     await run(name, input);
     expect(command.mock.calls[0]?.[0]).toContain(defaults);
     command
@@ -432,7 +436,8 @@ test.each([
       .mockResolvedValueOnce("0")
       .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("*F")
-      .mockResolvedValueOnce("1");
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("true");
     expect(await run(name, { ...input, copy_from: "*A" })).toContain("verified *F");
     expect(command.mock.calls[2]?.[0]).toBe(
       `:put [/ip ipsec ${kind} add ${expected} copy-from=*A]`,
@@ -469,6 +474,7 @@ test("policy copies preserve action and tunnel mode and verify placement", async
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true")
     .mockResolvedValueOnce("*F\n*B");
   expect(
     await run("create_ipsec_policy", {
@@ -486,7 +492,8 @@ test("policy copies preserve action and tunnel mode and verify placement", async
     .mockClear()
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("1");
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
   await run("update_ipsec_policy", { confirm: true, id: "*A", src_port: "any", dst_port: 0 });
   expect(command.mock.calls[1]?.[0]).toContain("src-port=any dst-port=0");
 });
@@ -504,11 +511,119 @@ test.each(["create_ipsec_proposal", "update_ipsec_proposal"])(
       args,
       { ...args, enc_algorithms: "chacha20poly1305", auth_algorithms: "" },
     ]) {
-      command.mockClear().mockResolvedValueOnce("").mockResolvedValueOnce("");
+      command.mockClear();
+      if (name.startsWith("update")) command.mockResolvedValueOnce("*A");
+      command.mockResolvedValueOnce("");
+      if (name.startsWith("update")) command.mockResolvedValueOnce("true");
       await run(name, input);
-      expect(command.mock.calls[0]?.[0]).toContain(
+      expect(command.mock.calls.find(([text]) => / (add|set) /.test(text))?.[0]).toContain(
         `auth-algorithms="" enc-algorithms=${input.enc_algorithms}`,
       );
     }
   },
 );
+
+test.each([
+  ["profile", { lifetime: "1h500ms" }],
+  ["profile", { dpd_interval: "1500ms" }],
+  ["profile", { dpd_interval: "3601s" }],
+  ["profile", { dpd_maximum_failures: 101 }],
+  ["profile", { lifebytes: 4294967296 }],
+  ["proposal", { lifetime: "4294967296s" }],
+  ["proposal", { lifetime: "0.001s" }],
+  ["policy", { ipsec_protocols: "esp,ah" }],
+  ["peer", { port: 65536 }],
+] as const)("IPsec %s rejects invalid or lossy settings", async (kind, patch) => {
+  for (const op of ["create", "update"])
+    await expect(
+      run(`${op}_ipsec_${kind}`, { name: "lab", id: "*A", confirm: true, ...patch }),
+    ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("IPsec writes stop on ignored or conflicting options before device I/O", async () => {
+  for (const [name, input] of [
+    ["create_ipsec_policy", { template: true, src_port: 443 }],
+    ["update_ipsec_policy", { confirm: true, id: "*A", action: "none", tunnel: true }],
+    ["create_ipsec_peer", { name: "site", passive: true, port: 500 }],
+    ["update_ipsec_peer", { name: "site", port: 500, unset: ["port"] }],
+    ["create_ipsec_profile", { name: "site", dpd_interval: "0s", dpd_maximum_failures: 3 }],
+  ] as const)
+    expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("profile edits normalize whole seconds and verify the renamed ID", async () => {
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(
+    await run("update_ipsec_profile", {
+      name: "site",
+      new_name: "two sites",
+      lifetime: "4294967295s",
+      dpd_interval: "3600000ms",
+      dpd_maximum_failures: 100,
+      unset: ["lifebytes", "prf_algorithm"],
+    }),
+  ).toContain("verified *A");
+  const [lookup, write, read] = command.mock.calls.map(([text]) => text);
+  expect(lookup).toBe(":put [/ip ipsec profile find where name=site]");
+  expect(write).toContain(
+    'name="two sites" prf-algorithm=auto lifetime=4294967295s lifebytes=0 dpd-interval=3600s dpd-maximum-failures=100 numbers=*A',
+  );
+  expect(read).toContain("get number=*A value-name=name as-string");
+  expect(read).toContain('="two sites"');
+  expect(read).toContain(':totime "4294967295s"');
+});
+test("peer edits clear an override without disclosing PPK values", async () => {
+  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("").mockResolvedValueOnce("false");
+  const args = {
+    name: "site",
+    port: 0,
+    ppk_secret: "private-test",
+    unset: ["local_address", "comment"],
+  };
+  expect(await run("update_ipsec_peer", args)).toContain("unconfirmed");
+  expect(command.mock.calls[1][0]).toContain('local-address=0.0.0.0 port=0 comment=""');
+  expect(command.mock.calls[2][0]).not.toMatch(/ppk|private-test|print detail/);
+  command.mockResolvedValueOnce("*B").mockRejectedValueOnce(new Error("private-test"));
+  expect(await run("update_ipsec_peer", args)).toMatch(/^Error: IPsec update unconfirmed/);
+});
+test("IPsec edits and removals require a single stable match and confirm removal", async () => {
+  command.mockResolvedValueOnce("*A;*B").mockResolvedValueOnce("*A;*B");
+  expect(await run("update_ipsec_proposal", { name: "site", lifetime: "1h" })).toContain(
+    "ambiguous",
+  );
+  expect(await run("remove_ipsec_peer", { name: "site" })).toContain("ambiguous");
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("remove_ipsec_peer", { name: "site" })).toContain("unconfirmed");
+  expect(command.mock.calls[3][0]).toBe("/ip ipsec peer remove numbers=*A");
+});
+test("new policies verify the saved selectors on the returned ID without printing unrelated rows", async () => {
+  command.mockResolvedValueOnce("*D").mockResolvedValueOnce("1").mockResolvedValueOnce("false");
+  expect(
+    await run("create_ipsec_policy", {
+      action: "discard",
+      src_port: 0,
+      protocol: "tcp",
+      disabled: true,
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[0][0]).not.toMatch(/tunnel|encrypt/);
+  expect(command.mock.calls[2][0]).toContain('get number=*D value-name=src-port as-string]]="any"');
+  expect(command.mock.calls[2][0]).not.toContain("print detail");
+});
+
+test("IPsec checks complete algorithm sets without relying on RouterOS ordering", async () => {
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("true");
+  expect(
+    await run("create_ipsec_proposal", {
+      name: "site",
+      disabled: true,
+      enc_algorithms: "aes-128-gcm,aes-256-gcm",
+    }),
+  ).toContain("verified *F");
+  const check = command.mock.calls[2][0];
+  expect(check).toContain("[:len $choices0]=2");
+  for (const name of ["aes-128-gcm", "aes-256-gcm"])
+    expect(check).toContain(`[:find $choices0 "${name}"]`);
+  expect(check).toContain('value-name=auth-algorithms as-string]]=""');
+});

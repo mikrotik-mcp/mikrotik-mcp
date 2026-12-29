@@ -4,19 +4,21 @@
   "type": "object",
   "properties": {
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Restore the default values of these fields.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["comment"]
       }
     },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Current name of the IPsec proposal to update"
     },
     "new_name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "auth_algorithms": {
       "description": "For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication.",
@@ -29,7 +31,8 @@
       "type": "string"
     },
     "lifetime": {
-      "type": "string"
+      "type": "string",
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "comment": {
       "type": "string"
