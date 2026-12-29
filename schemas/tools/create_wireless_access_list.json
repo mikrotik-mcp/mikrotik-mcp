@@ -53,6 +53,12 @@
       "type": "string",
       "enum": ["default", "no-tag", "use-tag", "use-service-tag"]
     },
+    "management_protection_key": {
+      "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\0\\r\\n]+$"
+    },
     "signal_range": {
       "type": "string",
       "pattern": "^-?\\d{1,3}\\.\\.-?\\d{1,3}$",

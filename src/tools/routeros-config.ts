@@ -101,7 +101,14 @@ import {
   loggingVersionError,
   isRouterOS7253,
 } from "../core/routeros-v6";
-import { mac, wifiVersionError, wifiCredentials, appendWifiCredentials } from "./_wifi-options";
+import {
+  mac,
+  managementKey,
+  stationPassword,
+  wifiVersionError,
+  wifiCredentials,
+  appendWifiCredentials,
+} from "./_wifi-options";
 import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
 import { listEntryError, listResetCheck } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
@@ -1425,6 +1432,8 @@ async function snmpCredentialError(
   }
 }
 const editCredentialInputs = {
+  management_protection_key: managementKey,
+  mschapv2_password: stationPassword.optional(),
   ...ponInputs,
   authentication_password: snmpPassword
     .optional()
@@ -1636,6 +1645,7 @@ function applyWifiCredentials(
   psk?: string,
   password?: string,
   editing = false,
+  management?: string,
 ) {
   const credentials = (editing ? editableCredentials : creationCredentials)[menu];
   const field = Object.entries(credentials ?? {}).find(
@@ -1675,14 +1685,14 @@ function applyWifiCredentials(
       return "Error: Match one unicast MAC address.";
     if (menu === "/interface/wireless/access-list") {
       if (
-        !psk ||
-        psk.length < 8 ||
+        (!psk && !management) ||
+        (psk && psk.length < 8) ||
         changes.authentication !== true ||
         changes["mac-address-mask"] !== undefined ||
         changes.action !== undefined
       )
-        return "Error: Supply authentication=true and a client passphrase of at least eight characters for a single legacy MAC.";
-      cmd.set(field, psk);
+        return "Error: Supply authentication=true and a management key or a client passphrase of at least eight characters for a single legacy MAC.";
+      cmd.opt(field, psk).opt("management-protection-key", management);
       return;
     }
     if (changes["mac-address-mask"] === undefined) cmd.set("mac-address-mask", mask);
@@ -2623,7 +2633,9 @@ export const routerConfigTools: ToolModule = [
       } = args;
       const staged = stagedCredentials.get(menu);
       const secret = args[staged?.input ?? "secret"];
-      const wifi = !staged && !!(wifi_passphrase || wifi_eap_password);
+      const management = args.management_protection_key;
+      const station = args.mschapv2_password;
+      const wifi = !staged && !!(wifi_passphrase || wifi_eap_password || management);
       const supplied = (
         Object.keys(editCredentialInputs) as (keyof typeof editCredentialInputs)[]
       ).filter((key) => args[key] !== undefined);
@@ -2724,6 +2736,7 @@ export const routerConfigTools: ToolModule = [
           wifi_passphrase,
           wifi_eap_password,
           true,
+          management,
         );
         if (problem) return problem;
       }
@@ -2741,6 +2754,25 @@ export const routerConfigTools: ToolModule = [
         const error = prepareSyncChanges(changes, sync_password);
         if (error) return error;
         if (sync_password) cmd.set("password", sync_password);
+      }
+      let profile = staged?.profile;
+      if (menu === "/interface/wireless/security-profiles" && (station || management)) {
+        profile = station
+          ? {
+              check:
+                'and !default and mode=dynamic-keys and authentication-types=wpa2-eap and (eap-methods~"peap" or eap-methods~"eap-ttls-mschapv2") and mschapv2-username!=""',
+              requirement:
+                "a non-default dynamic-keys WPA2-EAP profile with an MSCHAPv2 username and PEAP or EAP-TTLS-MSCHAPv2",
+            }
+          : {
+              check:
+                "and !default and mode=dynamic-keys and (management-protection=allowed or management-protection=required)",
+              requirement:
+                "a non-default dynamic-keys profile with management protection allowed or required",
+            };
+        if (supplied.length !== 1 || Object.keys(changes).length)
+          return "Error: Rotate one legacy profile credential at a time without properties.";
+        cmd.opt("management-protection-key", management).opt("mschapv2-password", station);
       }
       if (staged && secret) {
         if (staged.profile && Object.keys(changes).length)
@@ -2900,7 +2932,7 @@ export const routerConfigTools: ToolModule = [
               .raw(
                 lora_auth_key
                   ? "and ssl=yes and (protocol=LNS or protocol=CUPS)"
-                  : (staged?.profile?.check ?? "and disabled=yes"),
+                  : (profile?.check ?? "and disabled=yes"),
               )
           : undefined;
       if (rotationCheck) {
@@ -2943,8 +2975,8 @@ export const routerConfigTools: ToolModule = [
                 ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
                 : args.socks5_password
                   ? "Error: Expected a disabled static SOCKSify service with a username."
-                  : staged?.profile
-                    ? `Error: Expected ${staged.profile.requirement}.`
+                  : profile
+                    ? `Error: Expected ${profile.requirement}.`
                     : staged
                       ? "Error: Expected a disabled, non-default credential record. Check the menu-specific requirements."
                       : !lora_auth_key && !scep_challenge_password
@@ -3029,6 +3061,8 @@ export const routerConfigTools: ToolModule = [
       if (verifyScripts)
         return (await verifyScripts(id)) ?? "Edit accepted. Event scripts verified.";
       if (rotationCheck) {
+        if (management) rotationCheck.raw('and management-protection-key!=""');
+        if (station) rotationCheck.raw('and mschapv2-password!=""');
         matchSettings(rotationCheck, changes);
         return (await executeMikrotikCommand(rotationCheck.build(), ctx).catch(() => "")).trim() ===
           "1"
@@ -4466,6 +4500,7 @@ export const routerConfigTools: ToolModule = [
                 (name === "environment" || name === "extra-mounts" || name === "secrets")) ||
               name === "pin" ||
               (a.menu === macsec && (name === "cak" || name === "ckn")) ||
+              name === "management-protection-key" ||
               name === "socks5-user" ||
               name === "tcp-md5-key" ||
               name === "encryption-key" ||

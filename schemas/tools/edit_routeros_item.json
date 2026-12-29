@@ -478,6 +478,18 @@
       },
       "additionalProperties": false
     },
+    "management_protection_key": {
+      "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\0\\r\\n]+$"
+    },
+    "mschapv2_password": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\0\\r\\n]+$",
+      "description": "Legacy PEAP or EAP-TTLS-MSCHAPv2 station password."
+    },
     "pon_loid": {
       "description": "Assigned PON logical ID, up to 24 bytes.",
       "type": "string",

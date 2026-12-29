@@ -171,6 +171,41 @@ test("all reviewed operations expose a live schema with an audit reason when req
   }
 });
 
+test("row reviews bind management keys to the exact target and hide them", async () => {
+  const tool = "edit_routeros_item";
+  const url = new URL("https://lab.invalid/api/routeros/schema?tool=edit_routeros_item");
+  const schema = await (await routerosRoutes(new Request(url), url)).json();
+  const menu = "/interface/wireless/security-profiles";
+  expect(schema.credentialMenus.management_protection_key.sort()).toEqual([
+    "/interface/wireless/access-list",
+    menu,
+  ]);
+  expect(schema.credentialMenus.mschapv2_password).toEqual([menu]);
+  const args = {
+    menu,
+    id: "*A",
+    confirm_target: `${menu} *A`,
+    management_protection_key: "fixture-key",
+    reason: "Rotate lab key",
+  };
+  const request = { device: "lab", tool, args };
+  expect((await review({ ...request, args: { ...args, confirm_target: "wrong" } })).status).toBe(
+    400,
+  );
+  const { summary, confirmation } = await review(request);
+  expect(confirmation).toBeTruthy();
+  expect(JSON.stringify(summary)).not.toContain("fixture-key");
+  expect(
+    (
+      await call({
+        ...request,
+        confirmation,
+        args: { ...args, management_protection_key: "changed" },
+      })
+    ).status,
+  ).toBe(409);
+  expect(command).not.toHaveBeenCalled();
+});
 test("settings reviews bind hidden User Manager inputs to their selected menu", async () => {
   const tool = "configure_routeros_settings";
   const url = new URL("https://lab.invalid/api/routeros/schema?tool=configure_routeros_settings");

@@ -2699,7 +2699,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     },
     "/interface/wireless/access-list": {
       values:
-        "allow-signal-out-of-range ap-tx-limit authentication client-tx-limit comment copy-from disabled forwarding interface mac-address place-before private-pre-shared-key signal-range time vlan-id vlan-mode",
+        "allow-signal-out-of-range ap-tx-limit authentication client-tx-limit comment copy-from disabled forwarding interface mac-address management-protection-key place-before private-pre-shared-key signal-range time vlan-id vlan-mode",
       aliases: {
         authentication: "action",
         "mac-address": "mac",
@@ -2712,7 +2712,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     },
     "/interface/wireless/security-profiles": {
       values:
-        "authentication-types comment copy-from disable-pmkid eap-methods group-ciphers group-key-update interim-update management-protection mschapv2-password mschapv2-username name radius-called-format radius-eap-accounting radius-mac-accounting radius-mac-authentication radius-mac-caching radius-mac-format radius-mac-mode supplicant-identity tls-certificate tls-mode unicast-ciphers wpa2-pre-shared-key",
+        "authentication-types comment copy-from disable-pmkid eap-methods group-ciphers group-key-update interim-update management-protection management-protection-key mschapv2-password mschapv2-username name radius-called-format radius-eap-accounting radius-mac-accounting radius-mac-authentication radius-mac-caching radius-mac-format radius-mac-mode supplicant-identity tls-certificate tls-mode unicast-ciphers wpa2-pre-shared-key",
       aliases: { "authentication-types": "authentication", "wpa2-pre-shared-key": "passphrase" },
     },
     "/ip/dhcp-server/network": {
@@ -3310,7 +3310,10 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
     "encryption-password": "encryption_password",
   },
   "/snmp": { "trap-community": "trap_community_id" },
-  "/interface/wireless/access-list": { "private-pre-shared-key": "wifi_passphrase" },
+  "/interface/wireless/access-list": {
+    "private-pre-shared-key": "wifi_passphrase",
+    "management-protection-key": "management_protection_key",
+  },
   "/ip/dhcp-server/config": { "radius-password": "secret" },
   "/user-manager/advanced": {
     "web-private-password": "web_private_password",
@@ -3332,7 +3335,15 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
   ...Object.fromEntries(
     Array.from(stagedCredentials, ([menu, { field, input }]) => [
       menu,
-      { [field]: input ?? "secret" },
+      {
+        [field]: input ?? "secret",
+        ...(menu === "/interface/wireless/security-profiles"
+          ? {
+              "management-protection-key": "management_protection_key",
+              "mschapv2-password": "mschapv2_password",
+            }
+          : {}),
+      },
     ]),
   ),
 };

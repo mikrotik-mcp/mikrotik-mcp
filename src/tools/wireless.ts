@@ -6,7 +6,6 @@
  * around a lot between v6 and v7, so every tool first auto-detects which wireless
  * command path the device speaks before issuing its real command.
  */
-import { ruleResolver } from "./_resolve-rule-id";
 import { addSelectors, addVerifiedRow, executeRuleCreate, rulePreview } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
@@ -28,6 +27,7 @@ import {
   applyWirelessSettings,
   profileInputs,
   appendProfile,
+  managementKey,
   mac,
 } from "./_wifi-options";
 import { cliOptions } from "./_cli-options";
@@ -743,8 +743,18 @@ For legacy systems:
       const error = appendProfile(cmd, check, modern, a);
       if (error) return error;
       if (a.copy_from) {
-        if (!(await ruleResolver(menu)(a.copy_from, ctx)))
-          return "Error: Security profile source missing.";
+        const source = new Cmd(`${menu} print count-only where`).set(".id", a.copy_from);
+        if (!modern) {
+          // RouterOS also copies credentials for authentication methods the new profile won't use.
+          source.raw(
+            'and wpa-pre-shared-key="" and static-key-0="" and static-key-1="" and static-key-2="" and static-key-3="" and static-sta-private-key=""',
+          );
+          if (!a.passphrase) source.raw('and wpa2-pre-shared-key=""');
+          if (!a.management_protection_key) source.raw('and management-protection-key=""');
+          if (!a.mschapv2_password) source.raw('and mschapv2-password=""');
+        }
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Security profile source missing or contains credentials without replacements.";
         cmd.set("copy-from", a.copy_from);
       }
       if ((await executeMikrotikCommand(unique, ctx)).trim() !== "0")
@@ -906,6 +916,7 @@ For legacy systems:
       ),
       ...wifiAccess.schema,
       ...legacyAccess.schema,
+      management_protection_key: managementKey,
       ...accessOptions.schema,
       place_before: z
         .string()
@@ -934,13 +945,13 @@ For legacy systems:
       const address: string = a.mac.toUpperCase();
       const mask: string | undefined = a.mac_address_mask?.toUpperCase();
       if (
-        a.copy_from &&
+        (a.copy_from || a.management_protection_key) &&
         (!a.disabled ||
           address === "00:00:00:00:00:00" ||
           Number.parseInt(address.slice(0, 2), 16) & 1 ||
           (mask && mask !== "FF:FF:FF:FF:FF:FF"))
       )
-        return "Error: Copy only to an exact unicast MAC with disabled=true.";
+        return "Error: Copy or set a management key only for an exact unicast MAC with disabled=true.";
       if (mask && mask !== "FF:FF:FF:FF:FF:FF") {
         const bytes = mask.split(":").map((part) => Number.parseInt(part, 16));
         if (address.split(":").some((part, i) => (Number.parseInt(part, 16) & ~bytes[i]!) !== 0))
@@ -959,6 +970,8 @@ For legacy systems:
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       const modern = V7_WIFI.includes(path);
+      if (a.management_protection_key && (modern || a.action !== "accept"))
+        return "Error: A management key requires a legacy wireless accept rule.";
       if (modern && legacyAccess.supplied(a))
         return "Error: Legacy access options require wireless.";
       if (
@@ -972,13 +985,25 @@ For legacy systems:
       accessOptions.append(cmd, a);
       (modern ? wifiAccess : legacyAccess).append(cmd, a);
       if (a.copy_from) {
-        if (!(await ruleResolver(`${path} access-list`)(a.copy_from, ctx)))
-          return "Error: Access rule source missing.";
+        const source = new Cmd(`${path} access-list print count-only where`).set(
+          ".id",
+          a.copy_from,
+        );
+        if (!modern) source.raw('and private-key=""');
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Access rule source missing or has a static private key.";
         cmd.set("copy-from", a.copy_from);
         if (modern && !mask) cmd.set("mac-address-mask", "FF:FF:FF:FF:FF:FF");
       }
       if (modern) cmd.set("action", a.action);
       else cmd.bool("authentication", a.action === "accept");
+      if (!modern && (a.management_protection_key || a.copy_from)) {
+        cmd.set(
+          "management-protection-key",
+          a.management_protection_key ? (a.preview ? "***" : a.management_protection_key) : "",
+        );
+        if (a.copy_from && !a.passphrase) cmd.set("private-pre-shared-key", "");
+      }
       if (a.passphrase)
         cmd.set(modern ? "passphrase" : "private-pre-shared-key", a.preview ? "***" : a.passphrase);
       let result: string;
@@ -999,12 +1024,17 @@ For legacy systems:
       const id = extractCreatedId(result);
       if (looksLikeError(result) || !id)
         return "Error: Access rule creation not confirmed. Inspect list_wireless_access_list before retrying.";
-      if (mask || a.passphrase || a.copy_from) {
+      if (mask || a.passphrase || a.copy_from || a.management_protection_key) {
         const check = new Cmd(`${path} access-list print count-only where`)
           .set(".id", id)
           .raw("and")
           .set("mac-address", address);
-        if (a.copy_from) check.raw("and").bool("disabled", true);
+        if (a.copy_from || a.management_protection_key) check.raw("and").bool("disabled", true);
+        if (a.management_protection_key) check.raw('and management-protection-key!=""');
+        if (!modern && a.copy_from) {
+          if (!a.management_protection_key) check.raw('and management-protection-key=""');
+          if (!a.passphrase) check.raw('and private-pre-shared-key=""');
+        }
         if (mask || (modern && a.copy_from))
           check.raw("and").set("mac-address-mask", mask ?? "FF:FF:FF:FF:FF:FF");
         if (modern) check.raw("and").set("action", a.action);

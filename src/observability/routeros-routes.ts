@@ -140,10 +140,17 @@ const fileTools = new Set([
   "fetch_from_router",
   "send_routeros_https_request",
 ]);
-const credentialMenus: Record<string, string[]> = {};
-for (const menu of Object.keys(globalSetFields))
-  for (const input of Object.values(editableCredentials[menu] ?? {}))
-    (credentialMenus[input] ??= []).push(menu);
+const credentialMenus = new Map<string, Record<string, string[]>>();
+for (const [tool, fields] of [
+  ["configure_routeros_settings", globalSetFields],
+  ["edit_routeros_item", rowEditFields],
+] as const) {
+  const inputs: Record<string, string[]> = {};
+  for (const menu of Object.keys(fields))
+    for (const input of Object.values(editableCredentials[menu] ?? {}))
+      (inputs[input] ??= []).push(menu);
+  credentialMenus.set(tool, inputs);
+}
 
 const configMaps = new Map([
   ["add_routeros_item", rowAddFields],
@@ -227,7 +234,7 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
         ? reply({
             ...schema,
             menuFields: configMaps.get(name),
-            credentialMenus: name === "configure_routeros_settings" ? credentialMenus : undefined,
+            credentialMenus: credentialMenus.get(name),
           })
         : reply({ error: "Operation unavailable." }, 403);
     }
@@ -297,11 +304,9 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
     }
     // The configuration tools also support menu-only field discovery. Their
     // confirmations become mandatory once a request includes changed fields.
-    const credentials =
-      tool === "configure_routeros_settings"
-        ? Object.keys(credentialMenus).filter((key) => args[key] !== undefined)
-        : [];
-    if (credentials.some((key) => !credentialMenus[key]!.includes(String(args.menu))))
+    const inputs = credentialMenus.get(tool) ?? {};
+    const credentials = Object.keys(inputs).filter((key) => args[key] !== undefined);
+    if (credentials.some((key) => !inputs[key]!.includes(String(args.menu))))
       return reply({ error: "Select credentials for this settings menu." }, 400);
     if (
       configMaps.has(tool) &&

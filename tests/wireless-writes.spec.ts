@@ -542,6 +542,62 @@ test("modern creation needs exactly one radio, parent or MLD selector", async ()
   expect(command.mock.calls.some(([cmd]) => cmd.includes("mld-name=mld1"))).toBe(true);
 });
 
+test("legacy management keys require protection and never appear in audit output", async () => {
+  const { auditArguments, redactAuditText } = await import("../src/observability/event");
+  const { assertMemorySafe } = await import("../src/memory/knowledge");
+  const args = { driver: "wireless", management_protection_key: "private fixture" };
+  command.mockResolvedValue("1");
+  expect(await profile(args)).toMatch(/^Error:/);
+  expect(await profile({ ...args, driver: "wifi", management_protection: "allowed" })).toMatch(
+    /^Error:/,
+  );
+  expect(command.mock.calls.every(([c]) => !c.includes(" add "))).toBe(true);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("");
+  expect(await profile({ ...args, management_protection: "required" })).toContain("created");
+  const add = command.mock.calls.at(-2)![0];
+  expect(add).toContain('management-protection-key="private fixture"');
+  expect(command.mock.calls.at(-1)?.[0]).toContain('management-protection-key!=""');
+  expect(
+    JSON.stringify(auditArguments("create_wireless_security_profile", args, false)),
+  ).not.toContain("private");
+  for (const text of [
+    add,
+    "management-protection-key: private fixture",
+    "mschapv2-password: private fixture",
+    JSON.stringify(args),
+  ]) {
+    expect(redactAuditText(text)).not.toContain("private");
+    expect(() => assertMemorySafe(text)).toThrow("credential vault");
+  }
+});
+test("stage exact legacy management overrides and clear both omitted client secrets on copy", async () => {
+  const args = {
+    driver: "wireless",
+    mac: "02:00:00:00:00:01",
+    action: "accept",
+    disabled: true,
+    management_protection_key: "private fixture",
+  };
+  const create = (patch = {}) => run("create_wireless_access_list", { ...args, ...patch });
+  command.mockResolvedValue("1");
+  for (const patch of [
+    { driver: "wifi" },
+    { action: "reject" },
+    { disabled: false },
+    { mac: "01:00:00:00:00:01" },
+  ])
+    expect(await create(patch)).toMatch(/^Error:/);
+  expect(await create({ preview: true })).not.toContain("private fixture");
+  expect(command.mock.calls.every(([c]) => !c.includes(" add "))).toBe(true);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+  expect(await create({ copy_from: "*A", management_protection_key: undefined })).toContain("*F");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(
+    'management-protection-key="" private-pre-shared-key=""',
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    'and management-protection-key="" and private-pre-shared-key=""',
+  );
+});
 const copySettings = { copy_from: "*A", disabled: true };
 test.each(["wifi", "wireless"])("copies an exact %s client with verified scope", async (driver) => {
   const input = {
@@ -560,7 +616,7 @@ test.each(["wifi", "wireless"])("copies an exact %s client with verified scope",
   expect(result).toContain("*F");
   expect(result).not.toContain("testphrase");
   expect(command.mock.calls[1]?.[0]).toBe(
-    `/interface ${driver} access-list print count-only where .id=*A`,
+    `/interface ${driver} access-list print count-only where .id=*A${driver === "wireless" ? ' and private-key=""' : ""}`,
   );
   const cmd = command.mock.calls[2]?.[0];
   expect(cmd).toContain("copy-from=*A");
@@ -587,6 +643,10 @@ test.each(["wifi", "wireless"])(
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce("1");
     expect(await run("create_wireless_security_profile", input)).toContain("profile created");
+    if (driver === "wireless")
+      expect(command.mock.calls[1]?.[0]).toContain(
+        'and management-protection-key="" and mschapv2-password=""',
+      );
     const cmd = command.mock.calls[3]?.[0];
     expect(cmd).toContain("copy-from=*A");
     expect(cmd).toContain(

@@ -1939,6 +1939,52 @@ test.each([
 });
 
 test.each([
+  ["security-profiles", "management-protection-key", "management-protection=required"],
+  ["security-profiles", "mschapv2-password", "mschapv2-username"],
+  [
+    "access-list",
+    "management-protection-key",
+    "authentication=yes and mac-address=02:00:00:00:00:01",
+  ],
+])("guards legacy %s edits for %s", async (scope, field, guard) => {
+  const menu = `/interface/wireless/${scope}`;
+  const key = field.replaceAll("-", "_");
+  const access = scope === "access-list";
+  const properties = access
+    ? { disabled: true, authentication: true, "mac-address": "02:00:00:00:00:01" }
+    : undefined;
+  const edit = (patch = {}) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties,
+      [key]: "private fixture",
+      ...patch,
+    });
+  for (const operation of ["add", "set"]) {
+    const meta = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation, field })) as string,
+    );
+    expect(meta.fields).toMatchObject([{ sensitive: true, input_key: key }]);
+    expect(bindings(`${menu}/${operation}`, [])[0]?.fields).toContain(field);
+  }
+  expect(await edit({ properties: { disabled: false } })).toMatch(/^Error:/);
+  expect(
+    await edit(access ? { mschapv2_password: "wrong" } : { wifi_passphrase: "another-secret" }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toMatch(/^Error:/);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit()).toContain("accepted");
+  expect(command.mock.calls.at(-3)?.[0]).toContain(guard);
+  expect(command.mock.calls.at(-2)?.[0]).toContain(`${field}="private fixture"`);
+  const check = command.mock.calls.at(-1)![0];
+  expect(check).toContain(`${field}!=""`);
+  expect(check).not.toContain("private fixture");
+});
+test.each([
   ["/interface/wireless/security-profiles", ""],
   ["/caps-man/security", ""],
   ["/caps-man/configuration", "security."],

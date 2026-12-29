@@ -153,6 +153,23 @@ printable ASCII `passphrase`. The default authentication is `wpa2-psk`. Modern
 drivers also accept `wpa3-psk` and `wpa2-psk,wpa3-psk`. Legacy drivers reject
 those choices. Creation leaves interface assignments unchanged.
 
+On legacy `wireless`, set `management_protection` to `allowed` or `required`
+when supplying `management_protection_key`. A
+[per-client key](https://manual.mikrotik.com/docs/wireless/abgn/wireless-interface/)
+overrides this profile key. Stage the override with `create_wireless_access_list`,
+`action=accept`, `disabled=true` and one unicast MAC. A copied legacy rule clears
+omitted management and client PSKs. A legacy security profile copy requires
+replacements for stored WPA2, management and MSCHAPv2 credentials. Create a
+fresh profile if the source has older WPA or static keys.
+
+To rotate one credential, use `edit_routeros_item` with `id` and `confirm_target`.
+Pass `management_protection_key` or `mschapv2_password` at the top level. For a
+non-default dynamic profile, omit `properties`. The station password requires
+WPA2-EAP, a configured MSCHAPv2 username and PEAP or EAP-TTLS-MSCHAPv2. For a
+client key, include `disabled=true`, `authentication=true` and the existing
+`mac-address` in `properties`. Use a trusted client and keep keys out of comments
+and audit reasons.
+
 `remove_wireless_security_profile(name)` checks for a unique match, direct
 interface references and modern configuration references. Failed checks stop
 the removal. Verify other dependencies before deleting a shared preset.

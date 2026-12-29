@@ -157,13 +157,22 @@ const station = cliOptions({
   "eap-certificate-mode": certificateMode,
   "eap-tls-certificate": value,
 });
+export const managementKey = value
+  .regex(/^[^\0\r\n]+$/)
+  .optional()
+  .describe(
+    "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
+  );
+export const stationPassword = value
+  .regex(/^[^\0\r\n]+$/)
+  .describe("Legacy PEAP or EAP-TTLS-MSCHAPv2 station password.");
 const legacyEap = cliOptions({
   "tls-mode": certificateMode,
   "tls-certificate": value,
   "supplicant-identity": value,
   "radius-eap-accounting": z.boolean(),
   "mschapv2-username": value,
-  "mschapv2-password": value,
+  "mschapv2-password": stationPassword,
 });
 const legacyProfile = cliOptions({
   "group-ciphers": z.literal("aes-ccm"),
@@ -269,6 +278,7 @@ export const profileInputs = {
   ...station.schema,
   ...legacyEap.schema,
   ...legacyProfile.schema,
+  management_protection_key: managementKey,
   eap_methods: z
     .union([modernMethods, legacyMethods])
     .optional()
@@ -320,7 +330,7 @@ export function appendProfile(
   if (!a.authentication.includes("-psk") && (a.multi_passphrase_group || a.wps === "push-button"))
     return "Error: A passphrase group or push-button WPS requires PSK authentication.";
   if (modern) {
-    if (legacyProfile.supplied(a) || legacyEap.supplied(a))
+    if (a.management_protection_key || legacyProfile.supplied(a) || legacyEap.supplied(a))
       return "Error: These settings require legacy wireless.";
     if (a.owe_transition_interface && a.authentication !== "owe")
       return "Error: Use OWE authentication with an OWE transition interface.";
@@ -359,7 +369,13 @@ export function appendProfile(
         !a.eap_methods?.split(",").some((x) => x === "peap" || x === "eap-ttls-mschapv2"))
     )
       return "Error: Legacy station password requires an MSCHAPv2 username and PEAP or EAP-TTLS-MSCHAPv2.";
-    cmd.set("mode", "dynamic-keys");
+    if (a.management_protection_key && !a.management_protection)
+      return "Error: Select allowed or required management protection with a key.";
+    cmd.set("mode", "dynamic-keys").opt("management-protection-key", a.management_protection_key);
+    if (a.management_protection)
+      check.raw("and").set("management-protection", a.management_protection);
+    if (a.management_protection_key) check.raw('and management-protection-key!=""');
+    if (a.mschapv2_password) check.raw('and mschapv2-password!=""');
     sharedProfile.append(cmd, a);
     legacyProfile.append(cmd, a);
     const mode = a.tls_mode ?? "verify-certificate";
