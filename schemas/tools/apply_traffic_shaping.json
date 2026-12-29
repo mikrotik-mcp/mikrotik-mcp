@@ -20,7 +20,7 @@
           "max_limit": {
             "type": "string",
             "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
           },
           "priority": {
             "default": 8,

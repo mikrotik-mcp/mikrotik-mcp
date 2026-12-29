@@ -142,6 +142,137 @@ test("inventory preserves full byte counts and separates durations from timestam
   );
 });
 
+test("queue quantities reject truncation and convert binary memory before sending", async () => {
+  for (const bad of [
+    { pcq_limit: "1.5KiB" },
+    { pcq_rate: "5G" },
+    { pcq_burst_time: "0s" },
+    { cake_overhead_scheme: "ether" },
+    { pcq_classifier: "src" },
+    { cake_rtt: "1ns" },
+    { fq_codel_target: "4294967296us" },
+    { codel_ce_threshold: "4294967295us" },
+    { cake_memlimit: "4GiB" },
+    { cake_bandwidth: "9223372036854775808" },
+  ]) {
+    await expect(run("create_queue_type", { name: "q", ...bad })).rejects.toThrow();
+  }
+  for (const bad of [
+    { bucket_size: "0.1/0.0001" },
+    { total_bucket_size: "11" },
+    { max_limit: "0/0.1" },
+    { burst_time: "1s/1.5s" },
+  ]) {
+    await expect(run("update_simple_queue", { name: "q", ...bad })).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  await run("create_queue_type", {
+    name: "q",
+    kind: "fq-codel",
+    fq_codel_memlimit: "1.5MiB",
+    fq_codel_target: "1.5ms",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("fq-codel-memlimit=1572864");
+  expect(command.mock.calls[0]?.[0]).toContain("fq-codel-target=1.5ms");
+});
+test("queue algorithm and inherited CAKE schemes cannot silently override manual settings", async () => {
+  expect(await run("create_queue_type", { name: "x", kind: "pcq", cake_nat: true })).toContain(
+    "not a pcq",
+  );
+  expect(
+    await run("create_queue_type", { name: "x", cake_rtt_scheme: "lan", cake_rtt: "5ms" }),
+  ).toContain("Clear cake_rtt_scheme");
+  command
+    .mockResolvedValueOnce("value=pcq")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("value=cake")
+    .mockResolvedValueOnce("value=ethernet");
+  expect(await run("create_queue_type", { name: "x", copy_from: "*F", cake_nat: true })).toContain(
+    "not a pcq",
+  );
+  expect(await run("update_queue_type", { name: "x", cake_overhead: 0 })).toContain(
+    "Clear cake_overhead_scheme",
+  );
+  expect(command.mock.calls).toHaveLength(4);
+  expect(command.mock.calls[3]?.[0]).toContain("get number=*F value-name=cake-overhead-scheme");
+});
+test("queue type changes preserve explicit clears", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("update_queue_type", {
+    name: "q",
+    kind: "cake",
+    cake_overhead_scheme: "",
+    cake_overhead: 32,
+  });
+  expect(command.mock.calls[1]?.[0]).toContain('cake-overhead-scheme=""');
+  command.mockClear();
+  await run("create_queue_type", { name: "new", kind: "pcq", pcq_classifier: "" });
+  expect(command.mock.calls[0]?.[0]).toContain('pcq-classifier=""');
+});
+test("queue clears use per-field values and reject conflicting assignments", async () => {
+  expect(await run("update_queue_tree", { name: "q", unset: ["parent"] })).toContain(
+    "Cannot unset",
+  );
+  expect(
+    await run("update_queue_type", { name: "q", cake_memlimit: "1MiB", unset: ["cake-memlimit"] }),
+  ).toContain("Cannot set and clear");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("value=cake");
+  await run("update_queue_type", { name: "q", cake_rtt: "15ms", unset: ["cake_rtt_scheme"] });
+  expect(command.mock.calls[2]?.[0]).toContain("cake-rtt=15ms cake-rtt-scheme=none");
+  command.mockClear();
+  await run("update_queue_tree", { name: "q", unset: ["burst-limit", "packet_mark"] });
+  expect(command.mock.calls[0]?.[0]).toContain('burst-limit=0 packet-mark=""');
+});
+test.each(["update_queue_tree", "update_simple_queue"])(
+  "%s verifies a renamed queue by its original ID",
+  async (name) => {
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("");
+    expect(await run(name, { name: "missing", new_name: "other" })).toContain(
+      "Expected exactly one",
+    );
+    expect(await run(name, { name: "q", new_name: "other", bucket_size: "0.235" })).toContain(
+      "verified on *A",
+    );
+    expect(command.mock.calls[3]?.[0]).toContain("set numbers=*A name=other bucket-size=");
+    expect(command.mock.calls[4]?.[0]).toContain("where .id=*A and name=other");
+  },
+);
+test("queue resets require an explicit identity and placement, and use the same quantity parsers", async () => {
+  const reset = (menu: string, properties: Record<string, unknown>) =>
+    run("reset_routeros_properties", { menu, id: "*A", properties });
+  expect(await reset("/queue/simple", {})).toContain("Specify a name");
+  expect(await reset("/queue/tree", { name: "q" })).toContain("parent and disabled");
+  expect(await reset("/queue/type", { name: "q", kind: "pcq", "cake-mpu": 1 })).toContain(
+    "not a pcq",
+  );
+  expect(await reset("/queue/tree", { name: "q", "burst-time": "0.5s" })).toContain("burst-time");
+  expect(command).not.toHaveBeenCalled();
+});
+test("queue tables preserve fractional times and format bucket thousandths", async () => {
+  await run("read_routeros_table", {
+    menu: "/queue/type",
+    fields: ["fq-codel-target", "codel-ce-threshold", "cake-rtt"],
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'duration in={"fq-codel-target";"codel-ce-threshold";"cake-rtt"}',
+  );
+  const menu = "/queue/tree",
+    value_name = "bucket-size",
+    id = "*A";
+  await run("read_routeros_table", { menu, fields: [value_name] });
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'get number=($item->".id") value-name=bucket-size as-string',
+  );
+  await run("read_routeros_table", { menu, id, value_name });
+  await run("read_routeros_table", { menu, id, value_name, as_string: false });
+  expect(command.mock.calls[2]?.[0]).toContain("as-string");
+  expect(command.mock.calls[3]?.[0]).not.toContain("as-string");
+});
 test("the actual CAPsMAN table reads inherited values and allows explicit native get", async () => {
   const menu = "/caps-man/actual-interface-configuration",
     id = "*6",

@@ -1710,13 +1710,20 @@ test.each([
   ["/ipv6/pool", "and !dynamic"],
 ])("reset rejects dynamic records before reading %s", async (menu, guard) => {
   command
-    .mockResolvedValueOnce("self reset cmd\nchild numbers arg\nchild name arg")
+    .mockResolvedValueOnce(
+      "self reset cmd\nchild numbers arg\nchild name arg\nchild target arg\nchild disabled arg",
+    )
     .mockResolvedValueOnce("0");
   expect(
     await run(resetTool, {
       menu,
       id: "*0",
-      properties: menu === "/ipv6/pool" ? { name: "pool" } : {},
+      properties:
+        menu === "/ipv6/pool"
+          ? { name: "pool" }
+          : menu === "/queue/simple"
+            ? { name: "lab", target: "192.0.2.1", disabled: true }
+            : {},
     }),
   ).toContain("static reset target");
   expect(command.mock.calls.map(([c]) => c).slice(1)).toEqual([
@@ -1752,8 +1759,8 @@ test.each([
   ],
   [
     "/queue/type",
-    { kind: "cake", "cake-autorate-ingress": true },
-    "kind=cake cake-autorate-ingress=yes",
+    { kind: "cake", "cake-autorate-ingress": true, name: "lab" },
+    "kind=cake cake-autorate-ingress=yes name=lab",
   ],
   [
     "/ipv6/nd",

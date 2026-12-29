@@ -12,6 +12,7 @@
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
+import { sizePattern, exactByteCount } from "../core/routeros-parse";
 import { addSelectors } from "./_create-rule";
 import { prepareSelectorChange } from "./_checked-write";
 import { rowId } from "./_row-operation";
@@ -99,21 +100,6 @@ async function availableDisk(slot: string, ctx: ToolContext, minimumSize = 0, so
 }
 
 const diskName = z.string().trim().min(1);
-const sizePattern = /^(\d+)(?:\.(\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$/;
-// RouterOS rejects e.g. 4MiB and 4MB. Keep offsets exact even above 2^53.
-function diskBytes(value: string | number) {
-  if (typeof value === "number" && !Number.isSafeInteger(value)) return;
-  const text = String(value);
-  if (text.length > 64) return;
-  const match = sizePattern.exec(text);
-  if (!match) return;
-  const fraction = match[2] ?? "";
-  const unit = BigInt(match[3] ? "KMGTPE".indexOf(match[3].toUpperCase()) + 1 : 0);
-  const scaled = BigInt(match[1]! + fraction) * (match[4] ? 1024n : 1000n) ** unit;
-  const divisor = 10n ** BigInt(fraction.length);
-  const count = scaled / divisor;
-  if (scaled % divisor === 0n && count <= 9223372036854775807n) return count.toString();
-}
 const bytes = z
   .union([
     z.number().int().nonnegative(),
@@ -121,7 +107,10 @@ const bytes = z
       .string()
       .max(64)
       .regex(sizePattern)
-      .refine((value) => diskBytes(value) !== undefined, "Use a whole byte count up to 2^63-1."),
+      .refine(
+        (value) => exactByteCount(value) !== undefined,
+        "Use a whole byte count up to 2^63-1.",
+      ),
   ])
   .describe(
     "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1.",
@@ -204,7 +193,7 @@ function diskOptions(input: StorageInput) {
   ] as const) {
     const value = input[field];
     if (value === undefined || value === "auto" || value === "none") continue;
-    const count = diskBytes(value);
+    const count = exactByteCount(value);
     if (count === undefined) throw new Error(`Invalid byte count for ${field}.`);
     result[field] = count;
   }

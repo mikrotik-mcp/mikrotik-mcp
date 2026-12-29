@@ -72,9 +72,11 @@ describe("update_* tools", () => {
     expect(set).toContain("dst-port=8080");
   });
 
-  test("a Cmd-built tool (update_simple_queue) appends the unset fragment", async () => {
-    await run("update_simple_queue", { name: "q1", unset: ["burst-limit"] });
-    expect(issued().some((text) => /\/queue simple set .* !burst-limit$/.test(text))).toBe(true);
+  test("simple queues use native time and paired burst clears", async () => {
+    await run("update_simple_queue", { name: "q1", unset: ["burst-limit", "time"] });
+    expect(
+      issued().some((text) => /\/queue simple set .* burst-limit=0\/0 !time$/.test(text)),
+    ).toBe(true);
   });
 
   test("every RouterOS item update tool exposes `unset`", () => {

@@ -67,7 +67,14 @@ import { z } from "zod";
 import { lteFields, ltePin, legacyLte } from "./lte";
 import { graphAddress, graphCommentError } from "./tool-graphing";
 import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
-import { pairedFields, queuePairValue, queuePair, queuePriority } from "./queue";
+import {
+  pairedFields,
+  queueTypeIssue,
+  normalizeQueueReset,
+  queuePairValue,
+  queuePair,
+  queuePriority,
+} from "./queue";
 import {
   vlanId,
   routeDistance,
@@ -2527,7 +2534,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
@@ -2570,9 +2577,29 @@ export const routerConfigTools: ToolModule = [
         properties["check-certificate"] ??= "yes";
       }
       const keys = Object.keys(properties);
+      const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
+      if (queue) {
+        const error = normalizeQueueReset(menu, properties);
+        if (error) return error;
+      }
       if (keys.length || menu === selectRule) {
         const problem = await applyFields(ctx, menu, cmd, spec, properties);
         if (problem) return problem;
+      }
+      if (queue) {
+        if (!String(properties.name ?? "").trim())
+          return "Error: Specify a name. RouterOS otherwise resets the queue name to an empty string.";
+        if (menu === "/queue/type") {
+          const input = Object.fromEntries(
+            Object.entries(properties).map(([k, v]) => [k.replaceAll("-", "_"), v]),
+          );
+          const error = await queueTypeIssue(input, properties.kind?.toString(), ctx);
+          if (error) return error;
+        } else {
+          const field = menu === "/queue/simple" ? "target" : "parent";
+          if (!String(properties[field] ?? "").trim() || typeof properties.disabled !== "boolean")
+            return `Error: Specify ${field} and disabled explicitly for a queue reset.`;
+        }
       }
       if (menu === isisTemplate && !properties.interfaces)
         return "Error: IS-IS template reset requires interfaces.";

@@ -549,6 +549,16 @@ Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and
 
 A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
 
+## Set queue limits and verify the saved values
+
+Select a [queue type](https://manual.mikrotik.com/docs/cli-reference/queue/type/) before choosing its parameters. For example, pass `{"name":"lab","kind":"fq-codel","fq_codel_target":"1.5ms","fq_codel_memlimit":"1.5MiB"}` to `create_queue_type`. The tool sends 1572864 bytes because CHR 7.26rc4 truncated `1.5MiB` to 1 MiB. PCQ limits use KiB. Rates use decimal bits per second.
+
+A CAKE preset can override manual settings, including on a copy. To replace both presets, pass `{"name":"lab-cake","cake_rtt_scheme":"none","cake_rtt":"15ms","cake_overhead_scheme":"","cake_overhead":32}` to `update_queue_type`. Check the saved values with `get_queue_type`. Other queues may share this type.
+
+[Simple queues](https://manual.mikrotik.com/docs/cli-reference/queue/simple/) accept upload/download pairs such as `1M/5M`. A single value applies in both directions. [Queue tree](https://manual.mikrotik.com/docs/cli-reference/queue/tree/) limits take a single value. Use whole seconds for burst times and increments of 0.001 for bucket sizes. `read_routeros_table` displays `0.235` for a tree bucket or simple queue total bucket. Set `as_string` to `false` with `value_name` to read the raw `235`.
+
+To clear a burst limit, use `unset: ["burst-limit"]` on the update tool. It sends `0/0` for a simple queue and `0` for a tree. A full reset also changes omitted settings. Supply `name` and the intended `disabled` state together with `target` for simple queues or `parent` for trees. For queue types, supply `name` and include `kind` when setting algorithm parameters.
+
 ## Check account limits
 
 Use `read_routeros_table` with `fields` set to `["limit-bytes-in", "limit-bytes-out"]` on `/ppp/secret` or `/ip/hotspot/user`. [PPP](https://manual.mikrotik.com/docs/cli-reference/ppp/secret/) counts bytes per session. [HotSpot](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/user/) counts across sessions and also supports `limit-bytes-total`. A zero limit is unlimited.

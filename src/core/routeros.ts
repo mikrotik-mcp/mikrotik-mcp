@@ -213,9 +213,14 @@ export function splitHostPort(value: string): { host: string; port?: number } {
   return { host: v };
 }
 
-// RouterOS rejects !comment and !log-prefix. An empty string clears either field.
+// RouterOS uses an explicit empty string to clear these fields.
 function clearsWithEmptyString(name: string) {
-  return name === "comment" || name === "log-prefix";
+  return (
+    name === "comment" ||
+    name === "log-prefix" ||
+    name === "cake-overhead-scheme" ||
+    name === "pcq-classifier"
+  );
 }
 
 /**

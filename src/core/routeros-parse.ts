@@ -142,6 +142,22 @@ export function parseCertExpiry(detail: string, nowMs: number): CertExpiry[] {
   return out;
 }
 
+export const sizePattern = /^(\d+)(?:\.(\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$/;
+// Keep user-supplied sizes exact above 2^53 and reject fractional bytes.
+export function exactByteCount(value: string | number) {
+  if (typeof value === "number" && !Number.isSafeInteger(value)) return;
+  const text = String(value);
+  if (text.length > 64) return;
+  const match = sizePattern.exec(text);
+  if (!match) return;
+  const fraction = match[2] ?? "";
+  const unit = BigInt(match[3] ? "KMGTPE".indexOf(match[3].toUpperCase()) + 1 : 0);
+  const scaled = BigInt(match[1]! + fraction) * (match[4] ? 1024n : 1000n) ** unit;
+  const divisor = 10n ** BigInt(fraction.length);
+  const count = scaled / divisor;
+  if (scaled % divisor === 0n && count <= 9223372036854775807n) return count.toString();
+}
+
 /** Parse a RouterOS size string (`256.0MiB`, `1.2 GiB`, `12345`, `1280KiB`) to bytes. */
 export function parseSize(s: string | undefined): number | undefined {
   if (!s) return undefined;

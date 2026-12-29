@@ -568,7 +568,7 @@ test("create_queue_type builds the requested command", async () => {
 });
 
 test("update_queue_type builds the requested command", async () => {
-  command.mockResolvedValueOnce("*F");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("value=fq-codel");
   await run("update_queue_type", { name: "q", fq_codel_flows: 128, fq_codel_ecn: false });
   expect(issued()).toContain("fq-codel-flows=128");
   expect(issued()).toContain("fq-codel-ecn=no");
@@ -747,13 +747,13 @@ test("queue reset previews both directions before applying", async () => {
   const base = { menu: "/queue/simple", id: "*A" };
   command
     .mockResolvedValueOnce(
-      "self reset cmd\nchild numbers arg\nchild max-limit arg\nchild priority arg",
+      "self reset cmd\nchild numbers arg\nchild name arg\nchild target arg\nchild disabled arg\nchild max-limit arg\nchild priority arg",
     )
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*A name=q");
   const preview = await run("reset_routeros_properties", {
     ...base,
-    properties: { "max-limit": "1M", priority: 4 },
+    properties: { name: "q", target: "192.0.2.1", disabled: true, "max-limit": "1M", priority: 4 },
   });
   expect(preview).toContain("max-limit=1M/1M");
   expect(preview).toContain("priority=4/4");

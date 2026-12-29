@@ -9,6 +9,9 @@ import { resolveSingleRowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { parseItemId } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
+import { exactByteCount } from "../core/routeros-parse";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { prepareRename, replacementName } from "./_checked-write";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
@@ -52,23 +55,104 @@ async function verifyCreate(
   return `${label} creation completed but unable to verify.`;
 }
 
-// These limits also accepted scaled and hexadecimal text in update_queue_type.
-function queueCount(min: number, max = 4294967295) {
-  const count = z.int().min(min).max(max);
+const uint32 = 4294967295;
+function scaledValue(raw: string) {
+  if (raw.length > 64) return;
+  if (/^0x[\da-f]+$/i.test(raw)) return BigInt(raw);
+  if (!/^\d+(?:\.\d+)?[kKMGTP]?$/.test(raw)) return;
+  const value = exactByteCount(raw);
+  return value === undefined ? undefined : BigInt(value);
+}
+function queueCount(min: number, max = uint32) {
   const text = z
     .string()
     .trim()
-    .regex(/^(?:0x[0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?[kKMG]?)$/)
     .refine((raw) => {
-      const unit = raw.slice(-1);
-      const scale =
-        unit === "G" ? 1e9 : unit === "M" ? 1e6 : unit === "K" || unit === "k" ? 1e3 : 1;
-      const value = Number(scale === 1 ? raw : raw.slice(0, -1)) * scale;
-      return value >= min && value <= max;
-    }, `Expected ${min}..${max}`);
-  return z.union([count, text]).optional();
+      const value = scaledValue(raw);
+      return value !== undefined && value >= min && value <= max;
+    }, `Expected a whole count from ${min} to ${max}.`);
+  return z.union([z.int().min(min).max(max), text]).optional();
 }
+// RouterOS truncates 1.5MiB to 1MiB before scaling. Send an exact byte count.
+function memoryBytes(text: string) {
+  if (text.length > 64) return;
+  if (/^0x[\da-f]+$/i.test(text)) return BigInt(text).toString();
+  const m = /^(\d+(?:\.\d+)?)(?:([kKMG])(?:iB?)?)?$/.exec(text);
+  if (!m) return;
+  return exactByteCount(m[1]! + (m[2] ? `${m[2]}i` : ""));
+}
+const memoryLimit = z
+  .string()
+  .trim()
+  .refine((v) => {
+    const bytes = memoryBytes(v);
+    return bytes !== undefined && BigInt(bytes) <= uint32;
+  }, "Expected 0..4294967295 whole bytes.")
+  .overwrite((v) => memoryBytes(v) ?? v)
+  .describe("Whole bytes or binary units such as 1536KiB or 1.5MiB. Maximum 4294967295 bytes.")
+  .optional();
 
+const pcqSize = z
+  .union([
+    z.uint32().positive(),
+    z
+      .string()
+      .trim()
+      .max(64)
+      .regex(/^(?:0x[\da-fA-F]+|\d+(?:[kK](?:iB)?)?)$/)
+      .refine((v) => {
+        const count = Number(v.replace(/[kK](?:iB)?$/, ""));
+        return count >= 1 && count <= uint32;
+      }),
+  ])
+  .describe("PCQ queue size in KiB, e.g. 50 or 50KiB.")
+  .optional();
+
+function queueTime(unit: "s" | "us", min = 0, max = uint32) {
+  const scale = unit === "s" ? 1000000000n : 1000n;
+  const hint = `Use ${min}..${max} whole ${unit === "s" ? "seconds" : "microseconds"} in RouterOS duration syntax.`;
+  return z
+    .string()
+    .trim()
+    .refine((v) => {
+      const ns = routerOSDurationNanos(v);
+      return (
+        ns !== null && ns % scale === 0n && ns >= BigInt(min) * scale && ns <= BigInt(max) * scale
+      );
+    }, hint)
+    .describe(hint);
+}
+const microseconds = queueTime("us").optional();
+// The maximum unsigned CE threshold is the unset sentinel.
+const ceThreshold = queueTime("us", 0, uint32 - 1).optional();
+const burstTime = queueTime("s");
+const bucket = z
+  .string()
+  .trim()
+  .regex(/^(?:\d+(?:\.\d{0,3}0*)?|\.\d{1,3}0*)$/)
+  .refine((v) => Number(v) <= 10)
+  .describe("Token bucket multiplier from 0 to 10 in steps of 0.001.");
+function queueRate(max: bigint) {
+  const hint = `Whole bits per second through ${max}. Use e.g. 512k, 2.5M or 1G.`;
+  return z
+    .string()
+    .trim()
+    .refine((raw) => {
+      const n = scaledValue(raw);
+      return n !== undefined && n <= max;
+    }, hint)
+    .describe(hint);
+}
+const rate = queueRate(9223372036854775807n);
+const pcqRate = queueRate(4294967295n).optional();
+function choices(values: string[]) {
+  const hint = `Comma-separated values from ${values.join(", ")}. Use an empty string to clear.`;
+  return z
+    .string()
+    .refine((v) => !v || v.split(",").every((x) => values.includes(x)), hint)
+    .describe(hint)
+    .optional();
+}
 const queueLimits = {
   pfifo_limit: queueCount(1),
   bfifo_limit: queueCount(1000),
@@ -79,13 +163,13 @@ const queueLimits = {
   red_max_threshold: queueCount(0),
   red_burst: queueCount(0),
   red_avg_packet: queueCount(1, 65535),
-  mq_pfifo_limit: z.uint32().min(1).optional(),
-  codel_limit: z.int().min(0).max(4294967295).optional(),
-  fq_codel_limit: z.int().min(0).max(4294967295).optional(),
-  fq_codel_quantum: z.int().min(0).max(4294967295).optional(),
-  fq_codel_flows: z.int().min(0).max(4294967295).optional(),
-  pcq_limit: z.uint32().min(1).optional(),
-  pcq_total_limit: z.uint32().min(1).optional().describe("Total PCQ queue size in KiB"),
+  mq_pfifo_limit: queueCount(1),
+  codel_limit: queueCount(0),
+  fq_codel_limit: queueCount(0),
+  fq_codel_quantum: queueCount(0),
+  fq_codel_flows: queueCount(0),
+  pcq_limit: pcqSize,
+  pcq_total_limit: pcqSize,
 };
 
 const QueueKind = z.enum([
@@ -134,6 +218,121 @@ const CakeFlowmode = z.enum([
 const CakeDiffserv = z.enum(["precedence", "besteffort", "diffserv3", "diffserv4", "diffserv8"]);
 const CakeAckFilter = z.enum(["filter", "aggressive", "none"]);
 
+const queueTypeOptions = {
+  ...queueLimits,
+  cake_rtt_scheme: CakeRttScheme.optional(),
+  codel_ce_threshold: ceThreshold,
+  codel_ecn: z.boolean().optional(),
+  codel_interval: microseconds,
+  codel_target: microseconds,
+  fq_codel_ce_threshold: ceThreshold,
+  fq_codel_ecn: z.boolean().optional(),
+  fq_codel_memlimit: memoryLimit,
+  cake_flowmode: CakeFlowmode.optional(),
+  cake_nat: z.boolean().optional(),
+  cake_overhead: z.number().int().min(-64).max(256).optional(),
+  cake_mpu: z.number().int().min(0).max(256).optional(),
+  cake_diffserv: CakeDiffserv.optional(),
+  cake_ack_filter: CakeAckFilter.optional(),
+  cake_rtt: microseconds,
+  cake_wash: z.boolean().optional(),
+  cake_overhead_scheme: choices([
+    "bridged-llcsnap",
+    "bridged-ptm",
+    "bridged-vcmux",
+    "conservative",
+    "docsis",
+    "ether-vlan",
+    "ethernet",
+    "ipoa-llcsnap",
+    "ipoa-vcmux",
+    "pppoa-llc",
+    "pppoa-vcmux",
+    "pppoe-llcsnap",
+    "pppoe-ptm",
+    "pppoe-vcmux",
+    "raw",
+    "via-ethernet",
+  ]),
+  cake_bandwidth: rate.optional(),
+  cake_atm: CakeAtm.optional().describe("Link-layer ATM/PTM compensation"),
+  cake_autorate_ingress: z.boolean().optional().describe("Automatic ingress rate estimation"),
+  cake_memlimit: memoryLimit,
+  pcq_rate: pcqRate,
+  pcq_classifier: choices(["src-address", "dst-address", "src-port", "dst-port"]),
+  pcq_burst_rate: pcqRate,
+  pcq_burst_threshold: pcqRate,
+  pcq_burst_time: queueTime("s", 1).optional(),
+  pcq_src_address_mask: z
+    .number()
+    .int()
+    .min(0)
+    .max(32)
+    .optional()
+    .describe("IPv4 src classifier mask bits (0-32)"),
+  pcq_dst_address_mask: z
+    .number()
+    .int()
+    .min(0)
+    .max(32)
+    .optional()
+    .describe("IPv4 dst classifier mask bits (0-32)"),
+  pcq_src_address6_mask: z
+    .number()
+    .int()
+    .min(0)
+    .max(128)
+    .optional()
+    .describe("IPv6 src classifier mask bits (0-128)"),
+  pcq_dst_address6_mask: z
+    .number()
+    .int()
+    .min(0)
+    .max(128)
+    .optional()
+    .describe("IPv6 dst classifier mask bits (0-128)"),
+  fq_codel_target: microseconds,
+  fq_codel_interval: microseconds,
+};
+
+// RouterOS accepts another algorithm's fields but omits them from the saved row.
+export async function queueTypeIssue(
+  options: Record<string, unknown>,
+  kind: string | undefined,
+  ctx: ToolContext,
+  source?: string,
+) {
+  const parameters = Object.keys(options).filter(
+    (k) => Object.hasOwn(queueTypeOptions, k) && options[k] !== undefined,
+  );
+  if (!parameters.length) return;
+  const read = async (key: string) => {
+    const cmd = new Cmd("/queue type get").set("number", source!).set("value-name", key);
+    const raw = (
+      await executeMikrotikCommand(`:put ("value=" . [:tostr [${cmd.build()}]])`, ctx).catch(
+        () => "",
+      )
+    ).trim();
+    return raw.startsWith("value=") ? raw.slice(6) : undefined;
+  };
+  const selected = kind ?? (source ? await read("kind") : undefined);
+  if (!selected || !QueueKind.safeParse(selected).success)
+    return "Error: Cannot verify queue kind. Specify the algorithm explicitly.";
+  const wrong = parameters.find((k) => !k.startsWith(`${selected.replaceAll("-", "_")}_`));
+  if (wrong) return `Error: ${wrong} is not a ${selected} parameter. No change sent.`;
+  if (selected !== "cake") return;
+  // A selected scheme wins even when RouterOS reports a successful manual override.
+  for (const [scheme, clear, fields] of [
+    ["cake_rtt_scheme", "none", ["cake_rtt"]],
+    ["cake_overhead_scheme", "", ["cake_overhead", "cake_mpu", "cake_atm"]],
+  ] as const) {
+    if (!fields.some((k) => options[k] !== undefined)) continue;
+    const mode = options[scheme] ?? (source ? await read(scheme.replaceAll("_", "-")) : clear);
+    if (mode !== clear && mode !== "")
+      return `Error: Clear ${scheme} with ${JSON.stringify(clear)} to use manual values. No change sent.`;
+  }
+}
+
 export const queueTypeChoices = {
   kind: QueueKind.options,
   "cake-rtt-scheme": CakeRttScheme.options,
@@ -163,9 +362,125 @@ export const queuePriority = z
   .describe(
     "Upload/download priority, e.g. 1/4. One priority applies to both directions (1 highest, 8 lowest).",
   );
-export const queueBandwidth = queuePairValue.describe(
-  "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions.",
-);
+function directional(schema: z.ZodString) {
+  return queuePairValue
+    .refine(
+      (value) => value.split("/").every((part) => schema.safeParse(part).success),
+      schema.description!,
+    )
+    .describe(`Upload/download pair or one value for both directions. ${schema.description}`);
+}
+export const queueBandwidth = directional(rate);
+const treeOptions = {
+  max_limit: rate.optional(),
+  limit_at: rate.optional(),
+  burst_limit: rate.optional(),
+  burst_threshold: rate.optional(),
+  burst_time: burstTime.optional(),
+  bucket_size: bucket.optional(),
+};
+const simpleOptions = {
+  max_limit: queueBandwidth.optional(),
+  limit_at: queueBandwidth.optional(),
+  burst_limit: queueBandwidth.optional(),
+  burst_threshold: queueBandwidth.optional(),
+  burst_time: directional(burstTime).optional(),
+  bucket_size: directional(bucket).optional(),
+  total_max_limit: rate.optional(),
+  total_limit_at: rate.optional(),
+  total_burst_limit: rate.optional(),
+  total_burst_threshold: rate.optional(),
+  total_burst_time: burstTime.optional(),
+  total_bucket_size: bucket.optional(),
+};
+// Reset takes raw CLI names. Reuse the same parsers and unit conversions as add and set.
+export function normalizeQueueReset(
+  menu: string,
+  properties: Record<string, string | number | boolean>,
+) {
+  const schemas: Record<string, z.ZodType> =
+    menu === "/queue/simple"
+      ? simpleOptions
+      : menu === "/queue/tree"
+        ? treeOptions
+        : queueTypeOptions;
+  for (const [key, value] of Object.entries(properties)) {
+    const name = key.replaceAll("-", "_");
+    if (!Object.hasOwn(schemas, name)) continue;
+    if (typeof value === "number" && !Number.isSafeInteger(value) && !key.endsWith("bucket-size"))
+      return "Error: Supply whole numbers or exact quantities as strings.";
+    const schema = schemas[name]!;
+    // The generic field validator supplies the enum checks and messages.
+    if (Object.hasOwn(queueTypeChoices, key)) continue;
+    let parsed = schema.safeParse(value);
+    if (!parsed.success && typeof value === "number") parsed = schema.safeParse(String(value));
+    if (
+      !parsed.success &&
+      typeof value === "string" &&
+      /^-?\d+$/.test(value) &&
+      Number.isSafeInteger(Number(value))
+    )
+      parsed = schema.safeParse(Number(value));
+    if (!parsed.success) return `Error: Invalid ${key}. ${parsed.error.issues[0]?.message}`;
+    properties[key] = parsed.data as string | number | boolean;
+  }
+}
+
+// Only dst, target and time support native !field. Other clears need explicit values.
+const typeClears = {
+  cake_rtt_scheme: "none",
+  cake_overhead_scheme: "",
+  pcq_classifier: "",
+  codel_ce_threshold: "4294967295us",
+  fq_codel_ce_threshold: "4294967295us",
+  cake_memlimit: "0",
+  cake_autorate_ingress: "no",
+};
+const treeClears = {
+  comment: "",
+  packet_mark: "",
+  burst_limit: "0",
+  burst_threshold: "0",
+  burst_time: "0s",
+};
+const simpleClears = {
+  comment: "",
+  packet_marks: "",
+  dst: null,
+  target: null,
+  time: null,
+  burst_limit: "0/0",
+  burst_threshold: "0/0",
+  burst_time: "0s/0s",
+  total_burst_limit: "0",
+  total_burst_threshold: "0",
+  total_burst_time: "0s",
+};
+function queueUnset(values: object) {
+  return unsetProperties.describe(
+    `Clear specific fields using their RouterOS syntax. Supported fields: ${Object.keys(values).join(", ")}.`,
+  );
+}
+function clearQueueFields(
+  cmd: Cmd,
+  input: Record<string, unknown> & { unset?: string[] },
+  defaults: Record<string, string | null>,
+) {
+  const cleared: Record<string, string | null> = {};
+  for (const raw of input.unset ?? []) {
+    const key = raw.replaceAll("-", "_");
+    if (!Object.hasOwn(defaults, key))
+      return `Error: Cannot unset ${raw}. Specify the new value directly.`;
+    if (input[key] !== undefined) return `Error: Cannot set and clear ${raw} together.`;
+    const field = key.replaceAll("_", "-"),
+      value = defaults[key] ?? null;
+    if (value === null) cmd.unset([field]);
+    else cmd.set(field, value);
+    cleared[key] = value;
+  }
+  return cleared;
+}
+
 // RouterOS requires both directions even for symmetric settings.
 export function queuePair(value: string | undefined) {
   return value === undefined || value.includes("/") ? value : `${value}/${value}`;
@@ -186,75 +501,14 @@ export const queueTools: ToolModule = [
       "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      ...queueLimits,
-      cake_rtt_scheme: CakeRttScheme.optional(),
-      codel_ce_threshold: z.string().trim().min(1).optional(),
-      codel_ecn: z.boolean().optional(),
-      codel_interval: z.string().trim().min(1).optional(),
-      codel_target: z.string().trim().min(1).optional(),
-      fq_codel_ce_threshold: z.string().trim().min(1).optional(),
-      fq_codel_ecn: z.boolean().optional(),
-      fq_codel_memlimit: z.string().trim().min(1).optional(),
-
       name: z.string().trim().min(1),
       kind: QueueKind.optional().describe("Defaults to cake. Copies inherit the source kind."),
-      cake_flowmode: CakeFlowmode.optional(),
-      cake_nat: z.boolean().optional(),
-      cake_overhead: z.number().int().min(-64).max(256).optional(),
-      cake_mpu: z.number().int().min(0).max(256).optional(),
-      cake_diffserv: CakeDiffserv.optional(),
-      cake_ack_filter: CakeAckFilter.optional(),
-      cake_rtt: z.string().optional().describe('Round-trip time e.g. "50ms", "100ms"'),
-      cake_wash: z.boolean().optional(),
-      cake_overhead_scheme: z.string().optional(),
-      cake_bandwidth: z
-        .string()
-        .optional()
-        .describe('CAKE shaper bandwidth e.g. "100M", "0" for unlimited'),
-      cake_atm: CakeAtm.optional().describe("Link-layer ATM/PTM compensation"),
-      cake_autorate_ingress: z.boolean().optional().describe("Automatic ingress rate estimation"),
-      cake_memlimit: z.string().optional().describe("Override CAKE buffer memory limit"),
-      pcq_rate: z.string().optional().describe('Bandwidth per flow e.g. "1M", "512k"'),
-      pcq_classifier: z
-        .string()
-        .optional()
-        .describe('Comma-separated classifiers e.g. "src-address,dst-address"'),
-      pcq_burst_rate: z.string().optional().describe('PCQ burst rate e.g. "1M"'),
-      pcq_burst_threshold: z.string().optional().describe('PCQ burst threshold e.g. "512k"'),
-      pcq_burst_time: z.string().optional().describe('PCQ burst time e.g. "10s"'),
-      pcq_src_address_mask: z
-        .number()
-        .int()
-        .min(0)
-        .max(32)
-        .optional()
-        .describe("IPv4 src classifier mask bits (0-32)"),
-      pcq_dst_address_mask: z
-        .number()
-        .int()
-        .min(0)
-        .max(32)
-        .optional()
-        .describe("IPv4 dst classifier mask bits (0-32)"),
-      pcq_src_address6_mask: z
-        .number()
-        .int()
-        .min(0)
-        .max(128)
-        .optional()
-        .describe("IPv6 src classifier mask bits (0-128)"),
-      pcq_dst_address6_mask: z
-        .number()
-        .int()
-        .min(0)
-        .max(128)
-        .optional()
-        .describe("IPv6 dst classifier mask bits (0-128)"),
-      fq_codel_target: z.string().optional().describe('Time e.g. "5ms", "100ms"'),
-      fq_codel_interval: z.string().optional().describe('Time e.g. "5ms", "100ms"'),
+      ...queueTypeOptions,
     },
     async handler(a, ctx) {
       const kind = a.kind ?? (a.copy_from ? undefined : "cake");
+      const problem = await queueTypeIssue(a, kind, ctx, a.copy_from);
+      if (problem) return problem;
       ctx.info(`Creating queue type: name=${a.name}, kind=${kind ?? "inherited"}`);
       const cmd = new Cmd("/queue type add")
         .set("name", a.name)
@@ -371,44 +625,11 @@ export const queueTools: ToolModule = [
     description:
       "Modifies one queue discipline by stable ID after resolving its current name. Supports renaming (`new_name`) and changing CoDel, FQ-CoDel, SFQ, FIFO, RED, CAKE or PCQ parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Use kind to switch the algorithm in place. This affects all queues using this type and can reset algorithm-specific parameters. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
     inputSchema: {
-      ...queueLimits,
-      kind: QueueKind.optional(),
-      cake_rtt_scheme: CakeRttScheme.optional(),
-      codel_ce_threshold: z.string().trim().min(1).optional(),
-      codel_ecn: z.boolean().optional(),
-      codel_interval: z.string().trim().min(1).optional(),
-      codel_target: z.string().trim().min(1).optional(),
-      fq_codel_ce_threshold: z.string().trim().min(1).optional(),
-      fq_codel_ecn: z.boolean().optional(),
-      fq_codel_memlimit: z.string().trim().min(1).optional(),
-      fq_codel_target: z.string().trim().min(1).optional(),
-      fq_codel_interval: z.string().trim().min(1).optional(),
-
-      unset: unsetProperties,
       name: z.string().trim().min(1),
-      new_name: z.string().trim().min(1).optional(),
-      cake_flowmode: CakeFlowmode.optional(),
-      cake_nat: z.boolean().optional(),
-      cake_overhead: z.number().int().min(-64).max(256).optional(),
-      cake_mpu: z.number().int().min(0).max(256).optional(),
-      cake_diffserv: CakeDiffserv.optional(),
-      cake_ack_filter: CakeAckFilter.optional(),
-      cake_rtt: z.string().optional(),
-      cake_wash: z.boolean().optional(),
-      cake_overhead_scheme: z.string().optional(),
-      cake_bandwidth: z.string().optional(),
-      cake_atm: CakeAtm.optional(),
-      cake_autorate_ingress: z.boolean().optional(),
-      cake_memlimit: z.string().optional(),
-      pcq_rate: z.string().optional(),
-      pcq_classifier: z.string().optional(),
-      pcq_burst_rate: z.string().optional(),
-      pcq_burst_threshold: z.string().optional(),
-      pcq_burst_time: z.string().optional(),
-      pcq_src_address_mask: z.number().int().min(0).max(32).optional(),
-      pcq_dst_address_mask: z.number().int().min(0).max(32).optional(),
-      pcq_src_address6_mask: z.number().int().min(0).max(128).optional(),
-      pcq_dst_address6_mask: z.number().int().min(0).max(128).optional(),
+      new_name: replacementName,
+      kind: QueueKind.optional(),
+      ...queueTypeOptions,
+      unset: queueUnset(typeClears),
     },
     async handler(a, ctx) {
       ctx.info(`Updating queue type: name=${a.name}`);
@@ -463,13 +684,16 @@ export const queueTools: ToolModule = [
         .opt("pcq-src-address-mask", a.pcq_src_address_mask)
         .opt("pcq-dst-address-mask", a.pcq_dst_address_mask)
         .opt("pcq-src-address6-mask", a.pcq_src_address6_mask)
-        .opt("pcq-dst-address6-mask", a.pcq_dst_address6_mask)
-        .unset(a.unset);
+        .opt("pcq-dst-address6-mask", a.pcq_dst_address6_mask);
+      const cleared = clearQueueFields(cmd, a, typeClears);
+      if (typeof cleared === "string") return cleared;
 
       if (cmd.build() === base) return "No updates specified.";
 
       const id = await resolveSingleRowId("/queue type", "name", a.name, undefined, ctx);
       if (!id) return "Error: Expected one queue type with this name.";
+      const problem = await queueTypeIssue({ ...a, ...cleared }, a.kind, ctx, id);
+      if (problem) return problem;
       const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
       if (looksLikeError(result)) return `Failed to update queue type: ${result}`;
 
@@ -523,17 +747,12 @@ export const queueTools: ToolModule = [
     description:
       "Creates a hierarchical bandwidth-shaping node (`/queue tree add`) attached to a `parent` interface or another queue tree entry — the HTB-style tree for multi-level QoS. Use this when you need nested queues with shared bandwidth pools and packet-mark-based classification (marks produced by mangle tools). `max_limit` caps peak throughput (e.g. '10M', '512k', '1G'); `limit_at` guarantees minimum bandwidth; `priority` sets preemption order (1 highest, 8 lowest); `queue` names the qdisc from `create_queue_type`. For flat per-IP/CIDR rate limiting without a hierarchy use `create_simple_queue` instead. Returns the created entry's detail.",
     inputSchema: {
+      ...treeOptions,
       copy_from: addSelectors.copy_from,
       name: z.string(),
       parent: z.string().describe('Interface name e.g. "ether1" or parent queue name'),
       queue: z.string().optional(),
       packet_mark: z.string().optional(),
-      max_limit: z.string().optional().describe('Bandwidth e.g. "10M", "512k", "1G"'),
-      limit_at: z.string().optional().describe('Bandwidth e.g. "10M", "512k", "1G"'),
-      burst_limit: z.string().optional().describe('Bandwidth e.g. "10M", "512k", "1G"'),
-      burst_threshold: z.string().optional().describe('Bandwidth e.g. "10M", "512k", "1G"'),
-      burst_time: z.string().optional().describe('Duration e.g. "8s"'),
-      bucket_size: z.string().optional(),
       priority: z.number().int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -622,29 +841,26 @@ export const queueTools: ToolModule = [
     description:
       "Modifies an existing queue tree node (`/queue tree set [find name=...]`). Accepts `new_name`, `parent`, `queue` (qdisc reference from `create_queue_type`), `packet_mark`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as RouterOS rate strings e.g. '10M', '512k', '1G'; `burst_time` e.g. '8s'), `priority` (1 highest – 8 lowest), `comment`, and `disabled`. Returns updated detail; if no parameters are specified returns 'No updates specified.' Use `get_queue_tree` to confirm current state before updating. For simple per-target queues use `update_simple_queue`.",
     inputSchema: {
-      unset: unsetProperties,
+      ...treeOptions,
+      unset: queueUnset(treeClears),
       name: z.string(),
-      new_name: z.string().optional(),
+      new_name: replacementName,
       parent: z.string().optional(),
       queue: z.string().optional(),
       packet_mark: z.string().optional(),
-      max_limit: z.string().optional().describe('Bandwidth e.g. "10M", "512k"'),
-      limit_at: z.string().optional().describe('Bandwidth e.g. "10M", "512k"'),
-      burst_limit: z.string().optional().describe('Bandwidth e.g. "10M", "512k"'),
-      burst_threshold: z.string().optional().describe('Bandwidth e.g. "10M", "512k"'),
-      burst_time: z.string().optional().describe('Duration e.g. "8s"'),
-      bucket_size: z.string().optional(),
       priority: z.number().int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating queue tree: name=${a.name}`);
-      const cmd = new Cmd(`/queue tree set [find name=${quoted(a.name)}]`)
+      const rename = await prepareRename("/queue tree", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/queue tree set [find name=${quoted(a.name)}]`;
+      const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("parent", a.parent)
         .opt("queue", a.queue)
-        .opt("packet-mark", a.packet_mark)
         .opt("max-limit", a.max_limit)
         .opt("limit-at", a.limit_at)
         .opt("burst-limit", a.burst_limit)
@@ -653,20 +869,23 @@ export const queueTools: ToolModule = [
         .opt("bucket-size", a.bucket_size)
         .opt("priority", a.priority)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.packet_mark !== undefined) builder.set("packet-mark", a.packet_mark);
+      const cleared = clearQueueFields(builder, a, treeClears);
+      if (typeof cleared === "string") return cleared;
+      const cmd = builder.build();
 
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
-
+      if (cmd === base) return "No updates specified.";
+      if (rename) return rename.write(cmd);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update queue tree: ${result}`;
 
-      const lookupName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
-        `/queue tree print detail where name=${quoted(lookupName)}`,
+        `/queue tree print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Queue update unconfirmed. Verify state before retrying.";
       return `Queue tree updated successfully:\n\n${details}`;
     },
   }),
@@ -743,26 +962,13 @@ export const queueTools: ToolModule = [
     description:
       "Creates a flat per-target rate-limiting entry (`/queue simple add`) that shapes traffic for a specific IP address, CIDR subnet, or interface — the quickest way to cap upload/download bandwidth without building a queue tree hierarchy. `target` is the IP/CIDR or interface (e.g. '192.168.1.0/24', 'ether1'); `max_limit` caps bandwidth as 'UL/DL' or a single value (e.g. '10M/10M', '5M'); `limit_at` guarantees minimum bandwidth; `burst_limit`, `burst_threshold`, `burst_time` (e.g. '8s') allow short-term speed above `max_limit`; `queue` names the qdisc from `create_queue_type`. For packet-mark-based multi-level shaping use `create_queue_tree` instead. Returns the created entry's detail.",
     inputSchema: {
-      total_max_limit: z.string().trim().min(1).optional(),
-      total_limit_at: z.string().trim().min(1).optional(),
+      ...simpleOptions,
       total_queue: z.string().trim().min(1).optional(),
       total_priority: z.number().int().min(1).max(8).optional(),
-      total_burst_limit: z.string().trim().min(1).optional(),
-      total_burst_time: z.string().trim().min(1).optional(),
-      total_burst_threshold: z.string().trim().min(1).optional(),
-      total_bucket_size: z.string().trim().min(1).optional(),
       ...addSelectors,
       name: z.string(),
       target: z.string().describe('IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1"'),
       dst: z.string().optional(),
-      max_limit: queueBandwidth.optional(),
-      limit_at: queueBandwidth.optional(),
-      burst_limit: queueBandwidth.optional(),
-      burst_threshold: queueBandwidth.optional(),
-      burst_time: queuePairValue
-        .optional()
-        .describe("Upload/download durations, e.g. 8s/12s. A single time applies to both."),
-      bucket_size: queuePairValue.optional(),
       queue: queuePairValue
         .optional()
         .describe("Upload/download queue types. A single name applies to both."),
@@ -866,31 +1072,18 @@ export const queueTools: ToolModule = [
     description:
       "Modifies an existing per-target rate-limiting entry (`/queue simple set [find name=...]`). Accepts `new_name`, `target` (IP/CIDR or interface e.g. '192.168.1.0/24', 'ether1'), `dst`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as 'UL/DL' or single value e.g. '10M/10M', '5M'; `burst_time` e.g. '8s'), `queue` (qdisc reference), `parent`, `priority` (1 highest – 8 lowest), `packet_marks`, `comment`, and `disabled`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_simple_queue` to confirm current state first. For hierarchical queue nodes use `update_queue_tree`.",
     inputSchema: {
-      total_max_limit: z.string().trim().min(1).optional(),
-      total_limit_at: z.string().trim().min(1).optional(),
+      ...simpleOptions,
       total_queue: z.string().trim().min(1).optional(),
       total_priority: z.number().int().min(1).max(8).optional(),
-      total_burst_limit: z.string().trim().min(1).optional(),
-      total_burst_time: z.string().trim().min(1).optional(),
-      total_burst_threshold: z.string().trim().min(1).optional(),
-      total_bucket_size: z.string().trim().min(1).optional(),
 
-      unset: unsetProperties,
+      unset: queueUnset(simpleClears),
       name: z.string(),
-      new_name: z.string().optional(),
+      new_name: replacementName,
       target: z
         .string()
         .optional()
         .describe('IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1"'),
       dst: z.string().optional(),
-      max_limit: queueBandwidth.optional(),
-      limit_at: queueBandwidth.optional(),
-      burst_limit: queueBandwidth.optional(),
-      burst_threshold: queueBandwidth.optional(),
-      burst_time: queuePairValue
-        .optional()
-        .describe("Upload/download durations, e.g. 8s/12s. A single time applies to both."),
-      bucket_size: queuePairValue.optional(),
       queue: queuePairValue
         .optional()
         .describe("Upload/download queue types. A single name applies to both."),
@@ -906,7 +1099,10 @@ export const queueTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating simple queue: name=${a.name}`);
-      const cmd = new Cmd(`/queue simple set [find name=${quoted(a.name)}]`)
+      const rename = await prepareRename("/queue simple", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/queue simple set [find name=${quoted(a.name)}]`;
+      const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("target", a.target)
         .opt("dst", a.dst)
@@ -927,23 +1123,25 @@ export const queueTools: ToolModule = [
         .opt("total-bucket-size", a.total_bucket_size)
         .opt("parent", a.parent)
         .opt("priority", queuePair(a.priority))
-        .opt("packet-marks", a.packet_marks)
         .opt("time", a.time)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.packet_marks !== undefined) builder.set("packet-marks", a.packet_marks);
+      const cleared = clearQueueFields(builder, a, simpleClears);
+      if (typeof cleared === "string") return cleared;
+      const cmd = builder.build();
 
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
-
+      if (cmd === base) return "No updates specified.";
+      if (rename) return rename.write(cmd);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update simple queue: ${result}`;
 
-      const lookupName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
-        `/queue simple print detail where name=${quoted(lookupName)}`,
+        `/queue simple print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Queue update unconfirmed. Verify state before retrying.";
       return `Simple queue updated successfully:\n\n${details}`;
     },
   }),

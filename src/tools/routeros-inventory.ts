@@ -124,7 +124,10 @@ type ValueInput = z.infer<z.ZodObject<typeof valueInput>> & {
 };
 
 // CHR casts values such as 64512:148 to time before JSON serialization.
-function bgpTextField(menu: string, field: string) {
+function displayedTextField(menu: string, field: string) {
+  // Native queue scalars are in thousandths. Simple queue pairs already include the decimal.
+  if (menu === "/queue/tree") return field === "bucket-size";
+  if (menu === "/queue/simple") return field === "total-bucket-size";
   if (menu === "/routing/bgp/vpls")
     return ["rd", "export-route-targets", "import-route-targets"].includes(field);
   return (
@@ -169,7 +172,7 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
   }
   const price = a.menu === "/user-manager/profile" && a.value_name === "price";
   const asString =
-    a.as_string ?? (!a.as_string_value && (price || bgpTextField(a.menu, a.value_name)));
+    a.as_string ?? (!a.as_string_value && (price || displayedTextField(a.menu, a.value_name)));
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
     .set("value-name", column ?? a.value_name)
@@ -219,7 +222,7 @@ const idInput = z.union([z.string().regex(rowId), z.string().regex(fileId)]);
 const inventoryInput = {
   ...valueInput,
   as_string: valueInput.as_string.describe(
-    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
+    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
   ),
   ids_only: z
     .boolean()
@@ -374,7 +377,7 @@ function projectFields(fields: string[], source: "item" | "values") {
   // RouterOS JSON drops fractional seconds and renders long durations as dates in January 1970.
   // Leave calendar timestamps and non-time values (e.g. "disabled") alone.
   const durations = fields.filter((key) =>
-    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range)$|^(?:idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
+    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range|burst-time|codel-target|codel-ce-threshold|cake-rtt)$|^(?:idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
       key,
     ),
   );
@@ -757,16 +760,17 @@ export const inventoryTools: ToolModule = [
       const keys = [".id", ...columns];
       // RouterOS can include comments even with proplist and !comments. Strip
       // unrequested keys on-device before serializing the page over SSH.
-      // Re-read only projected BGP fields for the current page. Preserve absent columns and list types.
-      const bgpFields = selected
-        .filter((key) => bgpTextField(a.menu, key))
+      // Re-read only projected formatted fields for the current page. Preserve absent columns and list types.
+      const formattedFields = selected
+        .filter((key) => displayedTextField(a.menu, key))
         .map((key) => {
           const get = new Cmd(`${base} get`)
             .raw('number=($item->".id")')
             .set("value-name", key)
             .raw("as-string")
             .build();
-          const value = key === "rd" ? `[${get}]` : `[:toarray [${get}]]`;
+          const value =
+            key === "rd" || key.endsWith("bucket-size") ? `[${get}]` : `[:toarray [${get}]]`;
           const cell = `($selected->${quoted(key)})`;
           return `:if ([:typeof ${cell}]!="nil" && [:typeof ${cell}]!="nothing") do={ :set ${cell} ${value} }; `;
         })
@@ -775,7 +779,7 @@ export const inventoryTools: ToolModule = [
         a.menu === "/container" && columns.includes("healthcheck-status")
           ? `${healthSummary('($item->"healthcheck-status")')}; :set ($selected->"healthcheck-status") $brief; `
           : "";
-      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}${health}:set ($rows->$idx) $selected }`;
+      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${formattedFields}${health}:set ($rows->$idx) $selected }`;
       const command = new Cmd(
         `:do { ${prelude}${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();

@@ -366,6 +366,20 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {
+    if (tool.name === "create_queue_type" || tool.name === "update_queue_type")
+      return [
+        {
+          name: tool.name,
+          tool,
+          menu,
+          args: z.object(tool.inputSchema!).parse({
+            name: "q",
+            kind: "pcq",
+            pcq_limit: "64KiB",
+            pcq_classifier: "src-address",
+          }) as Record<string, unknown>,
+        },
+      ];
     if (tool.name === "add_script") delete args.owner; // Use the ordinary create path without a preflight lookup.
     if (tool.name === "create_bridge" || tool.name === "update_bridge")
       delete args.last_member_interval;

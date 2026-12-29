@@ -3,158 +3,15 @@
   "title": "update_queue_type",
   "type": "object",
   "properties": {
-    "pfifo_limit": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4294967295
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
+    "name": {
+      "type": "string",
+      "minLength": 1
     },
-    "bfifo_limit": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 1000,
-          "maximum": 4294967295
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "sfq_perturb": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "sfq_allot": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 32767
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "red_limit": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "red_min_threshold": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "red_max_threshold": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "red_burst": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "red_avg_packet": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 65535
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-        }
-      ]
-    },
-    "mq_pfifo_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
-    },
-    "codel_limit": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4294967295
-    },
-    "fq_codel_limit": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4294967295
-    },
-    "fq_codel_quantum": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4294967295
-    },
-    "fq_codel_flows": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4294967295
-    },
-    "pcq_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
-    },
-    "pcq_total_limit": {
-      "description": "Total PCQ queue size in KiB",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
+    "new_name": {
+      "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
     },
     "kind": {
       "type": "string",
@@ -170,6 +27,204 @@
         "mq-pfifo",
         "none"
       ]
+    },
+    "pfifo_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "bfifo_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "sfq_perturb": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "sfq_allot": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32767
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "red_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "red_min_threshold": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "red_max_threshold": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "red_burst": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "red_avg_packet": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "mq_pfifo_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "codel_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "fq_codel_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "fq_codel_quantum": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "fq_codel_flows": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "pcq_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
+        }
+      ],
+      "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
+    },
+    "pcq_total_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
+        }
+      ],
+      "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
     },
     "cake_rtt_scheme": {
       "type": "string",
@@ -187,53 +242,29 @@
     },
     "codel_ce_threshold": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0..4294967294 whole microseconds in RouterOS duration syntax."
     },
     "codel_ecn": {
       "type": "boolean"
     },
     "codel_interval": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
     },
     "codel_target": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
     },
     "fq_codel_ce_threshold": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0..4294967294 whole microseconds in RouterOS duration syntax."
     },
     "fq_codel_ecn": {
       "type": "boolean"
     },
     "fq_codel_memlimit": {
       "type": "string",
-      "minLength": 1
-    },
-    "fq_codel_target": {
-      "type": "string",
-      "minLength": 1
-    },
-    "fq_codel_interval": {
-      "type": "string",
-      "minLength": 1
-    },
-    "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
-      }
-    },
-    "name": {
-      "type": "string",
-      "minLength": 1
-    },
-    "new_name": {
-      "type": "string",
-      "minLength": 1
+      "description": "Whole bytes or binary units such as 1536KiB or 1.5MiB. Maximum 4294967295 bytes."
     },
     "cake_flowmode": {
       "type": "string",
@@ -273,61 +304,92 @@
       "enum": ["filter", "aggressive", "none"]
     },
     "cake_rtt": {
-      "type": "string"
+      "type": "string",
+      "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
     },
     "cake_wash": {
       "type": "boolean"
     },
     "cake_overhead_scheme": {
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated values from bridged-llcsnap, bridged-ptm, bridged-vcmux, conservative, docsis, ether-vlan, ethernet, ipoa-llcsnap, ipoa-vcmux, pppoa-llc, pppoa-vcmux, pppoe-llcsnap, pppoe-ptm, pppoe-vcmux, raw, via-ethernet. Use an empty string to clear."
     },
     "cake_bandwidth": {
-      "type": "string"
+      "type": "string",
+      "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
     },
     "cake_atm": {
+      "description": "Link-layer ATM/PTM compensation",
       "type": "string",
       "enum": ["none", "atm", "ptm"]
     },
     "cake_autorate_ingress": {
+      "description": "Automatic ingress rate estimation",
       "type": "boolean"
     },
     "cake_memlimit": {
-      "type": "string"
+      "type": "string",
+      "description": "Whole bytes or binary units such as 1536KiB or 1.5MiB. Maximum 4294967295 bytes."
     },
     "pcq_rate": {
-      "type": "string"
+      "type": "string",
+      "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
     },
     "pcq_classifier": {
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated values from src-address, dst-address, src-port, dst-port. Use an empty string to clear."
     },
     "pcq_burst_rate": {
-      "type": "string"
+      "type": "string",
+      "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
     },
     "pcq_burst_threshold": {
-      "type": "string"
+      "type": "string",
+      "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
     },
     "pcq_burst_time": {
-      "type": "string"
+      "type": "string",
+      "description": "Use 1..4294967295 whole seconds in RouterOS duration syntax."
     },
     "pcq_src_address_mask": {
+      "description": "IPv4 src classifier mask bits (0-32)",
       "type": "integer",
       "minimum": 0,
       "maximum": 32
     },
     "pcq_dst_address_mask": {
+      "description": "IPv4 dst classifier mask bits (0-32)",
       "type": "integer",
       "minimum": 0,
       "maximum": 32
     },
     "pcq_src_address6_mask": {
+      "description": "IPv6 src classifier mask bits (0-128)",
       "type": "integer",
       "minimum": 0,
       "maximum": 128
     },
     "pcq_dst_address6_mask": {
+      "description": "IPv6 dst classifier mask bits (0-128)",
       "type": "integer",
       "minimum": 0,
       "maximum": 128
+    },
+    "fq_codel_target": {
+      "type": "string",
+      "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
+    },
+    "fq_codel_interval": {
+      "type": "string",
+      "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
+    },
+    "unset": {
+      "description": "Clear specific fields using their RouterOS syntax. Supported fields: cake_rtt_scheme, cake_overhead_scheme, pcq_classifier, codel_ce_threshold, fq_codel_ce_threshold, cake_memlimit, cake_autorate_ingress.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
     }
   },
   "required": ["name"]

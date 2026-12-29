@@ -8595,7 +8595,7 @@
             "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
           },
           "as_string": {
-            "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
+            "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
             "type": "boolean"
           },
           "as_string_value": {
@@ -12032,7 +12032,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -61354,199 +61354,6 @@
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
-          "pfifo_limit": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "bfifo_limit": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1000,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "sfq_perturb": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "sfq_allot": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 32767
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_limit": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_min_threshold": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_max_threshold": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_burst": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_avg_packet": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 65535
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "mq_pfifo_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
-          "codel_limit": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "fq_codel_limit": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "fq_codel_quantum": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "fq_codel_flows": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "pcq_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
-          "pcq_total_limit": {
-            "description": "Total PCQ queue size in KiB",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
-          "cake_rtt_scheme": {
-            "type": "string",
-            "enum": [
-              "none",
-              "datacentre",
-              "lan",
-              "metro",
-              "regional",
-              "internet",
-              "oceanic",
-              "satellite",
-              "interplanetary"
-            ]
-          },
-          "codel_ce_threshold": {
-            "type": "string",
-            "minLength": 1
-          },
-          "codel_ecn": {
-            "type": "boolean"
-          },
-          "codel_interval": {
-            "type": "string",
-            "minLength": 1
-          },
-          "codel_target": {
-            "type": "string",
-            "minLength": 1
-          },
-          "fq_codel_ce_threshold": {
-            "type": "string",
-            "minLength": 1
-          },
-          "fq_codel_ecn": {
-            "type": "boolean"
-          },
-          "fq_codel_memlimit": {
-            "type": "string",
-            "minLength": 1
-          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -61566,6 +61373,244 @@
               "mq-pfifo",
               "none"
             ]
+          },
+          "pfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "bfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "sfq_perturb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "sfq_allot": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_min_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_max_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_burst": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_avg_packet": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "mq_pfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "codel_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fq_codel_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fq_codel_quantum": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fq_codel_flows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "pcq_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
+              }
+            ],
+            "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
+          },
+          "pcq_total_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
+              }
+            ],
+            "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
+          },
+          "cake_rtt_scheme": {
+            "type": "string",
+            "enum": [
+              "none",
+              "datacentre",
+              "lan",
+              "metro",
+              "regional",
+              "internet",
+              "oceanic",
+              "satellite",
+              "interplanetary"
+            ]
+          },
+          "codel_ce_threshold": {
+            "type": "string",
+            "description": "Use 0..4294967294 whole microseconds in RouterOS duration syntax."
+          },
+          "codel_ecn": {
+            "type": "boolean"
+          },
+          "codel_interval": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
+          },
+          "codel_target": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
+          },
+          "fq_codel_ce_threshold": {
+            "type": "string",
+            "description": "Use 0..4294967294 whole microseconds in RouterOS duration syntax."
+          },
+          "fq_codel_ecn": {
+            "type": "boolean"
+          },
+          "fq_codel_memlimit": {
+            "type": "string",
+            "description": "Whole bytes or binary units such as 1536KiB or 1.5MiB. Maximum 4294967295 bytes."
           },
           "cake_flowmode": {
             "type": "string",
@@ -61605,18 +61650,19 @@
             "enum": ["filter", "aggressive", "none"]
           },
           "cake_rtt": {
-            "description": "Round-trip time e.g. \"50ms\", \"100ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "cake_wash": {
             "type": "boolean"
           },
           "cake_overhead_scheme": {
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated values from bridged-llcsnap, bridged-ptm, bridged-vcmux, conservative, docsis, ether-vlan, ethernet, ipoa-llcsnap, ipoa-vcmux, pppoa-llc, pppoa-vcmux, pppoe-llcsnap, pppoe-ptm, pppoe-vcmux, raw, via-ethernet. Use an empty string to clear."
           },
           "cake_bandwidth": {
-            "description": "CAKE shaper bandwidth e.g. \"100M\", \"0\" for unlimited",
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
           },
           "cake_atm": {
             "description": "Link-layer ATM/PTM compensation",
@@ -61628,28 +61674,28 @@
             "type": "boolean"
           },
           "cake_memlimit": {
-            "description": "Override CAKE buffer memory limit",
-            "type": "string"
+            "type": "string",
+            "description": "Whole bytes or binary units such as 1536KiB or 1.5MiB. Maximum 4294967295 bytes."
           },
           "pcq_rate": {
-            "description": "Bandwidth per flow e.g. \"1M\", \"512k\"",
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
           },
           "pcq_classifier": {
-            "description": "Comma-separated classifiers e.g. \"src-address,dst-address\"",
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated values from src-address, dst-address, src-port, dst-port. Use an empty string to clear."
           },
           "pcq_burst_rate": {
-            "description": "PCQ burst rate e.g. \"1M\"",
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
           },
           "pcq_burst_threshold": {
-            "description": "PCQ burst threshold e.g. \"512k\"",
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
           },
           "pcq_burst_time": {
-            "description": "PCQ burst time e.g. \"10s\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds in RouterOS duration syntax."
           },
           "pcq_src_address_mask": {
             "description": "IPv4 src classifier mask bits (0-32)",
@@ -61676,12 +61722,12 @@
             "maximum": 128
           },
           "fq_codel_target": {
-            "description": "Time e.g. \"5ms\", \"100ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "fq_codel_interval": {
-            "description": "Time e.g. \"5ms\", \"100ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           }
         },
         "required": ["name"]
@@ -61745,158 +61791,15 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "pfifo_limit": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
+          "name": {
+            "type": "string",
+            "minLength": 1
           },
-          "bfifo_limit": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1000,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "sfq_perturb": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "sfq_allot": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 32767
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_limit": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_min_threshold": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_max_threshold": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_burst": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4294967295
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "red_avg_packet": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 65535
-              },
-              {
-                "type": "string",
-                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
-              }
-            ]
-          },
-          "mq_pfifo_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
-          "codel_limit": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "fq_codel_limit": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "fq_codel_quantum": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "fq_codel_flows": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "pcq_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
-          "pcq_total_limit": {
-            "description": "Total PCQ queue size in KiB",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
           },
           "kind": {
             "type": "string",
@@ -61912,6 +61815,204 @@
               "mq-pfifo",
               "none"
             ]
+          },
+          "pfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "bfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "sfq_perturb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "sfq_allot": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_min_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_max_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_burst": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "red_avg_packet": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "mq_pfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "codel_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fq_codel_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fq_codel_quantum": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fq_codel_flows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "pcq_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
+              }
+            ],
+            "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
+          },
+          "pcq_total_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
+              }
+            ],
+            "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
           },
           "cake_rtt_scheme": {
             "type": "string",
@@ -61929,53 +62030,29 @@
           },
           "codel_ce_threshold": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0..4294967294 whole microseconds in RouterOS duration syntax."
           },
           "codel_ecn": {
             "type": "boolean"
           },
           "codel_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "codel_target": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "fq_codel_ce_threshold": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0..4294967294 whole microseconds in RouterOS duration syntax."
           },
           "fq_codel_ecn": {
             "type": "boolean"
           },
           "fq_codel_memlimit": {
             "type": "string",
-            "minLength": 1
-          },
-          "fq_codel_target": {
-            "type": "string",
-            "minLength": 1
-          },
-          "fq_codel_interval": {
-            "type": "string",
-            "minLength": 1
-          },
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "new_name": {
-            "type": "string",
-            "minLength": 1
+            "description": "Whole bytes or binary units such as 1536KiB or 1.5MiB. Maximum 4294967295 bytes."
           },
           "cake_flowmode": {
             "type": "string",
@@ -62015,61 +62092,92 @@
             "enum": ["filter", "aggressive", "none"]
           },
           "cake_rtt": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "cake_wash": {
             "type": "boolean"
           },
           "cake_overhead_scheme": {
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated values from bridged-llcsnap, bridged-ptm, bridged-vcmux, conservative, docsis, ether-vlan, ethernet, ipoa-llcsnap, ipoa-vcmux, pppoa-llc, pppoa-vcmux, pppoe-llcsnap, pppoe-ptm, pppoe-vcmux, raw, via-ethernet. Use an empty string to clear."
           },
           "cake_bandwidth": {
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
           },
           "cake_atm": {
+            "description": "Link-layer ATM/PTM compensation",
             "type": "string",
             "enum": ["none", "atm", "ptm"]
           },
           "cake_autorate_ingress": {
+            "description": "Automatic ingress rate estimation",
             "type": "boolean"
           },
           "cake_memlimit": {
-            "type": "string"
+            "type": "string",
+            "description": "Whole bytes or binary units such as 1536KiB or 1.5MiB. Maximum 4294967295 bytes."
           },
           "pcq_rate": {
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
           },
           "pcq_classifier": {
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated values from src-address, dst-address, src-port, dst-port. Use an empty string to clear."
           },
           "pcq_burst_rate": {
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
           },
           "pcq_burst_threshold": {
-            "type": "string"
+            "type": "string",
+            "description": "Whole bits per second through 4294967295. Use e.g. 512k, 2.5M or 1G."
           },
           "pcq_burst_time": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds in RouterOS duration syntax."
           },
           "pcq_src_address_mask": {
+            "description": "IPv4 src classifier mask bits (0-32)",
             "type": "integer",
             "minimum": 0,
             "maximum": 32
           },
           "pcq_dst_address_mask": {
+            "description": "IPv4 dst classifier mask bits (0-32)",
             "type": "integer",
             "minimum": 0,
             "maximum": 32
           },
           "pcq_src_address6_mask": {
+            "description": "IPv6 src classifier mask bits (0-128)",
             "type": "integer",
             "minimum": 0,
             "maximum": 128
           },
           "pcq_dst_address6_mask": {
+            "description": "IPv6 dst classifier mask bits (0-128)",
             "type": "integer",
             "minimum": 0,
             "maximum": 128
+          },
+          "fq_codel_target": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
+          },
+          "fq_codel_interval": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
+          },
+          "unset": {
+            "description": "Clear specific fields using their RouterOS syntax. Supported fields: cake_rtt_scheme, cake_overhead_scheme, pcq_classifier, codel_ce_threshold, fq_codel_ce_threshold, cake_memlimit, cake_autorate_ingress.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
           }
         },
         "required": ["name"]
@@ -62109,6 +62217,31 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "max_limit": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "limit_at": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_limit": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_threshold": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_time": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole seconds in RouterOS duration syntax."
+          },
+          "bucket_size": {
+            "type": "string",
+            "pattern": "^(?:\\d+(?:\\.\\d{0,3}0*)?|\\.\\d{1,3}0*)$",
+            "description": "Token bucket multiplier from 0 to 10 in steps of 0.001."
+          },
           "copy_from": {
             "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
             "type": "string",
@@ -62125,29 +62258,6 @@
             "type": "string"
           },
           "packet_mark": {
-            "type": "string"
-          },
-          "max_limit": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\", \"1G\"",
-            "type": "string"
-          },
-          "limit_at": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\", \"1G\"",
-            "type": "string"
-          },
-          "burst_limit": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\", \"1G\"",
-            "type": "string"
-          },
-          "burst_threshold": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\", \"1G\"",
-            "type": "string"
-          },
-          "burst_time": {
-            "description": "Duration e.g. \"8s\"",
-            "type": "string"
-          },
-          "bucket_size": {
             "type": "string"
           },
           "priority": {
@@ -62240,8 +62350,33 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "max_limit": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "limit_at": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_limit": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_threshold": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_time": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole seconds in RouterOS duration syntax."
+          },
+          "bucket_size": {
+            "type": "string",
+            "pattern": "^(?:\\d+(?:\\.\\d{0,3}0*)?|\\.\\d{1,3}0*)$",
+            "description": "Token bucket multiplier from 0 to 10 in steps of 0.001."
+          },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Clear specific fields using their RouterOS syntax. Supported fields: comment, packet_mark, burst_limit, burst_threshold, burst_time.",
             "type": "array",
             "items": {
               "type": "string",
@@ -62252,7 +62387,10 @@
             "type": "string"
           },
           "new_name": {
-            "type": "string"
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
           },
           "parent": {
             "type": "string"
@@ -62261,29 +62399,6 @@
             "type": "string"
           },
           "packet_mark": {
-            "type": "string"
-          },
-          "max_limit": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\"",
-            "type": "string"
-          },
-          "limit_at": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\"",
-            "type": "string"
-          },
-          "burst_limit": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\"",
-            "type": "string"
-          },
-          "burst_threshold": {
-            "description": "Bandwidth e.g. \"10M\", \"512k\"",
-            "type": "string"
-          },
-          "burst_time": {
-            "description": "Duration e.g. \"8s\"",
-            "type": "string"
-          },
-          "bucket_size": {
             "type": "string"
           },
           "priority": {
@@ -62378,13 +62493,60 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "max_limit": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "limit_at": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_limit": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_threshold": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_time": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Use 0..4294967295 whole seconds in RouterOS duration syntax."
+          },
+          "bucket_size": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Token bucket multiplier from 0 to 10 in steps of 0.001."
+          },
           "total_max_limit": {
             "type": "string",
-            "minLength": 1
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
           },
           "total_limit_at": {
             "type": "string",
-            "minLength": 1
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "total_burst_limit": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "total_burst_threshold": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "total_burst_time": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole seconds in RouterOS duration syntax."
+          },
+          "total_bucket_size": {
+            "type": "string",
+            "pattern": "^(?:\\d+(?:\\.\\d{0,3}0*)?|\\.\\d{1,3}0*)$",
+            "description": "Token bucket multiplier from 0 to 10 in steps of 0.001."
           },
           "total_queue": {
             "type": "string",
@@ -62394,22 +62556,6 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 8
-          },
-          "total_burst_limit": {
-            "type": "string",
-            "minLength": 1
-          },
-          "total_burst_time": {
-            "type": "string",
-            "minLength": 1
-          },
-          "total_burst_threshold": {
-            "type": "string",
-            "minLength": 1
-          },
-          "total_bucket_size": {
-            "type": "string",
-            "minLength": 1
           },
           "copy_from": {
             "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
@@ -62430,35 +62576,6 @@
           },
           "dst": {
             "type": "string"
-          },
-          "max_limit": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "limit_at": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "burst_limit": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "burst_threshold": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "burst_time": {
-            "description": "Upload/download durations, e.g. 8s/12s. A single time applies to both.",
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$"
-          },
-          "bucket_size": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "queue": {
             "description": "Upload/download queue types. A single name applies to both.",
@@ -62556,13 +62673,60 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "max_limit": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "limit_at": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_limit": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_threshold": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "burst_time": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Use 0..4294967295 whole seconds in RouterOS duration syntax."
+          },
+          "bucket_size": {
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download pair or one value for both directions. Token bucket multiplier from 0 to 10 in steps of 0.001."
+          },
           "total_max_limit": {
             "type": "string",
-            "minLength": 1
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
           },
           "total_limit_at": {
             "type": "string",
-            "minLength": 1
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "total_burst_limit": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "total_burst_threshold": {
+            "type": "string",
+            "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
+          },
+          "total_burst_time": {
+            "type": "string",
+            "description": "Use 0..4294967295 whole seconds in RouterOS duration syntax."
+          },
+          "total_bucket_size": {
+            "type": "string",
+            "pattern": "^(?:\\d+(?:\\.\\d{0,3}0*)?|\\.\\d{1,3}0*)$",
+            "description": "Token bucket multiplier from 0 to 10 in steps of 0.001."
           },
           "total_queue": {
             "type": "string",
@@ -62573,24 +62737,8 @@
             "minimum": 1,
             "maximum": 8
           },
-          "total_burst_limit": {
-            "type": "string",
-            "minLength": 1
-          },
-          "total_burst_time": {
-            "type": "string",
-            "minLength": 1
-          },
-          "total_burst_threshold": {
-            "type": "string",
-            "minLength": 1
-          },
-          "total_bucket_size": {
-            "type": "string",
-            "minLength": 1
-          },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Clear specific fields using their RouterOS syntax. Supported fields: comment, packet_marks, dst, target, time, burst_limit, burst_threshold, burst_time, total_burst_limit, total_burst_threshold, total_burst_time.",
             "type": "array",
             "items": {
               "type": "string",
@@ -62601,7 +62749,10 @@
             "type": "string"
           },
           "new_name": {
-            "type": "string"
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
           },
           "target": {
             "description": "IP/CIDR or interface e.g. \"192.168.1.0/24\" or \"ether1\"",
@@ -62609,35 +62760,6 @@
           },
           "dst": {
             "type": "string"
-          },
-          "max_limit": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "limit_at": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "burst_limit": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "burst_threshold": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$",
-            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
-          },
-          "burst_time": {
-            "description": "Upload/download durations, e.g. 8s/12s. A single time applies to both.",
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$"
-          },
-          "bucket_size": {
-            "type": "string",
-            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "queue": {
             "description": "Upload/download queue types. A single name applies to both.",
@@ -62762,7 +62884,7 @@
                 "max_limit": {
                   "type": "string",
                   "pattern": "^[^/]+(?:\\/[^/]+)?$",
-                  "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
+                  "description": "Upload/download pair or one value for both directions. Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
                 },
                 "priority": {
                   "default": 8,
