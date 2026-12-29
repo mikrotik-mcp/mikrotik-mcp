@@ -21,8 +21,18 @@
       "minLength": 1,
       "maxLength": 512
     },
+    "peer_cookie": {
+      "description": "Peer cookie for an existing disabled unmanaged L2TPv3 tunnel. Supply 8 or 16 hexadecimal digits.",
+      "type": "string",
+      "pattern": "^(?:[a-fA-F0-9]{8}){1,2}$"
+    },
+    "send_cookie": {
+      "description": "Send cookie for the same unmanaged tunnel. Supply 8 or 16 hexadecimal digits.",
+      "type": "string",
+      "pattern": "^(?:[a-fA-F0-9]{8}){1,2}$"
+    },
     "ipsec_secret": {
-      "description": "Replacement key for a disabled L2TP client, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+      "description": "Replacement key for a disabled L2TP client, server or managed Ethernet tunnel, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -190,6 +200,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/ppp/l2tp-secret",
+        "/interface/ovpn-server/server",
+        "/interface/l2tp-ether",
         "/ip/ipsec/profile",
         "/ip/ipsec/proposal",
         "/ip/ipsec/peer",
@@ -217,6 +230,9 @@
         "/system/ntp/key",
         "/system/package/local-update/update-package-source",
         "/snmp/community",
+        "/interface/sstp-server/server",
+        "/interface/l2tp-server/server",
+        "/interface/pptp-server/server",
         "/tool/e-mail",
         "/tool/romon",
         "/tool/sms",

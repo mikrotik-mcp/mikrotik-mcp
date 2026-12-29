@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { tlsVersion } from "../core/schema";
+import { AllowedMethods } from "./pppoe";
 import { containerBytes } from "./_container-safety";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
@@ -55,7 +57,11 @@ const appSources = ["app-store-urls", "registry-mirrors"];
 const email = "/tool/e-mail";
 const sms = "/tool/sms";
 const romon = "/tool/romon";
-const maskSettings = [mirror, advanced, registry, dhcpConfig, email, sms, romon];
+const sstpServer = "/interface/sstp-server/server";
+const l2tpServer = "/interface/l2tp-server/server";
+const pptpServer = "/interface/pptp-server/server";
+const vpnServers = [sstpServer, l2tpServer, pptpServer];
+const maskSettings = [mirror, advanced, registry, dhcpConfig, email, sms, romon, l2tpServer];
 
 /** Never send current source lists or account secrets over the management channel. */
 function protectedProjection(menu: string, path: string) {
@@ -77,6 +83,12 @@ function protectedProjection(menu: string, path: string) {
 }
 
 export const resetWarnings: Readonly<Record<string, string>> = {
+  [sstpServer]:
+    "Disable SSTP first. Specify enabled=false, authentication, default-profile, port, ciphers, PFS, a server certificate, verify-client-certificate=true and an explicit TLS version other than any.",
+  [pptpServer]:
+    "Legacy PPTP is insecure. Keep it disabled. Supply enabled=false, authentication and default-profile.",
+  [l2tpServer]:
+    "Disable L2TP first. Specify enabled=false, authentication, default-profile, both accept filters, caller-id-type, all L2TPv3 options and both session limits. Use required IPsec with a separate ipsec_secret and allow-fast-path=false.",
   [email]:
     "Supply server, port, from, vrf, user (empty for anonymous), tls=yes or starttls, tls-version of at least 1.2 and certificate-verification=yes. Pair the user with a replacement password in secret. Hostnames are reapplied with set. No test message is sent.",
   [sms]:
@@ -109,7 +121,9 @@ export function protectedReset(
   current: Record<string, string>,
   inputs: Record<string, string | undefined>,
 ) {
-  if (!maskSettings.includes(menu)) return;
+  if (!maskSettings.includes(menu) && !vpnServers.includes(menu)) return;
+  if (menu === l2tpServer && !inputs.ipsec_secret)
+    return "Error: Supply a replacement ipsec_secret.";
   if (menu === email && !!values.user !== !!inputs.secret)
     return "Error: Supply the SMTP user and secret together.";
   if (menu === romon && (!inputs.secret || inputs.secret.split(",").some((s) => !s.trim())))
@@ -117,7 +131,7 @@ export function protectedReset(
   if (menu === sms && !inputs.secret) return "Error: Supply a replacement SMS secret.";
   const preview = new Cmd(cmd.build());
   const expected: Record<string, string> = {};
-  for (const [field, input] of Object.entries(resetCredentials[menu]!)) {
+  for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
     if (value === undefined) {
       if (menu === dhcpConfig || current[field] !== serviceDigest(""))
@@ -148,8 +162,9 @@ export function protectedReset(
       !!inputs.paypal_password !== !!inputs.paypal_signature)
   )
     return "Error: Supply the private username with its password and the PayPal user with its password and signature.";
-  const condition =
-    menu === sms
+  const condition = vpnServers.includes(menu)
+    ? `[/${menu.slice(1).replaceAll("/", " ")} get enabled]=false`
+    : menu === sms
       ? "[/tool sms get receive-enabled]=false"
       : menu === romon
         ? "[/tool romon get enabled]=false"
@@ -310,6 +325,7 @@ export async function readServiceState(
         delete parts.status;
       }
     }
+    if (menu === l2tpServer) parts["l2tpv3-ether-interface-list"] ??= "";
     if (menu === "/ip/smb") delete parts.status;
     // Unset mail overrides are absent even with print as-value.
     if (menu === "/system/watchdog")
@@ -441,6 +457,8 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
     ["certificate", ["/certificate"]],
     ["ca-certificate", ["/certificate"]],
     ["default-group", ["/user group"]],
+    ["default-profile", ["/ppp profile"]],
+    ["l2tpv3-ether-interface-list", ["/interface list"]],
     ["exclude-groups", ["/user group"]],
     ["allowed-interface-list", ["/interface list"]],
   ] as const) {
@@ -480,6 +498,7 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
       let matches = 0;
       for (const path of paths) {
         const find = new Cmd(`${path} find where`).raw(`name=${quoted(name)}`);
+        if (menu === sstpServer && key === "certificate") find.raw("and private-key=yes");
         const count = await executeMikrotikCommand(`:put [:len [${find.build()}]]`, ctx);
         if (!/^\d+$/.test(count.trim())) return `Error: Cannot verify ${key}.`;
         matches += Number(count);
@@ -493,6 +512,34 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
 
 export function serviceResetError(menu: string, current: Record<string, string>, values: Values) {
   if (Object.hasOwn(resetWarnings, menu)) {
+    if (vpnServers.includes(menu)) {
+      const fields = serviceResetFields[menu]!;
+      const missing = [fields.values, fields.switches]
+        .join(" ")
+        .split(" ")
+        .some(
+          (k) =>
+            !["max-mtu", "max-mru", "keepalive-timeout", "mrru", "l2tpv3-circuit-id"].includes(k) &&
+            (values[k] === undefined || !String(values[k]).trim()),
+        );
+      if (
+        missing ||
+        !AllowedMethods.safeParse(values.authentication).success ||
+        current.enabled !== "no" ||
+        values.enabled !== false ||
+        (menu === sstpServer &&
+          (values["verify-client-certificate"] !== true ||
+            !tlsVersion.safeParse(values["tls-version"]).success ||
+            values["tls-version"] === "any" ||
+            ["none", "auto"].includes(String(values.certificate)))) ||
+        (menu === l2tpServer &&
+          (values["allow-fast-path"] !== false ||
+            values["use-ipsec"] !== "required" ||
+            values["l2tpv3-circuit-id"] === undefined))
+      )
+        return `Error: ${resetWarnings[menu]}`;
+      return;
+    }
     const required: Record<string, string[]> = {
       [email]: [
         "server",
@@ -721,6 +768,11 @@ export function serviceMatches(
   if (actual === undefined) return false;
   const requested = String(value);
   if (typeof value === "boolean") return actual === yesno(value);
+  if (
+    (key === "mrru" && requested === "disabled") ||
+    (key === "max-sessions" && requested === "unlimited")
+  )
+    return actual === "0" || actual === requested;
   if (appSources.includes(key))
     return actual === (requested ? requested.split(",").map(serviceDigest).join(",") : "");
   if (["memory-high", "memory-max", "swap-max"].includes(key))

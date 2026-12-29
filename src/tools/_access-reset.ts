@@ -9,6 +9,7 @@ import { AllowedMethods, HostUniq, VlanRanges } from "./pppoe";
 import {
   ipsecResetFields,
   pppResetFields,
+  resetFields,
   resetCredentials,
   tunnelResetFields,
 } from "../core/routeros-config-fields";
@@ -46,6 +47,12 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/interface/ovpn-server/server":
+    "Repeat disabled=true and every listener, authentication and route setting, including the MAC and VRF. Use an existing server certificate with a private key, require-client-certificate=true and an explicit TLS version other than any. Omit tun-server-ipv6 only if absent.",
+  "/ppp/l2tp-secret":
+    "Disable the L2TP server and disconnect L2TP sessions. Repeat the exact address prefix and supply a replacement secret separately.",
+  "/interface/l2tp-ether":
+    "Repeat name, MAC, peer, protocol, circuit, cookie length, digest, sublayer and current unmanaged-mode. Set disabled=true and allow-fast-path=false. Managed tunnels require use-ipsec=true and ipsec_secret. For existing unmanaged tunnels repeat local-address and both tunnel and session ID pairs with use-ipsec=false. Supply peer_cookie and send_cookie separately. Cookies provide no encryption.",
   "/ppp/secret":
     "Repeat disabled=true, name, specific service, profile, caller-id, routes, ipv6-routes, both byte limits and any assigned addresses or IPv6 prefix. Use empty strings for absent caller ID and routes. Supply ppp_password separately on an inactive account.",
   "/interface/pppoe-client": `${pppClientNote}Repeat interface, service-name, ac-name and any host-uniq. Use empty strings for unspecified names.`,
@@ -237,6 +244,88 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (menu === "/ppp/l2tp-secret") {
+    if (!inputs.secret || !z.cidrv4().safeParse(values.address).success)
+      return `Error: ${accessWarnings[menu]}`;
+    const find = new Cmd(`${path} find where`)
+      .set(".id", id)
+      .raw("and")
+      .set("address", values.address!);
+    return protectedReset(
+      ctx,
+      menu,
+      path,
+      id,
+      cmd,
+      inputs,
+      find,
+      "[/interface l2tp-server server get enabled]=false and [:len [/ppp active find where service=l2tp]]=0",
+    );
+  }
+  if (menu === "/interface/ovpn-server/server" || menu === "/interface/l2tp-ether") {
+    const error = `Error: ${accessWarnings[menu]}`;
+    if (values.disabled !== true) return error;
+    const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
+    let guard = "";
+    if (menu === "/interface/l2tp-ether") {
+      const unmanaged = values["unmanaged-mode"];
+      if (
+        typeof unmanaged !== "boolean" ||
+        values["allow-fast-path"] !== false ||
+        values["use-ipsec"] !== !unmanaged
+      )
+        return error;
+      if (
+        unmanaged
+          ? inputs.ipsec_secret || !inputs.send_cookie || !inputs.peer_cookie
+          : !inputs.ipsec_secret || inputs.send_cookie || inputs.peer_cookie
+      )
+        return error;
+      find.raw("and !running and").bool("unmanaged", unmanaged);
+    } else {
+      if (
+        !values.certificate ||
+        values["require-client-certificate"] !== true ||
+        !tlsVersion.safeParse(values["tls-version"]).success ||
+        values["tls-version"] === "any"
+      )
+        return error;
+      const cert = new Cmd("/certificate find where private-key=yes and").set(
+        "name",
+        values.certificate,
+      );
+      guard = `[:len [${cert.build()}]]=1`;
+      if (values["tun-server-ipv6"] === undefined) {
+        if (values["enable-tun-ipv6"] !== false) return error;
+        find.raw("and !tun-server-ipv6");
+      }
+    }
+    const spec = resetFields[menu]!;
+    for (const key of [spec.values, spec.switches].join(" ").split(" ")) {
+      if (
+        ["comment", "disabled", "unmanaged-mode", "mtu", "max-mtu", "keepalive-timeout"].includes(
+          key,
+        )
+      )
+        continue;
+      const value = values[key];
+      if (key === "tun-server-ipv6" && value === undefined) continue;
+      if (
+        menu === "/interface/l2tp-ether" &&
+        values["unmanaged-mode"] === false &&
+        (key === "local-address" || key.endsWith("-session-id") || key.endsWith("-tunnel-id"))
+      ) {
+        if (value !== undefined) return error;
+        continue;
+      }
+      if (value === undefined || (!String(value).trim() && !key.startsWith("push-routes")))
+        return error;
+      find.raw("and");
+      if (typeof value === "boolean") find.bool(key, value);
+      else find.set(key, value);
+    }
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, guard);
+  }
   if (Object.hasOwn(pppResetFields, menu)) {
     const target = pppResetTarget(menu, path, id, values, inputs);
     if (typeof target === "string") return target;
@@ -512,7 +601,12 @@ function protectedReset(
   for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
     if (!value) {
-      if (menu === socksify || field === "will-message" || field === "ppk-secret")
+      if (
+        menu === socksify ||
+        (menu === "/interface/l2tp-ether" && field === "ipsec-secret") ||
+        field === "will-message" ||
+        field === "ppk-secret"
+      )
         find.raw("and").set(field, "");
       else find.raw(`and !${field}`);
       continue;

@@ -26,15 +26,15 @@ No tool-specific parameters.
 
 Configures the PPTP server singleton (`/interface pptp-server server set`) — toggle the server on/off, change the default PPP profile, allowed authentication methods, and MTU/MRU limits. Use get_pptp_server first to inspect current values. For managing dial-out tunnels use create_pptp_client. `authentication` accepts a comma-separated list, e.g. 'mschap2,mschap1'. NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. Returns the updated server configuration.
 
-| Parameter           | Required | Definition                                                           |
-| ------------------- | -------- | -------------------------------------------------------------------- |
-| `enabled`           | No       | Enable or disable the PPTP server `{"type":"boolean"}`               |
-| `default_profile`   | No       | `{"type":"string"}`                                                  |
-| `authentication`    | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`          |
-| `max_mtu`           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                    |
-| `max_mru`           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                    |
-| `mrru`              | No       | Max packet size for MP reassembly, or 'disabled' `{"type":"string"}` |
-| `keepalive_timeout` | No       | Keepalive timeout in seconds, or 'disabled' `{"type":"string"}`      |
+| Parameter           | Required | Definition                                                                                                                                                                                                |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`           | No       | Enable or disable the PPTP server `{"type":"boolean"}`                                                                                                                                                    |
+| `default_profile`   | No       | `{"type":"string"}`                                                                                                                                                                                       |
+| `authentication`    | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                                                                                                               |
+| `max_mtu`           | No       | `{"type":"integer","minimum":512,"maximum":1500}`                                                                                                                                                         |
+| `max_mru`           | No       | `{"type":"integer","minimum":512,"maximum":1500}`                                                                                                                                                         |
+| `mrru`              | No       | Multilink reconstructed size from 1500 to 16384, or disabled. `{"anyOf":[{"type":"integer","minimum":1500,"maximum":16384},{"type":"string","const":"disabled"},{"type":"string","pattern":"^[0-9]+$"}]}` |
+| `keepalive_timeout` | No       | Timeout in seconds, 0 to 2147483647, or disabled. `{"anyOf":[{"type":"integer","minimum":0,"maximum":2147483647},{"type":"string","const":"disabled"},{"type":"string","pattern":"^[0-9]+$"}]}`           |
 
 ## create_pptp_client
 

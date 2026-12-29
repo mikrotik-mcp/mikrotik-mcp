@@ -1,3 +1,4 @@
+import { redactSecrets } from "../src/utils";
 import {
   resetFields,
   resetSettingsFields,
@@ -2112,6 +2113,108 @@ const dialClient = {
 };
 const remoteClient = { ...dialClient, "connect-to": "192.0.2.2" };
 const pppPassword = { ppp_password: "password-fixture" };
+test("L2TPv3 cookies stay out of RouterOS logs", () => {
+  expect(redactSecrets('send-cookie=12345678 peer-cookie="1234567890abcdef"')).toBe(
+    'send-cookie="***" peer-cookie="***"',
+  );
+});
+const vpnCases: typeof hotspotCases = [
+  [
+    "/interface/l2tp-ether",
+    {
+      name: "ether-alt360",
+      disabled: true,
+      comment: "lab360",
+      "allow-fast-path": false,
+      "circuit-id": "alt360",
+      "connect-to": "192.0.2.2",
+      "cookie-length": "0",
+      "digest-hash": "sha1",
+      "l2tp-proto-version": "l2tpv3-udp",
+      "mac-address": "02:00:00:00:03:62",
+      mtu: 1400,
+      "use-ipsec": false,
+      "use-l2-specific-sublayer": false,
+      "unmanaged-mode": true,
+      "local-address": "192.0.2.1",
+      "local-session-id": 11,
+      "local-tunnel-id": 13,
+      "remote-session-id": 12,
+      "remote-tunnel-id": 14,
+    },
+    { peer_cookie: "aabbccdd", send_cookie: "1234567890abcdef" },
+  ],
+  [
+    "/interface/ovpn-server/server",
+    {
+      name: "ovpn360",
+      disabled: true,
+      auth: "sha256",
+      cipher: "aes256-gcm",
+      certificate: "lab360",
+      comment: "lab360",
+      "default-profile": "default-encryption",
+      "enable-tun-ipv6": true,
+      "ipv6-prefix-len": 64,
+      "keepalive-timeout": 60,
+      "mac-address": "02:00:00:00:03:60",
+      "max-mtu": 1400,
+      mode: "ip",
+      netmask: 24,
+      port: 1194,
+      protocol: "udp",
+      "push-routes": "192.0.2.1",
+      "push-routes-ipv6": "2001:db8:2::/64",
+      "redirect-gateway": "disabled",
+      "reneg-sec": 3600,
+      "require-client-certificate": true,
+      "tls-version": "min-1.2",
+      "tun-server-ipv6": "2001:db8:1::1",
+      "user-auth-method": "mschap2",
+      vrf: "main",
+    },
+    {},
+  ],
+  [
+    "/ppp/l2tp-secret",
+    { address: "192.0.2.5/32", comment: "lab360" },
+    { secret: "fixture-vpn-360-secret" },
+  ],
+  [
+    "/interface/l2tp-ether",
+    {
+      name: "ether360",
+      disabled: true,
+      comment: "lab360",
+      "allow-fast-path": false,
+      "circuit-id": "test360",
+      "connect-to": "192.0.2.2",
+      "cookie-length": "8-bytes",
+      "digest-hash": "sha1",
+      "l2tp-proto-version": "l2tpv3-udp",
+      "mac-address": "02:00:00:00:03:61",
+      mtu: 1400,
+      "use-ipsec": true,
+      "use-l2-specific-sublayer": true,
+      "unmanaged-mode": false,
+    },
+    { ipsec_secret: "fixture-vpn-360-ipsec_secret" },
+  ],
+];
+test("VPN resets reject changes in tunnel mode and missing client verification", async () => {
+  for (const [menu, base, credentials] of vpnCases) {
+    const properties = { ...base };
+    if (menu === "/interface/l2tp-ether")
+      properties["unmanaged-mode"] = !properties["unmanaged-mode"];
+    else if (menu === "/interface/ovpn-server/server")
+      properties["require-client-certificate"] = false;
+    else properties.address = "192.0.2.5";
+    expect(await run(resetTool, { menu, id: "*A", properties, ...credentials })).toContain(
+      "Error:",
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 const pppCases: typeof hotspotCases = [
   [
     "/interface/pppoe-client",
@@ -2276,6 +2379,12 @@ test("Dedicated PPP tools enforce the same router size limits and disabled keywo
     ["create_pptp_client", 512, 1500],
     ["create_ovpn_client", 64, 65535],
     ["update_ovpn_client", 64, 65535],
+    ["set_sstp_server", 512, 18432],
+    ["set_pptp_server", 512, 1500],
+    ["set_l2tp_server", 512, 65535],
+    ["set_ovpn_server", 64, 65535],
+    ["add_ovpn_server", 64, 65535],
+    ["update_ovpn_server", 64, 65535],
   ] as const) {
     const spec = catalog.find((t) => t.name === name)!.inputSchema!;
     for (const key of name.includes("ovpn") ? ["max_mtu"] : ["max_mtu", "max_mru"]) {
@@ -2283,6 +2392,16 @@ test("Dedicated PPP tools enforce the same router size limits and disabled keywo
       for (const value of [min - 1, max + 1])
         expect(z.safeParse(spec[key]!, value).success).toBe(false);
       if (name.includes("pppoe")) expect(z.safeParse(spec[key]!, "auto").success).toBe(true);
+    }
+    if (name === "set_l2tp_server") {
+      expect(z.safeParse(spec.max_sessions!, "unlimited").success).toBe(true);
+      expect(z.safeParse(spec.max_sessions!, 4294967296).success).toBe(false);
+    }
+    if (name.endsWith("ovpn_server")) {
+      expect(z.safeParse(spec.ipv6_prefix_len!, 0).success).toBe(false);
+      expect(z.safeParse(spec.ipv6_prefix_len!, 128).success).toBe(true);
+      expect(z.safeParse(spec.reneg_sec!, 4294967296).success).toBe(false);
+      expect(z.safeParse(spec.keepalive_timeout!, 2147483648).success).toBe(false);
     }
     if (name.includes("ovpn")) continue;
     for (const value of ["disabled", 1500, "16384"])
@@ -2740,6 +2859,7 @@ test.each([
   ...transferCases,
   ...tunnelCases,
   ...pppCases,
+  ...vpnCases,
   [
     "/tool/romon/port",
     { interface: "ether2", cost: 355, forbid: true, disabled: true, comment: "reviewed" },
@@ -2754,6 +2874,15 @@ test.each([
     expect(
       [
         ...Object.keys(properties),
+        ...(menu === "/interface/l2tp-ether" && properties["unmanaged-mode"] === false
+          ? [
+              "local-address",
+              "local-tunnel-id",
+              "local-session-id",
+              "remote-tunnel-id",
+              "remote-session-id",
+            ]
+          : []),
         ...(menu.endsWith("/walled-garden/ip") ? ["dst-host"] : []),
         ...(menu === "/ip/media" ? ["allowed-hostname"] : []),
       ].sort(),
@@ -2784,6 +2913,14 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu === "/interface/ovpn-server/server")
+      expect(plan.command).toContain("/certificate find where private-key=yes");
+    if (menu === "/interface/l2tp-ether")
+      expect(plan.command).toContain(
+        properties["unmanaged-mode"] ? "!running and unmanaged=yes" : "!running and unmanaged=no",
+      );
+    if (menu === "/ppp/l2tp-secret")
+      expect(plan.command).toContain("/ppp active find where service=l2tp");
     for (const field of Object.keys(properties)) expect(write).toContain(`${field}=`);
     if (menu === "/ip/smb/shares")
       expect(plan.command).toContain(
@@ -2884,16 +3021,23 @@ test.each([
       );
     } else if (credentials.confirm_scripts) expect(write).toContain("dont-require-permissions=no");
     if (properties.disabled) expect(plan.command).toContain("disabled=yes");
-    for (const input of Object.values(resetCredentials[menu] ?? {})) {
+    const inputs = Object.values(resetCredentials[menu] ?? {}).filter(
+      (k) => credentials[k] !== undefined,
+    );
+    for (const input of inputs) {
       expect(write).toContain(`<${input}>`);
       expect(JSON.stringify([plan, command.mock.calls])).not.toContain(credentials[input]);
     }
     const apply = { ...request, confirm_target: plan.confirm_target };
-    for (const input of Object.values(resetCredentials[menu] ?? {}))
+    for (const input of inputs)
       expect(
         await run(resetTool, {
           ...apply,
-          [input]: input === "hotspot_otp_secret" ? "MY======" : "other-fixture",
+          [input]: input.endsWith("_cookie")
+            ? "fe12fe12"
+            : input === "hotspot_otp_secret"
+              ? "MY======"
+              : "other-fixture",
         }),
       ).toContain("changed");
     saved = "b".repeat(128);
@@ -6318,6 +6462,62 @@ const packageCases: [string, Record<string, string | number | boolean>, Record<s
       },
       { secret: "fixture-sms", sim_pin: "089521" },
     ],
+    [
+      "/interface/sstp-server/server",
+      {
+        authentication: "mschap2",
+        "default-profile": "default-encryption",
+        enabled: false,
+        "keepalive-timeout": 60,
+        "max-mru": 1400,
+        "max-mtu": 1400,
+        mrru: 1600,
+        certificate: "lab360",
+        ciphers: "aes256-gcm-sha384",
+        pfs: "required",
+        port: 8443,
+        "tls-version": "min-1.2",
+        "verify-client-certificate": true,
+      },
+      {},
+    ],
+    [
+      "/interface/l2tp-server/server",
+      {
+        authentication: "mschap2",
+        "default-profile": "default-encryption",
+        enabled: false,
+        "keepalive-timeout": 60,
+        "max-mru": 1400,
+        "max-mtu": 1400,
+        mrru: 1600,
+        "accept-proto-version": "all",
+        "accept-pseudowire-type": "all",
+        "allow-fast-path": false,
+        "caller-id-type": "ip-address",
+        "l2tpv3-circuit-id": "test360",
+        "l2tpv3-cookie-length": "8-bytes",
+        "l2tpv3-digest-hash": "sha1",
+        "l2tpv3-ether-interface-list": "none",
+        "max-sessions": 15,
+        "one-session-per-host": true,
+        "use-ipsec": "required",
+      },
+      { ipsec_secret: "fixture-vpn-360-ipsec_secret" },
+    ],
+    [
+      "/interface/pptp-server/server",
+      {
+        authentication: "mschap2",
+        "default-profile": "default-encryption",
+        enabled: false,
+        "keepalive-timeout": 60,
+        "max-mru": 1400,
+        "max-mtu": 1400,
+        mrru: 1600,
+      },
+      {},
+    ],
     ["/tool/romon", { enabled: false, id: "02:00:00:00:03:55" }, { secret: "fixture-a,fixture-b" }],
   ];
 test.each(packageCases)(
@@ -6405,6 +6605,14 @@ test.each(packageCases)(
       );
       expect(plan.command).not.toContain("089521");
     }
+    if (menu.endsWith("-server/server")) {
+      expect(plan.command).toContain("get enabled]=false");
+      for (const field of ["enabled", "authentication", "default-profile"]) {
+        const partial = { ...properties };
+        delete partial[field];
+        expect(await run(resetTool, { ...request, properties: partial })).toContain("Error:");
+      }
+    }
     if (menu === "/tool/romon") expect(plan.command).toContain("/tool romon get enabled");
     if (menu === "/system/package/local-update/mirror")
       expect(plan.command).toContain(
@@ -6442,6 +6650,9 @@ test("rejects lossy time and memory values and misplaced reset credentials befor
     ["/tool/e-mail", { "certificate-verification": "no" }],
     ["/tool/e-mail", { server: "0.0.0.0" }],
     ["/tool/e-mail", { port: 65536 }],
+    ["/interface/sstp-server/server", { "max-mtu": 18433 }],
+    ["/interface/l2tp-server/server", { "max-sessions": 4294967296 }],
+    ["/interface/pptp-server/server", { "max-mru": 1501 }],
     ["/tool/sms", { channel: 4294967296 }],
     ["/tool/sms", { "allowed-number": "" }],
     ["/tool/romon", { id: "ff:ff:ff:ff:ff:ff" }],

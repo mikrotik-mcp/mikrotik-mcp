@@ -2,11 +2,12 @@ import { z } from "zod";
 import { cliOptions } from "./_cli-options";
 
 export const pppMtu = z.int().min(512).max(65535);
+export const sstpServerMtu = pppMtu.max(18432);
 export const pptpMtu = pppMtu.max(1500);
 export const ovpnMtu = z.int().min(64).max(65535);
 export const pppoeMtu = z.union([pppMtu.max(16384), z.literal("auto")]);
 export const padoDelay = z.int().min(0).max(10000).describe("PADO delay in milliseconds.");
-export const pppoeSessions = z.union([z.uint32(), z.literal("unlimited")]);
+export const pppSessions = z.union([z.uint32(), z.literal("unlimited")]);
 
 // RouterOS also accepts decimal strings. Large timeouts silently clamp to 2147483647.
 const disabledOr = (range: z.ZodNumber) =>

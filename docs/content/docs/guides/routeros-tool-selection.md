@@ -741,6 +741,18 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset disabled VPN servers and L2TP tunnels
+
+Call `reset_routeros_properties` with `menu` alone to see the fields. Disable the service first. For [SSTP](https://manual.mikrotik.com/docs/cli-reference/interface/sstp-server/server/), [L2TP](https://manual.mikrotik.com/docs/cli-reference/interface/l2tp-server/server/) and PPTP, omit `id` and send `enabled=false`, `authentication` and `default-profile`. Keep legacy PPTP disabled.
+
+- For SSTP, supply the port, server certificate, ciphers, PFS, an explicit TLS version other than `any` and `verify-client-certificate=true`.
+- For L2TP, supply the acceptance filters, caller ID type, both session limits and all L2TPv3 options. Require `use-ipsec=required` and `allow-fast-path=false`. Send `ipsec_secret` separately.
+- For [OpenVPN](https://manual.mikrotik.com/docs/cli-reference/interface/ovpn-server/server/), repeat the stable `id`, `disabled=true`, listener settings, MAC, VRF, profile, routes and authentication settings. Require a server certificate with a private key, `require-client-certificate=true` and a TLS version other than `any`. Omit `tun-server-ipv6` only when unset with IPv6 off.
+- For `/ppp/l2tp-secret`, disable the L2TP server, disconnect L2TP sessions and repeat the row ID and exact IPv4 prefix. Supply `secret` separately.
+- For `/interface/l2tp-ether`, repeat the row ID, name, MAC, peer, protocol, circuit, cookie length, digest, sublayer and current `unmanaged-mode`. Set `disabled=true` and `allow-fast-path=false`. Managed tunnels require `use-ipsec=true` and a separate `ipsec_secret`. On an existing unmanaged tunnel repeat the local address and both pairs of tunnel and session IDs. CHR 7.26rc4 rejects integrated IPsec in this mode. Keep `use-ipsec=false` and send `peer_cookie` and `send_cookie` separately as 8 or 16 hexadecimal digits each. Cookies do not encrypt traffic.
+
+Omitted link settings and comments can revert to defaults. Review the preview and resubmit the same inputs with `confirm_target`. Check the saved settings before enabling anything. CHR 7.26rc4 accepts server MTU and MRU from 512 to 18432 for SSTP, 512 to 65535 for L2TP and 512 to 1500 for PPTP. OpenVPN accepts MTU from 64 to 65535 and an IPv6 prefix length from 1 to 128.
+
 ## Reset disabled PPP clients, PPPoE services and local accounts
 
 Use `reset_routeros_properties` with `menu` alone to inspect fields. Repeat the row's stable `id`, `disabled=true` and its current access settings for the preview. Send a new `ppp_password` separately for clients and local accounts. Review the preview and resubmit the same inputs with `confirm_target`. Check the saved settings before enabling. The tool does not connect to a server.

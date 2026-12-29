@@ -178,8 +178,9 @@ import {
   ovpnMtu,
   pppMrru,
   pppKeepalive,
+  sstpServerMtu,
   padoDelay,
-  pppoeSessions,
+  pppSessions,
 } from "./_interface-options";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
@@ -353,6 +354,9 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  "/interface/ovpn-server/server": "OpenVPN",
+  "/ppp/l2tp-secret": "L2TP",
+  "/interface/l2tp-ether": "L2TP Ethernet",
   ...Object.fromEntries(Object.keys(tunnelResetFields).map((menu) => [menu, "Tunnel"])),
   ...Object.fromEntries(Object.keys(pppResetFields).map((menu) => [menu, "PPP"])),
   ...Object.fromEntries(Object.keys(ipsecResetFields).map((menu) => [menu, "IPsec"])),
@@ -1938,6 +1942,10 @@ async function verifyRowSettings(
       check.raw("and").set(key, smbDirectory(value));
       continue;
     }
+    if (path === "/interface l2tp-ether" && key === "unmanaged-mode") {
+      check.raw("and").bool("unmanaged", Boolean(value));
+      continue;
+    }
     if (path === "/ip tftp" && key === "ip-addresses") {
       // RouterOS returns IPv6 first, preserving order within each family.
       const addresses = String(value).split(",");
@@ -2364,11 +2372,39 @@ const pppSizes = (mtu: z.ZodType) =>
       "keepalive-timeout": pppKeepalive,
     })
     .partial();
+const l2tpCookie = z.string().regex(/^(?:[a-fA-F0-9]{8}){1,2}$/);
+const l2tpId = integer(0, 65535);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/sstp-server/server": pppSizes(sstpServerMtu).extend({ port: listenPort.optional() }),
+  "/interface/l2tp-server/server": pppSizes(pppMtu).extend({
+    "max-sessions": numericField(pppSessions).optional(),
+  }),
+  "/interface/pptp-server/server": pppSizes(pptpMtu),
+  "/interface/l2tp-ether": z.object({
+    mtu: numericField(z.union([pppMtu, z.literal("auto")])).optional(),
+    "local-session-id": l2tpId.optional(),
+    "remote-session-id": l2tpId.optional(),
+    "local-tunnel-id": l2tpId.optional(),
+    "remote-tunnel-id": l2tpId.optional(),
+    "send-cookie": l2tpCookie.or(z.literal("")).optional(),
+    "peer-cookie": l2tpCookie.or(z.literal("")).optional(),
+  }),
+  "/interface/ovpn-server/server": z
+    .object({
+      "max-mtu": numericField(ovpnMtu),
+      "keepalive-timeout": pppKeepalive,
+      port: listenPort,
+      "ipv6-prefix-len": integer(1, 128),
+      netmask: integer(0, 32),
+      "reneg-sec": numericField(z.uint32()),
+      "push-routes": z.string().max(1400),
+      "tun-server-ipv6": z.ipv6(),
+    })
+    .partial(),
   "/interface/pppoe-client": pppSizes(pppoeMtu),
   "/interface/pppoe-server/server": pppSizes(pppoeMtu).extend({
     "pado-delay": numericField(padoDelay).optional(),
-    "max-sessions": numericField(pppoeSessions).optional(),
+    "max-sessions": numericField(pppSessions).optional(),
   }),
   "/interface/sstp-client": pppSizes(pppMtu),
   "/interface/l2tp-client": pppSizes(pppMtu),
@@ -2938,7 +2974,12 @@ async function applyFields(
       return "Error: Package update VRF requires RouterOS 7.26 or later.";
   }
   if (
-    (menu === "/interface/sstp-client" || menu === "/interface/ovpn-client") &&
+    [
+      "/interface/sstp-client",
+      "/interface/ovpn-client",
+      "/interface/sstp-server/server",
+      "/interface/ovpn-server/server",
+    ].includes(menu) &&
     typeof changes["tls-version"] === "string"
   )
     return tlsVersionError(ctx, changes["tls-version"], "vpn");
@@ -3140,8 +3181,16 @@ const resetInput = {
   ipsec_password: settingsCredential.describe(
     "Replacement password for a disabled EAP identity with a remote certificate. Send separately over a trusted connection.",
   ),
+  peer_cookie: l2tpCookie
+    .optional()
+    .describe(
+      "Peer cookie for an existing disabled unmanaged L2TPv3 tunnel. Supply 8 or 16 hexadecimal digits.",
+    ),
+  send_cookie: l2tpCookie
+    .optional()
+    .describe("Send cookie for the same unmanaged tunnel. Supply 8 or 16 hexadecimal digits."),
   ipsec_secret: ipsecReplacement.describe(
-    "Replacement key for a disabled L2TP client, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+    "Replacement key for a disabled L2TP client, server or managed Ethernet tunnel, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
   ),
   sync_password: syncReplacement,
   confirm_files: confirmFiles,
@@ -4155,6 +4204,8 @@ export const routerConfigTools: ToolModule = [
         sim_pin: parsed.sim_pin,
         sync_password: parsed.sync_password,
         ipsec_secret: parsed.ipsec_secret,
+        send_cookie: parsed.send_cookie,
+        peer_cookie: parsed.peer_cookie,
         ppp_password: parsed.ppp_password,
         ppk_secret: parsed.ppk_secret,
         ipsec_password: parsed.ipsec_password,

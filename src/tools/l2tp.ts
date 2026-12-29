@@ -1,8 +1,8 @@
 /** L2TP VPN server and clients — `/interface l2tp-server` and `/interface l2tp-client`. Users come from `/ppp secret`. */
-import { peerDnsOptions, pppMtu, pppMrru, pppKeepalive } from "./_interface-options";
+import { peerDnsOptions, pppSessions, pppMtu, pppMrru, pppKeepalive } from "./_interface-options";
 import { addSelectors, addVpnClient } from "./_create-rule";
 import { z } from "zod";
-import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
+import { interfaceName, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -60,27 +60,11 @@ export const l2tpTools: ToolModule = [
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
       use_ipsec: UseIpsecServer.optional(),
       ipsec_secret: z.string().optional().describe("Pre-shared key for L2TP/IPsec"),
-      max_mtu: mtuBytes().optional(),
-      max_mru: mtuBytes().optional(),
-      mrru: z
-        .number()
-        .int()
-        .min(68)
-        .max(65535)
-        .optional()
-        .describe("Max receive reconstructed unit for MRRU (multilink)"),
-      keepalive_timeout: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Seconds before an idle tunnel is considered down"),
-      max_sessions: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Maximum simultaneous client sessions"),
+      max_mtu: pppMtu.optional(),
+      max_mru: pppMtu.optional(),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
+      max_sessions: pppSessions.optional(),
       one_session_per_host: z
         .boolean()
         .optional()

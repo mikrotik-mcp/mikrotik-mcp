@@ -28,27 +28,27 @@ No tool-specific parameters.
 
 Applies global L2TP server settings (`/interface l2tp-server server set`). Use to enable or disable the inbound L2TP server, change accepted authentication methods (comma-separated, e.g. `mschap2,mschap1`), or configure L2TP/IPsec road-warrior mode by setting `use_ipsec='required'` and supplying `ipsec_secret`. For creating outbound dial-out tunnels use `create_l2tp_client`; for managing PPP user accounts use `create_ppp_secret`. Returns the updated server configuration after applying changes.
 
-| Parameter                     | Required | Definition                                                                                                   |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `l2tpv3_circuit_id`           | No       | `{"type":"string","minLength":1}`                                                                            |
-| `allow_fast_path`             | No       | `{"type":"boolean"}`                                                                                         |
-| `l2tpv3_cookie_length`        | No       | `{"type":"string","enum":["0","4-bytes","8-bytes"]}`                                                         |
-| `l2tpv3_digest_hash`          | No       | `{"type":"string","enum":["none","md5","sha1"]}`                                                             |
-| `l2tpv3_ether_interface_list` | No       | `{"type":"string","minLength":1}`                                                                            |
-| `accept_proto_version`        | No       | `{"type":"string","enum":["all","l2tpv2","l2tpv3"]}`                                                         |
-| `accept_pseudowire_type`      | No       | `{"type":"string","enum":["all","ether","ppp"]}`                                                             |
-| `enabled`                     | No       | Enable or disable the L2TP server `{"type":"boolean"}`                                                       |
-| `default_profile`             | No       | `{"type":"string"}`                                                                                          |
-| `authentication`              | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                  |
-| `use_ipsec`                   | No       | `{"type":"string","enum":["yes","no","required"]}`                                                           |
-| `ipsec_secret`                | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                            |
-| `max_mtu`                     | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                            |
-| `max_mru`                     | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                            |
-| `mrru`                        | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":68,"maximum":65535}`        |
-| `keepalive_timeout`           | No       | Seconds before an idle tunnel is considered down `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `max_sessions`                | No       | Maximum simultaneous client sessions `{"type":"integer","minimum":0,"maximum":9007199254740991}`             |
-| `one_session_per_host`        | No       | Allow only one active session per host `{"type":"boolean"}`                                                  |
-| `caller_id_type`              | No       | Caller ID format: ip-address or number `{"type":"string","enum":["ip-address","number"]}`                    |
+| Parameter                     | Required | Definition                                                                                                                                                                                                |
+| ----------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `l2tpv3_circuit_id`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                         |
+| `allow_fast_path`             | No       | `{"type":"boolean"}`                                                                                                                                                                                      |
+| `l2tpv3_cookie_length`        | No       | `{"type":"string","enum":["0","4-bytes","8-bytes"]}`                                                                                                                                                      |
+| `l2tpv3_digest_hash`          | No       | `{"type":"string","enum":["none","md5","sha1"]}`                                                                                                                                                          |
+| `l2tpv3_ether_interface_list` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                         |
+| `accept_proto_version`        | No       | `{"type":"string","enum":["all","l2tpv2","l2tpv3"]}`                                                                                                                                                      |
+| `accept_pseudowire_type`      | No       | `{"type":"string","enum":["all","ether","ppp"]}`                                                                                                                                                          |
+| `enabled`                     | No       | Enable or disable the L2TP server `{"type":"boolean"}`                                                                                                                                                    |
+| `default_profile`             | No       | `{"type":"string"}`                                                                                                                                                                                       |
+| `authentication`              | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                                                                                                               |
+| `use_ipsec`                   | No       | `{"type":"string","enum":["yes","no","required"]}`                                                                                                                                                        |
+| `ipsec_secret`                | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                                                                                                                         |
+| `max_mtu`                     | No       | `{"type":"integer","minimum":512,"maximum":65535}`                                                                                                                                                        |
+| `max_mru`                     | No       | `{"type":"integer","minimum":512,"maximum":65535}`                                                                                                                                                        |
+| `mrru`                        | No       | Multilink reconstructed size from 1500 to 16384, or disabled. `{"anyOf":[{"type":"integer","minimum":1500,"maximum":16384},{"type":"string","const":"disabled"},{"type":"string","pattern":"^[0-9]+$"}]}` |
+| `keepalive_timeout`           | No       | Timeout in seconds, 0 to 2147483647, or disabled. `{"anyOf":[{"type":"integer","minimum":0,"maximum":2147483647},{"type":"string","const":"disabled"},{"type":"string","pattern":"^[0-9]+$"}]}`           |
+| `max_sessions`                | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":4294967295},{"type":"string","const":"unlimited"}]}`                                                                                                   |
+| `one_session_per_host`        | No       | Allow only one active session per host `{"type":"boolean"}`                                                                                                                                               |
+| `caller_id_type`              | No       | Caller ID format: ip-address or number `{"type":"string","enum":["ip-address","number"]}`                                                                                                                 |
 
 ## create_l2tp_client
 

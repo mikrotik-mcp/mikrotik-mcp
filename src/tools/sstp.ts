@@ -1,9 +1,9 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
 import { tlsVersionError, isRouterOS725OrLater } from "../core/routeros-v6";
-import { SstpPfs, pppMtu, pppMrru, pppKeepalive } from "./_interface-options";
+import { SstpPfs, sstpServerMtu, pppMtu, pppMrru, pppKeepalive } from "./_interface-options";
 import { addSelectors, addVpnClient } from "./_create-rule";
 import { z } from "zod";
-import { interfaceName, mtuBytes, tlsVersion, portNumber, routeDistance } from "../core/schema";
+import { interfaceName, tlsVersion, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -67,21 +67,10 @@ export const sstpTools: ToolModule = [
         .max(2)
         .optional(),
       force_aes: z.boolean().optional().describe("Require clients to use AES ciphers"),
-      max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
-      max_mru: mtuBytes().optional().describe("Maximum receive unit"),
-      mrru: z
-        .number()
-        .int()
-        .min(68)
-        .max(65535)
-        .optional()
-        .describe("Max receive reconstructed unit for MP"),
-      keepalive_timeout: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Seconds before an idle connection is considered down"),
+      max_mtu: sstpServerMtu.optional().describe("Maximum transmission unit"),
+      max_mru: sstpServerMtu.optional().describe("Maximum receive unit"),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
     },
     async handler(a, ctx) {
       if (a.force_aes !== undefined && (await isRouterOS725OrLater(ctx)))

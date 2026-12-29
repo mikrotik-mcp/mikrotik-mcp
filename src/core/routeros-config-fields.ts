@@ -1369,6 +1369,20 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/interface/sstp-server/server": {
+    values:
+      "authentication certificate ciphers default-profile keepalive-timeout max-mru max-mtu mrru pfs port tls-version",
+    switches: "enabled verify-client-certificate",
+  },
+  "/interface/l2tp-server/server": {
+    values:
+      "accept-proto-version accept-pseudowire-type authentication caller-id-type default-profile keepalive-timeout l2tpv3-circuit-id l2tpv3-cookie-length l2tpv3-digest-hash l2tpv3-ether-interface-list max-mru max-mtu max-sessions mrru use-ipsec",
+    switches: "allow-fast-path enabled one-session-per-host",
+  },
+  "/interface/pptp-server/server": {
+    values: "authentication default-profile keepalive-timeout max-mru max-mtu mrru",
+    switches: "enabled",
+  },
   "/tool/e-mail": { values: "certificate-verification from port server tls tls-version user vrf" },
   "/tool/romon": { values: "id", switches: "enabled" },
   "/tool/sms": {
@@ -2955,6 +2969,17 @@ export const ipsecResetFields: FieldMap = {
   },
 };
 export const resetFields: FieldMap = {
+  "/ppp/l2tp-secret": rowSetFields["/ppp/l2tp-secret"]!,
+  "/interface/ovpn-server/server": {
+    values:
+      "auth certificate cipher comment default-profile ipv6-prefix-len keepalive-timeout mac-address max-mtu mode name netmask port protocol push-routes push-routes-ipv6 redirect-gateway reneg-sec tls-version tun-server-ipv6 user-auth-method vrf",
+    switches: "disabled enable-tun-ipv6 require-client-certificate",
+  },
+  "/interface/l2tp-ether": {
+    values:
+      "circuit-id comment connect-to cookie-length digest-hash l2tp-proto-version local-address local-session-id local-tunnel-id mac-address mtu name remote-session-id remote-tunnel-id",
+    switches: "allow-fast-path disabled unmanaged-mode use-ipsec use-l2-specific-sublayer",
+  },
   ...ipsecResetFields,
   ...pppResetFields,
   "/interface/xfrm": rowSetFields["/interface/xfrm"]!,
@@ -3673,6 +3698,13 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/ppp/l2tp-secret": { secret: "secret" },
+  "/interface/l2tp-ether": {
+    "ipsec-secret": "ipsec_secret",
+    "peer-cookie": "peer_cookie",
+    "send-cookie": "send_cookie",
+  },
+  "/interface/l2tp-server/server": { "ipsec-secret": "ipsec_secret" },
   "/ppp/secret": { password: "ppp_password" },
   "/interface/pppoe-client": { password: "ppp_password" },
   "/interface/ovpn-client": { password: "ppp_password" },

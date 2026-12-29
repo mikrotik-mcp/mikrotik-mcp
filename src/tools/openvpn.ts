@@ -2,11 +2,11 @@
 import { prepareRename, replacementName } from "./_checked-write";
 import { tlsVersionError, routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { tunnelMacError } from "./ipv6-tunnels";
-import { peerDnsOptions, ovpnMtu } from "./_interface-options";
+import { peerDnsOptions, ovpnMtu, pppKeepalive } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
 import { addSelectors, copyVpnRow } from "./_create-rule";
 import { z } from "zod";
-import { interfaceName, mtuBytes, tlsVersion, portNumber, unsetProperties } from "../core/schema";
+import { interfaceName, tlsVersion, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -27,11 +27,11 @@ import {
 import { AnalyzeOpenVpnUsageSchema, analyzeOpenVpnUsage } from "../core/openvpn-analytics";
 
 const serverOptions = cliOptions({
-  "ipv6-prefix-len": z.number().int().min(0).max(128),
-  "keepalive-timeout": z.union([z.literal("disabled"), z.number().int().min(0)]),
+  "ipv6-prefix-len": z.int().min(1).max(128),
+  "keepalive-timeout": pppKeepalive,
   "push-routes": z.string().max(1400),
   "push-routes-ipv6": z.string(),
-  "reneg-sec": z.number().int().min(0),
+  "reneg-sec": z.int().min(0).max(4294967295),
   "tun-server-ipv6": z.ipv6(),
   "user-auth-method": z.enum(["pap", "mschap2"]),
   vrf: z.string().trim().min(1),
@@ -217,7 +217,7 @@ export const openvpnTools: ToolModule = [
       tls_version: tlsVersion.optional().describe("Accepted TLS version"),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
-      max_mtu: mtuBytes().optional(),
+      max_mtu: ovpnMtu.optional(),
     },
     async handler(a, ctx) {
       const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
@@ -323,7 +323,7 @@ export const openvpnTools: ToolModule = [
       auth: z.string().optional().describe("Comma-separated, e.g. 'sha256,sha1'"),
       cipher: z.string().optional().describe("Comma-separated, e.g. 'aes256-cbc,aes256-gcm'"),
       tls_version: tlsVersion.optional().describe("Accepted TLS version"),
-      max_mtu: mtuBytes().optional(),
+      max_mtu: ovpnMtu.optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
       comment: z.string().optional(),
@@ -442,7 +442,7 @@ export const openvpnTools: ToolModule = [
       auth: z.string().optional(),
       cipher: z.string().optional(),
       tls_version: tlsVersion.optional().describe("Accepted TLS version"),
-      max_mtu: mtuBytes().optional(),
+      max_mtu: ovpnMtu.optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
       disabled: z.boolean().optional(),

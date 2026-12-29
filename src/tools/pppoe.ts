@@ -7,7 +7,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { pppoeMtu, pppMrru, pppKeepalive, padoDelay, pppoeSessions } from "./_interface-options";
+import { pppoeMtu, pppMrru, pppKeepalive, padoDelay, pppSessions } from "./_interface-options";
 import { interfaceName, routeDistance, unsetProperties } from "../core/schema";
 
 export const AllowedMethods = z
@@ -273,7 +273,7 @@ export const pppoeTools: ToolModule = [
       max_mru: pppoeMtu.optional(),
       mrru: pppMrru.optional(),
       keepalive_timeout: pppKeepalive.optional(),
-      max_sessions: pppoeSessions.optional(),
+      max_sessions: pppSessions.optional(),
       one_session_per_host: z.boolean().optional(),
       authentication: z
         .string()
@@ -375,7 +375,7 @@ export const pppoeTools: ToolModule = [
       max_mru: pppoeMtu.optional(),
       mrru: pppMrru.optional(),
       keepalive_timeout: pppKeepalive.optional(),
-      max_sessions: pppoeSessions.optional(),
+      max_sessions: pppSessions.optional(),
       one_session_per_host: z.boolean().optional(),
       authentication: z.string().optional(),
       comment: z.string().optional(),

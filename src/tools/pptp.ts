@@ -7,7 +7,7 @@
 import { addSelectors, addVpnClient } from "./_create-rule";
 import { peerDnsOptions, pptpMtu, pppMrru, pppKeepalive } from "./_interface-options";
 import { z } from "zod";
-import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
+import { interfaceName, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -51,13 +51,10 @@ export const pptpTools: ToolModule = [
       enabled: z.boolean().optional().describe("Enable or disable the PPTP server"),
       default_profile: z.string().optional(),
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
-      max_mtu: mtuBytes().optional(),
-      max_mru: mtuBytes().optional(),
-      mrru: z.string().optional().describe("Max packet size for MP reassembly, or 'disabled'"),
-      keepalive_timeout: z
-        .string()
-        .optional()
-        .describe("Keepalive timeout in seconds, or 'disabled'"),
+      max_mtu: pptpMtu.optional(),
+      max_mru: pptpMtu.optional(),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
     },
     async handler(a, ctx) {
       ctx.info("Configuring PPTP server");
