@@ -20,6 +20,10 @@
       "description": "Only show dynamically-added entries",
       "type": "boolean"
     },
+    "show_ids": {
+      "description": "Show stable entry IDs instead of row numbers. D marks dynamic entries. Ignored for count_only.",
+      "type": "boolean"
+    },
     "detail": {
       "default": false,
       "description": "Return full detail output including comments and timeouts",

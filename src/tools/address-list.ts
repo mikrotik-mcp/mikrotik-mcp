@@ -5,6 +5,7 @@
  * static or dynamically populated (e.g. by rules with action=add-to-list).
  */
 import { z } from "zod";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { addListEntry, listEntryFields } from "./_address-list";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -165,7 +166,7 @@ export const addressListTools: ToolModule = [
     description:
       "Lists all IPv4 firewall address-list entries (`/ip firewall address-list print`) with optional " +
       "filters — partial list name (`list_filter`), partial address match (`address_filter`), or " +
-      "dynamic-only entries (`dynamic_only`). Use this to browse all lists and retrieve the `.id` " +
+      "dynamic-only entries (`dynamic_only`). Set show_ids to retrieve the stable `.id` " +
       "values needed by get_address_list_entry, remove_address_list_entry, enable_address_list_entry, " +
       "and disable_address_list_entry. Returns a formatted table of all matching entries.",
     inputSchema: {
@@ -173,6 +174,12 @@ export const addressListTools: ToolModule = [
       address_filter: z.string().optional().describe("Partial address match"),
       comment_filter: z.string().optional().describe("Partial comment match (regex/substring)"),
       dynamic_only: z.boolean().default(false).describe("Only show dynamically-added entries"),
+      show_ids: z
+        .boolean()
+        .optional()
+        .describe(
+          "Show stable entry IDs instead of row numbers. D marks dynamic entries. Ignored for count_only.",
+        ),
       detail: z
         .boolean()
         .default(false)
@@ -196,11 +203,18 @@ export const addressListTools: ToolModule = [
         );
         return `FIREWALL ADDRESS-LISTS COUNT: ${cnt.trim() || "0"}`;
       }
-      const detail = a.detail ? " detail" : "";
+      const read = new Cmd("/ip firewall address-list print")
+        .raw(a.detail ? "detail" : undefined)
+        .raw(a.show_ids ? "show-ids" : undefined)
+        .raw(whereClause(filters).trim())
+        .build();
       const result = await executeMikrotikCommand(
-        `/ip firewall address-list print${detail}${whereClause(filters)}`,
+        a.show_ids && (await isRouterOS6(ctx))
+          ? legacyPrint(read, ".id,list,address,dynamic,disabled,comment,timeout,creation-time")
+          : read,
         ctx,
       );
+      if (looksLikeError(result) && !isEmpty(result)) return "Error: Address-list read failed.";
       return isEmpty(result)
         ? "No address-list entries found matching the criteria."
         : `FIREWALL ADDRESS-LISTS:\n\n${result}`;

@@ -295,3 +295,38 @@ test("service inspection also resolves available-from when address is omitted", 
   });
   expect(JSON.parse(out as string).allowed_sources).toBe("192.0.2.0/24");
 });
+
+test("IPv4 address list IDs stay tied to filtered, reordered and dynamic entries", async () => {
+  const list = (args: Record<string, unknown>) =>
+    invokeFrom(addressListTools, "list_address_lists", {
+      list_filter: "lab",
+      show_ids: true,
+      ...args,
+    });
+  const first = "*1 list=lab address=192.0.2.1 dynamic=no";
+  const second = "*2 list=lab address=192.0.2.2 dynamic=no";
+  for (const rows of [
+    [first, second],
+    [second, first],
+  ]) {
+    run.mockResolvedValueOnce(rows.join("\n"));
+    expect(await list({ detail: true })).toContain(rows.join("\n"));
+    expect(run.mock.lastCall?.[0]).toBe(
+      '/ip firewall address-list print detail show-ids where list~"lab"',
+    );
+  }
+  run
+    .mockResolvedValueOnce(second)
+    .mockResolvedValueOnce("0 list=lab address=192.0.2.2")
+    .mockResolvedValueOnce("*3 D lab 192.0.2.3")
+    .mockResolvedValueOnce("");
+  expect(await list({ address_filter: "192.0.2.2" })).toContain("*2");
+  expect(run.mock.lastCall?.[0]).toContain('show-ids where list~"lab" address~"192.0.2.2"');
+  expect(
+    await invokeFrom(addressListTools, "get_address_list_entry", { entry_id: "*2" }),
+  ).toContain("192.0.2.2");
+  expect(run.mock.lastCall?.[0]).toContain('where .id="*2"');
+  expect(await list({ dynamic_only: true })).toContain("*3 D");
+  expect(run.mock.lastCall?.[0]).toContain("dynamic=yes");
+  expect(await list({ address_filter: "missing" })).toContain("No address-list entries");
+});

@@ -48087,7 +48087,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all IPv4 firewall address-list entries (`/ip firewall address-list print`) with optional filters — partial list name (`list_filter`), partial address match (`address_filter`), or dynamic-only entries (`dynamic_only`). Use this to browse all lists and retrieve the `.id` values needed by get_address_list_entry, remove_address_list_entry, enable_address_list_entry, and disable_address_list_entry. Returns a formatted table of all matching entries.",
+      "description": "Lists all IPv4 firewall address-list entries (`/ip firewall address-list print`) with optional filters — partial list name (`list_filter`), partial address match (`address_filter`), or dynamic-only entries (`dynamic_only`). Set show_ids to retrieve the stable `.id` values needed by get_address_list_entry, remove_address_list_entry, enable_address_list_entry, and disable_address_list_entry. Returns a formatted table of all matching entries.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -48107,6 +48107,10 @@
           "dynamic_only": {
             "default": false,
             "description": "Only show dynamically-added entries",
+            "type": "boolean"
+          },
+          "show_ids": {
+            "description": "Show stable entry IDs instead of row numbers. D marks dynamic entries. Ignored for count_only.",
             "type": "boolean"
           },
           "detail": {
