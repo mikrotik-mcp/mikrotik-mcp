@@ -9,18 +9,38 @@
 import { z } from "zod";
 import { routerOSDurationNanos } from "./routeros-time";
 
-// Both relay menus silently truncate fractional delays. A subsecond value disables the threshold.
+// Subsecond values can silently turn into "disabled", "always" or "none" on RouterOS.
+export function wholeSecondTimer(keyword: string, minimum: 0 | 1 = 0) {
+  const hint = `Use ${keyword} or a RouterOS duration in whole seconds (${minimum}..4294967295).`;
+  return z
+    .string()
+    .refine((value) => {
+      if (value === keyword) return true;
+      const nanos = routerOSDurationNanos(value);
+      return (
+        nanos !== null &&
+        nanos % 1000000000n === 0n &&
+        nanos >= BigInt(minimum) * 1000000000n &&
+        nanos <= 4294967295n * 1000000000n
+      );
+    }, hint)
+    .describe(hint);
+}
+
 export const dhcpRelayDelay = z
   .string()
   .trim()
-  .refine((value) => {
-    if (value === "none") return true;
-    const nanos = routerOSDurationNanos(value);
-    return nanos !== null && nanos % 1000000000n === 0n && nanos <= 4294967295n * 1000000000n;
-  }, "Use none or a RouterOS duration in whole seconds (0..4294967295).")
+  .pipe(wholeSecondTimer("none"))
   .describe(
     "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold.",
   );
+
+export const wifiSsidValue = z
+  .string()
+  .max(32)
+  .refine((v) => Buffer.byteLength(v) <= 32, "Maximum 32 bytes")
+  .describe("SSID up to 32 UTF-8 bytes.");
+export const wifiSsid = wifiSsidValue.min(1).describe(wifiSsidValue.description!);
 
 export const dhcpv6Servers = z
   .string()

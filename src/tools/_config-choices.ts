@@ -20,6 +20,7 @@ import { Arp, DontFragment, SstpPfs } from "./_interface-options";
 import { queueTypeChoices } from "./queue";
 import {
   wifiBand,
+  wifiMode,
   legacyBand,
   wifiWidth,
   hotspotMacFormats,
@@ -161,6 +162,7 @@ const capsInterface = {
   "configuration.multicast-helper": multicastHelper,
 };
 const wifiTraffic = {
+  mode: wifiMode.options,
   "multicast-enhance": ["disabled", "enabled"],
   "qos-classifier": ["dscp-high-3-bits", "priority"],
 };
@@ -403,6 +405,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       width: wifiWidth.options,
     },
     "/interface/wifi/configuration": {
+      manager: ["capsman", "capsman-or-local", "easymesh", "local"],
       ...wifiChannel,
       ...wifiInterworking,
       ...wifiSecurity,

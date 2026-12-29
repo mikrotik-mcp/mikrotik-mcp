@@ -33,8 +33,8 @@
       "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "delay_threshold": {
-      "type": "string",
-      "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
+      "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold.",
+      "type": "string"
     },
     "add_relay_info": {
       "type": "boolean"

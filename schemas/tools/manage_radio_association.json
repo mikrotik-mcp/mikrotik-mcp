@@ -26,7 +26,8 @@
     "ssid": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 32
+      "maxLength": 32,
+      "description": "SSID up to 32 UTF-8 bytes."
     },
     "passphrase": {
       "type": "string",

@@ -24,6 +24,9 @@ import {
   legacyBand,
   wifiVersionError,
   wirelessSettings,
+  wifiSignalGrace,
+  wifiSignalRange,
+  wifiDays,
   virtualWireless,
   nv2Credentials,
   nv2Options,
@@ -97,7 +100,7 @@ const wifiAccess = cliOptions({
   ),
   "client-isolation": z.boolean(),
   "radius-accounting": z.boolean(),
-  days: z.string().regex(/^(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*$/),
+  days: wifiDays,
   "ssid-regexp": z.string().min(1),
   "multi-passphrase-group": z.string().min(1),
 });
@@ -108,15 +111,8 @@ const legacyAccess = cliOptions({
   "vlan-mode": z.enum(["default", "no-tag", "use-tag", "use-service-tag"]),
 });
 const accessOptions = cliOptions({
-  "signal-range": z
-    .string()
-    .regex(/^-?\d{1,3}\.\.-?\d{1,3}$/)
-    .refine((v) => {
-      const [min, max] = v.split("..").map(Number);
-      return min !== undefined && max !== undefined && min >= -120 && max <= 120 && min <= max;
-    })
-    .describe("Inclusive dBm range, for example -80..-40"),
-  "allow-signal-out-of-range": z.string().min(1).describe("RouterOS duration or always"),
+  "signal-range": wifiSignalRange,
+  "allow-signal-out-of-range": wifiSignalGrace,
   time: z.string().min(1),
   "vlan-id": z.union([z.number().int().min(1).max(4095), z.literal("none")]),
 });

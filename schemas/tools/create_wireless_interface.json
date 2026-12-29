@@ -70,11 +70,11 @@
     },
     "aaa_interim_update": {
       "type": "string",
-      "minLength": 1
+      "description": "Use disabled or a RouterOS duration in whole seconds (1..4294967295)."
     },
     "aaa_mac_caching": {
       "type": "string",
-      "minLength": 1
+      "description": "Use disabled or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "aaa_nas_identifier": {
       "type": "string",
@@ -220,7 +220,7 @@
     },
     "configuration_beacon_interval": {
       "type": "string",
-      "minLength": 1
+      "description": "Beacon interval in whole milliseconds from 100ms to 1s. Use the same interval on every AP on one radio."
     },
     "chains": {
       "type": "string",
@@ -302,7 +302,9 @@
     },
     "ssid": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 32,
+      "description": "SSID up to 32 UTF-8 bytes."
     },
     "configuration_station_roaming": {
       "type": "boolean"

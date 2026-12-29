@@ -34,8 +34,8 @@
       "description": "Upstream DHCPv6 servers, e.g. 2001:db8::1,fe80::2%ether3."
     },
     "delay_threshold": {
-      "type": "string",
-      "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
+      "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold.",
+      "type": "string"
     },
     "delay_time": {
       "description": "Alias for delay_threshold, in whole seconds or none.",

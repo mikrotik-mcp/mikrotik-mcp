@@ -181,17 +181,22 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
   const read = health
     ? `${healthSummary(`[${get.build()}]`)}; :put ("value=" . $brief)`
     : `:put ("value=" . [:tostr [${get.build()}]])`;
-  // CHR returns null for cache get even when the same ID has a populated print row.
-  const cacheRow =
-    a.menu === "/ip/proxy/cache-contents" && a.id && !(await isRouterOS6(ctx))
+  // CHR get omits inherited CAPsMAN settings and populated proxy cache values.
+  // An explicit CAPsMAN formatting option still requests the underlying get.
+  const effective =
+    a.menu === "/caps-man/actual-interface-configuration" &&
+    a.as_string === undefined &&
+    a.as_string_value === undefined;
+  const printedRow =
+    a.id && (effective || (a.menu === "/ip/proxy/cache-contents" && !(await isRouterOS6(ctx))))
       ? new Cmd(`${path} print as-value`)
           .set("proplist", a.value_name)
           .raw("where")
           .set(".id", a.id)
           .build()
       : undefined;
-  const query = cacheRow
-    ? `:do { :local rows [${cacheRow}]; :if ([:len $rows]=1) do={ :put ("value=" . [:tostr ([:pick $rows 0]->${quoted(a.value_name)})]) } }`
+  const query = printedRow
+    ? `:do { :local rows [${printedRow}]; :if ([:len $rows]=1) do={ :put ("value=" . [:tostr ([:pick $rows 0]->${quoted(a.value_name)})]) } }`
     : exists
       ? `:if ([:len [${exists}]] = 1) do={ ${read} }`
       : read;
@@ -214,7 +219,7 @@ const idInput = z.union([z.string().regex(rowId), z.string().regex(fileId)]);
 const inventoryInput = {
   ...valueInput,
   as_string: valueInput.as_string.describe(
-    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths.",
+    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
   ),
   ids_only: z
     .boolean()
@@ -366,7 +371,17 @@ function parseInventory(raw: string): unknown {
 
 function projectFields(fields: string[], source: "item" | "values") {
   const names = fields.map(quoted).join(";");
-  return `:local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($${source}->$field)]!="nil" && [:typeof ($${source}->$field)]!="nothing") do={ :set ($selected->$field) ($${source}->$field) } }`;
+  // RouterOS JSON drops fractional seconds and renders long durations as dates in January 1970.
+  // Leave calendar timestamps and non-time values (e.g. "disabled") alone.
+  const durations = fields.filter((key) =>
+    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range)$|^(?:idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
+      key,
+    ),
+  );
+  const formatTime = durations.length
+    ? `; :foreach duration in={${durations.map(quoted).join(";")}} do={ :if ([:typeof ($selected->$duration)]="time") do={ :set ($selected->$duration) [:tostr ($selected->$duration)] } }`
+    : "";
+  return `:local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($${source}->$field)]!="nil" && [:typeof ($${source}->$field)]!="nothing") do={ :set ($selected->$field) ($${source}->$field) } }${formatTime}`;
 }
 const settingsInput = {
   ...valueInput,
@@ -760,16 +775,7 @@ export const inventoryTools: ToolModule = [
         a.menu === "/container" && columns.includes("healthcheck-status")
           ? `${healthSummary('($item->"healthcheck-status")')}; :set ($selected->"healthcheck-status") $brief; `
           : "";
-      // RouterOS serializes durations of at least one day as dates in January 1970.
-      const durations = columns.filter((key) =>
-        /(?:^|-)timeout$|^(?:uptime|limit-uptime|idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
-          key,
-        ),
-      );
-      const formatTime = durations.length
-        ? `:foreach duration in={${durations.map(quoted).join(";")}} do={ :if ([:typeof ($selected->$duration)]="time") do={ :set ($selected->$duration) [:tostr ($selected->$duration)] } }; `
-        : "";
-      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}${formatTime}${health}:set ($rows->$idx) $selected }`;
+      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}${health}:set ($rows->$idx) $selected }`;
       const command = new Cmd(
         `:do { ${prelude}${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();

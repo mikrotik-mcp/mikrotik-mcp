@@ -13,7 +13,7 @@
       "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
     },
     "as_string": {
-      "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths.",
+      "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
       "type": "boolean"
     },
     "as_string_value": {

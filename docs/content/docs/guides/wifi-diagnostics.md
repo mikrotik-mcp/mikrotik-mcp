@@ -192,6 +192,22 @@ to `sync-master` or `sync-slave` and supply their shared `nv2_sync_secret`
 Use a trusted client. The tool checks the radio ID, settings and key presence
 without retrieving the keys. Enable separately and check the link on hardware.
 
+## Read inherited CAPsMAN settings
+
+On CHR 7.26rc4 with the wireless package, the native `get` on `/caps-man/actual-interface-configuration` returned an empty SSID when the value came from the configuration profile. Use `read_routeros_table` with the stable `id` and `value_name` set to `configuration.ssid`. The default uses the effective printed row. Set `as_string` to `false` to check the native value for an explicit override. A missing row returns an error. Read `/caps-man/interface` separately for the interface settings.
+
+## Verify a WiFi profile before provisioning
+
+Use `read_routeros_table` with explicit `fields` to compare `aaa`, `interworking`, `steering`, `aaa.nas-identifier` and `security.ft-nas-identifier` on `/interface/wifi` and `/interface/wifi/configuration`. Read `configuration.manager` on the interface and `manager` on the profile. These fields identify settings and profiles. A disabled or unbound interface cannot establish actual radio behavior.
+
+For [WiFi networks](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/network/), check `labels` on the network and `labels` and `extra-labels` on `/interface/wifi/network/radio`. A label starting with `-` excludes matching radios. The network can apply immediately to matching radios, so review the labels before enabling it.
+
+- An SSID may occupy up to 32 UTF-8 bytes. Spaces in an SSID count toward that limit.
+- Set `beacon-interval` to a whole number of milliseconds from `100ms` to `1s`. Use `configuration_beacon_interval` on the dedicated interface tools. The table returns `00:00:00.125` for `125ms`.
+- Use whole seconds for [AAA](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/aaa/) timers. `interim-update` starts at one second. `mac-caching` accepts zero. Both accept `disabled`. CHR 7.26rc4 stored `500ms` as `disabled` for MAC caching and `1.5s` as `1s` for accounting updates.
+
+For [provisioning](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/provisioning/), check `identity-regexp` and `common-name-regexp` against the intended CAP. Supply `action` on creation. A copy can inherit the original action. In `address-ranges` use comma-separated start-end pairs such as `192.0.2.1-192.0.2.10,2001:db8::1-2001:db8::2`. Repeat the address at both ends for one host. The CAP must support every band and capability listed in the rule. Inspect `supported-bands` and `supported-hw-caps` with `describe_routeros_fields`.
+
 ## Client access rules
 
 `list_wireless_access_list` reads ordered rules and their internal IDs. Optional
@@ -199,8 +215,7 @@ without retrieving the keys. Enable separately and check the link on hardware.
 rule has separate authentication and forwarding fields. The registration table
 lists connected clients and cannot establish which rules are configured.
 
-`create_wireless_access_list` appends one rule for an exact colon-separated
-`mac`. Supply `action` as `accept` or `reject`. Limit scope with `interface`.
+`create_wireless_access_list` takes a colon-separated `mac` and appends the rule unless you specify `place_before`. Supply `action` as `accept` or `reject`. The modern WiFi driver also accepts `query-radius`. Limit scope with `interface`. On WiFi, `ssid_regexp` matches SSIDs and `days` accepts a list such as `mon,tue`. A partial `mac_address_mask` can match several clients and requires `confirm_group`. Use whole seconds or `always` for `allow_signal_out_of_range`.
 An earlier matching rule can override the appended rule. A returned ID confirms
 creation only. Check rule order and the actual client state separately.
 

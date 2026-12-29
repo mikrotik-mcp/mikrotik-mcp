@@ -8595,7 +8595,7 @@
             "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
           },
           "as_string": {
-            "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths.",
+            "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
             "type": "boolean"
           },
           "as_string_value": {
@@ -11511,7 +11511,8 @@
           "ssid": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 32
+            "maxLength": 32,
+            "description": "SSID up to 32 UTF-8 bytes."
           },
           "passphrase": {
             "type": "string",
@@ -20761,11 +20762,11 @@
           },
           "aaa_interim_update": {
             "type": "string",
-            "minLength": 1
+            "description": "Use disabled or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "aaa_mac_caching": {
             "type": "string",
-            "minLength": 1
+            "description": "Use disabled or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "aaa_nas_identifier": {
             "type": "string",
@@ -20911,7 +20912,7 @@
           },
           "configuration_beacon_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Beacon interval in whole milliseconds from 100ms to 1s. Use the same interval on every AP on one radio."
           },
           "chains": {
             "type": "string",
@@ -20993,7 +20994,9 @@
           },
           "ssid": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "SSID up to 32 UTF-8 bytes."
           },
           "configuration_station_roaming": {
             "type": "boolean"
@@ -22501,7 +22504,8 @@
           },
           "days": {
             "type": "string",
-            "pattern": "^(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*$"
+            "minLength": 1,
+            "description": "Comma-separated values from sun, mon, tue, wed, thu, fri, sat"
           },
           "ssid_regexp": {
             "type": "string",
@@ -22536,13 +22540,12 @@
           },
           "signal_range": {
             "type": "string",
-            "pattern": "^-?\\d{1,3}\\.\\.-?\\d{1,3}$",
-            "description": "Inclusive dBm range, for example -80..-40"
+            "pattern": "^-?\\d{1,3}(?:\\.\\.-?\\d{1,3})?$",
+            "description": "Signal in dBm, -120..120. Use one value or an inclusive range such as -80..-45."
           },
           "allow_signal_out_of_range": {
             "type": "string",
-            "minLength": 1,
-            "description": "RouterOS duration or always"
+            "description": "Use always or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "time": {
             "type": "string",
@@ -22753,11 +22756,11 @@
           },
           "aaa_interim_update": {
             "type": "string",
-            "minLength": 1
+            "description": "Use disabled or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "aaa_mac_caching": {
             "type": "string",
-            "minLength": 1
+            "description": "Use disabled or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "aaa_nas_identifier": {
             "type": "string",
@@ -22903,7 +22906,7 @@
           },
           "configuration_beacon_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Beacon interval in whole milliseconds from 100ms to 1s. Use the same interval on every AP on one radio."
           },
           "chains": {
             "type": "string",
@@ -22985,7 +22988,9 @@
           },
           "ssid": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "SSID up to 32 UTF-8 bytes."
           },
           "configuration_station_roaming": {
             "type": "boolean"
@@ -28164,8 +28169,8 @@
             "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "delay_threshold": {
-            "type": "string",
-            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
+            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold.",
+            "type": "string"
           },
           "add_relay_info": {
             "description": "Insert DHCP Option 82 relay agent info",
@@ -28249,8 +28254,8 @@
             "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "delay_threshold": {
-            "type": "string",
-            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
+            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold.",
+            "type": "string"
           },
           "add_relay_info": {
             "type": "boolean"
@@ -33438,8 +33443,8 @@
             "description": "Upstream DHCPv6 servers, e.g. 2001:db8::1,fe80::2%ether3."
           },
           "delay_threshold": {
-            "type": "string",
-            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
+            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold.",
+            "type": "string"
           },
           "delay_time": {
             "description": "Alias for delay_threshold, in whole seconds or none.",

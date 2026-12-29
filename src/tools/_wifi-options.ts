@@ -2,10 +2,32 @@ import { z } from "zod";
 import { wifiInputNames } from "../core/routeros-config-fields";
 import { routerOSVersion } from "../core/routeros-v6";
 import type { Cmd } from "../core/routeros";
-import { interfaceName, mtuBytes } from "../core/schema";
+import { interfaceName, mtuBytes, wholeSecondTimer, wifiSsid } from "../core/schema";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { cliOptions } from "./_cli-options";
 
 const value = z.string().min(1);
+export const wifiBeacon = z
+  .string()
+  .refine((v) => {
+    const ns = routerOSDurationNanos(v);
+    return ns !== null && ns >= 100000000n && ns <= 1000000000n && ns % 1000000n === 0n;
+  }, "Use 100..1000 whole milliseconds.")
+  .describe(
+    "Beacon interval in whole milliseconds from 100ms to 1s. Use the same interval on every AP on one radio.",
+  );
+export const wifiMacCaching = wholeSecondTimer("disabled");
+export const wifiInterimUpdate = wholeSecondTimer("disabled", 1);
+export const wifiSignalGrace = wholeSecondTimer("always");
+export const wifiSignalRange = z
+  .string()
+  .regex(/^-?\d{1,3}(?:\.\.-?\d{1,3})?$/)
+  .refine((v) => {
+    const [min, max = min] = v.split("..").map(Number);
+    return min !== undefined && max !== undefined && min >= -120 && max <= 120 && min <= max;
+  })
+  .describe("Signal in dBm, -120..120. Use one value or an inclusive range such as -80..-45.");
+
 const uint = z.number().int().nonnegative();
 export const mac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
 const distance = z
@@ -21,6 +43,7 @@ function list(choices: string[]) {
     )
     .describe(`Comma-separated values from ${choices.join(", ")}`);
 }
+export const wifiDays = list(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]);
 const chains = list(["0", "1", "2", "3", "4", "5", "6", "7"]);
 const htMcs = value.regex(/^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$/);
 const vhtMcs = list(["none", "mcs0-7", "mcs0-8", "mcs0-9"]);
@@ -35,7 +58,13 @@ const agRates = list([
   "54Mbps",
 ]);
 const bRates = list(["1Mbps", "2Mbps", "5.5Mbps", "11Mbps"]);
-const wifiMode = z.enum(["ap", "meshpoint", "station", "station-bridge", "station-pseudobridge"]);
+export const wifiMode = z.enum([
+  "ap",
+  "meshpoint",
+  "station",
+  "station-bridge",
+  "station-pseudobridge",
+]);
 const legacyMode = z.enum([
   "alignment-only",
   "ap-bridge",
@@ -63,6 +92,18 @@ export const wifiBand = z.enum([
   "6ghz-ax",
   "6ghz-be",
   "s1ghz-ah",
+]);
+export const provisioningBands = list(wifiBand.options);
+export const provisioningCapabilities = list([
+  "beacon-protection",
+  "channel-switch",
+  "hw-protection-mode",
+  "meshpoint",
+  "mld-station",
+  "mlo",
+  "qos-classifier-dscp",
+  "sniffer",
+  "spectral",
 ]);
 export const legacyBand = z.enum([
   "2ghz-b",
@@ -407,8 +448,8 @@ const modern = cliOptions(
     aaa: value,
     "aaa.called-format": value,
     "aaa.calling-format": value,
-    "aaa.interim-update": value,
-    "aaa.mac-caching": value,
+    "aaa.interim-update": wifiInterimUpdate,
+    "aaa.mac-caching": wifiMacCaching,
     "aaa.nas-identifier": value,
     "aaa.password-format": value,
     "aaa.username-format": value,
@@ -425,7 +466,7 @@ const modern = cliOptions(
     "channel.width": width,
     configuration: value,
     "configuration.antenna-gain": gain,
-    "configuration.beacon-interval": value,
+    "configuration.beacon-interval": wifiBeacon,
     "configuration.chains": chains,
     "configuration.country": value,
     "configuration.distance": distance,
@@ -438,7 +479,7 @@ const modern = cliOptions(
     "configuration.mode": mode,
     "configuration.multicast-enhance": z.enum(["disabled", "enabled"]),
     "configuration.qos-classifier": z.enum(["dscp-high-3-bits", "priority"]),
-    "configuration.ssid": value,
+    "configuration.ssid": wifiSsid,
     "configuration.station-roaming": z.boolean(),
     "configuration.tx-chains": chains,
     "configuration.tx-power": power,
@@ -651,7 +692,7 @@ const legacy = cliOptions({
   "secondary-frequency": value,
   "security-profile": value,
   "skip-dfs-channels": z.enum(["10min-cac", "all", "disabled"]),
-  ssid: value,
+  ssid: wifiSsid,
   "station-bridge-clone-mac": mac,
   "station-roaming": z.enum(["disabled", "enabled"]),
   "supported-rates-a/g": agRates,

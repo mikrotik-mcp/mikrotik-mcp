@@ -44,6 +44,12 @@ const qkd = {
   "qkd-peer-sae-id": "peer",
 };
 function sample(menu: string, spec: FieldList) {
+  if (menu.startsWith("/interface/wifi/") && spec.values?.includes("copy-from")) {
+    if (menu === "/interface/wifi/provisioning")
+      return { properties: { action: "create-disabled" }, expected: "action=create-disabled" };
+    if (spec.values.split(" ").includes("name"))
+      return { properties: { name: "lab" }, expected: "name=lab" };
+  }
   if (menu === "/routing/filter/select-rule")
     return { properties: { chain: "test", "do-take": 1 }, expected: "chain=test do-take=1" };
   if (menu === provider && spec.values?.includes("copy-from"))

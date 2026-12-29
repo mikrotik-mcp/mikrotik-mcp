@@ -142,6 +142,160 @@ test("inventory preserves full byte counts and separates durations from timestam
   );
 });
 
+test("the actual CAPsMAN table reads inherited values and allows explicit native get", async () => {
+  const menu = "/caps-man/actual-interface-configuration",
+    id = "*6",
+    value_name = "configuration.ssid";
+  const read = (extra = {}) => run("read_routeros_table", { menu, id, value_name, ...extra });
+  command
+    .mockResolvedValueOnce("value=lab")
+    .mockResolvedValueOnce("value=")
+    .mockResolvedValueOnce("");
+  expect(await read()).toContain("lab");
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "print as-value proplist=configuration.ssid where .id=*6",
+  );
+  expect(await read({ as_string: false })).toContain('"configuration.ssid":""');
+  expect(command.mock.calls[1]?.[0]).toContain("get number=*6 value-name=configuration.ssid");
+  expect(await read()).toContain("unavailable");
+  expect(await read({ value_name: "security.passphrase" })).toContain("public");
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const path of ["configuration", "interface", "actual-interface-configuration"]) {
+    const menu = `/caps-man/${path}`;
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id,
+        confirm_target: `${menu} ${id}`,
+        properties: { [path === "configuration" ? "ssid" : value_name]: "گ".repeat(17) },
+      }),
+    ).toContain("32 UTF-8 bytes");
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("projecting time preserves milliseconds for Wi-Fi beacons and singleton timers before JSON", async () => {
+  for (const [tool, menu, field] of [
+    ["read_routeros_table", "/interface/wifi", "configuration.beacon-interval"],
+    ["read_routeros_table", "/interface/wifi/configuration", "beacon-interval"],
+    ["read_routeros_table", "/interface/wifi/network", "beacon-interval"],
+    ["read_routeros_settings", "/routing/settings", "check-gateway-ping-timeout"],
+  ] as const) {
+    const row = { [field]: "00:00:00.125" };
+    command.mockResolvedValueOnce(
+      JSON.stringify(
+        tool === "read_routeros_table" ? { total: 1, rows: [{ ".id": "*1", ...row }] } : row,
+      ),
+    );
+    expect(await run(tool, { menu, fields: [field] })).toContain("00:00:00.125");
+    const cmd = command.mock.calls.at(-1)![0];
+    expect(cmd).toContain(`:foreach duration in={"${field}"}`);
+    expect(cmd).toContain('[:typeof ($selected->$duration)]="time"');
+    expect(cmd).toContain("[:tostr ($selected->$duration)]");
+    expect(cmd.indexOf("[:tostr ($selected->$duration)]")).toBeLessThan(cmd.indexOf(":serialize"));
+  }
+});
+
+test("Wi-Fi profile and radio inputs reject lossy timers and long UTF-8 SSIDs before SSH", async () => {
+  const edit = (path: string, properties: Record<string, unknown>) => {
+    const menu = `/interface/wifi/${path}`;
+    return run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  };
+  const long = "گ".repeat(17);
+  for (const tool of ["create_wireless_interface", "update_wireless_interface"])
+    for (const patch of [
+      { ssid: long },
+      { configuration_beacon_interval: "100.5ms" },
+      { aaa_mac_caching: "1.5s" },
+      { aaa_interim_update: "0s" },
+    ])
+      await expect(run(tool, { name: "lab", driver: "wifi", ...patch })).rejects.toThrow();
+  for (const path of ["configuration", "network"]) {
+    for (const bad of [
+      { ssid: long },
+      { "beacon-interval": "99ms" },
+      { "beacon-interval": "1001ms" },
+      { "beacon-interval": "100500us" },
+      { "aaa.mac-caching": "500ms" },
+      { "aaa.interim-update": "0s" },
+      { mode: "unknown" },
+    ]) {
+      expect(await edit(path, bad)).toMatch(/^Error:/);
+      const menu = `/interface/wifi/${path}`;
+      expect(
+        await run("add_routeros_item", {
+          menu,
+          confirm_menu: menu,
+          properties: { ...(path === "configuration" ? { name: "lab" } : {}), ...bad },
+        }),
+      ).toMatch(/^Error:/);
+    }
+  }
+  for (const bad of [{ "mac-caching": "4294967296s" }, { "interim-update": "1.5s" }])
+    expect(await edit("aaa", bad)).toMatch(/^Error:/);
+  for (const bad of [
+    { "signal-range": "-10..-80" },
+    { "signal-range": "-121..0" },
+    { "allow-signal-out-of-range": "500ms" },
+    { days: "mon,day" },
+    { days: "" },
+  ])
+    expect(await edit("access-list", bad)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  await edit("network", {
+    ssid: "گ".repeat(16),
+    "beacon-interval": "0.125s",
+    "aaa.interim-update": "0.5m",
+    "aaa.mac-caching": "disabled",
+    mode: "meshpoint",
+  });
+  await edit("aaa", { "mac-caching": "4294967295s", "interim-update": 1 });
+  await edit("access-list", {
+    "signal-range": "-80",
+    "allow-signal-out-of-range": "always",
+    days: "mon,tue",
+  });
+  const writes = command.mock.calls.map(([cmd]) => cmd).join("\n");
+  for (const part of [
+    "beacon-interval=0.125s",
+    "aaa.interim-update=0.5m",
+    "mac-caching=4294967295s",
+    "signal-range=-80",
+  ])
+    expect(writes).toContain(part);
+});
+
+test("provisioning checks action and CAP match lists, preserving inherited actions on copy", async () => {
+  const menu = "/interface/wifi/provisioning";
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  expect(await add({ disabled: true })).toContain("action");
+  for (const path of ["aaa", "channel", "configuration", "datapath", "interworking", "steering"]) {
+    const menu = `/interface/wifi/${path}`;
+    expect(
+      await run("add_routeros_item", { menu, confirm_menu: menu, properties: { disabled: true } }),
+    ).toContain("name");
+  }
+  for (const bad of [
+    { "address-ranges": "192.0.2.0/24" },
+    { "address-ranges": "192.0.2.3-192.0.2.1" },
+    { "address-ranges": "192.0.2.1-2001:db8::1" },
+    { "supported-bands": "5ghz-ax," },
+    { "supported-hw-caps": "wifi" },
+  ])
+    expect(await add({ action: "none", ...bad })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  await add({
+    action: "create-disabled",
+    "address-ranges": "192.0.2.1-192.0.2.7,2001:db8::1-2001:db8::2",
+    "supported-bands": "5ghz-ax,2ghz-ax",
+    "supported-hw-caps": "meshpoint,mlo",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("supported-bands=5ghz-ax,2ghz-ax");
+  await add({ "copy-from": "*6", disabled: true });
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("copy-from="))).toBe(true);
+});
+
 test("selection rule listing quotes an exact chain and keeps the unfiltered query", async () => {
   await run("list_routing_filter_select_rules", {});
   await run("list_routing_filter_select_rules", { chain_filter: 'lab";next' });
@@ -288,6 +442,34 @@ test.each([
     ],
   ],
   ["/ip/dhcp-relay", ["relay-info-remote-id"]],
+  [
+    "/interface/wifi",
+    [
+      "aaa",
+      "aaa.nas-identifier",
+      "configuration.manager",
+      "interworking",
+      "security.ft-nas-identifier",
+      "steering",
+    ],
+  ],
+  [
+    "/interface/wifi/configuration",
+    [
+      "aaa",
+      "aaa.nas-identifier",
+      "manager",
+      "interworking",
+      "security.ft-nas-identifier",
+      "steering",
+    ],
+  ],
+  ["/interface/wifi/network", ["aaa.nas-identifier", "labels", "security.ft-nas-identifier"]],
+  ["/interface/wifi/network/radio", ["labels", "extra-labels"]],
+  ["/interface/wifi/aaa", ["nas-identifier"]],
+  ["/interface/wifi/security", ["ft-nas-identifier"]],
+  ["/interface/wifi/access-list", ["ssid-regexp"]],
+  ["/interface/wifi/provisioning", ["common-name-regexp", "identity-regexp"]],
   ["/routing/filter/rule", ["rule"]],
   ["/routing/filter/select-rule", ["do-where"]],
   ["/routing/filter/community-list", ["regexp"]],
@@ -298,21 +480,18 @@ test.each([
   ["/ip/dns/static", ["regexp"]],
   ["/ip/neighbor", ["address4", "address6", "discovered-by", "system-caps-enabled"]],
   ["/ip/neighbor/lldp", ["lldp-system-description", "lldp-port-description", "lldp-ttl"]],
-] as const)(
-  "projects only the selected relay, route or discovery fields on %s",
-  async (menu, fields) => {
-    const raw = { ".id": "*1", [fields[0]]: "fixture318", "auth-key": "sentinel318" };
-    command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [raw] }));
-    const result = await run("read_routeros_table", { menu, fields });
-    expect(result).toContain("fixture318");
-    expect(result).not.toContain("sentinel318");
-    expect(command.mock.calls[0]?.[0]).toContain(`proplist=${fields.join(",")}`);
-    command.mockResolvedValueOnce("value=fixture318");
-    expect(await run("read_routeros_table", { menu, id: "*1", value_name: fields[0] })).toContain(
-      "fixture318",
-    );
-  },
-);
+] as const)("projects only the selected network fields on %s", async (menu, fields) => {
+  const raw = { ".id": "*1", [fields[0]]: "fixture318", "auth-key": "sentinel318" };
+  command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [raw] }));
+  const result = await run("read_routeros_table", { menu, fields });
+  expect(result).toContain("fixture318");
+  expect(result).not.toContain("sentinel318");
+  expect(command.mock.calls[0]?.[0]).toContain(`proplist=${fields.join(",")}`);
+  command.mockResolvedValueOnce("value=fixture318");
+  expect(await run("read_routeros_table", { menu, id: "*1", value_name: fields[0] })).toContain(
+    "fixture318",
+  );
+});
 
 const ponProfile = {
   "equipment-id": "test equipment",
@@ -897,6 +1076,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/cmr/wifi": { ssid: "lab", disabled: true },
     "/interface/wifi/network": { ssid: "lab", disabled: true },
     "/interface/wifi/configuration": { name: "new-entry", disabled: true },
+    "/interface/wifi/provisioning": { action: "create-disabled", disabled: true },
     "/caps-man/interface": { name: "new-entry", "radio-mac": "02:00:00:00:00:01", disabled: true },
     "/caps-man/access-list": { "mac-address": "02:00:00:00:00:01", disabled: true },
     "/dude/ros/address": { device: "lab" },

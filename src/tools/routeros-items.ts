@@ -31,7 +31,7 @@ import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
 import { parseKeyValues } from "../core/routeros-parse";
-import { modemDiagnostic, routerDateTime } from "../core/schema";
+import { modemDiagnostic, routerDateTime, wifiSsid } from "../core/schema";
 
 export const stableId = z
   .string()
@@ -706,12 +706,7 @@ const pairingInput = {
     .string()
     .regex(/^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/)
     .optional(),
-  ssid: z
-    .string()
-    .min(1)
-    .max(32)
-    .refine((v) => Buffer.byteLength(v) <= 32, "Maximum 32 bytes")
-    .optional(),
+  ssid: wifiSsid.optional(),
   passphrase: z.string().min(8).max(63).optional(),
   profile: z
     .string()

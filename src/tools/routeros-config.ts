@@ -74,6 +74,7 @@ import {
   routerDateTime,
   eventScriptName,
   dhcpRelayDelay,
+  wifiSsidValue,
   dhcpv6Servers,
   confirmScripts,
   dataPath,
@@ -115,6 +116,14 @@ import {
   managementKey,
   stationPassword,
   wifiVersionError,
+  wifiMacCaching,
+  wifiInterimUpdate,
+  wifiSignalGrace,
+  wifiSignalRange,
+  wifiBeacon,
+  wifiDays,
+  provisioningBands,
+  provisioningCapabilities,
   wifiCredentials,
   appendWifiCredentials,
 } from "./_wifi-options";
@@ -359,7 +368,63 @@ function routeExpression(fields: string[], group: boolean) {
       `Use one do-* action. Example ${example}>${group ? "my-chain" : "smallest-none-best"}. Properties: ${fields.join(", ")}.${group ? "" : ` Comparisons: ${routeComparisons.join(", ")}`}`,
     );
 }
+// Generic properties may supply bare seconds and numeric SSIDs as numbers.
+function scalarText(schema: z.ZodType) {
+  return z
+    .preprocess((v) => (typeof v === "number" ? String(v) : v), schema)
+    .describe(schema.description!);
+}
+const wifiTiming = {
+  ssid: scalarText(wifiSsidValue),
+  "beacon-interval": scalarText(wifiBeacon),
+};
+const wifiProfile = {
+  ...wifiTiming,
+  "aaa.mac-caching": scalarText(wifiMacCaching),
+  "aaa.interim-update": scalarText(wifiInterimUpdate),
+};
+const accessSignal = {
+  "signal-range": scalarText(wifiSignalRange),
+  "allow-signal-out-of-range": scalarText(wifiSignalGrace),
+};
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/cmr/wifi": wifiTiming,
+  "/interface/wifi/network": wifiProfile,
+  "/interface/wifi/configuration": wifiProfile,
+  "/interface/wifi/aaa": {
+    "mac-caching": scalarText(wifiMacCaching),
+    "interim-update": scalarText(wifiInterimUpdate),
+  },
+  "/interface/wifi/access-list": {
+    ...accessSignal,
+    days: wifiDays,
+  },
+  "/caps-man/access-list": accessSignal,
+  "/caps-man/configuration": { ssid: wifiTiming.ssid },
+  "/caps-man/interface": { "configuration.ssid": wifiTiming.ssid },
+  "/caps-man/actual-interface-configuration": { "configuration.ssid": wifiTiming.ssid },
+  "/interface/wireless/access-list": accessSignal,
+  "/interface/wifi/provisioning": {
+    "supported-bands": provisioningBands.or(z.literal("")).describe(provisioningBands.description!),
+    "supported-hw-caps": provisioningCapabilities
+      .or(z.literal(""))
+      .describe(provisioningCapabilities.description!),
+    "address-ranges": z
+      .string()
+      .refine(
+        (value) =>
+          !value ||
+          value
+            .split(",")
+            .every(
+              (range) =>
+                range.includes("-") && (addressInterval(range, 4) || addressInterval(range, 6)),
+            ),
+      )
+      .describe(
+        "Use comma-separated IPv4 or IPv6 start-end pairs in ascending order, e.g. 192.0.2.1-192.0.2.15. Repeat the address for one host. Use an empty string to clear.",
+      ),
+  },
   [selectRule]: {
     "do-take": integer(-2147483648, 2147483647).describe(
       "Use one do-* action. Supply an integer from -2147483648 to 2147483647.",
@@ -3486,6 +3551,15 @@ export const routerConfigTools: ToolModule = [
       if (typeof verifyScripts === "string") return verifyScripts;
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      if (menu.startsWith("/interface/wifi/")) {
+        const required = requiredOnCreate[menu];
+        if (
+          required &&
+          changes[required] === undefined &&
+          !(required === "action" && changes["copy-from"])
+        )
+          return `Error: Supply ${required} for ${menu}.`;
+      }
       if (menu === keymat) return writeKeymat(ctx, cmd, changes, args.hkdf_secret);
       if (menu === macsec || menu === macsecProfile) return writeMacsec(ctx, menu, cmd, changes);
       if (menu === "/user-manager/payment") {
