@@ -188,9 +188,9 @@ test.each([
       /^Error/,
     );
     expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    if (target.kind === "socks" && "rate_limit" in target) command.mockResolvedValueOnce("1");
     command
-      .mockResolvedValueOnce("*F")
-      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce(`failure: ${input.secret}`)
       .mockRejectedValueOnce(new Error(input.secret));
     expect(await run("provision_routeros_credential", input)).toContain(

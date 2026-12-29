@@ -741,6 +741,23 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset SOCKS and reverse proxy records
+
+Use `reset_routeros_properties` with `menu`, the stable `id` and `properties`. Only disabled rows are eligible. Include `disabled=true`, review the preview and resubmit the same inputs with `confirm_target`. Check the saved policy before enabling the row.
+
+| Menu                | Required inputs and checks                                                                                                                                                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/ip/socks/access`  | Specify `action` and repeat every condition to retain. A direct reset on CHR 7.26rc4 changed `deny` to `allow` and removed all filters. Rules use the first match. Check the final deny rule because unmatched requests are allowed.                             |
+| `/ip/socks/users`   | Select a user without active connections. Repeat `name`, specify `only-one` and `rate-limit`, and supply a new password separately in `secret`. A direct reset cleared the password but retained the rate.                                                       |
+| `/ip/socksify`      | Repeat the static service's `name`, local `port`, `socks5-server` and `socks5-port`. Replace both credentials in `socks5_user` and `socks5_password` if either is configured. Use a trusted client and transport. RouterOS detail output can reveal both values. |
+| `/ip/reverse-proxy` | Repeat the static rule's `sni`, `ip-address`, `port` and `vrf`. Specify `certificate` explicitly. The value `none` uses the service certificate. Verify TLS separately. The backend receives plain HTTP even on port 443.                                        |
+
+For a SOCKS account use whole rates such as `64000` or `1M/512k`. Each direction must fit in 0..4294967288 bits per second and be divisible by 8. Zero clears the limit. On CHR 7.26rc4, `536420` became `536416` and `4294968k` became `704`. The tools reject these values before writing and compare the saved rate in RouterOS units.
+
+Access rules accept individual ports or ranges from 0 to 65535, IPv4 ranges, IPv4 or IPv6 prefixes and destination domains. A leading `!` inverts a condition. Domain rules match requests made by name. SOCKSify requests destinations by IP.
+
+On 7.26rc4 an IPv4 override on an existing IPv6 reverse proxy rule or a copy silently retained the IPv6 backend. For an IPv4 destination, create a separate disabled rule with a distinct SNI and verify the backend before enabling it.
+
 ## Reset file access and DLNA sharing
 
 For `reset_routeros_properties`, select a disabled static row by `menu` and `id`. Include `disabled=true` in `properties`. Review the command, then repeat the same request with `confirm_target`. Check client access before enabling the result.

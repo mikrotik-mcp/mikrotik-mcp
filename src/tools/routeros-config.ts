@@ -76,6 +76,10 @@ import {
   hotspotUser,
   accessWarnings,
   accessReset,
+  socksUser,
+  socksAccess,
+  socksify,
+  reverseProxy,
   smbShare,
   smbUser,
   tftp,
@@ -274,7 +278,6 @@ function fieldsOf(spec: FieldList, creating = false) {
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
-const socksify = "/ip/socksify";
 const socksifyHint =
   "Use a unique name and local port. Copies require disabled=true and clear omitted SOCKS5 credentials. Changes to a running service apply after you disable and re-enable it.";
 const keymat = "/system/keymat-provider";
@@ -454,8 +457,17 @@ const kidControl = "/ip/kid-control",
 const proxyRules = ["/ip/proxy/access", "/ip/proxy/cache", "/ip/proxy/direct"];
 const hotspotRows = [hotspot, binding, garden, gardenIp];
 const fileRows = [smbShare, tftp, media];
-const policyRows = new Set([kidControl, kidDevice, ...proxyRules, ...hotspotRows, ...fileRows]);
+const policyRows = new Set([
+  kidControl,
+  kidDevice,
+  socksAccess,
+  reverseProxy,
+  ...proxyRules,
+  ...hotspotRows,
+  ...fileRows,
+]);
 const verifiedIpRows = new Set([
+  socksUser,
   flowMenu,
   firewallHelper,
   hotspotHelper,
@@ -785,7 +797,45 @@ const hotspotRange = z
   .string()
   .refine((v) => !!addressInterval(v.replace(/^!/, ""), 4))
   .describe("Use an IPv4 address, subnet or range, optionally inverted with !.");
-const hotspotPort = scalarText(
+/** Match the exact per-direction string RouterOS stores without allowing truncation or wraparound. */
+function socksRateText(value: string) {
+  const pair = value.split("/");
+  if (pair.length > 2 || value === "/") return;
+  const rates: string[] = [];
+  for (const item of pair) {
+    const part = /^(\d+)([km]?)$/i.exec(item || "0");
+    if (!part) return;
+    const suffix = part[2].toLowerCase();
+    const bits = Number(part[1]) * (suffix === "m" ? 1000000 : suffix === "k" ? 1000 : 1);
+    if (bits > 4294967288 || bits % 8 !== 0) return;
+    rates.push(
+      bits === 0
+        ? "0"
+        : bits % 1000000 === 0
+          ? `${bits / 1000000}M`
+          : bits % 1000 === 0
+            ? `${bits / 1000}k`
+            : String(bits),
+    );
+  }
+  return rates.every((x) => x === "0") ? "" : `${rates[0]}/${rates[1] ?? rates[0]}`;
+}
+const socksRate = z
+  .string()
+  .refine((value) => socksRateText(value) !== undefined)
+  .describe(
+    "Use a single rate or a pair like 64k/2M. Each must be an exact multiple of 8 bits/s up to 4294967288. Zero clears the limit.",
+  );
+const socksSource = z
+  .string()
+  .refine((value) => {
+    const ip = value.replace(/^!/, "");
+    return !!addressInterval(ip, 4) || (!/[-%]/.test(ip) && !!addressInterval(ip, 6));
+  })
+  .describe(
+    "Use an IPv4 address, subnet or range, or an IPv6 address or prefix. Prefix with ! to invert.",
+  );
+const matchPort = scalarText(
   z
     .string()
     .refine((v) => {
@@ -796,11 +846,27 @@ const hotspotPort = scalarText(
         (match[2] === undefined || (+match[2] >= +match[1] && +match[2] <= 65535))
       );
     })
-    .describe(
-      "Use one port or range within 0..65535, optionally inverted with !. Requires a port-bearing protocol.",
-    ),
+    .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [socksUser]: { "rate-limit": scalarText(socksRate) },
+  [socksAccess]: {
+    "src-address": socksSource,
+    "dst-address": z
+      .union([socksSource, z.string().regex(/^!?(?![\d.]+$)(?:\*\.)?[\w.-]+$/)])
+      .describe(
+        "Use an IP address, IPv4 range, subnet or destination domain, optionally inverted with !.",
+      ),
+    "src-port": matchPort,
+    "dst-port": matchPort,
+  },
+  [reverseProxy]: {
+    sni: z.string().trim().min(1).describe("Supply a nonempty TLS server name."),
+    "ip-address": serviceAddress
+      .refine((v) => numeric(v) !== 0n)
+      .describe("Use a nonzero backend IPv4 or IPv6 address."),
+    port: listenPort,
+  },
   [media]: {
     path: mediaPath,
     "allowed-hostname": z.string().describe("Exact DHCP hostname or an empty string to clear."),
@@ -828,7 +894,13 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     method: proxyFilters.method,
     "dst-port": proxyFilters["dst-port"],
   },
-  [gardenIp]: { "src-address": hotspotRange, "dst-address": hotspotRange, "dst-port": hotspotPort },
+  [gardenIp]: {
+    "src-address": hotspotRange,
+    "dst-address": hotspotRange,
+    "dst-port": matchPort.describe(
+      "Use a single port or range in 0..65535, optionally inverted with !. Requires a port-bearing protocol.",
+    ),
+  },
   [hotspotUser]: {
     "mac-address": hotspotMac,
     address: z.ipv4().describe("Use an IPv4 address."),
@@ -1505,6 +1577,41 @@ async function ipRowError(
   changes: NonNullable<z.infer<typeof properties>>,
   row?: string,
 ) {
+  // On 7.26rc4 an IPv4 override silently leaves the original IPv6 backend in place.
+  const sourceRule = row ?? changes["copy-from"];
+  if (
+    menu === reverseProxy &&
+    operation !== "reset" &&
+    typeof sourceRule === "string" &&
+    z.ipv4().safeParse(changes["ip-address"]).success &&
+    (await routerOSVersion(ctx.device))?.raw === "7.26rc4"
+  ) {
+    const current = new Cmd("/ip reverse-proxy get")
+      .set("number", sourceRule)
+      .set("value-name", "ip-address");
+    const address = (
+      await executeMikrotikCommand(`:put [${current.build()}]`, ctx).catch(() => "")
+    ).trim();
+    if (!z.ipv4().safeParse(address).success)
+      return "Error: Cannot verify an IPv4 source backend. RouterOS 7.26rc4 retains an IPv6 backend on edit or copy. No changes sent.";
+  }
+  if (
+    menu === reverseProxy &&
+    operation === "add" &&
+    !changes["copy-from"] &&
+    (!changes.sni || !changes["ip-address"] || !changes.port)
+  )
+    return "Error: Specify sni, ip-address and port for the new rule.";
+  if (
+    menu === reverseProxy &&
+    operation === "reset" &&
+    (!changes.sni ||
+      !changes["ip-address"] ||
+      !changes.port ||
+      !changes.vrf ||
+      !changes.certificate)
+  )
+    return "Error: Repeat the SNI, backend address, port and VRF. Specify certificate explicitly.";
   if (menu === media) {
     const problem = await mediaClientError(
       ctx,
@@ -1576,7 +1683,7 @@ async function ipRowError(
       return "Error: Specify the Walled Garden action explicitly.";
     if (changes.disabled !== true)
       return "Error: Select a disabled policy row and specify disabled=true.";
-    if (proxyRules.includes(menu) && !changes.action)
+    if ((proxyRules.includes(menu) || menu === socksAccess) && !changes.action)
       return "Error: Supply the action explicitly. A reset can remove all match conditions.";
     if ((menu === kidControl || menu === kidDevice) && !changes.name)
       return "Error: Repeat the current Kid Control name.";
@@ -1674,6 +1781,7 @@ async function verifyRowSettings(
     if (
       key === "forced-ip" ||
       path.startsWith("/ip proxy ") ||
+      path === "/ip socks access" ||
       path.startsWith("/ip hotspot walled-garden")
     )
       check.raw("and").switch(key, false);
@@ -1681,6 +1789,13 @@ async function verifyRowSettings(
   }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (path === "/ip socks users" && key === "rate-limit") {
+      const rate = socksRateText(String(value));
+      if (rate === undefined) return "Error: Cannot verify SOCKS rate.";
+      if (rate) check.raw("and").set(key, rate);
+      else check.raw("and !rate-limit");
+      continue;
+    }
     if (path === "/ip smb shares" && key === "directory" && value) {
       check.raw("and").set(key, smbDirectory(value));
       continue;
@@ -2788,7 +2903,21 @@ const ospfCredential = z
   .describe(
     "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
   );
+const socks5Credential = z
+  .string()
+  .min(1)
+  .refine(
+    (value) => !value.includes("\0") && new TextEncoder().encode(value).length <= 255,
+    "SOCKS5 credentials must fit in 255 bytes without NUL.",
+  )
+  .optional();
 const resetInput = {
+  socks5_user: socks5Credential.describe(
+    "Replacement upstream username for a disabled SOCKSify service. Pair with socks5_password.",
+  ),
+  socks5_password: socks5Credential.describe(
+    "Replacement upstream password for a disabled SOCKSify service. Use a trusted client and transport.",
+  ),
   hotspot_otp_secret: hotspotOtpSecret
     .optional()
     .describe(
@@ -2827,7 +2956,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -2855,17 +2984,9 @@ const rowCredentials = {
     .describe(
       "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
     ),
-  socks5_password: z
-    .string()
-    .min(1)
-    .refine(
-      (value) => !value.includes("\0") && new TextEncoder().encode(value).length <= 255,
-      "SOCKS5 passwords must fit in 255 bytes without NUL.",
-    )
-    .optional()
-    .describe(
-      "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
-    ),
+  socks5_password: socks5Credential.describe(
+    "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
+  ),
   ppp_password: z
     .string()
     .min(1)
@@ -3407,7 +3528,7 @@ const provisionInput = {
       copy_from: credentialSource,
       name: label,
       only_one: z.boolean().optional().describe("Defaults to true."),
-      rate_limit: label.optional().describe("RouterOS rate in bits per second, for example 64000."),
+      rate_limit: socksRate.optional(),
     }),
     z.strictObject({
       kind: z.literal("package_source"),
@@ -3809,6 +3930,8 @@ export const routerConfigTools: ToolModule = [
       );
       const accounts = {
         ...containerSecrets,
+        socks5_user: parsed.socks5_user,
+        socks5_password: parsed.socks5_password,
         hotspot_otp_secret: parsed.hotspot_otp_secret,
         secret,
         otp_secret,
@@ -3943,7 +4066,12 @@ export const routerConfigTools: ToolModule = [
       }
       if (dhcp) properties[dhcpHooks[dhcp]] ??= "";
       const protectedAccess =
-        menu === smbUser || menu === hotspotUser || menu === userProfile || menu === serverProfile;
+        menu === socksUser ||
+        menu === socksify ||
+        menu === smbUser ||
+        menu === hotspotUser ||
+        menu === userProfile ||
+        menu === serverProfile;
       if (menu === userProfile) {
         properties["on-login"] ??= "";
         properties["on-logout"] ??= "";
@@ -4125,6 +4253,11 @@ export const routerConfigTools: ToolModule = [
         id && policyRows.has(menu)
           ? new Cmd("where").set(".id", id).raw("and disabled=yes")
           : undefined;
+      if (policy && menu === reverseProxy) {
+        policy.raw("and !dynamic");
+        for (const key of ["sni", "ip-address", "port", "vrf"])
+          policy.raw("and").set(key, properties[key]!);
+      }
       if (policy && menu === smbShare)
         policy
           .raw("and !default and !dynamic and")
@@ -4215,6 +4348,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && [socksUser, socksAccess, socksify, reverseProxy].includes(menu))
+        return "Error: Verify the disabled static row, name and endpoints. Replace configured credentials and check active SOCKS sessions.";
       if (!before && (fileRows.includes(menu) || menu === smbUser))
         return "Error: Check the disabled static row, current name, directory, interface or file mapping. Default SMB rows cannot be reset.";
       if (!before && protectedAccess)
@@ -4313,16 +4448,20 @@ export const routerConfigTools: ToolModule = [
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
           if (protectedAccess && id) {
+            const label =
+              menu === socksUser
+                ? "SOCKS user"
+                : menu === socksify
+                  ? "SOCKSify"
+                  : menu === smbUser
+                    ? "SMB user"
+                    : "HotSpot";
             if (!after || !guarded.verified(after))
-              return menu === smbUser
-                ? "Error: SMB user reset unconfirmed. Verify state before retrying."
-                : "Error: HotSpot reset unconfirmed. Verify state before retrying.";
+              return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
             return (
               (await hotspotHooks?.(id)) ??
               (await verifyRowSettings(ctx, path, id, properties)) ??
-              (menu === smbUser
-                ? "SMB user reset verified. Check share access before enabling."
-                : "HotSpot reset verified. Check omitted settings and policy before activation.")
+              `${label} reset verified. Check omitted settings and access policy before enabling.`
             );
           }
           if (container)
@@ -5167,6 +5306,7 @@ export const routerConfigTools: ToolModule = [
             menu === kidDevice ||
             menu === garden ||
             menu === media ||
+            menu === reverseProxy ||
             menu === smbShare
             ? "and !dynamic"
             : undefined,
@@ -5780,7 +5920,7 @@ export const routerConfigTools: ToolModule = [
             .set("name", target.name)
             .bool("disabled", true)
             .bool("only-one", target.only_one ?? true)
-            .opt("rate-limit", target.rate_limit);
+            .opt("rate-limit", target.rate_limit === "" ? "0" : target.rate_limit);
           break;
         case "package_source":
           destination?.set("address", target.address);
@@ -5805,6 +5945,15 @@ export const routerConfigTools: ToolModule = [
         const raw = (await executeMikrotikCommand(create.build(), ctx)).trim();
         const id = stableId.safeParse(raw);
         if (!looksLikeError(raw) && id.success && (await exists(path, id.data, ctx))) {
+          if (target.kind === "socks" && target.rate_limit !== undefined) {
+            const error = await verifyRowSettings(ctx, path, id.data, {
+              "rate-limit": target.rate_limit,
+              "only-one": target.only_one ?? true,
+              disabled: true,
+              name: target.name,
+            });
+            if (error) return error;
+          }
           if (
             target.kind === "ntp" &&
             target.comment !== undefined &&

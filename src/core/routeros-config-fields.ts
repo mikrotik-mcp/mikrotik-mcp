@@ -1485,6 +1485,13 @@ export const resetSettingsFields: FieldMap = {
 };
 const otherResetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/socks/access": rowSetFields["/ip/socks/access"]!,
+  "/ip/socks/users": rowSetFields["/ip/socks/users"]!,
+  "/ip/socksify": {
+    values: "comment connection-timeout name port socks5-port socks5-server",
+    switches: "disabled",
+  },
+  "/ip/reverse-proxy": rowSetFields["/ip/reverse-proxy"]!,
   "/ip/smb/shares": rowSetFields["/ip/smb/shares"]!,
   "/ip/smb/users": rowSetFields["/ip/smb/users"]!,
   "/ip/media": rowSetFields["/ip/media"]!,
@@ -3550,6 +3557,8 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/ip/socks/users": { password: "secret" },
+  "/ip/socksify": { "socks5-user": "socks5_user", "socks5-password": "socks5_password" },
   "/ip/smb/users": { password: "secret" },
   "/ip/hotspot/profile": { "mac-auth-password": "secret" },
   "/ip/hotspot/user": { password: "secret", "otp-secret": "hotspot_otp_secret" },

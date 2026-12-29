@@ -1561,6 +1561,8 @@ test("generic add validates selectors and verifies the inserted position in each
               ? "done"
               : menu === "/interface/lte" ||
                   menu.startsWith("/interface/macsec") ||
+                  menu === "/ip/socks/access" ||
+                  menu === "/ip/reverse-proxy" ||
                   menu === "/ip/socksify" ||
                   menu === "/system/keymat-provider" ||
                   menu.startsWith("/openflow") ||
@@ -1583,6 +1585,7 @@ test("generic add validates selectors and verifies the inserted position in each
         );
       if (
         (menu.startsWith("/ip/proxy/") ||
+          menu === "/ip/socks/access" ||
           menu === "/ip/hotspot/ip-binding" ||
           menu.startsWith("/ip/hotspot/walled-garden")) &&
         field === "place-before"
@@ -2418,6 +2421,48 @@ test("RoMON port rotation disallows empty entries", async () => {
       await run("edit_routeros_item", { menu, secret, id: "*2", confirm_target: `${menu} *2` }),
     ).toContain("nonempty");
   expect(command).not.toHaveBeenCalled();
+});
+
+test("7.26rc4 cannot replace an IPv6 reverse proxy backend with IPv4 on edit or copy", async () => {
+  const menu = "/ip/reverse-proxy",
+    properties = { "ip-address": "192.0.2.4" };
+  const edit = () =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  Object.assign(version, { raw: "7.26rc4" });
+  try {
+    command.mockResolvedValueOnce("2001:db8::1").mockResolvedValueOnce("2001:db8::1");
+    expect(await edit()).toContain("IPv6 backend");
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { ...properties, sni: "new.invalid", "copy-from": "*A" },
+      }),
+    ).toContain("IPv6 backend");
+    const lookup = ":put [/ip reverse-proxy get number=*A value-name=ip-address]";
+    expect(command.mock.calls.map(([text]) => text)).toEqual([lookup, lookup]);
+    command
+      .mockResolvedValueOnce("192.0.2.1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("0");
+    expect(await edit()).toContain("unconfirmed");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("and ip-address=192.0.2.4");
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+  }
+});
+test("SOCKSify reset protects the upstream login in audit logs", () => {
+  for (const broad of [true, false]) {
+    const args = {
+      menu: "/ip/socksify",
+      socks5_user: "private-user",
+      socks5_password: "private-password",
+    };
+    expect(JSON.stringify(auditArguments("reset_routeros_properties", args, broad))).not.toContain(
+      "private-",
+    );
+  }
 });
 test("SOCKSify requires a disabled record and upstream username, keeping credentials out of reads", async () => {
   const menu = "/ip/socksify",

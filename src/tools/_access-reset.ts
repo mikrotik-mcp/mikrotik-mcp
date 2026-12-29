@@ -4,6 +4,10 @@ import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { resetCredentials } from "../core/routeros-config-fields";
 
+export const socksUser = "/ip/socks/users";
+export const socksAccess = "/ip/socks/access";
+export const socksify = "/ip/socksify";
+export const reverseProxy = "/ip/reverse-proxy";
 export const smbUser = "/ip/smb/users";
 export const smbShare = "/ip/smb/shares";
 export const media = "/ip/media";
@@ -21,6 +25,14 @@ type Values = Record<string, string | number | boolean>;
 const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  [socksUser]:
+    "Repeat the disabled account name. Specify disabled=true, only-one, rate-limit and a replacement password in secret. Check active sessions. An omitted rate can survive reset. Zero removes the limit.",
+  [socksAccess]:
+    "Select a disabled rule. Specify disabled=true, action and all conditions to retain. Omitted conditions disappear. Review rule order and the final deny rule before enabling.",
+  [socksify]:
+    "Repeat the disabled static service name, port, socks5-server and socks5-port with disabled=true. Replace both credentials via socks5_user and socks5_password on authenticated services. RouterOS detail output may expose credentials. Review the saved settings before enabling.",
+  [reverseProxy]:
+    "Repeat sni, ip-address, port and vrf on a disabled static rule. Supply disabled=true and certificate explicitly. The backend receives plain HTTP even on port 443. Check the effective TLS certificate before enabling.",
   [smbUser]:
     "Repeat the existing name on a disabled static non-default account. Specify disabled=true, read-only and a replacement password in secret. Reset can otherwise clear the password and grant write access.",
   [smbShare]:
@@ -75,10 +87,35 @@ export function accessReset(
   const name = quoted(values.name);
   const find = new Cmd(`${path} find where`)
     .set(".id", id)
-    .raw("and !default and")
+    .raw(menu === socksUser || menu === socksify ? "and" : "and !default and")
     .set("name", values.name);
   let unused = "";
-  if (menu === smbUser) {
+  if (menu === socksUser) {
+    if (
+      values.disabled !== true ||
+      typeof values["only-one"] !== "boolean" ||
+      !("rate-limit" in values) ||
+      !inputs.secret
+    )
+      return "Error: Specify disabled=true, only-one, rate-limit and a replacement SOCKS password in secret.";
+    if (new TextEncoder().encode(inputs.secret).length > 255)
+      return "Error: SOCKS passwords must fit in 255 bytes.";
+    find.raw("and disabled=yes");
+    unused = `[:len [/ip socks connections find where user=${name}]]=0`;
+  } else if (menu === socksify) {
+    if (
+      values.disabled !== true ||
+      !values.port ||
+      !values["socks5-server"] ||
+      !values["socks5-port"]
+    )
+      return "Error: Repeat the local port, socks5-server, socks5-port and disabled=true.";
+    if (Boolean(inputs.socks5_user) !== Boolean(inputs.socks5_password))
+      return "Error: Supply both socks5_user and socks5_password together.";
+    find.raw("and !dynamic and disabled=yes");
+    for (const key of ["port", "socks5-server", "socks5-port"])
+      find.raw("and").set(key, values[key]!);
+  } else if (menu === smbUser) {
     if (values.disabled !== true || typeof values["read-only"] !== "boolean" || !inputs.secret)
       return "Error: Specify disabled=true, read-only and a replacement SMB password in secret.";
     find.raw("and !dynamic and disabled=yes");
@@ -148,7 +185,8 @@ export function accessReset(
   for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
     if (!value) {
-      find.raw(`and !${field}`);
+      if (menu === socksify) find.raw("and").set(field, "");
+      else find.raw(`and !${field}`);
       continue;
     }
     cmd.set(field, value);

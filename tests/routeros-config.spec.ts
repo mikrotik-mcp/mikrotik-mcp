@@ -45,6 +45,9 @@ beforeEach(() => {
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const checkedIpRows = [
+  "/ip/socks/access",
+  "/ip/socks/users",
+  "/ip/reverse-proxy",
   "/ip/media",
   "/ip/tftp",
   "/ip/smb/shares",
@@ -117,6 +120,11 @@ function sample(menu: string, spec: FieldList) {
         "name=lab type=qkd disabled=yes qkd-address=192.0.2.1:8020 qkd-certificate=lab-cert qkd-kme-id=kme qkd-peer-sae-id=peer",
     };
   if (ipsecRows.includes(menu)) return { properties: { name: "lab" }, expected: "name=lab" };
+  if (menu === "/ip/reverse-proxy" && spec.values?.includes("copy-from"))
+    return {
+      properties: { sni: "lab.invalid", "ip-address": "192.0.2.1", port: 8080 },
+      expected: "sni=lab.invalid ip-address=192.0.2.1 port=8080",
+    };
   if (menu === "/ip/socksify" && spec.values?.includes("copy-from"))
     return { properties: { name: "lab" }, expected: "name=lab" };
   if (menu === "/interface/macsec/profile")
@@ -291,7 +299,8 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/ip/kid-control/device" ||
       menu === "/ip/hotspot/walled-garden" ||
       menu === "/ip/media" ||
-      menu === "/ip/smb/shares"
+      menu === "/ip/smb/shares" ||
+      menu === "/ip/reverse-proxy"
         ? `${check} and !dynamic`
         : check,
       `${path} set numbers=*A ${expected}`,
@@ -1970,7 +1979,53 @@ const fileCases: typeof hotspotCases = [
     {},
   ],
 ];
-test.each([...hotspotCases, ...fileCases])(
+const proxyCases: typeof hotspotCases = [
+  [
+    "/ip/socks/access",
+    {
+      "src-address": "!192.0.2.0/24",
+      "dst-address": "lab.invalid",
+      "src-port": "!80-88",
+      "dst-port": 0,
+      action: "deny",
+      comment: "checked",
+      disabled: true,
+    },
+    {},
+  ],
+  [
+    "/ip/socks/users",
+    { name: "test350", "rate-limit": "64000", "only-one": true, disabled: true },
+    { secret: "fixture-socks" },
+  ],
+  [
+    "/ip/socksify",
+    {
+      name: "lab350",
+      port: 10520,
+      "socks5-server": "192.0.2.1",
+      "socks5-port": 1080,
+      "connection-timeout": 3000,
+      disabled: true,
+      comment: "checked",
+    },
+    { socks5_user: "private-username", socks5_password: "private-password" },
+  ],
+  [
+    "/ip/reverse-proxy",
+    {
+      sni: "lab.invalid",
+      "ip-address": "2001:db8::1",
+      port: 8080,
+      vrf: "main",
+      certificate: "none",
+      comment: "checked",
+      disabled: true,
+    },
+    {},
+  ],
+];
+test.each([...hotspotCases, ...fileCases, ...proxyCases])(
   "Access reset verifies %s and keeps credentials off the preview",
   async (menu, properties, credentials) => {
     const spec = resetFields[menu]!;
@@ -2016,6 +2071,16 @@ test.each([...hotspotCases, ...fileCases])(
       expect(plan.command).toContain("!default and name=test349 and !dynamic and disabled=yes");
     if (menu === "/ip/tftp")
       expect(plan.command).toContain("req-filename=boot and real-filename=lab349/boot");
+    if (menu === "/ip/socks/users")
+      expect(plan.command).toContain("/ip socks connections find where user=");
+    if (menu === "/ip/socksify")
+      expect(plan.command).toContain(
+        "!dynamic and disabled=yes and port=10520 and socks5-server=192.0.2.1 and socks5-port=1080",
+      );
+    if (menu === "/ip/reverse-proxy")
+      expect(plan.command).toContain(
+        "!dynamic and sni=lab.invalid and ip-address=2001:db8::1 and port=8080 and vrf=main",
+      );
     if (credentials.confirm_scripts) expect(write).toContain("dont-require-permissions=no");
     if (properties.disabled) expect(plan.command).toContain("disabled=yes");
     for (const input of Object.values(resetCredentials[menu] ?? {})) {
@@ -2023,8 +2088,13 @@ test.each([...hotspotCases, ...fileCases])(
       expect(JSON.stringify([plan, command.mock.calls])).not.toContain(credentials[input]);
     }
     const apply = { ...request, confirm_target: plan.confirm_target };
-    if (credentials.secret)
-      expect(await run(resetTool, { ...apply, secret: "other-fixture" })).toContain("changed");
+    for (const input of Object.values(resetCredentials[menu] ?? {}))
+      expect(
+        await run(resetTool, {
+          ...apply,
+          [input]: input === "hotspot_otp_secret" ? "MY======" : "other-fixture",
+        }),
+      ).toContain("changed");
     saved = "b".repeat(128);
     expect(await run(resetTool, apply)).toContain("changed");
     expect(wrote).toBe(false);
@@ -2039,7 +2109,7 @@ test.each([...hotspotCases, ...fileCases])(
       );
     result = "0";
     expect(await run(resetTool, apply)).toContain("unconfirmed");
-    if (credentials.secret) {
+    if (resetCredentials[menu]) {
       wrote = false;
       proof = false;
       result = "1";
@@ -2210,6 +2280,149 @@ test("DLNA clear uses explicit fields and supports both CLI and tool names", asy
     "verified",
   );
   expect(command.mock.calls[4]?.[0]).toContain("allowed-ip=0.0.0.0 allowed-hostname=TV");
+});
+
+test("SOCKS and reverse proxy resets require explicit policy, bindings and credentials", async () => {
+  for (const [menu, values, credentials] of proxyCases) {
+    const request = { menu, id: "*A", ...credentials };
+    for (const key of Object.keys(values)) {
+      if (
+        [
+          "comment",
+          "connection-timeout",
+          "src-address",
+          "dst-address",
+          "src-port",
+          "dst-port",
+        ].includes(key)
+      )
+        continue;
+      const properties = { ...values };
+      delete properties[key];
+      expect(await run(resetTool, { ...request, properties }), `${menu} missing ${key}`).toMatch(
+        /^Error:/,
+      );
+    }
+    expect(
+      await run(resetTool, { ...request, properties: { ...values, disabled: false } }),
+    ).toContain("disabled");
+  }
+  expect(
+    await run(resetTool, { menu: "/ip/socks/users", id: "*A", properties: proxyCases[1]![1] }),
+  ).toContain("password");
+  const request = { menu: "/ip/socksify", properties: proxyCases[2]![1], id: "*A" };
+  expect(await run(resetTool, { ...request, socks5_user: "user" })).toContain("both");
+  expect(await run(resetTool, { ...request, socks5_password: "test" })).toContain("both");
+  expect(
+    await run(resetTool, {
+      ...request,
+      properties: { ...request.properties, "socks5-user": "private" },
+    }),
+  ).toMatch(/^Error:/);
+  await expect(run(resetTool, { ...request, socks5_user: "é".repeat(128) })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("SOCKSify reset without replacements requires both saved credentials empty", async () => {
+  const menu = "/ip/socksify";
+  const spec = resetFields[menu]!;
+  const fields = [spec.values, spec.switches, "socks5-user socks5-password numbers"]
+    .join(" ")
+    .split(" ");
+  command
+    .mockResolvedValueOnce(["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n"))
+    .mockResolvedValueOnce("skipped");
+  expect(await run(resetTool, { menu, id: "*A", properties: proxyCases[2]![1] })).toContain(
+    "configured credentials",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain('and socks5-user="" and socks5-password=""');
+});
+test("SOCKS rate validation rejects truncation and wraparound in every write path", async () => {
+  const menu = "/ip/socks/users";
+  for (const value of ["536420", "1M/7", "1G", "1.5M", "4294968k", "4294967296", "/", "1M/2M/3M"]) {
+    await expect(
+      run("provision_routeros_credential", {
+        confirm_menu: menu,
+        target: { kind: "socks", name: "user", rate_limit: value },
+        secret: "test",
+      }),
+    ).rejects.toThrow();
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        confirm_target: `${menu} *A`,
+        id: "*A",
+        properties: { "rate-limit": value },
+      }),
+    ).toContain("rate-limit");
+    expect(
+      await run(resetTool, {
+        menu,
+        id: "*A",
+        properties: { ...proxyCases[1]![1], "rate-limit": value },
+        secret: "test",
+      }),
+    ).toContain("rate-limit");
+  }
+  expect(command).not.toHaveBeenCalled();
+  for (const [value, expected] of [
+    ["0", "!rate-limit"],
+    ["/2M", "rate-limit=0/2M"],
+    ["1M/8000", "rate-limit=1M/8k"],
+    ["4294967288", "rate-limit=4294967288/4294967288"],
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        confirm_target: `${menu} *A`,
+        id: "*A",
+        properties: { "rate-limit": value },
+      }),
+    ).toContain("verified");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`and ${expected}`);
+  }
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(
+    await run("provision_routeros_credential", {
+      confirm_menu: menu,
+      target: { kind: "socks", name: "user", rate_limit: "64000" },
+      secret: "test",
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("rate-limit=64k/64k");
+});
+test("SOCKS access checks inverted ranges, address families and removal of filters", async () => {
+  const menu = "/ip/socks/access";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties });
+  for (const props of [
+    { "src-port": "65536" },
+    { "dst-port": "88-81" },
+    { "src-address": "test.invalid" },
+    { "src-address": "2001:db8::/129" },
+    { "dst-address": "192.0.2.3/33" },
+  ])
+    expect(await edit(props)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await edit({
+      "src-port": "!80-81",
+      "dst-port": 0,
+      "src-address": "2001:db8::1",
+      "dst-address": "!lab.invalid",
+    }),
+  ).toContain("verified");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      confirm_target: `${menu} *A`,
+      id: "*A",
+      unset: ["src-port", "dst-address"],
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("and !src-port and !dst-address");
 });
 const poolReset = { menu: "/ip/pool", id: "*A", properties: { ranges: "192.0.2.5-192.0.2.10" } };
 const inspectReset = "self reset cmd\nchild numbers arg\nchild ranges arg\nchild comment arg";
