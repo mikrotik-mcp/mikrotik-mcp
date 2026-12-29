@@ -12066,6 +12066,35 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "env_secret": {
+            "description": "Replacement value for a disabled /container/envs entry (empty clears it), or existing inline env on a stopped container.",
+            "type": "string"
+          },
+          "mount_secret": {
+            "description": "Repeat the current inline container mount expression.",
+            "type": "string"
+          },
+          "cmd_secret": {
+            "description": "Repeat the existing container command override.",
+            "type": "string"
+          },
+          "entrypoint_secret": {
+            "description": "Repeat the existing container entrypoint.",
+            "type": "string"
+          },
+          "healthcheck_secret": {
+            "description": "Repeat the existing container healthcheck command.",
+            "type": "string"
+          },
+          "shell_secret": {
+            "description": "Repeat the existing container shell override.",
+            "type": "string"
+          },
+          "confirm_image_metadata_loss": {
+            "description": "For /container only. Confirm a backup and accept that reset can clear image ID, tag, architecture and OS even with the same image source.",
+            "type": "boolean",
+            "const": true
+          },
           "otp_secret": {
             "description": "Replacement User Manager OTP key in unpadded uppercase Base32. Only for a disabled user, together with secret.",
             "type": "string",
@@ -12406,6 +12435,9 @@
               "/interface/wifi/security",
               "/routing/bgp/template",
               "/routing/bgp/connection",
+              "/container/envs",
+              "/container/mounts",
+              "/container",
               "/user-manager/profile",
               "/user-manager/limitation",
               "/user-manager/profile-limitation",
@@ -15324,6 +15356,9 @@
               "/interface/wifi/security",
               "/routing/bgp/template",
               "/routing/bgp/connection",
+              "/container/envs",
+              "/container/mounts",
+              "/container",
               "/user-manager/profile",
               "/user-manager/limitation",
               "/user-manager/profile-limitation",
@@ -15461,9 +15496,6 @@
               "/ip/tftp",
               "/system/package/local-update/update-package-source",
               "/tool/romon/port",
-              "/container",
-              "/container/envs",
-              "/container/mounts",
               "/disk",
               "/interface",
               "/interface/dot1x/client",
@@ -78734,7 +78766,7 @@
           },
           "restart_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "restart_max_count": {
             "type": "integer",
@@ -78743,42 +78775,40 @@
           },
           "healthcheck_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 1000 to 4294967295 ms."
           },
           "healthcheck_retries": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 65535
+            "maximum": 4294967295
           },
           "healthcheck_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 1000 to 4294967295 ms."
           },
           "healthcheck_start_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 1000 to 4294967295 ms."
           },
           "healthcheck_start_period": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
           },
           "stop_on_unhealthy": {
             "type": "boolean"
           },
           "shm_size": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "swap_max": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "check_certificate": {
             "type": "boolean"
           },
           "stop_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "interface": {
             "type": "string",
@@ -78885,13 +78915,11 @@
           },
           "memory_high": {
             "description": "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
-            "type": "string",
-            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
+            "type": "string"
           },
           "memory_max": {
-            "description": "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
-            "type": "string",
-            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
+            "description": "Per-container hard memory limit in bytes (minimum 1 MiB or zero for unlimited). Requires a stopped container. Exceeding it can terminate processes.",
+            "type": "string"
           },
           "logging": {
             "type": "boolean"
@@ -78991,7 +79019,7 @@
           },
           "restart_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "restart_max_count": {
             "type": "integer",
@@ -79000,42 +79028,40 @@
           },
           "healthcheck_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 1000 to 4294967295 ms."
           },
           "healthcheck_retries": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 65535
+            "maximum": 4294967295
           },
           "healthcheck_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 1000 to 4294967295 ms."
           },
           "healthcheck_start_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 1000 to 4294967295 ms."
           },
           "healthcheck_start_period": {
             "type": "string",
-            "minLength": 1
+            "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
           },
           "stop_on_unhealthy": {
             "type": "boolean"
           },
           "shm_size": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "swap_max": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "check_certificate": {
             "type": "boolean"
           },
           "stop_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "id": {
             "description": "Stable .id from fresh discovery; never a row number",
@@ -79178,13 +79204,11 @@
           },
           "memory_high": {
             "description": "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
-            "type": "string",
-            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
+            "type": "string"
           },
           "memory_max": {
-            "description": "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
-            "type": "string",
-            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
+            "description": "Per-container hard memory limit in bytes (minimum 1 MiB or zero for unlimited). Requires a stopped container. Exceeding it can terminate processes.",
+            "type": "string"
           },
           "logging": {
             "type": "boolean"

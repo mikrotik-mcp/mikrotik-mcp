@@ -741,6 +741,37 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset stopped containers and disabled list entries
+
+Use `update_container` for ordinary changes. On CHR 7.26rc4 even a comment or an unset operation could switch the restart policy to `always` when `restart-interval` was positive. The update, comment and unset tools now preserve the existing policy unless you explicitly change it. Use whole seconds for `stop_time` and `restart_interval`. Healthcheck timers accept whole milliseconds with a one-second minimum except for `healthcheck_start_period`, which can be zero. Nonzero memory limits start at 1 MiB. The tools send `1.5M` as 1572864 bytes to avoid truncation.
+
+**Back up the image, configuration and persistent data before a reset.** On CHR 7.26rc4, `/container reset` cleared the image ID, tag, OS and architecture even when the image source stayed the same. The tool checks the original ID, the stopped state, the image configuration and layers, and the specified settings. A successful check does not establish that the image will start. Inspect the result before starting or pulling. Omitted settings such as resource limits can revert to defaults.
+
+For `reset_routeros_properties`, first inspect the menu and existing row. Preview with the exact ID and current paths. A local archive example follows.
+
+```json
+{
+  "menu": "/container",
+  "id": "*A",
+  "confirm_image_metadata_loss": true,
+  "properties": {
+    "name": "worker",
+    "interface": "veth-worker",
+    "file": "worker.tar",
+    "root-dir": "/disk1/worker",
+    "layer-dir": "",
+    "privileged": false,
+    "start-on-boot": false,
+    "restart-policy": "no",
+    "check-certificate": true
+  }
+}
+```
+
+Use an empty `layer-dir` only when unset. For a registry source repeat `remote-image` and set `ignore-remote-image-change=true`. Keep any existing archive as well. The container must be static, stopped, unprivileged, without devices, autostart or automatic restart. Preserve any `user`, `envlists` and `mountlists`. Repeat existing inline overrides separately through `env_secret`, `mount_secret`, `cmd_secret`, `entrypoint_secret`, `healthcheck_secret` and `shell_secret`. Omit absent overrides. Review the redacted preview and repeat the same request with its `confirm_target`.
+
+For `/container/envs` and `/container/mounts`, select a disabled row and repeat `list` and `disabled=true`. For an environment variable repeat `key` and supply the replacement in `env_secret` outside `properties`. An empty string explicitly clears it. For a mount repeat `src` and `dst` and specify `mode` explicitly. Omitting the mode in RouterOS can restore write access. Check every consumer before re-enabling a shared entry. Older versions with `name` in place of `list` or without `disabled` cannot use these resets.
+
 ## Reset User Manager entries
 
 Use `reset_routeros_properties` in a maintenance window with User Manager disabled. The tool checks the service state at preview, execution and readback. It never stops the service itself. Disabling User Manager can interrupt authentication. Check all dependent subscribers before enabling it again.

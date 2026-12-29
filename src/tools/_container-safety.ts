@@ -6,6 +6,23 @@ import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, commandUnsupported, looksLikeError, parseItemId } from "../core/routeros";
 import { redactContainerText } from "../utils/container-redaction";
 
+// RouterOS stores named-list mount paths with a leading slash and no trailing slash.
+export function mountPath(path: string) {
+  return `/${path.split("/").filter(Boolean).join("/")}`;
+}
+
+const textValue = z.string().trim().min(1);
+export const mountDirectory = textValue
+  .regex(/^[^\\\p{Cc}]+$/u)
+  .refine(
+    (path) =>
+      mountPath(path) !== "/" && !path.split("/").some((part) => part === "." || part === ".."),
+    "Use a dedicated directory without dot segments or root access.",
+  );
+export const mountList = textValue.regex(/^[^\p{Cc}]+$/u);
+export const restartPolicy = z.enum(["no", "on-failure", "always"]);
+export const mountMode = z.enum(["ro", "rw", "ro,noexec", "rw,noexec"]);
+
 /** RouterOS silently truncates 1.5M to 1M. Its unqualified K/M/G are binary. */
 export function containerBytes(value: string | number, swap = false) {
   if (value === "unlimited") return "0";
@@ -50,6 +67,13 @@ export async function containerRunning(id: string, ctx: ToolContext) {
   return (await containerRead(probe.build(), ctx)).trim() === "1";
 }
 
+/** RouterOS can infer always from a positive restart interval on unrelated comment and unset operations. */
+export function preserveRestart(id: string, write: Cmd, legacy: Cmd) {
+  const row = new Cmd("/container get").set("number", id);
+  const set = write.raw('restart-policy=($row->"restart-policy")').build();
+  return `:local row [${row.build()}]; :if ([:typeof ($row->"restart-policy")]="nothing") do={ ${legacy.build()} } else={ ${set} }`;
+}
+
 export const CONTAINER_UNAVAILABLE =
   "Container command unavailable. Inspect the target's version, package, device-mode and supported fields before planning changes; no automatic install/reboot.";
 type Scope = "/interface veth" | "/container" | "/container envs" | "/container mounts";
@@ -82,14 +106,18 @@ export async function resolveContainerItem(
   scope: Scope,
   selector: Record<string, string | undefined>,
   ctx: ToolContext,
+  policy?: (value: z.infer<typeof restartPolicy>) => void,
 ): Promise<string> {
   const where = new Cmd("");
   const entries = Object.entries(selector).filter(([, value]) => value !== undefined);
   if (!entries.length)
     throw new Error("Provide one exact selector or stable .id; no mutation performed.");
   for (const [key, value] of entries) where.set(key, value!);
+  const readPolicy = policy
+    ? '; :local row [/container get [:pick $ids 0]]; :put [:tostr ($row->"restart-policy")]'
+    : "";
   const reply = await containerRead(
-    `:local ids [${scope} find where ${where.build().trim()}]; :put [:len $ids]; :if ([:len $ids]=1) do={:put [:pick $ids 0]}`,
+    `:local ids [${scope} find where ${where.build().trim()}]; :put [:len $ids]; :if ([:len $ids]=1) do={:put [:pick $ids 0]${readPolicy}}`,
     ctx,
   );
   const lines = reply
@@ -98,6 +126,11 @@ export async function resolveContainerItem(
     .map((line) => line.trim());
   if (lines[0] === "0" && lines.length === 1)
     throw new Error("Container item not found; no mutation performed.");
+  if (policy && lines[0] === "1" && lines.length === 3) {
+    const value = restartPolicy.safeParse(lines.pop());
+    if (!value.success) throw new Error("Cannot verify current restart policy.");
+    policy(value.data);
+  }
   if (lines[0] === "1" && lines.length === 2) {
     const id = parseItemId(lines[1]);
     if (id?.startsWith("*")) return id;
@@ -296,7 +329,7 @@ export async function changeContainerSource(
       .set("remote-image", a.remote_image!)
       .raw("and check-certificate=yes and ignore-remote-image-change=yes");
   }
-  await containerWrite(cmd.build(), ctx);
+  await containerWrite(cmd.set("restart-policy", "no").build(), ctx);
   if ((await containerReadBack(check.build(), ctx)).trim() !== "1")
     return "Error: Image source unconfirmed. Inspect the same ID before retrying.";
   const local =

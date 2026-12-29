@@ -64,7 +64,13 @@ import {
 } from "./_app-definition";
 import { createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
-import { containerBytes, containerLimit } from "./_container-safety";
+import {
+  containerReset,
+  containerCredentials,
+  normalizeContainerReset,
+  containerWarning,
+} from "./_container-reset";
+import { containerBytes, containerLimit, preserveRestart } from "./_container-safety";
 import { directoryUrl } from "./cert-steward";
 import { routerOSDurationNanos, exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
@@ -92,6 +98,7 @@ import {
   bgpResetFields,
   routingResetFields,
   managerResetFields,
+  containerResetFields,
   resetCredentials,
   verifiedResetSettings,
   serviceResetFields,
@@ -2440,6 +2447,13 @@ const ospfCredential = z
     "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
   );
 const resetInput = {
+  ...containerCredentials,
+  confirm_image_metadata_loss: z
+    .literal(true)
+    .optional()
+    .describe(
+      "For /container only. Confirm a backup and accept that reset can clear image ID, tag, architecture and OS even with the same image source.",
+    ),
   otp_secret: z
     .string()
     .regex(/^[A-Z2-7]+$/)
@@ -2660,7 +2674,12 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
   const write = new Cmd(`${path} ${single ? "unset" : "set"}`).set("numbers", id);
   if (single) write.set("value-name", keys[0]!);
   else for (const key of keys) write.switch(key, false);
-  const update = path === "/ppp secret" ? pppQuotaWrite(write, id) : write.build();
+  const update =
+    path === "/container"
+      ? preserveRestart(id, new Cmd("/container set").set("numbers", id).unset(keys), write)
+      : path === "/ppp secret"
+        ? pppQuotaWrite(write, id)
+        : write.build();
   const check = `[:len [${match}]]=1`;
   const cmd = new Cmd(
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
@@ -2675,7 +2694,16 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
   const match = new Cmd(`${path} find where`).set(".id", id).build();
   const cmdName = path === "/ppp secret" ? "set" : "comment";
   const change = new Cmd(`${path} ${cmdName}`).set("numbers", id).raw("comment=$newLabel");
-  const write = path === "/ppp secret" ? pppQuotaWrite(change, id) : change.build();
+  const write =
+    path === "/container"
+      ? preserveRestart(
+          id,
+          new Cmd("/container set").set("numbers", id).raw("comment=$newLabel"),
+          change,
+        )
+      : path === "/ppp secret"
+        ? pppQuotaWrite(change, id)
+        : change.build();
   const read = new Cmd(`${path} get`).set("number", id).set("value-name", "comment").build();
   // Never send the old label back. A missing row can also read as an empty string on CHR.
   const check = `[:len [${match}]]=1`;
@@ -3382,6 +3410,7 @@ export const routerConfigTools: ToolModule = [
       "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
+      const parsed = z.object(resetInput).parse(input);
       const {
         menu,
         id,
@@ -3401,7 +3430,7 @@ export const routerConfigTools: ToolModule = [
         wifi_eap_password,
         management_protection_key,
         wireless_private_key,
-      } = z.object(resetInput).parse(input);
+      } = parsed;
       const dhcp = dhcpPath(menu);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
@@ -3411,6 +3440,9 @@ export const routerConfigTools: ToolModule = [
       const bgp = Object.hasOwn(bgpResetFields, menu);
       const routing = Object.hasOwn(routingResetFields, menu);
       const manager = Object.hasOwn(managerResetFields, menu);
+      const container = Object.hasOwn(containerResetFields, menu);
+      if (parsed.confirm_image_metadata_loss && (menu !== "/container" || !properties))
+        return "Error: Only /container accepts confirm_image_metadata_loss with properties.";
       if (tcp_md5_key && (!properties || !resetCredentials[menu]?.["tcp-md5-key"]))
         return "Error: Supply tcp_md5_key only with BGP connection or LDP reset properties.";
       if (ospf_auth_key && (!properties || !resetCredentials[menu]?.["auth-key"]))
@@ -3422,7 +3454,14 @@ export const routerConfigTools: ToolModule = [
         wireless_private_key,
       };
       const allowed = Object.values(resetCredentials[menu] ?? {});
+      const containerSecrets = Object.fromEntries(
+        Object.keys(containerCredentials).map((k) => [
+          k,
+          parsed[k as keyof typeof containerCredentials],
+        ]),
+      );
       const accounts = {
+        ...containerSecrets,
         secret,
         otp_secret,
         paypal_password,
@@ -3447,6 +3486,7 @@ export const routerConfigTools: ToolModule = [
         return "Error: Restore a CMR identity only on a disabled role with enabled=false.";
       const warning =
         resetWarnings[menu] ??
+        containerWarning[menu] ??
         (manager
           ? "Keep User Manager off and repeat the existing name or profile and limitation pair. Include profile display name and price, limit schedule, group methods or attribute IDs. For users and routers supply disabled=true and replacement secret. Repeat the group and any OTP key via otp_secret for users, address and protocol for routers. Omitted overrides may clear quotas, schedules or attributes. Check all dependent subscribers before enabling."
           : undefined) ??
@@ -3550,6 +3590,10 @@ export const routerConfigTools: ToolModule = [
         const error = normalizeGroupMethods(properties);
         if (error) return error;
       }
+      if (container) {
+        const issue = normalizeContainerReset(menu, properties, parsed.confirm_image_metadata_loss);
+        if (issue) return issue;
+      }
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
       if (queue) {
@@ -3569,15 +3613,17 @@ export const routerConfigTools: ToolModule = [
         if (problem) return problem;
       }
       const guarded =
-        (profile || bgp || routing || manager) && id
-          ? await profileReset(ctx, menu, path, id, cmd, properties, {
-              ...wifiSecrets,
-              tcp_md5_key,
-              ospf_auth_key,
-              otp_secret,
-              secret,
-            })
-          : undefined;
+        container && id
+          ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
+          : (profile || bgp || routing || manager) && id
+            ? await profileReset(ctx, menu, path, id, cmd, properties, {
+                ...wifiSecrets,
+                tcp_md5_key,
+                ospf_auth_key,
+                otp_secret,
+                secret,
+              })
+            : undefined;
       if (typeof guarded === "string") return guarded;
       if (guarded) keys.push(...Object.keys(resetCredentials[menu] ?? {}));
       if (firewall) {
@@ -3770,6 +3816,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && container)
+        return "Error: Check the exact disabled list entry or stopped container, current storage, image, interface and protected overrides.";
       if (!before && manager)
         return "Error: Verify that User Manager is disabled and the same non-default row, required identity fields and credential replacements are present.";
       if (!before && routing)
@@ -3855,6 +3903,12 @@ export const routerConfigTools: ToolModule = [
         const reply = await executeMikrotikCommand(actual, ctx);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
+          if (container)
+            return after && guarded.verified(after)
+              ? menu === "/container"
+                ? "Stopped container settings and layers verified. Image metadata may be empty. Check the image before starting."
+                : "Disabled container list entry verified. Review consumers before enabling."
+              : "Error: Container reset unconfirmed. Verify the row before retrying.";
           if (manager)
             return after && guarded.verified(after)
               ? "User Manager row and requested settings verified. Review subscriber policies before enabling."

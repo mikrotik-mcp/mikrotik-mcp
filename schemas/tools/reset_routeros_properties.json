@@ -3,6 +3,35 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "env_secret": {
+      "description": "Replacement value for a disabled /container/envs entry (empty clears it), or existing inline env on a stopped container.",
+      "type": "string"
+    },
+    "mount_secret": {
+      "description": "Repeat the current inline container mount expression.",
+      "type": "string"
+    },
+    "cmd_secret": {
+      "description": "Repeat the existing container command override.",
+      "type": "string"
+    },
+    "entrypoint_secret": {
+      "description": "Repeat the existing container entrypoint.",
+      "type": "string"
+    },
+    "healthcheck_secret": {
+      "description": "Repeat the existing container healthcheck command.",
+      "type": "string"
+    },
+    "shell_secret": {
+      "description": "Repeat the existing container shell override.",
+      "type": "string"
+    },
+    "confirm_image_metadata_loss": {
+      "description": "For /container only. Confirm a backup and accept that reset can clear image ID, tag, architecture and OS even with the same image source.",
+      "type": "boolean",
+      "const": true
+    },
     "otp_secret": {
       "description": "Replacement User Manager OTP key in unpadded uppercase Base32. Only for a disabled user, together with secret.",
       "type": "string",
@@ -343,6 +372,9 @@
         "/interface/wifi/security",
         "/routing/bgp/template",
         "/routing/bgp/connection",
+        "/container/envs",
+        "/container/mounts",
+        "/container",
         "/user-manager/profile",
         "/user-manager/limitation",
         "/user-manager/profile-limitation",

@@ -2757,6 +2757,16 @@ export const firewallResetFields: FieldMap = Object.fromEntries(
     }),
 );
 const template = rowSetFields["/routing/bgp/template"]!;
+export const containerResetFields: FieldMap = {
+  "/container/envs": { values: "comment key list", switches: "disabled" },
+  "/container/mounts": { values: "comment dst list mode src", switches: "disabled" },
+  "/container": {
+    values:
+      "comment cpu-list devices dns domain-name envlists file healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout hostname hosts interface labels layer-dir memory-high memory-max mountlists name remote-image restart-interval restart-max-count restart-policy root-dir shm-size stop-signal stop-time swap-max tmpfs user workdir",
+    switches:
+      "check-certificate ignore-remote-image-change logging privileged start-on-boot stop-on-unhealthy",
+  },
+};
 export const managerResetFields: FieldMap = {
   "/user-manager/profile": rowSetFields["/user-manager/profile"]!,
   "/user-manager/limitation": rowSetFields["/user-manager/limitation"]!,
@@ -2829,6 +2839,7 @@ export const resetFields: FieldMap = {
   ...wifiListResetFields,
   ...wifiResetFields,
   ...bgpResetFields,
+  ...containerResetFields,
   ...managerResetFields,
   ...routingResetFields,
 };
@@ -3520,6 +3531,15 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/container/envs": { value: "env_secret" },
+  "/container": {
+    env: "env_secret",
+    cmd: "cmd_secret",
+    entrypoint: "entrypoint_secret",
+    shell: "shell_secret",
+    "healthcheck-cmd": "healthcheck_secret",
+    mount: "mount_secret",
+  },
   "/user-manager/router": { "shared-secret": "secret" },
   "/user-manager/user": { password: "secret", "otp-secret": "otp_secret" },
   "/container/config": { password: "secret" },

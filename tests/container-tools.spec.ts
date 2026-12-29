@@ -175,6 +175,54 @@ describe("container source settings and copies", () => {
   const replies = (...rows: string[]) => {
     for (const r of rows) exec.mockResolvedValueOnce(r);
   };
+  test("runtime changes keep the restart policy and use exact binary sizes", async () => {
+    replies("1\n*A\non-failure", "confirmed-stopped", "", "1", "stopped");
+    const settings = {
+      id: "*A",
+      memory_high: "1.5M",
+      memory_max: "0",
+      swap_max: "1.5MiB",
+      shm_size: "512K",
+      stop_time: "1s",
+      restart_interval: "3s",
+      healthcheck_timeout: "1.1s",
+      healthcheck_start_period: "500ms",
+      healthcheck_retries: 4294967295,
+    };
+    expect(await run("update_container", settings)).toContain("update accepted");
+    for (const cmd of calls().slice(2, 4)) {
+      for (const field of [
+        "restart-policy=on-failure",
+        "memory-high=1572864",
+        "memory-max=0",
+        "swap-max=1572864",
+        "healthcheck-retries=4294967295",
+        "healthcheck-start-period=500ms",
+      ])
+        expect(cmd).toContain(field);
+    }
+    replies("1\n*A\nalways", "confirmed-stopped", "", "0");
+    expect(await run("update_container", { id: "*A", restart_policy: "no" })).toContain(
+      "unverified",
+    );
+    expect(calls().at(-2)).toContain("restart-policy=no");
+  });
+  test("reject silently rounded container settings before looking up the row", async () => {
+    for (const input of [
+      { memory_max: "1000000" },
+      { memory_high: "256K" },
+      { shm_size: "0.1B" },
+      { stop_time: "1500ms" },
+      { restart_interval: "4294967296s" },
+      { healthcheck_interval: "999ms" },
+      { healthcheck_timeout: "1000500us" },
+      { healthcheck_start_period: "4294967296ms" },
+      { healthcheck_start_interval: "0s" },
+      { healthcheck_retries: 4294967296 },
+    ])
+      await expect(run("update_container", { id: "*A", ...input })).rejects.toThrow();
+    expect(exec).not.toHaveBeenCalled();
+  });
   test("invalid source changes and elevated privileges fail before device access", async () => {
     for (const input of [
       { id: "*A", remote_image: "repo:2" },
@@ -196,7 +244,9 @@ describe("container source settings and copies", () => {
     expect(calls()[3]).toContain(
       "stopped=yes and privileged=no and start-on-boot=no and restart-policy=no",
     );
-    expect(calls()[4]).toBe('/container set numbers=*A file=disk/a.tar remote-image=""');
+    expect(calls()[4]).toBe(
+      '/container set numbers=*A file=disk/a.tar remote-image="" restart-policy=no',
+    );
     expect(calls()[5]).toContain('and file=disk/a.tar and remote-image=""');
   });
   test("remote reference keeps TLS verification and reports a retained local archive", async () => {
@@ -205,7 +255,7 @@ describe("container source settings and copies", () => {
       await run("update_container", { ...source, remote_image: "registry.example/app:2" }),
     ).toContain("local archive");
     expect(calls()[3]).toBe(
-      "/container set numbers=*A remote-image=registry.example/app:2 check-certificate=yes ignore-remote-image-change=yes",
+      "/container set numbers=*A remote-image=registry.example/app:2 check-certificate=yes ignore-remote-image-change=yes restart-policy=no",
     );
     expect(calls()[4]).toContain(
       "and remote-image=registry.example/app:2 and check-certificate=yes and ignore-remote-image-change=yes",

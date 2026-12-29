@@ -8,11 +8,11 @@ import { diagnosticPath, fileProbe, fileReport } from "./_container-file";
 import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
-import { parseSizeToBytes } from "../core/routeros-parse";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { wholeSecondTimer, interfaceName } from "../core/schema";
 import { z } from "zod";
 import { addSelectors } from "./_create-rule";
 import { Cmd, quoted, quoteValue } from "../core/routeros";
-import { interfaceName } from "../core/schema";
 import {
   DANGEROUS,
   READ,
@@ -32,6 +32,11 @@ import {
   changeContainerSource,
   containerRead,
   containerColumns,
+  mountDirectory,
+  mountList,
+  mountPath,
+  mountMode,
+  restartPolicy,
   containerBytes,
   containerLimit,
   containerRunning,
@@ -42,20 +47,7 @@ import {
 } from "./_container-safety";
 import type { ToolContext } from "../core/context";
 
-// RouterOS stores named-list mount paths with a leading slash and no trailing slash.
-function mountPath(path: string) {
-  return `/${path.split("/").filter(Boolean).join("/")}`;
-}
-
 const textValue = z.string().trim().min(1);
-const mountDirectory = textValue
-  .regex(/^[^\\\p{Cc}]+$/u)
-  .refine(
-    (path) =>
-      mountPath(path) !== "/" && !path.split("/").some((part) => part === "." || part === ".."),
-    "Use a dedicated directory without dot segments or root access.",
-  );
-const mountList = textValue.regex(/^[^\p{Cc}]+$/u);
 const IDENTITY = {
   id: z
     .string()
@@ -68,13 +60,18 @@ const IDENTITY = {
     .describe("Exact unique image tag, not a regex; prefer id when images are shared"),
 };
 type Identity = { id?: string; name?: string; tag?: string };
-async function target(a: Identity, ctx: ToolContext): Promise<string> {
+async function target(
+  a: Identity,
+  ctx: ToolContext,
+  policy?: (value: z.infer<typeof restartPolicy>) => void,
+): Promise<string> {
   if ([a.id, a.name, a.tag].filter((v) => v !== undefined).length !== 1)
     throw new Error("Provide exactly one of id, name or tag.");
   return resolveContainerItem(
     "/container",
     a.id ? { ".id": a.id } : a.name ? { name: a.name } : { tag: a.tag },
     ctx,
+    policy,
   );
 }
 
@@ -151,6 +148,35 @@ const temporaryMounts = compositeList
     "Use 64M@/tmp or /tmp:64M:01777 with a whole size and leading-zero octal mode.",
   );
 
+/** Healthcheck timers are unsigned milliseconds. Stop and restart timers store whole seconds. */
+function probeTimer(minimum: number) {
+  const hint = `Use a duration in whole milliseconds from ${minimum} to 4294967295 ms.`;
+  return z
+    .string()
+    .trim()
+    .refine((v) => {
+      const ns = routerOSDurationNanos(v);
+      return (
+        ns !== null &&
+        ns >= BigInt(minimum) * 1000000n &&
+        ns <= 4294967295000000n &&
+        ns % 1000000n === 0n
+      );
+    }, hint)
+    .describe(hint);
+}
+const scheduleTimer = wholeSecondTimer("0s");
+function byteLimit(small = false) {
+  return z
+    .string()
+    .trim()
+    .refine((v) => containerBytes(v, small) !== undefined, {
+      abort: true,
+      message:
+        "Use unlimited, zero or a whole byte count. Nonzero memory limits require at least 1 MiB.",
+    })
+    .overwrite((v) => containerLimit(v, small)!);
+}
 const runtimeSettings = {
   privileged: z
     .literal(false)
@@ -174,19 +200,19 @@ const runtimeSettings = {
   shell: textValue.optional().describe("Container shell override used when running commands"),
 
   labels: textValue.optional().describe("RouterOS key=value container labels, without secrets"),
-  restart_policy: z.enum(["no", "on-failure", "always"]).optional(),
-  restart_interval: z.string().trim().min(1).optional(),
+  restart_policy: restartPolicy.optional(),
+  restart_interval: scheduleTimer.optional(),
   restart_max_count: z.number().int().min(0).max(4294967295).optional(),
-  healthcheck_interval: z.string().trim().min(1).optional(),
-  healthcheck_retries: z.number().int().min(1).max(65535).optional(),
-  healthcheck_timeout: z.string().trim().min(1).optional(),
-  healthcheck_start_interval: z.string().trim().min(1).optional(),
-  healthcheck_start_period: z.string().trim().min(1).optional(),
+  healthcheck_interval: probeTimer(1000).optional(),
+  healthcheck_retries: z.int().min(1).max(4294967295).optional(),
+  healthcheck_timeout: probeTimer(1000).optional(),
+  healthcheck_start_interval: probeTimer(1000).optional(),
+  healthcheck_start_period: probeTimer(0).optional(),
   stop_on_unhealthy: z.boolean().optional(),
-  shm_size: z.string().trim().min(1).optional(),
-  swap_max: z.string().trim().min(1).optional(),
+  shm_size: byteLimit(true).optional(),
+  swap_max: byteLimit(true).optional(),
   check_certificate: z.boolean().optional(),
-  stop_time: z.string().trim().min(1).optional(),
+  stop_time: scheduleTimer.optional(),
 };
 // RouterOS spells signal 6 SIGABTR in its completion list.
 const containerSignal = z.enum([
@@ -231,13 +257,7 @@ const derivedFields = {
   default_dns: z.never({ error: defaultDnsHelp }).optional().describe(defaultDnsHelp),
   healthcheck_status: z.never({ error: healthStatusHelp }).optional().describe(healthStatusHelp),
 };
-const memoryLimit = z
-  .string()
-  .trim()
-  .regex(
-    /^(?:unlimited|\d+(?:[KMGT](?:i?B)?|B)?)$/i,
-    "Use a byte count, a size such as 256M, or unlimited",
-  );
+const memoryLimit = byteLimit();
 const SETTINGS = {
   interface: textValue
     .optional()
@@ -285,20 +305,22 @@ const SETTINGS = {
       "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
     ),
   memory_max: memoryLimit
-    .refine(
-      (v) =>
-        v.toLowerCase() === "unlimited" ||
-        (parseSizeToBytes(v.replace(/([KMGT])$/i, "$1iB")) ?? 0) >= 1_000_000,
-      "Hard memory limit must be at least 1 MB",
-    )
     .optional()
     .describe(
-      "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
+      "Per-container hard memory limit in bytes (minimum 1 MiB or zero for unlimited). Requires a stopped container. Exceeding it can terminate processes.",
     ),
   logging: z.boolean().optional(),
   start_on_boot: z.boolean().optional(),
   comment: z.string().optional(),
 };
+export const containerResetSchema = z.strictObject({
+  ...SETTINGS,
+  ...runtimeSettings,
+  layer_dir: z.union([z.literal(""), SETTINGS.layer_dir]),
+  name: textValue,
+  file: archive.optional(),
+  remote_image: remoteImage.optional(),
+});
 const fields = {
   interface: "interface",
   layer_dir: "layer-dir",
@@ -355,11 +377,39 @@ async function verifyContainerSettings(
     tmpfs?: string;
     memory_high?: string;
     memory_max?: string;
+    shm_size?: string;
+    swap_max?: string;
+    restart_policy?: string;
+    restart_interval?: string;
+    restart_max_count?: number;
+    stop_time?: string;
+    healthcheck_interval?: string;
+    healthcheck_start_interval?: string;
+    healthcheck_start_period?: string;
+    healthcheck_timeout?: string;
+    healthcheck_retries?: number;
   },
   ctx: ToolContext,
   id?: string,
 ) {
-  const keys = ["dns", "hosts", "tmpfs", "memory_high", "memory_max"] as const;
+  const keys = [
+    "dns",
+    "hosts",
+    "tmpfs",
+    "memory_high",
+    "memory_max",
+    "shm_size",
+    "swap_max",
+    "restart_policy",
+    "restart_interval",
+    "restart_max_count",
+    "stop_time",
+    "healthcheck_interval",
+    "healthcheck_start_interval",
+    "healthcheck_start_period",
+    "healthcheck_timeout",
+    "healthcheck_retries",
+  ] as const;
   if (
     a.new_name === undefined &&
     a.privileged !== false &&
@@ -436,7 +486,7 @@ const deviceTools: ToolModule = [
         .describe(
           "Confirm review of the affected mount lists, consumers and data paths before changing list, src or dst.",
         ),
-      mode: z.enum(["ro", "rw", "ro,noexec", "rw,noexec"]).optional(),
+      mode: mountMode.optional(),
       disabled: z.boolean().optional(),
       comment: z.string().max(512).optional(),
       unset: z.array(z.literal("comment")).max(1).optional(),
@@ -887,7 +937,7 @@ const deviceTools: ToolModule = [
         .opt("file", a.file);
       await containerWrite(settings(cmd, a), ctx);
       if (!(await verifyContainerSettings(a, ctx)))
-        return "Error: Container settings unconfirmed. Inspect DNS, hosts, tmpfs, memory limits and privileges before retrying.";
+        return "Error: Container settings unconfirmed. Inspect runtime settings, restart policy and privileges before retrying.";
       const readback = await containerReadBack(
         new Cmd("/container print detail")
           .set("proplist", containerColumns(ctx))
@@ -940,14 +990,18 @@ const deviceTools: ToolModule = [
         return changeContainerSource(id, a, ctx);
       }
       if (!changes.length) return "No updates specified.";
-      const id = await target(a, ctx);
+      // With a positive interval even editing a comment can silently set restart-policy=always.
+      const current = { ...a };
+      const id = await target(a, ctx, (policy) => {
+        current.restart_policy ??= policy;
+      });
       if (changes.some((key) => !["logging", "comment", "start_on_boot"].includes(key)))
         await requireStopped(id, ctx);
       if (a.new_name !== undefined) await requireFreeContainerName(a.new_name, ctx);
       const cmd = new Cmd("/container set").set("numbers", id).opt("name", a.new_name);
-      await containerWrite(settings(cmd, a), ctx);
-      if (!(await verifyContainerSettings(a, ctx, id)))
-        return "Error: Container settings unverified. Inspect DNS, hosts, tmpfs, memory limits, name and privileges on the original ID before retrying.";
+      await containerWrite(settings(cmd, current), ctx);
+      if (!(await verifyContainerSettings(current, ctx, id)))
+        return "Error: Container settings unverified. Inspect runtime settings, restart policy, name and privileges on the original ID before retrying.";
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id, ctx), ctx)}`;
     },
   }),
@@ -1254,8 +1308,7 @@ const deviceTools: ToolModule = [
         "Dedicated directory on the router. Omitting the path can select the router root.",
       ),
       dst: mountDirectory.describe("Destination directory in the container"),
-      mode: z
-        .enum(["ro", "rw", "ro,noexec", "rw,noexec"])
+      mode: mountMode
         .optional()
         .describe("Mount access mode on supported RouterOS versions. Use ro for read-only access."),
     },

@@ -1662,6 +1662,218 @@ function profileRead(
   });
 }
 
+function containerRead(menu: string, after = "ok", state = "a") {
+  const spec = resetFields[menu]!;
+  const fields = [
+    "numbers",
+    ...`${spec.values} ${spec.switches}`.split(" "),
+    ...Object.keys(resetCredentials[menu] ?? {}),
+  ];
+  let wrote = false;
+  command.mockReset().mockImplementation(async (cmd) => {
+    if (cmd.includes("/console inspect"))
+      return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+    if (cmd.includes(" reset numbers=")) {
+      wrote = true;
+      return "";
+    }
+    if (cmd.includes(" get number="))
+      return [
+        (wrote ? "b" : state).repeat(128),
+        (wrote && after === "different layers" ? "c" : "d").repeat(128),
+        String(wrote && after !== "mismatch"),
+      ].join("\r\n");
+    throw new Error("Unexpected container operation");
+  });
+}
+const stoppedContainer = {
+  name: "cC",
+  interface: "testC",
+  "root-dir": "rootC",
+  "layer-dir": "",
+  file: "alpineTest.tar",
+  privileged: false,
+  "start-on-boot": false,
+  "restart-policy": "no",
+  "check-certificate": true,
+  comment: "checked",
+};
+const containerRows: [string, Record<string, unknown>, Record<string, unknown>][] = [
+  [
+    "/container/envs",
+    { list: "labTest", key: "CHECKTest", disabled: true, comment: "checked" },
+    { env_secret: "fixture-value" },
+  ],
+  [
+    "/container/envs",
+    { list: "labTest", key: "CHECKTest", disabled: true, comment: "checked" },
+    { env_secret: "" },
+  ],
+  [
+    "/container/mounts",
+    {
+      list: "labTest",
+      src: "labTest/data/",
+      dst: "/srv/storage",
+      mode: "ro,noexec",
+      disabled: true,
+      comment: "checked",
+    },
+    {},
+  ],
+  [
+    "/container",
+    {
+      name: "cB",
+      interface: "testB",
+      "root-dir": "/rootB",
+      "layer-dir": "/layerTest",
+      file: "alpineTest.tar",
+      privileged: false,
+      "start-on-boot": false,
+      "check-certificate": true,
+      "restart-policy": "no",
+      comment: "okTest",
+      hostname: "labTest",
+      "domain-name": "lab.example",
+      "cpu-list": "cpu0",
+      logging: false,
+      "healthcheck-interval": "2.5s",
+      "healthcheck-timeout": "1100ms",
+      "healthcheck-start-interval": "2s",
+      "healthcheck-start-period": "0.5s",
+      "healthcheck-retries": 70000,
+      "stop-on-unhealthy": false,
+      "restart-interval": "0s",
+      "restart-max-count": 4,
+      "stop-time": "11s",
+      "memory-max": "32M",
+      "memory-high": "16M",
+      "swap-max": "2M",
+      "shm-size": "4M",
+      user: "1000",
+      workdir: "/srv",
+      dns: "192.0.2.53",
+      hosts: "example.test:192.0.2.1",
+      tmpfs: "/tmp:4M:01777",
+      "ignore-remote-image-change": true,
+      "stop-signal": "15-SIGTERM",
+      labels: "name=lab",
+      envlists: "envTest",
+      mountlists: "dataTest",
+      devices: "",
+    },
+    {
+      confirm_image_metadata_loss: true,
+      ...Object.fromEntries(
+        Object.values(resetCredentials["/container"]!).map((k) => [k, "fixture-value"]),
+      ),
+    },
+  ],
+  [
+    "/container",
+    {
+      ...stoppedContainer,
+      file: undefined,
+      "remote-image": "registry.example.invalid/lab:1",
+      "ignore-remote-image-change": true,
+    },
+    { confirm_image_metadata_loss: true },
+  ],
+];
+test.each(containerRows)(
+  "reset %s binds the stopped or disabled row and verifies read-back",
+  async (menu, fields, extras) => {
+    const properties = Object.fromEntries(
+      Object.entries(fields).filter(([, v]) => v !== undefined),
+    );
+    const request = { menu, id: "*A", properties, ...extras };
+    containerRead(menu);
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    expect(plan.command).toContain(
+      menu === "/container"
+        ? "stopped=yes and dynamic=no and privileged=no and !devices"
+        : "disabled=yes and list=labTest",
+    );
+    const reset = plan.command.split(" reset numbers=*A ")[1]!.replaceAll('"', "");
+    for (const key of Object.keys(properties)) expect(reset).toContain(`${key}=`);
+    for (const [key, input] of Object.entries(resetCredentials[menu] ?? {}))
+      if (input in extras) expect(reset).toContain(`${key}=<${input}>`);
+    expect(JSON.stringify(plan)).not.toContain("fixture-value");
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    if ("env_secret" in extras)
+      expect(await run(resetTool, { ...apply, env_secret: "other" })).toContain("changed");
+    containerRead(menu, "ok", "e");
+    expect(await run(resetTool, apply)).toContain("changed");
+    expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+    containerRead(menu);
+    expect(await run(resetTool, apply)).toContain("verified");
+    const writes = command.mock.calls.filter(([cmd]) => cmd.includes(" reset numbers="));
+    expect(writes).toHaveLength(1);
+    if (menu === "/container" && "env_secret" in extras)
+      expect(writes[0]![0]).toContain("transform=sha512");
+    if (extras.env_secret === "") expect(writes[0]![0]).toContain('value=""');
+    for (const [cmd] of command.mock.calls)
+      if (!cmd.includes(" reset numbers=")) expect(cmd).not.toContain("fixture-value");
+    for (const bad of ["mismatch", "different layers"]) {
+      containerRead(menu, bad);
+      expect(await run(resetTool, apply)).toContain("unconfirmed");
+    }
+  },
+);
+test("container reset requires explicit consent, stable storage and safe runtime settings", async () => {
+  const base = { menu: "/container", id: "*A", properties: stoppedContainer };
+  expect(await run(resetTool, base)).toContain("confirm_image_metadata_loss");
+  for (const changes of [
+    { privileged: true },
+    { "start-on-boot": true },
+    { "restart-interval": "1s" },
+    { "restart-policy": "always" },
+    { devices: "usb1" },
+    { "check-certificate": false },
+    { "layer-dir": "../lab" },
+    { "root-dir": "/" },
+    { "remote-image": "registry.example.invalid/lab:1" },
+    { file: "" },
+    { "memory-max": "512K" },
+    { cmd: "fixture-value" },
+  ]) {
+    expect(
+      await run(resetTool, {
+        ...base,
+        confirm_image_metadata_loss: true,
+        properties: { ...stoppedContainer, ...changes },
+      }),
+    ).toMatch(/^Error:/);
+  }
+  const mount = { menu: "/container/mounts", id: "*A" };
+  expect(
+    await run(resetTool, {
+      ...mount,
+      properties: { list: "lab", src: "/lab", dst: "/srv", disabled: true },
+    }),
+  ).toContain("mode");
+  for (const changes of [{ mode: "" }, { src: "/" }, { dst: "/a/../b" }, { disabled: false }])
+    expect(
+      await run(resetTool, { ...mount, properties: { ...containerRows[2]![1], ...changes } }),
+    ).toMatch(/^Error:/);
+  const env = { menu: "/container/envs", id: "*A", properties: containerRows[0]![1] };
+  expect(await run(resetTool, env)).toContain("env_secret");
+  expect(await run(resetTool, { ...env, env_secret: "bad\0value" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("container comment and unset restore the live restart policy in the same write", async () => {
+  const base = { menu: "/container", id: "*A", confirm_target: "/container *A" };
+  command.mockResolvedValueOnce("true").mockResolvedValueOnce("accepted");
+  expect(await run("edit_routeros_item", { ...base, properties: { comment: "label" } })).toContain(
+    "verified",
+  );
+  expect(await run("edit_routeros_item", { ...base, unset: ["healthcheck-timeout"] })).toContain(
+    "accepted",
+  );
+  for (const [cmd] of command.mock.calls)
+    expect(cmd).toContain('restart-policy=($row->"restart-policy")');
+});
 const managerRows: [string, Record<string, unknown>][] = [
   [
     "/user-manager/profile",
