@@ -238,6 +238,8 @@ const cases = moduleCatalog.flatMap((module) => {
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "create_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64 });
+    if (tool.name === "update_dns_forwarder")
+      Object.assign(args, { name: "secondary", dns_servers: ["192.0.2.2"] });
     if (tool.name === "add_dns_forwarder")
       Object.assign(args, { name: "primary", dns_servers: ["192.0.2.1"] });
     if (tool.name === "add_dns_static")
@@ -270,6 +272,8 @@ beforeEach(() => {
   primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.17.2") });
   command.mockReset();
   command.mockImplementation(async (text) => {
+    if (text.includes("/ip dns forwarders print as-value where name=secondary"))
+      return '[{".id":"*B","name":"secondary","dns-servers":"192.0.2.2","verify-doh-cert":true}]';
     if (text.includes("/ip dns forwarders print as-value"))
       return command.mock.calls.some(([cmd]) => cmd.includes("/ip dns forwarders add "))
         ? '[{".id":"*A","name":"primary","dns-servers":"192.0.2.1","verify-doh-cert":true}]'
@@ -364,6 +368,8 @@ test.each(cases)(
 );
 
 const optionalCases = cases.flatMap(({ tool, menu }) => {
+  if (tool.name === "update_dns_forwarder")
+    return [{ tool, menu, name: tool.name, args: { name: "secondary", verify_doh_cert: true } }];
   if (tool.name === "add_dns_forwarder")
     return [
       {

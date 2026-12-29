@@ -53,6 +53,46 @@ test("reject missing servers, invalid resolvers and insecure DoH before dispatch
   expect(exec).not.toHaveBeenCalled();
 });
 
+test("update forwarders by stable ID, leave omitted members alone and verify changes", async () => {
+  const saved = JSON.stringify([row]);
+  exec
+    .mockResolvedValueOnce(saved)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify([{ ...row, "verify-doh-cert": false }]));
+  expect(await run("update_dns_forwarder", { name: "secure", verify_doh_cert: false })).toContain(
+    "*1 verified",
+  );
+  expect(exec.mock.calls[1][0]).toBe("/ip dns forwarders set numbers=*1 verify-doh-cert=no");
+  exec.mockResolvedValueOnce(saved).mockResolvedValueOnce("").mockResolvedValueOnce(saved);
+  expect(await run("update_dns_forwarder", { name: "secure", dns_servers: [] })).toContain(
+    "unconfirmed",
+  );
+  expect(exec.mock.calls[4][0]).toContain('dns-servers=""');
+});
+test("refuse missing, ambiguous or empty forwarders without a write", async () => {
+  for (const rows of [[], [row, row], [row]]) {
+    exec.mockResolvedValueOnce(JSON.stringify(rows));
+    expect(
+      await run("update_dns_forwarder", { name: "secure", dns_servers: [], doh_servers: [] }),
+    ).toContain("Error:");
+  }
+  expect(exec).toHaveBeenCalledTimes(3);
+});
+
+test("unset clears one list explicitly and refuses conflicting changes", async () => {
+  const args = { name: "secure", unset: ["dns-servers"] };
+  expect(await run("update_dns_forwarder", { ...args, dns_servers: ["1.1.1.1"] })).toContain(
+    "Error:",
+  );
+  expect(exec).not.toHaveBeenCalled();
+  exec
+    .mockResolvedValueOnce(JSON.stringify([row]))
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify([{ ...row, "dns-servers": [] }]));
+  expect(await run("update_dns_forwarder", args)).toContain("verified");
+  expect(exec.mock.calls[1][0]).toContain('dns-servers=""');
+});
+
 test("list DNS forwarders by exact name and mask DoH paths and credentials", async () => {
   exec.mockResolvedValueOnce(JSON.stringify([row]));
   const result = await run("list_dns_forwarders", { name: "secure" });

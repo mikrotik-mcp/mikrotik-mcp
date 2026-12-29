@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
-import { defineTool, READ, WRITE } from "../core/registry";
+import { defineTool, READ, WRITE, WRITE_IDEMPOTENT } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, extractCreatedId, looksLikeError } from "../core/routeros";
 
@@ -75,10 +75,9 @@ type Settings = z.infer<z.ZodObject<typeof settings>>;
 
 async function writeGroup(ctx: ToolContext, a: Settings, cmd: Cmd, id?: string) {
   const check = a.verify_doh_cert ?? (id ? undefined : true);
-  cmd
-    .opt("dns-servers", a.dns_servers?.join(","))
-    .opt("doh-servers", a.doh_servers?.join(","))
-    .bool("verify-doh-cert", check);
+  if (a.dns_servers !== undefined) cmd.set("dns-servers", a.dns_servers.join(","));
+  if (a.doh_servers !== undefined) cmd.set("doh-servers", a.doh_servers.join(","));
+  cmd.bool("verify-doh-cert", check);
   const uncertain =
     "Error: DNS forwarder change unconfirmed. Inspect list_dns_forwarders before retrying.";
   const out = await executeMikrotikCommand(id ? cmd.build() : `:put [${cmd.build()}]`, ctx).catch(
@@ -102,6 +101,49 @@ async function writeGroup(ctx: ToolContext, a: Settings, cmd: Cmd, id?: string) 
 }
 
 export const dnsForwarderTools: ToolModule = [
+  defineTool({
+    name: "update_dns_forwarder",
+    title: "Update DNS Forwarder",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Update one /ip dns forwarders group by exact name and verify its stable ID and requested settings. Omitted lists are preserved. Use [] to clear a list while retaining at least one resolver. Affects all static records referencing the group.",
+    inputSchema: {
+      ...settings,
+      unset: z
+        .array(z.enum(["dns_servers", "doh_servers", "dns-servers", "doh-servers"]))
+        .optional()
+        .describe("Clear a resolver list. At least one server must remain."),
+    },
+    async handler({ unset, ...a }, ctx) {
+      for (const field of unset ?? []) {
+        const key =
+          field === "dns-servers" || field === "dns_servers" ? "dns_servers" : "doh_servers";
+        if (a[key] !== undefined) return "Error: Cannot set and unset the same resolver list.";
+        a[key] = [];
+      }
+      if (
+        a.dns_servers === undefined &&
+        a.doh_servers === undefined &&
+        a.verify_doh_cert === undefined
+      )
+        return "Error: Provide a resolver list or certificate setting.";
+      const current = await readGroups(ctx, a.name);
+      if (!current) return unavailable;
+      if (current.length !== 1) return "Error: Expected exactly one matching DNS forwarder.";
+      const row = current[0];
+      if (
+        !(a.dns_servers ?? row["dns-servers"]).length &&
+        !(a.doh_servers ?? row["doh-servers"]).length
+      )
+        return "Error: Keep at least one DNS or DoH server.";
+      return writeGroup(
+        ctx,
+        a,
+        new Cmd("/ip dns forwarders set").set("numbers", row[".id"]),
+        row[".id"],
+      );
+    },
+  }),
   defineTool({
     name: "add_dns_forwarder",
     title: "Add DNS Forwarder",

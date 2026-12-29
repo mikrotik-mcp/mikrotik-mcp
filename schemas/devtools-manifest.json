@@ -971,6 +971,7 @@
       "description": "DNS settings, static records, cache and regexp (`/ip dns`).",
       "alwaysOn": false,
       "tools": [
+        "update_dns_forwarder",
         "add_dns_forwarder",
         "list_dns_forwarders",
         "set_dns_servers",
@@ -7393,6 +7394,14 @@
     {
       "name": "add_hotspot_user",
       "module": "hotspot-builder",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_dns_forwarder",
+      "module": "dns",
       "group": "Addressing & Routing",
       "noDevice": false,
       "requires": null,
