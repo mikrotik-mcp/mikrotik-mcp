@@ -53,8 +53,8 @@ beforeEach(() => {
   prune = vi.fn(() => ({ rawDeleted: 2, rollupDeleted: 1 }));
 });
 
-afterEach(() => {
-  collector.stop();
+afterEach(async () => {
+  await collector.stop();
   vi.useRealTimers();
 });
 
@@ -84,14 +84,14 @@ test("decodes actual NetFlow, tracks exporters, and drains records with source a
     exporters: { "192.0.2.10": 1, "192.0.2.11": 1 },
   });
   expect(insert).not.toHaveBeenCalled();
-  collector.drain();
+  await collector.drain();
   expect(insert).toHaveBeenCalledOnce();
   expect(insert.mock.calls[0][0]).toMatchObject([
     { src: "10.0.0.1", dst: "8.8.8.8", bytes: 384, exporter: "192.0.2.10" },
     { exporter: "192.0.2.11" },
   ]);
   expect(collector.stats().queued).toBe(0);
-  collector.stop();
+  await collector.stop();
   expect(socket.close).toHaveBeenCalledOnce();
   expect(collector.stats().running).toBe(false);
 });
@@ -101,7 +101,7 @@ test("bad datagrams count as decode errors without reaching storage", async () =
   send(new Uint8Array([0, 99]));
   expect(collector.stats()).toMatchObject({ packets: 1, flows: 0, decodeErrors: 1, queued: 0 });
   expect(collector.stats().lastError).toContain("192.0.2.10:");
-  collector.drain();
+  await collector.drain();
   expect(insert).not.toHaveBeenCalled();
 });
 
@@ -121,7 +121,7 @@ test("batch threshold flushes automatically and failed writes count dropped reco
   });
   insert.mockImplementation(() => undefined);
   send(v5Packet());
-  collector.stop();
+  await collector.stop();
   expect(insert).toHaveBeenCalledTimes(2);
   expect(collector.stats().storageDropped).toBe(500);
 });

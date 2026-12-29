@@ -283,6 +283,13 @@ export const CONFIG_SECTIONS: CfgSection[] = [
         secret: true,
         help: "Require this bearer token to view the dashboard.",
       },
+      {
+        key: "maxWorkers",
+        label: "Maximum Bun workers",
+        type: "number",
+        placeholder: "0",
+        help: "0 chooses a limit from CPU and RAM. Set 1–64 to share a fixed limit across flow processing, dashboard analytics and local models. Workers start on demand.",
+      },
       { key: "captureBody", label: "Capture tool input/output", type: "bool" },
       { key: "redactInput", label: "Redact input bodies", type: "bool" },
       {

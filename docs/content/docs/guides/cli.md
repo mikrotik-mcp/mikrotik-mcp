@@ -64,6 +64,7 @@ OBSERVABILITY DASHBOARD  (optional; real-time feed + analytics of every tool cal
   --dashboard-port          Bind port (default 9090)       (MIKROTIK_DASHBOARD__PORT)
   --dashboard-db            SQLite path (bun:sqlite; ":memory:" for ephemeral)
                                                            (MIKROTIK_DASHBOARD__DB_PATH)
+  --dashboard-max-workers   Bun worker cap (0 auto, 1–64) (MIKROTIK_DASHBOARD__MAX_WORKERS)
   --dashboard-max-events    Retention cap (default 100000) (MIKROTIK_DASHBOARD__MAX_EVENTS)
   --dashboard-capture-body  Record redacted in/out bodies  (MIKROTIK_DASHBOARD__CAPTURE_BODY)
   --dashboard-token         Bearer token to protect the dashboard

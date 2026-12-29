@@ -195,7 +195,8 @@ import {
   startUsageSampler,
   stopUsageSampler,
 } from "./usage-sampler";
-import { computeStats } from "./stats";
+import { computeStats, facets } from "./stats";
+import { processJob, workerStatus } from "../processing/pool";
 import { buildTopology } from "./topology";
 import { capture, DEFAULT_TZSP_PORT } from "./capture";
 import { closeDevice, isPoolEnabled, poolStatus } from "../core/connection-pool";
@@ -359,21 +360,6 @@ function filterFromQuery(url: URL): EventFilter {
     q: q.get("q") || undefined,
     since: num("since"),
     until: num("until"),
-  };
-}
-
-/** Derive filter facets (tool/device lists) from a bounded recent window. */
-function facets(store: EventStore): { tools: string[]; devices: string[] } {
-  const recent = store.summaries?.({ limit: 5000 }) ?? store.query({ limit: 5000 });
-  const tools = new Set<string>();
-  const devices = new Set<string>();
-  for (const e of recent) {
-    tools.add(e.tool);
-    if (e.device) devices.add(e.device);
-  }
-  return {
-    tools: [...tools].sort(),
-    devices: [...devices].sort(),
   };
 }
 
@@ -2472,12 +2458,18 @@ export async function runDashboard(
     }
 
     if (url.pathname === "/api/meta") {
-      const f = facets(db);
+      const f =
+        cfg.dbPath !== ":memory:" && process.versions.bun
+          ? await processJob<ReturnType<typeof facets> & { total: number }>({
+              type: "meta",
+              path: cfg.dbPath,
+            })
+          : { ...facets(db), total: db.total() };
       return json({
         ...f,
         version: VERSION,
         risks: ["READ", "WRITE", "WRITE_IDEMPOTENT", "DESTRUCTIVE", "DANGEROUS"],
-        total: db.total(),
+        workers: workerStatus(),
         liveClients: subscriberCount(),
         transport: tl,
       });
@@ -2526,6 +2518,8 @@ export async function runDashboard(
       const now = Date.now();
       const windowMs = Number(url.searchParams.get("window") ?? 3_600_000);
       const buckets = Number(url.searchParams.get("buckets") ?? 60);
+      if (cfg.dbPath !== ":memory:" && process.versions.bun)
+        return json(await processJob({ type: "events", path: cfg.dbPath, now, windowMs, buckets }));
       const events =
         db.summaries?.({ since: now - windowMs, limit: 5000 }) ??
         db.query({ since: now - windowMs, limit: 5000 });
@@ -2756,7 +2750,7 @@ export async function runDashboard(
       openVpnHistory?.close();
       stopSiteActivity?.();
       siteActivity?.close();
-      if (dashboardStartedFlows) getFlowCollector().stop();
+      if (dashboardStartedFlows) void getFlowCollector().stop();
       stopHealthChecks();
       stopLossSampler();
       stopGeoLookups();

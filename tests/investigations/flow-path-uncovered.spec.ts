@@ -110,7 +110,7 @@ test("valid named lookup correlates a reverse export and retains rejection count
 
 test("candidate discovery filters stale, alien, invalid, and duplicate flow tuples", async () => {
   const collector = getFlowCollector();
-  const drain = vi.spyOn(collector, "drain").mockImplementation(() => {});
+  const drain = vi.spyOn(collector, "drain").mockResolvedValue(undefined);
   const traffic = await import("../../src/tools/traffic-flow");
   const row = recent();
   const query = vi.fn(() => [

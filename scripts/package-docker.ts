@@ -41,6 +41,7 @@ for (const path of [
   "assets/flags",
   "dist/cli.js",
   "dist/embedding-worker.js",
+  "dist/processing-worker.js",
   "dist/ui",
 ]) {
   cpSync(join(root, path), join(output, path), { recursive: true });

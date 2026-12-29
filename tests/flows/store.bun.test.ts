@@ -23,6 +23,7 @@ test("additive migration preserves old flows and round-trips new interface index
     store = await openFlowStore(path);
     const legacy = store.query({ from: 0, to: 10 });
     expect(legacy).toHaveLength(1);
+    expect(store.stats().rawRows).toBe(1);
     expect(legacy[0].inputIf).toBeUndefined();
     expect(legacy[0].outputIf).toBeUndefined();
     store.insert([{ ...legacy[0], start: 3, end: 4, srcPort: 55001, inputIf: 3, outputIf: 91 }]);

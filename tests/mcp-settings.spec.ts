@@ -65,6 +65,19 @@ function harness() {
 }
 
 describe("MCP settings safe workflow", () => {
+  test("worker limits apply live and roll back with the rest of the server config", () => {
+    const h = harness();
+    const changes = { dashboard: { maxWorkers: 2 } };
+    expect(h.service.preview(changes)).toMatchObject({
+      restartRequired: false,
+      changedPaths: ["dashboard.maxWorkers"],
+    });
+    h.update(changes);
+    expect(h.service.read().settings.dashboard.maxWorkers).toBe(2);
+    h.finish("rollback");
+    expect(h.service.read().settings.dashboard.maxWorkers).toBe(0);
+  });
+
   test("read/schema/preview are secret-free and side-effect-free; omitted values stay unchanged", () => {
     const h = harness();
     const result = h.service.preview({ ssh: { idleTimeout: 60000 } });

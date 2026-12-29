@@ -760,6 +760,15 @@ export const DashboardConfigSchema = z.object({
   port: z.coerce.number().int().positive().default(9090),
   /** SQLite database path (`:memory:` for an ephemeral, in-process store). */
   dbPath: z.string().default(DEFAULT_DASHBOARD_DB),
+  maxWorkers: z
+    .number()
+    .int()
+    .min(0)
+    .max(64)
+    .default(0)
+    .describe(
+      "Maximum concurrent Bun workers for processing and local models. 0 selects a CPU and memory based limit.",
+    ),
   /** Retention cap — older events are pruned beyond this many rows. */
   maxEvents: z.coerce.number().int().positive().default(100_000),
   /** Record tool input/output bodies. Off keeps only metadata. */
@@ -1387,12 +1396,14 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
   // 4) Optional observability dashboard. A bare `--dashboard` enables it. The
   // config-file `dashboard` block is the baseline; explicit env/flags (e.g.
   // `--dashboard-port`) override it.
+  const workerFlag = pick("dashboard-max-workers", "MIKROTIK_DASHBOARD__MAX_WORKERS");
   const dashboard = overlay(fileDashboard, {
     enabled:
       plugin || boolOpt(pick("dashboard", "MIKROTIK_DASHBOARD__ENABLED", "MIKROTIK_DASHBOARD")),
     host: plugin ? "127.0.0.1" : pick("dashboard-host", "MIKROTIK_DASHBOARD__HOST"),
     port: pick("dashboard-port", "MIKROTIK_DASHBOARD__PORT"),
     dbPath: pick("dashboard-db", "MIKROTIK_DASHBOARD__DB_PATH"),
+    maxWorkers: workerFlag === undefined ? undefined : Number(workerFlag),
     maxEvents: pick("dashboard-max-events", "MIKROTIK_DASHBOARD__MAX_EVENTS"),
     captureBody: boolOpt(pick("dashboard-capture-body", "MIKROTIK_DASHBOARD__CAPTURE_BODY")),
     redactInput: boolOpt(pick("dashboard-redact-input", "MIKROTIK_DASHBOARD__REDACT_INPUT")),

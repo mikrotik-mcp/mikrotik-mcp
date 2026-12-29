@@ -170,6 +170,7 @@ class SqliteFlowStore implements FlowStore {
     this.rollupDays = opts.rollupDays ?? 30;
     this.maxRows = opts.maxRows ?? 2_000_000;
     this.onEvict = opts.onEvict;
+    db.run("PRAGMA busy_timeout = 5000");
     db.run("PRAGMA journal_mode = WAL");
     db.run("PRAGMA synchronous = NORMAL");
     for (const stmt of SCHEMA_STATEMENTS) db.run(stmt);
@@ -179,6 +180,25 @@ class SqliteFlowStore implements FlowStore {
     );
     for (const name of ["input_if", "output_if"])
       if (!columns.has(name)) db.run(`ALTER TABLE flows ADD COLUMN ${name} INTEGER`);
+    // Seed existing databases once. Triggers keep counts exact across connections,
+    // rollup upserts, transaction rollbacks and older collectors sharing this file.
+    if (!db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='flow_counts'").get()) {
+      db.transaction(() => {
+        db.run(
+          "CREATE TABLE IF NOT EXISTS flow_counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL)",
+        );
+        for (const table of ["flows", "flow_rollups"]) {
+          db.run(`INSERT OR IGNORE INTO flow_counts SELECT '${table}', COUNT(*) FROM ${table}`);
+          for (const [action, delta] of [
+            ["INSERT", "+1"],
+            ["DELETE", "-1"],
+          ]) {
+            db.run(`CREATE TRIGGER IF NOT EXISTS count_${table}_${action} AFTER ${action} ON ${table}
+              BEGIN UPDATE flow_counts SET n=n${delta} WHERE name='${table}'; END`);
+          }
+        }
+      }).immediate();
+    }
   }
 
   insert(records: FlowRecord[]): void {
@@ -198,7 +218,7 @@ class SqliteFlowStore implements FlowStore {
          flows = flows + 1`,
     );
 
-    this.db.transaction(() => {
+    const excess = this.db.transaction(() => {
       for (const r of records) {
         insertFlow.run({
           $start: r.start,
@@ -226,21 +246,16 @@ class SqliteFlowStore implements FlowStore {
           $packets: r.packets,
         });
       }
+      const over = this.count("flows") - this.maxRows;
+      if (over <= 0) return 0;
+      return this.db
+        .query("DELETE FROM flows WHERE id IN (SELECT id FROM flows ORDER BY start ASC LIMIT $n)")
+        .run({ $n: over }).changes;
     })();
-
-    this.enforceCap();
-  }
-
-  /** Evict oldest raw rows when the hard cap is exceeded. Never silent. */
-  private enforceCap(): void {
-    const { n } = this.db.query("SELECT COUNT(*) AS n FROM flows").get() as { n: number };
-    if (n <= this.maxRows) return;
-    const excess = n - this.maxRows;
-    this.db
-      .query("DELETE FROM flows WHERE id IN (SELECT id FROM flows ORDER BY start ASC LIMIT $n)")
-      .run({ $n: excess });
-    this.evicted += excess;
-    this.onEvict?.(excess, `raw row cap ${this.maxRows} exceeded`);
+    if (excess) {
+      this.evicted += excess;
+      this.onEvict?.(excess, `raw row cap ${this.maxRows} exceeded`);
+    }
   }
 
   query(q: FlowQuery): FlowRecord[] {
@@ -297,13 +312,12 @@ class SqliteFlowStore implements FlowStore {
   prune(now: number): { rawDeleted: number; rollupDeleted: number } {
     const rawCutoff = now - this.retentionHours * 3_600_000;
     const rollupCutoff = now - this.rollupDays * 86_400_000;
-    const before = this.count();
-    this.db.query("DELETE FROM flows WHERE start < $cutoff").run({ $cutoff: rawCutoff });
-    const afterRaw = this.count();
-    const rollupsBefore = this.rollupCount();
-    this.db.query("DELETE FROM flow_rollups WHERE minute < $cutoff").run({ $cutoff: rollupCutoff });
-    const rawDeleted = before - afterRaw;
-    const rollupDeleted = rollupsBefore - this.rollupCount();
+    const rawDeleted = this.db
+      .query("DELETE FROM flows WHERE start < $cutoff")
+      .run({ $cutoff: rawCutoff }).changes;
+    const rollupDeleted = this.db
+      .query("DELETE FROM flow_rollups WHERE minute < $cutoff")
+      .run({ $cutoff: rollupCutoff }).changes;
     if (rawDeleted > 0 || rollupDeleted > 0) {
       this.evicted += rawDeleted;
       this.onEvict?.(
@@ -314,22 +328,21 @@ class SqliteFlowStore implements FlowStore {
     return { rawDeleted, rollupDeleted };
   }
 
-  private count(): number {
-    return (this.db.query("SELECT COUNT(*) AS n FROM flows").get() as { n: number }).n;
-  }
-
-  private rollupCount(): number {
-    return (this.db.query("SELECT COUNT(*) AS n FROM flow_rollups").get() as { n: number }).n;
+  private count(table: "flows" | "flow_rollups"): number {
+    return (this.db.query("SELECT n FROM flow_counts WHERE name = ?").get(table) as { n: number })
+      .n;
   }
 
   stats(): FlowStoreStats {
-    const range = this.db.query("SELECT MIN(start) AS lo, MAX(start) AS hi FROM flows").get() as {
+    const range = this.db
+      .query("SELECT (SELECT MIN(start) FROM flows) AS lo, (SELECT MAX(start) FROM flows) AS hi")
+      .get() as {
       lo: number | null;
       hi: number | null;
     };
     return {
-      rawRows: this.count(),
-      rollupRows: this.rollupCount(),
+      rawRows: this.count("flows"),
+      rollupRows: this.count("flow_rollups"),
       oldestRaw: range.lo,
       newestRaw: range.hi,
       evicted: this.evicted,
@@ -356,5 +369,10 @@ export async function openFlowStore(path: string, opts: FlowStoreOptions = {}): 
   }
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });
-  return new SqliteFlowStore(db, opts);
+  try {
+    return new SqliteFlowStore(db, opts);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }

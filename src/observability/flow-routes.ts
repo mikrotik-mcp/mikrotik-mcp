@@ -12,10 +12,9 @@
  *
  * Every route takes `?window=5m|15m|1h|6h|24h`, defaulting to 1h.
  */
-import { conversations, protocolMix, summarize, timeline, topTalkers } from "../flows/aggregate";
+import { flowReport } from "../flows/processing";
 import type { TalkerDimension } from "../flows/aggregate";
 import { getFlowCollector } from "../flows/collector";
-import type { FlowRecord } from "../flows/decode";
 import { flowStore } from "../tools/traffic-flow";
 import { clientError } from "./http-error";
 
@@ -32,18 +31,13 @@ const WINDOWS: Record<string, number> = {
   "24h": 24 * 3_600_000,
 };
 
-/** Bucket size that keeps a timeline around 60 points whatever the window. */
-function bucketFor(windowMs: number): number {
-  return Math.max(60_000, Math.round(windowMs / 60 / 60_000) * 60_000);
-}
-
 function windowMs(url: URL): number {
   return WINDOWS[url.searchParams.get("window") ?? "1h"] ?? WINDOWS["1h"];
 }
 
 export async function flowRoutes(req: Request, url: URL): Promise<Response | null> {
   const p = url.pathname;
-  if (!p.startsWith("/api/flows")) return null;
+  if (p !== "/api/flows" && !p.startsWith("/api/flows/")) return null;
   if (req.method !== "GET") return json({ error: "method not allowed" }, 405);
 
   const collector = getFlowCollector();
@@ -58,7 +52,7 @@ export async function flowRoutes(req: Request, url: URL): Promise<Response | nul
       evicted: number;
     } | null = null;
     try {
-      store = (await flowStore()).stats();
+      store = await (await flowStore()).stats();
     } catch {
       // The store may not be openable (no bun:sqlite, bad path) — the collector
       // counters still explain what is happening, which is the point of /health.
@@ -68,50 +62,26 @@ export async function flowRoutes(req: Request, url: URL): Promise<Response | nul
 
   // Anything the collector still holds in memory belongs in the answer: the page
   // refreshes every few seconds and a 2-second flush lag reads as "flat line".
-  collector.drain();
-
-  let records: FlowRecord[];
-  const span = windowMs(url);
+  const name = p.slice("/api/flows/".length);
+  if (name !== "top" && name !== "timeline" && name !== "conversations")
+    return json({ error: "not found" }, 404);
+  await collector.drain();
   const to = Date.now();
-  const from = to - span;
+  const from = to - windowMs(url);
   const address = url.searchParams.get("address") ?? undefined;
+  const dimension = (url.searchParams.get("dimension") ?? "source") as TalkerDimension;
+  const limit =
+    name === "timeline"
+      ? Number(url.searchParams.get("topN") ?? 5)
+      : Number(url.searchParams.get("limit") ?? (name === "top" ? 10 : 20));
   try {
-    records = (await flowStore()).query({ from, to, address, limit: 200_000 });
+    const data = await flowReport(await flowStore(), name, {
+      query: { from, to, address, limit: 200_000 },
+      dimension,
+      limit,
+    });
+    return json({ window: { from, to }, ...data });
   } catch (e) {
     return json({ error: clientError(e), records: [] }, 200);
   }
-
-  if (p === "/api/flows/top") {
-    const dimension = (url.searchParams.get("dimension") ?? "source") as TalkerDimension;
-    const limit = Number(url.searchParams.get("limit") ?? 10);
-    return json({
-      window: { from, to },
-      totals: summarize(records),
-      top: topTalkers(records, dimension, limit, true),
-      protocols: protocolMix(records).slice(0, 8),
-      applications: topTalkers(records, "application", 8, true),
-    });
-  }
-
-  if (p === "/api/flows/conversations") {
-    const limit = Number(url.searchParams.get("limit") ?? 20);
-    return json({
-      window: { from, to },
-      conversations: conversations(records, limit),
-    });
-  }
-
-  if (p === "/api/flows/timeline") {
-    const dimension = (url.searchParams.get("dimension") ?? "source") as TalkerDimension;
-    const topN = Number(url.searchParams.get("topN") ?? 5);
-    const bucket = bucketFor(span);
-    return json({
-      window: { from, to },
-      bucketMs: bucket,
-      keys: topTalkers(records, dimension, topN).map((t) => t.key),
-      buckets: timeline(records, from, to, bucket, dimension, topN),
-    });
-  }
-
-  return json({ error: "not found" }, 404);
 }

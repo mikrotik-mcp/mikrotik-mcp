@@ -10,7 +10,7 @@ import { parseRecords } from "../core/routeros-parse";
 import { getSafeModeManager } from "../ssh/safe-mode";
 import { getFlowCollector } from "../flows/collector";
 import type { CollectorStats } from "../flows/collector";
-import type { FlowStore } from "../flows/store";
+import type { FlowBackend } from "../flows/processing";
 import { flowStore } from "../tools/traffic-flow";
 import { flowBranches, flowPathInput, interfaceIndexFromOid } from "./flow-path";
 import type { FlowInterface, FlowPathResult } from "./flow-path";
@@ -18,9 +18,9 @@ import type { FlowInterface, FlowPathResult } from "./flow-path";
 type Reader = (command: string, ctx: ToolContext, options: { maxMs: number }) => Promise<string>;
 interface Dependencies {
   read: Reader;
-  store: () => Promise<FlowStore>;
+  store: () => Promise<FlowBackend>;
   stats: () => CollectorStats;
-  drain: () => void;
+  drain: () => void | Promise<void>;
 }
 const busy = new Set<string>();
 
@@ -92,15 +92,18 @@ export async function clientFlowCandidates(
   assertDeviceAccess([device], "list_client_flow_candidates", "READ");
   const exporter = flowExporter(device);
   const collector = getFlowCollector();
-  collector.drain();
+  await collector.drain();
   const now = Date.now();
-  const records = (await flowStore()).query({
+  const records = await (
+    await flowStore()
+  ).query({
     exporter,
     address: client,
     from: now - 300_000,
     to: now,
     limit: 501,
   });
+  assertDeviceAccess([device], "list_client_flow_candidates", "READ");
   const candidates = new Map<
     string,
     {
@@ -178,13 +181,13 @@ export async function inspectFlowPath(
   };
   busy.add(device);
   try {
-    d.drain();
+    await d.drain();
     const stats = d.stats();
     const checkedAt = Date.now(),
       from = checkedAt - (tuple.window_seconds ?? 300) * 1000;
     const store = await d.store();
     const protocol = tuple.protocol === "tcp" ? 6 : 17;
-    const forward = store.query({
+    const forward = await store.query({
       exporter,
       from,
       to: checkedAt,
@@ -197,7 +200,7 @@ export async function inspectFlowPath(
         protocol,
       },
     });
-    const reverse = store.query({
+    const reverse = await store.query({
       exporter,
       from,
       to: checkedAt,
@@ -258,11 +261,12 @@ export async function inspectFlowPath(
       stats.decodeErrors ||
       stats.templatesPending ||
       stats.templatesDropped ||
-      store.stats().evicted
+      (await store.stats()).evicted
     )
       warnings.push(
         "Collector/store reports incomplete telemetry (decoding, templates or retention). Missing records cannot establish packet loss.",
       );
+    guard();
     warnings.push(
       "UDP exports are exporter-reported evidence, not authenticated packet capture. Interface names are a current lookup, not historical identity proof. NAT aliases, IPsec policies, application delivery and exact blocking hops are not inferred.",
     );

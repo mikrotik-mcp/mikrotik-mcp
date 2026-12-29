@@ -24,7 +24,7 @@ RUN bun --no-env-file test ./tests/memory/rosetta-graph.bun.test.ts
 # The Docker-only Bun bundler handles centrs' raw TS exports directly. The npm
 # library still uses bunup with centrs external; its packaging is unchanged.
 # SDK and Zod stay in the same bundle. Only file-backed runtime packages remain.
-RUN bun build src/cli.ts src/index.ts src/embedding-worker.ts --target=bun --packages=bundle \
+RUN bun build src/cli.ts src/index.ts src/embedding-worker.ts src/processing-worker.ts --target=bun --packages=bundle \
       --minify --keep-names --external=ssh2 --external=figlet --external=onnxruntime-web \
       --outdir=dist --metafile=docker-build-meta.json \
     && bun run test:built \

@@ -4,6 +4,7 @@
  * computed here from a plain array, with no database or I/O. This keeps the SQL
  * layer trivial (insert / select / prune) and the analytics fully unit-testable.
  */
+import type { EventStore } from "./store";
 import type { Risk, ToolEvent } from "./event";
 
 export interface Bucket {
@@ -156,5 +157,20 @@ export function computeStats(events: ToolEvent[], opts: StatsOptions): Stats {
     distinctTools: toolMap.size,
     distinctDevices: deviceMap.size,
     windowMs: span,
+  };
+}
+
+/** Derive filter facets (tool/device lists) from a bounded recent window. */
+export function facets(store: EventStore): { tools: string[]; devices: string[] } {
+  const recent = store.summaries?.({ limit: 5000 }) ?? store.query({ limit: 5000 });
+  const tools = new Set<string>();
+  const devices = new Set<string>();
+  for (const e of recent) {
+    tools.add(e.tool);
+    if (e.device) devices.add(e.device);
+  }
+  return {
+    tools: [...tools].sort(),
+    devices: [...devices].sort(),
   };
 }

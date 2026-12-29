@@ -60,6 +60,7 @@ export interface Stats {
   windowMs: number;
 }
 export interface Meta {
+  workers?: { active: number; limit: number; automatic: number; queued: number };
   version: string;
   tools: string[];
   devices: string[];

@@ -22,7 +22,7 @@ import { logger } from "../logger";
 import type { FlowRecord } from "./decode";
 import { ExporterFlowDecoder } from "./exporter-decoder";
 import type { ExporterHealth } from "./exporter-decoder";
-import type { FlowStore } from "./store";
+import type { FlowBackend } from "./processing";
 
 export const DEFAULT_FLOW_PORT = 2055;
 
@@ -62,8 +62,10 @@ class FlowCollector {
   private port = DEFAULT_FLOW_PORT;
   private startedAt: number | null = null;
   private readonly decoder = new ExporterFlowDecoder();
-  private store: FlowStore | null = null;
+  private store: FlowBackend | null = null;
   private queue: FlowRecord[] = [];
+  private pending = new Set<Promise<void>>();
+  private writing = 0;
   private subscribers = new Set<(records: FlowRecord[]) => void>();
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private pruneTimer: ReturnType<typeof setInterval> | null = null;
@@ -81,7 +83,7 @@ class FlowCollector {
 
   /** Bind the collector port and start decoding. Resolves once bound (or on error). */
   start(
-    store: FlowStore,
+    store: FlowBackend,
     port = DEFAULT_FLOW_PORT,
   ): Promise<{ ok: boolean; error?: string; port: number }> {
     if (this.socket) return Promise.resolve({ ok: true, port: this.port });
@@ -97,7 +99,7 @@ class FlowCollector {
         if (!this.socket) resolve({ ok: false, error: e.message, port });
         else {
           logger.error(`Flow collector socket error: ${e.message}`);
-          this.stop();
+          void this.stop();
         }
       });
       socket.on("message", (msg, rinfo) => this.ingest(new Uint8Array(msg), rinfo.address));
@@ -113,7 +115,7 @@ class FlowCollector {
   }
 
   /** Stop receiving. Flushes what is already decoded — those flows really happened. */
-  stop(): void {
+  async stop(): Promise<void> {
     if (this.flushTimer) clearInterval(this.flushTimer);
     if (this.pruneTimer) clearInterval(this.pruneTimer);
     this.flushTimer = null;
@@ -128,6 +130,7 @@ class FlowCollector {
       this.socket = null;
     }
     this.startedAt = null;
+    await Promise.all(this.pending);
     logger.info("Flow collector stopped");
   }
 
@@ -167,11 +170,25 @@ class FlowCollector {
 
   /** Write queued records. Failure must not kill the collector — flows keep coming. */
   private flush(): void {
-    if (this.queue.length === 0 || !this.store) return;
+    if (!this.queue.length || !this.store) return;
+    const pending = this.persist(this.store);
+    this.pending.add(pending);
+    void pending.finally(() => this.pending.delete(pending));
+  }
+
+  private async persist(store: FlowBackend) {
     const batch = this.queue;
     this.queue = [];
     try {
-      this.store.insert(batch);
+      const write = store.insert(batch);
+      if (write) {
+        this.writing += batch.length;
+        try {
+          await write;
+        } finally {
+          this.writing -= batch.length;
+        }
+      }
       for (const subscriber of this.subscribers) {
         try {
           subscriber(batch);
@@ -185,10 +202,10 @@ class FlowCollector {
     }
   }
 
-  private prune(): void {
+  private async prune(): Promise<void> {
     if (!this.store) return;
     try {
-      const { rawDeleted, rollupDeleted } = this.store.prune(Date.now());
+      const { rawDeleted, rollupDeleted } = await this.store.prune(Date.now());
       if (rawDeleted > 0 || rollupDeleted > 0) {
         logger.info(
           `Flow retention: pruned ${rawDeleted} raw flow(s) and ${rollupDeleted} rollup row(s)`,
@@ -210,14 +227,15 @@ class FlowCollector {
       lastError: this.lastError,
       ...this.decoder.stats(),
       exporters: Object.fromEntries(this.exporters),
-      queued: this.queue.length,
+      queued: this.queue.length + this.writing,
       storageDropped: this.storageDropped,
     };
   }
 
   /** Force a write — used by the read tools so a query sees the newest flows. */
-  drain(): void {
+  async drain(): Promise<void> {
     this.flush();
+    await Promise.all(this.pending);
   }
 
   subscribe(subscriber: (records: FlowRecord[]) => void): () => void {

@@ -625,6 +625,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
     "host": "0.0.0.0",
     "port": 9090,
     "dbPath": "~/.mikrotik-mcp/events.db",
+    "maxWorkers": 0,
     "maxEvents": 100000,
     "captureBody": true,
     "redactInput": false,
@@ -652,6 +653,13 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
     "dbPath": {
       "default": "~/.mikrotik-mcp/events.db",
       "type": "string"
+    },
+    "maxWorkers": {
+      "default": 0,
+      "description": "Maximum concurrent Bun workers for processing and local models. 0 selects a CPU and memory based limit.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64
     },
     "maxEvents": {
       "default": 100000,
@@ -696,6 +704,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
     "host",
     "port",
     "dbPath",
+    "maxWorkers",
     "maxEvents",
     "captureBody",
     "redactInput",

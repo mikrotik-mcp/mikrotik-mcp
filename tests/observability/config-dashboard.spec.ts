@@ -9,6 +9,7 @@ import { DEFAULT_DASHBOARD_DB, loadConfig } from "../../src/config";
 const ENV_KEYS = [
   "MIKROTIK_DASHBOARD__ENABLED",
   "MIKROTIK_DASHBOARD__PORT",
+  "MIKROTIK_DASHBOARD__MAX_WORKERS",
   "MIKROTIK_DASHBOARD__CAPTURE_BODY",
   "MIKROTIK_DASHBOARD__TOKEN",
 ];
@@ -25,8 +26,17 @@ describe("dashboard config", () => {
     expect(cfg.dashboard.port).toBe(9090);
     expect(cfg.dashboard.captureBody).toBe(true);
     expect(cfg.dashboard.maxEvents).toBe(100_000);
+    expect(cfg.dashboard.maxWorkers).toBe(0);
     expect(cfg.dashboard.dbPath).toBe(DEFAULT_DASHBOARD_DB);
     expect(cfg.dashboard.dbPath).toMatch(/[/\\]\.mikrotik-mcp[/\\]events\.db$/);
+  });
+
+  it("sets a bounded worker ceiling with CLI precedence", () => {
+    process.env.MIKROTIK_DASHBOARD__MAX_WORKERS = "3";
+    expect(loadConfig([]).dashboard.maxWorkers).toBe(3);
+    expect(loadConfig(["--dashboard-max-workers", "0"]).dashboard.maxWorkers).toBe(0);
+    for (const value of ["-1", "1.5", "65", "invalid"])
+      expect(() => loadConfig(["--dashboard-max-workers", value])).toThrow();
   });
 
   it("a bare --dashboard flag enables it, and flags override fields", () => {

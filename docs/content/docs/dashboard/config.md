@@ -18,6 +18,12 @@ Open the editor and choose **Form** or **JSON**. Both use server schema validati
 
 Some settings are applied live, while startup listeners or client tool metadata may require a server restart or MCP reconnect. Follow the save response and [configuration guide](/docs/guides/configuration); a valid schema alone does not prove a new endpoint is reachable.
 
+### Bun workers
+
+Open **Edit config → Observability Dashboard → Maximum Bun workers** to set `dashboard.maxWorkers`. The default `0` reserves one CPU core for the host and limits the pool to one worker per GiB of RAM, with a minimum of one and a maximum of 64. Linux container limits are included. Set a value from 1 to 64 to choose a fixed ceiling. The equivalent CLI flag is `--dashboard-max-workers` and the environment variable is `MIKROTIK_DASHBOARD__MAX_WORKERS`.
+
+The configuration summary shows the current worker count, effective limit and queued processing jobs. Workers start on demand. Lowering the limit lets running jobs finish. Local models keep their own smaller replica and RAM limits within the same budget. File-backed flow storage, flow reports and dashboard analytics run in Bun workers. In-memory databases stay on the owning thread.
+
 ### Field Guide
 
 Search configuration paths or descriptions. Entries show types, required markers, defaults and enum values from the server schema. This is the reference for the running server, not an independent configuration editor.

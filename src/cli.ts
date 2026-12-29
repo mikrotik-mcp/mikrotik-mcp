@@ -20,6 +20,8 @@ import { loadInventory, rotateApiPasswords } from "./atlas/credentials";
 import { loadConfig, parseFlags } from "./config";
 import { closeAll as closeConnectionPool } from "./core/connection-pool";
 import { allowToolCalls, beginMemorySetup } from "./embeddings/startup";
+import { schedule as resizeWorkers } from "./processing/pool";
+import { getFlowCollector } from "./flows/collector";
 import { closeMemoryStore } from "./memory/accessor";
 import { getConfig, onConfigChanged, setConfig, setPluginDashboardUrl } from "./core/runtime";
 import { startRoutingMonitor, stopRoutingMonitor } from "./service-routing/service";
@@ -108,6 +110,7 @@ OBSERVABILITY DASHBOARD  (optional; real-time feed + analytics of every tool cal
   --dashboard-port          Bind port (default 9090)       (MIKROTIK_DASHBOARD__PORT)
   --dashboard-db            SQLite path (bun:sqlite; ":memory:" for ephemeral)
                                                            (MIKROTIK_DASHBOARD__DB_PATH)
+  --dashboard-max-workers   Bun worker cap (0 auto, 1–64) (MIKROTIK_DASHBOARD__MAX_WORKERS)
   --dashboard-max-events    Retention cap (default 100000) (MIKROTIK_DASHBOARD__MAX_EVENTS)
   --dashboard-capture-body  Record redacted in/out bodies  (MIKROTIK_DASHBOARD__CAPTURE_BODY)
   --dashboard-token         Bearer token to protect the dashboard
@@ -336,6 +339,7 @@ async function main(): Promise<void> {
     (await prepareApprovalQueue(!!cfg.atlas?.localApprovalKey)).activate();
   }
   onConfigChanged(() => {
+    resizeWorkers();
     void configureLibrarySync(selectToolModules(getConfig().tools).includes(atlasTools));
   });
   setConfig(cfg);
@@ -447,6 +451,8 @@ async function main(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info(`Received ${signal}, shutting down…`);
+    const flows = getFlowCollector();
+    if (flows.running || flows.stats().queued) await flows.stop();
     await stopBandwidthScheduler();
     closeConnectionPool();
     closeMemoryStore();

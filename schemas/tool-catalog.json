@@ -7976,6 +7976,11 @@
               "dashboard": {
                 "type": "object",
                 "properties": {
+                  "maxWorkers": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 64
+                  },
                   "maxEvents": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
@@ -8078,6 +8083,11 @@
               "dashboard": {
                 "type": "object",
                 "properties": {
+                  "maxWorkers": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 64
+                  },
                   "maxEvents": {
                     "type": "integer",
                     "exclusiveMinimum": 0,

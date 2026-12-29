@@ -25,7 +25,7 @@ export default defineConfig([
   },
   {
     name: "cli",
-    entry: ["src/cli.ts", "src/embedding-worker.ts"],
+    entry: ["src/cli.ts", "src/embedding-worker.ts", "src/processing-worker.ts"],
     format: ["esm"],
     outDir: "dist",
     target: "bun",

@@ -35,6 +35,7 @@ export const McpSettingsPatchSchema = z
       .optional(),
     dashboard: z
       .object({
+        maxWorkers: DashboardConfigSchema.shape.maxWorkers.removeDefault().optional(),
         maxEvents: DashboardConfigSchema.shape.maxEvents.removeDefault().optional(),
         captureBody: DashboardConfigSchema.shape.captureBody.removeDefault().optional(),
         redactInput: z.literal(true).optional().describe("May enable redaction, never disable it."),
@@ -91,6 +92,7 @@ function settings(cfg: ReturnType<typeof getConfig>) {
       idleTimeout: cfg.ssh.idleTimeout,
     },
     dashboard: {
+      maxWorkers: cfg.dashboard.maxWorkers,
       maxEvents: cfg.dashboard.maxEvents,
       captureBody: cfg.dashboard.captureBody,
       redactInput: cfg.dashboard.redactInput,
@@ -161,7 +163,9 @@ export function createMcpSettingsService(deps: {
       changedPaths.push("disableUpdateCheck");
     const restartRequired = changedPaths.some(
       (path) =>
-        path.startsWith("mcp.") || path.startsWith("dashboard.") || path === "disableUpdateCheck",
+        path.startsWith("mcp.") ||
+        (path.startsWith("dashboard.") && path !== "dashboard.maxWorkers") ||
+        path === "disableUpdateCheck",
     );
     const diff = diffLines(JSON.stringify(before, null, 2), JSON.stringify(after, null, 2), {
       fromLabel: "current MCP settings",

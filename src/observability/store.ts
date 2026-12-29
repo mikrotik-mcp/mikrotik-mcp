@@ -491,6 +491,12 @@ export async function openSqliteStore(path: string): Promise<EventStore> {
   return new SqliteEventStore(db);
 }
 
+export async function openEventReader(path: string) {
+  protectAuditFile(path, false);
+  const { Database } = await import("bun:sqlite");
+  return new SqliteEventStore(new Database(path, { readonly: true }), true);
+}
+
 /** Standalone export must not run migrations, resume tasks or start the dashboard. */
 export async function* exportRecordedTasks(path: string, device: string, task?: string, since = 0) {
   const { Database } = await import("bun:sqlite");

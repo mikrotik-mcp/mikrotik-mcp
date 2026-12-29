@@ -21,6 +21,7 @@ export function ConfigRoute() {
   const [guideOpen, setGuideOpen] = useState(false);
   const {
     config,
+    meta,
     editingConfig,
     setEditingConfig,
     mcp,
@@ -73,6 +74,12 @@ export function ConfigRoute() {
             ["transport", sval(mcp.transport)],
             ["read-only", config.readOnly ? "yes" : "no"],
             ["dashboard", `${sval(dash.host)}:${sval(dash.port)}`],
+            [
+              "Bun workers",
+              meta?.workers
+                ? `${meta.workers.active} / ${meta.workers.limit}${Number(dash.maxWorkers) ? "" : " auto"} · ${meta.workers.queued} queued`
+                : Number(dash.maxWorkers) || "auto",
+            ],
             ["capture", dash.captureBody ? "on" : "off"],
             ["s3", config.s3 ? "configured" : "off"],
             ["ssh pool", ssh.keepAlive !== false ? "on" : "off"],

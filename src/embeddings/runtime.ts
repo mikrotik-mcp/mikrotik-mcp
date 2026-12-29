@@ -14,6 +14,13 @@ import { getConfig } from "../core/runtime";
 import { assertMemorySafe } from "../memory/knowledge";
 import models from "./models.json";
 
+import {
+  admitModelWorker,
+  workerLimit as serverWorkerLimit,
+  registerModelWorker,
+  forgetModelWorker,
+  schedule,
+} from "../processing/pool";
 import { PROJECT_ROOT } from "../paths";
 
 type Runner = {
@@ -81,7 +88,7 @@ export function indexResources() {
     cores,
     idle,
     available,
-    limit: settings().workerLimit,
+    limit: Math.min(settings().workerLimit, serverWorkerLimit()),
     memory: [...workers].filter((w) => w.indexing === "memory").length,
     tools: [...workers].filter((w) => w.indexing === "tools").length,
   };
@@ -102,7 +109,7 @@ export async function indexWindow(
     const running = [...workers].filter((w) => w.pending);
     const { workerLimit, ramMB } = settings();
     const width = capacity(sampleHost(), {
-      limit: workerLimit,
+      limit: Math.min(workerLimit, serverWorkerLimit()),
       ramMB,
       busy: running.length,
       warm: matching(key).filter((w) => !w.pending).length,
@@ -278,6 +285,7 @@ function stop(item: Runner) {
   notifyIndex();
   clearTimeout(item.idle);
   item.worker.terminate();
+  forgetModelWorker(item.worker);
   item.reject?.(new Error("Worker closed"));
 }
 
@@ -311,6 +319,7 @@ function start(key: LocalProfile): Runner {
     PROJECT_ROOT,
     import.meta.url.endsWith(".ts") ? "src/embedding-worker.ts" : "dist/embedding-worker.js",
   );
+  admitModelWorker();
   const worker = new Worker(file, { smol: true }) as Runner["worker"];
   const entry: Runner = {
     key,
@@ -321,6 +330,11 @@ function start(key: LocalProfile): Runner {
     chain: Promise.resolve(),
   };
   workers.add(entry);
+  registerModelWorker(worker, () => {
+    if (entry.pending) return false;
+    stop(entry);
+    return true;
+  });
   notifyIndex();
   return entry;
 }
@@ -395,6 +409,7 @@ export async function local(
       const ttl = matching(key)[0] === r ? settings().idleSeconds : 10;
       r.idle = setTimeout(() => stop(r), ttl * 1000);
       r.idle.unref();
+      schedule();
     }
   }
 }

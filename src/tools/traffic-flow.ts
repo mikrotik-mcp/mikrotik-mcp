@@ -23,35 +23,36 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, yesno } from "../core/routeros";
 import { getConfig, resolveDeviceName } from "../core/runtime";
-import {
-  applicationName,
-  conversations,
-  detectAnomalies,
-  humanBytes,
-  protocolMix,
-  summarize,
-  topTalkers,
-} from "../flows/aggregate";
+import { applicationName, humanBytes } from "../flows/aggregate";
+import { backgroundStore, flowReport } from "../flows/processing";
+import type { FlowBackend } from "../flows/processing";
 import type { TalkerDimension } from "../flows/aggregate";
 import { getFlowCollector } from "../flows/collector";
-import type { FlowRecord } from "../flows/decode";
 import { openFlowStore } from "../flows/store";
-import type { FlowStore } from "../flows/store";
 import { logger } from "../logger";
 
 // One store per process, opened lazily so importing this module touches no disk.
-let storePromise: Promise<FlowStore> | null = null;
+let storePromise: Promise<FlowBackend> | null = null;
 
-function flowStore(): Promise<FlowStore> {
-  storePromise ??= (() => {
+function flowStore(): Promise<FlowBackend> {
+  storePromise ??= (async () => {
     const cfg = getConfig().flows;
+    if (process.versions.bun && cfg.db !== ":memory:") {
+      const storage = backgroundStore(cfg);
+      // Finish the one-time schema migration before accepting UDP or concurrent reads.
+      await storage.stats();
+      return storage;
+    }
     return openFlowStore(cfg.db, {
       retentionHours: cfg.retentionHours,
       rollupDays: cfg.rollupDays,
       maxRows: cfg.maxRows,
       onEvict: (rows, reason) => logger.info(`Flow store evicted ${rows} row(s): ${reason}`),
     });
-  })();
+  })().catch((error) => {
+    storePromise = null;
+    throw error;
+  });
   return storePromise;
 }
 
@@ -69,12 +70,11 @@ const windowSchema = z
   .describe("How far back to look");
 
 /** Read the flows for a window, flushing anything the collector still holds. */
-async function windowRecords(window: string, address?: string): Promise<FlowRecord[]> {
-  getFlowCollector().drain();
-  const store = await flowStore();
+async function windowQuery(window: string, address?: string) {
+  await getFlowCollector().drain();
   const to = Date.now();
   const from = to - (WINDOWS[window] ?? WINDOWS["1h"]);
-  return store.query({ from, to, address, limit: 200_000 });
+  return { from, to, address, limit: 200_000 };
 }
 
 function noDataHint(): string {
@@ -386,12 +386,12 @@ export const trafficFlowTools: ToolModule = [
       "Stops the local UDP flow collector and releases the port. Already-collected flows stay in " +
       "the store and remain queryable; anything the device exports while stopped is lost. " +
       "The device keeps exporting until you also remove its target (remove_traffic_flow_target).",
-    handler(_a, ctx) {
+    async handler(_a, ctx) {
       const collector = getFlowCollector();
       if (!collector.running) return "Flow collector is not running.";
       const stats = collector.stats();
       ctx.info("Stopping flow collector");
-      collector.stop();
+      await collector.stop();
       return (
         `Flow collector stopped. Received ${stats.packets} packet(s) and decoded ${stats.flows} ` +
         "flow(s) this session; stored flows remain queryable."
@@ -421,11 +421,13 @@ export const trafficFlowTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Top ${a.dimension} over ${a.window}`);
-      const records = await windowRecords(a.window, a.address);
-      if (records.length === 0) return noDataHint();
-
-      const totals = summarize(records);
-      const rows = topTalkers(records, a.dimension as TalkerDimension, a.limit, true);
+      const query = await windowQuery(a.window, a.address);
+      const { totals, top: rows } = await flowReport(await flowStore(), "top", {
+        query,
+        dimension: a.dimension as TalkerDimension,
+        limit: a.limit,
+      });
+      if (!totals.flows) return noDataHint();
       return [
         `TOP ${a.dimension.toUpperCase()} — last ${a.window}`,
         `${totals.flows} flow(s), ${humanBytes(totals.bytes)}, ${totals.sources} source(s) → ${totals.destinations} destination(s)`,
@@ -457,38 +459,23 @@ export const trafficFlowTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Analyzing flows over ${a.window}`);
-      const records = await windowRecords(a.window, a.address);
-      if (records.length === 0) return noDataHint();
-
-      const windowMs = WINDOWS[a.window] ?? WINDOWS["1h"];
-      const now = Date.now();
-      // Baseline = the four windows before this one, averaged. Comparing a window
-      // against itself would flag nothing; against a single previous window it
-      // would flag every normal fluctuation.
-      const store = await flowStore();
-      const baseline = store.query({
-        from: now - windowMs * 5,
-        to: now - windowMs,
-        address: a.address,
-        limit: 200_000,
-      });
-
-      const totals = summarize(records);
-      const anomalies = detectAnomalies(records, baseline, {
+      const query = await windowQuery(a.window, a.address);
+      const analysis = await flowReport(await flowStore(), "analysis", {
+        query,
         ratio: a.anomaly_ratio,
-        baselineWindows: 4,
+        dimension: "source",
+        limit: 5,
       });
-      const talks = conversations(records, 5);
-      const mix = protocolMix(records);
-
+      if (!analysis) return noDataHint();
+      const { totals, anomalies, talks, mix, sources, applications } = analysis;
       const sections = [
         `TRAFFIC FLOW ANALYSIS — last ${a.window}${a.address ? ` for ${a.address}` : ""}`,
         `${totals.flows} flow(s) · ${humanBytes(totals.bytes)} · ${totals.packets.toLocaleString()} packets · ` +
           `${totals.sources} source(s) → ${totals.destinations} destination(s)`,
         "",
-        talkerTable("Top sources", topTalkers(records, "source", 5, true)),
+        talkerTable("Top sources", sources),
         "",
-        talkerTable("Top applications", topTalkers(records, "application", 5, true)),
+        talkerTable("Top applications", applications),
         "",
         "Busiest conversations:",
         ...talks.map(
@@ -506,7 +493,7 @@ export const trafficFlowTools: ToolModule = [
         sections.push("", "Anomalies: none — every talker is within its usual range.");
       } else {
         sections.push("", "Anomalies (vs the preceding period):");
-        for (const x of anomalies.slice(0, 10)) {
+        for (const x of anomalies) {
           sections.push(`  ! ${x.key} — ${humanBytes(x.bytes)}, ${x.reason}`);
         }
         sections.push(
