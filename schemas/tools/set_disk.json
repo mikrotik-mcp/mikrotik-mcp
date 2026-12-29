@@ -64,9 +64,11 @@
             },
             {
               "type": "string",
-              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
+              "maxLength": 64,
+              "pattern": "^(\\d+)(?:\\.(\\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$"
             }
-          ]
+          ],
+          "description": "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1."
         },
         {
           "type": "string",
@@ -83,9 +85,11 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
+          "maxLength": 64,
+          "pattern": "^(\\d+)(?:\\.(\\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$"
         }
-      ]
+      ],
+      "description": "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1."
     },
     "file_path": {
       "type": "string",
@@ -102,9 +106,11 @@
             },
             {
               "type": "string",
-              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
+              "maxLength": 64,
+              "pattern": "^(\\d+)(?:\\.(\\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$"
             }
-          ]
+          ],
+          "description": "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1."
         },
         {
           "type": "string",
@@ -121,9 +127,11 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
+          "maxLength": 64,
+          "pattern": "^(\\d+)(?:\\.(\\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$"
         }
-      ]
+      ],
+      "description": "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1."
     },
     "tmpfs_max_size": {
       "anyOf": [
@@ -134,9 +142,11 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
+          "maxLength": 64,
+          "pattern": "^(\\d+)(?:\\.(\\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$"
         }
-      ]
+      ],
+      "description": "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1."
     },
     "ramdisk_size": {
       "anyOf": [
@@ -147,9 +157,11 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
+          "maxLength": 64,
+          "pattern": "^(\\d+)(?:\\.(\\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$"
         }
-      ]
+      ],
+      "description": "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1."
     },
     "raid_type": {
       "type": "string",
@@ -179,9 +191,11 @@
             },
             {
               "type": "string",
-              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
+              "maxLength": 64,
+              "pattern": "^(\\d+)(?:\\.(\\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$"
             }
-          ]
+          ],
+          "description": "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1."
         },
         {
           "type": "string",
@@ -317,6 +331,10 @@
     },
     "comment": {
       "type": "string"
+    },
+    "self_encryption_password": {
+      "description": "Use enable_disk_self_encryption on a supported physical drive. RouterOS may store the password on a virtual disk without providing encryption.",
+      "not": {}
     },
     "slot": {
       "type": "string",

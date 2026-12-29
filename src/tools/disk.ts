@@ -99,10 +99,33 @@ async function availableDisk(slot: string, ctx: ToolContext, minimumSize = 0, so
 }
 
 const diskName = z.string().trim().min(1);
-const bytes = z.union([
-  z.number().int().nonnegative(),
-  z.string().regex(/^\d+(?:\.\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$/),
-]);
+const sizePattern = /^(\d+)(?:\.(\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$/;
+// RouterOS rejects e.g. 4MiB and 4MB. Keep offsets exact even above 2^53.
+function diskBytes(value: string | number) {
+  if (typeof value === "number" && !Number.isSafeInteger(value)) return;
+  const text = String(value);
+  if (text.length > 64) return;
+  const match = sizePattern.exec(text);
+  if (!match) return;
+  const fraction = match[2] ?? "";
+  const unit = BigInt(match[3] ? "KMGTPE".indexOf(match[3].toUpperCase()) + 1 : 0);
+  const scaled = BigInt(match[1]! + fraction) * (match[4] ? 1024n : 1000n) ** unit;
+  const divisor = 10n ** BigInt(fraction.length);
+  const count = scaled / divisor;
+  if (scaled % divisor === 0n && count <= 9223372036854775807n) return count.toString();
+}
+const bytes = z
+  .union([
+    z.number().int().nonnegative(),
+    z
+      .string()
+      .max(64)
+      .regex(sizePattern)
+      .refine((value) => diskBytes(value) !== undefined, "Use a whole byte count up to 2^63-1."),
+  ])
+  .describe(
+    "Bytes or an exact size. 4M or 4MB is 4000000 bytes, 4MiB is 4194304. Use a string above 2^53-1.",
+  );
 const address = z.union([z.ipv4(), z.ipv6()]);
 const raidType = z.enum([
   "0",
@@ -167,6 +190,63 @@ const storage = cliOptions({
   disabled: z.boolean(),
   comment: z.string(),
 });
+type StorageInput = z.infer<z.ZodObject<typeof storage.schema>>;
+function diskOptions(input: StorageInput) {
+  const result = { ...input, raid_type: input.raid_type?.replace(/^raid/, "") };
+  for (const field of [
+    "partition_offset",
+    "partition_size",
+    "file_size",
+    "file_offset",
+    "tmpfs_max_size",
+    "ramdisk_size",
+    "raid_max_component_size",
+  ] as const) {
+    const value = input[field];
+    if (value === undefined || value === "auto" || value === "none") continue;
+    const count = diskBytes(value);
+    if (count === undefined) throw new Error(`Invalid byte count for ${field}.`);
+    result[field] = count;
+  }
+  return result;
+}
+type MemorySize = { type: "tmpfs" | "ramdisk"; key: string; bytes: bigint };
+function memoryDisk(
+  input: Pick<StorageInput, "tmpfs_max_size" | "ramdisk_size">,
+  type?: string,
+): MemorySize | string | undefined {
+  const tmp = input.tmpfs_max_size !== undefined;
+  const ram = input.ramdisk_size !== undefined;
+  if (!tmp && !ram) return;
+  const expected = tmp ? "tmpfs" : "ramdisk";
+  if ((tmp && ram) || (type && type !== expected))
+    return "Error: Use tmpfs_max_size only for tmpfs and ramdisk_size only for ramdisk.";
+  return {
+    type: expected,
+    key: tmp ? "tmpfs-max-size" : "ramdisk-size",
+    bytes: BigInt((input.tmpfs_max_size ?? input.ramdisk_size)!),
+  };
+}
+async function verifyMemorySize(ctx: ToolContext, size: MemorySize, selector: string) {
+  const get = new Cmd("/disk get").raw(selector).raw(size.key);
+  const output = (
+    await executeMikrotikCommand(`:put [${get.build()}]`, ctx).catch(() => "")
+  ).trim();
+  if (/^\d{1,19}$/.test(output)) {
+    const actual = BigInt(output);
+    // The manual specifies 16 KiB, x86 CHR 7.26rc4 rounded up to 64 KiB.
+    if (
+      actual === size.bytes ||
+      (size.type === "ramdisk" &&
+        [16384n, 65536n].some((step) => actual === ((size.bytes + step - 1n) / step) * step))
+    )
+      return `${size.key} verified: ${actual} bytes (requested ${size.bytes}).`;
+  }
+  return "Error: Disk size unverified. Inspect the disk before retrying.";
+}
+const opalHelp =
+  "Use enable_disk_self_encryption on a supported physical drive. RouterOS may store the password on a virtual disk without providing encryption.";
+const opalOnly = z.never({ error: opalHelp }).optional().describe(opalHelp);
 const sharing = cliOptions({
   "smb-server-password": credential,
   "nvme-tcp-server-password": credential,
@@ -220,8 +300,9 @@ const diskTypes = z.enum([
 const newDisk = {
   ...storage.schema,
   ...sharing.schema,
+  self_encryption_password: opalOnly,
   copy_from: addSelectors.copy_from.describe(
-    "Stable .id of an unshared tmpfs or ramdisk of the same type outside RAID and swap. Supply a new slot and disabled=true.",
+    "Stable .id of an unshared tmpfs or ramdisk of the same type outside RAID and swap with no self-encryption password. Supply a new slot and disabled=true.",
   ),
   type: diskTypes,
   raid_member_failed: z
@@ -246,7 +327,9 @@ async function diskWrite(command: string, ctx: ToolContext) {
       /\[y\/n\]/i.test(result)
     )
       return "failure: RouterOS rejected the disk operation.";
-    return command.startsWith(":put [") && /^\*[0-9a-f]+$/i.test(result.trim())
+    return (command.startsWith(":put [/disk add ") ||
+      command.startsWith(":if ([:len [/disk find ")) &&
+      /^\*[0-9a-f]+$/i.test(result.trim())
       ? result.trim()
       : "";
   } catch {
@@ -625,6 +708,7 @@ export const diskTools: ToolModule = [
       "Update storage settings on one disk by slot. Optional type must match the existing device. Use enable_disk_self_encryption for TCG Opal and set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
     inputSchema: {
       ...storage.schema,
+      self_encryption_password: opalOnly,
       slot: diskName.describe("Disk slot to modify"),
       type: z
         .enum([...diskTypes.exclude(["rsync"]).options, "hardware"])
@@ -650,17 +734,19 @@ export const diskTools: ToolModule = [
       }
       if (a.label !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: Disk labels cannot be modified with disk set.";
+      const options = diskOptions(a);
+      const size = memoryDisk(options, a.type);
+      if (typeof size === "string") return size;
+      const expected = a.type ?? size?.type;
       ctx.info(`Setting disk properties: slot=${a.slot}`);
       const selector = new Cmd(`slot=${quoted(a.slot)}`)
-        .raw(a.type ? "and" : undefined)
-        .opt("type", a.type)
+        .raw(expected ? "and" : undefined)
+        .opt("type", expected)
         .build();
       const builder = new Cmd(`/disk set [find ${selector}]`)
         .opt("type", a.type)
         .opt("label", a.label);
-      const cmd = storage
-        .append(builder, { ...a, raid_type: a.raid_type?.replace(/^raid/, "") })
-        .build();
+      const cmd = storage.append(builder, options).build();
       if (cmd === `/disk set [find ${selector}]`) return "No updates specified.";
       const count = await executeMikrotikCommand(`/disk print count-only where ${selector}`, ctx);
       if (commandUnsupported(count)) return NOT_AVAILABLE;
@@ -698,7 +784,9 @@ export const diskTools: ToolModule = [
             text: "Disk update sent but mount-filesystem verification failed. Inspect get_disk before retrying.",
           };
       }
-      return `Disk '${a.slot}' updated.\n\n${redactSecrets(detail)}`;
+      const verified = size ? await verifyMemorySize(ctx, size, `[find where ${selector}]`) : "";
+      if (verified.startsWith("Error:")) return verified;
+      return `Disk '${a.slot}' updated.${verified ? ` ${verified}` : ""}\n\n${redactSecrets(detail)}`;
     },
   }),
 
@@ -801,6 +889,9 @@ export const diskTools: ToolModule = [
       const parsed = diskSchema.safeParse(input);
       if (!parsed.success) return "Error: Invalid storage options.";
       const disk = parsed.data;
+      const options = diskOptions(disk);
+      const size = memoryDisk(options, disk.type);
+      if (typeof size === "string") return size;
       if (
         (disk.type === "rsync" || Object.keys(legacy).length) &&
         (await isRouterOS725OrLater(ctx))
@@ -815,32 +906,42 @@ export const diskTools: ToolModule = [
           disk.raid_role === undefined)
       )
         return "Error: An initial failure flag requires a new member slot, RAID master and explicit role.";
+      let copyGuard: string | undefined;
       if (disk.copy_from) {
         if (!disk.slot || !disk.disabled || !["tmpfs", "ramdisk"].includes(disk.type))
           return "Error: Copy only to a new disabled tmpfs or ramdisk slot.";
-        const source = new Cmd("/disk print count-only where")
+        const source = new Cmd("/disk find where")
           .set(".id", disk.copy_from)
           .raw("and")
           .set("type", disk.type)
           .raw(
             "and raid-master=none and swap=no and smb-sharing=no and nfs-sharing=no and media-sharing=no and iscsi-export=no and nvme-tcp-export=no",
           );
-        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
-          return "Error: Expected one unshared source of the same type outside swap and RAID.";
+        // copy-from inherits a stored Opal password even on unsupported virtual disks.
+        copyGuard = `[:len [${source.raw("and !self-encryption-enabled").build()}]]`;
+        if ((await executeMikrotikCommand(`:put ${copyGuard}`, ctx)).trim() !== "1")
+          return "Error: Expected one unshared source of the same type outside swap and RAID without a self-encryption password.";
       }
       const cmd = new Cmd("/disk add")
         .opt("copy-from", disk.copy_from)
         .set("type", disk.type)
         .opt("slot", disk.slot);
-      storage.append(cmd, { ...disk, raid_type: disk.raid_type?.replace(/^raid/, "") });
+      storage.append(cmd, options);
       for (const [key, value] of Object.entries(legacy)) cmd.opt(key, value);
       sharing.append(cmd, disk);
       cmd.bool("raid-member-failed", disk.raid_member_failed);
       const verify =
+        size !== undefined ||
         disk.copy_from !== undefined ||
         sharing.supplied(disk) ||
         disk.raid_member_failed !== undefined;
-      const result = await diskWrite(verify ? `:put [${cmd.build()}]` : cmd.build(), ctx);
+      const add = verify ? `:put [${cmd.build()}]` : cmd.build();
+      const write = copyGuard
+        ? new Cmd(`:if (${copyGuard} = 1) do={`).raw(add).raw('} else={ :put "changed" }').build()
+        : add;
+      const result = await diskWrite(write, ctx);
+      if (result.trim() === "changed")
+        return "Error: Disk copy source changed. Check the original before retrying.";
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to add virtual disk: ${redactSecrets(result)}`;
       if (verify) {
@@ -862,13 +963,19 @@ export const diskTools: ToolModule = [
             .set("raid-role", disk.raid_role!)
             .raw("and")
             .bool("raid-member-failed", disk.raid_member_failed);
+        if (copyGuard) check.raw("and !self-encryption-enabled");
         matchSharing(check, disk);
         const count = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
-        return count.trim() === "1"
-          ? disk.raid_member_failed !== undefined
-            ? "Virtual disk added. RAID membership, role and failure flag verified. Check array status before further changes."
-            : "Virtual disk added. Public sharing options verified. Credentials were not read back."
-          : unknown;
+        if (count.trim() !== "1") return unknown;
+        const verified = size ? await verifyMemorySize(ctx, size, id) : "";
+        if (verified.startsWith("Error:")) return verified;
+        const summary =
+          disk.raid_member_failed !== undefined
+            ? "RAID membership, role and failure flag verified. Check array status before further changes."
+            : sharing.supplied(disk)
+              ? "Public sharing options verified. Credentials were not read back."
+              : "Disk identity verified.";
+        return `Virtual disk added. ${summary}${verified ? ` ${verified}` : ""}`;
       }
       return `Virtual disk (type=${a.type}) added.\n\n${redactSecrets(result)}`;
     },

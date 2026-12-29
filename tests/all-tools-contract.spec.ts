@@ -355,7 +355,12 @@ function fixture(name: string) {
     delete input.zerotier_identity_secret;
     delete input.confirm_identity_id;
   }
-  if (name === "set_disk") delete input.new_slot; // Slot changes are submitted separately.
+  if (name === "set_disk") {
+    // Slot renames are separate and the memory sizes belong to different disk types.
+    delete input.new_slot;
+    delete input.tmpfs_max_size;
+    delete input.ramdisk_size;
+  }
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (name === "import_certificate") input.file_name = "lab.crt";
   if (name === "inspect_lte_modem") input.metric = "signal";

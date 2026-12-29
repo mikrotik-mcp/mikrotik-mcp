@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
 import { redactSecrets } from "../src/utils";
 import { diskTools } from "../src/tools/disk";
 
@@ -30,7 +31,7 @@ test("set_disk treats type as an exact precondition and verifies it after settin
     .mockResolvedValueOnce("0");
   expect(await call("set_disk", args)).toContain("type verification failed");
   expect(execute.mock.calls[2][0]).toBe(
-    '/disk set [find slot="temp" and type=tmpfs] type=tmpfs tmpfs-max-size=8M',
+    '/disk set [find slot="temp" and type=tmpfs] type=tmpfs tmpfs-max-size=8000000',
   );
   expect(await call("set_disk", { ...args, new_slot: "new" })).toContain("separately");
 });
@@ -485,6 +486,13 @@ test("disk copies require an isolated memory disk and a new disabled slot", asyn
   execute.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   expect(await call("add_disk", input)).toContain("verified");
   expect(execute.mock.calls[2][0]).toContain("copy-from=*B type=tmpfs slot=scratch disabled=yes");
+  expect(execute.mock.calls[0][0]).toContain("and !self-encryption-enabled");
+  expect(execute.mock.calls[2][0]).toContain(":if ([:len [/disk find where .id=*B");
+  expect(execute.mock.calls[2][0]).toContain("and !self-encryption-enabled]] = 1)");
+  expect(execute.mock.calls[3][0]).toContain("and !self-encryption-enabled");
+  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("changed");
+  expect(await call("add_disk", input)).toContain("source changed");
+  expect(execute).toHaveBeenCalledTimes(6);
   expect(execute.mock.calls[3][0]).toContain(
     ".id=*F and type=tmpfs and slot=scratch and disabled=yes",
   );
@@ -523,4 +531,83 @@ test("disk creation checks public export settings and never queries passwords", 
   expect(check).not.toMatch(/password|sensitive|private/);
   execute.mockResolvedValueOnce("failure: sensitive private");
   expect(await call("add_disk", input)).not.toMatch(/sensitive|private/);
+});
+
+test("virtual disk options fail before unrelated settings or secrets reach RouterOS", async () => {
+  for (const name of ["add_disk", "set_disk"]) {
+    const schema = z.object(diskTools.find((t) => t.name === name)!.inputSchema!);
+    const input = { slot: "mem", type: "tmpfs", comment: "keep" };
+    expect(() => schema.parse({ ...input, self_encryption_password: "fixture" })).toThrow(
+      "enable_disk_self_encryption",
+    );
+    for (const value of [
+      "0.1B",
+      "1.0000001M",
+      "9223372036854775808",
+      Number.MAX_SAFE_INTEGER + 1,
+      "2iB",
+      "1K; bad",
+      "1".repeat(80),
+    ])
+      expect(schema.safeParse({ ...input, tmpfs_max_size: value }).success).toBe(false);
+    expect(await call(name, { ...input, ramdisk_size: "4M" })).toMatch(/^Error:/);
+    expect(await call(name, { ...input, ramdisk_size: "4M", tmpfs_max_size: "1MiB" })).toMatch(
+      /^Error:/,
+    );
+  }
+  expect(
+    await call("add_disk", {
+      type: "tmpfs",
+      properties: { "self-encryption-password": "fixture" },
+    }),
+  ).toMatch(/^Error:/);
+  expect(execute).not.toHaveBeenCalled();
+});
+test.each([
+  ["1.25MB", "1250000", "1250000", true],
+  ["1.25MiB", "1310720", "1310720", true],
+  ["4Mi", "4194304", "4194304", true],
+  ["4M", "4000000", "4063232", false],
+  ["0", "0", "0", true],
+  ["1.5k", "1500", "", false],
+])("check exact tmpfs limit %s after creation", async (value, sent, read, ok) => {
+  execute.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce(read);
+  const output = await call("add_disk", {
+    type: "tmpfs",
+    slot: "mem",
+    properties: { "tmpfs-max-size": value },
+  });
+  expect(execute.mock.calls[0][0]).toContain(`tmpfs-max-size=${sent}`);
+  expect(execute.mock.calls[2][0]).toBe(":put [/disk get *F tmpfs-max-size]");
+  expect(output).toContain(ok ? `verified: ${sent} bytes` : "size unverified");
+  expect(execute).toHaveBeenCalledTimes(3);
+});
+test.each(["4014080", "4063232", "4000000", "4128768", "0", "failure: missing"])(
+  "ramdisk read-back %s after a 4M request",
+  async (read) => {
+    execute
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("ram")
+      .mockResolvedValueOnce(read);
+    const output = await call("set_disk", { slot: "ram", ramdisk_size: "4M" });
+    expect(execute.mock.calls[1][0]).toBe(
+      '/disk set [find slot="ram" and type=ramdisk] ramdisk-size=4000000',
+    );
+    expect(execute.mock.calls[3][0]).toContain(
+      '[find where slot="ram" and type=ramdisk] ramdisk-size',
+    );
+    expect(output).toContain(
+      ["4014080", "4063232", "4000000"].includes(read)
+        ? `verified: ${read} bytes (requested 4000000)`
+        : "size unverified",
+    );
+    expect(execute).toHaveBeenCalledTimes(4);
+  },
+);
+test("file sizes and offsets retain exact integer bytes and RouterOS sentinels", async () => {
+  await call("add_disk", { type: "file", file_size: "auto", file_offset: "9007199254740993" });
+  expect(execute.mock.calls[0][0]).toContain("file-size=auto file-offset=9007199254740993");
+  await call("add_disk", { type: "partition", partition_size: "1.5GiB", partition_offset: "auto" });
+  expect(execute.mock.calls[1][0]).toContain("partition-offset=auto partition-size=1610612736");
 });

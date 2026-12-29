@@ -243,6 +243,14 @@ Preview `enable_disk_self_encryption` with the exact `id`, `slot` and `serial`. 
 
 After power loss the drive locks and RouterOS supplies the password. If activation is unconfirmed, preserve the password and check the drive flags before disconnecting power or retrying. This tool only handles initial activation.
 
+Use `enable_disk_self_encryption` only for physical drives. On CHR 7.26rc4, setting a password on a virtual disk stored it and raised the enabled flag even though the supported flag was false. `add_disk` and `set_disk` reject that option. Copies of `tmpfs` and `ramdisk` also reject sources with the flag because RouterOS copies the stored password.
+
+## Disk sizes
+
+For `add_disk` and `set_disk`, use an integer byte count or an exact size. `4M` and `4MB` mean 4,000,000 bytes. `4MiB` means 4,194,304 bytes. Pass counts above 9,007,199,254,740,991 as strings. Fractional bytes are rejected.
+
+Use `tmpfs_max_size` for a RAM folder and `ramdisk_size` for a RAM block device. Both tools check the saved size. The [disk reference](https://manual.mikrotik.com/docs/cli-reference/disk/) describes 16 KiB alignment for RAM disks. On x86 CHR 7.26rc4, a request for `4M` rounded up to 4,063,232 bytes on a 64 KiB boundary. Check the returned byte count before using the disk.
+
 ## Disk type and RAID member replacement
 
 `set_disk` accepts `type` as a check on the current device type. RouterOS rejects
