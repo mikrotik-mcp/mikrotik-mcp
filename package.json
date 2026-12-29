@@ -203,7 +203,7 @@
     "release-it": "^21.3.0",
     "remark-gfm": "^4.0.1",
     "shadcn": "4.24.1",
-    "shiki": "^4.8.2",
+    "shiki": "^4.8.3",
     "skullet": "^0.0.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
