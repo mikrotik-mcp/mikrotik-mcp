@@ -24,6 +24,27 @@ import { dnsForwarderTools } from "./_dns-forwarders";
 
 const recordType = z.enum(["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]);
 const dnsNumber = z.number().int().min(0).max(65535).optional();
+const staticField = z.enum([
+  "name",
+  "regexp",
+  "type",
+  "address",
+  "cname",
+  "ns",
+  "forward-to",
+  "match-subdomain",
+  "address-list",
+  "mx-preference",
+  "mx-exchange",
+  "text",
+  "srv-priority",
+  "srv-weight",
+  "srv-port",
+  "srv-target",
+  "ttl",
+  "comment",
+  "disabled",
+]);
 const recordFields = {
   name: z.string().trim().optional(),
   regexp: z.string().optional(),
@@ -421,10 +442,31 @@ export const dnsTools: ToolModule = [
       "Use when you need all field values for one known entry rather than a table of all records. " +
       "The `entry_id` is the `.id` returned by list_dns_static. " +
       "For a table of all records (or to search by name/address/type) use list_dns_static. " +
-      "Returns the full detail output for the specified entry, or a not-found message.",
-    inputSchema: { entry_id: rowId },
+      "Returns full detail by default. Supply fields for selected RouterOS properties, including forward-to. An empty value is distinct from a missing record.",
+    inputSchema: {
+      entry_id: rowId,
+      fields: z
+        .array(staticField)
+        .min(1)
+        .max(staticField.options.length)
+        .optional()
+        .describe(
+          "Explicit property names, e.g. forward-to and match-subdomain. The ID is always included.",
+        ),
+    },
     async handler(a, ctx) {
       ctx.info(`Getting static DNS entry details: entry_id=${a.entry_id}`);
+      if (a.fields) {
+        const rows = await projectedRecords(
+          new Cmd("/ip dns static print as-value where").set(".id", a.entry_id),
+          [".id", ...new Set<string>(a.fields)],
+          ctx,
+        );
+        if (rows?.length === 0) return `Static DNS entry with ID '${a.entry_id}' not found.`;
+        if (rows?.length !== 1 || rows[0][".id"].toUpperCase() !== a.entry_id.toUpperCase())
+          return "Error: Could not verify selected static DNS properties.";
+        return JSON.stringify(rows[0]);
+      }
       const result = await executeMikrotikCommand(
         `/ip dns static print detail where .id=${quoteValue(a.entry_id)}`,
         ctx,

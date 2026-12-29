@@ -7,6 +7,36 @@
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$",
       "description": "Stable .id from a fresh listing"
+    },
+    "fields": {
+      "description": "Explicit property names, e.g. forward-to and match-subdomain. The ID is always included.",
+      "minItems": 1,
+      "maxItems": 19,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "name",
+          "regexp",
+          "type",
+          "address",
+          "cname",
+          "ns",
+          "forward-to",
+          "match-subdomain",
+          "address-list",
+          "mx-preference",
+          "mx-exchange",
+          "text",
+          "srv-priority",
+          "srv-weight",
+          "srv-port",
+          "srv-target",
+          "ttl",
+          "comment",
+          "disabled"
+        ]
+      }
     }
   },
   "required": ["entry_id"]

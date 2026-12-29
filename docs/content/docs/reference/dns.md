@@ -147,11 +147,12 @@ Lists static DNS records from `/ip dns static print` — the local resolver over
 
 **Get DNS Static Record Detail** · Risk: **read**
 
-Retrieves full detail of a single static DNS record (`/ip dns static print detail where .id=…`). Use when you need all field values for one known entry rather than a table of all records. The `entry_id` is the `.id` returned by list_dns_static. For a table of all records (or to search by name/address/type) use list_dns_static. Returns the full detail output for the specified entry, or a not-found message.
+Retrieves full detail of a single static DNS record (`/ip dns static print detail where .id=…`). Use when you need all field values for one known entry rather than a table of all records. The `entry_id` is the `.id` returned by list_dns_static. For a table of all records (or to search by name/address/type) use list_dns_static. Returns full detail by default. Supply fields for selected RouterOS properties, including forward-to. An empty value is distinct from a missing record.
 
-| Parameter  | Required | Definition                                                                        |
-| ---------- | -------- | --------------------------------------------------------------------------------- |
-| `entry_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entry_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                                                                                                                                                         |
+| `fields`   | No       | Explicit property names, e.g. forward-to and match-subdomain. The ID is always included. `{"minItems":1,"maxItems":19,"type":"array","items":{"type":"string","enum":["name","regexp","type","address","cname","ns","forward-to","match-subdomain","address-list","mx-preference","mx-exchange","text","srv-priority","srv-weight","srv-port","srv-target","ttl","comment","disabled"]}}` |
 
 ## update_dns_static
 
