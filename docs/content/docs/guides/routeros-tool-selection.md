@@ -567,6 +567,35 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Reset a service helper, Layer7 pattern or interface assignment
+
+Use `reset_routeros_properties` with the stable row ID and review the preview before repeating it with `confirm_target`.
+On CHR 7.26rc4 resetting a helper restored its default ports. To clear a port list explicitly, send `ports: ""`.
+
+| Menu                                                                                                                                                            | What to provide                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Firewall helpers](https://manual.mikrotik.com/docs/cli-reference/ip/firewall/service-port/)                                                                    | Set `disabled`. Use up to eight comma-separated ports from 0 to 65535. Only the SIP row accepts `sip-direct-media` and `sip-timeout`. Use whole seconds for the timeout.                                                                                                                               |
+| [HotSpot helpers](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/service-port/)                                                                      | Set `disabled`. Use up to eight ports from 1 to 65535.                                                                                                                                                                                                                                                 |
+| `/ip/firewall/layer7-protocol`                                                                                                                                  | Specify `name` and `regexp`. Check rules that refer to the pattern. Reset clears omitted values, including the comment.                                                                                                                                                                                |
+| [NAT-PMP](https://manual.mikrotik.com/docs/cli-reference/ip/nat-pmp/interfaces/) and [UPnP](https://manual.mikrotik.com/docs/cli-reference/ip/upnp/interfaces/) | Specify the interface, its `internal` or `external` role in `type`, and `disabled`. Reset clears an omitted `forced-ip`. For an edit, clear it with `unset: ["forced-ip"]`. A copy needs an unused interface even when disabled. NAT-PMP accepts only one external interface, including disabled rows. |
+
+For a SIP helper on a test router, preview a change with the following inputs. Replace the ID with the SIP row ID from your router.
+
+```json
+{
+  "menu": "/ip/firewall/service-port",
+  "id": "*5",
+  "properties": {
+    "disabled": true,
+    "ports": "5060,5061",
+    "sip-direct-media": false,
+    "sip-timeout": "1h"
+  }
+}
+```
+
+The device can advertise operations that it cannot perform. On CHR 7.26rc4, `/app/network/reset` returned a RouterOS error for both the built-in `internal` and `lan` rows. The reset tool excludes that operation.
+
 ## Reset a DHCP client, server or alert
 
 Use `reset_routeros_properties` for `/ip/dhcp-client`, `/ipv6/dhcp-client`, `/ip/dhcp-server`, `/ipv6/dhcp-server` or `/ip/dhcp-server/alert`. Read the static row first. Supply its stable `id` and specify `interface` and `disabled` explicitly. Both servers and the IPv4 client require a name because a reset can erase it.

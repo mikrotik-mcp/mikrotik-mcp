@@ -353,6 +353,33 @@ const macsecCiphers = z
   );
 const selectRule = "/routing/filter/select-rule";
 const filterRule = "/routing/filter/rule";
+const firewallHelper = "/ip/firewall/service-port";
+const hotspotHelper = "/ip/hotspot/service-port";
+const layer7 = "/ip/firewall/layer7-protocol";
+const mappingMenus = new Set(["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"]);
+const verifiedIpRows = new Set([firewallHelper, hotspotHelper, layer7, ...mappingMenus]);
+
+function helperPorts(minimum: 0 | 1) {
+  return scalarText(
+    z
+      .string()
+      .refine((value) => {
+        if (value === "") return true;
+        const ports = value.split(",");
+        return (
+          ports.length <= 8 &&
+          ports.every((p) => /^\d+$/.test(p) && Number(p) >= minimum && Number(p) <= 65535)
+        );
+      })
+      .describe(
+        `Use up to eight comma-separated ports (${minimum}..65535), or an empty string to clear the list.`,
+      ),
+  );
+}
+const mappingFields = {
+  interface: z.string().trim().min(1).describe("Use a nonempty interface name."),
+  "forced-ip": z.ipv4().describe("Use an IPv4 address. Use unset to clear the override on edit."),
+};
 const filterReset = z.object({
   chain: z.string().min(1),
   rule: z.string(),
@@ -566,6 +593,21 @@ const datapathNumber = openflowNumber(0, 65535);
 const datapathMac =
   /^(?:[\da-f]{12}|[\da-f]{1,2}(?::[\da-f]{1,2}){5}|[\da-f]{1,2}(?:-[\da-f]{1,2}){5}|[\da-f]{4}(?:\.[\da-f]{4}){2})$/i;
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [firewallHelper]: {
+    ports: helperPorts(0),
+    "sip-timeout": scalarText(wholeSecondTimer("0s")).describe(
+      "SIP helper only. Use whole seconds (0..4294967295).",
+    ),
+  },
+  [hotspotHelper]: { ports: helperPorts(1) },
+  "/ip/nat-pmp/interfaces": mappingFields,
+  "/ip/upnp/interfaces": mappingFields,
+  [layer7]: {
+    name: z.string().trim().min(1).describe("Supply a nonempty Layer7 pattern name."),
+    regexp: z
+      .string()
+      .describe("Use RouterOS regular expression text. An empty string clears the expression."),
+  },
   "/ip/dhcp-server": {
     "lease-time": scalarText(dhcpLeaseTime),
     "delay-threshold": scalarText(dhcpDelay),
@@ -944,7 +986,70 @@ async function verifyDhcpReset(
   return "Reset accepted. Requested DHCP settings and event binding verified. Review omitted defaults.";
 }
 
-async function verifyOpenflow(
+async function ipRowError(
+  ctx: ToolContext,
+  menu: string,
+  operation: "add" | "set" | "reset",
+  changes: NonNullable<z.infer<typeof properties>>,
+  row?: string,
+) {
+  if (operation === "reset") {
+    if (
+      (menu === firewallHelper || menu === hotspotHelper) &&
+      typeof changes.disabled !== "boolean"
+    )
+      return "Error: Specify disabled explicitly when resetting a service port.";
+    if (
+      mappingMenus.has(menu) &&
+      (!changes.interface || !changes.type || typeof changes.disabled !== "boolean")
+    )
+      return "Error: Supply interface, type and disabled. Reset can otherwise leave an invalid interface.";
+    if (menu === layer7 && (!changes.name || typeof changes.regexp !== "string"))
+      return "Error: Supply name and regexp. Reset clears omitted Layer7 fields.";
+  }
+  const source = changes["copy-from"];
+  if (
+    operation === "add" &&
+    mappingMenus.has(menu) &&
+    !source &&
+    (!changes.interface || !changes.type)
+  )
+    return "Error: Supply interface and type for the new assignment.";
+  if (mappingMenus.has(menu) || menu === layer7) {
+    const key = menu === layer7 ? "name" : "interface";
+    const value = changes[key];
+    if (value === undefined && source) return `Error: Supply a new ${key} for the copy.`;
+    if (value !== undefined) {
+      const duplicate = new Cmd(`${cli(menu)} print count-only where`).set(key, value);
+      if (row) duplicate.raw(`and .id!=${quoted(row)}`);
+      if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+        return `Error: Duplicate or inaccessible ${key}. Select an unused value.`;
+    }
+  }
+  if (menu === firewallHelper && ("sip-direct-media" in changes || "sip-timeout" in changes)) {
+    // Non-SIP rows silently ignore these fields.
+    if (!row) return "Error: Missing service port ID.";
+    const sip = new Cmd("/ip firewall service-port print count-only where")
+      .set(".id", row)
+      .raw("and name=sip");
+    if ((await executeMikrotikCommand(sip.build(), ctx)).trim() !== "1")
+      return "Error: Select the SIP helper for sip-direct-media or sip-timeout.";
+  }
+
+  // NAT-PMP counts disabled external assignments too. UPnP permits more than one.
+  if (
+    menu === "/ip/nat-pmp/interfaces" &&
+    (changes.type === "external" || (source && changes.type === undefined))
+  ) {
+    const other = new Cmd("/ip nat-pmp interfaces print count-only where type=external");
+    if (row) other.raw(`and .id!=${quoted(row)}`);
+    if (source && changes.type === undefined) other.raw("and").set(".id", source);
+    if ((await executeMikrotikCommand(other.build(), ctx)).trim() !== "0")
+      return "Error: NAT-PMP permits only one external interface, including disabled rows. Check the existing assignment.";
+  }
+}
+
+async function verifyRowSettings(
   ctx: ToolContext,
   path: string,
   id: string,
@@ -958,15 +1063,20 @@ async function verifyOpenflow(
     "verify-peer": "if-cert-present",
     "isolate-controllers": false,
   };
-  for (const key of unset) matchSettings(check, { [key]: defaults[key] });
+  for (const key of unset) {
+    if (key === "forced-ip") check.raw("and !forced-ip");
+    else matchSettings(check, { [key]: defaults[key] });
+  }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from") continue;
-    if ((key === "controllers" || key === "comment") && value === "")
+    if ((key === "controllers" || key === "comment" || key === "ports") && value === "")
       check.raw("and").switch(key, false);
     else matchSettings(check, { [key]: value });
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
+    return path.startsWith("/ip ")
+      ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
+      : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
 }
 async function verifySocksify(
   ctx: ToolContext,
@@ -1871,6 +1981,7 @@ const settingsInput = {
 
 // Do not reset learned entries, protocol-generated records or the main routing table.
 const resetHasDynamic = new Set([
+  ...mappingMenus,
   "/ip/dhcp-client",
   "/ip/dhcp-server",
   "/ipv6/dhcp-client",
@@ -2893,7 +3004,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target, confirm_scripts } = z
@@ -2968,6 +3079,10 @@ export const routerConfigTools: ToolModule = [
       if (keys.length || menu === selectRule) {
         const problem = await applyFields(ctx, menu, cmd, spec, properties);
         if (problem) return problem;
+      }
+      if (verifiedIpRows.has(menu)) {
+        const error = await ipRowError(ctx, menu, "reset", properties, id);
+        if (error) return error;
       }
       if (dhcp) {
         const error = dhcpResetError(dhcp, properties);
@@ -3214,6 +3329,11 @@ export const routerConfigTools: ToolModule = [
           if (!verifyHook) return "Error: Cannot verify the DHCP event binding.";
           return (await verifyHook(id)) ?? (await verifyDhcpReset(ctx, dhcp, id, properties));
         }
+        if (after && id && verifiedIpRows.has(menu))
+          return (
+            (await verifyRowSettings(ctx, path, id, properties)) ??
+            "Reset accepted. Requested IP settings verified. Review omitted defaults."
+          );
         if (after && id && ipsecRow)
           return (
             (await verifyIpsecRow(ctx, path, id, properties)) ??
@@ -3221,7 +3341,7 @@ export const routerConfigTools: ToolModule = [
           );
         if (after && id && (menu === openflow || menu === openflowPort))
           return (
-            (await verifyOpenflow(ctx, path, id, properties)) ??
+            (await verifyRowSettings(ctx, path, id, properties)) ??
             "Reset accepted. Requested OpenFlow settings verified. Review omitted defaults."
           );
         if (after && verified) {
@@ -3681,6 +3801,10 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (verifiedIpRows.has(menu)) {
+        const error = await ipRowError(ctx, menu, "set", changes, id);
+        if (error) return error;
+      }
       if (
         menu === keymat &&
         (args.hkdf_secret || Object.keys(changes).some((k) => k !== "disabled" && k !== "name"))
@@ -3876,7 +4000,10 @@ export const routerConfigTools: ToolModule = [
           if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
             return "Error: Duplicate or inaccessible Netinstall target.";
         }
-      } else if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
+      } else if (
+        !(await exists(path, id, ctx, mappingMenus.has(menu) ? "and !dynamic" : undefined))
+      )
+        return "Error: Expected a single accessible row.";
       if (
         menu === "/ip/hotspot/profile" &&
         changes["rate-limit"] &&
@@ -3929,6 +4056,11 @@ export const routerConfigTools: ToolModule = [
           (await verifySocksify(ctx, id, changes)) ??
           "Edit accepted. Saved SOCKSify settings verified. Changes to a running service apply after you disable and re-enable it."
         );
+      if (verifiedIpRows.has(menu))
+        return (
+          (await verifyRowSettings(ctx, path, id, changes, unset)) ??
+          "Edit accepted. Requested IP settings verified."
+        );
       if (menu === ipsecMode || menu === ipsecGroup)
         return (
           (await verifyIpsecRow(ctx, path, id, changes, unset)) ??
@@ -3936,7 +4068,7 @@ export const routerConfigTools: ToolModule = [
         );
       if (menu === openflow || menu === openflowPort)
         return (
-          (await verifyOpenflow(ctx, path, id, changes, unset)) ??
+          (await verifyRowSettings(ctx, path, id, changes, unset)) ??
           "Edit accepted. Requested OpenFlow settings verified."
         );
       if (appNetworkChange || netinstallChange) {
@@ -4092,6 +4224,10 @@ export const routerConfigTools: ToolModule = [
       if (typeof verifyScripts === "string") return verifyScripts;
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      if (verifiedIpRows.has(menu)) {
+        const error = await ipRowError(ctx, menu, "add", changes);
+        if (error) return error;
+      }
       if (menu.startsWith("/interface/wifi/")) {
         const required = requiredOnCreate[menu];
         if (
@@ -4378,8 +4514,8 @@ export const routerConfigTools: ToolModule = [
         },
         menu === ipsecMode || menu === ipsecGroup
           ? (id) => verifyIpsecRow(ctx, path, id, changes)
-          : menu === openflow || menu === openflowPort
-            ? (id) => verifyOpenflow(ctx, path, id, changes)
+          : menu === openflow || menu === openflowPort || verifiedIpRows.has(menu)
+            ? (id) => verifyRowSettings(ctx, path, id, changes)
             : (verifyScripts ?? verifyTarget),
       );
       return wifi_passphrase ||

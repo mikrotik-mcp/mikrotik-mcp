@@ -34,6 +34,13 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 beforeEach(() => command.mockReset());
 
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
+const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
+const checkedIpRows = [
+  ...mappingRows,
+  "/ip/firewall/layer7-protocol",
+  "/ip/firewall/service-port",
+  "/ip/hotspot/service-port",
+];
 const provider = "/system/keymat-provider";
 const qkd = {
   name: "lab",
@@ -45,6 +52,11 @@ const qkd = {
   "qkd-peer-sae-id": "peer",
 };
 function sample(menu: string, spec: FieldList) {
+  if (mappingRows.includes(menu) && spec.values?.includes("copy-from"))
+    return {
+      properties: { interface: "ether2", type: "internal" },
+      expected: "interface=ether2 type=internal",
+    };
   if (menu.startsWith("/interface/wifi/") && spec.values?.includes("copy-from")) {
     if (menu === "/interface/wifi/provisioning")
       return { properties: { action: "create-disabled" }, expected: "action=create-disabled" };
@@ -194,11 +206,12 @@ test("every supported table edit binds exactly one present row and one selected 
       ? `:put [:serialize to=json options=json.no-string-conversion value=[${path} print as-value where .id=*A]]`
       : `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
-      check,
+      mappingRows.includes(menu) ? `${check} and !dynamic` : check,
       `${path} set numbers=*A ${expected}`,
       menu === "/ip/socksify"
         ? `${check} and !dynamic and ${expected}`
         : staged ||
+            checkedIpRows.includes(menu) ||
             ipsecRows.includes(menu) ||
             menu.startsWith("/openflow") ||
             menu === "/zerotier/peer/hint" ||
@@ -747,12 +760,13 @@ test("all creation menus discover their own fields and check the returned stable
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
-    if (transfer) command.mockResolvedValueOnce("0");
+    if (transfer || mappingRows.includes(menu)) command.mockResolvedValueOnce("0");
     if (menu === provider) command.mockResolvedValueOnce("1");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
       menu === provider ||
+      checkedIpRows.includes(menu) ||
       ipsecRows.includes(menu) ||
       menu.startsWith("/openflow") ||
       menu === "/ip/socksify" ||
@@ -775,6 +789,7 @@ test("all creation menus discover their own fields and check the returned stable
             '/interface macsec print count-only where interface="ether3"',
           ]
         : []),
+      ...(mappingRows.includes(menu) ? [`${path} print count-only where interface=ether2`] : []),
       ...(subvolume ? [`:put [:len [${find}]]`] : []),
       `:put [${path} add ${expected}]`,
       ...(subvolume ? [`:put [${find}]`] : []),
@@ -782,7 +797,10 @@ test("all creation menus discover their own fields and check the returned stable
       ...(menu === "/ip/socksify"
         ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
         : []),
-      ...(menu === provider || ipsecRows.includes(menu) || menu.startsWith("/openflow")
+      ...(menu === provider ||
+      checkedIpRows.includes(menu) ||
+      ipsecRows.includes(menu) ||
+      menu.startsWith("/openflow")
         ? [`${path} print count-only where .id=*F and ${expected.replaceAll(" ", " and ")}`]
         : []),
       ...(menu.startsWith("/interface/macsec")

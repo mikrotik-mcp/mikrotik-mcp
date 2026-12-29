@@ -2428,3 +2428,165 @@ test("MQTT subscription copies clear inherited scripts and reject duplicate targ
   expect(command.mock.calls[2]?.[0]).toContain('on-message="" copy-from=*A');
   expect(command.mock.calls[5]?.[0]).toContain("value-name=on-message");
 });
+
+test.each([
+  [
+    "/ip/firewall/service-port",
+    { disabled: true, ports: "0,5060,5061", "sip-direct-media": false, "sip-timeout": "21m" },
+    "sip-timeout=21m",
+  ],
+  ["/ip/hotspot/service-port", { disabled: true, ports: "21,65535" }, "ports=21,65535"],
+  ["/ip/firewall/layer7-protocol", { name: "site", regexp: "^example", comment: "" }, "!comment"],
+  [
+    "/ip/nat-pmp/interfaces",
+    { interface: "ether2", type: "external", disabled: true, "forced-ip": "192.0.2.2" },
+    "forced-ip=192.0.2.2",
+  ],
+  [
+    "/ip/upnp/interfaces",
+    { interface: "ether2", type: "internal", disabled: true },
+    "type=internal",
+  ],
+] as const)(
+  "%s reset confirms the current static target and only reports matching settings",
+  async (menu, properties, expected) => {
+    const tool = "reset_routeros_properties",
+      request = { menu, id: "*A", properties };
+    const inspect = [
+      "self reset cmd",
+      ...["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`),
+    ].join("\n");
+    const read = (state = "initial") => {
+      if ("sip-timeout" in properties) command.mockResolvedValueOnce("1");
+      if ("interface" in properties || "name" in properties) command.mockResolvedValueOnce("0");
+      if (menu === "/ip/nat-pmp/interfaces") command.mockResolvedValueOnce("0");
+      return command
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(state);
+    };
+    read();
+    const plan = JSON.parse((await run(tool, request)) as string);
+    expect(plan.command).toContain("reset numbers=*A");
+    if (menu.endsWith("/interfaces")) {
+      expect(command.mock.calls[0]?.[0]).toContain('and .id!="*A"');
+      expect(command.mock.calls.at(-2)?.[0]).toContain("and !dynamic");
+    }
+    const apply = () => run(tool, { ...request, confirm_target: plan.confirm_target });
+    read("modified");
+    expect(await apply()).toContain("Preview again");
+    for (const [count, result] of [
+      ["0", "unconfirmed"],
+      ["1", "verified"],
+    ] as const) {
+      read()
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("after")
+        .mockResolvedValueOnce(count);
+      expect(await apply()).toContain(result);
+      const check = command.mock.calls.at(-1)?.[0];
+      expect(check).toContain("print count-only where .id=*A");
+      expect(check).toContain(expected);
+    }
+  },
+);
+
+test("service helpers enforce port limits, exact SIP durations and row identity", async () => {
+  const firewall = "/ip/firewall/service-port",
+    hotspot = "/ip/hotspot/service-port";
+  const edit = (menu: string, properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", properties, confirm_target: `${menu} *A` });
+  for (const menu of [firewall, hotspot]) {
+    for (const ports of [-1, 65536, "10,,20", "1,2,3,4,5,6,7,8,9"])
+      expect(await edit(menu, { ports })).toContain("eight");
+    expect(
+      await run("reset_routeros_properties", { menu, id: "*A", properties: { ports: 21 } }),
+    ).toContain("disabled");
+  }
+  expect(await edit(hotspot, { ports: 0 })).toContain("1..65535");
+  for (const time of ["1500ms", "4294967296s", "none"])
+    expect(await edit(firewall, { "sip-timeout": time })).toContain("whole seconds");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit(firewall, { "sip-direct-media": false })).toContain("Select the SIP helper");
+  expect(command.mock.calls[0]?.[0]).toContain(".id=*A and name=sip");
+  expect(command).toHaveBeenCalledTimes(1);
+  for (const ports of [0, "1,2,3,4,5,6,7,65535", ""]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await edit(firewall, { ports, "sip-timeout": "4294967295s" })).toContain("verified");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(ports === "" ? "!ports" : `ports=${ports}`);
+  }
+});
+
+test.each(["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"])(
+  "%s requires an interface role and verifies forced-ip removal",
+  async (menu) => {
+    const id = "*B",
+      target = { menu, id, confirm_target: `${menu} ${id}` },
+      properties = { interface: "ether3", disabled: true };
+    expect(await run("reset_routeros_properties", { menu, id, properties })).toContain(
+      "interface, type",
+    );
+    expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+      "interface and type",
+    );
+    expect(
+      await run("edit_routeros_item", { ...target, properties: { "forced-ip": "not-an-ip" } }),
+    ).toContain("IPv4");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    expect(await run("edit_routeros_item", { ...target, unset: ["forced-ip"] })).toContain(
+      "unconfirmed",
+    );
+    expect(command.mock.calls[0]?.[0]).toContain("and !dynamic");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("and !forced-ip");
+    const copy = (properties: Record<string, unknown>) =>
+      run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { "copy-from": id, disabled: true, ...properties },
+      });
+    command.mockClear();
+    expect(await copy({})).toContain("new interface");
+    command.mockResolvedValueOnce("1");
+    expect(await copy({ interface: "ether1" })).toContain("Duplicate");
+    expect(command).toHaveBeenCalledTimes(1);
+    if (menu === "/ip/nat-pmp/interfaces") {
+      command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+      expect(await copy({ interface: "ether4" })).toContain("only one external");
+      expect(command.mock.calls.at(-1)?.[0]).toContain("type=external and .id=*B");
+      command.mockResolvedValueOnce("1");
+      expect(
+        await run("edit_routeros_item", { ...target, properties: { type: "external" } }),
+      ).toContain("only one external");
+      expect(command.mock.calls.at(-1)?.[0]).toContain('type=external and .id!="*B"');
+    }
+  },
+);
+
+test("Layer7 reset cannot discard a missing pattern or its name", async () => {
+  const menu = "/ip/firewall/layer7-protocol";
+  for (const properties of [{ name: "lab" }, { regexp: "^test" }, { name: " ", regexp: "^test" }])
+    expect(await run("reset_routeros_properties", { menu, id: "*1", properties })).toMatch(
+      /^Error:/,
+    );
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "lab", regexp: "^test" },
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("where .id=*F and name=lab and regexp=");
+});

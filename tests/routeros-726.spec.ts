@@ -1447,6 +1447,8 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/console": { channel: 2, disabled: true },
     "/openflow": { name: "new-entry", "datapath-id": "2/02:00:00:00:00:02" },
     "/openflow/port": { "port-id": 2, interface: "ether2" },
+    "/ip/nat-pmp/interfaces": { interface: "ether3", type: "internal", disabled: true },
+    "/ip/upnp/interfaces": { interface: "ether3", type: "internal", disabled: true },
     "/interface/vpls": { name: "new-entry", "mac-address": "02:00:00:00:00:01" },
     "/interface/l2tp-ether": {
       name: "lab",
@@ -1519,6 +1521,9 @@ test("generic add validates selectors and verifies the inserted position in each
         "/certificate/scep-server/ra",
         "/system/console",
         "/openflow/port",
+        "/ip/nat-pmp/interfaces",
+        "/ip/upnp/interfaces",
+        "/ip/firewall/layer7-protocol",
       ].includes(menu);
       const checks =
         menu === "/system/keymat-provider"
@@ -1556,6 +1561,9 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu === "/ip/socksify" ||
                   menu === "/system/keymat-provider" ||
                   menu.startsWith("/openflow") ||
+                  menu === "/ip/nat-pmp/interfaces" ||
+                  menu === "/ip/upnp/interfaces" ||
+                  menu === "/ip/firewall/layer7-protocol" ||
                   menu === "/ip/ipsec/mode-config" ||
                   menu === "/ip/ipsec/policy/group" ||
                   menu === "/zerotier" ||

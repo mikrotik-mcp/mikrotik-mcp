@@ -1416,6 +1416,11 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/firewall/service-port": rowSetFields["/ip/firewall/service-port"]!,
+  "/ip/hotspot/service-port": rowSetFields["/ip/hotspot/service-port"]!,
+  "/ip/firewall/layer7-protocol": rowSetFields["/ip/firewall/layer7-protocol"]!,
+  "/ip/nat-pmp/interfaces": rowSetFields["/ip/nat-pmp/interfaces"]!,
+  "/ip/upnp/interfaces": rowSetFields["/ip/upnp/interfaces"]!,
   "/ip/dns/adlist": { values: "comment file url", switches: "disabled ssl-verify" },
   "/ip/dhcp-server": rowSetFields["/ip/dhcp-server"]!,
   "/ipv6/dhcp-server": rowSetFields["/ipv6/dhcp-server"]!,
