@@ -14,6 +14,7 @@ import {
   pppResetFields,
   accessPolicyResetFields,
   linkResetFields,
+  certificateResetFields,
   resetFields,
   resetCredentials,
   tunnelResetFields,
@@ -52,6 +53,14 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/certificate":
+    "Only unsigned templates without keys, issued certificates or SCEP registration authority references qualify. Repeat name, subject, validity, key size, key usages, digest, trust store and trusted=false. A reset can drop omitted key usages. Never send PEM here.",
+  "/certificate/crl":
+    "Repeat the exact URL of a static CRL without a downloaded signature. Both CRL use and download must already be off. No credentials, query or fragment.",
+  "/certificate/scep-server":
+    "Repeat disabled=true, path, ca-cert, next-ca-cert (none if absent), days-valid and request-lifetime. Require signing authorities with private keys and no pending requests or outstanding challenges.",
+  "/certificate/scep-server/ra":
+    "Repeat the idle disabled registration authority's name, server-url, template, ca-identity, sha256 fingerprint algorithm, smart card setting, ra-path and ra-transaction-lifetime. Omit scep_challenge_password to preserve it. Review transport before enabling.",
   "/zerotier":
     "Repeat disabled=true, name, actual port, interfaces, route-distance and any backup-priorities. Omit zerotier_identity_secret to preserve the identity. Only replace on an unused instance with the original node offline.",
   "/zerotier/controller":
@@ -543,6 +552,92 @@ function linkTarget(
   return { find, guard };
 }
 
+const unsignedTemplate =
+  "!dynamic and !private-key and !authority and !issued and !smart-card-key and !revoked and !expired and !acme-managed and !fingerprint and !serial-number and !scep-url and !req-fingerprint and !status and !trusted";
+const certificateEndpoint = z.url({ protocol: /^https?$/ }).refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return !url.username && !url.password && !url.search && !url.hash && !/[\\\s?#]/.test(value);
+});
+
+/** Recheck issuer, template and revocation state before touching certificate configuration. */
+function certificateTarget(menu: string, path: string, id: string, v: Values) {
+  const error = `Error: ${accessWarnings[menu]}`;
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  const spec = certificateResetFields[menu]!;
+  const optional = new Set<string>();
+  const guards: string[] = [];
+  if (menu === "/certificate") {
+    if (!v.name || v.trusted !== false || !v["trust-store"] || !v["key-size"] || !v["key-usage"])
+      return error;
+    if (
+      v["digest-algorithm"] &&
+      !["sha256", "sha384", "sha512"].includes(String(v["digest-algorithm"]))
+    )
+      return error;
+    find.raw("and").raw(unsignedTemplate);
+    const refs = new Cmd("/certificate scep-server ra find where").set("template", id);
+    guards.push(`[:len [${refs.build()}]]=0`);
+    for (const k of [
+      "common-name",
+      "country",
+      "state",
+      "locality",
+      "organization",
+      "unit",
+      "subject-alt-name",
+      "digest-algorithm",
+    ])
+      optional.add(k);
+  } else if (menu === "/certificate/crl") {
+    if (!certificateEndpoint.safeParse(v.url).success) return error;
+    find.raw('and !dynamic and invalid=yes and cert=none and signature="" and fingerprint=""');
+    guards.push(
+      "([/certificate settings get crl-use]=false)",
+      "([/certificate settings get crl-download]=false)",
+    );
+  } else if (menu === "/certificate/scep-server") {
+    if (v.disabled !== true || !v["ca-cert"] || !v["next-ca-cert"]) return error;
+    for (const key of ["ca-cert", "next-ca-cert"]) {
+      const name = v[key]!;
+      if (key === "next-ca-cert" && name === "none") continue;
+      const cert = new Cmd(
+        "/certificate find where authority=yes and private-key=yes and !revoked and !expired and",
+      ).set("name", name);
+      guards.push(`[:len [${cert.build()}]]=1`);
+    }
+    guards.push(
+      "[:len [/certificate scep-server requests find]]=0",
+      "[:len [/certificate scep-server otp find]]=0",
+    );
+  } else {
+    if (
+      v.disabled !== true ||
+      !v.name ||
+      !v.template ||
+      v["fingerprint-algorithm"] !== "sha256" ||
+      !certificateEndpoint.safeParse(v["server-url"]).success
+    )
+      return error;
+    find.raw('and status=idle and req-fingerprint="" and ca-fingerprint=""');
+    const template = new Cmd("/certificate find where")
+      .set("name", v.template)
+      .raw("and")
+      .raw(unsignedTemplate);
+    guards.push(`[:len [${template.build()}]]=1`);
+  }
+  for (const key of [spec.values, spec.switches].filter(Boolean).join(" ").split(" ")) {
+    if (key === "trusted") continue;
+    const value = v[key];
+    if (value === undefined) {
+      if (!optional.has(key)) return error;
+      find.raw(`and !${key}`);
+    } else if (typeof value === "boolean") find.raw("and").bool(key, value);
+    else find.raw("and").set(key, value);
+  }
+  return { find, guard: guards.join(" and ") };
+}
+
 /** Compare credentials on the device. Never return an existing password, OTP key or event body. */
 export function accessReset(
   ctx: ToolContext,
@@ -553,6 +648,11 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(certificateResetFields, menu)) {
+    const target = certificateTarget(menu, path, id, values);
+    if (typeof target === "string") return target;
+    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
+  }
   if (Object.hasOwn(accessPolicyResetFields, menu) || Object.hasOwn(linkResetFields, menu)) {
     const target = (Object.hasOwn(linkResetFields, menu) ? linkTarget : accessPolicyTarget)(
       menu,
@@ -921,7 +1021,10 @@ function protectedReset(
   const get = new Cmd(`${path} get`).set("number", id);
   for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
-    if (value === undefined && Object.hasOwn(linkResetFields, menu)) {
+    if (
+      value === undefined &&
+      (Object.hasOwn(linkResetFields, menu) || menu === "/certificate/scep-server/ra")
+    ) {
       keep.push(field);
       const ref = `${field}=($original->"${field}")`;
       cmd.raw(ref);

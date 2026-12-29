@@ -132,6 +132,7 @@ import {
   pppResetFields,
   accessPolicyResetFields,
   linkResetFields,
+  certificateResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -298,6 +299,8 @@ function menuOf(map: FieldMap) {
   return z.enum(Object.keys(map) as [string, ...string[]]);
 }
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
+const resetPemHelp =
+  "Error: RouterOS 7.26rc4 ignores pem on reset. Use create_certificate to import a public certificate.";
 const certificatePemHelp =
   "Error: RouterOS 7.26rc4 accepts /certificate set pem without replacing the certificate. Use create_certificate for a new public certificate or import_certificate for a certificate and key.";
 const properties = z
@@ -366,6 +369,9 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    Object.keys(certificateResetFields).map((menu) => [menu, "Certificate configuration"]),
+  ),
   ...Object.fromEntries(Object.keys(linkResetFields).map((menu) => [menu, "Network link"])),
   "/interface/ovpn-server/server": "OpenVPN",
   "/ppp/l2tp-secret": "L2TP",
@@ -1949,6 +1955,10 @@ async function verifyRowSettings(
     if (path === "/tool netwatch" && key.endsWith("-script")) continue;
     if (path === "/iot mqtt subscriptions" && key === "on-message") continue;
     if (path === "/interface vrrp" && key.startsWith("on-")) continue;
+    if (path === "/certificate" && key === "trusted" && value === false) {
+      check.raw("and !trusted");
+      continue;
+    }
     if (absentWireguardValue(path, key, value)) {
       check.raw("and").switch(key, false);
       continue;
@@ -2402,6 +2412,7 @@ const serialPPP = pppSizes(pppMtu.max(1600)).extend({
 });
 const vlanField = integer(1, 4094).optional();
 const reauthPeriod = wholeSecondTimer("1h", 1).optional();
+const scepLifetime = scalarText(wholeSecondTimer("1h", 300));
 const wireguardKey = z
   .string()
   .regex(/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/)
@@ -2565,7 +2576,15 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     })
     .partial(),
   "/app": z.object({ network: appNetwork, "network-pvid": numericField(vlanId()) }).partial(),
-  "/certificate/scep-server": z.object({ path: z.string().startsWith("/scep/") }).partial(),
+  "/certificate": z.object({ "days-valid": uint32Field }).partial(),
+  "/certificate/scep-server": z
+    .object({
+      path: z.string().startsWith("/scep/"),
+      "days-valid": uint32Field,
+      "request-lifetime": scepLifetime,
+    })
+    .partial(),
+  "/certificate/scep-server/ra": z.object({ "ra-transaction-lifetime": scepLifetime }).partial(),
   "/ip/proxy/access": z
     .object({
       "action-data": z.string(),
@@ -3276,7 +3295,11 @@ const syncReplacement = syncPassword
     "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
   );
 const ipsecReplacement = z.string().min(1).max(512).optional();
+const scepChallenge = z.string().min(1).max(512).optional();
 const resetInput = {
+  scep_challenge_password: scepChallenge.describe(
+    "Optional replacement challenge for an idle disabled SCEP registration authority. Omit to keep the current value on the router.",
+  ),
   zerotier_identity_secret: zerotierIdentitySecret.describe(
     "Optional identity replacement for an unused disabled instance only. Keep the original node offline. Omit to preserve the identity on the router.",
   ),
@@ -3429,14 +3452,9 @@ const rowCredentials = {
     "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
   ),
   ospf_auth_key: ospfCredential,
-  scep_challenge_password: z
-    .string()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe(
-      "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
-    ),
+  scep_challenge_password: scepChallenge.describe(
+    "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
+  ),
   lora_auth_key: z
     .string()
     .min(1)
@@ -4344,6 +4362,7 @@ export const routerConfigTools: ToolModule = [
       );
       const accounts = {
         ...containerSecrets,
+        scep_challenge_password: parsed.scep_challenge_password,
         zerotier_identity_secret: parsed.zerotier_identity_secret,
         wireguard_private_key: parsed.wireguard_private_key,
         wireguard_preshared_key: parsed.wireguard_preshared_key,
@@ -4552,6 +4571,7 @@ export const routerConfigTools: ToolModule = [
             return `Error: Supply a nonempty string for ${key}.`;
         }
       }
+      if (menu === "/certificate" && Object.hasOwn(properties, "pem")) return resetPemHelp;
       const guardedLabel = guardedRowLabels[menu];
       // Reset fills in ten retries, while set retains the previous count.
       if (tunnel && typeof properties.keepalive === "string" && !properties.keepalive.includes(","))
@@ -5943,6 +5963,17 @@ export const routerConfigTools: ToolModule = [
             return "Error: Duplicate or inaccessible Netinstall target.";
         }
       } else if (
+        menu === "/certificate/scep-server/ra" &&
+        typeof changes["on-smart-card"] === "boolean" &&
+        (await routerOSVersion(ctx.device))?.raw === "7.26rc4"
+      ) {
+        const match = new Cmd(`${path} print count-only where`)
+          .set(".id", id)
+          .raw("and")
+          .bool("on-smart-card", changes["on-smart-card"]);
+        if ((await executeMikrotikCommand(match.build(), ctx)).trim() !== "1")
+          return "Error: Check the registration authority. RouterOS 7.26rc4 requires the original on-smart-card value.";
+      } else if (
         !(await exists(
           path,
           id,
@@ -6105,6 +6136,12 @@ export const routerConfigTools: ToolModule = [
         return "Error: Supply cmr_actions with /cmr/alert properties.";
       if (changes === undefined) return preview(menu, spec, true);
       if (confirm_menu !== menu) return "Error: Confirm the exact menu before adding a row.";
+      if (
+        menu === "/certificate/scep-server/ra" &&
+        String(changes["server-url"]).toLowerCase().startsWith("https:") &&
+        (await routerOSVersion(ctx.device))?.raw === "7.26rc4"
+      )
+        return "Error: RouterOS 7.26rc4 rejects HTTPS on SCEP registration authority creation. No change made.";
       if (menu === "/system/ntp/client/servers") {
         const error = await ntpSourceError(changes, true, ctx);
         if (error) return error;
@@ -6661,8 +6698,14 @@ export const routerConfigTools: ToolModule = [
       )
         return "Error: Confirm the exact action, hostname or file, and ID when editing or copying. Use copy_from only for add.";
       const menu = adlist ? "/ip dns adlist" : "/certificate crl";
-      if (!adlist && (await isRouterOS7253(ctx)))
-        return "Error: RouterOS 7.25.3 accepts only HTTP for CRLs. This tool requires HTTPS. No change made.";
+      if (!adlist) {
+        const version = await routerOSVersion(ctx.device);
+        if (
+          version?.raw === "7.26rc4" ||
+          (version?.major === 7 && version.minor === 25 && version.patch === 3)
+        )
+          return "Error: This RouterOS build accepts only HTTP for CRLs. This tool requires HTTPS. No change made.";
+      }
       const selected = a.id ?? a.copy_from;
       if (selected && !adlist && !(await exists(menu, selected, ctx)))
         return "Error: CRL ID unavailable.";
@@ -7108,6 +7151,8 @@ export const routerConfigTools: ToolModule = [
       const member =
         a.menu === "/zerotier/controller/member" &&
         (a.operation === "edit" || a.operation === "set");
+      if (a.menu === "/certificate" && a.operation === "reset" && a.field === "pem")
+        return resetPemHelp;
       if (a.menu === "/certificate" && a.operation === "set" && a.field === "pem")
         return certificatePemHelp;
       const alternatives = alternateEditors(a.menu, a.operation);

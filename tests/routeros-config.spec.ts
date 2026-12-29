@@ -2122,6 +2122,55 @@ test("L2TPv3 cookies stay out of RouterOS logs", () => {
 });
 const linkCases: typeof hotspotCases = [
   [
+    "/certificate/scep-server",
+    {
+      "ca-cert": "ca364",
+      "next-ca-cert": "next364",
+      path: "/scep/lab364",
+      "days-valid": 365,
+      "request-lifetime": "30m",
+      disabled: true,
+    },
+    {},
+  ],
+  [
+    "/certificate/scep-server/ra",
+    {
+      name: "ra364",
+      "server-url": "https://ca.example.test/scep/issuer",
+      template: "ra-template364",
+      "ca-identity": "lab364",
+      "fingerprint-algorithm": "sha256",
+      "ra-path": "/scep/ra364",
+      "ra-transaction-lifetime": "1h",
+      "on-smart-card": false,
+      disabled: true,
+    },
+    { scep_challenge_password: "fixture-challenge-364" },
+  ],
+  [
+    "/certificate",
+    {
+      name: "template364",
+      "common-name": "lab364.example.test",
+      country: "NL",
+      "days-valid": 365,
+      "digest-algorithm": "sha256",
+      "key-size": 2048,
+      "key-usage": "digital-signature,key-encipherment,tls-client",
+      locality: "Delft",
+      organization: "Example",
+      state: "ZH",
+      "subject-alt-name": "DNS:lab364.example.test,IP:192.0.2.17",
+      "trust-store": "ipsec,ovpn",
+      unit: "Lab",
+      trusted: false,
+    },
+    {},
+  ],
+  ["/certificate/crl", { url: "http://ca.example.test/lab364.crl" }, {}],
+
+  [
     "/zerotier",
     {
       name: "zt363",
@@ -3402,6 +3451,43 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu.startsWith("/certificate")) {
+      const wrong = (changes: Record<string, unknown>) =>
+        run(resetTool, { ...request, properties: { ...properties, ...changes } });
+      if (menu === "/certificate") {
+        expect(plan.command).toContain("!private-key");
+        expect(plan.command).toContain("/certificate scep-server ra find where template=*A");
+        expect(await wrong({ pem: "ignored" })).toContain("ignores pem");
+        expect(await wrong({ trusted: true })).toContain("Error:");
+        expect(await wrong({ "key-usage": "" })).toContain("Error:");
+        expect(await wrong({ "days-valid": 4294967296 })).toContain("Error:");
+      } else if (menu === "/certificate/crl") {
+        expect(plan.command).toContain("settings get crl-download");
+        for (const url of [
+          "https://user@example.test/a",
+          "https://example.test/a?token=key",
+          "bad",
+        ])
+          expect(await wrong({ url })).toContain("Error:");
+      } else {
+        const server = menu.endsWith("/scep-server");
+        const key = server ? "request-lifetime" : "ra-transaction-lifetime";
+        for (const invalid of ["299s", "301500ms"])
+          expect(await wrong({ [key]: invalid })).toContain("Error:");
+        expect(await wrong({ disabled: false })).toContain("Error:");
+        if (server) {
+          expect(plan.command).toContain("/certificate scep-server otp find");
+          expect(plan.command).toContain("authority=yes and private-key=yes");
+        } else {
+          expect(plan.command).toContain("status=idle");
+          expect(await wrong({ "fingerprint-algorithm": "md5" })).toContain("Error:");
+          const kept = JSON.parse(
+            z.string().parse(await run(resetTool, { menu, id: "*A", properties })),
+          );
+          expect(kept.command).toContain('challenge-password=($original->"challenge-password")');
+        }
+      }
+    }
     if (menu.startsWith("/zerotier")) {
       const wrong = (changes: Record<string, unknown>) =>
         run(resetTool, { ...request, properties: { ...properties, ...changes } });

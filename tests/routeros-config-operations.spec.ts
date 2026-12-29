@@ -1111,6 +1111,47 @@ test("adlist copies guard the source kind in the add request and reject copy on 
   expect(command.mock.calls[4][0]).not.toContain(".id=*B");
 });
 
+test("7.26rc4 rejects unsupported CRL and SCEP operations before writing", async () => {
+  Object.assign(ros, { raw: "7.26rc4", minor: 26 });
+  try {
+    const action = "/certificate/crl/add";
+    expect(
+      await run("configure_routeros_list_source", {
+        action,
+        url: "https://example.org/new",
+        confirm_target: `${action} example.org`,
+      }),
+    ).toContain("requires HTTPS");
+    const menu = "/certificate/scep-server/ra";
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: {
+          name: "ra",
+          template: "template",
+          "server-url": "https://example.org/scep/",
+          disabled: true,
+        },
+      }),
+    ).toContain("rejects HTTPS");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("0");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { "on-smart-card": true },
+      }),
+    ).toContain("original on-smart-card");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toContain("where .id=*A and on-smart-card=yes");
+  } finally {
+    Reflect.deleteProperty(ros, "raw");
+  }
+});
+
 test("CRL copies require a source and never downgrade HTTPS on HTTP-only RouterOS", async () => {
   const action = "/certificate/crl/add";
   const submit = () =>

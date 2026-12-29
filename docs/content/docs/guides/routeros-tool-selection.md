@@ -741,6 +741,17 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset certificate and SCEP rows
+
+Preview `reset_routeros_properties` with the exact `menu`, stable `id` and current `properties`. Confirm with the returned `confirm_target`. Refresh the preview if the row changes.
+
+- `/certificate` accepts unsigned templates with no key or SCEP registration authority reference. Repeat the subject, validity, key size, digest if present, trust store, all key usages and `trusted=false`. Omitting key usages can clear them. RouterOS 7.26rc4 silently ignores `pem` on reset. Use `create_certificate` for one public PEM certificate.
+- `/certificate/scep-server` must be disabled with no outstanding requests or one-time passwords. Repeat both signing authority names (use `none` for an absent next authority), path, validity and request lifetime. Each selected authority must still hold its private key.
+- `/certificate/scep-server/ra` must be idle and disabled. Repeat the template, name, server URL, CA identity, SHA-256 fingerprint algorithm, RA path, transaction lifetime and original smart card choice. Omit `scep_challenge_password` to keep the current challenge on the router. Both SCEP lifetimes take whole seconds from 300 through 4294967295.
+- `/certificate/crl` accepts only an invalid static row with no certificate, signature or fingerprint while CRL use and downloads are already off. Repeat its exact URL. Leave revocation checks enabled on active systems.
+
+RouterOS 7.26rc4 rejects HTTPS when adding an RA or CRL, even though it can store an HTTPS RA URL on edit and reset. The tools never retry over HTTP. Storing the URL does not verify enrollment or transport. Use URLs without credentials, queries or fragments for reset.
+
 ## Reset disabled ZeroTier rows
 
 Start with `reset_routeros_properties` and the menu. Use the stable `id` and repeat `disabled=true` and the settings below in `properties`. Repeat the reviewed request with its `confirm_target`. A stale preview, an enabled target or an ambiguous parent stops the reset. Include the comment if you want to keep it.

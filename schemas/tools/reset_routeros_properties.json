@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "scep_challenge_password": {
+      "description": "Optional replacement challenge for an idle disabled SCEP registration authority. Omit to keep the current value on the router.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "zerotier_identity_secret": {
       "description": "Optional identity replacement for an unused disabled instance only. Keep the original node offline. Omit to preserve the identity on the router.",
       "type": "string",
@@ -225,6 +231,10 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/certificate",
+        "/certificate/crl",
+        "/certificate/scep-server",
+        "/certificate/scep-server/ra",
         "/zerotier",
         "/zerotier/controller",
         "/zerotier/controller/member",

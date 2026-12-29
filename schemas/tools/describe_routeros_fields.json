@@ -6,6 +6,10 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/certificate",
+        "/certificate/crl",
+        "/certificate/scep-server",
+        "/certificate/scep-server/ra",
         "/zerotier",
         "/zerotier/controller",
         "/zerotier/controller/member",
@@ -390,8 +394,6 @@
         "/interface/lte",
         "/system/keymat-provider",
         "/user-manager/payment",
-        "/certificate/scep-server",
-        "/certificate/scep-server/ra",
         "/disk/btrfs/subvolume",
         "/disk/btrfs/transfer",
         "/dude/agent",
@@ -418,7 +420,6 @@
         "/tool/calea",
         "/ip/firewall/calea",
         "/interface/bridge/calea",
-        "/certificate",
         "/disk/btrfs/filesystem",
         "/dude/ros/health",
         "/dude/ros/interface",
@@ -464,7 +465,6 @@
         "/task",
         "/user-manager/session",
         "/user-manager/user-profile",
-        "/certificate/crl",
         "/ip/ipsec/key/psk",
         "/tool/netinstall/cache"
       ]

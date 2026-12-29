@@ -3020,7 +3020,14 @@ export const linkResetFields: FieldMap = {
     switches: "disabled preemption-mode sync-connection-tracking v3-checksum-as-v2",
   },
 };
+export const certificateResetFields: FieldMap = {
+  "/certificate": rowSetFields["/certificate"]!,
+  "/certificate/crl": { values: "url" },
+  "/certificate/scep-server": rowSetFields["/certificate/scep-server"]!,
+  "/certificate/scep-server/ra": rowSetFields["/certificate/scep-server/ra"]!,
+};
 export const resetFields: FieldMap = {
+  ...certificateResetFields,
   ...linkResetFields,
   ...accessPolicyResetFields,
   "/ppp/l2tp-secret": rowSetFields["/ppp/l2tp-secret"]!,
@@ -3752,6 +3759,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
   "/zerotier": { identity: "zerotier_identity_secret" },
   "/interface/wireguard": { "private-key": "wireguard_private_key" },
   "/interface/wireguard/peers": {

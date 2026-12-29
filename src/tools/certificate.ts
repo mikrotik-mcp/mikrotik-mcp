@@ -582,9 +582,12 @@ export const certificateTools: ToolModule = [
       days_valid: z
         .number()
         .int()
-        .min(1)
+        .min(0)
+        .max(4294967295)
         .optional()
-        .describe("Validity in days. Defaults to 365 for a new template."),
+        .describe(
+          "Template validity in days. Defaults to 365. RouterOS stores 0..4294967295. Choose a positive lifetime appropriate for issuance.",
+        ),
       key_usage: z.string().optional().describe("Comma-separated key usages, e.g. 'tls-server'"),
       country: z.string().optional().describe("Country code (C), e.g. 'US'"),
       state: z.string().optional().describe("State or province (ST)"),
