@@ -33,6 +33,7 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 };
 beforeEach(() => command.mockReset());
 
+const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const provider = "/system/keymat-provider";
 const qkd = {
   name: "lab",
@@ -58,6 +59,7 @@ function sample(menu: string, spec: FieldList) {
       expected:
         "name=lab type=qkd disabled=yes qkd-address=192.0.2.1:8020 qkd-certificate=lab-cert qkd-kme-id=kme qkd-peer-sae-id=peer",
     };
+  if (ipsecRows.includes(menu)) return { properties: { name: "lab" }, expected: "name=lab" };
   if (menu === "/ip/socksify" && spec.values?.includes("copy-from"))
     return { properties: { name: "lab" }, expected: "name=lab" };
   if (menu === "/interface/macsec/profile")
@@ -107,6 +109,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
         : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
     command.mockResolvedValueOnce("");
+    if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     expect(
       await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
     ).toContain("accepted");
@@ -196,6 +199,7 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/ip/socksify"
         ? `${check} and !dynamic and ${expected}`
         : staged ||
+            ipsecRows.includes(menu) ||
             menu.startsWith("/openflow") ||
             menu === "/zerotier/peer/hint" ||
             menu.startsWith("/interface/macsec")
@@ -749,6 +753,7 @@ test("all creation menus discover their own fields and check the returned stable
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
       menu === provider ||
+      ipsecRows.includes(menu) ||
       menu.startsWith("/openflow") ||
       menu === "/ip/socksify" ||
       menu.startsWith("/interface/macsec")
@@ -777,7 +782,7 @@ test("all creation menus discover their own fields and check the returned stable
       ...(menu === "/ip/socksify"
         ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
         : []),
-      ...(menu === provider || menu.startsWith("/openflow")
+      ...(menu === provider || ipsecRows.includes(menu) || menu.startsWith("/openflow")
         ? [`${path} print count-only where .id=*F and ${expected.replaceAll(" ", " and ")}`]
         : []),
       ...(menu.startsWith("/interface/macsec")
@@ -1539,6 +1544,8 @@ test("singleton resets verify every supported override and detect silent rejecti
     "cache-directory": "flash/cache",
     "minimum-categories": "3",
     "minimum-password-length": "12",
+    "interim-update": "0s",
+    "ddos-cookie-threshold": "20",
   };
   for (const [menu, spec] of Object.entries(verifiedResetSettings)) {
     const switches = spec.switches?.split(" ") ?? [];
@@ -2424,4 +2431,148 @@ test("bind a managed tag key to its current peripheral ID, address and type", as
   expect(cmd).toContain("find where .id=*A and address=02:00:00:00:00:AB and address-type=public");
   expect(cmd).toContain(`set numbers=*A mtik-key=${mtik_key}`);
   expect(cmd).not.toContain(" get ");
+});
+
+test("IPsec settings verify whole-second RADIUS intervals and threshold bounds", async () => {
+  const menu = "/ip/ipsec/settings";
+  const set = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  for (const properties of [
+    { "interim-update": "1500ms" },
+    { "interim-update": "4294967296s" },
+    { "ddos-cookie-threshold": 4294967296 },
+    { "ddos-cookie-threshold": -1 },
+  ] as const)
+    expect(await set(properties)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("interim-update: 1m\r\nddos-cookie-threshold: 4294967295");
+  expect(await set({ "interim-update": "60000ms", "ddos-cookie-threshold": 4294967295 })).toContain(
+    "verified",
+  );
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("interim-update: 0s");
+  expect(await set({ "interim-update": "1s" })).toContain("unconfirmed");
+});
+test("reset does not silently turn on IPsec accounting", async () => {
+  command
+    .mockResolvedValueOnce("self reset cmd\nchild accounting arg")
+    .mockResolvedValueOnce("accounting: no");
+  expect(await run(resetTool, { menu: "/ip/ipsec/settings", properties: {} })).toContain(
+    "Specify accounting",
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+});
+test("IPsec mode-config rejects ignored assignments and requires the reset identity and DNS mode", async () => {
+  const menu = "/ip/ipsec/mode-config",
+    id = "*A";
+  for (const properties of [
+    { responder: true, "system-dns": false },
+    { name: "new" },
+    { name: "new", responder: false },
+  ])
+    expect(await run(resetTool, { menu, id, properties })).toMatch(/^Error:/);
+  for (const patch of [
+    { responder: true, "static-dns": "192.0.2.1" },
+    { responder: false, address: "192.0.2.4" },
+    { responder: true, "system-dns": true, "static-dns": "192.0.2.1" },
+    { responder: true, "use-responder-dns": "exclusively" },
+    { "address-prefix-length": 33 },
+    { address6: "not-a-prefix" },
+    { "connection-mark": "site", "system-dns": false },
+  ])
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { name: "lab", ...patch },
+      }),
+    ).toMatch(/^Error:/);
+  expect(await run(resetTool, { menu: "/ip/ipsec/policy/group", id, properties: {} })).toContain(
+    "Specify a name",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id,
+      confirm_target: `${menu} ${id}`,
+      properties: { "static-dns": "192.0.2.1" },
+    }),
+  ).toMatch(/^Error:/);
+  expect(command.mock.calls[0][0]).toContain("where .id=*A and responder=yes and system-dns=no");
+  expect(command).toHaveBeenCalledOnce();
+});
+test("IPsec mode resets reject default rows, bind the preview and verify effective clear operations", async () => {
+  const menu = "/ip/ipsec/mode-config",
+    id = "*C";
+  const properties = {
+    name: "branch",
+    responder: true,
+    "system-dns": false,
+    "static-dns": "",
+    "split-include": "",
+    address6: "::/0",
+    "address-pool": "none",
+  };
+  const args = { menu, id, properties };
+  const inspect = [
+    "self reset cmd",
+    ...["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`),
+  ].join("\n");
+  const state = "*C name=old responder=no";
+  const read = (snapshot: string) =>
+    command
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(snapshot);
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce("0");
+  expect(await run(resetTool, args)).toMatch(/^Error:/);
+  expect(command.mock.calls[1][0]).toContain(".id=*C and !default");
+  read(state);
+  const plan = JSON.parse((await run(resetTool, args)) as string);
+  expect(plan.warning).toContain("persist");
+  expect(plan.command).toContain('static-dns="" split-include=""');
+  const confirm = () => run(resetTool, { ...args, confirm_target: plan.confirm_target });
+  read("changed");
+  expect(await confirm()).toContain("Preview again");
+  for (const [count, msg] of [
+    ["0", "unconfirmed"],
+    ["1", "verified"],
+  ]) {
+    read(state)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*C name=branch")
+      .mockResolvedValueOnce(count);
+    expect(await confirm()).toContain(msg);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      "and !static-dns and !split-include and !address6 and !address-pool",
+    );
+  }
+});
+test("IPsec group reset checks the saved interface by ID", async () => {
+  const menu = "/ip/ipsec/policy/group",
+    id = "*B",
+    properties = { name: "vpn", interface: "tunnel" };
+  const state = "*B name=old";
+  const read = () =>
+    command
+      .mockResolvedValueOnce(
+        "self reset cmd\nchild numbers arg\nchild name arg\nchild interface arg",
+      )
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(state);
+  read();
+  const { confirm_target } = JSON.parse((await run(resetTool, { menu, id, properties })) as string);
+  read()
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*B name=vpn")
+    .mockResolvedValueOnce("0");
+  expect(await run(resetTool, { menu, id, properties, confirm_target })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "where .id=*B and name=vpn and interface=tunnel",
+  );
 });

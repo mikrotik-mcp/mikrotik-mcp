@@ -12061,7 +12061,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12069,6 +12069,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ip/ipsec/settings",
               "/ip/tftp/settings",
               "/ip/traffic-flow/ipfix",
               "/ip/nat-pmp",
@@ -12110,6 +12111,8 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/ipsec/mode-config",
+              "/ip/ipsec/policy/group",
               "/openflow",
               "/openflow/port",
               "/ip/firewall/address-list",
@@ -14894,6 +14897,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ip/ipsec/settings",
               "/ip/tftp/settings",
               "/ip/traffic-flow/ipfix",
               "/ip/nat-pmp",
@@ -14935,6 +14939,8 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/ipsec/mode-config",
+              "/ip/ipsec/policy/group",
               "/openflow",
               "/openflow/port",
               "/ip/firewall/address-list",
@@ -15095,7 +15101,6 @@
               "/iot/modbus",
               "/iot/wiliot",
               "/ip/dhcp-server/config",
-              "/ip/ipsec/settings",
               "/ip/socks",
               "/snmp",
               "/system/health/settings",
@@ -15170,8 +15175,6 @@
               "/ip/hotspot/ip-binding",
               "/ip/hotspot/user/profile",
               "/ip/hotspot/walled-garden/ip",
-              "/ip/ipsec/mode-config",
-              "/ip/ipsec/policy/group",
               "/ip/kid-control",
               "/ip/kid-control/device",
               "/ip/nat-pmp/interfaces",

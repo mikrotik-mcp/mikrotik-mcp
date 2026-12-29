@@ -24,7 +24,7 @@ import {
 } from "./_app-definition";
 import { createHash } from "node:crypto";
 import { directoryUrl } from "./cert-steward";
-import { exactRouterOSDurationSeconds } from "../core/routeros-time";
+import { routerOSDurationNanos, exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
   requiredOnCreate,
   rowAddFields,
@@ -110,6 +110,7 @@ import {
   zerotierHintFields,
   zerotierIdentitySecret,
   zerotierPort,
+  wholeSecondTimer,
   ospfLinkTimer,
 } from "../core/schema";
 import {
@@ -394,6 +395,87 @@ const accessSignal = {
   "signal-range": scalarText(wifiSignalRange),
   "allow-signal-out-of-range": scalarText(wifiSignalGrace),
 };
+const ipsecMode = "/ip/ipsec/mode-config";
+const ipsecGroup = "/ip/ipsec/policy/group";
+const ipsecSettings = "/ip/ipsec/settings";
+const ipsecName = z.string().trim().min(1).describe("Use a nonempty name.");
+
+async function ipsecModeError(
+  ctx: ToolContext,
+  changes: NonNullable<z.infer<typeof properties>>,
+  row?: string,
+) {
+  const client = ["use-responder-dns", "connection-mark", "src-address-list"].some(
+    (k) => k in changes,
+  );
+  const server = [
+    "system-dns",
+    "static-dns",
+    "address",
+    "address-pool",
+    "address-prefix-length",
+    "address6",
+    "address6-pool",
+    "split-dns",
+    "split-include",
+  ].some((k) => k in changes);
+  if (!client && !server) return;
+  if (client && server) return "Error: Do not combine initiator and responder settings.";
+  const inherited = row ?? changes["copy-from"];
+  const responder = changes.responder ?? (inherited ? undefined : true);
+  if (responder !== undefined && responder !== server)
+    return "Error: Use responder=true for address and DNS assignments or responder=false for initiator settings.";
+  const manualDns = !!changes["static-dns"] && changes["system-dns"] !== false;
+  if (manualDns && (!inherited || changes["system-dns"] === true))
+    return "Error: Set system-dns=false to use static-dns.";
+  if (typeof inherited === "string" && (responder === undefined || manualDns)) {
+    const check = new Cmd("/ip ipsec mode-config print count-only where")
+      .set(".id", inherited)
+      .raw("and")
+      .bool("responder", server);
+    if (manualDns) check.raw("and system-dns=no");
+    if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+      return "Error: Check the mode-config role and system-dns setting before applying these fields.";
+  }
+}
+
+async function verifyIpsecRow(
+  ctx: ToolContext,
+  path: string,
+  id: string,
+  changes: NonNullable<z.infer<typeof properties>>,
+  unset: string[] = [],
+) {
+  const check = new Cmd(`${path} print count-only where`).set(".id", id);
+  if (unset.includes("interface")) check.raw("and !interface");
+  for (const [key, value] of Object.entries(changes)) {
+    if (key === "copy-from") continue;
+    if (
+      value === "" ||
+      (key === "address" && value === "0.0.0.0") ||
+      (key === "address6" && (value === "::/0" || value === "::/128")) ||
+      ((key === "address-pool" || key === "address6-pool") && value === "none")
+    )
+      check.raw("and").switch(key, false);
+    else matchSettings(check, { [key]: value });
+  }
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: IPsec settings unconfirmed. Read the row before retrying.";
+}
+
+function ipsecMatches(
+  settings: Record<string, string>,
+  key: string,
+  value: string | number | boolean,
+) {
+  const actual = settings[key];
+  if (actual === undefined) return false;
+  if (key === "interim-update")
+    return routerOSDurationNanos(actual) === routerOSDurationNanos(String(value));
+  if (key === "ddos-cookie-threshold") return actual === String(Number(value));
+  return typeof value === "boolean" && actual === yesno(value);
+}
+
 const openflow = "/openflow",
   openflowPort = "/openflow/port";
 function openflowNumber(min: number, max: number) {
@@ -408,6 +490,28 @@ const datapathNumber = openflowNumber(0, 65535);
 const datapathMac =
   /^(?:[\da-f]{12}|[\da-f]{1,2}(?::[\da-f]{1,2}){5}|[\da-f]{1,2}(?:-[\da-f]{1,2}){5}|[\da-f]{4}(?:\.[\da-f]{4}){2})$/i;
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [ipsecSettings]: {
+    "ddos-cookie-threshold": scalarText(
+      z
+        .string()
+        .regex(/^\d+$/)
+        .refine((v) => Number(v) <= 4294967295)
+        .describe("Use an integer from 0 to 4294967295."),
+    ),
+    "interim-update": scalarText(wholeSecondTimer("0s")),
+  },
+  [ipsecMode]: {
+    name: ipsecName,
+    address: z.ipv4().describe("Use an IPv4 address, or 0.0.0.0 to clear it."),
+    address6: z.cidrv6().describe("Use an IPv6 prefix, or ::/0 to clear it."),
+    "address-prefix-length": scalarText(
+      z
+        .string()
+        .regex(/^(?:[1-9]|[12]\d|3[0-2])$/)
+        .describe("Use an IPv4 prefix length from 1 to 32."),
+    ),
+  },
+  [ipsecGroup]: { name: ipsecName },
   [openflow]: {
     name: z.string().trim().min(1).describe("Use a nonempty OpenFlow switch name."),
     "datapath-id": z
@@ -1545,12 +1649,15 @@ async function applyFields(
   if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
   if (menu === "/system/ups" && changes.comment !== undefined && (await isRouterOS7253(ctx)))
     return "Error: RouterOS 7.25.3 ignores UPS comments. Omit comment.";
-  if (
-    menu === "/ip/ipsec/policy/group" &&
-    changes.comment !== undefined &&
-    (await isRouterOS7253(ctx))
-  )
-    return "Error: RouterOS 7.25.3 ignores IPsec policy group comments. Omit comment.";
+  if (menu === ipsecMode) return ipsecModeError(ctx, changes, row);
+  if (menu === ipsecGroup && changes.comment !== undefined) {
+    const version = await routerOSVersion(ctx.device);
+    if (
+      version?.raw === "7.26rc4" ||
+      (version?.major === 7 && version.minor === 25 && version.patch === 3)
+    )
+      return "Error: This RouterOS version ignores IPsec policy group comments. Omit comment.";
+  }
   if (menu === "/system/package/update" && changes.vrf !== undefined) {
     const version = await routerOSVersion(ctx.device);
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
@@ -1667,6 +1774,7 @@ function resetSettingsError(
       // These switches default to yes. Omission could publish a service or export more data.
       if (
         (menu === "/ip/service/webserver" ||
+          (menu === ipsecSettings && key === "accounting") ||
           (menu === "/ip/traffic-flow/ipfix" && key !== "nat-events")) &&
         current[key] === "no" &&
         changes[key] === undefined
@@ -1844,7 +1952,7 @@ async function exists(
   path: string,
   id: string,
   ctx: ToolContext,
-  guard?: "and static=yes" | "and !dynamic",
+  guard?: "and static=yes" | "and !dynamic" | "and !default",
   expectedName?: string,
 ) {
   const count = new Cmd(`${path} print count-only where`).set(".id", id).raw(guard);
@@ -2610,19 +2718,22 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-        menu.startsWith("/tool/graphing/")
-          ? " Omitted allow-address can expose graphs to all clients."
-          : menu === "/system/clock"
-            ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-            : ""
+        menu === ipsecMode
+          ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+          : menu.startsWith("/tool/graphing/")
+            ? " Omitted allow-address can expose graphs to all clients."
+            : menu === "/system/clock"
+              ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+              : ""
       }`;
+      const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
       if (properties === undefined)
         return JSON.stringify({ menu, ...fieldsOf(spec, true), id_required: row, warning });
       if (row !== (id !== undefined))
@@ -2677,6 +2788,15 @@ export const routerConfigTools: ToolModule = [
             return `Error: Specify ${field} and disabled explicitly for a queue reset.`;
         }
       }
+      if (ipsecRow && !ipsecName.safeParse(properties.name).success)
+        return "Error: Specify a name. RouterOS otherwise clears the name during reset.";
+      if (
+        menu === ipsecMode &&
+        (properties.responder === undefined ||
+          (properties.responder ? properties["system-dns"] : properties["use-responder-dns"]) ===
+            undefined)
+      )
+        return "Error: Specify responder and its DNS mode (system-dns for responders or use-responder-dns for initiators).";
       if (menu === openflow || menu === openflowPort) {
         const required =
           menu === openflow
@@ -2726,8 +2846,9 @@ export const routerConfigTools: ToolModule = [
       const read = id
         ? new Cmd(`${path} print detail show-ids where`).set(".id", id).build()
         : new Cmd(`${path} print`).build();
-      const guard =
-        menu === "/ip/route" || menu === "/ipv6/route"
+      const guard = ipsecRow
+        ? "and !default"
+        : menu === "/ip/route" || menu === "/ipv6/route"
           ? "and static=yes"
           : resetHasDynamic.has(menu)
             ? "and !dynamic"
@@ -2833,6 +2954,11 @@ export const routerConfigTools: ToolModule = [
           )
         )
           return "Error: Clock reset did not match the requested local settings. Check get_system_clock before retrying.";
+        if (after && id && ipsecRow)
+          return (
+            (await verifyIpsecRow(ctx, path, id, properties)) ??
+            "Reset accepted. Requested IPsec fields verified. Inspect any retained settings."
+          );
         if (after && id && (menu === openflow || menu === openflowPort))
           return (
             (await verifyOpenflow(ctx, path, id, properties)) ??
@@ -2842,6 +2968,7 @@ export const routerConfigTools: ToolModule = [
           const settings = parseKeyValues(after);
           const matches = keys.every((key) => {
             const value = properties[key];
+            if (menu === ipsecSettings) return ipsecMatches(settings, key, value);
             if (typeof value === "boolean") return settings[key] === yesno(value);
             if (menu === "/user/settings" || key === "max-block-size")
               return settings[key] === String(Number(value));
@@ -3027,6 +3154,14 @@ export const routerConfigTools: ToolModule = [
       )
         return writeThermalSettings(cmd, changes, ctx);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (menu === ipsecSettings && !looksLikeError(result)) {
+        const settings = parseKeyValues(
+          await executeMikrotikCommand("/ip ipsec settings print", ctx).catch(() => ""),
+        );
+        if (!Object.entries(changes).every(([key, v]) => ipsecMatches(settings, key, v)))
+          return "Error: IPsec settings unconfirmed. Read the settings before retrying.";
+        return "Settings accepted. Requested IPsec settings verified.";
+      }
       return looksLikeError(result)
         ? "Error: RouterOS rejected the settings."
         : "Settings accepted. Read the menu again to verify effective values.";
@@ -3534,6 +3669,11 @@ export const routerConfigTools: ToolModule = [
           (await verifySocksify(ctx, id, changes)) ??
           "Edit accepted. Saved SOCKSify settings verified. Changes to a running service apply after you disable and re-enable it."
         );
+      if (menu === ipsecMode || menu === ipsecGroup)
+        return (
+          (await verifyIpsecRow(ctx, path, id, changes, unset)) ??
+          "Edit accepted. Requested IPsec fields verified."
+        );
       if (menu === openflow || menu === openflowPort)
         return (
           (await verifyOpenflow(ctx, path, id, changes, unset)) ??
@@ -3976,9 +4116,11 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        menu === openflow || menu === openflowPort
-          ? (id) => verifyOpenflow(ctx, path, id, changes)
-          : (verifyScripts ?? verifyTarget),
+        menu === ipsecMode || menu === ipsecGroup
+          ? (id) => verifyIpsecRow(ctx, path, id, changes)
+          : menu === openflow || menu === openflowPort
+            ? (id) => verifyOpenflow(ctx, path, id, changes)
+            : (verifyScripts ?? verifyTarget),
       );
       return wifi_passphrase ||
         wifi_eap_password ||

@@ -1355,6 +1355,7 @@ export const rowSetFields: FieldMap = {
 
 // Reset also changes omitted properties. Only include reviewed menus with no secret or executable fields.
 export const verifiedResetSettings: FieldMap = {
+  "/ip/ipsec/settings": globalSetFields["/ip/ipsec/settings"]!,
   "/ip/tftp/settings": globalSetFields["/ip/tftp/settings"]!,
   "/ip/traffic-flow/ipfix": globalSetFields["/ip/traffic-flow/ipfix"]!,
   "/ip/nat-pmp": globalSetFields["/ip/nat-pmp"]!,
@@ -1415,6 +1416,8 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/ipsec/mode-config": rowSetFields["/ip/ipsec/mode-config"]!,
+  "/ip/ipsec/policy/group": { values: "interface name" },
   "/openflow": rowSetFields["/openflow"]!,
   "/openflow/port": rowSetFields["/openflow/port"]!,
   "/ip/firewall/address-list": rowSetFields["/ip/firewall/address-list"]!,

@@ -258,6 +258,14 @@ For [policies](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/policy/),
 
 Creation returns a row ID. Edits and removals by name require exactly one match. If verification fails, inspect the saved row before retrying. Changing tunnel mode can also change the effective source and destination selectors. Review both before enabling the policy.
 
+### Reset IPsec settings
+
+Use `reset_routeros_properties` with `/ip/ipsec/settings`, `/ip/ipsec/mode-config` or `/ip/ipsec/policy/group`. Preview the changes, review the defaults and repeat with the returned `confirm_target`. Select a non-default row by `id` and include `name` for either row menu. RouterOS can clear the name if omitted. The global settings menu takes no row ID. If accounting is off, explicitly choose whether to enable it. The [RADIUS interim interval](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/settings/) takes whole seconds.
+
+For a [mode configuration](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/mode-config/), set `responder` and choose the matching DNS behavior. An initiator takes `use-responder-dns`. A responder takes `system-dns`. Set it to `false` to provide `static-dns`. On CHR 7.26rc4, a reset could retain static DNS servers, IPv6 allocations and split routes. To clear these on a responder, use `{"name":"branch","responder":true,"system-dns":false,"static-dns":"","address6":"::/0","split-include":""}` as `properties`. Inspect the result before linking a peer.
+
+[Policy groups](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/policy/group/) can bind an eligible interface. CHR 7.26rc4 rejected Ethernet and loopback interfaces and ignored group comments. Reset only exposes `name` and `interface`.
+
 ## Check IPsec identity settings
 
 Use `read_routeros_table` with `{"menu":"/ip/ipsec/identity","fields":["peer","auth-method","eap-methods","generate-policy","mode-config","policy-template-group","match-by","remote-certificate"]}`. Add `my-id`, `remote-id` or `notrack-chain` to inspect those bindings. The table excludes passwords and key material.

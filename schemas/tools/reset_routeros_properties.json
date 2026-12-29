@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/ip/ipsec/settings",
         "/ip/tftp/settings",
         "/ip/traffic-flow/ipfix",
         "/ip/nat-pmp",
@@ -47,6 +48,8 @@
         "/tool/graphing",
         "/ipv6/nd/prefix/default",
         "/ipv6/nd/settings",
+        "/ip/ipsec/mode-config",
+        "/ip/ipsec/policy/group",
         "/openflow",
         "/openflow/port",
         "/ip/firewall/address-list",

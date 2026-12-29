@@ -1335,6 +1335,23 @@ test("script environment IDs survive value masking and 7.25.3 rejects discarded 
   }
 });
 
+test("7.26rc4 also ignores IPsec policy group comments", async () => {
+  const menu = "/ip/ipsec/policy/group";
+  Object.assign(version, { raw: "7.26rc4" });
+  try {
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { name: "lab", comment: "ignored" },
+      }),
+    ).toContain("ignores IPsec");
+    expect(command).not.toHaveBeenCalled();
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+  }
+});
+
 test("7.25.3 ignores IPsec policy group comments on create and edit", async () => {
   Object.assign(version, { minor: 25, patch: 3 });
   const menu = "/ip/ipsec/policy/group";
@@ -1538,6 +1555,8 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu === "/ip/socksify" ||
                   menu === "/system/keymat-provider" ||
                   menu.startsWith("/openflow") ||
+                  menu === "/ip/ipsec/mode-config" ||
+                  menu === "/ip/ipsec/policy/group" ||
                   menu === "/zerotier" ||
                   menu === "/iot/lora/servers" ||
                   menu === "/certificate/scep-server/ra"
