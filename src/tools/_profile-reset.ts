@@ -30,6 +30,10 @@ function matches(key: string, value: unknown, want: Values[string]) {
   if (typeof value !== "string" && typeof value !== "number") return false;
   if (String(value) === String(want)) return true;
   if (key === "vlan-id" && want === "none") return value === 0;
+  if (want === "disabled") {
+    if (key.endsWith("sae-anti-clogging-threshold")) return value === 4294967295;
+    if (key.endsWith("sae-max-failure-rate")) return value === 0;
+  }
   if (key === "time") {
     const [range, ...days] = String(value).split(",");
     const [target, ...requested] = String(want).split(",");
@@ -102,6 +106,7 @@ export async function profileReset(
   const bgp = menu.startsWith("/routing/bgp/");
   const template = menu === "/routing/bgp/template";
   const { wifi_passphrase: psk, wifi_eap_password: password, tcp_md5_key: tcpKey } = secrets;
+  const cmr = menu === "/cmr/wifi";
   const network = menu.endsWith("/network");
   const radio = menu.endsWith("/radio");
   const key = access
@@ -112,7 +117,7 @@ export async function profileReset(
         ? "group"
         : radio
           ? "labels"
-          : network
+          : network || cmr
             ? "ssid"
             : "name";
   const identity = values[key];
@@ -145,6 +150,9 @@ export async function profileReset(
   }
   if (template) find.raw("and !default");
   if (network || radio) find.raw("and managed=no");
+  // Dropping a CMR label expression can change the devices receiving the network.
+  if (cmr)
+    find.raw(values.labels === undefined ? "and !labels" : `and labels=${quoted(values.labels)}`);
   find.raw(wildcard ? "and !mac-address" : `and ${key}=${quoted(identity!)}`);
   if (access) {
     const mask = values["mac-address-mask"];
@@ -262,6 +270,10 @@ export async function profileReset(
           (iface && (state.running !== false || state.dynamic === true)) ||
           (template && state.default === true) ||
           ((network || radio) && state.managed !== false) ||
+          (cmr &&
+            (values.labels === undefined
+              ? "labels" in state
+              : !matches("labels", state.labels, values.labels))) ||
           (wildcard ? state[key] !== undefined : !matches(key, state[key], identity!))
         )
           return;

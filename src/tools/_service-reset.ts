@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
@@ -12,6 +13,34 @@ import { cloudIntervalMatches, cloudResetState } from "./ip-cloud";
 type Values = Record<string, string | number | boolean>;
 const scalar = z.union([z.number(), z.string(), z.boolean()]);
 const stateSchema = z.record(z.string(), z.union([scalar, z.array(scalar)]));
+
+export function cmrSettings(menu: string) {
+  return menu === "/cmr" || menu === "/cmr/client";
+}
+
+// CMR local-id can transfer trust to a replacement controller. Compare it on-device only.
+const cmrSalt = randomBytes(32).toString("hex");
+export const cmrIdentity = z
+  .string()
+  .regex(/^[0-9a-fA-F]{128}$/)
+  .optional()
+  .describe(
+    "Restore a 128-hex-digit local-id from a trusted CMR backup on a disabled role. Never place it in properties. Reset preserves a readable existing identity by default.",
+  );
+
+export function cmrDigest(value: string) {
+  return createHash("sha512").update(cmrSalt).update(value.toUpperCase()).digest("hex");
+}
+
+/** Only a disabled role can have its pairing identity replaced or cleared. */
+export function disabledCmr(path: string, command: string) {
+  return `:if ([${path} get enabled]="no") do={ ${command} } else={ :put "skipped" }`;
+}
+
+/** A reset may erase an explicit local ID even when print omits it. */
+function cmrProjection(path: string) {
+  return `:local identity [${path} get local-id]; :set ($state->"local-id"); :if ([:typeof $identity]!="nil") do={ :if ([:len $identity]!=128) do={ :error "Invalid CMR identity" }; :set ($state->"local-id") [:convert ("${cmrSalt}" . $identity) from=raw to=hex transform=sha512] }; `;
+}
 
 const wirelessCap = "/interface/wireless/cap";
 const manager = "/caps-man/manager";
@@ -88,8 +117,9 @@ export async function readServiceState(
     .split(" ");
   // Project EasyMesh locally on RouterOS. Its status includes backhaul and DPP secrets.
   // Only the stable ID may leave the router for an SNMP community.
-  const project =
-    menu === mesh
+  const project = cmrSettings(menu)
+    ? cmrProjection(path)
+    : menu === mesh
       ? `:local source $state; :set state [:toarray ""]; :foreach k in={${allowed.map((k) => quoted(k)).join(";")}} do={ :if ([:typeof ($source->$k)]!="nothing") do={ :set ($state->$k) ($source->$k) } }; `
       : menu === "/snmp"
         ? ':local ids [/snmp community find where name=($state->"trap-community")]; :set ($state->"trap-community") [:tostr $ids]; :set ($state->"engine-id"); '
@@ -126,9 +156,24 @@ export async function readServiceState(
       }
     }
     const wifi = wifiControl(menu);
-    const sparse = wifi && !legacyDefaults[menu];
+    const cmr = cmrSettings(menu);
+    if (cmr) {
+      if (!args.has("local-id")) return;
+      for (const key of [
+        "status",
+        "controller-identity",
+        "controller-address",
+        "pairing-status",
+        "saved-addresses",
+        "self-client-id",
+      ])
+        delete parts[key];
+      const id = parts["local-id"];
+      if (id !== undefined && (typeof id !== "string" || !/^[a-f0-9]{128}$/.test(id))) return;
+    }
+    const sparse = cmr || (wifi && !legacyDefaults[menu]);
     if (sparse) {
-      // WiFi omits inherited overrides, but reports enabled as an enum even with no overrides.
+      // WiFi and CMR omit inherited overrides, but reports enabled as an enum even with no overrides.
       if (parts.enabled !== "yes" && parts.enabled !== "no") return;
       parts.enabled = parts.enabled === "yes";
     }
@@ -143,7 +188,7 @@ export async function readServiceState(
         : ["generated-ca-certificate", "generated-certificate"])
         delete parts[key];
     }
-    if (wifi && !args.has("enabled")) return;
+    if ((wifi || cmr) && !args.has("enabled")) return;
     if (sparse) {
       if (Object.keys(parts).some((k) => !args.has(k))) return;
     } else if (Object.keys(parts).length !== args.size) return;
@@ -183,6 +228,17 @@ export function wirelessCertificateError(menu: string, values: Values) {
 /** RouterOS expands unique name prefixes even for management and accounting settings. */
 export async function exactServiceNames(ctx: ToolContext, menu: string, values: Partial<Values>) {
   const wifi = wifiControl(menu);
+  if (menu === "/cmr" && values["packages-directory"] !== undefined) {
+    const dir = String(values["packages-directory"]);
+    if (!dir.endsWith("/") || dir.length === 1)
+      return "Error: Supply the full existing packages-directory with a trailing slash.";
+    const check = new Cmd("/file print count-only where type=directory and").set(
+      "name",
+      dir.slice(0, -1),
+    );
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+      return "Error: Select an existing packages-directory. CMR can silently fall back to RAM.";
+  }
   const links =
     (wifi && menu !== wirelessCap) || menu === "/ip/traffic-flow"
       ? ["/interface", "/interface list"]
@@ -222,7 +278,8 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
       "fhaul-configurations",
     ].includes(key);
     if (names === "") {
-      if (wifi && !list) return `Error: Supply an exact ${key} or use unset to clear the override.`;
+      if ((wifi || cmrSettings(menu)) && !list)
+        return `Error: Supply an exact ${key} or use unset to clear the override.`;
       continue;
     }
     for (const name of new Set(list ? String(names).split(",") : [String(names)])) {
@@ -305,6 +362,22 @@ export function serviceResetError(menu: string, current: Record<string, string>,
     return "Error: Specify enabled explicitly to avoid changing service access by omission.";
   if ((menu === "/ip/proxy" || menu === "/ip/socks") && values.enabled !== false)
     return "Error: Reset the proxy with enabled=false. Review access controls before enabling it separately.";
+  if (cmrSettings(menu)) {
+    if (values["pairing-requirement"] === undefined)
+      return "Error: Supply pairing-requirement explicitly. Reset can change how devices join.";
+    if (values.enabled && values["pairing-requirement"] === "none")
+      return "Error: Choose confirm or password before enabling CMR. Automatic pairing can admit unknown peers.";
+    if (values.enabled)
+      for (const key of ["peer-id", "controller-addresses", "vrf"])
+        if (current[key] && values[key] === undefined)
+          return `Error: Preserve ${key} explicitly before enabling CMR.`;
+    if (
+      menu === "/cmr" &&
+      values["packages-cache-type"] === "directory" &&
+      !values["packages-directory"]
+    )
+      return "Error: Specify packages-directory to avoid falling back to RAM.";
+  }
   if (legacyDefaults[menu]) {
     const error = wirelessCertificateError(menu, { ...legacyDefaults[menu], ...values });
     if (error) return error;
@@ -375,11 +448,12 @@ function normalizedAddresses(value: string, mapped = false) {
   return value
     .split(",")
     .map((entry) => {
-      const [host, ...zone] = entry.split("%");
+      const [endpoint, ...vrf] = entry.split("@");
+      const [host, ...zone] = endpoint!.split("%");
       if (!host || !ipaddr.IPv6.isValid(host)) return entry;
       // Legacy CAP represents IPv4 manager addresses as ::ffff:a.b.c.d.
       const address = mapped ? ipaddr.process(host) : ipaddr.parse(host);
-      return [address.toString(), ...zone].join("%");
+      return [[address.toString(), ...zone].join("%"), ...vrf].join("@");
     })
     .join(",");
 }
@@ -395,6 +469,7 @@ export function serviceMatches(
   if (typeof value === "boolean") return actual === yesno(value);
   if (
     [
+      "upgrade-check-interval",
       "ping-timeout",
       "ping-start-after-boot",
       "interim-update",
@@ -413,10 +488,11 @@ export function serviceMatches(
   }
   if (key === "builtin-trust-store") return actual === trustScope(requested);
   if (key === "ddns-update-interval") return cloudIntervalMatches(actual, requested);
-  if (key === "trap-community") return actual.toUpperCase() === requested.toUpperCase();
-  if (key === "trap-interfaces")
+  if (key === "trap-community" || key === "peer-id")
+    return actual.toUpperCase() === requested.toUpperCase();
+  if (key === "trap-interfaces" || key === "auto-labels")
     return actual.split(",").sort().join(",") === requested.split(",").sort().join(",");
-  if (key === "caps-man-addresses" || key === "trap-target")
+  if (key === "controller-addresses" || key === "caps-man-addresses" || key === "trap-target")
     return (
       normalizedAddresses(actual, key === "caps-man-addresses") ===
       normalizedAddresses(requested, key === "caps-man-addresses")

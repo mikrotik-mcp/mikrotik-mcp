@@ -135,6 +135,8 @@ test.each([
   ["/ip/cloud", "vpn-wireguard-client-config"],
   ["/ip/cloud", "vpn-peer-private-key"],
   ["/interface/l2tp-server/server", "ipsec-secret"],
+  ["/cmr", "local-id"],
+  ["/cmr/client", "local-id"],
   ["/interface/wifi/easymesh", "dpp-priv-proto-key"],
   ["/ip/dns", "use-doh-server"],
   ["/snmp", "trap-community"],

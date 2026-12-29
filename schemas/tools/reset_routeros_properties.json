@@ -33,6 +33,11 @@
       "minLength": 1,
       "maxLength": 512
     },
+    "cmr_identity_secret": {
+      "description": "Restore a 128-hex-digit local-id from a trusted CMR backup on a disabled role. Never place it in properties. Reset preserves a readable existing identity by default.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{128}$"
+    },
     "trap_community_id": {
       "description": "For /snmp only. Select an existing /snmp/community by stable .id from read_routeros_table. Never pass the community name. Check the trap targets and version before changing the community.",
       "type": "string",
@@ -45,6 +50,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/cmr",
+        "/cmr/client",
         "/certificate/settings",
         "/ip/cloud",
         "/ip/cloud/advanced",
@@ -280,6 +287,7 @@
         "/interface/wireless/access-list",
         "/interface/wireless/connect-list",
         "/interface/wifi/security/multi-passphrase",
+        "/cmr/wifi",
         "/interface/wifi",
         "/caps-man/configuration",
         "/caps-man/security",

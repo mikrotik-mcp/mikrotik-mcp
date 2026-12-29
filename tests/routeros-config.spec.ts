@@ -155,7 +155,12 @@ test("each singleton previews its exact field set and emits only the confirmed p
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
     command.mockResolvedValueOnce("");
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
-    if (menu === "/interface/wifi/cap" || menu === "/interface/wifi/capsman")
+    if (
+      menu === "/cmr" ||
+      menu === "/cmr/client" ||
+      menu === "/interface/wifi/cap" ||
+      menu === "/interface/wifi/capsman"
+    )
       command.mockResolvedValueOnce('{"enabled":"no"}');
     if (menu === "/interface/wifi/easymesh")
       command.mockResolvedValueOnce('{"enabled":"no","dpp-onboarding":false}');
@@ -1410,6 +1415,7 @@ test("only documented writable properties can be cleared, including dotted and n
     const preview = JSON.parse((await run(tool, { menu })) as string);
     expect(preview.unset).toEqual(unset);
     const writable = new Set([...preview.values, ...preview.switches]);
+    if (preview.credential_inputs?.includes("cmr_identity_secret")) writable.add("local-id");
     expect(unset.every((key) => writable.has(key))).toBe(true);
     const info = JSON.parse(
       (await run("describe_routeros_fields", { menu, operation: "set" })) as string,
@@ -1429,7 +1435,10 @@ test("only documented writable properties can be cleared, including dotted and n
     }
     await run(tool, { menu, ...confirm, unset });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
-    expect(command.mock.calls[row ? 1 : 0]?.[0]).toBe(`${base} !${unset.join(" !")}`);
+    const expected = `${base} !${unset.join(" !")}`;
+    if (menu === "/cmr" || menu === "/cmr/client")
+      expect(command.mock.calls[0]?.[0]).toContain(`get enabled]="no") do={ ${expected} }`);
+    else expect(command.mock.calls[row ? 1 : 0]?.[0]).toBe(expected);
     menus++;
     fields += unset.length;
   }
@@ -2056,11 +2065,44 @@ test("WiFi list readback compares normalized clocks, ordered day flags and the n
   );
 });
 
+test("CMR checks the two distinct disabled SAE values and the ordered label expression", async () => {
+  const menu = "/cmr/wifi",
+    id = "*A";
+  const base = { ssid: "Office", disabled: true };
+  const row = { ".id": id, ...base, labels: ["edge", "-lab"] };
+  const req = {
+    menu,
+    id,
+    properties: {
+      ...base,
+      labels: "edge,-lab",
+      "security.sae-anti-clogging-threshold": "disabled",
+      "security.sae-max-failure-rate": "disabled",
+    },
+  };
+  const saved = {
+    ...row,
+    "security.sae-anti-clogging-threshold": 4294967295,
+    "security.sae-max-failure-rate": 0,
+  };
+  profileRead(menu, row, saved);
+  const plan = JSON.parse(z.string().parse(await run(resetTool, req)));
+  expect(plan.command).toContain('and labels="edge,-lab"');
+  const confirmed = { ...req, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, confirmed)).toContain("verified");
+  profileRead(menu, row, { ...saved, "security.sae-max-failure-rate": 4294967295 });
+  expect(await run(resetTool, confirmed)).toContain("unconfirmed");
+});
+
 test.each(Object.keys(wifiResetFields))(
   "%s reset previews each WiFi override without writing",
   async (menu) => {
     const spec = wifiResetFields[menu]!;
-    const key = menu.endsWith("/radio") ? "labels" : menu.endsWith("/network") ? "ssid" : "name";
+    const key = menu.endsWith("/radio")
+      ? "labels"
+      : menu.endsWith("/network") || menu === "/cmr/wifi"
+        ? "ssid"
+        : "name";
     const shared = menu === "/caps-man/configuration" || menu === "/caps-man/security";
     const base = { [key]: "Lab", ...(shared ? {} : { disabled: true }) };
     const row = { ".id": "*A", ...base, managed: false, running: false };
@@ -2109,14 +2151,17 @@ test.each(Object.keys(wifiResetFields))(
             : spec.switches!.split(" ").includes(k)
               ? false
               : (configChoices[menu]?.[k]?.[0] ?? examples[k] ?? "1");
-      profileRead(menu, row);
+      profileRead(
+        menu,
+        menu === "/cmr/wifi" && k === "labels" ? { ...row, labels: [String(value)] } : row,
+      );
       const result = await run(resetTool, { menu, id: "*A", properties: { ...base, [k]: value } });
       expect(result, `${menu} ${k}`).not.toContain("Error:");
       const plan = JSON.parse(z.string().parse(result));
       expect(plan.command).toContain(
         shared ? "find where .id=*A and name=" : "find where .id=*A and disabled=yes",
       );
-      if (key !== "name") expect(plan.command).toContain("and managed=no");
+      if (key !== "name" && menu !== "/cmr/wifi") expect(plan.command).toContain("and managed=no");
       expect(plan.command.replaceAll('"', "")).toContain(
         ` ${k}=${value === true ? "yes" : value === false ? "no" : String(value)} `,
       );
@@ -3630,6 +3675,88 @@ const serviceCases: [string, Record<string, boolean | number | string>, string[]
     ["1", "0", "0", "1"],
   ],
 ];
+
+test.each(["/cmr", "/cmr/client"])(
+  "%s preserves hidden pairing state and binds approval to identity changes",
+  async (menu) => {
+    const properties = { enabled: false, "pairing-requirement": "confirm" };
+    const request = { menu, properties };
+    const inspect =
+      "self reset cmd\nchild enabled arg\nchild pairing-requirement arg\nchild local-id arg";
+    const state = (key = "a", enabled = "no") =>
+      JSON.stringify({ ...properties, enabled, "local-id": key.repeat(128) });
+    const read = (key = "a", enabled = "no") =>
+      command.mockReset().mockResolvedValueOnce(inspect).mockResolvedValueOnce(state(key, enabled));
+    read();
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    expect(plan.command).toContain(`local-id=[${menu.replace("/client", " client")} get local-id]`);
+    expect(command.mock.calls[1][0]).toContain("transform=sha512");
+    expect(JSON.stringify(plan)).not.toContain("a".repeat(128));
+    const confirmed = { ...request, confirm_target: plan.confirm_target };
+    read("b");
+    expect(await run(resetTool, confirmed)).toContain("changed");
+    expect(command).toHaveBeenCalledTimes(2);
+    for (const [digest, result] of [
+      ["a", "verified"],
+      ["b", "unconfirmed"],
+    ]) {
+      read().mockResolvedValueOnce("").mockResolvedValueOnce(state(digest));
+      expect(await run(resetTool, confirmed)).toContain(result);
+    }
+    const override = { ...request, cmr_identity_secret: "c".repeat(128) };
+    read("a", "yes");
+    expect(await run(resetTool, override)).toContain("Disable CMR");
+    read();
+    const restore = JSON.parse(z.string().parse(await run(resetTool, override)));
+    expect(restore.command).toContain("<cmr_identity_secret>");
+    expect(JSON.stringify(restore)).not.toContain(override.cmr_identity_secret);
+    read();
+    expect(
+      await run(resetTool, {
+        ...override,
+        cmr_identity_secret: "d".repeat(128),
+        confirm_target: restore.confirm_target,
+      }),
+    ).toContain("changed");
+    expect(command).toHaveBeenCalledTimes(2);
+    command.mockReset();
+    expect(
+      await run("configure_routeros_settings", {
+        menu,
+        confirm_menu: menu,
+        properties: { "local-id": override.cmr_identity_secret },
+      }),
+    ).toContain("Error:");
+    expect(command).not.toHaveBeenCalled();
+    command.mockRejectedValueOnce(new Error(override.cmr_identity_secret));
+    const outcome = await run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      cmr_identity_secret: override.cmr_identity_secret,
+    });
+    expect(outcome).toContain("unconfirmed");
+    expect(outcome).not.toContain(override.cmr_identity_secret);
+    expect(command.mock.calls[0][0]).toContain('get enabled]="no"');
+  },
+);
+
+test("CMR validates timer precision, storage, peer bytes and network labels before reset", async () => {
+  for (const [menu, properties] of [
+    ["/cmr", { "upgrade-check-interval": "60.9s" }],
+    ["/cmr", { "packages-directory": "cache" }],
+    ["/cmr", { "packages-cache-limit": 4294967296 }],
+    ["/cmr/client", { "peer-id": "ABC" }],
+  ] as const)
+    expect(
+      await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
+    ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  const menu = "/cmr/wifi",
+    properties = { ssid: "Office", disabled: true };
+  profileRead(menu, { ".id": "*A", ...properties, labels: ["edge"] });
+  expect(await run(resetTool, { menu, id: "*A", properties })).toContain("Error:");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+});
 
 test.each(serviceCases)(
   "%s reset verifies every advertised service field",

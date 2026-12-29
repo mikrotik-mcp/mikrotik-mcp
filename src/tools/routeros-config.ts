@@ -1,4 +1,8 @@
 import {
+  cmrSettings,
+  cmrDigest,
+  cmrIdentity,
+  disabledCmr,
   wifiControl,
   wifiDefaultsMatch,
   wifiResetWarning,
@@ -660,6 +664,18 @@ const snmpList = z.string().refine((value) => {
   return new Set(entries).size === entries.length;
 });
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/cmr": {
+    "upgrade-check-interval": scalarText(wholeSecondTimer("10h", 60)),
+    "packages-cache-limit": numericField(z.uint32()).describe(
+      "Use an integer from 0 to 4294967295.",
+    ),
+  },
+  "/cmr/client": {
+    "peer-id": z
+      .string()
+      .regex(/^(?:[0-9a-fA-F]{2})*$/)
+      .describe("Use complete hexadecimal bytes or an empty string."),
+  },
   "/certificate/settings": {
     "builtin-trust-store": z
       .string()
@@ -2189,6 +2205,7 @@ const settingsInput = {
   ),
   confirm_routerboot: confirmRouterBoot,
   confirm_scripts: confirmScripts,
+  cmr_identity_secret: cmrIdentity,
   trap_community_id: stableId
     .optional()
     .describe(
@@ -2330,6 +2347,7 @@ const resetInput = {
       "Explicit replacement for a disabled BGP connection's TCP authentication key. Never put it in properties.",
     ),
   ...wifiCredentials,
+  cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   confirm_scripts: confirmScripts,
   menu: menuOf(resetFields),
@@ -3252,6 +3270,7 @@ export const routerConfigTools: ToolModule = [
         confirm_target,
         confirm_scripts,
         trap_community_id,
+        cmr_identity_secret,
         tcp_md5_key,
         wifi_passphrase,
         wifi_eap_password,
@@ -3281,39 +3300,46 @@ export const routerConfigTools: ToolModule = [
       )
         return "Error: Supply WiFi credentials only with the matching WiFi reset properties.";
       const shared = sharedCapsProfile(menu);
-      const warning = wifiList
-        ? "Supply disabled=true and the existing MAC and mask for access rules, interface for connection rules or group for multi-passphrases. Repeat the access decision or connect flag. Supply replacement keys separately. Omitted matchers, isolation, VLAN and expiry settings can be cleared. Review before enabling."
-        : shared
-          ? "Supply the current name of a CAPsMAN profile with no interface, configuration or provisioning references. Reset can remove security settings. Replace a stored WPA2 key explicitly with wifi_passphrase."
-          : bgp
-            ? "Specify the current name and disabled=true. On connections include instance, local.role and an explicit replacement for any TCP key. Omitting remote.address selects unnumbered BGP on the specified local.address interface. Reset can remove remote AS restrictions, filters and inherited policy. Comments, connect, listen and TTL settings can persist. Review all template consumers before enabling."
-            : profile
-              ? "Omitted WiFi overrides can be cleared, including authentication and VLAN settings. Comments may persist. Supply the current name, SSID or radio labels and disabled=true. Replace existing credentials explicitly. Check inherited settings and dependent interfaces before enabling."
-              : firewall
-                ? "Only disabled static rules can be reset. Specify chain, action and disabled=true. Omitted matchers can be cleared, broadening the rule. The comment can persist. Use an empty comment to clear it. Inspect the complete rule before enabling it separately."
-                : `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-                    menu === "/ip/cloud"
-                      ? " Supply ddns-enabled and update-time. Reset can delete the DNS name. On VPN-capable routers supply back-to-home-vpn explicitly. Enabling creates VPN access and firewall rules. Reset is blocked while Back To Home runs."
-                      : menu === "/certificate/settings"
-                        ? " Specify builtin-trust-store, crl-use and crl-download. Changing trusted authorities or revocation policy can break TLS connections."
-                        : menu === "/snmp"
-                          ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
-                          : wifiControl(menu)
-                            ? wifiResetWarning(menu)
-                            : menu === logActionMenu
-                              ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
-                                  logEmailNote
-                                }`
-                              : dhcp
-                                ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
-                                : menu === ipsecMode
-                                  ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-                                  : menu.startsWith("/tool/graphing/")
-                                    ? " Omitted allow-address can expose graphs to all clients."
-                                    : menu === "/system/clock"
-                                      ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                                      : ""
-                  }`;
+      const cmr = cmrSettings(menu);
+      if (cmr_identity_secret && (!cmr || properties?.enabled !== false))
+        return "Error: Restore a CMR identity only on a disabled role with enabled=false.";
+      const warning = cmr
+        ? "Specify enabled and pairing-requirement. Omitted settings can revert to defaults. Reset preserves the existing local-id unless you supply cmr_identity_secret on a disabled role."
+        : menu === "/cmr/wifi"
+          ? "Supply disabled=true, the current SSID and existing labels. Reset can clear VLAN and security settings. Supply replacement credentials separately."
+          : wifiList
+            ? "Supply disabled=true and the existing MAC and mask for access rules, interface for connection rules or group for multi-passphrases. Repeat the access decision or connect flag. Supply replacement keys separately. Omitted matchers, isolation, VLAN and expiry settings can be cleared. Review before enabling."
+            : shared
+              ? "Supply the current name of a CAPsMAN profile with no interface, configuration or provisioning references. Reset can remove security settings. Replace a stored WPA2 key explicitly with wifi_passphrase."
+              : bgp
+                ? "Specify the current name and disabled=true. On connections include instance, local.role and an explicit replacement for any TCP key. Omitting remote.address selects unnumbered BGP on the specified local.address interface. Reset can remove remote AS restrictions, filters and inherited policy. Comments, connect, listen and TTL settings can persist. Review all template consumers before enabling."
+                : profile
+                  ? "Omitted WiFi overrides can be cleared, including authentication and VLAN settings. Comments may persist. Supply the current name, SSID or radio labels and disabled=true. Replace existing credentials explicitly. Check inherited settings and dependent interfaces before enabling."
+                  : firewall
+                    ? "Only disabled static rules can be reset. Specify chain, action and disabled=true. Omitted matchers can be cleared, broadening the rule. The comment can persist. Use an empty comment to clear it. Inspect the complete rule before enabling it separately."
+                    : `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
+                        menu === "/ip/cloud"
+                          ? " Supply ddns-enabled and update-time. Reset can delete the DNS name. On VPN-capable routers supply back-to-home-vpn explicitly. Enabling creates VPN access and firewall rules. Reset is blocked while Back To Home runs."
+                          : menu === "/certificate/settings"
+                            ? " Specify builtin-trust-store, crl-use and crl-download. Changing trusted authorities or revocation policy can break TLS connections."
+                            : menu === "/snmp"
+                              ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
+                              : wifiControl(menu)
+                                ? wifiResetWarning(menu)
+                                : menu === logActionMenu
+                                  ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
+                                      logEmailNote
+                                    }`
+                                  : dhcp
+                                    ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+                                    : menu === ipsecMode
+                                      ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+                                      : menu.startsWith("/tool/graphing/")
+                                        ? " Omitted allow-address can expose graphs to all clients."
+                                        : menu === "/system/clock"
+                                          ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                                          : ""
+                      }`;
       if (trap_community_id && (menu !== "/snmp" || !properties))
         return "Error: Supply trap_community_id with /snmp reset properties only.";
       const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
@@ -3614,21 +3640,35 @@ export const routerConfigTools: ToolModule = [
           (await exactServiceNames(ctx, menu, properties));
         if (error) return error;
       }
-      const command = guarded
-        ? guarded.preview
-        : firewall && id
-          ? guardedFirewallReset(cmd, path, id)
-          : menu === "/ip/cloud" && args.has("back-to-home-vpn")
-            ? `:if ([/ip cloud get back-to-home-vpn]="revoked-and-disabled") do={ ${cmd.build()} } else={ :put "changed" }`
-            : menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
-              ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
-              : list && id
-                ? guardAdlist(cmd, id, !!properties.url).build()
-                : cmd.build();
+      if (cmr) {
+        const current = JSON.parse(before);
+        if (cmr_identity_secret && current.enabled !== "no")
+          return "Error: Disable CMR before replacing its local identity.";
+        if (cmr_identity_secret || current["local-id"]) {
+          properties["local-id"] = cmr_identity_secret
+            ? cmrDigest(cmr_identity_secret)
+            : current["local-id"];
+          keys.push("local-id");
+          if (!cmr_identity_secret) cmd.raw(`local-id=[${path} get local-id]`);
+        }
+      }
+      const command = cmr_identity_secret
+        ? disabledCmr(path, new Cmd(cmd.build()).set("local-id", "<cmr_identity_secret>").build())
+        : guarded
+          ? guarded.preview
+          : firewall && id
+            ? guardedFirewallReset(cmd, path, id)
+            : menu === "/ip/cloud" && args.has("back-to-home-vpn")
+              ? `:if ([/ip cloud get back-to-home-vpn]="revoked-and-disabled") do={ ${cmd.build()} } else={ :put "changed" }`
+              : menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
+                ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
+                : list && id
+                  ? guardAdlist(cmd, id, !!properties.url).build()
+                  : cmd.build();
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
       const approval = fingerprintOf("reset_routeros_properties", ctx.device, [
-        guarded?.approval ?? command,
+        guarded?.approval ?? (cmr_identity_secret ? [command, properties["local-id"]] : command),
         state,
       ]);
       if (confirm_target === undefined)
@@ -3637,7 +3677,10 @@ export const routerConfigTools: ToolModule = [
         return "Error: Device, command or target state changed. Preview again.";
       try {
         const sent = performance.now();
-        const reply = await executeMikrotikCommand(guarded?.command ?? command, ctx);
+        const actual = cmr_identity_secret
+          ? disabledCmr(path, cmd.set("local-id", cmr_identity_secret).build())
+          : (guarded?.command ?? command);
+        const reply = await executeMikrotikCommand(actual, ctx);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
           return after && guarded.verified(after)
@@ -3742,6 +3785,10 @@ export const routerConfigTools: ToolModule = [
           const saved = JSON.parse(after) as Record<string, string>;
           if (
             keys.some((key) => !serviceMatches(key, saved[key], properties[key]!)) ||
+            (cmr &&
+              Object.keys(saved).some(
+                (k) => !Object.hasOwn(properties, k) && !(k === "local-id" && properties.enabled),
+              )) ||
             (wifiControl(menu) && !wifiDefaultsMatch(menu, saved, properties))
           )
             return "Error: Service reset unconfirmed. Verify the effective configuration before retrying.";
@@ -3815,11 +3862,26 @@ export const routerConfigTools: ToolModule = [
         paypal_password,
         paypal_signature,
         trap_community_id,
+        cmr_identity_secret,
         confirm_scripts,
         confirm_routerboot,
       } = z.object(settingsInput).parse(input);
       const spec = globalSetFields[menu]!;
       const paypal = paypal_password || paypal_signature;
+      const cmr = cmrSettings(menu);
+      if (
+        cmr_identity_secret &&
+        (!cmr ||
+          properties ||
+          unset ||
+          secret ||
+          trap_community_id ||
+          web_private_password ||
+          paypal)
+      )
+        return "Error: Supply cmr_identity_secret alone on a disabled CMR role.";
+      if (cmr && unset?.includes("local-id") && properties?.enabled)
+        return "Error: Clear local-id separately before enabling CMR.";
       if (web_private_password || paypal) {
         if (menu !== "/user-manager/advanced" || confirm_menu !== menu)
           return "Error: Confirm /user-manager/advanced before changing User Manager credentials.";
@@ -3856,7 +3918,13 @@ export const routerConfigTools: ToolModule = [
         }
         return "Error: User Manager credential change unconfirmed. Verify state before retrying.";
       }
-      if (properties === undefined && !unset && !secret && !trap_community_id)
+      if (
+        properties === undefined &&
+        !unset &&
+        !secret &&
+        !trap_community_id &&
+        !cmr_identity_secret
+      )
         return preview(menu, spec);
       if (trap_community_id && (menu !== "/snmp" || secret))
         return "Error: Use trap_community_id only on /snmp without secret.";
@@ -3891,10 +3959,13 @@ export const routerConfigTools: ToolModule = [
           return unknown;
         }
       }
-      if (!trap_community_id || properties || unset) {
+      if (cmr_identity_secret) {
+        cmd.set("local-id", cmr_identity_secret);
+        changes["local-id"] = cmrDigest(cmr_identity_secret);
+      } else if (!trap_community_id || properties || unset) {
         const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
         if (problem) return problem;
-        if (menu === "/ip/socks" || menu === "/snmp" || wifiControl(menu)) {
+        if (menu === "/ip/socks" || menu === "/snmp" || wifiControl(menu) || cmr) {
           const error =
             wirelessCertificateError(menu, changes) ??
             (await exactServiceNames(ctx, menu, changes));
@@ -3947,14 +4018,21 @@ export const routerConfigTools: ToolModule = [
         cmd.set("trap-community", trap_community_id);
         changes["trap-community"] = trap_community_id;
       }
-      const result = verifySnmp
-        ? await executeMikrotikCommand(cmd.build(), ctx).catch(() => "failed")
-        : await executeMikrotikCommand(cmd.build(), ctx);
+      const actual =
+        cmr && (cmr_identity_secret || unset?.includes("local-id"))
+          ? disabledCmr(cli(menu), cmd.build())
+          : cmd.build();
+      const result =
+        verifySnmp || cmr
+          ? await executeMikrotikCommand(actual, ctx).catch(() => "failed")
+          : await executeMikrotikCommand(actual, ctx);
+      if (cmr && result.trim())
+        return "Error: CMR settings unconfirmed. Verify state before retrying. Changing local-id requires a disabled role.";
       if (verifySnmp && result.trim())
         return "Error: SNMP settings unconfirmed. Read the settings before retrying.";
       const verifyCrl = menu === "/certificate/settings" && (await isRouterOS725OrLater(ctx));
-      if (verifySnmp || ((verifyCrl || wifiControl(menu)) && !looksLikeError(result))) {
-        const label = verifySnmp ? "SNMP" : verifyCrl ? "Certificate" : "WiFi";
+      if (verifySnmp || cmr || ((verifyCrl || wifiControl(menu)) && !looksLikeError(result))) {
+        const label = cmr ? "CMR" : verifySnmp ? "SNMP" : verifyCrl ? "Certificate" : "WiFi";
         const { values, switches } = fieldsOf(serviceResetFields[menu]!);
         if (verifyCrl) values.push("current-defaults");
         const state = await readServiceState(

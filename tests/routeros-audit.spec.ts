@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { redactSecrets } from "../src/utils/redact-secrets";
 import { redact, redactAuditText } from "../src/observability/event";
 import { z } from "zod";
 import { moduleCatalog } from "../src/tools";
@@ -1877,6 +1878,14 @@ test("both special login names read the same bindings", async () => {
     "/special-login print detail show-ids",
     "/special-login print detail show-ids",
   ]);
+});
+
+test("audit masks CMR pairing identities", () => {
+  expect(redactSecrets("local-id: hidden\n/cmr set local-id=hidden")).not.toContain("hidden");
+  expect(
+    JSON.stringify(redact({ "local-id": "hidden", cmr_identity_secret: "hidden" })),
+  ).not.toContain("hidden");
+  expect(redactAuditText('/cmr client set local-id="hidden"')).not.toContain("hidden");
 });
 
 test("MQTT validates broker limits and redacts last will payloads and credentials", async () => {

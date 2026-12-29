@@ -39,12 +39,12 @@ export const globalSetFields: FieldMap = {
     unset:
       "apptraffic-devices auto-labels controller-addresses fetch-comments local-id packages-cache-limit packages-cache-type packages-directory pairing-requirement track-topology upgrade-check-interval",
     values:
-      "apptraffic-devices auto-labels controller-addresses local-id packages-cache-limit packages-cache-type packages-directory pairing-requirement upgrade-check-interval",
+      "apptraffic-devices auto-labels controller-addresses packages-cache-limit packages-cache-type packages-directory pairing-requirement upgrade-check-interval",
     switches: "enabled fetch-comments track-topology",
   },
   "/cmr/client": {
     unset: "controller-addresses local-id pairing-requirement peer-id vrf",
-    values: "controller-addresses local-id pairing-requirement peer-id vrf",
+    values: "controller-addresses pairing-requirement peer-id vrf",
     switches: "enabled",
   },
   "/interface/wifi/dashboard/settings": {
@@ -1369,6 +1369,8 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/cmr": globalSetFields["/cmr"]!,
+  "/cmr/client": globalSetFields["/cmr/client"]!,
   "/certificate/settings": {
     values: "builtin-trust-store crl-store",
     switches: "crl-download crl-use",
@@ -2767,6 +2769,7 @@ export const wifiListResetFields: FieldMap = {
     rowSetFields["/interface/wifi/security/multi-passphrase"]!,
 };
 export const wifiResetFields: FieldMap = {
+  "/cmr/wifi": rowSetFields["/cmr/wifi"]!,
   "/interface/wifi": {
     values: [
       ...dedicatedEditFields["/interface/wifi"]!.values!.split(" ").filter(
@@ -3463,6 +3466,8 @@ export const ponCredentials = {
   "serial-number": "pon_serial_number",
 } as const;
 const editableResetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/cmr": { "local-id": "cmr_identity_secret" },
+  "/cmr/client": { "local-id": "cmr_identity_secret" },
   "/snmp": { "trap-community": "trap_community_id" },
   "/interface/wifi/configuration": stationCredentials,
   "/interface/wifi/network": stationCredentials,
@@ -3472,6 +3477,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/cmr/wifi": stationCredentials,
   ...editableResetCredentials,
   "/interface/wifi/access-list": { passphrase: "wifi_passphrase" },
   "/interface/wifi/security/multi-passphrase": { passphrase: "wifi_passphrase" },

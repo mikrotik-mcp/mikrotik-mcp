@@ -741,6 +741,25 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset CMR settings and WiFi networks
+
+Use `reset_routeros_properties` for the [CMR controller](https://manual.mikrotik.com/docs/cli-reference/cmr/) or [client](https://manual.mikrotik.com/docs/cli-reference/cmr/client/). Omit the row ID. Specify `enabled` and `pairing-requirement`. Review omitted settings before repeating the request with `confirm_target`. This example disables the client and clears its controller addresses. Use `configure_routeros_settings` to change individual fields.
+
+```json
+{
+  "menu": "/cmr/client",
+  "reason": "Retire the old controller addresses before provisioning a replacement",
+  "properties": {
+    "enabled": false,
+    "pairing-requirement": "confirm"
+  }
+}
+```
+
+- Preserve the existing peer, controller addresses and VRF explicitly when enabling a role. Choose `confirm` or `password`. Use full VRF names. For a controller directory cache, specify an existing directory including the trailing slash. Supply the upgrade interval in whole seconds of at least one minute.
+- Treat `local-id` as a [pairing credential](https://manual.mikrotik.com/docs/management-tools/cmr/). Reset preserves an existing identity on the router. To restore a trusted backup, disable the role first and pass its 128 hexadecimal digits as `cmr_identity_secret` outside `properties`. Use this input alone for a partial change or include `enabled=false` in reset properties. Clearing `local-id` with `unset` can invalidate pairings and requires a disabled role.
+- For a [CMR WiFi network](https://manual.mikrotik.com/docs/cli-reference/cmr/wifi/), choose a disabled row by its stable ID. Repeat `disabled=true`, its SSID and any existing label expression in the same order. Supply replacement credentials separately as `wifi_passphrase` or `wifi_eap_password`. Check VLAN and security settings before enabling. Omitted overrides can disappear while comments can persist.
+
 ## Reset legacy wireless management or EasyMesh
 
 Use `reset_routeros_properties` without a row ID. Set `enabled` explicitly. Review the preview before repeating it with `confirm_target`. Resetting a controller can disconnect access points. Use `configure_routeros_settings` for a partial change that keeps the other settings.

@@ -6,6 +6,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/cmr",
+        "/cmr/client",
         "/certificate/settings",
         "/ip/cloud",
         "/ip/cloud/advanced",
@@ -241,6 +243,7 @@
         "/interface/wireless/access-list",
         "/interface/wireless/connect-list",
         "/interface/wifi/security/multi-passphrase",
+        "/cmr/wifi",
         "/interface/wifi",
         "/caps-man/configuration",
         "/caps-man/security",
@@ -256,8 +259,6 @@
         "/interface/ethernet/switch/l3hw-settings/advanced",
         "/interface/ethernet/switch/qos/settings",
         "/system/swos",
-        "/cmr",
-        "/cmr/client",
         "/interface/wireless/sniffer",
         "/interface/wireless/snooper",
         "/app/settings",
@@ -289,7 +290,6 @@
         "/interface/ethernet/switch/unicast-fdb",
         "/cmr/alert",
         "/cmr/upgrade",
-        "/cmr/wifi",
         "/ip/hotspot",
         "/ip/hotspot/profile",
         "/ip/hotspot/walled-garden",

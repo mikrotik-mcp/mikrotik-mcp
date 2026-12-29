@@ -980,7 +980,7 @@ export const settingsFields = {
   "/system/regulatory": "fcc",
   "/user/settings": "minimum-categories",
   "/cmr/client":
-    "controller-addresses,controller-identity,enabled,local-id,pairing-requirement,pairing-status,peer-id,status,vrf",
+    "controller-addresses,controller-identity,enabled,pairing-requirement,pairing-status,peer-id,status,vrf",
   "/interface/wifi/dashboard/settings": "wifi-log-bytes,wifi-log-time",
   "/system/dashboard/settings": "uplink-interfaces",
   "/tool/apptraffic": "enabled",
@@ -1000,7 +1000,7 @@ export const settingsFields = {
   // Optional model-specific settings. Never return button scripts.
 
   "/cmr":
-    "apptraffic-devices,auto-labels,controller-addresses,enabled,fetch-comments,local-id,packages-cache-limit,packages-cache-type,packages-directory,pairing-requirement,track-topology,upgrade-check-interval",
+    "apptraffic-devices,auto-labels,controller-addresses,enabled,fetch-comments,packages-cache-limit,packages-cache-type,packages-directory,pairing-requirement,track-topology,upgrade-check-interval",
   "/interface/ethernet/poe/settings":
     "version,routerboard-max-self-power,routerboard-max-total-power,poe-out-limit-power,psu-poe-out-max-power,psu1-poe-out-max-power,psu2-poe-out-max-power,jack-poe-out-max-power,jack1-poe-out-max-power,jack2-poe-out-max-power,2pin-poe-out-max-power,2pin1-poe-out-max-power,2pin2-poe-out-max-power,poe-in-poe-out-max-power,ether1-poe-in-long-cable,psu-max-power,psu1-max-power,psu2-max-power,jack-max-power,jack1-max-power,jack2-max-power,2pin-max-power,2pin1-max-power,2pin2-max-power,poe-in-max-power",
   "/interface/ethernet/switch/l3hw-settings":
