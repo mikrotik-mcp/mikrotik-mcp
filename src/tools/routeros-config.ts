@@ -6,6 +6,7 @@ import {
 } from "./_service-reset";
 import { bandwidthSessions, bandwidthPort, bandwidthPrefix } from "./tool-bandwidth-server";
 import { cacheSize, kibibytes } from "./web-proxy";
+import { flowMenu, flowSource, flowPath, flowAddress, verifyFlowTarget } from "./_flow-target";
 import { macAccessCommand } from "./tool-mac-server";
 import { filterMismatch } from "./routing-filter";
 import { isPonChange, ponInputs, writePon } from "./_pon";
@@ -130,6 +131,9 @@ import {
   wholeSecondTimer,
   flowCache,
   flowTimeout,
+  watchdogAddress,
+  watchdogTimeout,
+  watchdogDelay,
   accountingInterval,
   ospfLinkTimer,
 } from "../core/schema";
@@ -370,7 +374,7 @@ const firewallHelper = "/ip/firewall/service-port";
 const hotspotHelper = "/ip/hotspot/service-port";
 const layer7 = "/ip/firewall/layer7-protocol";
 const mappingMenus = new Set(["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"]);
-const verifiedIpRows = new Set([firewallHelper, hotspotHelper, layer7, ...mappingMenus]);
+const verifiedIpRows = new Set([flowMenu, firewallHelper, hotspotHelper, layer7, ...mappingMenus]);
 
 function helperPorts(minimum: 0 | 1) {
   return scalarText(
@@ -621,6 +625,21 @@ const listenPort = numericField(portNumber()).describe("Use a port from 1 to 655
 const serviceCount = integer(1, 4294967295).describe("Use an integer from 1 to 4294967295.");
 const serviceAddress = z.union([z.ipv4(), z.ipv6()]).describe("Use a single IPv4 or IPv6 address.");
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [flowMenu]: {
+    "src-address": flowAddress,
+    "dst-address": flowAddress,
+    port: listenPort,
+    "v9-template-refresh": serviceCount,
+    "v9-template-timeout": scalarText(flowTimeout),
+  },
+  "/system/watchdog": {
+    "ping-timeout": scalarText(watchdogTimeout),
+    "ping-start-after-boot": scalarText(watchdogDelay),
+    "watch-address": watchdogAddress,
+    "send-email-to": z.string().describe("Trusted recipient or empty to clear."),
+    "send-email-from": z.string().describe("Sender override or empty to clear."),
+    "send-smtp-server": z.string().describe("Server override or empty to clear."),
+  },
   "/tool/mac-server": accessList,
   "/tool/mac-server/mac-winbox": accessList,
   "/ip/traffic-flow": {
@@ -1093,6 +1112,11 @@ async function ipRowError(
       (!changes.interface || !changes.type || typeof changes.disabled !== "boolean")
     )
       return "Error: Supply interface, type and disabled. Reset can otherwise leave an invalid interface.";
+    if (
+      menu === flowMenu &&
+      (!changes["dst-address"] || !changes["src-address"] || typeof changes.disabled !== "boolean")
+    )
+      return "Error: Supply dst-address, src-address and disabled. Reset can retain the previous collector addresses.";
     if (menu === layer7 && (!changes.name || typeof changes.regexp !== "string"))
       return "Error: Supply name and regexp. Reset clears omitted Layer7 fields.";
   }
@@ -1145,6 +1169,7 @@ async function verifyRowSettings(
   changes: NonNullable<z.infer<typeof properties>>,
   unset: string[] = [],
 ) {
+  if (path === flowPath) return verifyFlowTarget(ctx, id, changes);
   const check = new Cmd(`${path} print count-only where`).set(".id", id);
   // CHR 7.26rc4 accepts !certificate, !verify-peer and !isolate-controllers without clearing them.
   const defaults: Record<string, string | boolean> = {
@@ -1945,6 +1970,10 @@ async function applyFields(
         );
         if (!pair.success) return `Error: Invalid upload/download value for ${key}.`;
         cmd.set(key, queuePair(pair.data)!);
+      } else if (menu === flowMenu && key === "src-address") {
+        const source = await flowSource(ctx, String(scalar), row ?? changes["copy-from"]);
+        if (!source) return "Error: Cannot verify the existing Traffic Flow source address.";
+        cmd.set(key, source);
       } else cmd.set(key, scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
@@ -3093,7 +3122,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target, confirm_scripts } = z
@@ -3166,7 +3195,15 @@ export const routerConfigTools: ToolModule = [
         if (error) return error;
       }
       if (keys.length || menu === selectRule) {
-        const problem = await applyFields(ctx, menu, cmd, spec, properties);
+        const problem = await applyFields(
+          ctx,
+          menu,
+          cmd,
+          spec,
+          properties,
+          [],
+          menu === flowMenu ? id : undefined,
+        );
         if (problem) return problem;
       }
       if (verifiedIpRows.has(menu)) {

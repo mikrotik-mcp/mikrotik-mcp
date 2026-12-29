@@ -1369,6 +1369,13 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/system/resource/hardware/usb-settings":
+    globalSetFields["/system/resource/hardware/usb-settings"]!,
+  "/system/watchdog": {
+    values:
+      "ping-start-after-boot ping-timeout send-email-from send-email-to send-smtp-server watch-address",
+    switches: "auto-send-supout automatic-supout watchdog-timer",
+  },
   "/ip/traffic-flow": {
     values:
       "active-flow-timeout cache-entries inactive-flow-timeout interfaces sampling-interval sampling-space",
@@ -1448,6 +1455,7 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/traffic-flow/target": rowSetFields["/ip/traffic-flow/target"]!,
   "/ip/firewall/service-port": rowSetFields["/ip/firewall/service-port"]!,
   "/ip/hotspot/service-port": rowSetFields["/ip/hotspot/service-port"]!,
   "/ip/firewall/layer7-protocol": rowSetFields["/ip/firewall/layer7-protocol"]!,

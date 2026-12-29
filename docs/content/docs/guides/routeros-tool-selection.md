@@ -567,6 +567,32 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Select a Traffic Flow collector or reset a watchdog
+
+`list_traffic_flow_targets` shows stable IDs. Multiple rows can have the same address and port. Pass `numbers` to `remove_traffic_flow_target` to select one row. An address alone must resolve to one row. If you also supply `dst_address`, it must match the selected ID.
+
+A target reset can retain old addresses. To preview a disabled target with automatic source selection, replace `*4` with its current ID.
+
+```json
+{
+  "menu": "/ip/traffic-flow/target",
+  "id": "*4",
+  "properties": {
+    "disabled": true,
+    "dst-address": "192.0.2.31",
+    "src-address": "0.0.0.0",
+    "version": "ipfix",
+    "v9-template-timeout": "2m"
+  }
+}
+```
+
+The preview may show `src-address=::` when clearing a previous IPv6 source. RouterOS reports automatic selection as `0.0.0.0`. Use whole seconds for template timeouts. Review the collector before enabling export because it receives connection metadata.
+
+For `/system/watchdog`, explicitly supply `watchdog-timer`, `watch-address`, `automatic-supout` and `auto-send-supout` in the reset preview. Use `watch-address=none` to stop ping monitoring. Six failed pings can reboot the router repeatedly. Allow enough time for the link to start after boot. Use 10 ms increments for `ping-start-after-boot` and whole seconds from 10 to 600 for `ping-timeout`. Specify a trusted recipient before enabling support file delivery. In `set_watchdog`, an empty string clears an email override.
+
+For `/system/resource/hardware/usb-settings`, explicitly supply `authorization`. Disabling this requirement lets USB devices become usable without individual approval.
+
 ## Reset a service or accounting policy
 
 Use `reset_routeros_properties` for a full reset of Traffic Flow, SMB, Bandwidth Server, incoming RADIUS, SOCKS, Web Proxy, user or PPP AAA, MAC Telnet, MAC WinBox or MAC ping. Read the current settings first. Omitted values can revert to defaults. Use the dedicated update tool to change individual fields.

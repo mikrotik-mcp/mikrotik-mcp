@@ -12,7 +12,7 @@ import { z } from "zod";
 import { fingerprintOf } from "../core/approvals";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { isRouterOS6, legacyPrint, specialLoginPrint } from "../core/routeros-v6";
-import { ntpKeyReference } from "../core/schema";
+import { ntpKeyReference, watchdogAddress, watchdogTimeout, watchdogDelay } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -698,29 +698,27 @@ export const systemConfigTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Writes the hardware/software watchdog timer settings (`/system watchdog set`). " +
-      "Use to enable automatic reboots when the device becomes unresponsive " +
-      "(triggered when pings to `watch_address` fail). " +
-      "To read current settings use `get_watchdog`. " +
-      "Accepts `watchdog_timer` (enable HW watchdog), `watch_address` (IP to ping), " +
-      "`ping_timeout` (e.g. `1m`), `no_ping_delay` (e.g. `5m`), " +
+      "The software timer handles an unresponsive system. Six failed pings can trigger repeated reboots independently. Use watch_address=none to stop ping monitoring. " +
+      "Read get_watchdog first. Use ping_start_after_boot or its legacy alias no_ping_delay. " +
+      "Other options include " +
       "`automatic_supout` (generate diagnostic file on crash), " +
       "`auto_send_supout` (email the diagnostic). " +
       "Returns the updated watchdog configuration on success.",
     inputSchema: {
-      send_email_from: z.string().trim().min(1).optional(),
+      send_email_from: z.string().trim().optional().describe("Empty clears the sender override."),
       send_email_to: z
         .string()
         .trim()
-        .min(1)
         .optional()
-        .describe("Trusted recipient for support files when automatic sending is enabled"),
-      send_smtp_server: z.string().trim().min(1).optional(),
-
-      watchdog_timer: z.boolean().optional().describe("Enable the hardware watchdog timer"),
-      watch_address: z.string().optional().describe("Address to ping; reboot if unreachable"),
-      ping_timeout: z.string().optional().describe("e.g. '1m'"),
-      ping_start_after_boot: z.string().trim().min(1).optional(),
-      no_ping_delay: z.string().optional().describe("e.g. '5m'"),
+        .describe("Trusted recipient for support files. Empty clears the address."),
+      send_smtp_server: z.string().trim().optional().describe("Empty clears the server override."),
+      watchdog_timer: z.boolean().optional().describe("Enable the timer for system hangs"),
+      watch_address: watchdogAddress.optional(),
+      ping_timeout: watchdogTimeout.optional(),
+      ping_start_after_boot: watchdogDelay.optional(),
+      no_ping_delay: watchdogDelay
+        .optional()
+        .describe("Legacy alias for ping_start_after_boot. Use 10ms increments."),
       automatic_supout: z
         .boolean()
         .optional()
@@ -738,13 +736,12 @@ export const systemConfigTools: ToolModule = [
         .opt("ping-timeout", a.ping_timeout)
         .opt("ping-start-after-boot", a.ping_start_after_boot ?? a.no_ping_delay)
         .bool("automatic-supout", a.automatic_supout)
-        .opt("send-email-from", a.send_email_from)
-        .opt("send-email-to", a.send_email_to)
-        .opt("send-smtp-server", a.send_smtp_server)
-        .bool("auto-send-supout", a.auto_send_supout)
-        .build();
-      if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("auto-send-supout", a.auto_send_supout);
+      if (a.send_email_from !== undefined) cmd.set("send-email-from", a.send_email_from);
+      if (a.send_email_to !== undefined) cmd.set("send-email-to", a.send_email_to);
+      if (a.send_smtp_server !== undefined) cmd.set("send-smtp-server", a.send_smtp_server);
+      if (cmd.build() === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to set watchdog: ${result}`;
 
       const details = await executeMikrotikCommand("/system watchdog print", ctx);

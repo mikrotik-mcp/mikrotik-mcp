@@ -4,36 +4,50 @@
   "type": "object",
   "properties": {
     "send_email_from": {
-      "type": "string",
-      "minLength": 1
+      "description": "Empty clears the sender override.",
+      "type": "string"
     },
     "send_email_to": {
-      "description": "Trusted recipient for support files when automatic sending is enabled",
-      "type": "string",
-      "minLength": 1
+      "description": "Trusted recipient for support files. Empty clears the address.",
+      "type": "string"
     },
     "send_smtp_server": {
-      "type": "string",
-      "minLength": 1
+      "description": "Empty clears the server override.",
+      "type": "string"
     },
     "watchdog_timer": {
-      "description": "Enable the hardware watchdog timer",
+      "description": "Enable the timer for system hangs",
       "type": "boolean"
     },
     "watch_address": {
-      "description": "Address to ping; reboot if unreachable",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "pattern": "^[^,\\p{Cc}]+$",
+          "description": "One IPv6 address, optionally scoped to an interface, e.g. fe80::1%ether3."
+        }
+      ],
+      "description": "Use a single IPv4 or IPv6 address (optional %interface) or none. Six failed pings can trigger repeated reboots."
     },
     "ping_timeout": {
-      "description": "e.g. '1m'",
-      "type": "string"
+      "type": "string",
+      "description": "Time for six watchdog pings. Use whole seconds from 10s to 10m."
     },
     "ping_start_after_boot": {
       "type": "string",
-      "minLength": 1
+      "description": "Delay after boot before pinging. Use 0..42949672950ms in 10ms increments."
     },
     "no_ping_delay": {
-      "description": "e.g. '5m'",
+      "description": "Legacy alias for ping_start_after_boot. Use 10ms increments.",
       "type": "string"
     },
     "automatic_supout": {

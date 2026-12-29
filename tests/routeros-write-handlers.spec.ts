@@ -225,6 +225,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!args) return [];
     if (tool.name === "enable_disk_self_encryption") Object.assign(args, opalActivation);
     if (tool.name === "add_ipv6_dhcp_binding") args.iaid = 0;
+    if (tool.name === "remove_traffic_flow_target") args.numbers = "*A";
     if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
     if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";
     if (tool.name === "add_ipv6_route")
@@ -294,6 +295,8 @@ beforeEach(() => {
     if (text.includes("/disk set numbers=*2 self-encryption-password=")) return "sent";
     if (text.includes("count-only")) {
       if (
+        (text.includes("/ip traffic-flow target print count-only where .id=") &&
+          command.mock.calls.some(([cmd]) => cmd.startsWith("/ip traffic-flow target remove "))) ||
         text.includes("/ip pool used ") ||
         text.includes("/ip pool print count-only where next-pool=") ||
         text.includes("/ip pool print count-only where .id=") ||
@@ -313,6 +316,7 @@ beforeEach(() => {
     if (
       text.startsWith(":put [/interface dot1x server find where ") ||
       text.startsWith(":put [/interface dot1x client find where ") ||
+      text.startsWith(":put [/ip traffic-flow target find where ") ||
       text.startsWith(":put [/ip address find where ") ||
       text.startsWith(":put [/ipv6 address find where ") ||
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||

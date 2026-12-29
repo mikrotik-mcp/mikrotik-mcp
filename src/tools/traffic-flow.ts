@@ -13,13 +13,15 @@
  * descriptions the model reads.
  */
 import { flowCache, flowTimeout } from "../core/schema";
+import { rowId } from "./_row-operation";
+import { flowPath, flowAddress, flowSource, verifyFlowTarget } from "./_flow-target";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
 import { exactServiceNames } from "./_service-reset";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, yesno, quoted } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, yesno } from "../core/routeros";
 import { getConfig, resolveDeviceName } from "../core/runtime";
 import {
   applicationName,
@@ -220,7 +222,10 @@ export const trafficFlowTools: ToolModule = [
       "page is empty. To add one use add_traffic_flow_target.",
     async handler(_a, ctx) {
       ctx.info("Listing traffic-flow targets");
-      const result = await executeMikrotikCommand("/ip traffic-flow target print detail", ctx);
+      const result = await executeMikrotikCommand(
+        "/ip traffic-flow target print detail show-ids",
+        ctx,
+      );
       if (looksLikeError(result)) return `Failed to list traffic-flow targets: ${result}`;
       return isEmpty(result)
         ? "No traffic-flow targets configured — the device is exporting nowhere."
@@ -245,9 +250,7 @@ export const trafficFlowTools: ToolModule = [
       disabled: z.boolean().optional(),
       src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
 
-      dst_address: z
-        .string()
-        .describe("Collector IP — the address of this MCP host as the router sees it"),
+      dst_address: flowAddress.describe("Collector IPv4 or IPv6 address as seen by the router."),
       port: z.coerce
         .number()
         .int()
@@ -263,36 +266,39 @@ export const trafficFlowTools: ToolModule = [
         .number()
         .int()
         .positive()
+        .max(4294967295)
         .optional()
         .describe("Packets between template resends (v9/IPFIX)"),
-      v9_template_timeout: z
-        .string()
-        .optional()
-        .describe('Time between template resends, e.g. "30s" — lower means faster first decode'),
+      v9_template_timeout: flowTimeout.optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding traffic-flow target ${a.dst_address}`);
-      const cmd = new Cmd("/ip traffic-flow target add")
-        .opt("src-address", a.src_address)
-        .set("dst-address", a.dst_address)
-        .opt("port", a.port ?? (a.copy_from ? undefined : 2055))
-        .opt("version", a.version ?? (a.copy_from ? undefined : "9"))
-        .opt("v9-template-refresh", a.v9_template_refresh)
-        .opt("v9-template-timeout", a.v9_template_timeout)
-        .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/ip traffic-flow target", cmd, ctx, a);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add traffic-flow target: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ip traffic-flow target print detail where dst-address=${quoted(a.dst_address)}`,
-        ctx,
+      const source = a.src_address && (await flowSource(ctx, a.src_address, a.copy_from));
+      if (a.src_address !== undefined && !source)
+        return "Error: Cannot verify the existing Traffic Flow source address.";
+      const settings = {
+        "src-address": source,
+        "dst-address": a.dst_address,
+        port: a.port ?? (a.copy_from ? undefined : 2055),
+        version: a.version ?? (a.copy_from ? undefined : "9"),
+        "v9-template-refresh": a.v9_template_refresh,
+        "v9-template-timeout": a.v9_template_timeout,
+        disabled: a.disabled,
+      };
+      const cmd = new Cmd(`${flowPath} add`);
+      for (const [key, value] of Object.entries(settings)) {
+        if (typeof value === "boolean") cmd.bool(key, value);
+        else cmd.opt(key, value);
+      }
+      const result = await addVerifiedRow(flowPath, cmd, ctx, a, (id) =>
+        verifyFlowTarget(ctx, id, settings),
       );
+      if (result.startsWith("Error:")) return result;
       const note =
         a.version === "5" || a.version === "1"
           ? "\n\nNote: v5/v1 carry IPv4 only — IPv6 flows will be missing. Prefer version=9 or ipfix."
           : "";
-      return `Traffic-flow target added:\n\n${details}${note}`;
+      return `${result}${note}`;
     },
   }),
 
@@ -301,27 +307,28 @@ export const trafficFlowTools: ToolModule = [
     title: "Remove Traffic Flow Target",
     annotations: DESTRUCTIVE,
     description:
-      "Removes a flow collector target (`/ip traffic-flow target remove`), stopping export to that " +
-      "address. Verifies the target exists first. " +
-      "Removing every target leaves flow export enabled but going nowhere — to stop collection " +
-      "entirely also set enabled=no with set_traffic_flow_settings.",
+      "Remove one Traffic Flow collector using its stable numbers ID from list_traffic_flow_targets or a unique dst_address. When both are provided, they must match the same row. This leaves the global exporter setting unchanged.",
     inputSchema: {
-      dst_address: z.string().describe("Collector address of the target to remove"),
+      dst_address: flowAddress.optional(),
+      numbers: rowId.optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Removing traffic-flow target ${a.dst_address}`);
-      const count = await executeMikrotikCommand(
-        `/ip traffic-flow target print count-only where dst-address=${quoted(a.dst_address)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `No traffic-flow target for '${a.dst_address}'.`;
-
-      const result = await executeMikrotikCommand(
-        `/ip traffic-flow target remove [find dst-address=${quoted(a.dst_address)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove traffic-flow target: ${result}`;
-      return `Traffic-flow target '${a.dst_address}' removed.`;
+      if (!a.dst_address && !a.numbers) return "Error: Supply numbers or a unique dst_address.";
+      const find = new Cmd(`${flowPath} find where`).opt(".id", a.numbers);
+      if (a.numbers && a.dst_address) find.raw("and");
+      find.opt("dst-address", a.dst_address);
+      const found = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+      if (!found) return "No traffic-flow target matches the selector.";
+      const id = rowId.safeParse(found);
+      if (!id.success || (a.numbers && a.numbers.toUpperCase() !== found.toUpperCase()))
+        return "Error: Cannot identify a single target. Refresh list_traffic_flow_targets and supply its numbers ID.";
+      const remove = new Cmd(`${flowPath} remove`).set("numbers", id.data);
+      const result = await executeMikrotikCommand(remove.build(), ctx);
+      if (looksLikeError(result)) return "Error: Failed to remove Traffic Flow target.";
+      const check = new Cmd(`${flowPath} print count-only where`).set(".id", id.data);
+      if (result.trim() || (await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Removal unconfirmed. Refresh list_traffic_flow_targets.";
+      return `Traffic-flow target ${id.data} removed.`;
     },
   }),
 

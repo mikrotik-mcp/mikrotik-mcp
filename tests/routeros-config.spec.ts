@@ -36,6 +36,7 @@ beforeEach(() => command.mockReset());
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const checkedIpRows = [
+  "/ip/traffic-flow/target",
   ...mappingRows,
   "/ip/firewall/layer7-protocol",
   "/ip/firewall/service-port",
@@ -2689,6 +2690,22 @@ const serviceCases: [string, Record<string, boolean | number | string>, string[]
   ["/tool/mac-server", { "allowed-interface-list": "none" }, ["1"]],
   ["/tool/mac-server/mac-winbox", { "allowed-interface-list": "none" }, ["1"]],
   ["/tool/mac-server/ping", { enabled: false }, []],
+  [
+    "/system/watchdog",
+    {
+      "auto-send-supout": false,
+      "automatic-supout": true,
+      "watchdog-timer": true,
+      "watch-address": "none",
+      "send-email-to": "admin@example.invalid",
+      "send-email-from": "watch@example.invalid",
+      "send-smtp-server": "mail.example.invalid",
+      "ping-start-after-boot": "1510ms",
+      "ping-timeout": "11s",
+    },
+    [],
+  ],
+  ["/system/resource/hardware/usb-settings", { authorization: false }, []],
 ];
 
 test.each(serviceCases)(
@@ -2848,4 +2865,149 @@ test("reject a preview when the router returns incomplete or extra service setti
       "Cannot verify",
     );
   }
+});
+
+test("Watchdog advertises one scoped IPv6 address in its schema", () => {
+  const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === "set_watchdog")!;
+  const schema = z.toJSONSchema(tool.inputSchema!.watch_address!, { io: "input" });
+  expect(JSON.stringify(schema)).toContain("fe80::1%ether3");
+  expect(JSON.stringify(schema)).not.toContain("DHCPv6");
+});
+test("Watchdog keeps explicit mail clears, distinct timer resolutions and the legacy alias", async () => {
+  command.mockResolvedValue("");
+  await run("set_watchdog", {
+    send_email_from: "",
+    send_email_to: "",
+    send_smtp_server: "",
+    watch_address: "none",
+    ping_timeout: "10s",
+    no_ping_delay: "1510ms",
+  });
+  const cmd = command.mock.calls[0][0];
+  expect(cmd).toContain('send-email-from="" send-email-to="" send-smtp-server=""');
+  expect(cmd).toContain("ping-timeout=10s ping-start-after-boot=1510ms");
+  await run("set_watchdog", {
+    ping_start_after_boot: "42949672950ms",
+    ping_timeout: "10m",
+    watch_address: "fe80::1%ether3",
+  });
+  expect(command.mock.calls[2][0]).toContain("ping-start-after-boot=42949672950ms");
+  expect(await run("set_watchdog", { no_ping_delay: "0s", ping_start_after_boot: "0s" })).toContain(
+    "Choose one",
+  );
+});
+test.each([
+  ["set_watchdog", { ping_timeout: "9s" }],
+  ["set_watchdog", { ping_timeout: "10.5s" }],
+  ["set_watchdog", { ping_timeout: "601s" }],
+  ["set_watchdog", { ping_start_after_boot: "1501ms" }],
+  ["set_watchdog", { no_ping_delay: "42949672960ms" }],
+  ["set_watchdog", { watch_address: "2001:db8::1,2001:db8::2" }],
+  ["set_watchdog", { watch_address: "bad-address" }],
+  ["add_traffic_flow_target", { dst_address: "collector.example.invalid" }],
+  ["add_traffic_flow_target", { dst_address: "192.0.2.1", v9_template_timeout: "1500ms" }],
+  ["add_traffic_flow_target", { dst_address: "192.0.2.1", v9_template_refresh: 4294967296 }],
+] as const)("%s rejects unusable targets or lossy timers before writing", async (name, args) => {
+  await expect(run(name, args)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("Watchdog recognizes omitted mail fields and requires explicit reboot and delivery controls", async () => {
+  const [menu, properties] = serviceCases[11];
+  const inspect = ["self reset cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join(
+    "\n",
+  );
+  const state = JSON.stringify({
+    "watchdog-timer": true,
+    "watch-address": "none",
+    "automatic-supout": true,
+    "auto-send-supout": false,
+    "ping-timeout": "00:01:00",
+    "ping-start-after-boot": "00:05:00",
+  });
+  const read = () => command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(state);
+  read();
+  expect(await run(resetTool, { menu, properties: {} })).toContain("watchdog-timer");
+  read();
+  expect(
+    await run(resetTool, {
+      menu,
+      properties: { ...properties, "auto-send-supout": true, "send-email-to": "" },
+    }),
+  ).toContain("trusted send-email-to");
+  read();
+  const plan = JSON.parse((await run(resetTool, { menu, properties })) as string);
+  expect(plan.confirm_target).toBeTruthy();
+  command
+    .mockResolvedValueOnce("self reset cmd\nchild authorization arg")
+    .mockResolvedValueOnce('{"authorization":true}');
+  expect(await run(resetTool, { menu: serviceCases[12][0], properties: {} })).toContain(
+    "Specify authorization",
+  );
+});
+test("Flow reset binds the source family and verifies all fields against the same target", async () => {
+  const menu = "/ip/traffic-flow/target",
+    id = "*4",
+    properties = {
+      disabled: true,
+      "dst-address": "192.0.2.31",
+      "src-address": "0.0.0.0",
+      port: 2155,
+      version: "ipfix",
+      "v9-template-refresh": 200,
+      "v9-template-timeout": "120s",
+    };
+  const inspect = [
+    "self reset cmd",
+    "child numbers arg",
+    ...Object.keys(properties).map((k) => `child ${k} arg`),
+  ].join("\n");
+  const read = () =>
+    command
+      .mockReset()
+      .mockResolvedValueOnce("2001:db8::1")
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*4 X src-address=2001:db8::1 dst-address=192.0.2.3");
+  expect(await run(resetTool, { menu, id, properties: { disabled: true } })).toContain(
+    "Supply dst-address",
+  );
+  expect(command).not.toHaveBeenCalled();
+  read();
+  const plan = JSON.parse((await run(resetTool, { menu, id, properties })) as string);
+  expect(plan.command).toContain("reset numbers=*4");
+  expect(plan.command).toContain("src-address=::");
+  for (const [count, result] of [
+    ["1", "verified"],
+    ["0", "unconfirmed"],
+  ]) {
+    read()
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*4 X")
+      .mockResolvedValueOnce(count);
+    expect(
+      await run(resetTool, { menu, id, properties, confirm_target: plan.confirm_target }),
+    ).toContain(result);
+    const check = command.mock.calls.at(-1)![0];
+    expect(check).toContain("count-only where .id=*4");
+    for (const [key, value] of Object.entries(properties))
+      expect(check).toContain(`and ${key}=${value === true ? "yes" : String(value)}`);
+  }
+});
+test("Flow edits reject invalid fields or an unreadable source family", async () => {
+  const menu = "/ip/traffic-flow/target",
+    id = "*4";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id, confirm_target: `${menu} ${id}`, properties });
+  for (const props of [
+    { "v9-template-timeout": "0s" },
+    { "v9-template-refresh": 4294967296 },
+    { "dst-address": "wrong" },
+    { port: 0 },
+  ] as const)
+    expect(await edit(props)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("failure: no such item");
+  expect(await edit({ "src-address": "0.0.0.0" })).toContain("Cannot verify");
+  expect(command).toHaveBeenCalledTimes(1);
 });

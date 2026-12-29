@@ -84,6 +84,7 @@ test("setting traffic-flow requires at least one option and confirms the applied
 });
 
 test("adding a collector includes all export settings and warns when legacy v5 loses IPv6", async () => {
+  mocks.command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
   const result = await call("add_traffic_flow_target", {
     dst_address: "192.0.2.40",
     port: 2055,
@@ -99,23 +100,50 @@ test("adding a collector includes all export settings and warns when legacy v5 l
   mocks.command.mockResolvedValueOnce("failure: denied");
   expect(
     await call("add_traffic_flow_target", { dst_address: "192.0.2.40", port: 2055, version: "9" }),
-  ).toContain("Failed to add");
+  ).toContain("rejected creation");
 });
 
-test("removal does not issue a write for an absent collector", async () => {
-  mocks.command.mockResolvedValueOnce("0");
-  expect(await call("remove_traffic_flow_target", { dst_address: "192.0.2.40" })).toContain(
-    "No traffic-flow target",
-  );
-  expect(mocks.command).toHaveBeenCalledTimes(1);
-  mocks.command.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: denied");
-  expect(await call("remove_traffic_flow_target", { dst_address: "192.0.2.40" })).toContain(
-    "Failed to remove",
-  );
-  mocks.command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
-  expect(await call("remove_traffic_flow_target", { dst_address: "192.0.2.40" })).toContain(
-    "removed",
-  );
+test("only one identified Flow target can be removed, even with duplicate collector addresses", async () => {
+  const remove = "remove_traffic_flow_target",
+    target = { dst_address: "192.0.2.40" };
+  expect(await call(remove)).toContain("Supply numbers");
+  expect(mocks.command).not.toHaveBeenCalled();
+  for (const [response, error] of [
+    ["", "No traffic-flow"],
+    ["*2;*3", "single target"],
+    ["failure: interrupted", "single target"],
+  ]) {
+    mocks.command.mockResolvedValueOnce(response);
+    expect(await call(remove, target)).toContain(error);
+  }
+  expect(mocks.command).toHaveBeenCalledTimes(3);
+  mocks.command.mockResolvedValueOnce("*3").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await call(remove, { ...target, numbers: "*3" })).toContain("removed");
+  expect(mocks.command.mock.calls[3][0]).toContain("find where .id=*3 and dst-address=192.0.2.40");
+  expect(mocks.command.mock.calls[4][0]).toBe("/ip traffic-flow target remove numbers=*3");
+  expect(mocks.command.mock.calls[5][0]).toContain("where .id=*3");
+  mocks.command.mockResolvedValueOnce("*2").mockResolvedValueOnce("failure: denied");
+  expect(await call(remove, target)).toContain("Failed to remove");
+  mocks.command.mockResolvedValueOnce("*4").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await call(remove, { numbers: "*4" })).toContain("unconfirmed");
+});
+
+test("Flow copies clear an IPv6 source with :: and check the returned ID for auto selection", async () => {
+  mocks.command
+    .mockResolvedValueOnce("2001:db8::1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  const result = await call("add_traffic_flow_target", {
+    copy_from: "*B",
+    dst_address: "2001:db8::2",
+    src_address: "0.0.0.0",
+    disabled: true,
+  });
+  expect(mocks.command.mock.calls[2][0]).toContain("src-address=::");
+  expect(mocks.command.mock.calls[4][0]).toContain("where .id=*C and src-address=0.0.0.0");
+  expect(result).toContain("unconfirmed");
 });
 
 test("host collector lifecycle reports running, bind failure, success, and stop", async () => {

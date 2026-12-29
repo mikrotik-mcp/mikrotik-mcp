@@ -71,22 +71,53 @@ export const wifiSsidValue = z
   .describe("SSID up to 32 UTF-8 bytes.");
 export const wifiSsid = wifiSsidValue.min(1).describe(wifiSsidValue.description!);
 
+function validScopedIPv6(entry: string) {
+  const [address, scope, extra] = entry.split("%");
+  return (
+    extra === undefined &&
+    z.ipv6().safeParse(address).success &&
+    (scope === undefined || scope.trim().length > 0)
+  );
+}
+
 export const dhcpv6Servers = z
   .string()
   .regex(/^[^\p{Cc}]+$/u)
   .refine(
-    (list) =>
-      list.split(",").every((entry) => {
-        const [address, scope, extra] = entry.trim().split("%");
-        return (
-          extra === undefined &&
-          z.ipv6().safeParse(address).success &&
-          (scope === undefined || scope.trim().length > 0)
-        );
-      }),
+    (list) => list.split(",").every((entry) => validScopedIPv6(entry.trim())),
     "Use comma-separated IPv6 addresses with an optional %interface per address.",
   )
   .describe("Upstream DHCPv6 servers, e.g. 2001:db8::1,fe80::2%ether3.");
+
+export const watchdogTimeout = z
+  .string()
+  .trim()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns >= 10000000000n && ns <= 600000000000n && ns % 1000000000n === 0n;
+  }, "Use whole seconds from 10s to 10m.")
+  .describe("Time for six watchdog pings. Use whole seconds from 10s to 10m.");
+export const watchdogDelay = z
+  .string()
+  .trim()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns >= 0n && ns <= 42949672950000000n && ns % 10000000n === 0n;
+  }, "Use 0..42949672950ms in 10ms increments.")
+  .describe("Delay after boot before pinging. Use 0..42949672950ms in 10ms increments.");
+export const watchdogAddress = z
+  .union([
+    z.literal("none"),
+    z.ipv4(),
+    z
+      .string()
+      .regex(/^[^,\p{Cc}]+$/u)
+      .refine((v) => v.trim() === v && validScopedIPv6(v))
+      .describe("One IPv6 address, optionally scoped to an interface, e.g. fe80::1%ether3."),
+  ])
+  .describe(
+    "Use a single IPv4 or IPv6 address (optional %interface) or none. Six failed pings can trigger repeated reboots.",
+  );
 
 export const ospfLinkTimer = z
   .string()

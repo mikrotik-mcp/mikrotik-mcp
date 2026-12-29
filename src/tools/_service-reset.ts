@@ -25,6 +25,10 @@ export async function readServiceState(
   try {
     const parts = stateSchema.parse(JSON.parse(await executeMikrotikCommand(cmd.build(), ctx)));
     if (menu === "/ip/smb") delete parts.status;
+    // Unset mail overrides are absent even with print as-value.
+    if (menu === "/system/watchdog")
+      for (const key of ["send-email-to", "send-email-from", "send-smtp-server"])
+        if (args.has(key)) parts[key] ??= "";
     const spec = serviceResetFields[menu]!;
     const allowed = [spec.values, spec.switches].join(" ").split(" ");
     if (Object.keys(parts).length !== args.size) return;
@@ -79,6 +83,19 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
 }
 
 export function serviceResetError(menu: string, current: Record<string, string>, values: Values) {
+  if (menu === "/system/resource/hardware/usb-settings" && values.authorization === undefined)
+    return "Error: Specify authorization explicitly. Reset can remove the USB authorization requirement.";
+  if (menu === "/system/watchdog") {
+    if (
+      values["watchdog-timer"] === undefined ||
+      !values["watch-address"] ||
+      values["auto-send-supout"] === undefined ||
+      values["automatic-supout"] === undefined
+    )
+      return "Error: Supply watchdog-timer, watch-address, automatic-supout and auto-send-supout explicitly. Use watch-address=none to stop ping monitoring.";
+    if (values["auto-send-supout"] === true && !values["send-email-to"])
+      return "Error: Specify a trusted send-email-to before enabling automatic support file delivery.";
+  }
   if (menu === "/user/aaa" || menu === "/ppp/aaa") {
     if (values["use-radius"] === undefined || values.accounting === undefined)
       return "Error: Specify use-radius and accounting explicitly to avoid changing authentication or accounting by omission.";
@@ -143,6 +160,8 @@ export function serviceMatches(
   if (typeof value === "boolean") return actual === yesno(value);
   if (
     [
+      "ping-timeout",
+      "ping-start-after-boot",
       "interim-update",
       "active-flow-timeout",
       "inactive-flow-timeout",
@@ -156,6 +175,11 @@ export function serviceMatches(
   if (key === "allowed-addresses4" || key === "allowed-addresses6") {
     const family = key === "allowed-addresses4" ? 4 : 6;
     return prefixList(actual, family) === prefixList(requested, family);
+  }
+  if (key === "watch-address" && requested !== "none" && actual !== "none") {
+    const [want, zone] = requested.split("%"),
+      [got, savedZone] = actual.split("%");
+    return zone === savedZone && ipaddr.parse(want!).toString() === ipaddr.parse(got!).toString();
   }
   if (key === "src-address" || key === "parent-proxy")
     return ipaddr.parse(requested).toString() === ipaddr.parse(actual).toString();

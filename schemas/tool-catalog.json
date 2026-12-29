@@ -12061,7 +12061,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12073,6 +12073,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/resource/hardware/usb-settings",
+              "/system/watchdog",
               "/ip/traffic-flow",
               "/tool/bandwidth-server",
               "/ip/smb",
@@ -12126,6 +12128,7 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/traffic-flow/target",
               "/ip/firewall/service-port",
               "/ip/hotspot/service-port",
               "/ip/firewall/layer7-protocol",
@@ -14924,6 +14927,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/resource/hardware/usb-settings",
+              "/system/watchdog",
               "/ip/traffic-flow",
               "/tool/bandwidth-server",
               "/ip/smb",
@@ -14977,6 +14982,7 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/traffic-flow/target",
               "/ip/firewall/service-port",
               "/ip/hotspot/service-port",
               "/ip/firewall/layer7-protocol",
@@ -15155,7 +15161,6 @@
               "/system/health/settings",
               "/system/routerboard/settings",
               "/system/package/local-update/mirror",
-              "/system/resource/hardware/usb-settings",
               "/system/routerboard/mode-button",
               "/system/routerboard/reset-button",
               "/system/routerboard/wps-button",
@@ -15290,7 +15295,6 @@
               "/ip/ipsec/key/rsa",
               "/ip/smb/shares",
               "/ip/tftp",
-              "/ip/traffic-flow/target",
               "/mpls/ldp",
               "/routing/bgp/template",
               "/routing/ospf/interface-template",
@@ -15373,7 +15377,6 @@
               "/ip/ssh",
               "/ipv6/settings",
               "/system/gps",
-              "/system/watchdog",
               "/tool/e-mail",
               "/tool/romon",
               "/tool/sms",
@@ -64652,42 +64655,56 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Writes the hardware/software watchdog timer settings (`/system watchdog set`). Use to enable automatic reboots when the device becomes unresponsive (triggered when pings to `watch_address` fail). To read current settings use `get_watchdog`. Accepts `watchdog_timer` (enable HW watchdog), `watch_address` (IP to ping), `ping_timeout` (e.g. `1m`), `no_ping_delay` (e.g. `5m`), `automatic_supout` (generate diagnostic file on crash), `auto_send_supout` (email the diagnostic). Returns the updated watchdog configuration on success.",
+      "description": "Writes the hardware/software watchdog timer settings (`/system watchdog set`). The software timer handles an unresponsive system. Six failed pings can trigger repeated reboots independently. Use watch_address=none to stop ping monitoring. Read get_watchdog first. Use ping_start_after_boot or its legacy alias no_ping_delay. Other options include `automatic_supout` (generate diagnostic file on crash), `auto_send_supout` (email the diagnostic). Returns the updated watchdog configuration on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "send_email_from": {
-            "type": "string",
-            "minLength": 1
+            "description": "Empty clears the sender override.",
+            "type": "string"
           },
           "send_email_to": {
-            "description": "Trusted recipient for support files when automatic sending is enabled",
-            "type": "string",
-            "minLength": 1
+            "description": "Trusted recipient for support files. Empty clears the address.",
+            "type": "string"
           },
           "send_smtp_server": {
-            "type": "string",
-            "minLength": 1
+            "description": "Empty clears the server override.",
+            "type": "string"
           },
           "watchdog_timer": {
-            "description": "Enable the hardware watchdog timer",
+            "description": "Enable the timer for system hangs",
             "type": "boolean"
           },
           "watch_address": {
-            "description": "Address to ping; reboot if unreachable",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "none"
+              },
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "pattern": "^[^,\\p{Cc}]+$",
+                "description": "One IPv6 address, optionally scoped to an interface, e.g. fe80::1%ether3."
+              }
+            ],
+            "description": "Use a single IPv4 or IPv6 address (optional %interface) or none. Six failed pings can trigger repeated reboots."
           },
           "ping_timeout": {
-            "description": "e.g. '1m'",
-            "type": "string"
+            "type": "string",
+            "description": "Time for six watchdog pings. Use whole seconds from 10s to 10m."
           },
           "ping_start_after_boot": {
             "type": "string",
-            "minLength": 1
+            "description": "Delay after boot before pinging. Use 0..42949672950ms in 10ms increments."
           },
           "no_ping_delay": {
-            "description": "e.g. '5m'",
+            "description": "Legacy alias for ping_start_after_boot. Use 10ms increments.",
             "type": "string"
           },
           "automatic_supout": {
@@ -71845,8 +71862,19 @@
             ]
           },
           "dst_address": {
-            "type": "string",
-            "description": "Collector IP — the address of this MCP host as the router sees it"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ],
+            "description": "Collector IPv4 or IPv6 address as seen by the router."
           },
           "port": {
             "description": "Collector UDP port. Defaults to 2055 for new targets.",
@@ -71863,11 +71891,11 @@
             "description": "Packets between template resends (v9/IPFIX)",
             "type": "integer",
             "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "v9_template_timeout": {
-            "description": "Time between template resends, e.g. \"30s\" — lower means faster first decode",
-            "type": "string"
+            "type": "string",
+            "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
           }
         },
         "required": ["dst_address"]
@@ -71882,17 +71910,32 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Removes a flow collector target (`/ip traffic-flow target remove`), stopping export to that address. Verifies the target exists first. Removing every target leaves flow export enabled but going nowhere — to stop collection entirely also set enabled=no with set_traffic_flow_settings.",
+      "description": "Remove one Traffic Flow collector using its stable numbers ID from list_traffic_flow_targets or a unique dst_address. When both are provided, they must match the same row. This leaves the global exporter setting unchanged.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "dst_address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ],
+            "description": "A single IPv4 or IPv6 address."
+          },
+          "numbers": {
             "type": "string",
-            "description": "Collector address of the target to remove"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
-        },
-        "required": ["dst_address"]
+        }
       }
     },
     {
