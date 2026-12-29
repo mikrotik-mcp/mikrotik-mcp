@@ -5,7 +5,7 @@
  * L2TP/IPsec, SSTP, or WireGuard for new deployments.
  */
 import { addSelectors, addVpnClient } from "./_create-rule";
-import { peerDnsOptions } from "./_interface-options";
+import { peerDnsOptions, pptpMtu, pppMrru, pppKeepalive } from "./_interface-options";
 import { z } from "zod";
 import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -116,13 +116,10 @@ export const pptpTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Connect only when outbound traffic is generated"),
-      max_mtu: mtuBytes().optional(),
-      max_mru: mtuBytes().optional(),
-      mrru: z.string().optional().describe("Max packet size for MP reassembly, or 'disabled'"),
-      keepalive_timeout: z
-        .string()
-        .optional()
-        .describe("Keepalive timeout in seconds, or 'disabled'"),
+      max_mtu: pptpMtu.optional(),
+      max_mru: pptpMtu.optional(),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },

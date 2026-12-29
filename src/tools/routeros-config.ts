@@ -128,6 +128,7 @@ import {
   resetFields,
   tunnelResetFields,
   ipsecResetFields,
+  pppResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -166,7 +167,20 @@ import {
   inspectArguments,
   pppQuotaWrite,
 } from "./_checked-write";
-import { TunnelDscp, Arp, DontFragment, bridgePortFields } from "./_interface-options";
+import {
+  TunnelDscp,
+  Arp,
+  DontFragment,
+  bridgePortFields,
+  pppMtu,
+  pptpMtu,
+  pppoeMtu,
+  ovpnMtu,
+  pppMrru,
+  pppKeepalive,
+  padoDelay,
+  pppoeSessions,
+} from "./_interface-options";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
@@ -340,6 +354,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Object.keys(tunnelResetFields).map((menu) => [menu, "Tunnel"])),
+  ...Object.fromEntries(Object.keys(pppResetFields).map((menu) => [menu, "PPP"])),
   ...Object.fromEntries(Object.keys(ipsecResetFields).map((menu) => [menu, "IPsec"])),
   "/interface/xfrm": "XFRM interface",
   [romonPort]: "RoMON port",
@@ -2340,7 +2355,25 @@ const bgpHints: Readonly<Record<string, z.ZodType>> = {
   "keepalive-time": bgpKeepaliveTime,
   "input.allow-as": bgpAllowAs,
 };
+const pppSizes = (mtu: z.ZodType) =>
+  z
+    .object({
+      "max-mtu": numericField(mtu),
+      "max-mru": numericField(mtu),
+      mrru: pppMrru,
+      "keepalive-timeout": pppKeepalive,
+    })
+    .partial();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/pppoe-client": pppSizes(pppoeMtu),
+  "/interface/pppoe-server/server": pppSizes(pppoeMtu).extend({
+    "pado-delay": numericField(padoDelay).optional(),
+    "max-sessions": numericField(pppoeSessions).optional(),
+  }),
+  "/interface/sstp-client": pppSizes(pppMtu),
+  "/interface/l2tp-client": pppSizes(pppMtu),
+  "/interface/pptp-client": pppSizes(pptpMtu),
+  "/interface/ovpn-client": z.object({ "max-mtu": numericField(ovpnMtu).optional() }),
   "/ipv6/dhcp-relay": z
     .object({
       "delay-threshold": z.union([dhcpRelayDelay, z.int().min(0).max(4294967295)]),
@@ -2904,7 +2937,10 @@ async function applyFields(
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
       return "Error: Package update VRF requires RouterOS 7.26 or later.";
   }
-  if (menu === "/interface/sstp-client" && typeof changes["tls-version"] === "string")
+  if (
+    (menu === "/interface/sstp-client" || menu === "/interface/ovpn-client") &&
+    typeof changes["tls-version"] === "string"
+  )
     return tlsVersionError(ctx, changes["tls-version"], "vpn");
   if (menu.startsWith("/interface/wifi/") || menu === "/cmr/wifi/radio")
     return wifiVersionError(ctx, changes, unset);
@@ -3090,6 +3126,14 @@ const syncReplacement = syncPassword
   );
 const ipsecReplacement = z.string().min(1).max(512).optional();
 const resetInput = {
+  ppp_password: z
+    .string()
+    .min(1)
+    .max(1000)
+    .optional()
+    .describe(
+      "Replacement password for one disabled PPP secret or client. Send separately over a trusted connection. L2TP also requires ipsec_secret.",
+    ),
   ppk_secret: settingsCredential.describe(
     "Replacement static PPK for a disabled IKEv2 peer. Send separately over a trusted connection.",
   ),
@@ -3097,7 +3141,7 @@ const resetInput = {
     "Replacement password for a disabled EAP identity with a remote certificate. Send separately over a trusted connection.",
   ),
   ipsec_secret: ipsecReplacement.describe(
-    "Replacement key for a disabled IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+    "Replacement key for a disabled L2TP client, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
   ),
   sync_password: syncReplacement,
   confirm_files: confirmFiles,
@@ -4111,6 +4155,7 @@ export const routerConfigTools: ToolModule = [
         sim_pin: parsed.sim_pin,
         sync_password: parsed.sync_password,
         ipsec_secret: parsed.ipsec_secret,
+        ppp_password: parsed.ppp_password,
         ppk_secret: parsed.ppk_secret,
         ipsec_password: parsed.ipsec_password,
         authentication_password: parsed.authentication_password,

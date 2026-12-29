@@ -1,6 +1,6 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
 import { tlsVersionError, isRouterOS725OrLater } from "../core/routeros-v6";
-import { SstpPfs } from "./_interface-options";
+import { SstpPfs, pppMtu, pppMrru, pppKeepalive } from "./_interface-options";
 import { addSelectors, addVpnClient } from "./_create-rule";
 import { z } from "zod";
 import { interfaceName, mtuBytes, tlsVersion, portNumber, routeDistance } from "../core/schema";
@@ -165,21 +165,10 @@ export const sstpTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Connect only when traffic is sent over the tunnel"),
-      max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
-      max_mru: mtuBytes().optional().describe("Maximum receive unit"),
-      mrru: z
-        .number()
-        .int()
-        .min(68)
-        .max(65535)
-        .optional()
-        .describe("Max receive reconstructed unit for MP"),
-      keepalive_timeout: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Seconds before an idle connection is considered down"),
+      max_mtu: pppMtu.optional().describe("Maximum transmission unit"),
+      max_mru: pppMtu.optional().describe("Maximum receive unit"),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
       http_proxy: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),

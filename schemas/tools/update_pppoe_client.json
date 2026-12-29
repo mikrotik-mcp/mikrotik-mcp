@@ -53,21 +53,66 @@
       "type": "boolean"
     },
     "max_mtu": {
-      "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 16384
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ]
     },
     "max_mru": {
-      "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 16384
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ]
     },
     "mrru": {
-      "description": "Multilink MRRU (e.g. 'disabled' or '1600')",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1500,
+          "maximum": 16384
+        },
+        {
+          "type": "string",
+          "const": "disabled"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      ],
+      "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
     },
     "keepalive_timeout": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        {
+          "type": "string",
+          "const": "disabled"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      ],
+      "description": "Timeout in seconds, 0 to 2147483647, or disabled."
     },
     "comment": {
       "type": "string"

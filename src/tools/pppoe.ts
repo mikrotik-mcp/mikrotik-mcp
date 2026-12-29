@@ -7,13 +7,14 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, mtuBytes, routeDistance, unsetProperties } from "../core/schema";
+import { pppoeMtu, pppMrru, pppKeepalive, padoDelay, pppoeSessions } from "./_interface-options";
+import { interfaceName, routeDistance, unsetProperties } from "../core/schema";
 
-const AllowedMethods = z
+export const AllowedMethods = z
   .string()
   .regex(/^(pap|chap|mschap1|mschap2)(,(pap|chap|mschap1|mschap2))*$/);
-const HostUniq = z.string().regex(/^(?:0[xX])?(?:[0-9a-fA-F]{2})+$/);
-const VlanRanges = z.string().refine(
+export const HostUniq = z.string().regex(/^(?:0[xX])?(?:[0-9a-fA-F]{2})+$/);
+export const VlanRanges = z.string().refine(
   (value) =>
     value.split(",").every((item) => {
       if (!/^\d{1,4}(-\d{1,4})?$/.test(item)) return false;
@@ -56,10 +57,10 @@ export const pppoeTools: ToolModule = [
         .optional()
         .describe("Accept DNS servers from ISP. Defaults to false except on copies."),
       dial_on_demand: z.boolean().optional(),
-      max_mtu: mtuBytes().optional().describe("Max MTU, e.g. 1480 or 1492"),
-      max_mru: mtuBytes().optional(),
-      mrru: z.number().int().min(68).max(65535).optional(),
-      keepalive_timeout: z.string().optional().describe("e.g. '10' or 'disabled'"),
+      max_mtu: pppoeMtu.optional().describe("Max MTU, e.g. 1480 or 1492"),
+      max_mru: pppoeMtu.optional(),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
       comment: z.string().optional(),
       disabled: z
         .boolean()
@@ -180,10 +181,10 @@ export const pppoeTools: ToolModule = [
       default_route_distance: routeDistance().optional(),
       use_peer_dns: z.boolean().optional(),
       dial_on_demand: z.boolean().optional(),
-      max_mtu: mtuBytes().optional(),
-      max_mru: mtuBytes().optional(),
-      mrru: z.string().optional().describe("Multilink MRRU (e.g. 'disabled' or '1600')"),
-      keepalive_timeout: z.string().optional(),
+      max_mtu: pppoeMtu.optional(),
+      max_mru: pppoeMtu.optional(),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -262,17 +263,17 @@ export const pppoeTools: ToolModule = [
       ),
       accept_empty_service: z.boolean().optional(),
       accept_untagged: z.boolean().optional(),
-      pado_delay: z.number().int().min(0).optional(),
+      pado_delay: padoDelay.optional(),
       pppoe_over_vlan_range: VlanRanges.optional(),
 
       service_name: z.string().describe("PPPoE service name"),
       interface: z.string().describe("Interface on which to listen for PPPoE discovery"),
       default_profile: z.string().optional().describe("PPP profile for incoming sessions"),
-      max_mtu: mtuBytes().optional(),
-      max_mru: mtuBytes().optional(),
-      mrru: z.number().int().min(68).max(65535).optional(),
-      keepalive_timeout: z.string().optional(),
-      max_sessions: z.number().int().min(0).optional(),
+      max_mtu: pppoeMtu.optional(),
+      max_mru: pppoeMtu.optional(),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
+      max_sessions: pppoeSessions.optional(),
       one_session_per_host: z.boolean().optional(),
       authentication: z
         .string()
@@ -363,18 +364,18 @@ export const pppoeTools: ToolModule = [
     inputSchema: {
       accept_empty_service: z.boolean().optional(),
       accept_untagged: z.boolean().optional(),
-      pado_delay: z.number().int().min(0).optional(),
+      pado_delay: padoDelay.optional(),
       pppoe_over_vlan_range: VlanRanges.optional(),
 
       service_name: z.string().describe("Current service-name"),
       new_service_name: z.string().optional(),
       interface: z.string().optional(),
       default_profile: z.string().optional(),
-      max_mtu: mtuBytes().optional(),
-      max_mru: mtuBytes().optional(),
-      mrru: z.string().optional().describe("Multilink MRRU (e.g. 'disabled' or '1600')"),
-      keepalive_timeout: z.string().optional(),
-      max_sessions: z.number().int().min(0).optional(),
+      max_mtu: pppoeMtu.optional(),
+      max_mru: pppoeMtu.optional(),
+      mrru: pppMrru.optional(),
+      keepalive_timeout: pppKeepalive.optional(),
+      max_sessions: pppoeSessions.optional(),
       one_session_per_host: z.boolean().optional(),
       authentication: z.string().optional(),
       comment: z.string().optional(),

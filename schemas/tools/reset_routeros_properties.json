@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "ppp_password": {
+      "description": "Replacement password for one disabled PPP secret or client. Send separately over a trusted connection. L2TP also requires ipsec_secret.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
     "ppk_secret": {
       "description": "Replacement static PPK for a disabled IKEv2 peer. Send separately over a trusted connection.",
       "type": "string",
@@ -16,7 +22,7 @@
       "maxLength": 512
     },
     "ipsec_secret": {
-      "description": "Replacement key for a disabled IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+      "description": "Replacement key for a disabled L2TP client, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -189,6 +195,13 @@
         "/ip/ipsec/peer",
         "/ip/ipsec/identity",
         "/ip/ipsec/policy",
+        "/interface/pppoe-client",
+        "/interface/pppoe-server/server",
+        "/interface/sstp-client",
+        "/interface/l2tp-client",
+        "/interface/pptp-client",
+        "/interface/ovpn-client",
+        "/ppp/secret",
         "/interface/xfrm",
         "/interface/gre",
         "/interface/ipip",

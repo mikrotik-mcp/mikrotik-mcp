@@ -1,6 +1,30 @@
 import { z } from "zod";
 import { cliOptions } from "./_cli-options";
 
+export const pppMtu = z.int().min(512).max(65535);
+export const pptpMtu = pppMtu.max(1500);
+export const ovpnMtu = z.int().min(64).max(65535);
+export const pppoeMtu = z.union([pppMtu.max(16384), z.literal("auto")]);
+export const padoDelay = z.int().min(0).max(10000).describe("PADO delay in milliseconds.");
+export const pppoeSessions = z.union([z.uint32(), z.literal("unlimited")]);
+
+// RouterOS also accepts decimal strings. Large timeouts silently clamp to 2147483647.
+const disabledOr = (range: z.ZodNumber) =>
+  z.union([
+    range,
+    z.literal("disabled"),
+    z
+      .string()
+      .regex(/^[0-9]+$/)
+      .refine((v) => range.safeParse(Number(v)).success),
+  ]);
+export const pppMrru = disabledOr(z.int().min(1500).max(16384)).describe(
+  "Multilink reconstructed size from 1500 to 16384, or disabled.",
+);
+export const pppKeepalive = disabledOr(z.int().min(0).max(2147483647)).describe(
+  "Timeout in seconds, 0 to 2147483647, or disabled.",
+);
+
 export const peerDnsOptions = cliOptions({
   "use-peer-dns": z.union([z.boolean(), z.enum(["yes", "no", "exclusively"])]),
 });

@@ -1,5 +1,5 @@
 /** L2TP VPN server and clients — `/interface l2tp-server` and `/interface l2tp-client`. Users come from `/ppp secret`. */
-import { peerDnsOptions } from "./_interface-options";
+import { peerDnsOptions, pppMtu, pppMrru, pppKeepalive } from "./_interface-options";
 import { addSelectors, addVpnClient } from "./_create-rule";
 import { z } from "zod";
 import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
@@ -166,21 +166,10 @@ export const l2tpTools: ToolModule = [
         .describe("Allowed auth protocols, comma-separated (pap,chap,mschap1,mschap2)"),
 
       dial_on_demand: z.boolean().optional().describe("Connect only when traffic is present"),
-      keepalive_timeout: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Seconds before an idle tunnel is considered down"),
-      max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
-      max_mru: mtuBytes().optional().describe("Maximum receive unit"),
-      mrru: z
-        .number()
-        .int()
-        .min(68)
-        .max(65535)
-        .optional()
-        .describe("Max receive reconstructed unit for MRRU (multilink)"),
+      keepalive_timeout: pppKeepalive.optional(),
+      max_mtu: pppMtu.optional().describe("Maximum transmission unit"),
+      max_mru: pppMtu.optional().describe("Maximum receive unit"),
+      mrru: pppMrru.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },

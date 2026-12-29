@@ -59,21 +59,49 @@
     },
     "max_mtu": {
       "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "minimum": 512,
+      "maximum": 1500
     },
     "max_mru": {
       "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "minimum": 512,
+      "maximum": 1500
     },
     "mrru": {
-      "description": "Max packet size for MP reassembly, or 'disabled'",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1500,
+          "maximum": 16384
+        },
+        {
+          "type": "string",
+          "const": "disabled"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      ],
+      "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
     },
     "keepalive_timeout": {
-      "description": "Keepalive timeout in seconds, or 'disabled'",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        {
+          "type": "string",
+          "const": "disabled"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      ],
+      "description": "Timeout in seconds, 0 to 2147483647, or disabled."
     },
     "comment": {
       "type": "string"

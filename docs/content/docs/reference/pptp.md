@@ -42,25 +42,25 @@ Configures the PPTP server singleton (`/interface pptp-server server set`) — t
 
 Creates a PPTP dial-out client interface (`/interface pptp-client add`) — adds a new named tunnel that connects outward to a remote PPTP server. For L2TP dial-out use create_l2tp_client; for SSTP dial-out use create_sstp_client; for OpenVPN dial-out use create_ovpn_client. `name` sets the interface name; `connect_to` is the remote server address. `add_default_route` installs a default route via this tunnel when set to true. NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. Returns the verified interface ID. Omit password only for a new disabled client.
 
-| Parameter                | Required | Definition                                                                                                                |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `copy_from`              | No       | Stable source .id. Set disabled=true and supply a replacement password. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `use_peer_dns`           | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","exclusively"]}]}`                                      |
-| `name`                   | Yes      | Name for the new PPTP client interface `{"type":"string","pattern":"^\\S+$"}`                                             |
-| `connect_to`             | Yes      | Remote PPTP server address `{"type":"string"}`                                                                            |
-| `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                                           |
-| `password`               | No       | Required for copies and enabled clients. `{"type":"string","minLength":1}`                                                |
-| `profile`                | No       | `{"type":"string"}`                                                                                                       |
-| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                      |
-| `default_route_distance` | No       | Distance for the default route installed via this tunnel `{"type":"integer","minimum":1,"maximum":255}`                   |
-| `allow`                  | No       | Allowed auth protocols, comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                       |
-| `dial_on_demand`         | No       | Connect only when outbound traffic is generated `{"type":"boolean"}`                                                      |
-| `max_mtu`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                         |
-| `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                         |
-| `mrru`                   | No       | Max packet size for MP reassembly, or 'disabled' `{"type":"string"}`                                                      |
-| `keepalive_timeout`      | No       | Keepalive timeout in seconds, or 'disabled' `{"type":"string"}`                                                           |
-| `comment`                | No       | `{"type":"string"}`                                                                                                       |
-| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                                      |
+| Parameter                | Required | Definition                                                                                                                                                                                                |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`              | No       | Stable source .id. Set disabled=true and supply a replacement password. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                 |
+| `use_peer_dns`           | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","exclusively"]}]}`                                                                                                                      |
+| `name`                   | Yes      | Name for the new PPTP client interface `{"type":"string","pattern":"^\\S+$"}`                                                                                                                             |
+| `connect_to`             | Yes      | Remote PPTP server address `{"type":"string"}`                                                                                                                                                            |
+| `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                                                                                                                           |
+| `password`               | No       | Required for copies and enabled clients. `{"type":"string","minLength":1}`                                                                                                                                |
+| `profile`                | No       | `{"type":"string"}`                                                                                                                                                                                       |
+| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                                                                                                      |
+| `default_route_distance` | No       | Distance for the default route installed via this tunnel `{"type":"integer","minimum":1,"maximum":255}`                                                                                                   |
+| `allow`                  | No       | Allowed auth protocols, comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                                                                                       |
+| `dial_on_demand`         | No       | Connect only when outbound traffic is generated `{"type":"boolean"}`                                                                                                                                      |
+| `max_mtu`                | No       | `{"type":"integer","minimum":512,"maximum":1500}`                                                                                                                                                         |
+| `max_mru`                | No       | `{"type":"integer","minimum":512,"maximum":1500}`                                                                                                                                                         |
+| `mrru`                   | No       | Multilink reconstructed size from 1500 to 16384, or disabled. `{"anyOf":[{"type":"integer","minimum":1500,"maximum":16384},{"type":"string","const":"disabled"},{"type":"string","pattern":"^[0-9]+$"}]}` |
+| `keepalive_timeout`      | No       | Timeout in seconds, 0 to 2147483647, or disabled. `{"anyOf":[{"type":"integer","minimum":0,"maximum":2147483647},{"type":"string","const":"disabled"},{"type":"string","pattern":"^[0-9]+$"}]}`           |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                                                                                       |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                      |
 
 ## list_pptp_clients
 

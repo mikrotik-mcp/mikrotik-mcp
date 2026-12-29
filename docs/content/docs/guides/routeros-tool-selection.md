@@ -741,6 +741,18 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset disabled PPP clients, PPPoE services and local accounts
+
+Use `reset_routeros_properties` with `menu` alone to inspect fields. Repeat the row's stable `id`, `disabled=true` and its current access settings for the preview. Send a new `ppp_password` separately for clients and local accounts. Review the preview and resubmit the same inputs with `confirm_target`. Check the saved settings before enabling. The tool does not connect to a server.
+
+- For `/ppp/secret`, disconnect the user first. Repeat `name`, a specific `service`, `profile`, `caller-id`, `routes`, `ipv6-routes`, both byte limits and any assigned addresses or IPv6 prefix. Use empty strings for absent caller ID and routes. Use decimal strings for byte limits above 9007199254740991. Omitting the limits on a raw reset can remove both quotas.
+- For clients, repeat name, user, profile, endpoint, authentication and route, DNS and dialing choices where supported. Include `default-route-distance` only with `add-default-route=true`. Keep legacy PPTP disabled.
+- For PPPoE clients, repeat the interface, service and concentrator names and any `host-uniq`. For PPPoE servers, repeat interface, service name, default profile, authentication, session limits, both acceptance switches and any VLAN ranges. A raw reset can allow untagged traffic again.
+- For SSTP and OpenVPN, repeat the port, certificate and TLS version, excluding `any`. Keep server verification enabled. For SSTP, also verify the server address and repeat SNI, PFS, ciphers and any proxy pair. For OpenVPN repeat MAC, protocol, mode, cipher and route pull policy. Include `disconnect-notify` for UDP and omit it for TCP.
+- For L2TP, use IPsec with FastPath off and send `ipsec_secret` separately. Repeat any source address, random source port setting and protocol. Include the circuit, cookie and digest options only for L2TPv3.
+
+Optional link settings can return to defaults. RouterOS 7.26rc4 accepts PPPoE MTU and MRU from 512 to 16384 or `auto`, PPTP client sizes from 512 to 1500 and SSTP and L2TP client sizes from 512 to 65535. OpenVPN client MTU starts at 64. Use `disabled` or 1500 to 16384 for multilink MRRU. PPPoE `pado-delay` is in milliseconds from 0 to 10000.
+
 ## Reset an IPsec row or XFRM interface
 
 Call `reset_routeros_properties` with `menu` alone to review supported inputs. Use the stable `id` and `properties` for the preview. Repeat the same values and separate credentials with `confirm_target` over a trusted connection. Keep the affected rows disabled. A reset can drop omitted fields and the router can reject the follow-up command after the reset has applied.

@@ -2093,6 +2093,209 @@ const eventCases: typeof hotspotCases = [
     { confirm_scripts: true },
   ],
 ];
+const disabledPpp = { disabled: true, comment: "review359" };
+const pppClient = {
+  ...disabledPpp,
+  name: "lab359",
+  user: "test359",
+  profile: "default-encryption",
+  "max-mtu": 1400,
+  "add-default-route": true,
+};
+const dialClient = {
+  ...pppClient,
+  "max-mru": 1400,
+  mrru: 1600,
+  "keepalive-timeout": 45,
+  "dial-on-demand": false,
+  "default-route-distance": 7,
+};
+const remoteClient = { ...dialClient, "connect-to": "192.0.2.2" };
+const pppPassword = { ppp_password: "password-fixture" };
+const pppCases: typeof hotspotCases = [
+  [
+    "/interface/pppoe-client",
+    {
+      ...dialClient,
+      profile: "default",
+      "service-name": "service359",
+      "ac-name": "provider359",
+      "host-uniq": "1234abcd",
+      interface: "ether2",
+      allow: "chap,mschap2",
+      "use-peer-dns": false,
+    },
+    pppPassword,
+  ],
+  [
+    "/interface/pppoe-server/server",
+    {
+      ...disabledPpp,
+      "accept-empty-service": false,
+      "accept-untagged": false,
+      authentication: "mschap2",
+      "default-profile": "default",
+      interface: "ether2",
+      "keepalive-timeout": 30,
+      "max-mru": 1450,
+      "max-mtu": 1450,
+      "max-sessions": 3,
+      mrru: 1600,
+      "one-session-per-host": true,
+      "pado-delay": 350,
+      "pppoe-over-vlan-range": "311-313",
+      "service-name": "lab359",
+    },
+    {},
+  ],
+  [
+    "/interface/sstp-client",
+    {
+      ...remoteClient,
+      "add-sni": true,
+      authentication: "mschap2",
+      certificate: "none",
+      ciphers: "aes256-gcm-sha384",
+      "http-proxy": "192.0.2.5",
+      "proxy-port": 3128,
+      pfs: "required",
+      port: 8443,
+      "tls-version": "min-1.2",
+      "verify-server-address-from-certificate": true,
+      "verify-server-certificate": true,
+    },
+    pppPassword,
+  ],
+  [
+    "/interface/l2tp-client",
+    {
+      ...remoteClient,
+      allow: "mschap2",
+      "use-peer-dns": "no",
+      "use-ipsec": true,
+      "allow-fast-path": false,
+      "src-address": "192.0.2.1",
+      "random-source-port": true,
+      "l2tp-proto-version": "l2tpv3-udp",
+      "l2tpv3-circuit-id": "test359",
+      "l2tpv3-cookie-length": "8-bytes",
+      "l2tpv3-digest-hash": "sha1",
+    },
+    { ...pppPassword, ipsec_secret: "ipsec-fixture" },
+  ],
+  [
+    "/interface/ovpn-client",
+    {
+      ...pppClient,
+      "connect-to": "192.0.2.2",
+      auth: "sha256",
+      cipher: "aes256-gcm",
+      certificate: "none",
+      "disconnect-notify": true,
+      "mac-address": "02:00:00:00:03:59",
+      mode: "ip",
+      port: 1194,
+      protocol: "udp",
+      "route-nopull": true,
+      "tls-version": "min-1.2",
+      "use-peer-dns": "no",
+      "verify-server-certificate": true,
+    },
+    pppPassword,
+  ],
+  [
+    "/interface/pptp-client",
+    { ...remoteClient, allow: "mschap2", "use-peer-dns": "no" },
+    pppPassword,
+  ],
+  [
+    "/ppp/secret",
+    {
+      ...disabledPpp,
+      name: "acct359",
+      "caller-id": "02:00:00:00:03:58",
+      "ipv6-routes": "2001:db8:20::/64",
+      "limit-bytes-in": "9007199254740993",
+      "limit-bytes-out": "4294967297",
+      "local-address": "192.0.2.1",
+      "remote-address": "192.0.2.2",
+      "remote-ipv6-prefix": "2001:db8:10::/64",
+      profile: "default",
+      service: "pppoe",
+      routes: "198.51.100.0/28",
+    },
+    pppPassword,
+  ],
+];
+test("PPP resets reject incomplete access rules, ignored fields and unsafe numeric limits", async () => {
+  for (const [i, patch, extra] of [
+    [0, { disabled: false }],
+    [0, { allow: "" }],
+    [0, { "add-default-route": false }],
+    [0, { "host-uniq": "abc" }],
+    [0, { password: "inline" }],
+    [1, { "pppoe-over-vlan-range": "4095" }],
+    [1, { "pado-delay": 10001 }],
+    [1, { "accept-untagged": undefined }],
+    [2, { "verify-server-address-from-certificate": false }],
+    [2, { "proxy-port": undefined }],
+    [2, { "tls-version": "any" }],
+    [3, { "use-ipsec": false }],
+    [3, { "allow-fast-path": true }],
+    [3, { "l2tp-proto-version": "l2tpv2" }],
+    [3, {}, { ipsec_secret: undefined }],
+    [4, { protocol: "tcp" }],
+    [4, { "verify-server-certificate": false }],
+    [4, { "max-mtu": 63 }],
+    [5, { "max-mtu": 1501 }],
+    [5, {}, { ppp_password: undefined }],
+    [6, { service: "any" }],
+    [6, { "caller-id": undefined }],
+    [6, { "limit-bytes-in": 9007199254740992 }],
+    [6, { "limit-bytes-out": undefined }],
+  ] as const) {
+    const [menu, base, credentials] = pppCases[i]!;
+    const properties = Object.fromEntries(
+      Object.entries({ ...base, ...patch }).filter(([, v]) => v !== undefined),
+    );
+    expect(
+      await run(resetTool, { menu, id: "*A", properties, ...credentials, ...extra }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("Dedicated PPP tools enforce the same router size limits and disabled keywords", () => {
+  const catalog = moduleCatalog.flatMap((m) => m.tools);
+  for (const [name, min, max] of [
+    ["create_pppoe_client", 512, 16384],
+    ["update_pppoe_client", 512, 16384],
+    ["create_pppoe_server", 512, 16384],
+    ["update_pppoe_server", 512, 16384],
+    ["create_l2tp_client", 512, 65535],
+    ["create_sstp_client", 512, 65535],
+    ["create_pptp_client", 512, 1500],
+    ["create_ovpn_client", 64, 65535],
+    ["update_ovpn_client", 64, 65535],
+  ] as const) {
+    const spec = catalog.find((t) => t.name === name)!.inputSchema!;
+    for (const key of name.includes("ovpn") ? ["max_mtu"] : ["max_mtu", "max_mru"]) {
+      for (const value of [min, max]) expect(z.safeParse(spec[key]!, value).success).toBe(true);
+      for (const value of [min - 1, max + 1])
+        expect(z.safeParse(spec[key]!, value).success).toBe(false);
+      if (name.includes("pppoe")) expect(z.safeParse(spec[key]!, "auto").success).toBe(true);
+    }
+    if (name.includes("ovpn")) continue;
+    for (const value of ["disabled", 1500, "16384"])
+      expect(z.safeParse(spec.mrru!, value).success).toBe(true);
+    for (const value of [1499, "16385"]) expect(z.safeParse(spec.mrru!, value).success).toBe(false);
+    expect(z.safeParse(spec.keepalive_timeout!, "disabled").success).toBe(true);
+    expect(z.safeParse(spec.keepalive_timeout!, "2147483648").success).toBe(false);
+    if (name.endsWith("pppoe_server")) {
+      expect(z.safeParse(spec.pado_delay!, 10001).success).toBe(false);
+      expect(z.safeParse(spec.max_sessions!, "unlimited").success).toBe(true);
+    }
+  }
+});
 const disabledIpsec = { disabled: true, comment: "review358" };
 const peerReset = {
   ...disabledIpsec,
@@ -2536,6 +2739,7 @@ test.each([
   ...credentialCases,
   ...transferCases,
   ...tunnelCases,
+  ...pppCases,
   [
     "/tool/romon/port",
     { interface: "ether2", cost: 355, forbid: true, disabled: true, comment: "reviewed" },
@@ -2609,7 +2813,24 @@ test.each([
       expect(plan.command).toContain("connected=no and auto-connect=no and ssl=yes");
     if (menu === "/iot/modbus/security-rules")
       expect(write).toContain("allowed-function-codes=3,4 ");
-    if (menu.startsWith("/interface/")) {
+    if (menu === "/ppp/secret") {
+      expect(plan.command).toContain("/ppp active find where name=acct359");
+      expect(write).toContain("limit-bytes-in=9007199254740993");
+      const plain = { ...properties };
+      for (const field of ["local-address", "remote-address", "remote-ipv6-prefix"])
+        delete plain[field];
+      const preview = JSON.parse(
+        z.string().parse(await run(resetTool, { ...request, properties: plain })),
+      );
+      expect(preview.command).toContain(
+        "and !local-address and !remote-address and !remote-ipv6-prefix",
+      );
+    }
+    if (menu === "/interface/pppoe-server/server")
+      expect(plan.command).toContain("and pppoe-over-vlan-range=311-313");
+    if (menu.endsWith("-client") && credentials.ppp_password)
+      expect(plan.command).toContain("disabled=yes and !running");
+    if (properties.name === "lab357") {
       expect(plan.command).toContain("disabled=yes and name=lab357 and local-address=");
       if (menu.startsWith("/interface/eoip"))
         expect(plan.command).toContain("and tunnel-id=357 and mac-address=02:00:00:00:03:57");

@@ -85,7 +85,7 @@
     },
     "max_mtu": {
       "type": "integer",
-      "minimum": 68,
+      "minimum": 64,
       "maximum": 65535
     },
     "profile": {

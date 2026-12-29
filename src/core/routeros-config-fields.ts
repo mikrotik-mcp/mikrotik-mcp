@@ -2908,6 +2908,27 @@ const netwatchSwitches = new Set(
     " ",
   ),
 );
+export const pppResetFields: FieldMap = {
+  "/interface/pppoe-client": {
+    values:
+      "ac-name allow comment default-route-distance host-uniq interface keepalive-timeout max-mru max-mtu mrru name profile service-name user",
+    switches: "add-default-route dial-on-demand disabled use-peer-dns",
+  },
+  "/interface/pppoe-server/server": {
+    values:
+      "authentication comment default-profile interface keepalive-timeout max-mru max-mtu max-sessions mrru pado-delay pppoe-over-vlan-range service-name",
+    switches: "accept-empty-service accept-untagged disabled one-session-per-host",
+  },
+  "/interface/sstp-client": rowSetFields["/interface/sstp-client"]!,
+  "/interface/l2tp-client": rowSetFields["/interface/l2tp-client"]!,
+  "/interface/pptp-client": rowSetFields["/interface/pptp-client"]!,
+  "/interface/ovpn-client": {
+    values:
+      "auth certificate cipher comment connect-to mac-address max-mtu mode name port profile protocol tls-version use-peer-dns user",
+    switches: "add-default-route disabled disconnect-notify route-nopull verify-server-certificate",
+  },
+  "/ppp/secret": { values: dedicatedEditFields["/ppp/secret"]!.values, switches: "disabled" },
+};
 export const ipsecResetFields: FieldMap = {
   "/ip/ipsec/profile": {
     values:
@@ -2935,6 +2956,7 @@ export const ipsecResetFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...ipsecResetFields,
+  ...pppResetFields,
   "/interface/xfrm": rowSetFields["/interface/xfrm"]!,
   ...otherResetFields,
   "/system/scheduler": {
@@ -3651,6 +3673,12 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/ppp/secret": { password: "ppp_password" },
+  "/interface/pppoe-client": { password: "ppp_password" },
+  "/interface/ovpn-client": { password: "ppp_password" },
+  "/interface/sstp-client": { password: "ppp_password" },
+  "/interface/pptp-client": { password: "ppp_password" },
+  "/interface/l2tp-client": { password: "ppp_password", "ipsec-secret": "ipsec_secret" },
   "/ip/ipsec/peer": { "ppk-secret": "ppk_secret" },
   "/ip/ipsec/identity": { secret: "ipsec_secret", password: "ipsec_password" },
   "/interface/gre": { "ipsec-secret": "ipsec_secret" },

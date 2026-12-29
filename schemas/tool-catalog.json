@@ -12076,6 +12076,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "ppp_password": {
+            "description": "Replacement password for one disabled PPP secret or client. Send separately over a trusted connection. L2TP also requires ipsec_secret.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
           "ppk_secret": {
             "description": "Replacement static PPK for a disabled IKEv2 peer. Send separately over a trusted connection.",
             "type": "string",
@@ -12089,7 +12095,7 @@
             "maxLength": 512
           },
           "ipsec_secret": {
-            "description": "Replacement key for a disabled IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+            "description": "Replacement key for a disabled L2TP client, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12262,6 +12268,13 @@
               "/ip/ipsec/peer",
               "/ip/ipsec/identity",
               "/ip/ipsec/policy",
+              "/interface/pppoe-client",
+              "/interface/pppoe-server/server",
+              "/interface/sstp-client",
+              "/interface/l2tp-client",
+              "/interface/pptp-client",
+              "/interface/ovpn-client",
+              "/ppp/secret",
               "/interface/xfrm",
               "/interface/gre",
               "/interface/ipip",
@@ -15230,6 +15243,13 @@
               "/ip/ipsec/peer",
               "/ip/ipsec/identity",
               "/ip/ipsec/policy",
+              "/interface/pppoe-client",
+              "/interface/pppoe-server/server",
+              "/interface/sstp-client",
+              "/interface/l2tp-client",
+              "/interface/pptp-client",
+              "/interface/ovpn-client",
+              "/ppp/secret",
               "/interface/xfrm",
               "/interface/gre",
               "/interface/ipip",
@@ -15625,10 +15645,7 @@
               "/dude/ros/routerboard",
               "/interface/ethernet",
               "/interface/ethernet/pon",
-              "/interface/l2tp-client",
               "/interface/lte/apn",
-              "/interface/pptp-client",
-              "/interface/sstp-client",
               "/interface/wireless/security-profiles",
               "/iot/bluetooth",
               "/iot/bluetooth/advertisers",
@@ -15642,10 +15659,7 @@
               "/interface/dot1x/client",
               "/interface/dot1x/server",
               "/interface/ethernet/switch/rule",
-              "/interface/ovpn-client",
               "/interface/ovpn-server/server",
-              "/interface/pppoe-client",
-              "/interface/pppoe-server/server",
               "/interface/vrrp",
               "/interface/wireguard",
               "/interface/wireguard/peers",
@@ -15654,7 +15668,6 @@
               "/ip/cloud/back-to-home-user",
               "/ip/ssh/known-hosts",
               "/ppp/profile",
-              "/ppp/secret",
               "/radius",
               "/routing/fantasy",
               "/system/script",
@@ -25236,23 +25249,66 @@
           },
           "max_mtu": {
             "description": "Max MTU, e.g. 1480 or 1492",
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "max_mru": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "mrru": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
           },
           "keepalive_timeout": {
-            "description": "e.g. '10' or 'disabled'",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Timeout in seconds, 0 to 2147483647, or disabled."
           },
           "comment": {
             "type": "string"
@@ -25376,21 +25432,66 @@
             "type": "boolean"
           },
           "max_mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "max_mru": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "mrru": {
-            "description": "Multilink MRRU (e.g. 'disabled' or '1600')",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
           },
           "keepalive_timeout": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Timeout in seconds, 0 to 2147483647, or disabled."
           },
           "comment": {
             "type": "string"
@@ -25458,7 +25559,8 @@
           "pado_delay": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 10000,
+            "description": "PADO delay in milliseconds."
           },
           "pppoe_over_vlan_range": {
             "type": "string"
@@ -25476,27 +25578,79 @@
             "type": "string"
           },
           "max_mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "max_mru": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "mrru": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
           },
           "keepalive_timeout": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Timeout in seconds, 0 to 2147483647, or disabled."
           },
           "max_sessions": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "const": "unlimited"
+              }
+            ]
           },
           "one_session_per_host": {
             "type": "boolean"
@@ -25561,7 +25715,8 @@
           "pado_delay": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 10000,
+            "description": "PADO delay in milliseconds."
           },
           "pppoe_over_vlan_range": {
             "type": "string"
@@ -25580,26 +25735,79 @@
             "type": "string"
           },
           "max_mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "max_mru": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ]
           },
           "mrru": {
-            "description": "Multilink MRRU (e.g. 'disabled' or '1600')",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
           },
           "keepalive_timeout": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Timeout in seconds, 0 to 2147483647, or disabled."
           },
           "max_sessions": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "const": "unlimited"
+              }
+            ]
           },
           "one_session_per_host": {
             "type": "boolean"
@@ -56667,28 +56875,52 @@
             "type": "boolean"
           },
           "keepalive_timeout": {
-            "description": "Seconds before an idle tunnel is considered down",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Timeout in seconds, 0 to 2147483647, or disabled."
           },
           "max_mtu": {
             "description": "Maximum transmission unit",
             "type": "integer",
-            "minimum": 68,
+            "minimum": 512,
             "maximum": 65535
           },
           "max_mru": {
             "description": "Maximum receive unit",
             "type": "integer",
-            "minimum": 68,
+            "minimum": 512,
             "maximum": 65535
           },
           "mrru": {
-            "description": "Max receive reconstructed unit for MRRU (multilink)",
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
           },
           "comment": {
             "type": "string"
@@ -56937,21 +57169,49 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "minimum": 512,
+            "maximum": 1500
           },
           "max_mru": {
             "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "minimum": 512,
+            "maximum": 1500
           },
           "mrru": {
-            "description": "Max packet size for MP reassembly, or 'disabled'",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
           },
           "keepalive_timeout": {
-            "description": "Keepalive timeout in seconds, or 'disabled'",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Timeout in seconds, 0 to 2147483647, or disabled."
           },
           "comment": {
             "type": "string"
@@ -57242,26 +57502,50 @@
           "max_mtu": {
             "description": "Maximum transmission unit",
             "type": "integer",
-            "minimum": 68,
+            "minimum": 512,
             "maximum": 65535
           },
           "max_mru": {
             "description": "Maximum receive unit",
             "type": "integer",
-            "minimum": 68,
+            "minimum": 512,
             "maximum": 65535
           },
           "mrru": {
-            "description": "Max receive reconstructed unit for MP",
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 16384
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Multilink reconstructed size from 1500 to 16384, or disabled."
           },
           "keepalive_timeout": {
-            "description": "Seconds before an idle connection is considered down",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Timeout in seconds, 0 to 2147483647, or disabled."
           },
           "http_proxy": {
             "type": "string"
@@ -58295,7 +58579,7 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": 68,
+            "minimum": 64,
             "maximum": 65535
           },
           "profile": {
@@ -58506,7 +58790,7 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": 68,
+            "minimum": 64,
             "maximum": 65535
           },
           "profile": {

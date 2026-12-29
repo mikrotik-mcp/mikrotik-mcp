@@ -2,7 +2,7 @@
 import { prepareRename, replacementName } from "./_checked-write";
 import { tlsVersionError, routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { tunnelMacError } from "./ipv6-tunnels";
-import { peerDnsOptions } from "./_interface-options";
+import { peerDnsOptions, ovpnMtu } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
 import { addSelectors, copyVpnRow } from "./_create-rule";
 import { z } from "zod";
@@ -610,7 +610,7 @@ export const openvpnTools: ToolModule = [
       ...clientOptions.schema,
       ...peerDnsOptions.schema,
       protocol: z.enum(["tcp", "udp"]).optional(),
-      max_mtu: mtuBytes().optional(),
+      max_mtu: ovpnMtu.optional(),
       profile: z.string().optional(),
       add_default_route: z.boolean().optional(),
       route_nopull: z.boolean().optional().describe("Ignore routes pushed by the server"),
@@ -833,7 +833,7 @@ export const openvpnTools: ToolModule = [
       connect_to: z.string().trim().min(1).optional(),
       port: portNumber().optional(),
       protocol: z.enum(["tcp", "udp"]).optional(),
-      max_mtu: mtuBytes().optional(),
+      max_mtu: ovpnMtu.optional(),
       profile: z.string().min(1).optional(),
       add_default_route: z.boolean().optional(),
       route_nopull: z.boolean().optional(),

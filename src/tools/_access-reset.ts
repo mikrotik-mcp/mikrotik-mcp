@@ -3,8 +3,12 @@ import type { ToolContext } from "../core/context";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
+import { z } from "zod";
+import { byteQuota, tlsVersion } from "../core/schema";
+import { AllowedMethods, HostUniq, VlanRanges } from "./pppoe";
 import {
   ipsecResetFields,
+  pppResetFields,
   resetCredentials,
   tunnelResetFields,
 } from "../core/routeros-config-fields";
@@ -39,7 +43,18 @@ type Values = Record<string, string | number | boolean>;
 
 const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
+const pppClientNote =
+  "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/ppp/secret":
+    "Repeat disabled=true, name, specific service, profile, caller-id, routes, ipv6-routes, both byte limits and any assigned addresses or IPv6 prefix. Use empty strings for absent caller ID and routes. Supply ppp_password separately on an inactive account.",
+  "/interface/pppoe-client": `${pppClientNote}Repeat interface, service-name, ac-name and any host-uniq. Use empty strings for unspecified names.`,
+  "/interface/pppoe-server/server":
+    "Repeat interface, service-name, default-profile, authentication, max-sessions, one-session-per-host, accept-empty-service, accept-untagged and any VLAN ranges with disabled=true.",
+  "/interface/pptp-client": `${pppClientNote}Legacy PPTP is insecure. Keep it disabled.`,
+  "/interface/l2tp-client": `${pppClientNote}Repeat protocol, any source address, random-source-port and v3 circuit settings. Require use-ipsec=true, allow-fast-path=false and a replacement ipsec_secret.`,
+  "/interface/sstp-client": `${pppClientNote}Repeat port, certificate, ciphers, PFS, SNI, TLS version and any proxy pair. Keep both server checks on. Select a TLS version other than any.`,
+  "/interface/ovpn-client": `${pppClientNote}Repeat mode, MAC, protocol, port, cipher, certificate and TLS version. Require server verification and a TLS version other than any. Include disconnect-notify for UDP and omit it for TCP.`,
   [syncRule]:
     "Repeat disabled=true, both paths, mode, user and the complete ordered remote-address list on a disabled static rule. Supply a replacement sync_password. Review the transfer direction before enabling.",
   [serialRule]:
@@ -106,6 +121,112 @@ export function bindHotspotRow(match: Cmd, menu: string, values: Values) {
   }
 }
 
+// Reset clears omitted passwords and quotas. Match the complete access policy on every read and write.
+function pppResetTarget(
+  menu: string,
+  path: string,
+  id: string,
+  v: Values,
+  inputs: Record<string, string | undefined>,
+) {
+  const error = `Error: ${accessWarnings[menu]}`;
+  const account = menu === "/ppp/secret",
+    server = menu === "/interface/pppoe-server/server";
+  const client = !account && !server;
+  if (v.disabled !== true || (!server && !inputs.ppp_password)) return error;
+  const spec = pppResetFields[menu]!;
+  const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
+  const absent = new Set<string>();
+  let guard = "";
+  if (account) {
+    if (
+      v.service === "any" ||
+      !byteQuota.safeParse(v["limit-bytes-in"]).success ||
+      !byteQuota.safeParse(v["limit-bytes-out"]).success
+    )
+      return error;
+    for (const k of ["local-address", "remote-address", "remote-ipv6-prefix"]) {
+      if (v[k] === undefined) absent.add(k);
+      else if (!(k === "remote-ipv6-prefix" ? z.cidrv6() : z.ipv4()).safeParse(v[k]).success)
+        return error;
+    }
+    const active = new Cmd("/ppp active find where").set("name", v.name ?? "");
+    guard = `[:len [${active.build()}]]=0`;
+  }
+  if (client) {
+    find.raw("and !running");
+    if (
+      menu !== "/interface/ovpn-client" &&
+      v["add-default-route"] !== (v["default-route-distance"] !== undefined)
+    )
+      return "Error: Include default-route-distance when add-default-route=true. Omit it otherwise.";
+  }
+  if (menu === "/interface/pppoe-client") {
+    if (v["host-uniq"] === undefined) absent.add("host-uniq");
+    else if (!HostUniq.safeParse(v["host-uniq"]).success) return error;
+  }
+  if (server) {
+    if (v["pppoe-over-vlan-range"] === undefined) absent.add("pppoe-over-vlan-range");
+    else if (!VlanRanges.safeParse(v["pppoe-over-vlan-range"]).success) return error;
+  }
+  if (menu === "/interface/l2tp-client") {
+    if (v["use-ipsec"] !== true || v["allow-fast-path"] !== false || !inputs.ipsec_secret)
+      return error;
+    if (v["src-address"] === undefined) absent.add("src-address");
+    if (v["l2tp-proto-version"] === "l2tpv2" && Object.keys(v).some((k) => k.startsWith("l2tpv3-")))
+      return error;
+  }
+  if (menu === "/interface/sstp-client" || menu === "/interface/ovpn-client") {
+    if (
+      v["verify-server-certificate"] !== true ||
+      !tlsVersion.safeParse(v["tls-version"]).success ||
+      v["tls-version"] === "any"
+    )
+      return error;
+    if (menu === "/interface/sstp-client") {
+      if (v["verify-server-address-from-certificate"] !== true) return error;
+      if (v["http-proxy"] === undefined) {
+        if (v["proxy-port"] !== undefined) return error;
+        find.raw("and http-proxy=::");
+      }
+    } else if ((v.protocol === "udp") !== (v["disconnect-notify"] !== undefined)) return error;
+  }
+  for (const field of absent) find.raw(`and !${field}`);
+  for (const key of [spec.values, spec.switches].join(" ").split(" ")) {
+    if (
+      [
+        "comment",
+        "disabled",
+        "keepalive-timeout",
+        "max-mru",
+        "max-mtu",
+        "mrru",
+        "pado-delay",
+      ].includes(key) ||
+      absent.has(key)
+    )
+      continue;
+    if (key === "default-route-distance" && !v["add-default-route"]) continue;
+    if (key.startsWith("l2tpv3-") && v["l2tp-proto-version"] === "l2tpv2") continue;
+    if ((key === "http-proxy" || key === "proxy-port") && v["http-proxy"] === undefined) continue;
+    if (key === "disconnect-notify" && v.protocol === "tcp") continue;
+    const value = v[key];
+    if (
+      value === undefined ||
+      (typeof value === "string" &&
+        !value.trim() &&
+        !["ac-name", "service-name", "caller-id", "routes", "ipv6-routes"].includes(key))
+    )
+      return error;
+    if ((key === "allow" || key === "authentication") && !AllowedMethods.safeParse(value).success)
+      return error;
+    find.raw("and");
+    if (typeof value === "boolean") find.bool(key, value);
+    else find.set(key, value);
+  }
+  return { find, guard };
+}
+
 /** Compare credentials on the device. Never return an existing password, OTP key or event body. */
 export function accessReset(
   ctx: ToolContext,
@@ -116,6 +237,11 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(pppResetFields, menu)) {
+    const target = pppResetTarget(menu, path, id, values, inputs);
+    if (typeof target === "string") return target;
+    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
+  }
   if (Object.hasOwn(ipsecResetFields, menu)) {
     const target = ipsecResetTarget(menu, path, id, values, inputs);
     if (typeof target === "string") return target;
