@@ -171,8 +171,12 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
       return `Error: ${a.value_name} in ${a.menu} requires RouterOS 7.26 or later.`;
   }
   const price = a.menu === "/user-manager/profile" && a.value_name === "price";
+  const display =
+    (a.menu === "/openflow" && ["controllers", "passive-port"].includes(a.value_name)) ||
+    (a.menu === "/system/resource/irq" && a.value_name === "cpu");
   const asString =
-    a.as_string ?? (!a.as_string_value && (price || displayedTextField(a.menu, a.value_name)));
+    a.as_string ??
+    (!a.as_string_value && (price || display || displayedTextField(a.menu, a.value_name)));
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
     .set("value-name", column ?? a.value_name)
@@ -222,7 +226,7 @@ const idInput = z.union([z.string().regex(rowId), z.string().regex(fileId)]);
 const inventoryInput = {
   ...valueInput,
   as_string: valueInput.as_string.describe(
-    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
+    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
   ),
   ids_only: z
     .boolean()
@@ -249,7 +253,7 @@ const inventoryInput = {
     .enum(printModes)
     .optional()
     .describe(
-      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Select individual queue fields for more detail. Print rows only.",
+      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
     ),
   from: z
     .array(idInput)
@@ -824,6 +828,10 @@ export const inventoryTools: ToolModule = [
                 health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
           if (a.menu === "/user-manager/profile" && item.price !== undefined && !legacy)
             item.price = profileAmount(item.price);
+          // These sentinels are outside the valid input ranges. Keep real numbers numeric.
+          if (a.menu === "/openflow" && item["passive-port"] === 0)
+            item["passive-port"] = "disabled";
+          if (a.menu === "/system/resource/irq" && item.cpu === 4294967295) item.cpu = "auto";
           return item;
         });
         if (

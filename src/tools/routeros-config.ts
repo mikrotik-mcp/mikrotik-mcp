@@ -138,7 +138,7 @@ import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-ch
 import { listEntryError, listResetCheck } from "./_address-list";
 import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
-import { parseKeyValues } from "../core/routeros-parse";
+import { parseKeyValues, scaledValue } from "../core/routeros-parse";
 import { Cmd, quoted, looksLikeError, yesno } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -394,7 +394,58 @@ const accessSignal = {
   "signal-range": scalarText(wifiSignalRange),
   "allow-signal-out-of-range": scalarText(wifiSignalGrace),
 };
+const openflow = "/openflow",
+  openflowPort = "/openflow/port";
+function openflowNumber(min: number, max: number) {
+  return z.union([z.number(), z.string()]).refine((raw) => {
+    const n = scaledValue(String(raw));
+    return n !== undefined && n >= min && n <= max;
+  });
+}
+const controllerPort = openflowNumber(1, 65535);
+const controllerAddress = z.union([z.ipv4(), z.ipv6()]);
+const datapathNumber = openflowNumber(0, 65535);
+const datapathMac =
+  /^(?:[\da-f]{12}|[\da-f]{1,2}(?::[\da-f]{1,2}){5}|[\da-f]{1,2}(?:-[\da-f]{1,2}){5}|[\da-f]{4}(?:\.[\da-f]{4}){2})$/i;
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [openflow]: {
+    name: z.string().trim().min(1).describe("Use a nonempty OpenFlow switch name."),
+    "datapath-id": z
+      .string()
+      .refine((value) => {
+        const [num, mac, ...rest] = value.split("/");
+        return (
+          !rest.length && !!mac && datapathNumber.safeParse(num).success && datapathMac.test(mac)
+        );
+      })
+      .describe("Use number/MAC with number 0..65535, e.g. 3/02:00:00:00:00:01."),
+    "passive-port": controllerPort
+      .or(z.literal("disabled"))
+      .describe("Use disabled or a TCP port from 1 to 65535."),
+    controllers: z
+      .string()
+      .refine(
+        (value) =>
+          !value ||
+          value.split(",").every((item) => {
+            const [protocol, address, port, ...rest] = item.split("/");
+            return (
+              !rest.length &&
+              (protocol === "tls" || protocol === "tcp") &&
+              controllerAddress.safeParse(address).success &&
+              controllerPort.safeParse(port).success
+            );
+          }),
+      )
+      .describe(
+        "Comma-separated tls/IP/port or tcp/IP/port entries, e.g. tls/2001:db8::1/6653. Use unbracketed IPv6 and ports 1..65535. An empty string clears the list.",
+      ),
+  },
+  [openflowPort]: {
+    "port-id": openflowNumber(1, 4294967040).describe(
+      "Use an OpenFlow port ID from 1 to 4294967040.",
+    ),
+  },
   "/cmr/wifi": wifiTiming,
   "/interface/wifi/network": wifiProfile,
   "/interface/wifi/configuration": wifiProfile,
@@ -618,6 +669,30 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else if (typeof value === "boolean") check.bool(field, value);
     else check.set(field, value);
   }
+}
+async function verifyOpenflow(
+  ctx: ToolContext,
+  path: string,
+  id: string,
+  changes: NonNullable<z.infer<typeof properties>>,
+  unset: string[] = [],
+) {
+  const check = new Cmd(`${path} print count-only where`).set(".id", id);
+  // CHR 7.26rc4 accepts !certificate, !verify-peer and !isolate-controllers without clearing them.
+  const defaults: Record<string, string | boolean> = {
+    certificate: "none",
+    "verify-peer": "if-cert-present",
+    "isolate-controllers": false,
+  };
+  for (const key of unset) matchSettings(check, { [key]: defaults[key] });
+  for (const [key, value] of Object.entries(changes)) {
+    if (key === "copy-from") continue;
+    if ((key === "controllers" || key === "comment") && value === "")
+      check.raw("and").switch(key, false);
+    else matchSettings(check, { [key]: value });
+  }
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
 }
 async function verifySocksify(
   ctx: ToolContext,
@@ -1554,6 +1629,7 @@ const resetHasDynamic = new Set([
   "/mpls/ldp/local-mapping",
   "/mpls/ldp/remote-mapping",
   "/queue/simple",
+  openflowPort,
   "/routing/id",
   "/routing/igmp-proxy/interface",
   "/routing/igmp-proxy/mfc",
@@ -2534,7 +2610,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
@@ -2601,6 +2677,17 @@ export const routerConfigTools: ToolModule = [
             return `Error: Specify ${field} and disabled explicitly for a queue reset.`;
         }
       }
+      if (menu === openflow || menu === openflowPort) {
+        const required =
+          menu === openflow
+            ? ["name", "datapath-id", "verify-peer"]
+            : ["interface", "switch", "port-id"];
+        if (
+          typeof properties.disabled !== "boolean" ||
+          required.some((k) => !String(properties[k] ?? "").trim())
+        )
+          return `Error: OpenFlow reset requires disabled and ${required.join(", ")}. Omitted identifiers can be lost.`;
+      }
       if (menu === isisTemplate && !properties.interfaces)
         return "Error: IS-IS template reset requires interfaces.";
       if (menu === "/interface/bridge") {
@@ -2652,6 +2739,23 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       const snapshot = async () => {
         if (id && !(await exists(path, id, ctx, guard, currentName))) return;
+        // Detail omits port-id and includes live fast-path counters. Bind the preview to writable state.
+        if (id && (menu === openflow || menu === openflowPort)) {
+          const fields = fieldsOf(spec, true);
+          const query = new Cmd(`${path} print as-value`)
+            .set("proplist", [...fields.values, ...fields.switches].join(","))
+            .raw("where")
+            .set(".id", id);
+          try {
+            const raw = await executeMikrotikCommand(query.jsonResult(true), ctx);
+            const rows: unknown = JSON.parse(raw);
+            if (Array.isArray(rows) && rows.length === 1 && rows[0]?.[".id"] === id.toUpperCase())
+              return raw;
+          } catch {
+            return;
+          }
+          return;
+        }
         const raw = await executeMikrotikCommand(read, ctx);
         if (looksLikeError(raw)) return;
         if (relay) {
@@ -2729,6 +2833,11 @@ export const routerConfigTools: ToolModule = [
           )
         )
           return "Error: Clock reset did not match the requested local settings. Check get_system_clock before retrying.";
+        if (after && id && (menu === openflow || menu === openflowPort))
+          return (
+            (await verifyOpenflow(ctx, path, id, properties)) ??
+            "Reset accepted. Requested OpenFlow settings verified. Review omitted defaults."
+          );
         if (after && verified) {
           const settings = parseKeyValues(after);
           const matches = keys.every((key) => {
@@ -3425,6 +3534,11 @@ export const routerConfigTools: ToolModule = [
           (await verifySocksify(ctx, id, changes)) ??
           "Edit accepted. Saved SOCKSify settings verified. Changes to a running service apply after you disable and re-enable it."
         );
+      if (menu === openflow || menu === openflowPort)
+        return (
+          (await verifyOpenflow(ctx, path, id, changes, unset)) ??
+          "Edit accepted. Requested OpenFlow settings verified."
+        );
       if (appNetworkChange || netinstallChange) {
         const check = new Cmd(`${path} print count-only where`)
           .set(".id", id)
@@ -3774,34 +3888,35 @@ export const routerConfigTools: ToolModule = [
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
           return `Error: ${key} already in use or unavailable. Refresh the table.`;
       }
-      if (typeof source === "string" && menu === "/system/console") {
-        // RouterOS can duplicate an occupied serial channel when copying.
-        if (changes.port === undefined && changes.channel === undefined)
+      if (source && menu === openflow && !String(changes["datapath-id"] ?? "").trim())
+        return "Error: Supply a distinct datapath-id when copying an OpenFlow switch.";
+      if (typeof source === "string" && (menu === "/system/console" || menu === openflowPort)) {
+        // Check the effective pair, including values inherited from the source.
+        const port = menu === openflowPort;
+        const check = new Cmd(`${path} print count-only where`);
+        if (port) {
+          if (typeof changes.interface !== "string" || !changes.interface.trim())
+            return "Error: Supply an unused interface for the OpenFlow port copy.";
+          if (changes["port-id"] === undefined && !String(changes.switch ?? "").trim())
+            return "Error: Supply a distinct port-id or another switch when copying an OpenFlow port.";
+          check.set("interface", changes.interface).raw("or (");
+        } else if (changes.port === undefined && changes.channel === undefined)
           return "Error: Supply a different port or channel for the console copy.";
-        const check = new Cmd("/system console print count-only where");
-        for (const key of ["port", "channel"]) {
-          if (key === "channel") check.raw("and");
+        for (const key of port ? ["switch", "port-id"] : ["port", "channel"]) {
+          if (key === "channel" || key === "port-id") check.raw("and");
           const value = changes[key];
           if (value !== undefined) check.set(key, value);
           else {
-            const read = new Cmd("/system console get")
-              .set("number", source)
-              .set("value-name", key);
+            const read = new Cmd(`${path} get`).set("number", source).set("value-name", key);
             check.raw(`${key}=[${read.build()}]`);
           }
         }
+        if (port) check.raw(")");
         if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
-          return "Error: Console port and channel occupied or source missing.";
+          return port
+            ? "Error: OpenFlow interface or switch port-id occupied, or source missing."
+            : "Error: Console port and channel occupied or source missing.";
       }
-      if (source && menu === "/openflow" && !String(changes["datapath-id"] ?? "").trim())
-        return "Error: Supply a distinct datapath-id when copying an OpenFlow switch.";
-      if (
-        source &&
-        menu === "/openflow/port" &&
-        changes["port-id"] === undefined &&
-        !String(changes.switch ?? "").trim()
-      )
-        return "Error: Supply a distinct port-id or another switch when copying an OpenFlow port.";
       const linkError = await applyLinkCredentials(ctx, cmd, changes, args);
       if (linkError) return linkError;
       if (source && menu === "/ip/hotspot/profile" && !mac_auth_password) {
@@ -3861,7 +3976,9 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        verifyScripts ?? verifyTarget,
+        menu === openflow || menu === openflowPort
+          ? (id) => verifyOpenflow(ctx, path, id, changes)
+          : (verifyScripts ?? verifyTarget),
       );
       return wifi_passphrase ||
         wifi_eap_password ||
@@ -4845,6 +4962,7 @@ export const routerConfigTools: ToolModule = [
             input_schema: inputSchema,
             type:
               credential ||
+              (a.menu === openflow && ["name", "controllers", "datapath-id"].includes(name)) ||
               (a.menu === selectRule && name !== "do-take" && name !== "disabled") ||
               (a.menu === socksify && ["name", "socks5-user", "socks5-server"].includes(name)) ||
               (a.menu === macsec &&

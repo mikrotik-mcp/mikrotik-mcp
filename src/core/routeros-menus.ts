@@ -1093,6 +1093,8 @@ export const printSelectors: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const printModes = [
+  "fast-path",
+  "per-cpu-count",
   "stats",
   "stats-detail",
   "bytes",
@@ -1140,6 +1142,8 @@ export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes
   "/ipv6/firewall/nat": ["stats"],
   "/ipv6/firewall/raw": ["stats"],
   "/ipv6/route": ["stats"],
+  "/openflow": ["fast-path"],
+  "/system/resource/irq": ["per-cpu-count"],
   "/openflow/flow": ["stats"],
   "/openflow/group": ["stats", "stats-detail"],
   "/openflow/meter": ["stats", "stats-detail"],
@@ -1439,6 +1443,8 @@ const ethernetCounters = [
 export const printSummaries: Partial<
   Record<keyof typeof tableSummaryFields, Partial<Record<(typeof printModes)[number], string>>>
 > = {
+  "/openflow": { "fast-path": "name,openflow-fast-path-packets,openflow-fast-path-bytes" },
+  "/system/resource/irq": { "per-cpu-count": "irq,users,count,per-cpu-count" },
   "/interface/ethernet/switch/qos/port": {
     stats: "name,tx-packet,tx-bytes,tx-drop-packet,tx-drop-byte",
     usage: "name,packet-use,byte-use,byte-max",
@@ -1526,7 +1532,7 @@ export const tableQueryFields = {
   "/ip/smb/users": `${tableSummaryFields["/ip/smb/users"]},default,dynamic`,
   "/ip/vrf": `${tableSummaryFields["/ip/vrf"]},builtin`,
   "/ipv6/neighbor": `${tableSummaryFields["/ipv6/neighbor"]},router`,
-  "/openflow/flow": `${tableSummaryFields["/openflow/flow"]},inactive`,
+  "/openflow/flow": `${tableSummaryFields["/openflow/flow"]},inactive,switch,match,actions,info,table-id,duration`,
   "/routing/bgp/evpn/esi": `${tableSummaryFields["/routing/bgp/evpn/esi"]},inactive`,
   "/routing/filter/chain": `${tableSummaryFields["/routing/filter/chain"]},inactive`,
   "/routing/filter/rule": `${tableSummaryFields["/routing/filter/rule"]},rule,inactive`,
@@ -1841,8 +1847,8 @@ export const tableQueryFields = {
   "/ipv6/nd/prefix": `${tableSummaryFields["/ipv6/nd/prefix"]},6to4-interface,autonomous,dhcp6-pd-preferred,on-link`,
   "/ipv6/pool": `${tableSummaryFields["/ipv6/pool"]},inactive,actual-prefix,address-lists,from-pool`,
   "/openflow": `${tableSummaryFields["/openflow"]},certificate,controllers,datapath-id,isolate-controllers,openflow-fast-path-bytes,openflow-fast-path-packets,passive-port,verify-peer`,
-  "/openflow/group": `${tableSummaryFields["/openflow/group"]},inactive,bucket-stats,buckets,duration,switch`,
-  "/openflow/meter": `${tableSummaryFields["/openflow/meter"]},inactive,bands,duration,switch`,
+  "/openflow/group": `${tableSummaryFields["/openflow/group"]},inactive,id,bucket-stats,buckets,duration,switch`,
+  "/openflow/meter": `${tableSummaryFields["/openflow/meter"]},inactive,id,bands,duration,switch`,
   "/openflow/port": `${tableSummaryFields["/openflow/port"]},inactive,switch`,
   "/port": `${tableSummaryFields["/port"]},data-bits,flow-control,latency-timer,parity,stop-bits`,
   "/port/remote-access": `${tableSummaryFields["/port/remote-access"]},busy,inactive,logging-active,active-peer,active-peer-port,ip-port,remote-addresses`,

@@ -8595,7 +8595,7 @@
             "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
           },
           "as_string": {
-            "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
+            "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
             "type": "boolean"
           },
           "as_string_value": {
@@ -8633,9 +8633,11 @@
             "maxLength": 255
           },
           "print_mode": {
-            "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Select individual queue fields for more detail. Print rows only.",
+            "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
             "type": "string",
             "enum": [
+              "fast-path",
+              "per-cpu-count",
               "stats",
               "stats-detail",
               "bytes",
@@ -12032,7 +12034,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12081,6 +12083,8 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/openflow",
+              "/openflow/port",
               "/ip/firewall/address-list",
               "/ipv6/firewall/address-list",
               "/interface/bonding",
@@ -14904,6 +14908,8 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/openflow",
+              "/openflow/port",
               "/ip/firewall/address-list",
               "/ipv6/firewall/address-list",
               "/interface/bonding",
@@ -15148,8 +15154,6 @@
               "/ip/socks/access",
               "/ip/socksify",
               "/ip/upnp/interfaces",
-              "/openflow",
-              "/openflow/port",
               "/routing/ospf/interface",
               "/user-manager/attribute",
               "/user-manager/user/group",

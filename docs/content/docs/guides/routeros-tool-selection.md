@@ -549,6 +549,20 @@ Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and
 
 A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
 
+## Read OpenFlow counters and interrupt distribution
+
+Use `read_routeros_table` with `{"menu":"/openflow","print_mode":"fast-path"}` for switch packet and byte counters. On [flows](https://manual.mikrotik.com/docs/cli-reference/openflow/flow/), select `switch`, `table-id`, `match`, `actions`, `info` or `duration` explicitly. For groups and meters, the `id` column is the OpenFlow identifier. Use the RouterOS `.id` as the tool's `id` input.
+
+For [interrupts](https://manual.mikrotik.com/docs/cli-reference/system/resource/irq/), use `{"menu":"/system/resource/irq","print_mode":"per-cpu-count"}`. Each row lists the IRQ, its users, total count and per-CPU counts. To check affinity, select `cpu` and `active-cpu`. The table displays automatic selection as `auto`. Use `value_name` and `as_string: false` for the raw value.
+
+## Configure an OpenFlow switch or port
+
+On [OpenFlow](https://manual.mikrotik.com/docs/cli-reference/openflow/), set `datapath-id` to a number from 0 to 65535 followed by a slash and a MAC address, such as `22/02:00:00:00:00:22`. For two controllers use `tls/192.0.2.1/6653,tls/2001:db8::1/6653`. Supply the controller certificate settings explicitly and verify trust before enabling the switch. Set `passive-port` to `disabled` or a port from 1 to 65535. A switch `port-id` ranges from 1 to 4294967040. When copying a port, supply a free interface. The port ID must be unique on the destination switch.
+
+On CHR 7.26rc4 the switch accepted `unset` for `certificate`, `verify-peer` and `isolate-controllers` but kept the old settings. The tool checks the saved values. If an edit is unconfirmed, read the row and specify the desired values directly.
+
+For `reset_routeros_properties` include `disabled` and the switch's `name`, `datapath-id` and `verify-peer`. For a static port include `disabled`, `interface`, `switch` and `port-id`. Omitted settings can revert to defaults. Review the preview before submitting `confirm_target`.
+
 ## Set queue limits and verify the saved values
 
 Select a [queue type](https://manual.mikrotik.com/docs/cli-reference/queue/type/) before choosing its parameters. For example, pass `{"name":"lab","kind":"fq-codel","fq_codel_target":"1.5ms","fq_codel_memlimit":"1.5MiB"}` to `create_queue_type`. The tool sends 1572864 bytes because CHR 7.26rc4 truncated `1.5MiB` to 1 MiB. PCQ limits use KiB. Rates use decimal bits per second.

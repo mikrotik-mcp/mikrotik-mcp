@@ -158,6 +158,15 @@ export function exactByteCount(value: string | number) {
   if (scaled % divisor === 0n && count <= 9223372036854775807n) return count.toString();
 }
 
+// Decimal RouterOS quantities (1.5k = 1500) and hex, without truncating fractional units.
+export function scaledValue(raw: string) {
+  if (raw.length > 64) return;
+  if (/^0x[\da-f]+$/i.test(raw)) return BigInt(raw);
+  if (!/^\d+(?:\.\d+)?[kKMGTP]?$/.test(raw)) return;
+  const value = exactByteCount(raw);
+  return value === undefined ? undefined : BigInt(value);
+}
+
 /** Parse a RouterOS size string (`256.0MiB`, `1.2 GiB`, `12345`, `1280KiB`) to bytes. */
 export function parseSize(s: string | undefined): number | undefined {
   if (!s) return undefined;

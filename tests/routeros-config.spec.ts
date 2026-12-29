@@ -195,7 +195,10 @@ test("every supported table edit binds exactly one present row and one selected 
       `${path} set numbers=*A ${expected}`,
       menu === "/ip/socksify"
         ? `${check} and !dynamic and ${expected}`
-        : staged || menu === "/zerotier/peer/hint" || menu.startsWith("/interface/macsec")
+        : staged ||
+            menu.startsWith("/openflow") ||
+            menu === "/zerotier/peer/hint" ||
+            menu.startsWith("/interface/macsec")
           ? `${check} and ${expected}`
           : check,
     ]);
@@ -744,7 +747,12 @@ test("all creation menus discover their own fields and check the returned stable
     if (menu === provider) command.mockResolvedValueOnce("1");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
-    if (menu === provider || menu === "/ip/socksify" || menu.startsWith("/interface/macsec"))
+    if (
+      menu === provider ||
+      menu.startsWith("/openflow") ||
+      menu === "/ip/socksify" ||
+      menu.startsWith("/interface/macsec")
+    )
       command.mockResolvedValueOnce("1");
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
@@ -769,7 +777,7 @@ test("all creation menus discover their own fields and check the returned stable
       ...(menu === "/ip/socksify"
         ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
         : []),
-      ...(menu === provider
+      ...(menu === provider || menu.startsWith("/openflow")
         ? [`${path} print count-only where .id=*F and ${expected.replaceAll(" ", " and ")}`]
         : []),
       ...(menu.startsWith("/interface/macsec")

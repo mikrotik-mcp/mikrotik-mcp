@@ -13,7 +13,7 @@
       "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
     },
     "as_string": {
-      "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
+      "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
       "type": "boolean"
     },
     "as_string_value": {
@@ -51,9 +51,11 @@
       "maxLength": 255
     },
     "print_mode": {
-      "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Select individual queue fields for more detail. Print rows only.",
+      "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
       "type": "string",
       "enum": [
+        "fast-path",
+        "per-cpu-count",
         "stats",
         "stats-detail",
         "bytes",

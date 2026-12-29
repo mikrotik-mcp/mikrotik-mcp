@@ -142,6 +142,146 @@ test("inventory preserves full byte counts and separates durations from timestam
   );
 });
 
+test.each([
+  ["/openflow/flow", ["switch", "match", "actions", "info", "table-id", "duration"]],
+  ["/openflow/meter", ["id"]],
+  ["/openflow/group", ["id"]],
+] as const)(
+  "OpenFlow public columns preserve CLI id and stable row ID on %s",
+  async (menu, fields) => {
+    const row = {
+      ".id": "*C",
+      ...Object.fromEntries(fields.map((k) => [k, k === "id" ? 52 : "test"])),
+    };
+    command.mockResolvedValueOnce(
+      JSON.stringify({ total: 1, rows: [{ ...row, comment: "hidden" }] }),
+    );
+    const data = JSON.parse(z.string().parse(await run("read_routeros_table", { menu, fields })));
+    expect(data.rows).toEqual([row]);
+    expect(command.mock.calls[0]?.[0]).toContain(`proplist=${fields.join(",")}`);
+  },
+);
+test.each([
+  ["/openflow", "passive-port", 0, "disabled"],
+  ["/system/resource/irq", "cpu", 4294967295, "auto"],
+] as const)(
+  "display the CLI sentinel for %s while keeping raw get available",
+  async (menu, value_name, code, display) => {
+    const row = { ".id": "*1", [value_name]: code },
+      read = "read_routeros_table";
+    command.mockResolvedValueOnce(
+      JSON.stringify({ total: 2, rows: [row, { ".id": "*2", [value_name]: 2 }] }),
+    );
+    expect(
+      JSON.parse(z.string().parse(await run(read, { menu, fields: [value_name] }))).rows.map(
+        (r: Record<string, unknown>) => r[value_name],
+      ),
+    ).toEqual([display, 2]);
+    const args = { menu, id: "*1", value_name };
+    await run(read, args);
+    await run(read, { ...args, as_string: false });
+    expect(command.mock.calls[1]?.[0]).toContain("as-string");
+    expect(command.mock.calls[2]?.[0]).not.toContain("as-string");
+  },
+);
+test("OpenFlow validates complete controller entries, datapath and port numbers before writing", async () => {
+  const menu = "/openflow",
+    id = "*1";
+  for (const fields of [
+    { "datapath-id": "65536/02:00:00:00:00:01" },
+    { "datapath-id": "22" },
+    { "passive-port": 0 },
+    { "passive-port": "1.5" },
+    { controllers: "tls/192.0.2.1/6653,tcp/2001:db8::1/65536" },
+    { controllers: "tls/[2001:db8::1]/6653" },
+    { controllers: "tcp/192.0.2.1" },
+  ]) {
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { name: "lab", ...fields },
+      }),
+    ).toMatch(/^Error:/);
+  }
+  for (const v of [0, "1.5", 4294967041])
+    expect(
+      await run("reset_routeros_properties", {
+        menu: "/openflow/port",
+        id,
+        properties: { "port-id": v },
+      }),
+    ).toContain("4294967040");
+  expect(command).not.toHaveBeenCalled();
+  const args = { menu, id, confirm_target: `${menu} ${id}` };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await run("edit_routeros_item", {
+      ...args,
+      properties: {
+        "datapath-id": "0x20/02:00:00:00:00:01",
+        "passive-port": "disabled",
+        controllers: "tls/2001:db8::1/6653,tls/192.0.2.1/1.5k",
+      },
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "and controllers=tls/2001:db8::1/6653,tls/192.0.2.1/1.5k",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", { ...args, unset: ["verify-peer"] })).toContain(
+    "unconfirmed",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("and verify-peer=if-cert-present");
+});
+test("OpenFlow port copies check global interface ownership and switch-specific IDs", async () => {
+  const menu = "/openflow/port";
+  const copy = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "copy-from": "*A", ...properties },
+    });
+  expect(await copy({ switch: "other" })).toContain("unused interface");
+  expect(await copy({ interface: "ether2", switch: "other" })).toContain("occupied");
+  expect(await copy({ interface: "ether3", "port-id": 42 })).toContain("occupied");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/openflow port print count-only where interface=ether2 or ( switch=other and port-id=[/openflow port get number=*A value-name=port-id] )",
+    "/openflow port print count-only where interface=ether3 or ( switch=[/openflow port get number=*A value-name=switch] and port-id=42 )",
+  ]);
+});
+test("OpenFlow resets bind the confirmation to port-id even when detail omits it", async () => {
+  const reset = "reset_routeros_properties",
+    id = "*2",
+    menu = "/openflow/port";
+  for (const m of [menu, "/openflow"])
+    expect(await run(reset, { menu: m, id, properties: { disabled: true } })).toContain(
+      "OpenFlow reset requires",
+    );
+  expect(command).not.toHaveBeenCalled();
+  const properties = { switch: "lab", interface: "ether2", "port-id": "1.5k", disabled: true };
+  const args = { menu, id, properties };
+  for (const n of [10, 11])
+    command
+      .mockResolvedValueOnce(
+        [
+          "self reset cmd",
+          ...["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`),
+        ].join("\n"),
+      )
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(JSON.stringify([{ ".id": id, "port-id": n }]));
+  const plan = JSON.parse(z.string().parse(await run(reset, args)));
+  expect(plan.command).toContain("port-id=1.5k disabled=yes");
+  expect(command.mock.calls[1]?.[0]).toContain("and !dynamic");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "proplist=comment,interface,port-id,switch,disabled",
+  );
+  expect(await run(reset, { ...args, confirm_target: plan.confirm_target })).toContain(
+    "state changed",
+  );
+  expect(command).toHaveBeenCalledTimes(6);
+});
 test("queue quantities reject truncation and convert binary memory before sending", async () => {
   for (const bad of [
     { pcq_limit: "1.5KiB" },
@@ -1260,6 +1400,7 @@ test("generic add validates selectors and verifies the inserted position in each
         "/certificate/scep-server",
         "/certificate/scep-server/ra",
         "/system/console",
+        "/openflow/port",
       ].includes(menu);
       const checks =
         menu === "/system/keymat-provider"
@@ -1296,6 +1437,7 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu.startsWith("/interface/macsec") ||
                   menu === "/ip/socksify" ||
                   menu === "/system/keymat-provider" ||
+                  menu.startsWith("/openflow") ||
                   menu === "/zerotier" ||
                   menu === "/iot/lora/servers" ||
                   menu === "/certificate/scep-server/ra"
@@ -6506,7 +6648,7 @@ test("public queries preserve dedicated prints and expose only approved fields",
         values: { [key]: "0" },
       });
       expect(command.mock.calls[0]?.[0]).toContain(
-        `/${menu.slice(1).replaceAll("/", " ")} get ${table ? "number=*AB " : ""}value-name=${key}]`,
+        `/${menu.slice(1).replaceAll("/", " ")} get ${table ? "number=*AB " : ""}value-name=${key}${menu === "/system/resource/irq" ? " as-string" : ""}]`,
       );
     }
   }
@@ -7249,6 +7391,8 @@ test.each([
   },
 );
 test.each([
+  ["/openflow", "fast-path", "name,openflow-fast-path-packets,openflow-fast-path-bytes"],
+  ["/system/resource/irq", "per-cpu-count", "irq,users,count,per-cpu-count"],
   ["/ip/kid-control/device", "activity", "name,rate-down,rate-up"],
   ["/ip/kid-control/device", "stats", "name,idle-time,rate-down,rate-up,bytes-down,bytes-up"],
   ["/interface/ethernet/switch/rule", "stats", "switch,ports,packets,bytes"],

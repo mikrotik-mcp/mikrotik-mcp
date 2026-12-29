@@ -1415,6 +1415,8 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/openflow": rowSetFields["/openflow"]!,
+  "/openflow/port": rowSetFields["/openflow/port"]!,
   "/ip/firewall/address-list": rowSetFields["/ip/firewall/address-list"]!,
   "/ipv6/firewall/address-list": rowSetFields["/ipv6/firewall/address-list"]!,
   "/interface/bonding": {

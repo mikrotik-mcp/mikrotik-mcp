@@ -9,7 +9,7 @@ import { resolveSingleRowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { parseItemId } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
-import { exactByteCount } from "../core/routeros-parse";
+import { exactByteCount, scaledValue } from "../core/routeros-parse";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { prepareRename, replacementName } from "./_checked-write";
 import { z } from "zod";
@@ -56,13 +56,6 @@ async function verifyCreate(
 }
 
 const uint32 = 4294967295;
-function scaledValue(raw: string) {
-  if (raw.length > 64) return;
-  if (/^0x[\da-f]+$/i.test(raw)) return BigInt(raw);
-  if (!/^\d+(?:\.\d+)?[kKMGTP]?$/.test(raw)) return;
-  const value = exactByteCount(raw);
-  return value === undefined ? undefined : BigInt(value);
-}
 function queueCount(min: number, max = uint32) {
   const text = z
     .string()
