@@ -25,6 +25,11 @@
       "type": "string",
       "enum": ["all", "config"]
     },
+    "print_mode": {
+      "description": "Display local SNMP OIDs where supported. Omit get and config inputs. Use fields to select OID names.",
+      "type": "string",
+      "const": "oid"
+    },
     "fields": {
       "description": "Public columns to return. Omit for defaults on menus without dedicated summaries.",
       "minItems": 1,

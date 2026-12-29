@@ -549,6 +549,16 @@ Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and
 
 A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
 
+## Read SNMP identifiers, DHCP activity and certificates
+
+Use `read_routeros_table` with `{"menu":"/interface","print_mode":"oid","filters":[{"field":"name","value":"ether1"}]}` to list local [SNMP object identifiers](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/snmp/). For a singleton use `read_routeros_settings` with `{"menu":"/system/resource","print_mode":"oid"}`. Neither call contacts an SNMP agent or enables SNMP.
+
+Start without `fields` to discover the OID names available on this device. Then select names such as `bytes-in` or `used-memory`. Filters and `order_scope: "table"` use ordinary table fields before paging. A row with only `.id` has no matching OIDs.
+
+For [DHCP leases](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/lease/) and [IPv6 bindings](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/binding/), `print_mode: "active"` changes the displayed columns. Waiting rows remain visible. Add `filters: [{"field":"status","value":"bound"}]` to select bound rows.
+
+For `/certificate` use `entry_type: "active"` or `entry_type: "inactive"`. RouterOS selects the certificates before counting, grouping or paging. Both selections exclude unsigned templates. Omit `entry_type` to include templates.
+
 ## Read OpenFlow counters and interrupt distribution
 
 Use `read_routeros_table` with `{"menu":"/openflow","print_mode":"fast-path"}` for switch packet and byte counters. On [flows](https://manual.mikrotik.com/docs/cli-reference/openflow/flow/), select `switch`, `table-id`, `match`, `actions`, `info` or `duration` explicitly. For groups and meters, the `id` column is the OpenFlow identifier. Use the RouterOS `.id` as the tool's `id` input.

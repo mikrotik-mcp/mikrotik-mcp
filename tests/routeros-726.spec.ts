@@ -282,6 +282,106 @@ test("OpenFlow resets bind the confirmation to port-id even when detail omits it
   );
   expect(command).toHaveBeenCalledTimes(6);
 });
+test("OID pages verify all requested IDs and keep only numeric identifiers", async () => {
+  const menu = "/interface",
+    input = { menu, print_mode: "oid" };
+  const name = ".1.3.6.1.2.1.2.2.1.2.2",
+    bytes = ".1.3.6.1.2.1.2.2.1.10.2";
+  const raw = `2\r\n*2;*1\r\nFlags: R - RUNNING\r\n*2 R name=${name} comment=fixture\r\n bytes-in=${bytes} __proto__=${bytes} load=37\r\n*1 X\r\nend-oid`;
+  command.mockResolvedValueOnce(raw);
+  expect(JSON.parse((await run("read_routeros_table", input)) as string).rows).toEqual([
+    { ".id": "*2", name, "bytes-in": bytes },
+    { ".id": "*1" },
+  ]);
+  command.mockResolvedValueOnce(raw);
+  expect(
+    JSON.parse((await run("read_routeros_table", { ...input, fields: ["bytes-in"] })) as string)
+      .rows[0],
+  ).toEqual({ ".id": "*2", "bytes-in": bytes });
+  expect(command.mock.calls.at(-1)?.[0]).not.toContain("proplist");
+  for (const bad of [
+    raw.replace("end-oid", ""),
+    raw.replace("*2;*1", "*1;*2"),
+    raw.replace("*1 X", ""),
+    raw.replace("*2;*1", "*2;*2"),
+  ]) {
+    command.mockResolvedValueOnce(bad);
+    expect(await run("read_routeros_table", input)).toContain("Error:");
+  }
+  expect(printSelection("/interface print oid show-ids where name=ether1")).toEqual({
+    tool: "read_routeros_table",
+    args: { ...input, filters: [{ field: "name", value: "ether1" }] },
+  });
+  expect(printSelection("/interface print oid stats")).toBeUndefined();
+  expect(printSelection("/interface print oid count-only")).toBeUndefined();
+  expect(await run("read_routeros_table", { ...input, order_by: "name" })).toContain("Error:");
+  expect(await run("read_routeros_table", { ...input, menu: "/user" })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(6);
+});
+test("singleton OIDs exclude ordinary values, get inputs and unsupported menus", async () => {
+  const input = { menu: "/system/resource", print_mode: "oid" };
+  const tool = "read_routeros_settings";
+  expect(printSelection("/system resource print oid")).toEqual({ tool, args: input });
+  expect(bindings("/system/resource/print", []).find((b) => b.tool === tool)?.fields).toContain(
+    "oid",
+  );
+  const oid = ".1.3.6.1.2.1.25.2.2.0";
+  command.mockResolvedValueOnce(
+    `used-memory: ${oid}\r\n cpu-load: 37\r\n  note: fixture\r\n  uptime: ${oid}\r\nend-oid`,
+  );
+  expect(
+    JSON.parse(
+      (await run(tool, { ...input, fields: ["used-memory", "cpu-load", "note"] })) as string,
+    ).values,
+  ).toEqual({ "used-memory": oid });
+  expect(command.mock.calls[0]?.[0]).toContain("/system resource print oid");
+  for (const extra of [
+    { value_name: "cpu-load" },
+    { menu: "/system/clock" },
+    { config: true },
+    { as_string: false },
+  ]) {
+    expect(await run(tool, { ...input, ...extra })).toContain("Error:");
+  }
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test("certificate scopes select rows before pagination, counting and grouping", async () => {
+  const tool = "read_routeros_table",
+    menu = "/certificate";
+  for (const entry_type of ["active", "inactive"]) {
+    const args = { menu, entry_type };
+    expect(printSelection(`/certificate print ${entry_type} count-only`)).toEqual({
+      tool,
+      args: { ...args, count_only: true },
+    });
+    command.mockResolvedValueOnce('{"total":1,"rows":[]}');
+    await run(tool, { ...args, offset: 1 });
+    const query = command.mock.calls.at(-1)?.[0];
+    expect(query).toContain(`/certificate print as-value ${entry_type} proplist=name`);
+    expect(query).toContain(":local ids $certIds; :local page [:pick $ids 1 ");
+    expect(query).not.toContain("/certificate find");
+    expect(await run(tool, { ...args, count_only: true })).toBe("1");
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`/certificate print count-only ${entry_type}`);
+    command.mockResolvedValueOnce('{"total":0,"groups":[]}');
+    await run(tool, { ...args, group_by: "trusted", ids_only: true });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `print as-value show-ids ${entry_type} group-by=trusted`,
+    );
+  }
+  expect(printSelection("/certificate print active inactive")).toBeUndefined();
+  expect(await run(tool, { menu, entry_type: "dynamic" })).toContain("Error:");
+});
+test("active DHCP columns preserve waiting rows", async () => {
+  for (const menu of ["/ip/dhcp-server/lease", "/ipv6/dhcp-server/binding", "/dude/ros/lease"]) {
+    const args = { menu, print_mode: "active" };
+    expect(printSelection(`${menu}/print active`)).toEqual({ tool: "read_routeros_table", args });
+    command.mockResolvedValueOnce('{"total":1,"rows":[{".id":"*2","status":"waiting"}]}');
+    expect(JSON.parse((await run("read_routeros_table", args)) as string).rows[0].status).toBe(
+      "waiting",
+    );
+    expect(command.mock.calls.at(-1)?.[0]).not.toContain("where status");
+  }
+});
 test("queue quantities reject truncation and convert binary memory before sending", async () => {
   for (const bad of [
     { pcq_limit: "1.5KiB" },
@@ -7525,14 +7625,16 @@ test("supported print modes reach the matching command and coverage for every me
     for (const print_mode of modes) {
       total++;
       expect(fields).toContain(print_mode);
-      command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+      command.mockResolvedValueOnce(print_mode === "oid" ? "0\nend-oid" : '{"total":0,"rows":[]}');
       expect(await run("read_routeros_table", { menu, print_mode })).not.toContain("Error:");
       expect(command.mock.calls.at(-1)?.[0]).toContain(
-        `/${menu.slice(1).replaceAll("/", " ")} print as-value ${print_mode} proplist=`,
+        print_mode === "oid"
+          ? `/${menu.slice(1).replaceAll("/", " ")} print oid show-ids without-paging !comments from=$page`
+          : `/${menu.slice(1).replaceAll("/", " ")} print as-value ${print_mode} proplist=`,
       );
     }
   }
-  expect(total).toBeGreaterThanOrEqual(67);
+  expect(total).toBeGreaterThanOrEqual(94);
 });
 test("firewall stats preserve zero counters, projected columns and exact scope", async () => {
   const menu = "/ip/firewall/filter";

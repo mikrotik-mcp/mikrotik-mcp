@@ -1081,6 +1081,7 @@ export function tableOrder(order: string | undefined, allowed: readonly string[]
 // IPv6 NAT has static/dynamic but no all or chain. The IPv6 filter supports chain only.
 const ruleSelectors = ["static", "dynamic", "all", "chain"];
 export const printSelectors: Readonly<Record<string, readonly string[]>> = {
+  "/certificate": ["active", "inactive"],
   "/interface/bridge/filter": ruleSelectors,
   "/interface/bridge/nat": ruleSelectors,
   "/ip/firewall/filter": ruleSelectors,
@@ -1092,7 +1093,21 @@ export const printSelectors: Readonly<Record<string, readonly string[]>> = {
   "/ipv6/firewall/nat": ["static", "dynamic"],
 };
 
+export const settingsOidMenus = new Set([
+  "/interface/wifi/cap",
+  "/interface/wifi/capsman",
+  "/ip/firewall/connection/tracking",
+  "/system/gps",
+  "/system/identity",
+  "/system/license",
+  "/system/note",
+  "/system/resource",
+  "/system/health/settings",
+]);
+
 export const printModes = [
+  "active",
+  "oid",
   "fast-path",
   "per-cpu-count",
   "stats",
@@ -1106,13 +1121,13 @@ export const printModes = [
   "activity",
 ] as const;
 export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes)[number][]>> = {
-  "/caps-man/registration-table": ["stats"],
-  "/disk": ["stats", "stats-detail"],
+  "/caps-man/registration-table": ["oid", "stats"],
+  "/disk": ["oid", "stats", "stats-detail"],
   "/disk/btrfs/filesystem": ["stats"],
   "/dude/ros/interface": ["stats", "stats-detail"],
   "/dude/ros/queue": ["stats", "bytes", "packets", "rate"],
   "/dude/ros/registration-table": ["stats"],
-  "/interface": ["stats", "stats-detail"],
+  "/interface": ["oid", "stats", "stats-detail"],
   "/interface/bridge/filter": ["stats"],
   "/interface/bridge/nat": ["stats"],
   "/interface/bridge/port": ["stats"],
@@ -1124,14 +1139,14 @@ export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes
   "/interface/macsec": ["stats"],
   "/interface/mesh/port": ["stats"],
   "/interface/wifi/easymesh/sta": ["stats"],
-  "/interface/wifi/registration-table": ["stats"],
-  "/interface/wireless/registration-table": ["stats"],
+  "/interface/wifi/registration-table": ["oid", "stats"],
+  "/interface/wireless/registration-table": ["oid", "stats"],
   "/iot/bluetooth": ["stats"],
   "/ip/firewall/filter": ["stats"],
   "/ip/firewall/mangle": ["stats"],
   "/ip/firewall/nat": ["stats"],
   "/ip/firewall/raw": ["stats"],
-  "/ip/hotspot/active": ["stats", "status"],
+  "/ip/hotspot/active": ["oid", "stats", "status"],
   "/ip/hotspot/host": ["bytes", "packets", "status"],
   "/ip/hotspot/user": ["bytes", "packets"],
   "/ip/ipsec/active-peers": ["stats"],
@@ -1149,11 +1164,24 @@ export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes
   "/openflow/meter": ["stats", "stats-detail"],
   "/openflow/port": ["stats", "stats-detail"],
   "/port": ["stats"],
-  "/queue/simple": ["stats", "bytes", "packets", "rate"],
-  "/queue/tree": ["stats", "bytes", "packets", "rate"],
+  "/queue/simple": ["oid", "stats", "bytes", "packets", "rate"],
+  "/queue/tree": ["oid", "stats", "bytes", "packets", "rate"],
   "/routing/nexthop": ["stats"],
   "/routing/route": ["stats"],
   "/tool/netwatch": ["stats"],
+  "/interface/wifi": ["oid"],
+  "/interface/wireless": ["oid"],
+  "/interface/wifi/capsman/remote-cap": ["oid"],
+  "/dude/ros/neighbor": ["oid"],
+  "/caps-man/interface": ["oid"],
+  "/interface/wireless/nstreme-dual": ["oid"],
+  "/ip/neighbor": ["oid"],
+  "/system/health": ["oid"],
+  "/system/resource/cpu": ["oid"],
+  "/system/ups": ["oid"],
+  "/ip/dhcp-server/lease": ["active"],
+  "/ipv6/dhcp-server/binding": ["active"],
+  "/dude/ros/lease": ["active"],
 };
 
 // Avoid from= on tables that lack it or interrupt populated reads on CHR.
@@ -1443,6 +1471,17 @@ const ethernetCounters = [
 export const printSummaries: Partial<
   Record<keyof typeof tableSummaryFields, Partial<Record<(typeof printModes)[number], string>>>
 > = {
+  "/ip/dhcp-server/lease": {
+    active:
+      "disabled,dynamic,status,active-address,active-mac-address,active-server,expires-after,last-seen",
+  },
+  "/ipv6/dhcp-server/binding": {
+    active: "disabled,dynamic,status,active-server,client-address,expires-after,last-seen",
+  },
+  "/dude/ros/lease": {
+    active:
+      "device,disabled,dynamic,status,active-address,active-mac-address,active-server,expires-after,last-seen",
+  },
   "/openflow": { "fast-path": "name,openflow-fast-path-packets,openflow-fast-path-bytes" },
   "/system/resource/irq": { "per-cpu-count": "irq,users,count,per-cpu-count" },
   "/interface/ethernet/switch/qos/port": {

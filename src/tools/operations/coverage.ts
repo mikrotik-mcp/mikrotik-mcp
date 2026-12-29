@@ -3,6 +3,7 @@ import {
   filterById,
   tableQueryFields,
   menuPrintModes,
+  settingsOidMenus,
   printSelectors,
   settingsQueryFields,
   valueSourceMenus,
@@ -482,7 +483,11 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         ...(printSelectors[menu] ?? []),
       ]);
     if (Object.hasOwn(settingsQueryFields, menu))
-      add("read_routeros_settings", ["as-value", ...config]);
+      add("read_routeros_settings", [
+        "as-value",
+        ...config,
+        ...(settingsOidMenus.has(menu) ? ["oid"] : []),
+      ]);
   }
   if (op === "edit" && editorFields.has(menu)) {
     if (Object.hasOwn(dedicatedEditFields, menu)) {

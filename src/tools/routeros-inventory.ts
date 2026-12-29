@@ -26,6 +26,7 @@ import {
   tableSummaryFields,
   defaultScripts,
   menuPrintModes,
+  settingsOidMenus,
   printSummaries,
   printSelectors,
   printModes,
@@ -236,10 +237,10 @@ const inventoryInput = {
     ),
   fields: selection,
   entry_type: z
-    .enum(["static", "dynamic", "all"])
+    .enum(["static", "dynamic", "all", "active", "inactive"])
     .optional()
     .describe(
-      "Select configured or dynamic rules before pagination. IPv6 supports static and dynamic only in NAT. Omit for the default listing.",
+      "Select configured or dynamic rules before pagination. On /certificate only, active or inactive selects RouterOS certificate rows and excludes templates. IPv6 supports static and dynamic only in NAT. Omit for the default listing.",
     ),
   chain: z
     .string()
@@ -253,7 +254,7 @@ const inventoryInput = {
     .enum(printModes)
     .optional()
     .describe(
-      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
+      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
     ),
   from: z
     .array(idInput)
@@ -303,6 +304,68 @@ const inventoryInput = {
   limit: z.number().int().min(1).max(100).default(25),
   count_only: z.boolean().default(false),
 };
+// as-value can return ordinary CPU and memory values even with oid. proplist also suppresses OIDs.
+const oidValue = /^\.1\.3\.6\.1(?:\.\d{1,10}){1,124}$/;
+async function oidLines(body: string, ctx: ToolContext) {
+  const cmd = new Cmd(`:do { ${body}; :put "end-oid" }`);
+  const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }).catch(() => "");
+  const lines = raw.trim().split(/\r?\n/);
+  return lines.pop() === "end-oid" && !looksLikeError(raw) ? lines : undefined;
+}
+
+async function oidPage(
+  a: z.infer<z.ZodObject<typeof inventoryInput>>,
+  base: string,
+  pageSelection: string,
+  ctx: ToolContext,
+) {
+  const error = "Error: Cannot verify the OID page. Check menu support and refresh the table.";
+  const data = await oidLines(
+    `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :put [:tostr $page]; ${base} print oid show-ids without-paging !comments from=$page }`,
+    ctx,
+  );
+  if (!data) return error;
+  const [count, page, ...lines] = data;
+  const total = Number(count),
+    ids = page?.split(";") ?? [];
+  if (
+    !count ||
+    !/^\d+$/.test(count) ||
+    !Number.isSafeInteger(total) ||
+    ids.length !== Math.min(a.limit, Math.max(0, total - a.offset)) ||
+    ids.some((id) => !rowId.test(id)) ||
+    new Set(ids).size !== ids.length
+  )
+    return error;
+  const rows: Record<string, string>[] = [];
+  const fields = new Set([".id"]);
+  let row: Record<string, string> | undefined;
+  for (const line of lines) {
+    const parts = line.trim().split(/\s+/);
+    if (parts[0]?.startsWith("*")) {
+      if (parts[0] !== ids[rows.length]) return error;
+      row = { ".id": parts[0] };
+      rows.push(row);
+    }
+    if (!row) continue;
+    for (const part of parts) {
+      const m = /^([a-zA-Z][\w./-]*)=(\S+)$/.exec(part);
+      if (!m || !oidValue.test(m[2]!) || (a.fields && !a.fields.includes(m[1]!))) continue;
+      row[m[1]!] = m[2]!;
+      fields.add(m[1]!);
+    }
+  }
+  if (rows.length !== ids.length) return error;
+  return JSON.stringify({
+    menu: a.menu,
+    total,
+    offset: a.offset,
+    next: a.offset + rows.length < total ? a.offset + rows.length : null,
+    fields: [...fields],
+    rows,
+  });
+}
+
 // RouterOS count-only overwrites the group named "total". Keep the native
 // show-ids buckets and count on-device so even that label survives.
 async function groupedPage(
@@ -314,7 +377,7 @@ async function groupedPage(
   prelude: string,
 ) {
   const read = new Cmd(`${base} print as-value show-ids`)
-    .raw(a.config ? "config" : undefined)
+    .raw(a.config ? "config" : a.menu === "/certificate" ? a.entry_type : undefined)
     .set("group-by", column)
     .raw(where.trim())
     .build();
@@ -392,6 +455,12 @@ function projectFields(fields: string[], source: "item" | "values") {
 }
 const settingsInput = {
   ...valueInput,
+  print_mode: z
+    .literal("oid")
+    .optional()
+    .describe(
+      "Display local SNMP OIDs where supported. Omit get and config inputs. Use fields to select OID names.",
+    ),
   fields: selection,
   menu: z.enum(
     Object.keys(settingsQueryFields) as [
@@ -456,6 +525,8 @@ export const inventoryTools: ToolModule = [
       if (
         a.print_mode &&
         (!menuPrintModes[a.menu]?.includes(a.print_mode) ||
+          a.as_string !== undefined ||
+          a.as_string_value !== undefined ||
           a.value_name ||
           a.config ||
           a.ids_only ||
@@ -473,7 +544,8 @@ export const inventoryTools: ToolModule = [
       const selectors = printSelectors[a.menu];
       if (
         (a.entry_type &&
-          (!selectors?.includes(a.entry_type) || a.filters?.some((f) => f.field === "dynamic"))) ||
+          (!selectors?.includes(a.entry_type) ||
+            (a.menu !== "/certificate" && a.filters?.some((f) => f.field === "dynamic")))) ||
         (a.chain &&
           (!selectors?.includes("chain") || a.filters?.some((f) => f.field === "chain"))) ||
         ((a.entry_type || a.chain) && (a.value_name || (a.ids_only && !a.group_by)))
@@ -554,6 +626,9 @@ export const inventoryTools: ToolModule = [
         return "Error: Use values only with get or find on a supported menu.";
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
         return "Error: Omit fields, order_by and count_only when using ids_only.";
+      const oid = a.print_mode === "oid";
+      if (oid && a.order_by && a.order_scope !== "table")
+        return "Error: Sort by ordinary table fields before paging OIDs with order_scope=table.";
       const summary = a.print_mode ? printSummaries[a.menu]?.[a.print_mode] : undefined;
       const selected = [
         ...new Set(
@@ -563,7 +638,7 @@ export const inventoryTools: ToolModule = [
       ];
       const order = tableOrder(a.order_by, a.order_scope === "table" ? available : selected);
       if (
-        selected.some((k) => !available.includes(k)) ||
+        (!oid && selected.some((k) => !available.includes(k))) ||
         a.filters?.some(
           ({ field, value }) =>
             !available.includes(field) || (typeof value === "boolean" && !/^[a-zA-Z]/.test(field)),
@@ -641,7 +716,7 @@ export const inventoryTools: ToolModule = [
         }
       }
       // Resolve the scope before paging so counts, IDs, sorting and rows agree.
-      if (a.entry_type && a.entry_type !== "all")
+      if (a.entry_type === "dynamic" || a.entry_type === "static")
         conditions.push(a.entry_type === "dynamic" ? "dynamic=yes" : "dynamic=no");
       if (a.chain) conditions.push(`chain=${quoted(a.chain)}`);
       if (a.id) conditions.push(`.id=${a.id}`);
@@ -653,13 +728,16 @@ export const inventoryTools: ToolModule = [
       const needsStats =
         a.menu === "/ip/ipsec/active-peers" &&
         [...columns, ...order.map((o) => o.field)].some((k) => /^(tx|rx)-(bytes|packets)$/.test(k));
-      const view = a.config
-        ? " config"
-        : a.print_mode
-          ? ` ${a.print_mode}`
-          : needsStats
-            ? " stats"
-            : "";
+      const certScope = a.menu === "/certificate" ? a.entry_type : undefined;
+      const view = certScope
+        ? ` ${certScope}`
+        : a.config
+          ? " config"
+          : a.print_mode
+            ? ` ${a.print_mode}`
+            : needsStats
+              ? " stats"
+              : "";
       if (a.group_by) return groupedPage(a, base, where, ctx, column(a.group_by), prelude);
       if (a.count_only) {
         const count = await executeMikrotikCommand(
@@ -701,10 +779,14 @@ export const inventoryTools: ToolModule = [
           ids,
         });
       }
+      // Certificate print scopes exclude templates. Plain find includes them.
+      if (certScope && !nativeOrder)
+        prelude = `:local certIds [:toarray ""]; :foreach item in=[${base} print as-value${view} proplist=name${where}] do={ :set ($certIds->[:len $certIds]) ($item->".id") }; `;
+      const refs = certScope ? "$certIds" : `[${find}]`;
       // find returns table order. Rebuild the requested order using only matching IDs.
       const resolve = requested
-        ? `:local matched [:toarray ""]; :foreach item in=[${find}] do={ :set ($matched->[:tostr $item]) $item }; :local ids [:toarray ""]; :foreach ref in=${requested} do={ :if ([:tostr ($matched->$ref)]=$ref) do={ :set ($ids->[:len $ids]) ($matched->$ref) } }`
-        : `:local ids [${find}]`;
+        ? `:local matched [:toarray ""]; :foreach item in=${refs} do={ :set ($matched->[:tostr $item]) $item }; :local ids [:toarray ""]; :foreach ref in=${requested} do={ :if ([:tostr ($matched->$ref)]=$ref) do={ :set ($ids->[:len $ids]) ($matched->$ref) } }`
+        : `:local ids ${refs}`;
       // Only sort keys and IDs need global ordering. Fetch the full columns for one page.
       const sortColumns = order.map(({ field }) => column(field));
       const sortFields = protocolChecks.length
@@ -713,7 +795,7 @@ export const inventoryTools: ToolModule = [
       // Each print of /system/script/job can itself create a new transient job ID.
       const snapshotJobs = nativeOrder && a.menu === "/system/script/job";
       const ordering = nativeOrder
-        ? new Cmd(`${base} print as-value${view}`)
+        ? new Cmd(`${base} print as-value${oid ? "" : view}`)
             .set("proplist", snapshotJobs ? fields : sortFields.join(","))
             .set(
               "order-by",
@@ -731,6 +813,7 @@ export const inventoryTools: ToolModule = [
             : ordering
               ? `:local ids [${ordering}]; :local page [:toarray ""]; :foreach item in=[:pick $ids ${a.offset} ${end}] do={ :local ref ($item->".id"); :if ([:len [:tostr $ref]]=0) do={ :error "Missing row ID" }; :set ($page->[:len $page]) $ref }`
               : `${resolve}; :local page [:pick $ids ${a.offset} ${end}]`;
+      if (oid) return oidPage(a, base, pageSelection, ctx);
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = (columns: string) =>
         new Cmd(`${base} print as-value${view}`)
@@ -879,6 +962,30 @@ export const inventoryTools: ToolModule = [
     async handler(input, ctx) {
       const a = z.object(settingsInput).parse(input);
       const { menu, fields: requested } = a;
+      if (a.print_mode === "oid") {
+        if (
+          !settingsOidMenus.has(menu) ||
+          a.value_name ||
+          a.as_string !== undefined ||
+          a.as_string_value !== undefined ||
+          a.values ||
+          a.config
+        )
+          return "Error: Select a settings menu with print oid support and omit get and config inputs.";
+        const lines = await oidLines(`/${menu.slice(1).replaceAll("/", " ")} print oid`, ctx);
+        if (!lines) return "Error: Settings OIDs unavailable on this router.";
+        const values = Object.fromEntries(
+          lines.flatMap((line) => {
+            const m = /^([a-zA-Z][\w./-]*):\s+(\S+)$/.exec(line.trim());
+            return m && oidValue.test(m[2]!) && (!requested || requested.includes(m[1]!))
+              ? [[m[1], m[2]]]
+              : [];
+          }),
+        );
+        return Object.keys(values).length
+          ? JSON.stringify({ menu, values })
+          : "Error: No matching settings OIDs returned.";
+      }
       if (a.value_name || a.as_string || a.as_string_value || a.values)
         return readValue(a, settingsQueryFields[menu].split(","), ctx);
       if (a.config && !valueSourceMenus.has(menu))

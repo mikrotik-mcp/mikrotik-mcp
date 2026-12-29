@@ -47,6 +47,7 @@ import {
   statusOnlyFlags,
   defaultScripts,
   menuPrintModes,
+  settingsOidMenus,
   printSelectors,
   filterById,
   valueSourceMenus,
@@ -739,12 +740,17 @@ export function printSelection(
     if (token === "as-value" || token === "without-paging") continue;
     if (token === "config" && valueSourceMenus.has(menu)) args.config = true;
     else if (table && token === "count-only") args.count_only = true;
-    else if (table && !args.print_mode && menuPrintModes[menu]?.some((mode) => mode === token))
+    else if (
+      !args.print_mode &&
+      (table
+        ? menuPrintModes[menu]?.some((mode) => mode === token)
+        : token === "oid" && settingsOidMenus.has(menu))
+    )
       args.print_mode = token;
     else if (
       table &&
       !args.entry_type &&
-      ["static", "dynamic", "all"].includes(token) &&
+      ["static", "dynamic", "all", "active", "inactive"].includes(token) &&
       printSelectors[menu]?.includes(token)
     )
       args.entry_type = token;
@@ -788,7 +794,8 @@ export function printSelection(
       !filters ||
       filters.some(
         ({ field }) =>
-          (args.entry_type && field === "dynamic") || (args.chain && field === "chain"),
+          (args.entry_type && menu !== "/certificate" && field === "dynamic") ||
+          (args.chain && field === "chain"),
       )
     )
       return;
@@ -818,7 +825,7 @@ export function printSelection(
             tool: menu === "/container" ? "list_containers" : "list_interfaces",
             args: { exact_name: only.value },
           };
-        if (menu === "/interface")
+        if (menu === "/interface" && args.print_mode !== "oid")
           return {
             tool: "get_interface_stats",
             args: { name: only.value, detail: args.print_mode === "stats-detail" },
@@ -845,6 +852,7 @@ export function printSelection(
   // Prefer existing hardware and firewall summaries unless the query selects a projection.
   if (
     typeof args.print_mode === "string" &&
+    args.print_mode !== "oid" &&
     Object.keys(args).length === 2 &&
     (tableRoutes.has(`${menu.slice(1).replaceAll("/", " ")} print ${args.print_mode}`) ||
       menu === "/interface" ||
@@ -852,6 +860,7 @@ export function printSelection(
       /^\/ip(?:v6)?\/firewall\//.test(menu))
   )
     return;
+  if (args.print_mode === "oid" && args.ids_only && !args.group_by) delete args.ids_only; // OID pages always include .id.
   if (args.print_mode && (args.config || args.ids_only || args.count_only || args.group_by)) return;
   if (
     args.group_by &&
