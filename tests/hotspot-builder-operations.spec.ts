@@ -12,6 +12,22 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test.each([
+  ["generate_hotspot_vouchers", "uptime_limit", {}],
+  ["add_hotspot_user", "limit_uptime", { name: "guest", password: "test" }],
+  ["update_hotspot_user", "limit_uptime", { id: "*A" }],
+] as const)(
+  "%s accepts only whole seconds within RouterOS uptime bounds",
+  async (name, key, base) => {
+    const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
+    const schema = z.object(tool.inputSchema ?? {});
+    for (const value of ["1500ms", "4294967296s", "-1s"])
+      expect(schema.safeParse({ confirm: true, ...base, [key]: value }).success).toBe(false);
+    for (const value of ["0s", "1h30m", "01:30:00", "4294967295s"])
+      expect(schema.parse({ confirm: true, ...base, [key]: value })).toHaveProperty(key, value);
+  },
+);
+
 test("update_hotspot_user scopes a patch to the confirmed ID without defaults", async () => {
   const input = { id: "*B", confirm: true };
   expect(await run("update_hotspot_user", input)).toMatch(/^Error/);

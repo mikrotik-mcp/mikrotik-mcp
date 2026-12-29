@@ -1461,6 +1461,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/interface/ppp-client": { name: "lab", port: "serial0", disabled: true },
     "/interface/ppp-server": { name: "lab", port: "serial0", disabled: true },
     "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
+    "/ip/hotspot/ip-binding": { address: "192.0.2.10", disabled: true },
     "/cmr/layout/link": { comment: "new link" },
     "/cmr/device": { ids: "lab172" },
     "/cmr/alert": { name: "new-entry", disabled: true },
@@ -1565,6 +1566,9 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu === "/ip/nat-pmp/interfaces" ||
                   menu === "/ip/upnp/interfaces" ||
                   menu.startsWith("/ip/kid-control") ||
+                  menu === "/ip/hotspot" ||
+                  menu === "/ip/hotspot/ip-binding" ||
+                  menu.startsWith("/ip/hotspot/walled-garden") ||
                   menu.startsWith("/ip/proxy/") ||
                   menu === "/ip/firewall/layer7-protocol" ||
                   menu === "/ip/ipsec/mode-config" ||
@@ -1575,7 +1579,12 @@ test("generic add validates selectors and verifies the inserted position in each
                 ? "1"
                 : "*F\n*A",
         );
-      if (menu.startsWith("/ip/proxy/") && field === "place-before")
+      if (
+        (menu.startsWith("/ip/proxy/") ||
+          menu === "/ip/hotspot/ip-binding" ||
+          menu.startsWith("/ip/hotspot/walled-garden")) &&
+        field === "place-before"
+      )
         command.mockResolvedValueOnce("*F\n*A");
       const result = await create("*A");
       expect(

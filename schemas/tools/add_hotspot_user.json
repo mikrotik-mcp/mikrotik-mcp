@@ -41,7 +41,7 @@
     },
     "limit_uptime": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "limit_bytes_total": {
       "anyOf": [

@@ -1492,6 +1492,12 @@ const otherResetFields: FieldMap = {
   "/ip/proxy/direct": rowSetFields["/ip/proxy/direct"]!,
   "/ip/traffic-flow/target": rowSetFields["/ip/traffic-flow/target"]!,
   "/ip/firewall/service-port": rowSetFields["/ip/firewall/service-port"]!,
+  "/ip/hotspot": rowSetFields["/ip/hotspot"]!,
+  "/ip/hotspot/ip-binding": rowSetFields["/ip/hotspot/ip-binding"]!,
+  "/ip/hotspot/walled-garden": rowSetFields["/ip/hotspot/walled-garden"]!,
+  "/ip/hotspot/walled-garden/ip": rowSetFields["/ip/hotspot/walled-garden/ip"]!,
+  "/ip/hotspot/user/profile": rowSetFields["/ip/hotspot/user/profile"]!,
+  "/ip/hotspot/profile": rowSetFields["/ip/hotspot/profile"]!,
   "/ip/hotspot/service-port": rowSetFields["/ip/hotspot/service-port"]!,
   "/ip/firewall/layer7-protocol": rowSetFields["/ip/firewall/layer7-protocol"]!,
   "/ip/nat-pmp/interfaces": rowSetFields["/ip/nat-pmp/interfaces"]!,
@@ -2840,6 +2846,10 @@ export const wifiResetFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...otherResetFields,
+  "/ip/hotspot/user": {
+    values: dedicatedEditFields["/ip/hotspot/user"]!.values,
+    switches: "disabled",
+  },
   ...firewallResetFields,
   ...wifiListResetFields,
   ...wifiResetFields,
@@ -3536,6 +3546,8 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/ip/hotspot/profile": { "mac-auth-password": "secret" },
+  "/ip/hotspot/user": { password: "secret", "otp-secret": "hotspot_otp_secret" },
   "/container/envs": { value: "env_secret" },
   "/container": {
     env: "env_secret",

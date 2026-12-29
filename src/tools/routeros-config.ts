@@ -64,6 +64,19 @@ import {
 } from "./_app-definition";
 import { createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
+import { hotspotOtpSecret } from "./hotspot-builder";
+import {
+  hotspot,
+  binding,
+  garden,
+  gardenIp,
+  serverProfile,
+  userProfile,
+  hotspotUser,
+  hotspotWarnings,
+  hotspotReset,
+  bindHotspotRow,
+} from "./_hotspot-reset";
 import {
   containerReset,
   containerCredentials,
@@ -184,6 +197,7 @@ import {
   zerotierIdentitySecret,
   zerotierPort,
   wholeSecondTimer,
+  byteQuota,
   flowCache,
   flowTimeout,
   watchdogAddress,
@@ -433,7 +447,8 @@ const mappingMenus = new Set(["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"]);
 const kidControl = "/ip/kid-control",
   kidDevice = "/ip/kid-control/device";
 const proxyRules = ["/ip/proxy/access", "/ip/proxy/cache", "/ip/proxy/direct"];
-const policyRows = new Set([kidControl, kidDevice, ...proxyRules]);
+const hotspotRows = [hotspot, binding, garden, gardenIp];
+const policyRows = new Set([kidControl, kidDevice, ...proxyRules, ...hotspotRows]);
 const verifiedIpRows = new Set([
   flowMenu,
   firewallHelper,
@@ -757,7 +772,59 @@ const kidName = z
   .string()
   .refine((v) => !!v.trim())
   .describe("Use a nonempty exact name.");
+const hotspotTimeout = scalarText(wholeSecondTimer("none"));
+const hotspotPeriod = scalarText(wholeSecondTimer("0s"));
+const hotspotMac = z.mac().refine(unicastMac).describe("Use a nonzero unicast MAC address.");
+const hotspotRange = z
+  .string()
+  .refine((v) => !!addressInterval(v.replace(/^!/, ""), 4))
+  .describe("Use an IPv4 address, subnet or range, optionally inverted with !.");
+const hotspotPort = scalarText(
+  z
+    .string()
+    .refine((v) => {
+      const match = /^!?(\d+)(?:-(\d+))?$/.exec(v);
+      return (
+        !!match &&
+        +match[1] <= 65535 &&
+        (match[2] === undefined || (+match[2] >= +match[1] && +match[2] <= 65535))
+      );
+    })
+    .describe(
+      "Use one port or range within 0..65535, optionally inverted with !. Requires a port-bearing protocol.",
+    ),
+);
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [hotspot]: {
+    "addresses-per-mac": z
+      .union([z.literal("unlimited"), cliInteger(0, 2147483647)])
+      .describe("Use 1..2147483647 addresses or unlimited (0)."),
+    "idle-timeout": hotspotTimeout,
+    "login-timeout": hotspotTimeout,
+    "keepalive-timeout": hotspotTimeout,
+  },
+  [binding]: {
+    "mac-address": hotspotMac,
+    address: z
+      .string()
+      .refine((v) => !!addressInterval(v, 4))
+      .describe("Use an IPv4 address, subnet or range."),
+    "to-address": z.ipv4().describe("Use an IPv4 address."),
+  },
+  [garden]: {
+    "src-address": hotspotRange,
+    method: proxyFilters.method,
+    "dst-port": proxyFilters["dst-port"],
+  },
+  [gardenIp]: { "src-address": hotspotRange, "dst-address": hotspotRange, "dst-port": hotspotPort },
+  [hotspotUser]: {
+    "mac-address": hotspotMac,
+    address: z.ipv4().describe("Use an IPv4 address."),
+    "limit-uptime": hotspotPeriod,
+    "limit-bytes-in": byteQuota,
+    "limit-bytes-out": byteQuota,
+    "limit-bytes-total": byteQuota,
+  },
   [kidControl]: {
     name: kidName,
     "rate-limit": kidRate,
@@ -1151,7 +1218,23 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .describe("Use standard, Cisco, Microsoft, Mikrotik or a vendor ID through 2147483647."),
     "packet-types": packetTypes,
   },
-  "/ip/hotspot/user/profile": {
+  [userProfile]: {
+    "session-timeout": hotspotPeriod,
+    "idle-timeout": hotspotTimeout,
+    "keepalive-timeout": hotspotTimeout,
+    "status-autorefresh": hotspotTimeout,
+    "mac-cookie-timeout": hotspotPeriod,
+    "advertise-timeout": scalarText(
+      z
+        .union([z.literal("never"), wholeSecondTimer("immediately")])
+        .describe("Use immediately, never or a whole-second interval."),
+    ),
+    "advertise-interval": scalarText(
+      z
+        .string()
+        .refine((v) => v.split(",").every((item) => hotspotPeriod.safeParse(item).success))
+        .describe("Use comma-separated whole-second intervals."),
+    ),
     "shared-users": z
       .union([z.literal("unlimited"), integer(0, 2147483647)])
       .describe("Use 1..2147483647 concurrent devices, or unlimited (0)."),
@@ -1174,7 +1257,19 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/routing/ospf/static-neighbor": { "instance-id": byteField },
   [isisInstance]: isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
   [isisTemplate]: isisNumbers(isisTemplate, /^(?:ptp|bcast)\./),
-  "/ip/hotspot/profile": {
+  [serverProfile]: {
+    "login-by": z
+      .string()
+      .regex(
+        /^(?:mac|cookie|http-chap|https|http-pap|trial|mac-cookie)(?:,(?:mac|cookie|http-chap|https|http-pap|trial|mac-cookie))*$/,
+      )
+      .describe(
+        "Comma-separated login methods: mac, cookie, http-chap, https, http-pap, trial, mac-cookie.",
+      ),
+    "trial-uptime-limit": hotspotPeriod,
+    "trial-uptime-reset": hotspotPeriod,
+    "http-cookie-lifetime": hotspotPeriod,
+    "radius-interim-update": scalarText(wholeSecondTimer("received")),
     "nas-port-type": z
       .union([z.enum(["ethernet", "cable", "wireless-802.11"]), cliInteger(0, 2147483647)])
       .describe(
@@ -1398,7 +1493,39 @@ async function ipRowError(
   changes: NonNullable<z.infer<typeof properties>>,
   row?: string,
 ) {
+  if (
+    menu === binding &&
+    operation !== "set" &&
+    !changes["copy-from"] &&
+    !changes.address &&
+    !changes["mac-address"]
+  )
+    return "Error: Supply address or mac-address for a HotSpot binding.";
+  if (
+    menu === userProfile &&
+    changes["add-mac-cookie"] === false &&
+    "mac-cookie-timeout" in changes
+  )
+    return "Error: Setting mac-cookie-timeout enables MAC cookies. Omit the timeout to disable them.";
+  if (menu === gardenIp) {
+    if (changes["dst-host"] && changes["dst-address"])
+      return "Error: Supply either dst-host or dst-address.";
+    if (
+      changes["dst-port"] !== undefined &&
+      (changes.protocol !== undefined || (operation !== "set" && !changes["copy-from"])) &&
+      !["tcp", "udp", "udp-lite", "dccp", "sctp", "6", "17", "136", "33", "132"].includes(
+        String(changes.protocol),
+      )
+    )
+      return "Error: A destination port requires tcp, udp, udp-lite, dccp or sctp.";
+  }
   if (policyRows.has(menu) && operation === "reset") {
+    if (menu === hotspot && (!changes.interface || !changes.name || !changes.profile))
+      return "Error: Repeat the HotSpot name, interface and profile.";
+    if (menu === binding && (!changes.server || !changes.type))
+      return "Error: Repeat server and specify the binding type.";
+    if ((menu === garden || menu === gardenIp) && !changes.action)
+      return "Error: Specify the Walled Garden action explicitly.";
     if (changes.disabled !== true)
       return "Error: Select a disabled policy row and specify disabled=true.";
     if (proxyRules.includes(menu) && !changes.action)
@@ -1492,11 +1619,30 @@ async function verifyRowSettings(
     "isolate-controllers": false,
   };
   for (const key of unset) {
-    if (key === "forced-ip" || path.startsWith("/ip proxy ")) check.raw("and").switch(key, false);
+    if (
+      key === "forced-ip" ||
+      path.startsWith("/ip proxy ") ||
+      path.startsWith("/ip hotspot walled-garden")
+    )
+      check.raw("and").switch(key, false);
     else matchSettings(check, { [key]: defaults[key] });
   }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (path.startsWith("/ip hotspot")) {
+      if (key === "on-login" || key === "on-logout") continue;
+      if (
+        (key === "type" && value === "regular") ||
+        (key === "address-pool" && value === "none") ||
+        (key.startsWith("limit-bytes-") && String(value) === "0") ||
+        ((key === "session-timeout" || key === "limit-uptime") &&
+          routerOSDurationNanos(String(value)) === 0n) ||
+        (key === "dst-host" && value === "" && path === "/ip hotspot walled-garden ip")
+      ) {
+        check.raw("and").switch(key, false);
+        continue;
+      }
+    }
     if ((key === "controllers" || key === "comment" || key === "ports") && value === "")
       check.raw("and").switch(key, false);
     else matchSettings(check, { [key]: value });
@@ -2343,6 +2489,30 @@ async function applyFields(
     !changes["action-data"]
   )
     return "Error: Specify action-data explicitly for redirect or url-append.";
+  if (menu === gardenIp) {
+    const source = row ?? changes["copy-from"];
+    if (typeof source === "string") {
+      const match = new Cmd("/ip hotspot walled-garden ip print count-only where").set(
+        ".id",
+        source,
+      );
+      const host = changes["dst-address"] && changes["dst-host"] === undefined;
+      const address = changes["dst-host"] && !unset.includes("dst-address");
+      const port = changes["dst-port"] !== undefined && changes.protocol === undefined;
+      if (host) match.raw("and !dst-host");
+      if (address) match.raw("and !dst-address");
+      if (port)
+        match.raw(
+          "and (protocol=tcp or protocol=udp or protocol=udp-lite or protocol=dccp or protocol=sctp)",
+        );
+      if (
+        (host || address || port) &&
+        ((port && unset.includes("protocol")) ||
+          (await executeMikrotikCommand(match.build(), ctx)).trim() !== "1")
+      )
+        return 'Error: Check the inherited protocol and destination. Clear dst-host with "" or unset dst-address before changing match type.';
+    }
+  }
   if (menu === "/ip/proxy/access" && changes["action-data"] !== undefined) {
     const source = row ?? changes["copy-from"];
     if (changes.action === undefined && typeof source === "string") {
@@ -2552,6 +2722,11 @@ const ospfCredential = z
     "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
   );
 const resetInput = {
+  hotspot_otp_secret: hotspotOtpSecret
+    .optional()
+    .describe(
+      "Replacement HotSpot OTP key in Base32. Required for an existing OTP account. Missing padding is added.",
+    ),
   ...containerCredentials,
   confirm_image_metadata_loss: z
     .literal(true)
@@ -2585,7 +2760,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "Disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -3567,6 +3742,7 @@ export const routerConfigTools: ToolModule = [
       );
       const accounts = {
         ...containerSecrets,
+        hotspot_otp_secret: parsed.hotspot_otp_secret,
         secret,
         otp_secret,
         paypal_password,
@@ -3592,6 +3768,7 @@ export const routerConfigTools: ToolModule = [
       const warning =
         resetWarnings[menu] ??
         containerWarning[menu] ??
+        hotspotWarnings[menu] ??
         (proxyRules.includes(menu)
           ? "Select a disabled rule and specify disabled=true and action. Repeat every condition you need. Omitted filters can leave an unrestricted match. Supply action-data explicitly for redirect or url-append."
           : menu === kidControl
@@ -3698,6 +3875,17 @@ export const routerConfigTools: ToolModule = [
           return "Error: Use ssl-verify only with a URL.";
       }
       if (dhcp) properties[dhcpHooks[dhcp]] ??= "";
+      const protectedHotspot =
+        menu === hotspotUser || menu === userProfile || menu === serverProfile;
+      if (menu === userProfile) {
+        properties["on-login"] ??= "";
+        properties["on-logout"] ??= "";
+      }
+      const hotspotHooks =
+        menu === userProfile
+          ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
+          : undefined;
+      if (typeof hotspotHooks === "string") return hotspotHooks;
       if (menu === "/user-manager/user/group") {
         const error = normalizeGroupMethods(properties);
         if (error) return error;
@@ -3725,17 +3913,19 @@ export const routerConfigTools: ToolModule = [
         if (problem) return problem;
       }
       const guarded =
-        container && id
-          ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
-          : (profile || bgp || routing || manager) && id
-            ? await profileReset(ctx, menu, path, id, cmd, properties, {
-                ...wifiSecrets,
-                tcp_md5_key,
-                ospf_auth_key,
-                otp_secret,
-                secret,
-              })
-            : undefined;
+        protectedHotspot && id
+          ? hotspotReset(ctx, menu, path, id, cmd, properties, accounts)
+          : container && id
+            ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
+            : (profile || bgp || routing || manager) && id
+              ? await profileReset(ctx, menu, path, id, cmd, properties, {
+                  ...wifiSecrets,
+                  tcp_md5_key,
+                  ospf_auth_key,
+                  otp_secret,
+                  secret,
+                })
+              : undefined;
       if (typeof guarded === "string") return guarded;
       if (guarded) keys.push(...Object.keys(resetCredentials[menu] ?? {}));
       if (firewall) {
@@ -3868,6 +4058,7 @@ export const routerConfigTools: ToolModule = [
         id && policyRows.has(menu)
           ? new Cmd("where").set(".id", id).raw("and disabled=yes")
           : undefined;
+      if (policy && hotspotRows.includes(menu)) bindHotspotRow(policy, menu, properties);
       if (policy && (menu === kidControl || menu === kidDevice))
         policy.raw("and").set("name", properties.name!);
       if (policy && menu === kidDevice)
@@ -3939,6 +4130,10 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && protectedHotspot)
+        return "Error: Check the unused non-default HotSpot profile or disabled static account, existing bindings, OTP replacement and active sessions.";
+      if (!before && hotspotRows.includes(menu))
+        return "Error: Verify the disabled HotSpot target, interface, server and binding before reset.";
       if (!before && policy)
         return "Error: Verify the disabled rule or exact Kid Control assignment and refresh the table.";
       if (!before && container)
@@ -4030,6 +4225,15 @@ export const routerConfigTools: ToolModule = [
         const reply = await executeMikrotikCommand(actual, ctx);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
+          if (protectedHotspot && id) {
+            if (!after || !guarded.verified(after))
+              return "Error: HotSpot reset unconfirmed. Verify state before retrying.";
+            return (
+              (await hotspotHooks?.(id)) ??
+              (await verifyRowSettings(ctx, path, id, properties)) ??
+              "HotSpot reset verified. Check omitted settings and policy before activation."
+            );
+          }
           if (container)
             return after && guarded.verified(after)
               ? menu === "/container"
@@ -4868,7 +5072,9 @@ export const routerConfigTools: ToolModule = [
           path,
           id,
           ctx,
-          mappingMenus.has(menu) || menu === kidDevice ? "and !dynamic" : undefined,
+          mappingMenus.has(menu) || menu === kidDevice || menu === garden
+            ? "and !dynamic"
+            : undefined,
         ))
       )
         return "Error: Expected a single accessible row.";

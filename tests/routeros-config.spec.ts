@@ -45,6 +45,10 @@ beforeEach(() => {
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const checkedIpRows = [
+  "/ip/hotspot",
+  "/ip/hotspot/ip-binding",
+  "/ip/hotspot/walled-garden",
+  "/ip/hotspot/walled-garden/ip",
   "/ip/kid-control",
   "/ip/kid-control/device",
   "/ip/proxy/access",
@@ -78,6 +82,8 @@ function sample(menu: string, spec: FieldList) {
       properties: { "packet-types": "access-accept" },
       expected: "packet-types=access-accept",
     };
+  if (menu === "/ip/hotspot/ip-binding" && spec.values?.includes("copy-from"))
+    return { properties: { address: "192.0.2.3" }, expected: "address=192.0.2.3" };
   if (menu === "/ip/kid-control/device" && spec.values?.includes("copy-from"))
     return {
       properties: { "mac-address": "02:00:00:00:00:AB", user: "lab" },
@@ -273,7 +279,9 @@ test("every supported table edit binds exactly one present row and one selected 
       ? `:put [:serialize to=json options=json.no-string-conversion value=[${path} print as-value where .id=*A]]`
       : `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
-      mappingRows.includes(menu) || menu === "/ip/kid-control/device"
+      mappingRows.includes(menu) ||
+      menu === "/ip/kid-control/device" ||
+      menu === "/ip/hotspot/walled-garden"
         ? `${check} and !dynamic`
         : check,
       `${path} set numbers=*A ${expected}`,
@@ -993,7 +1001,7 @@ test("HotSpot creation rejects missing matches, blank interfaces and MAC authent
     "match condition",
   );
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
   expect(await add("/ip/hotspot/walled-garden", { disabled: true })).toContain("verified");
 });
 
@@ -1760,6 +1768,277 @@ test("proxy unset checks that the original row no longer has the selected matche
     "/ip proxy cache print count-only where .id=*A and !method and !dst-port",
   );
 });
+
+const hotspotCases: [string, Record<string, unknown>, Record<string, unknown>][] = [
+  [
+    "/ip/hotspot",
+    {
+      name: "lab348",
+      interface: "lab348",
+      profile: "server348",
+      "address-pool": "p348",
+      "addresses-per-mac": 8,
+      "idle-timeout": "8m",
+      "keepalive-timeout": "120s",
+      "login-timeout": "45s",
+      disabled: true,
+    },
+    {},
+  ],
+  [
+    "/ip/hotspot/ip-binding",
+    {
+      server: "lab348",
+      address: "192.0.2.12",
+      "mac-address": "02:00:00:00:03:48",
+      "to-address": "192.0.2.22",
+      type: "blocked",
+      disabled: true,
+      comment: "checked",
+    },
+    {},
+  ],
+  [
+    "/ip/hotspot/walled-garden",
+    {
+      server: "lab348",
+      action: "deny",
+      "src-address": "192.0.2.0/24",
+      "dst-host": "lab.invalid",
+      "dst-port": "80,8000-8100",
+      method: "!HEAD",
+      path: "/lab/*",
+      disabled: true,
+      comment: "checked",
+    },
+    {},
+  ],
+  [
+    "/ip/hotspot/walled-garden/ip",
+    {
+      server: "lab348",
+      action: "drop",
+      "src-address": "192.0.2.0/24",
+      "dst-address": "198.51.100.1",
+      "src-address-list": "sources348",
+      "dst-address-list": "targets348",
+      "dst-port": "80-90",
+      protocol: "tcp",
+      disabled: true,
+      comment: "checked",
+    },
+    {},
+  ],
+  [
+    "/ip/hotspot/user/profile",
+    {
+      name: "spare348",
+      "address-pool": "p348",
+      "session-timeout": "2h",
+      "idle-timeout": "5m",
+      "keepalive-timeout": "2m",
+      "status-autorefresh": "1m",
+      "shared-users": 3,
+      "add-mac-cookie": true,
+      "mac-cookie-timeout": "1d",
+      "rate-limit": "5M/2M",
+      "insert-queue-before": "bottom",
+      "parent-queue": "none",
+      "queue-type": "default-small",
+      "address-list": "lab348",
+      "incoming-filter": "in348",
+      "outgoing-filter": "out348",
+      "incoming-packet-mark": "in348",
+      "outgoing-packet-mark": "out348",
+      "on-login": "event348",
+      "on-logout": "end348",
+      "transparent-proxy": true,
+      "open-status-page": "always",
+      advertise: true,
+      "advertise-url": "https://lab.invalid/",
+      "advertise-interval": "10s,20s",
+      "advertise-timeout": "3s",
+    },
+    { confirm_scripts: true },
+  ],
+  [
+    "/ip/hotspot/profile",
+    {
+      name: "private348",
+      "dns-name": "lab.invalid",
+      "hotspot-address": "192.0.2.1",
+      "html-directory": "hotspot",
+      "html-directory-override": "",
+      "http-cookie-lifetime": "2d",
+      "http-proxy": "192.0.2.1:8080",
+      "install-hotspot-queue": true,
+      "login-by": "mac,cookie,http-chap,https,trial",
+      "mac-auth-mode": "mac-as-username",
+      "nas-port-type": "ethernet",
+      "radius-accounting": true,
+      "radius-default-domain": "lab.invalid",
+      "radius-interim-update": "1m",
+      "radius-location-id": "room348",
+      "radius-location-name": "lab348",
+      "radius-mac-format": "XX:XX:XX:XX:XX:XX",
+      "rate-limit": "10M/5M",
+      "smtp-server": "192.0.2.5",
+      "split-user-domain": false,
+      "ssl-certificate": "none",
+      "trial-uptime-limit": "20m",
+      "trial-uptime-reset": "1d",
+      "trial-user-profile": "plan348",
+      "use-radius": true,
+    },
+    { secret: "fixture-abc" },
+  ],
+  [
+    "/ip/hotspot/user",
+    {
+      name: "guest348",
+      disabled: true,
+      server: "lab348",
+      profile: "plan348",
+      address: "192.0.2.11",
+      "mac-address": "02:00:00:00:03:49",
+      email: "lab@example.org",
+      routes: "198.51.100.0/24 192.0.2.1 1",
+      "limit-uptime": "1h30m",
+      "limit-bytes-in": "4294967396",
+      "limit-bytes-out": "4294967397",
+      "limit-bytes-total": "9223372036854775807",
+      comment: "checked",
+    },
+    { secret: "fixture-abc", hotspot_otp_secret: "JBSWY3DPEHPK3PXP" },
+  ],
+];
+test.each(hotspotCases)(
+  "HotSpot reset verifies %s and keeps credentials off the preview",
+  async (menu, properties, credentials) => {
+    const spec = resetFields[menu]!;
+    const publicFields = [spec.values, spec.switches].filter(Boolean).join(" ").split(" ");
+    const fields = ["numbers", ...publicFields, ...Object.keys(resetCredentials[menu] ?? {})];
+    expect(
+      [
+        ...Object.keys(properties),
+        ...(menu.endsWith("/walled-garden/ip") ? ["dst-host"] : []),
+      ].sort(),
+    ).toEqual([...publicFields].sort());
+    const request = { menu, properties, id: "*A", ...credentials };
+    let saved = "a".repeat(128),
+      result = "1",
+      proof = true,
+      wrote = false;
+    command.mockImplementation(async (text) => {
+      if (text.includes("/console inspect"))
+        return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+      if (text.startsWith(":put [/system script find")) return "*5";
+      if (text.includes(" reset numbers=")) {
+        wrote = true;
+        return "";
+      }
+      if (text.startsWith(":local rows")) return saved;
+      if (text.includes(":local state [") && text.includes(" get number="))
+        return `${saved}\r\n${String(!wrote || proof)}`;
+      if (text.startsWith(":put ((")) return "true";
+      if (text.includes("print count-only")) return result;
+      throw new Error(`Unexpected HotSpot command ${text.slice(0, 68)}`);
+    });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    const write = plan.command.split(" reset numbers=*A ")[1]!;
+    for (const field of Object.keys(properties)) expect(write).toContain(`${field}=`);
+    if (credentials.confirm_scripts) expect(write).toContain("dont-require-permissions=no");
+    if (properties.disabled) expect(plan.command).toContain("disabled=yes");
+    for (const input of Object.values(resetCredentials[menu] ?? {})) {
+      expect(write).toContain(`<${input}>`);
+      expect(JSON.stringify([plan, command.mock.calls])).not.toContain(credentials[input]);
+    }
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    if (credentials.secret)
+      expect(await run(resetTool, { ...apply, secret: "other-fixture" })).toContain("changed");
+    saved = "b".repeat(128);
+    expect(await run(resetTool, apply)).toContain("changed");
+    expect(wrote).toBe(false);
+    saved = "a".repeat(128);
+    expect(await run(resetTool, apply)).toContain("verified");
+    expect(wrote).toBe(true);
+    result = "0";
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+    if (credentials.secret) {
+      wrote = false;
+      proof = false;
+      result = "1";
+      expect(await run(resetTool, apply)).toContain("unconfirmed");
+    }
+  },
+);
+test("reject unsafe HotSpot resets before writing", async () => {
+  const server = {
+    name: "test",
+    "install-hotspot-queue": false,
+    "use-radius": false,
+    "login-by": "http-chap",
+  };
+  const invalid: [number, Record<string, unknown>][] = [
+    [0, { name: "lab", disabled: true }],
+    [0, { ...hotspotCases[0]![1], "login-timeout": "1500ms" }],
+    [1, { server: "all", type: "regular", disabled: true }],
+    [1, { ...hotspotCases[1]![1], disabled: false }],
+    [2, { disabled: true }],
+    [2, { action: "allow", disabled: true, "dst-port": 0 }],
+    [3, { action: "drop", disabled: true, "dst-port": "80" }],
+    [3, { ...hotspotCases[3]![1], "dst-host": "lab.invalid" }],
+    [4, { name: "test", "on-login": "event" }],
+    [4, { name: "test", "mac-cookie-timeout": "1d", "add-mac-cookie": false }],
+    [4, { name: "test", advertise: true }],
+    [4, { name: "test", "transparent-proxy": true, "advertise-url": "https://lab.invalid" }],
+    [5, { name: "test" }],
+    [5, { ...server, "login-by": "mac" }],
+    [5, { ...server, "login-by": "mac", "mac-auth-mode": "mac-as-username" }],
+    [5, { ...server, "login-by": "fake" }],
+    [5, { ...server, "rate-limit": "5M" }],
+    [5, { ...server, "mac-auth-mode": "mac-as-username" }],
+    [5, { ...server, "trial-uptime-limit": "1h" }],
+    [5, { ...server, "http-cookie-lifetime": "5m" }],
+    [5, { ...server, "ssl-certificate": "none" }],
+    [5, { ...server, "radius-accounting": true }],
+    [
+      5,
+      { ...server, "use-radius": true, "radius-accounting": false, "radius-interim-update": "1m" },
+    ],
+    [6, hotspotCases[6]![1]],
+    [6, { ...hotspotCases[6]![1], "limit-bytes-in": "9223372036854775808" }],
+  ];
+  for (const [index, properties] of invalid)
+    expect(
+      await run(resetTool, { menu: hotspotCases[index]![0], id: "*A", properties }),
+      JSON.stringify(properties),
+    ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("HotSpot IP garden rejects inherited protocol and destination conflicts", async () => {
+  const menu = "/ip/hotspot/walled-garden/ip";
+  for (const fields of [
+    { "dst-address": "192.0.2.1" },
+    { "dst-host": "lab.invalid" },
+    { "dst-port": "80" },
+  ]) {
+    command.mockResolvedValueOnce("0");
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { ...fields, "copy-from": "*1", disabled: true },
+      }),
+    ).toContain("inherited");
+  }
+  expect(command.mock.calls.map(([text]) => text.split("and ")[1])).toEqual([
+    "!dst-host",
+    "!dst-address",
+    expect.stringContaining("protocol=tcp"),
+  ]);
+});
+
 const poolReset = { menu: "/ip/pool", id: "*A", properties: { ranges: "192.0.2.5-192.0.2.10" } };
 const inspectReset = "self reset cmd\nchild numbers arg\nchild ranges arg\nchild comment arg";
 function readPool(state = "*A name=old") {

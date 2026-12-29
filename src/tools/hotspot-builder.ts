@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { byteQuota } from "../core/schema";
+import { byteQuota, wholeSecondTimer } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, DESTRUCTIVE, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -76,7 +76,7 @@ const userName = z
   .min(1)
   .regex(/^[^\p{Cc}]+$/u);
 const userPassword = z.string().min(1).max(255).describe("User password, never returned");
-const otpSecret = z
+export const hotspotOtpSecret = z
   .string()
   .trim()
   .min(1)
@@ -443,7 +443,9 @@ export const hotspotBuilderTools: ToolModule = [
         .url()
         .optional()
         .describe("Hotspot login address, e.g. 'http://hotspot.lan/login', for a QR code"),
-      uptime_limit: z.string().optional().describe("Per-voucher uptime, e.g. '1h', '1d'"),
+      uptime_limit: wholeSecondTimer("0s")
+        .optional()
+        .describe("Per-voucher uptime, e.g. '1h', '1d'"),
       profile: z.string().optional().describe("Hotspot user profile to assign"),
       code_prefix: z.string().default("g").describe("Prefix for the generated codes"),
       apply: z.boolean().default(false).describe("false = preview codes (default); true = create"),
@@ -667,7 +669,7 @@ export const hotspotBuilderTools: ToolModule = [
       confirm: z.boolean(),
       name: userName.optional().describe("New account name"),
       password: userPassword.optional(),
-      otp_secret: otpSecret.optional(),
+      otp_secret: hotspotOtpSecret.optional(),
       confirm_current_name: userName
         .optional()
         .describe("Repeat the current HotSpot name when changing the name, password or TOTP key."),
@@ -677,10 +679,7 @@ export const hotspotBuilderTools: ToolModule = [
       limit_bytes_in: byteQuota.optional(),
       limit_bytes_out: byteQuota.optional(),
       limit_bytes_total: byteQuota.optional(),
-      limit_uptime: z
-        .string()
-        .regex(/^[0-9]{1,6}[smhdw]$/)
-        .optional(),
+      limit_uptime: wholeSecondTimer("0s").optional(),
       disabled: z.boolean().optional(),
       comment: z.string().max(512).optional(),
     },
@@ -825,13 +824,13 @@ export const hotspotBuilderTools: ToolModule = [
       address: z.ipv4().optional(),
       email: z.string().trim().min(1).optional(),
       routes: z.string().trim().min(1).optional(),
-      limit_uptime: z.string().trim().min(1).optional(),
+      limit_uptime: wholeSecondTimer("0s").optional(),
       limit_bytes_total: byteQuota.optional(),
       limit_bytes_in: byteQuota.optional(),
       limit_bytes_out: byteQuota.optional(),
       comment: z.string().optional(),
       password: userPassword,
-      otp_secret: otpSecret.optional(),
+      otp_secret: hotspotOtpSecret.optional(),
       disabled: z.boolean().default(true),
     },
   }),

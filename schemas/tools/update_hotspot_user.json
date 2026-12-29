@@ -115,7 +115,7 @@
     },
     "limit_uptime": {
       "type": "string",
-      "pattern": "^[0-9]{1,6}[smhdw]$"
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "disabled": {
       "type": "boolean"

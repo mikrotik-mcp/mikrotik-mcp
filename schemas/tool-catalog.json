@@ -12066,6 +12066,13 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "hotspot_otp_secret": {
+            "description": "Replacement HotSpot OTP key in Base32. Required for an existing OTP account. Missing padding is added.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[A-Z2-7]+={0,6}$"
+          },
           "env_secret": {
             "description": "Replacement value for a disabled /container/envs entry (empty clears it), or existing inline env on a stopped container.",
             "type": "string"
@@ -12148,7 +12155,7 @@
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "secret": {
-            "description": "Disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "description": "HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12258,6 +12265,12 @@
               "/ip/proxy/direct",
               "/ip/traffic-flow/target",
               "/ip/firewall/service-port",
+              "/ip/hotspot",
+              "/ip/hotspot/ip-binding",
+              "/ip/hotspot/walled-garden",
+              "/ip/hotspot/walled-garden/ip",
+              "/ip/hotspot/user/profile",
+              "/ip/hotspot/profile",
               "/ip/hotspot/service-port",
               "/ip/firewall/layer7-protocol",
               "/ip/nat-pmp/interfaces",
@@ -12413,6 +12426,7 @@
               "/routing/filter/community-large-list",
               "/routing/filter/community-list",
               "/routing/filter/num-list",
+              "/ip/hotspot/user",
               "/interface/bridge/filter",
               "/interface/bridge/nat",
               "/ip/firewall/filter",
@@ -15184,6 +15198,12 @@
               "/ip/proxy/direct",
               "/ip/traffic-flow/target",
               "/ip/firewall/service-port",
+              "/ip/hotspot",
+              "/ip/hotspot/ip-binding",
+              "/ip/hotspot/walled-garden",
+              "/ip/hotspot/walled-garden/ip",
+              "/ip/hotspot/user/profile",
+              "/ip/hotspot/profile",
               "/ip/hotspot/service-port",
               "/ip/firewall/layer7-protocol",
               "/ip/nat-pmp/interfaces",
@@ -15339,6 +15359,7 @@
               "/routing/filter/community-large-list",
               "/routing/filter/community-list",
               "/routing/filter/num-list",
+              "/ip/hotspot/user",
               "/interface/bridge/filter",
               "/interface/bridge/nat",
               "/ip/firewall/filter",
@@ -15412,9 +15433,6 @@
               "/interface/ethernet/switch/unicast-fdb",
               "/cmr/alert",
               "/cmr/upgrade",
-              "/ip/hotspot",
-              "/ip/hotspot/profile",
-              "/ip/hotspot/walled-garden",
               "/ip/media",
               "/interface/lte",
               "/interface/macsec/profile",
@@ -15445,9 +15463,6 @@
               "/iot/bluetooth/whitelist",
               "/iot/lora/servers",
               "/iot/mqtt/subscriptions",
-              "/ip/hotspot/ip-binding",
-              "/ip/hotspot/user/profile",
-              "/ip/hotspot/walled-garden/ip",
               "/ip/reverse-proxy",
               "/ip/socks/access",
               "/ip/socksify",
@@ -15519,7 +15534,6 @@
               "/interface/wireless",
               "/ip/cloud/back-to-home-file",
               "/ip/cloud/back-to-home-user",
-              "/ip/hotspot/user",
               "/ip/ipsec/identity",
               "/ip/ipsec/peer",
               "/ip/ipsec/policy",
@@ -32243,7 +32257,7 @@
           },
           "limit_uptime": {
             "type": "string",
-            "pattern": "^[0-9]{1,6}[smhdw]$"
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "disabled": {
             "type": "boolean"
@@ -32354,7 +32368,7 @@
           },
           "limit_uptime": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "limit_bytes_total": {
             "anyOf": [

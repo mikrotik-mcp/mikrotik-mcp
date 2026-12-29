@@ -1,0 +1,164 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { ToolContext } from "../core/context";
+import { Cmd, quoted } from "../core/routeros";
+import { executeMikrotikCommand } from "../core/connector";
+import { resetCredentials } from "../core/routeros-config-fields";
+
+export const hotspot = "/ip/hotspot";
+export const binding = "/ip/hotspot/ip-binding";
+export const garden = "/ip/hotspot/walled-garden";
+export const gardenIp = "/ip/hotspot/walled-garden/ip";
+export const serverProfile = "/ip/hotspot/profile";
+export const userProfile = "/ip/hotspot/user/profile";
+export const hotspotUser = "/ip/hotspot/user";
+const salt = randomBytes(32).toString("hex");
+type Values = Record<string, string | number | boolean>;
+
+const gardenNote =
+  "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
+export const hotspotWarnings: Readonly<Record<string, string>> = {
+  [garden]: gardenNote,
+  [gardenIp]: gardenNote,
+  [hotspot]:
+    "Repeat name, interface and profile on the disabled server with disabled=true. Omission can invalidate the interface or replace the profile. Check the pool and timeouts before enabling.",
+  [binding]:
+    "Repeat the server, address and/or MAC of a disabled binding. Specify type and disabled=true. Review the translation and access decision before enabling.",
+  [hotspotUser]:
+    "Repeat name, server, profile and disabled=true for a disabled static user without sessions. Supply a replacement password in secret and replace any OTP via hotspot_otp_secret. Omitted limits and bindings can be cleared.",
+  [userProfile]:
+    "Use an unused custom user profile. Repeat its name. Omitted limits and login hooks can be cleared. Use reviewed saved script names and confirm_scripts=true for event hooks. Check external RADIUS assignments separately.",
+  [serverProfile]:
+    "Use an unused custom server profile. Repeat its name and specify login-by, use-radius and install-hotspot-queue. Supply secret separately for MAC login with mac-as-username. Omitted settings can clear a stored MAC password. Check TLS, trial and RADIUS policy before assignment.",
+};
+
+/** Keep the disabled server, device or rule scoped to its original target across preview and execution. */
+export function bindHotspotRow(match: Cmd, menu: string, values: Values) {
+  if (menu === garden) match.raw("and !dynamic");
+  const keys =
+    menu === hotspot
+      ? ["name", "interface", "profile"]
+      : menu === binding
+        ? ["server", "address", "mac-address"]
+        : ["server"];
+  for (const k of keys) {
+    const value = values[k];
+    if (value === undefined) match.raw(`and !${k}`);
+    else match.raw("and").set(k, value);
+  }
+}
+
+/** Compare credentials on the device. Never return an existing password, OTP key or event body. */
+export function hotspotReset(
+  ctx: ToolContext,
+  menu: string,
+  path: string,
+  id: string,
+  cmd: Cmd,
+  values: Values,
+  inputs: Record<string, string | undefined>,
+) {
+  const user = menu === hotspotUser;
+  if (typeof values.name !== "string" || !values.name.trim())
+    return "Error: Repeat the existing name.";
+  const name = quoted(values.name);
+  const find = new Cmd(`${path} find where`)
+    .set(".id", id)
+    .raw("and !default and")
+    .set("name", values.name);
+  let unused: string;
+  if (user) {
+    if (values.disabled !== true || !values.server || !values.profile || !inputs.secret)
+      return "Error: Repeat server, profile and disabled=true. Supply a replacement password in secret.";
+    find
+      .raw("and !dynamic and disabled=yes and")
+      .set("server", values.server)
+      .raw("and")
+      .set("profile", values.profile);
+    unused = `[:len [/ip hotspot active find where user=${name}]]=0`;
+  } else if (menu === userProfile) {
+    if ("mac-cookie-timeout" in values && values["add-mac-cookie"] !== true)
+      return "Error: Set add-mac-cookie=true explicitly. Setting the timeout enables MAC cookies.";
+    if (
+      [
+        "advertise",
+        "open-status-page",
+        "advertise-url",
+        "advertise-timeout",
+        "advertise-interval",
+      ].some((key) => key in values) &&
+      values["transparent-proxy"] !== true
+    )
+      return "Error: Set transparent-proxy=true for advertisement or status page settings.";
+    if (
+      ["advertise-url", "advertise-timeout", "advertise-interval"].some((key) => key in values) &&
+      values.advertise !== true
+    )
+      return "Error: Set advertise=true for advertisement options.";
+    unused = `[:len [/ip hotspot user find where profile=${name}]]=0 and [:len [/ip hotspot profile find where trial-user-profile=${name}]]=0`;
+  } else {
+    if (
+      !values["login-by"] ||
+      typeof values["use-radius"] !== "boolean" ||
+      typeof values["install-hotspot-queue"] !== "boolean"
+    )
+      return "Error: Specify login-by, use-radius and install-hotspot-queue.";
+    if (values["rate-limit"] && !values["install-hotspot-queue"])
+      return "Error: Set install-hotspot-queue=true to apply a server rate limit.";
+    const login = String(values["login-by"]).split(",");
+    if (
+      !values["use-radius"] &&
+      Object.keys(values).some((k) => k.startsWith("radius-") || k === "nas-port-type")
+    )
+      return "Error: Set use-radius=true for RADIUS settings.";
+    if ("radius-interim-update" in values && values["radius-accounting"] === false)
+      return "Error: Interim updates require RADIUS accounting.";
+    if (!login.includes("trial") && Object.keys(values).some((k) => k.startsWith("trial-")))
+      return "Error: Include trial in login-by for trial options.";
+    if (!login.includes("cookie") && "http-cookie-lifetime" in values)
+      return "Error: Include cookie in login-by for http-cookie-lifetime.";
+    if (!login.includes("https") && "ssl-certificate" in values)
+      return "Error: Include https in login-by for ssl-certificate.";
+    const mac = login.includes("mac");
+    if (!mac && values["mac-auth-mode"]) return "Error: Include mac in login-by for mac-auth-mode.";
+    if (mac && !values["mac-auth-mode"]) return "Error: Specify mac-auth-mode for MAC login.";
+    if (Boolean(inputs.secret) !== (mac && values["mac-auth-mode"] === "mac-as-username"))
+      return "Error: Supply secret only for login-by=mac and mac-auth-mode=mac-as-username.";
+    unused = `[:len [/ip hotspot find where profile=${name}]]=0`;
+  }
+  if (inputs.secret && inputs.secret.length > 255)
+    return "Error: HotSpot passwords cannot exceed 255 characters.";
+  const preview = new Cmd(cmd.build());
+  const proofs: string[] = [];
+  for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
+    const value = inputs[input];
+    if (!value) {
+      find.raw(`and !${field}`);
+      continue;
+    }
+    cmd.set(field, value);
+    preview.set(field, `<${input}>`);
+    const hash = createHash("sha512").update(salt).update(value).digest("hex");
+    proofs.push(
+      `([:convert ("${salt}" . ($state->"${field}")) from=raw to=hex transform=sha512]="${hash}")`,
+    );
+  }
+  const guard = (body: string) =>
+    `:if ([:len [${find.build()}]]=1 and ${unused}) do={ ${body} } else={ :put "skipped" }`;
+  const get = new Cmd(`${path} get`).set("number", id);
+  const read = guard(
+    `:local state [${get.build()}]; :put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,
+  );
+  const redacted = guard(preview.build());
+  return {
+    command: guard(cmd.build()),
+    preview: redacted,
+    approval: [redacted, proofs],
+    async snapshot() {
+      const state = (await executeMikrotikCommand(read, ctx).catch(() => "")).trim();
+      return /^[a-f0-9]{128}\r?\n(true|false)$/.test(state) ? state : undefined;
+    },
+    verified(after: string) {
+      return after.endsWith("\ntrue");
+    },
+  };
+}

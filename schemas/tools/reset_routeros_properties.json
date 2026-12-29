@@ -3,6 +3,13 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "hotspot_otp_secret": {
+      "description": "Replacement HotSpot OTP key in Base32. Required for an existing OTP account. Missing padding is added.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^[A-Z2-7]+={0,6}$"
+    },
     "env_secret": {
       "description": "Replacement value for a disabled /container/envs entry (empty clears it), or existing inline env on a stopped container.",
       "type": "string"
@@ -85,7 +92,7 @@
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "secret": {
-      "description": "Disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+      "description": "HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -195,6 +202,12 @@
         "/ip/proxy/direct",
         "/ip/traffic-flow/target",
         "/ip/firewall/service-port",
+        "/ip/hotspot",
+        "/ip/hotspot/ip-binding",
+        "/ip/hotspot/walled-garden",
+        "/ip/hotspot/walled-garden/ip",
+        "/ip/hotspot/user/profile",
+        "/ip/hotspot/profile",
         "/ip/hotspot/service-port",
         "/ip/firewall/layer7-protocol",
         "/ip/nat-pmp/interfaces",
@@ -350,6 +363,7 @@
         "/routing/filter/community-large-list",
         "/routing/filter/community-list",
         "/routing/filter/num-list",
+        "/ip/hotspot/user",
         "/interface/bridge/filter",
         "/interface/bridge/nat",
         "/ip/firewall/filter",
