@@ -35,6 +35,10 @@
               "type": "string",
               "const": "variable"
             },
+            "reset": {
+              "description": "Use /system script environment reset instead of set. Confirm with reset-variable followed by ID, name and value.",
+              "type": "boolean"
+            },
             "name": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_]{1,64}$"

@@ -2026,6 +2026,19 @@ const fileCases: typeof hotspotCases = [
     {},
   ],
 ];
+const scriptCases: typeof hotspotCases = [
+  [
+    "/system/script",
+    {
+      name: "audit371",
+      owner: "operator",
+      policy: "read,test",
+      comment: "reviewed",
+      "dont-require-permissions": false,
+    },
+    { script_source: ":nothing", confirm_scripts: true },
+  ],
+];
 const wirelessSecurityCases: typeof hotspotCases = [
   [
     "/interface/wireless/security-profiles",
@@ -3591,6 +3604,7 @@ test.each([
   ...fileCases,
   ...proxyCases,
   ...dudeCases,
+  ...scriptCases,
   ...wirelessSecurityCases,
   ...btrfsCases,
   ...managementCases,
@@ -3691,6 +3705,37 @@ test.each([
       expect(await run(resetTool, { ...request, properties: { name: "  " } })).toContain("Error:");
       expect(
         await run(resetTool, { ...request, properties: { ...properties, comment: "ignored" } }),
+      ).toContain("Error:");
+    }
+    if (menu === "/system/script") {
+      expect(plan.command).toContain("/system script find where .id=*A and name=audit371");
+      expect(plan.command).toContain("/system script job find where script=*A");
+      for (const extra of [
+        { name: "" },
+        { policy: "read,read" },
+        { policy: "winbox" },
+        { "dont-require-permissions": true },
+        { source: ":nothing" },
+      ])
+        expect(
+          await run(resetTool, { ...request, properties: { ...properties, ...extra } }),
+        ).toContain("Error:");
+      for (const extra of [
+        { confirm_scripts: false },
+        { script_source: undefined },
+        { script_source: "  " },
+      ])
+        expect(await run(resetTool, { ...request, ...extra })).toContain("Error:");
+      const cleared = await run(resetTool, {
+        ...request,
+        properties: { ...properties, policy: "", owner: "", comment: "" },
+      });
+      expect(JSON.parse(z.string().parse(cleared)).command).toContain('policy=""');
+      expect(
+        await run(resetTool, {
+          ...request,
+          properties: { name: "audit371", "dont-require-permissions": false },
+        }),
       ).toContain("Error:");
     }
     if (menu === "/interface/wireless/security-profiles") {
@@ -4111,6 +4156,11 @@ test.each([
     saved = "a".repeat(128);
     expect(await run(resetTool, apply)).toContain("verified");
     expect(wrote).toBe(true);
+    if (menu === "/system/script") {
+      const actual = command.mock.calls.find(([text]) => text.includes(" reset numbers="))![0];
+      expect(actual).toContain('source=":nothing"');
+      expect(redactSecrets(actual)).not.toContain(":nothing");
+    }
     if (menu === "/ip/smb/shares")
       expect(command.mock.calls.at(-1)?.[0]).toContain("directory=/lab349");
     if (menu === "/ip/tftp")

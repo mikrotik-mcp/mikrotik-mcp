@@ -379,6 +379,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  "/system/script": "Stored script",
   [legacySecurity]: "Legacy wireless profile",
   ...Object.fromEntries(Object.keys(dudeResetFields).map((menu) => [menu, "The Dude"])),
   ...Object.fromEntries(Object.keys(btrfsResetFields).map((menu) => [menu, "Btrfs"])),
@@ -3395,6 +3396,13 @@ const ipsecReplacement = z.string().min(1).max(512).optional();
 const loraKey = z.string().min(1).max(4096).optional();
 const scepChallenge = z.string().min(1).max(512).optional();
 const resetInput = {
+  script_source: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Complete reviewed replacement source for /system/script. Supply confirm_scripts=true. Existing schedulers and event handlers can run the replacement immediately.",
+    ),
   lora_auth_key: loraKey.describe(
     "Optional replacement key for the same TLS-enabled LoRa LNS or CUPS server. Omit to keep its key on the router.",
   ),
@@ -4466,6 +4474,7 @@ export const routerConfigTools: ToolModule = [
         ]),
       );
       const accounts = {
+        script_source: parsed.script_source,
         ...containerSecrets,
         scep_challenge_password: parsed.scep_challenge_password,
         lora_auth_key: parsed.lora_auth_key,
@@ -4679,6 +4688,8 @@ export const routerConfigTools: ToolModule = [
       }
       if (menu === "/certificate" && Object.hasOwn(properties, "pem")) return resetPemHelp;
       const guardedLabel = guardedRowLabels[menu];
+      if (menu === "/system/script" && !confirm_scripts)
+        return "Error: Review the replacement and all automatic callers. Supply confirm_scripts=true.";
       if (menu === "/user/group") {
         const policy =
           typeof properties.policy === "string" ? resetGroupPolicy(properties.policy) : undefined;
@@ -5215,6 +5226,11 @@ export const routerConfigTools: ToolModule = [
                       : "HotSpot");
             if (!after || !guarded.verified(after))
               return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
+            if (menu === "/system/script")
+              return (
+                (await verifyRowSettings(ctx, path, id, properties)) ??
+                "Stored script settings and source verified. The tool did not run the script."
+              );
             if (menu === "/user")
               return (
                 (await verifyRowSettings(ctx, path, id, properties)) ??
@@ -7349,14 +7365,20 @@ export const routerConfigTools: ToolModule = [
           ? dedicatedOperations.get(path)
           : undefined;
       const fileReset = path === "/file/reset" ? dedicatedOperations.get(path) : undefined;
-      const tool = creator ?? setter ?? fileReset;
+      const variableReset =
+        path === "/system/script/environment/reset" ? dedicatedOperations.get(path) : undefined;
+      const tool = creator ?? setter ?? fileReset ?? variableReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
       if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
       else if (a.operation === "reset")
-        spec = fileReset ? dedicatedEditFields[a.menu] : resetFields[a.menu];
+        spec = variableReset
+          ? { values: "value" }
+          : fileReset
+            ? dedicatedEditFields[a.menu]
+            : resetFields[a.menu];
       else if (a.operation === "comment") {
         if (setter || supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
       } else if (a.operation === "unset") spec = editor ?? rowEditFields[a.menu];
@@ -7478,22 +7500,32 @@ export const routerConfigTools: ToolModule = [
       return JSON.stringify({
         path,
         alternative: !setter ? alternate : undefined,
-        reset: fileReset
+        reset: variableReset
           ? {
-              tool: fileReset,
-              selector_key: "source",
-              fixed_arguments: { action: "reset" },
-              id_required: false,
+              tool: variableReset,
+              id_required: true,
+              selector_key: "request.name",
+              fixed_arguments: { request: { action: "variable", reset: true } },
               warning:
-                "Supply source and destination, contents or both. Omit contents to preserve them. Empty text truncates the file. Type changes are ignored by RouterOS. Preview before confirming.",
+                "Confirm reset-variable, ID, exact name and new non-secret scalar separated by spaces. RouterOS infers the type. Comments are ignored.",
             }
-          : a.operation === "reset"
+          : fileReset
             ? {
-                tool: "reset_routeros_properties",
-                id_required: !Object.hasOwn(resetSettingsFields, a.menu),
-                warning: "Omitted properties can revert to device defaults.",
+                tool: fileReset,
+                selector_key: "source",
+                fixed_arguments: { action: "reset" },
+                id_required: false,
+                warning:
+                  "Supply source and destination, contents or both. Omit contents to preserve them. Empty text truncates the file. Type changes are ignored by RouterOS. Preview before confirming.",
               }
-            : undefined,
+            : a.operation === "reset"
+              ? {
+                  tool: "reset_routeros_properties",
+                  id_required: !Object.hasOwn(resetSettingsFields, a.menu),
+                  warning:
+                    accessWarnings[a.menu] ?? "Omitted properties can revert to device defaults.",
+                }
+              : undefined,
         add: creator
           ? {
               tool: creator,
@@ -7585,18 +7617,19 @@ export const routerConfigTools: ToolModule = [
               : nested?.secret === name
                 ? "secret"
                 : undefined;
-          const inputKey =
-            credential ??
-            (nested
-              ? (rootInput ?? `${section}.${key}`)
-              : creator
-                ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
-                  (name === "blackhole" ? "type" : key))
-                : setter || fileReset
-                  ? a.operation === "unset"
-                    ? "unset"
-                    : editorInputName(a.menu, name)
-                  : undefined);
+          const inputKey = variableReset
+            ? "request.value"
+            : (credential ??
+              (nested
+                ? (rootInput ?? `${section}.${key}`)
+                : creator
+                  ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
+                    (name === "blackhole" ? "type" : key))
+                  : setter || fileReset
+                    ? a.operation === "unset"
+                      ? "unset"
+                      : editorInputName(a.menu, name)
+                    : undefined));
           const inputSchema =
             nested && !rootInput
               ? variant?.properties[key]
@@ -7668,11 +7701,13 @@ export const routerConfigTools: ToolModule = [
                                                     ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
                                                     : (bgpHint?.description ??
                                                       validator?.description),
-            fixed_arguments: fileReset
-              ? { action: "reset" }
-              : fileEdit
-                ? fileAction(name)
-                : undefined,
+            fixed_arguments: variableReset
+              ? { request: { action: "variable", reset: true } }
+              : fileReset
+                ? { action: "reset" }
+                : fileEdit
+                  ? fileAction(name)
+                  : undefined,
             input_schema: inputSchema,
             type:
               credential ||

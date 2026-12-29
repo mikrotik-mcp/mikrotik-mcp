@@ -3054,6 +3054,7 @@ export const dudeResetFields: FieldMap = {
 };
 export const legacySecurity = "/interface/wireless/security-profiles";
 export const resetFields: FieldMap = {
+  "/system/script": { values: "name owner policy comment", switches: "dont-require-permissions" },
   [legacySecurity]: rowSetFields[legacySecurity]!,
   ...dudeResetFields,
   ...btrfsResetFields,
@@ -3791,6 +3792,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/system/script": { source: "script_source" },
   [legacySecurity]: {
     "wpa2-pre-shared-key": "wifi_passphrase",
     "mschapv2-password": "mschapv2_password",

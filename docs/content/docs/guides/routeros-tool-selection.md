@@ -237,6 +237,14 @@ On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand s
 
 Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
 
+## Reset stored scripts and global variables
+
+For a [stored script](https://manual.mikrotik.com/docs/cli-reference/system/script/), review its callers and stop any active job first. Existing schedulers and event handlers can run the new code immediately. Use `reset_routeros_properties` with `menu="/system/script"`, the stable `id`, `confirm_scripts=true` and the complete reviewed `script_source` outside `properties`. Include the current name, an explicit comma-separated policy and `dont-require-permissions=false` in `properties`. Empty strings clear policy, owner or comment. On 7.26rc4 omitted values can persist. Review the preview and submit the same request with `confirm_target`. Verification compares stored text and settings without running the script.
+
+To reset one existing non-secret [global variable](https://manual.mikrotik.com/docs/cli-reference/system/script/environment/), call `apply_routeros_row_operation` with its current ID, `request={"action":"variable","reset":true,"name":"onDuty","value":"no"}` and `confirm_target="reset-variable *A onDuty no"`, replacing `*A` with the same ID. RouterOS infers the type even for quoted text. For example, `no` becomes `false` and leading zeros can disappear. A verification failure can follow a successful write. Inspect the variable before retrying.
+
+CHR 7.26rc4 ignored environment comments. It advertised `reset` for [running jobs](https://manual.mikrotik.com/docs/cli-reference/system/script/job/) but returned internal error 3 for comment, start time and type on a temporary delay job. These writes are excluded.
+
 ## Reset an unused legacy wireless security profile
 
 Use `reset_routeros_properties` with `/interface/wireless/security-profiles` and the current row ID. Detach the profile from interfaces and connect-list rules first. Even disabled rules count. The default profile and profiles containing WPA1 or static keys are excluded.

@@ -3,6 +3,11 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "script_source": {
+      "description": "Complete reviewed replacement source for /system/script. Supply confirm_scripts=true. Existing schedulers and event handlers can run the replacement immediately.",
+      "type": "string",
+      "minLength": 1
+    },
     "lora_auth_key": {
       "description": "Optional replacement key for the same TLS-enabled LoRa LNS or CUPS server. Omit to keep its key on the router.",
       "type": "string",
@@ -243,6 +248,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/system/script",
         "/interface/wireless/security-profiles",
         "/dude/device",
         "/dude/device-type",

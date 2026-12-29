@@ -636,6 +636,80 @@ test.each([
   },
 );
 
+test("environment reset requires separate approval and checks identity at write time", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  const path = "/system/script/environment/reset",
+    tool = "apply_routeros_row_operation";
+  expect(cliToolForQuery(path)).toBe(tool);
+  expect(bindings(path, [])).toContainEqual({
+    path,
+    source: "dedicated",
+    tool,
+    fields: ["numbers", "value"],
+  });
+  const description = JSON.parse(
+    z.string().parse(
+      await run("describe_routeros_fields", {
+        menu: "/system/script/environment",
+        operation: "reset",
+      }),
+    ),
+  );
+  expect(description.reset).toMatchObject({
+    tool,
+    id_required: true,
+    fixed_arguments: { request: { action: "variable", reset: true } },
+  });
+  expect(description.fields).toEqual([
+    expect.objectContaining({ name: "value", input_key: "request.value" }),
+  ]);
+  const request = { action: "variable", name: "onDuty", value: "no", reset: true };
+  const args = { id: "*B", request, confirm_target: "reset-variable *B onDuty no" };
+  expect(await run(tool, { ...args, confirm_target: "variable *B onDuty no" })).toContain("Error:");
+  expect(await run(tool, { ...args, request: { ...request, reset: false } })).toContain("Error:");
+  expect(await run(tool, { ...args, request: { ...request, name: "password" } })).toContain(
+    "Sensitive",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("changed");
+  expect(await run(tool, args)).toContain("rejected");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(await run(tool, args)).toContain("verified");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(
+    ":if ([:len [/system script environment find where .id=*B and name=onDuty]]=1) do={ /system script environment reset numbers=*B value=no",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain('value-name=value]="false"');
+});
+test("script text, variable values and confirmations stay out of activity history", async () => {
+  const { auditArguments } = await import("../src/observability/event");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const value = "private371";
+  for (const args of [
+    { script_source: value },
+    { menu: "/system/script", properties: { source: value } },
+  ])
+    expect(JSON.stringify(auditArguments("reset_routeros_properties", args, false))).not.toContain(
+      value,
+    );
+  expect(
+    JSON.stringify(
+      auditArguments(
+        "apply_routeros_row_operation",
+        {
+          request: { action: "variable", value },
+          confirm_target: `reset-variable *A label ${value}`,
+        },
+        false,
+      ),
+    ),
+  ).not.toContain(value);
+  for (const cmd of [
+    "/system script environment reset numbers=*B value=private371",
+    ':put ([/system script environment get number=*B value-name=value]="private371")',
+  ])
+    expect(redactSecrets(cmd)).not.toContain(value);
+});
 test("variable writes recheck ID and name without returning the stored value", async () => {
   const edit = (name: string, value: string) =>
     run("apply_routeros_row_operation", {

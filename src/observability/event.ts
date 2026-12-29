@@ -119,6 +119,7 @@ function redactValue(value: unknown, broad: boolean): unknown {
         k === "init_string" ||
         k === "init-string" ||
         k === "app_definition" ||
+        k === "script_source" ||
         isEventScriptField(k) ||
         /^action\.http-(?:url|headers|body)$/i.test(k) ||
         CREDENTIAL_KEY.test(k) ||
@@ -169,6 +170,28 @@ function nestedTool(tool: string, args: unknown) {
 // Invalid fetch arguments may still be audited. Even an otherwise valid path
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
+  if (
+    tool === "apply_routeros_row_operation" &&
+    args &&
+    typeof args === "object" &&
+    "request" in args
+  ) {
+    const r = args.request;
+    if (r && typeof r === "object" && "action" in r && r.action === "variable")
+      return { ...args, confirm_target: REDACTED, request: { ...r, value: REDACTED } };
+  }
+  if (
+    tool === "reset_routeros_properties" &&
+    args &&
+    typeof args === "object" &&
+    "menu" in args &&
+    args.menu === "/system/script" &&
+    "properties" in args
+  ) {
+    const properties = args.properties;
+    if (properties && typeof properties === "object" && "source" in properties)
+      return { ...args, properties: { ...properties, source: REDACTED } };
+  }
   if (tool === "check_snmp_health" && args && typeof args === "object" && "request" in args) {
     const request = args.request;
     if (request && typeof request === "object" && "value" in request)

@@ -167,6 +167,11 @@ export function redactSecrets(text: string): string {
     eventFields.some((key) => text.includes(`value-name=${key}]]=`))
   )
     return "[event script check omitted]";
+  if (
+    text.includes("/system script environment ") &&
+    (text.includes(" value=") || text.includes("value-name=value]="))
+  )
+    return "/system script environment [value omitted]";
   if (text.includes("/system gps get init-string") && text.includes("[:tostr $seq]"))
     return "/system gps [initialization check omitted]";
   if (text.includes("/cmr alert ") && text.includes("action.http-"))

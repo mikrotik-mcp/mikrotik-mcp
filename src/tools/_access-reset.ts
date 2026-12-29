@@ -64,7 +64,21 @@ export function dudeServiceNote(menu: string) {
     ? " On CHR 7.26rc4, standalone service rows disappeared on database reload. Verify the device association in The Dude."
     : "";
 }
+const scriptGrants = new Set([
+  "ftp",
+  "password",
+  "policy",
+  "read",
+  "reboot",
+  "romon",
+  "sensitive",
+  "sniff",
+  "test",
+  "write",
+]);
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/system/script":
+    "Repeat the current name and specify policy (empty to clear), dont-require-permissions=false, script_source and confirm_scripts=true. Stop active jobs and review all automatic callers. Omitted owner and comment can persist. Use empty strings to clear them.",
   [legacySecurity]:
     "Reset only an unused, non-default dynamic-keys profile with no WPA1 or static keys. Repeat name, WPA2 authentication, AES-CCM ciphers, disable-pmkid and management protection. Supply replacement wifi_passphrase for PSK, mschapv2_password for PEAP or EAP-TTLS-MSCHAPv2 and management_protection_key for allowed or required protection. Omitted settings revert to defaults.",
   ...Object.fromEntries(
@@ -740,6 +754,23 @@ export function accessReset(
       .raw(`and .id!=${quoted(id)}`);
     return protectedReset(ctx, menu, path, id, cmd, inputs, find, `[:len [${conflict.build()}]]=0`);
   }
+  if (menu === "/system/script") {
+    const { name, policy } = values;
+    const grants = policy === "" ? [] : String(policy).split(",");
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof policy !== "string" ||
+      grants.some((g) => !scriptGrants.has(g)) ||
+      new Set(grants).size !== grants.length ||
+      values["dont-require-permissions"] !== false ||
+      !inputs.script_source?.trim()
+    )
+      return `Error: ${accessWarnings[menu]}`;
+    const find = new Cmd(`${path} find where`).set(".id", id).raw("and").set("name", name);
+    const jobs = new Cmd("/system script job find where").set("script", id);
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, `[:len [${jobs.build()}]]=0`);
+  }
   if (menu === legacySecurity) {
     const error = `Error: ${accessWarnings[menu]}`;
     const {
@@ -1312,7 +1343,8 @@ function protectedReset(
       else find.raw(`and !${field}`);
       continue;
     }
-    cmd.set(field, value);
+    if (field === "source") cmd.raw(`source=${quoted(value)}`);
+    else cmd.set(field, value);
     preview.set(field, `<${input}>`);
     let expected = menu === romonPort ? JSON.stringify(value.split(",")) : value;
     if (menu === "/interface/macsec") expected = value.toUpperCase();

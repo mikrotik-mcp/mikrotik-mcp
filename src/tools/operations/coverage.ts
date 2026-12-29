@@ -191,6 +191,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/scheduler/set":
     "numbers comment days disabled interval name on-event policy start-date start-time",
   "/system/script/environment/set": "numbers value",
+  "/system/script/environment/reset": "numbers value",
   "/certificate/crl/set": "numbers url",
   "/ip/ssh/known-hosts/add": "host key comment",
   "/tool/netinstall/devices/install": "numbers version extra-packages auto-reboot",

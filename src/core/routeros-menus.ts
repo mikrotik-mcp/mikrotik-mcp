@@ -2313,6 +2313,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/script/set", "update_script"],
   ["/system/scheduler/set", "update_scheduler"],
   ["/system/script/environment/set", "apply_routeros_row_operation"],
+  ["/system/script/environment/reset", "apply_routeros_row_operation"],
   ["/certificate/crl/set", "configure_routeros_list_source"],
   ["/zerotier/controller/member/set", "manage_zerotier_membership"],
   ["/file/add", "create_router_file"],

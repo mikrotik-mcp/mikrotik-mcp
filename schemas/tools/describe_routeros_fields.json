@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/system/script",
         "/interface/wireless/security-profiles",
         "/dude/device",
         "/dude/device-type",
@@ -447,7 +448,6 @@
         "/ip/cloud/back-to-home-user",
         "/ip/ssh/known-hosts",
         "/routing/fantasy",
-        "/system/script",
         "/system/script/environment",
         "/user/ssh-keys",
         "/user/ssh-keys/private",

@@ -11653,7 +11653,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Change USB device authorization by device path, update one existing non-secret script environment scalar by name, or make a regular or blocked HotSpot binding for a verified MAC. Requires the matching stable ID. Never use for credentials or script source. Check USB dependencies, variable consumers or existing bindings first.",
+      "description": "Change USB device authorization by device path, set or reset one existing non-secret script environment scalar by name, or make a regular or blocked HotSpot binding for a verified MAC. Requires the matching stable ID. Never use for credentials or script source. Check USB dependencies, variable consumers or existing bindings first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11689,6 +11689,10 @@
                   "action": {
                     "type": "string",
                     "const": "variable"
+                  },
+                  "reset": {
+                    "description": "Use /system script environment reset instead of set. Confirm with reset-variable followed by ID, name and value.",
+                    "type": "boolean"
                   },
                   "name": {
                     "type": "string",
@@ -12076,6 +12080,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "script_source": {
+            "description": "Complete reviewed replacement source for /system/script. Supply confirm_scripts=true. Existing schedulers and event handlers can run the replacement immediately.",
+            "type": "string",
+            "minLength": 1
+          },
           "lora_auth_key": {
             "description": "Optional replacement key for the same TLS-enabled LoRa LNS or CUPS server. Omit to keep its key on the router.",
             "type": "string",
@@ -12316,6 +12325,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/script",
               "/interface/wireless/security-profiles",
               "/dude/device",
               "/dude/device-type",
@@ -15334,6 +15344,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/script",
               "/interface/wireless/security-profiles",
               "/dude/device",
               "/dude/device-type",
@@ -15775,7 +15786,6 @@
               "/ip/cloud/back-to-home-user",
               "/ip/ssh/known-hosts",
               "/routing/fantasy",
-              "/system/script",
               "/system/script/environment",
               "/user/ssh-keys",
               "/user/ssh-keys/private",

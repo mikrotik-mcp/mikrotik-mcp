@@ -751,6 +751,12 @@ const boundOperationInput = {
     }),
     z.strictObject({
       action: z.literal("variable"),
+      reset: z
+        .boolean()
+        .optional()
+        .describe(
+          "Use /system script environment reset instead of set. Confirm with reset-variable followed by ID, name and value.",
+        ),
       name: z.string().regex(/^[A-Za-z0-9_]{1,64}$/),
       value: z
         .string()
@@ -2203,7 +2209,7 @@ export const itemTools: ToolModule = [
     title: "Confirm a hardware, variable or HotSpot row operation",
     annotations: DANGEROUS,
     description:
-      "Change USB device authorization by device path, update one existing non-secret script environment scalar by name, or make a regular or blocked HotSpot binding for a verified MAC. Requires the matching stable ID. Never use for credentials or script source. Check USB dependencies, variable consumers or existing bindings first.",
+      "Change USB device authorization by device path, set or reset one existing non-secret script environment scalar by name, or make a regular or blocked HotSpot binding for a verified MAC. Requires the matching stable ID. Never use for credentials or script source. Check USB dependencies, variable consumers or existing bindings first.",
     inputSchema: boundOperationInput,
     async handler(input, ctx) {
       const { id, request: r, confirm_target } = z.object(boundOperationInput).parse(input);
@@ -2227,7 +2233,9 @@ export const itemTools: ToolModule = [
           field = "name";
           target = r.name;
           value = r.value;
-          cmd = new Cmd(`${path} set`).set("numbers", id).set("value", value);
+          cmd = new Cmd(`${path} ${r.reset ? "reset" : "set"}`)
+            .set("numbers", id)
+            .set("value", value);
           break;
         case "binding":
           path = "/ip hotspot host";
@@ -2240,7 +2248,11 @@ export const itemTools: ToolModule = [
             .opt("comment", r.comment);
           break;
       }
-      if (confirm_target !== [r.action, id, target, value].join(" "))
+      const resetVariable = r.action === "variable" && r.reset;
+      if (
+        confirm_target !==
+        [resetVariable ? "reset-variable" : r.action, id, target, value].join(" ")
+      )
         return "Error: Confirm the exact row and change.";
       const mode = r.action === "variable" ? "find" : "print count-only";
       const check = new Cmd(`${path} ${mode} where`)
@@ -2260,8 +2272,12 @@ export const itemTools: ToolModule = [
         if ((await executeMikrotikCommand(existing.build(), ctx)).trim() !== "0")
           return "Error: Existing or unknown binding state.";
       }
-      const raw = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(raw)) return "Error: Row operation rejected.";
+      const write = resetVariable
+        ? `:if ([:len [${check}]]=1) do={ ${cmd.build()} } else={ :put "changed" }`
+        : cmd.build();
+      const raw = await executeMikrotikCommand(write, ctx);
+      if (looksLikeError(raw) || (resetVariable && raw.trim()))
+        return "Error: Row operation rejected.";
       if (r.action === "variable") {
         const get = new Cmd(`${path} get`).set("number", id).set("value-name", "value");
         const expected = value === "yes" ? "true" : value === "no" ? "false" : value;
