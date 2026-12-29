@@ -101,6 +101,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "address port size dscp do-not-fragment use-dns count max-hops protocol src-address timeout vrf interface",
   "/password": "old-password new-password confirm-new-password",
   "/certificate/export-certificate": "numbers file-name type",
+  "/ip/ipsec/active-peers/remove": "numbers",
   "/ip/ipsec/key/psk/generate": "peer count size",
   "/ip/ipsec/key/rsa/export-pub-key": "key file-name",
   "/ip/ipsec/key/rsa/generate-key": "name key-size",

@@ -1954,6 +1954,7 @@
         "flush_ipsec_installed_sa",
         "get_ipsec_statistics",
         "update_ipsec_policy",
+        "disconnect_ipsec_peer",
         "disconnect_all_ipsec_peers",
         "update_ipsec_identity",
         "manage_ipsec_key_material"
@@ -11664,6 +11665,14 @@
     },
     {
       "name": "update_ipsec_policy",
+      "module": "ipsec",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "disconnect_ipsec_peer",
       "module": "ipsec",
       "group": "VPN & Tunneling",
       "noDevice": false,

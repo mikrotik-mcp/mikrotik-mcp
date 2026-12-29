@@ -164,6 +164,12 @@ Keep independent administrative access when changing login settings. RouterOS ca
 - For a server identity backup, `export_ssh_host_key` requires the RouterOS `sensitive` policy. Choose an unused root filename prefix and supply `passphrase` to encrypt the private file. The tool checks the encryption header locally on the router. Omitting the passphrase can leave a plaintext private key. Restrict access to the files and remove them when finished.
 - To require a new password at the next interactive login, select `expire-password` in `maintain_router_user`. For example, confirm `expire-password *A guest` after checking the ID and username. The tool verifies the expired flag for that account.
 
+## Live IPsec sessions
+
+Use `get_ipsec_active_peers` with `stats: true` for traffic counters. To disconnect one session, pass its fresh `.id` as `numbers`, `remote-address` as `expected_remote_address` and `spii` as `expected_spii` to `disconnect_ipsec_peer`. Preserve leading zeros. Confirm an independent management path before setting `confirm: true`. The peer can reconnect immediately. RouterOS `kill-connections` affects every session and is exposed separately as `disconnect_all_ipsec_peers`.
+
+Use `get_ipsec_installed_sa` with `src_address`, `dst_address` or `spi` to inspect one direction. Check `current-packets`, `current-bytes` and `expires-in` without requesting key material. For protocol-specific counts use `read_routeros_table` on `/ip/ipsec/installed-sa` with an `ESP` or `AH` boolean filter on RouterOS 7.
+
 ## IPsec keys
 
 Use `manage_ipsec_key_material` with a trusted local file or an existing peer. Confirm the exact action and target. The tool returns no key material.

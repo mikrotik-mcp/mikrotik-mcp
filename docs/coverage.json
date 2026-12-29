@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1505,
+  "toolCount": 1506,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -1452,6 +1452,7 @@
         "flush_ipsec_installed_sa",
         "get_ipsec_statistics",
         "update_ipsec_policy",
+        "disconnect_ipsec_peer",
         "disconnect_all_ipsec_peers",
         "update_ipsec_identity",
         "manage_ipsec_key_material"

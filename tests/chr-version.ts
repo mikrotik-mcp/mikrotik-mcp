@@ -81,7 +81,7 @@ export function requiredCalls(catalog: ReadonlySet<string>) {
     else
       for (const name of `preview_router_migration apply_router_migration undo_router_migration
       preview_home_policy apply_home_policy undo_home_policy manage_bgp_session
-      build_wireguard_mesh enable_capsman_ft disconnect_user`.split(/\s+/))
+      build_wireguard_mesh enable_capsman_ft disconnect_user disconnect_ipsec_peer`.split(/\s+/))
         names.add(name);
   }
   if (!isV6) {

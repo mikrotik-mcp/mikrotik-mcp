@@ -159,7 +159,7 @@ test("protects the review of high-impact operations and never echoes credentials
 });
 test("all reviewed operations expose a live schema with an audit reason when required", async () => {
   const catalog = await call();
-  expect(catalog.operations).toHaveLength(103);
+  expect(catalog.operations).toHaveLength(104);
   for (const op of catalog.operations) {
     const url = new URL(`https://lab.invalid/api/routeros/schema?tool=${op.name}`);
     const res = await routerosRoutes(new Request(url), url);

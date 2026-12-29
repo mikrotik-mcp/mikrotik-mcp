@@ -9,7 +9,8 @@ import { redactSecrets } from "../utils/redact-secrets";
 import { cliOptions } from "./_cli-options";
 import { projectedText } from "./_projected-rows";
 import { addSelectors, addVerifiedRow, copyVpnRow } from "./_create-rule";
-import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { rowId } from "./_row-operation";
+import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -142,6 +143,29 @@ async function isPublicKeyFile(file: string, ctx: ToolContext) {
     .raw(`contents]; :put ($pem~${quoted(pem)})`);
   return (await executeMikrotikCommand(probe.build(), ctx)).trim() === "true";
 }
+const ipsecAddress = z.union([z.ipv4(), z.ipv6()]);
+
+async function readIpsecTable(
+  read: Cmd,
+  fields: string[],
+  filters: Record<string, string | number | boolean | undefined>,
+  ctx: ToolContext,
+) {
+  // Default as-value output omits lifetimes and traffic counters on live SAs.
+  if (!(await isRouterOS6(ctx))) read.set("proplist", fields.filter((k) => k !== ".id").join(","));
+  const predicates = Object.entries(filters).flatMap(([key, value]) =>
+    value === undefined
+      ? []
+      : [
+          typeof value === "boolean"
+            ? new Cmd("").switch(key, value).build().trim()
+            : `${key}=${quoted(value)}`,
+        ],
+  );
+  if (predicates.length) read.raw("where").raw(predicates.join(" and "));
+  return projectedText(read, fields, ctx);
+}
+
 export const ipsecTools: ToolModule = [
   // ── Profile (phase 1) — /ip ipsec profile ─────────────────────────────────
   defineTool({
@@ -1062,15 +1086,69 @@ export const ipsecTools: ToolModule = [
     title: "Get IPsec Active Peers (Live Sessions)",
     annotations: READ,
     description:
-      "Returns the live runtime table of established IKE sessions (`/ip ipsec active-peers print`)" +
+      "Returns the live runtime table of active IKE sessions (`/ip ipsec active-peers print`)" +
       " — which peers are currently up, their uptime, local/remote addresses, and SA counts." +
       " Use to diagnose tunnel health or confirm a peer came up after configuration changes." +
       " This is read-only runtime state; for the static peer configuration use list_ipsec_peers." +
       " For the installed ESP/AH SAs (data-plane) use get_ipsec_installed_sa." +
+      " Use .id, remote-address and spii together for disconnect_ipsec_peer. Enable stats for traffic counters." +
       " Returns the active-peers table or 'No active IPsec peers.' if no tunnels are up.",
-    async handler(_a, ctx) {
+    inputSchema: {
+      local_address: ipsecAddress.optional(),
+      remote_address: ipsecAddress.optional(),
+      side: z.enum(["initiator", "responder"]).optional(),
+      state: z
+        .enum([
+          "spawning",
+          "starting",
+          "message-1-received",
+          "message-1-sent",
+          "message-2-received",
+          "message-2-sent",
+          "message-3-received",
+          "message-3-sent",
+          "message-4-received",
+          "established",
+          "expired",
+          "no-phase1",
+          "eap",
+          "crypto",
+          "qkd",
+        ])
+        .optional(),
+      natt_peer: z.boolean().optional(),
+      stats: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
       ctx.info("Getting IPsec active peers");
-      const result = await executeMikrotikCommand("/ip ipsec active-peers print", ctx);
+      const fields = [
+        ".id",
+        "id",
+        "local-address",
+        "remote-address",
+        "port",
+        "side",
+        "state",
+        "ph2-total",
+        "last-seen",
+        "uptime",
+        "spii",
+        "spir",
+      ];
+      if (a.stats) fields.push("rx-bytes", "rx-packets", "tx-bytes", "tx-packets");
+      const result = await readIpsecTable(
+        new Cmd("/ip ipsec active-peers print as-value").raw(a.stats ? "stats" : undefined),
+        fields,
+        {
+          "local-address": a.local_address,
+          "remote-address": a.remote_address,
+          side: a.side,
+          state: a.state,
+          "natt-peer": a.natt_peer,
+        },
+        ctx,
+      );
+      if (result === undefined) return "Error: Unable to read active IPsec peers.";
       return isEmpty(result) ? "No active IPsec peers." : `IPSEC ACTIVE PEERS:\n\n${result}`;
     },
   }),
@@ -1084,12 +1162,19 @@ export const ipsecTools: ToolModule = [
       " the kernel-level ESP/AH entries currently protecting data-plane traffic, including" +
       " SPI, cipher, lifetime remaining, and byte/packet counters." +
       " Use to confirm tunnel data-plane is active or to see which SAs will expire soon." +
-      " For IKE control-plane sessions use get_ipsec_active_peers; for aggregate counters" +
+      " For IKE control-plane sessions use get_ipsec_active_peers; for subsystem errors" +
       " use get_ipsec_statistics. To force renegotiation use flush_ipsec_installed_sa." +
       " Returns the installed-SA table or 'No installed IPsec SAs.' if none are present.",
-    async handler(_a, ctx) {
+    inputSchema: {
+      src_address: ipsecAddress.optional(),
+      dst_address: ipsecAddress.optional(),
+      state: z.enum(["larval", "mature", "dying", "dead"]).optional(),
+      spi: z.number().int().min(0).max(0xffffffff).optional(),
+      seen_traffic: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
       ctx.info("Getting IPsec installed SAs");
-      const result = await projectedText(
+      const result = await readIpsecTable(
         new Cmd("/ip ipsec installed-sa print as-value"),
         [
           "spi",
@@ -1102,6 +1187,13 @@ export const ipsecTools: ToolModule = [
           "current-bytes",
           "current-packets",
         ],
+        {
+          "src-address": a.src_address,
+          "dst-address": a.dst_address,
+          state: a.state,
+          spi: a.spi,
+          "seen-traffic": a.seen_traffic,
+        },
         ctx,
       );
       if (result === undefined) return "Unable to read installed IPsec SAs.";
@@ -1135,7 +1227,7 @@ export const ipsecTools: ToolModule = [
     annotations: READ,
     description:
       "Returns aggregate IPsec subsystem counters (`/ip ipsec statistics print`) —" +
-      " encrypted/decrypted packet and byte totals, error counts, and policy-match statistics." +
+      " inbound and outbound errors, replay failures and policy mismatches." +
       " Use to spot packet-loss, replay errors, or policy mismatches at a global level." +
       " For per-SA byte/packet counters use get_ipsec_installed_sa; for live session" +
       " state use get_ipsec_active_peers." +
@@ -1213,12 +1305,42 @@ export const ipsecTools: ToolModule = [
     },
   }),
   defineTool({
+    name: "disconnect_ipsec_peer",
+    title: "Disconnect one active IPsec session",
+    annotations: DANGEROUS,
+    description:
+      "Remove one live IKE session using its .id, remote-address and initiator SPI from get_ipsec_active_peers. May interrupt management access. The peer configuration is unchanged and the tunnel may reconnect immediately.",
+    inputSchema: {
+      numbers: rowId,
+      expected_remote_address: ipsecAddress,
+      expected_spii: z.string().regex(/^[0-9a-fA-F]{16}$/),
+      confirm: z.literal(true),
+    },
+    async handler(a, ctx) {
+      const find = new Cmd("/ip ipsec active-peers find where")
+        .set(".id", a.numbers)
+        .raw(
+          `and remote-address=${quoted(a.expected_remote_address)} and spii=${quoted(a.expected_spii.toLowerCase())}`,
+        )
+        .build();
+      const remove = new Cmd("/ip ipsec active-peers remove").raw("numbers=[:pick $ids 0]").build();
+      const command = new Cmd(
+        `:do { :local ids [${find}]; :if ([:len $ids]=1) do={ ${remove}; :put [:len [${find}]] } else={ :put "changed" } }`,
+      ).build();
+      const result = (await executeMikrotikCommand(command, ctx)).trim();
+      if (result === "changed") return "Error: Session changed or missing. Refresh active peers.";
+      if (result !== "0")
+        return "Error: Disconnection unconfirmed. Refresh active peers before retrying.";
+      return "IPsec session disconnected. The tunnel may renegotiate immediately.";
+    },
+  }),
+  defineTool({
     name: "disconnect_all_ipsec_peers",
 
     title: "Disconnect all active IPsec peers",
     annotations: DANGEROUS,
     description:
-      "This RouterOS operation disconnects ALL remote IPsec peers. There is no single-peer selector. Review get_ipsec_active_peers and confirm full impact, peer count and management recovery first. Connections can return immediately.",
+      "This RouterOS operation disconnects ALL remote IPsec peers. Use disconnect_ipsec_peer for one session. Review get_ipsec_active_peers and confirm full impact, peer count and management recovery first. Connections can return immediately.",
     inputSchema: {
       expected_count: z.number().int().min(1).max(1000000),
       confirm_all: z.literal(true),

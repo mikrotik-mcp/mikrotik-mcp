@@ -34,6 +34,32 @@ test("SA counters and algorithms are read without key material", async () => {
   );
   expect(await run("get_ipsec_installed_sa")).toContain("current-bytes=1234");
   expect(command.mock.calls[0]?.[0]).not.toMatch(/auth-key|enc-key/);
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "proplist=spi,state,src-address,dst-address,auth-algorithm,enc-algorithm,expires-in,current-bytes,current-packets",
+  );
+});
+test("IPsec table filters preserve negative flags, address literals and the full SPI range", async () => {
+  command.mockResolvedValue("");
+  await run("get_ipsec_installed_sa", {
+    src_address: "192.0.2.2",
+    state: "mature",
+    spi: 4294967295,
+    seen_traffic: false,
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'where src-address="192.0.2.2" and state="mature" and spi="4294967295" and !seen-traffic',
+  );
+  await run("get_ipsec_active_peers", {
+    stats: true,
+    remote_address: "2001:db8::1",
+    side: "initiator",
+    natt_peer: false,
+  });
+  expect(command.mock.calls[1]?.[0]).toContain("print as-value stats proplist=id,local-address");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'spii,spir,rx-bytes,rx-packets,tx-bytes,tx-packets where remote-address="2001:db8::1" and side="initiator" and !natt-peer',
+  );
+  await expect(run("get_ipsec_installed_sa", { spi: 4294967296 })).rejects.toThrow();
 });
 test.each(["get_romon", "list_romon_ports", "get_ipsec_installed_sa"])(
   "never echoes invalid %s rows",

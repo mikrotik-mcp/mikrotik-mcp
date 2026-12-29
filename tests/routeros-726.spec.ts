@@ -6291,10 +6291,47 @@ test.each([
   expect(selection.args).toEqual({ menu, fields: [field], filters: [{ field, value: false }] });
   command.mockResolvedValueOnce('{"total":0,"rows":[]}');
   expect(await run(selection.tool, selection.args)).not.toContain("Error:");
-  expect(command.mock.calls[0]![0]).toContain(`where !${field}`);
+  if (menu === "/ip/ipsec/installed-sa") {
+    expect(command.mock.calls[0]![0]).toContain(`(($item->"${field}")!=true)`);
+    expect(command.mock.calls[0]![0]).toContain("where .id in $saIds");
+  } else expect(command.mock.calls[0]![0]).toContain(`where !${field}`);
   command.mockResolvedValueOnce("value=\r\n");
   const result = await run(selection.tool, { menu, id: "*A", value_name: field });
   expect(JSON.parse(result as string).values).toEqual({ [field]: "" });
+});
+
+test("IPsec protocol filters precede slicing in native sort order", async () => {
+  const menu = "/ip/ipsec/installed-sa";
+  const args = {
+    menu,
+    fields: ["spi"],
+    order_by: "spi",
+    order_scope: "table",
+    filters: [
+      { field: "ESP", value: true },
+      { field: "AH", value: "no" },
+    ],
+  };
+  command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+  await run("read_routeros_table", args);
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain("proplist=spi,AH,ESP order-by=spi]");
+  expect(cmd).toContain('(($item->"ESP")=true) && (($item->"AH")!=true)');
+  expect(cmd).toContain(":local ids $saIds; :local page [:pick $ids");
+  expect(
+    await run("read_routeros_table", { ...args, filters: [{ field: "ESP", value: "maybe" }] }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test("active peer counters select stats even with no explicit mode", async () => {
+  command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+  await run("read_routeros_table", {
+    menu: "/ip/ipsec/active-peers",
+    fields: ["id", "spii", "spir", "rx-bytes"],
+  });
+  expect(command.mock.calls[0]![0]).toContain(
+    "print as-value stats proplist=id,spii,spir,rx-bytes",
+  );
 });
 
 test("rejects newer status fields on older RouterOS", async () => {

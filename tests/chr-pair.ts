@@ -322,6 +322,21 @@ async function tunnels(q: Query, p: Query, call: Call, password: string) {
   }
   const peers = "/ip ipsec active-peers print count-only where state=established";
   await expect.poll(() => q(peers), wait).toBe("1");
+  if (!v6) {
+    const peersText = await call(
+      "get_ipsec_active_peers",
+      { remote_address: "192.0.2.2", stats: true },
+      /state=established/,
+    );
+    const numbers = /\.id=(\*[0-9a-f]+);/i.exec(peersText)?.[1];
+    const expected_spii = /;spii=([0-9a-f]{16});/i.exec(peersText)?.[1];
+    await call(
+      "disconnect_ipsec_peer",
+      { numbers, expected_remote_address: "192.0.2.2", expected_spii, confirm: true },
+      /session disconnected/,
+    );
+    await expect.poll(() => q(peers), wait).toBe("1");
+  }
   const old = await q(":put [/ip ipsec active-peers find]");
   expect(old).toMatch(/^\*[0-9a-f]+$/i);
   await call(

@@ -293,6 +293,7 @@ async function groupedPage(
   where: string,
   ctx: ToolContext,
   column: string,
+  prelude: string,
 ) {
   const read = new Cmd(`${base} print as-value show-ids`)
     .raw(a.config ? "config" : undefined)
@@ -302,7 +303,7 @@ async function groupedPage(
   const end = a.offset + a.limit;
   const entry = a.ids_only ? `"ids"=[:pick $bucket $skip (${end} - $cursor)];` : "";
   const command = new Cmd(
-    `:do { :local data [${read}]; :local page [:toarray ""]; :local cursor 0; :foreach label,bucket in=$data do={ :local n [:len $bucket]; :local finish ($cursor + ${a.ids_only ? "$n" : "1"}); :if ($cursor < ${end} && $finish > ${a.offset}) do={ :local skip 0; :if ($cursor < ${a.offset}) do={ :set skip (${a.offset} - $cursor) }; :set ($page->[:len $page]) {${entry}"value"=[:tostr $label];"count"=$n} }; :set cursor $finish }; :put [:serialize to=json options=json.no-string-conversion value={"groups"=$page;"total"=$cursor}] }`,
+    `:do { ${prelude}:local data [${read}]; :local page [:toarray ""]; :local cursor 0; :foreach label,bucket in=$data do={ :local n [:len $bucket]; :local finish ($cursor + ${a.ids_only ? "$n" : "1"}); :if ($cursor < ${end} && $finish > ${a.offset}) do={ :local skip 0; :if ($cursor < ${a.offset}) do={ :set skip (${a.offset} - $cursor) }; :set ($page->[:len $page]) {${entry}"value"=[:tostr $label];"count"=$n} }; :set cursor $finish }; :put [:serialize to=json options=json.no-string-conversion value={"groups"=$page;"total"=$cursor}] }`,
   ).build();
   const raw = await executeMikrotikCommand(command, ctx, { maxMs: 15000 }).catch(() => "");
   try {
@@ -543,13 +544,39 @@ export const inventoryTools: ToolModule = [
         )
       )
         return "Error: Select one User Manager accounting status per filter.";
-      const conditions = (a.filters ?? []).map(({ field, value }) =>
+      // CHR returns ESP=true in as-value rows but matches none with "where ESP".
+      const protocolChecks: string[] = [];
+      const filters = [];
+      for (const filter of a.filters ?? []) {
+        const { field, value } = filter;
+        if (a.menu !== "/ip/ipsec/installed-sa" || (field !== "AH" && field !== "ESP")) {
+          filters.push(filter);
+          continue;
+        }
+        if (!["true", "yes", "false", "no"].includes(String(value)))
+          return "Error: Use a boolean for AH or ESP.";
+        protocolChecks.push(
+          `(($item->"${field}")${value === true || value === "true" || value === "yes" ? "=" : "!="}true)`,
+        );
+      }
+      const conditions = filters.map(({ field, value }) =>
         typeof value === "boolean"
           ? new Cmd("").switch(column(field), value).build().trim()
           : session && field === "status"
             ? `(${quoted(value)} in status)`
             : `${column(field)}=${quoted(value)}`,
       );
+      const nativeOrder = a.order_scope === "table";
+      const protocolIds = (read: string) =>
+        `:local saIds [:toarray ""]; :foreach item in=[${read}] do={ :if (${protocolChecks.join(" && ")}) do={ :set ($saIds->[:len $saIds]) ($item->".id") } }; `;
+      let prelude = "";
+      if (protocolChecks.length) {
+        if (await isRouterOS6(ctx)) return "Error: IPsec protocol filters require RouterOS 7.";
+        if (!nativeOrder) {
+          prelude = protocolIds("/ip ipsec installed-sa print as-value proplist=AH,ESP");
+          conditions.push(".id in $saIds");
+        }
+      }
       // Resolve the scope before paging so counts, IDs, sorting and rows agree.
       if (a.entry_type && a.entry_type !== "all")
         conditions.push(a.entry_type === "dynamic" ? "dynamic=yes" : "dynamic=no");
@@ -560,11 +587,20 @@ export const inventoryTools: ToolModule = [
       const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
-      const view = a.config ? " config" : a.print_mode ? ` ${a.print_mode}` : "";
-      if (a.group_by) return groupedPage(a, base, where, ctx, column(a.group_by));
+      const needsStats =
+        a.menu === "/ip/ipsec/active-peers" &&
+        [...columns, ...order.map((o) => o.field)].some((k) => /^(tx|rx)-(bytes|packets)$/.test(k));
+      const view = a.config
+        ? " config"
+        : a.print_mode
+          ? ` ${a.print_mode}`
+          : needsStats
+            ? " stats"
+            : "";
+      if (a.group_by) return groupedPage(a, base, where, ctx, column(a.group_by), prelude);
       if (a.count_only) {
         const count = await executeMikrotikCommand(
-          new Cmd(`${base} print count-only${view}${where}`).build(),
+          new Cmd(`${prelude}${base} print count-only${view}${where}`).build(),
           ctx,
           { maxMs: 10000 },
         );
@@ -579,7 +615,7 @@ export const inventoryTools: ToolModule = [
         .build();
       if (a.ids_only) {
         const query = new Cmd(
-          `:local ids [${find}]; :put [:len $ids]; :foreach entry in=[:pick $ids ${a.offset} ${end}] do={:put $entry}`,
+          `${prelude}:local ids [${find}]; :put [:len $ids]; :foreach entry in=[:pick $ids ${a.offset} ${end}] do={:put $entry}`,
         );
         const raw = await executeMikrotikCommand(query.build(), ctx, { maxMs: 10000 }).catch(
           () => "",
@@ -607,13 +643,15 @@ export const inventoryTools: ToolModule = [
         ? `:local matched [:toarray ""]; :foreach item in=[${find}] do={ :set ($matched->[:tostr $item]) $item }; :local ids [:toarray ""]; :foreach ref in=${requested} do={ :if ([:tostr ($matched->$ref)]=$ref) do={ :set ($ids->[:len $ids]) ($matched->$ref) } }`
         : `:local ids [${find}]`;
       // Only sort keys and IDs need global ordering. Fetch the full columns for one page.
-      const nativeOrder = a.order_scope === "table";
       const sortColumns = order.map(({ field }) => column(field));
+      const sortFields = protocolChecks.length
+        ? [...new Set([...sortColumns, "AH", "ESP"])]
+        : sortColumns;
       // Each print of /system/script/job can itself create a new transient job ID.
       const snapshotJobs = nativeOrder && a.menu === "/system/script/job";
       const ordering = nativeOrder
         ? new Cmd(`${base} print as-value${view}`)
-            .set("proplist", snapshotJobs ? fields : sortColumns.join(","))
+            .set("proplist", snapshotJobs ? fields : sortFields.join(","))
             .set(
               "order-by",
               order.map(({ descending }, i) => (descending ? "-" : "") + sortColumns[i]).join(","),
@@ -621,11 +659,15 @@ export const inventoryTools: ToolModule = [
             .raw(where.trim())
             .build()
         : undefined;
-      const pageSelection = snapshotJobs
-        ? `:local ids [${ordering}]; :local page [:pick $ids ${a.offset} ${end}]`
-        : ordering
-          ? `:local ids [${ordering}]; :local page [:toarray ""]; :foreach item in=[:pick $ids ${a.offset} ${end}] do={ :local ref ($item->".id"); :if ([:len [:tostr $ref]]=0) do={ :error "Missing row ID" }; :set ($page->[:len $page]) $ref }`
-          : `${resolve}; :local page [:pick $ids ${a.offset} ${end}]`;
+      // order-by ignores local arrays in where clauses. Filter the sorted rows before slicing.
+      const pageSelection =
+        ordering && protocolChecks.length
+          ? `${protocolIds(ordering)}:local ids $saIds; :local page [:pick $ids ${a.offset} ${end}]`
+          : snapshotJobs
+            ? `:local ids [${ordering}]; :local page [:pick $ids ${a.offset} ${end}]`
+            : ordering
+              ? `:local ids [${ordering}]; :local page [:toarray ""]; :foreach item in=[:pick $ids ${a.offset} ${end}] do={ :local ref ($item->".id"); :if ([:len [:tostr $ref]]=0) do={ :error "Missing row ID" }; :set ($page->[:len $page]) $ref }`
+              : `${resolve}; :local page [:pick $ids ${a.offset} ${end}]`;
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = (columns: string) =>
         new Cmd(`${base} print as-value${view}`)
@@ -679,7 +721,7 @@ export const inventoryTools: ToolModule = [
           : "";
       const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}${health}:set ($rows->$idx) $selected }`;
       const command = new Cmd(
-        `:do { ${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
+        `:do { ${prelude}${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
       const legacy = await isRouterOS6(ctx);
       if (legacy && nativeOrder)

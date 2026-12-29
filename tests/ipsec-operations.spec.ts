@@ -44,6 +44,48 @@ test("update_ipsec_policy stops on missing targets and RouterOS rejection", asyn
   expect(command.mock.calls[2]?.[0]).toBe('/ip ipsec policy set numbers=*B comment=""');
 });
 
+test("one IPsec disconnection guards the live ID, address and initiator SPI on-device", async () => {
+  const name = "disconnect_ipsec_peer";
+  const path = "/ip/ipsec/active-peers/remove";
+  expect(cliToolForQuery(path)).toBe(name);
+  expect(bindings(path, [])).toContainEqual(
+    expect.objectContaining({ tool: name, fields: ["numbers"] }),
+  );
+  const input = {
+    numbers: "*B",
+    expected_remote_address: "192.0.2.2",
+    expected_spii: "00112233445566AF",
+    confirm: true,
+  };
+  for (const bad of [
+    { numbers: "0" },
+    { numbers: "*B,*C" },
+    { confirm: false },
+    { expected_remote_address: "" },
+    { expected_spii: "00" },
+  ])
+    await expect(run(name, { ...input, ...bad })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("changed")
+    .mockResolvedValueOnce("failure: no permissions")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(await run(name, input)).toContain("changed");
+  expect(await run(name, input)).toContain("unconfirmed");
+  expect(await run(name, input)).toContain("unconfirmed");
+  expect(await run(name, input)).toContain("disconnected");
+  for (const [cmd] of command.mock.calls) {
+    expect(cmd).toContain(
+      'find where .id=*B and remote-address="192.0.2.2" and spii="00112233445566af"',
+    );
+    expect(cmd).toContain(
+      "[:len $ids]=1) do={ /ip ipsec active-peers remove numbers=[:pick $ids 0]",
+    );
+    expect(cmd).not.toContain("kill-connections");
+  }
+});
+
 test("IPsec disconnection requires full-scope confirmation and the reviewed peer count", async () => {
   const input = { expected_count: 2, confirm_all: true };
   await expect(

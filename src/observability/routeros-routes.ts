@@ -89,6 +89,7 @@ const changes = new Set([
   "request_certificate_operation",
   "manage_local_certificate_access",
   "update_ipsec_policy",
+  "disconnect_ipsec_peer",
   "disconnect_all_ipsec_peers",
   "update_ipsec_identity",
   "manage_ipsec_key_material",
