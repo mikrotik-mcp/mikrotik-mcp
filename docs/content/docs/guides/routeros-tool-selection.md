@@ -248,6 +248,20 @@ Keep independent administrative access when changing login settings. RouterOS ca
 - For a server identity backup, `export_ssh_host_key` requires the RouterOS `sensitive` policy. Choose an unused root filename prefix and supply `passphrase` to encrypt the private file. The tool checks the encryption header locally on the router. Omitting the passphrase can leave a plaintext private key. Restrict access to the files and remove them when finished.
 - To require a new password at the next interactive login, select `expire-password` in `maintain_router_user`. For example, confirm `expire-password *A guest` after checking the ID and username. The tool verifies the expired flag for that account.
 
+## Check IPsec identity settings
+
+Use `read_routeros_table` with `{"menu":"/ip/ipsec/identity","fields":["peer","auth-method","eap-methods","generate-policy","mode-config","policy-template-group","match-by","remote-certificate"]}`. Add `my-id`, `remote-id` or `notrack-chain` to inspect those bindings. The table excludes passwords and key material.
+
+For a new [EAP identity](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/identity/), set `auth_method` to `eap` and supply `eap_methods` as a comma-separated list such as `eap-peap,eap-ttls`. Provide the certificates and credentials required by the chosen method. When editing an identity, omit `auth_method` to keep its current method. RouterOS can silently ignore EAP and certificate options on pre-shared-key identities, so the tools reject those combinations.
+
+Creation returns a verified row ID. If verification fails after a write, inspect the row before retrying. Verification checks public settings on the router. It does not retrieve credentials or test tunnel negotiation.
+
+## Inspect service configuration
+
+Use `read_routeros_table` with `fields` to select `called-id` and `realm` on `/radius`, `denied-oids` on `/snmp/community` or `policy` on `/system/history`. Community names and history commands stay outside the projection.
+
+For `/caps-man/interface` select `configuration`, `datapath` and `security` for profile names. On legacy `/interface/wireless` choose `print_mode` of `basic` or `advanced`. The advanced view adds radio settings such as channel guard interval and transmit chains. Both views exclude pre-shared keys.
+
 ## Live IPsec sessions
 
 Use `get_ipsec_active_peers` with `stats: true` for traffic counters. To disconnect one session, pass its fresh `.id` as `numbers`, `remote-address` as `expected_remote_address` and `spii` as `expected_spii` to `disconnect_ipsec_peer`. Preserve leading zeros. Confirm an independent management path before setting `confirm: true`. The peer can reconnect immediately. RouterOS `kill-connections` affects every session and is exposed separately as `disconnect_all_ipsec_peers`.

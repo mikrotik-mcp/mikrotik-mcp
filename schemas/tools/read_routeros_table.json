@@ -69,9 +69,11 @@
       "maxLength": 255
     },
     "print_mode": {
-      "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
+      "description": "Select a supported RouterOS print view. Use basic or advanced on legacy /interface/wireless only. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
       "type": "string",
       "enum": [
+        "basic",
+        "advanced",
         "active",
         "oid",
         "fast-path",

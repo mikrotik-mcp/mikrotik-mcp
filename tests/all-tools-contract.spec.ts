@@ -705,7 +705,7 @@ add_switch_rule add_traffic_generator_port add_traffic_generator_stream add_traf
 add_user add_user_manager_limitation add_user_manager_profile add_user_manager_router
 add_user_manager_user create_bridge create_certificate create_ip_pool create_l2tp_client
 create_ovpn_client create_ppp_profile create_ppp_secret create_pptp_client create_scheduler
-create_sstp_client create_vlan_interface
+create_ipsec_identity create_sstp_client create_vlan_interface
 `
     .trim()
     .split(/\s+/),
@@ -722,7 +722,7 @@ test.each(
 add_bgp_connection add_ospf_instance add_pimsm_instance
 add_routing_id add_routing_table add_wireguard_peer
 create_dhcp_network create_dhcp_pool
-create_ipsec_identity create_ipsec_peer create_ipsec_policy create_ipsec_profile
+create_ipsec_peer create_ipsec_policy create_ipsec_profile
 create_ipsec_proposal create_ipv6_pool create_pppoe_server
 create_wireguard_interface
 `

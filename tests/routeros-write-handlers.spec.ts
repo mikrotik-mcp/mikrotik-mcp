@@ -363,6 +363,24 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
           disabled: true,
         }) as Record<string, unknown>)
       : tool.inputSchema && argsWithOptionalSettings(tool.inputSchema);
+  if (tool.name === "create_ipsec_identity" || tool.name === "update_ipsec_identity")
+    return [
+      {
+        name: tool.name,
+        tool,
+        menu,
+        args: z.object(tool.inputSchema!).parse({
+          id: "*B",
+          confirm: true,
+          peer: "branch",
+          auth_method: "eap",
+          eap_methods: "eap-peap,eap-ttls",
+          username: "lab",
+          password: "fixture",
+          disabled: true,
+        }) as Record<string, unknown>,
+      },
+    ];
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {

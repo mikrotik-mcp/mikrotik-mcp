@@ -256,7 +256,7 @@ const inventoryInput = {
     .enum(printModes)
     .optional()
     .describe(
-      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
+      "Select a supported RouterOS print view. Use basic or advanced on legacy /interface/wireless only. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
     ),
   from: z
     .array(idInput)
@@ -456,7 +456,7 @@ function projectFields(fields: string[], source: "item" | "values") {
   // RouterOS JSON drops fractional seconds and renders long durations as dates in January 1970.
   // Leave calendar timestamps and non-time values (e.g. "disabled") alone.
   const durations = fields.filter((key) =>
-    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range|burst-time|codel-target|codel-ce-threshold|cake-rtt)$|^(?:idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
+    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range|burst-time|codel-target|codel-ce-threshold|cake-rtt)$|^(?:age|idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
       key,
     ),
   );

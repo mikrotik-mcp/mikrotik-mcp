@@ -6898,6 +6898,56 @@ test("device mode and IGMP interfaces accept the documented values selector", as
   expect(command.mock.calls[1]?.[0]).toContain("find values=all");
 });
 
+test("selected identity, community and service columns omit credentials and history commands", async () => {
+  for (const [menu, fields, hidden] of [
+    [
+      "/ip/ipsec/identity",
+      "eap-methods,generate-policy,match-by,mode-config,my-id,notrack-chain,policy-template-group,remote-certificate,remote-id",
+      "secret",
+    ],
+    ["/snmp/community", "denied-oids", "name"],
+    ["/radius", "called-id,realm", "secret"],
+    ["/caps-man/interface", "configuration,datapath,security", "security.passphrase"],
+    ["/system/history", "policy", "undo"],
+    [
+      "/dude/ros/neighbor",
+      "address4,address6,age,interface-name,ipv6,unpack,uptime,version",
+      "software-id",
+    ],
+    ["/dude/ros/queue", "dst", "password"],
+    ["/dude/ros/registration-table", "radio-name", "password"],
+    ["/dude/ros/route", "bgp-as-path", "password"],
+  ] as const) {
+    const selected = fields.split(",");
+    expect(printSelection(`${menu}/print proplist=${fields}`)?.args.fields).toEqual(selected);
+    const row = Object.fromEntries(selected.map((k) => [k, "entry"]));
+    command.mockResolvedValueOnce(
+      JSON.stringify({ total: 1, rows: [{ ...row, [hidden]: "private" }] }),
+    );
+    const input = { menu, fields: selected };
+    const raw = await run("read_routeros_table", input);
+    expect(JSON.parse(raw as string).rows).toEqual([row]);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`proplist=${fields}`);
+    expect(await run("read_routeros_table", { menu, fields: [hidden] })).toContain("Error:");
+  }
+});
+test("basic and advanced wireless prints stay on the legacy menu", async () => {
+  for (const print_mode of ["basic", "advanced"]) {
+    const args = { menu: "/interface/wireless", print_mode };
+    expect(printSelection(`/interface wireless print ${print_mode}`)?.args).toEqual(args);
+    command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+    expect(await run("read_routeros_table", args)).not.toContain("Error:");
+    const query = command.mock.calls.at(-1)?.[0];
+    expect(query).toContain(
+      `/interface wireless print as-value ${print_mode} proplist=name,disabled,running,mode,ssid`,
+    );
+    expect(query).not.toMatch(/preshared-key|passphrase/);
+    expect(query?.includes("guard-interval")).toBe(print_mode === "advanced");
+    expect(await run("read_routeros_table", { ...args, menu: "/interface/wifi" })).toContain(
+      "Error:",
+    );
+  }
+});
 test("file print keeps the directory and switches for page, order, count and group queries", async () => {
   const menu = "/file",
     tool = "read_routeros_table",
@@ -7763,7 +7813,7 @@ test("supported print modes reach the matching command and coverage for every me
       );
     }
   }
-  expect(total).toBeGreaterThanOrEqual(94);
+  expect(total).toBeGreaterThanOrEqual(96);
 });
 test("firewall stats preserve zero counters, projected columns and exact scope", async () => {
   const menu = "/ip/firewall/filter";

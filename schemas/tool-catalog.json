@@ -8651,9 +8651,11 @@
             "maxLength": 255
           },
           "print_mode": {
-            "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
+            "description": "Select a supported RouterOS print view. Use basic or advanced on legacy /interface/wireless only. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
             "type": "string",
             "enum": [
+              "basic",
+              "advanced",
               "active",
               "oid",
               "fast-path",
@@ -53836,7 +53838,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec identity (`/ip ipsec identity add`) — the authentication binding that ties a peer to its credentials (pre-shared key, RSA certificate, or EAP). An identity is mandatory alongside every peer before IKE negotiation can succeed. The peer field must match an existing peer name from list_ipsec_peers. auth_method supports PSK, XAuth, RSA key and signature modes, 'digital-signature', 'eap', or 'eap-radius'; supply secret for PSK, certificate for RSA/digital-signature. generate_policy ('port-override'/'port-strict') and mode_config enable dynamic policy creation for road-warrior/IKEv2 EAP clients. For the remote endpoint use create_ipsec_peer; for traffic selectors use create_ipsec_policy. Copies return the verified ID. A new entry returns the identity detail for the peer on success.",
+      "description": "Creates an IPsec identity (`/ip ipsec identity add`) — the authentication binding that ties a peer to its credentials (pre-shared key, RSA certificate, or EAP). An identity is mandatory alongside every peer before IKE negotiation can succeed. The peer field must match an existing peer name from list_ipsec_peers. auth_method supports PSK, XAuth, RSA key and signature modes, 'digital-signature', 'eap', or 'eap-radius'; supply secret for PSK, certificate for RSA/digital-signature. generate_policy ('port-override'/'port-strict') and mode_config enable dynamic policy creation for road-warrior/IKEv2 EAP clients. For the remote endpoint use create_ipsec_peer; for traffic selectors use create_ipsec_policy. Returns the verified identity ID. Check public policy and certificate settings with read_routeros_table on /ip/ipsec/identity.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53916,8 +53918,9 @@
             "type": "string"
           },
           "eap_methods": {
-            "description": "EAP method(s), e.g. 'eap-tls' (eap auth)",
-            "type": "string"
+            "type": "string",
+            "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,eap-(?:tls|ttls|peap|mschapv2))*$",
+            "description": "For auth_method=eap only. Comma-separated eap-tls, eap-ttls, eap-peap or eap-mschapv2 in preference order."
           },
           "notrack_chain": {
             "description": "Raw firewall chain to bypass connection tracking for matched traffic",
@@ -54755,7 +54758,8 @@
           },
           "eap_methods": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,eap-(?:tls|ttls|peap|mschapv2))*$",
+            "description": "For auth_method=eap only. Comma-separated eap-tls, eap-ttls, eap-peap or eap-mschapv2 in preference order."
           },
           "notrack_chain": {
             "type": "string",

@@ -98,6 +98,92 @@ test("IPsec disconnection requires full-scope confirmation and the reviewed peer
   expect(command.mock.calls[2]?.[0]).toBe("/ip ipsec active-peers kill-connections");
 });
 
+test("IPsec identity creation verifies the returned ID without printing credentials", async () => {
+  const input = {
+    peer: "branch",
+    auth_method: "eap",
+    eap_methods: "eap-peap,eap-ttls",
+    username: "lab",
+    password: "fixture-value",
+    disabled: true,
+  };
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("true");
+  expect(await run("create_ipsec_identity", input)).toContain("verified *F");
+  expect(command.mock.calls[0]?.[0]).toContain(
+    ":put [/ip ipsec identity add peer=branch auth-method=eap",
+  );
+  const check = command.mock.calls[2]?.[0];
+  expect(check).toContain("get number=*F value-name=eap-methods as-string");
+  expect(check).toContain('"eap-peap,eap-ttls"');
+  expect(check).not.toMatch(/password|username|secret|fixture-value/);
+  command.mockResolvedValueOnce("*E").mockResolvedValueOnce("1").mockResolvedValueOnce("false");
+  expect(await run("create_ipsec_identity", input)).toContain("unconfirmed");
+  expect(command.mock.calls.some(([s]) => s.includes("print detail"))).toBe(false);
+});
+test("IPsec authentication inputs reject ignored methods before writing", async () => {
+  for (const args of [
+    { auth_method: "eap" },
+    { eap_methods: "eap-tls" },
+    { certificate: "client" },
+    { remote_certificate: "server" },
+    { match_by: "certificate" },
+  ]) {
+    expect(await run("create_ipsec_identity", { peer: "test", ...args })).toMatch(/^Error:/);
+  }
+  for (const v of ["peap", "eap-peap,", "eap-peap,eap-invalid"]) {
+    await expect(
+      run("update_ipsec_identity", { id: "*B", confirm: true, eap_methods: v }),
+    ).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("pre-shared-key");
+  expect(
+    await run("update_ipsec_identity", { id: "*B", confirm: true, eap_methods: "eap-tls" }),
+  ).toContain("requires auth_method=eap");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    ":put [/ip ipsec identity get number=*B value-name=auth-method as-string]",
+  ]);
+});
+test("an existing EAP identity verifies the new certificate binding and rejects an ignored write", async () => {
+  command
+    .mockResolvedValueOnce("eap")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("false");
+  expect(
+    await run("update_ipsec_identity", { id: "*F", confirm: true, remote_certificate: "new-cert" }),
+  ).toContain("settings unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/ip ipsec identity set numbers=*F remote-certificate=new-cert",
+  );
+  expect(command.mock.calls[4]?.[0]).toContain(
+    "get number=*F value-name=remote-certificate as-string",
+  );
+});
+test("IPsec identity verification includes disabled state and comment removal but excludes credentials", async () => {
+  const input = {
+    id: "*B",
+    confirm: true,
+    unset: ["comment"],
+    disabled: true,
+    secret: "fixture-secret",
+  };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await run("update_ipsec_identity", input)).toContain("accepted");
+  const check = command.mock.calls[3]?.[0];
+  expect(check).toContain('value-name=disabled as-string]]="yes"');
+  expect(check).toContain('value-name=comment as-string]]=""');
+  expect(check).not.toContain("secret");
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("secret=fixture-secret"));
+  const result = await run("update_ipsec_identity", input);
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("fixture-secret");
+});
 test("update_ipsec_identity scopes a patch to the confirmed ID without defaults", async () => {
   const input = { id: "*B", confirm: true };
   expect(await run("update_ipsec_identity", input)).toMatch(/^Error/);
@@ -108,7 +194,11 @@ test("update_ipsec_identity scopes a patch to the confirmed ID without defaults"
     await run("update_ipsec_identity", { ...input, comment: "x", unset: ["comment"] }),
   ).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
   expect(
     await run("update_ipsec_identity", {
       ...input,
@@ -120,6 +210,9 @@ test("update_ipsec_identity scopes a patch to the confirmed ID without defaults"
     "/ip ipsec identity set numbers=*B peer=office generate-policy=port-strict",
   );
   expect(command.mock.calls[0]?.[0]).toBe(command.mock.calls[2]?.[0]);
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "get number=*B value-name=generate-policy as-string",
+  );
 });
 test("update_ipsec_identity stops on missing targets and RouterOS rejection", async () => {
   const input = { id: "*B", confirm: true, unset: ["comment"] };

@@ -78,8 +78,9 @@
       "type": "string"
     },
     "eap_methods": {
-      "description": "EAP method(s), e.g. 'eap-tls' (eap auth)",
-      "type": "string"
+      "type": "string",
+      "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,eap-(?:tls|ttls|peap|mschapv2))*$",
+      "description": "For auth_method=eap only. Comma-separated eap-tls, eap-ttls, eap-peap or eap-mschapv2 in preference order."
     },
     "notrack_chain": {
       "description": "Raw firewall chain to bypass connection tracking for matched traffic",

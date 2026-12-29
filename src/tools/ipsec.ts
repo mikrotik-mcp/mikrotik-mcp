@@ -26,6 +26,7 @@ import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import {
   whereClause,
+  yesno,
   commandUnsupported,
   looksLikeError,
   isEmpty,
@@ -73,6 +74,101 @@ const IdentityAuth = z.enum([
   "rsa-signature-hybrid",
   "rsa-signature",
 ]);
+const eapMethods = z
+  .string()
+  .regex(/^eap-(?:tls|ttls|peap|mschapv2)(?:,eap-(?:tls|ttls|peap|mschapv2))*$/)
+  .describe(
+    "For auth_method=eap only. Comma-separated eap-tls, eap-ttls, eap-peap or eap-mschapv2 in preference order.",
+  );
+const identityPath = "/ip ipsec identity";
+
+function identityValue(id: string, field: string) {
+  return new Cmd(`${identityPath} get`)
+    .set("number", id)
+    .set("value-name", field)
+    .raw("as-string")
+    .build();
+}
+
+// RouterOS accepts EAP and certificate options on a PSK row without applying them.
+async function identityMethod(
+  a: {
+    auth_method?: z.infer<typeof IdentityAuth>;
+    id?: string;
+    certificate?: string;
+    remote_certificate?: string;
+    match_by?: string;
+    eap_methods?: string;
+  },
+  ctx: ToolContext,
+) {
+  let method = a.auth_method;
+  if (!a.id && method === "eap" && !a.eap_methods)
+    return { error: "Error: Supply eap_methods when creating an EAP identity." };
+  if (method === "rsa-signature" && (await isRouterOS725OrLater(ctx))) method = "digital-signature";
+  if (a.eap_methods || a.certificate || a.remote_certificate || a.match_by === "certificate") {
+    const current =
+      method ??
+      (a.id
+        ? (
+            await executeMikrotikCommand(`:put [${identityValue(a.id, "auth-method")}]`, ctx).catch(
+              () => "",
+            )
+          ).trim()
+        : undefined);
+    if (!IdentityAuth.safeParse(current).success)
+      return { error: "Error: Cannot verify the identity authentication method." };
+    if (a.eap_methods && current !== "eap")
+      return { error: "Error: eap_methods requires auth_method=eap." };
+    if (
+      (a.certificate || a.remote_certificate || a.match_by === "certificate") &&
+      (current === "pre-shared-key" || current === "pre-shared-key-xauth")
+    )
+      return { error: "Error: A pre-shared-key identity does not use certificate bindings." };
+  }
+  return { method };
+}
+
+async function verifyIdentity(id: string, a: Record<string, unknown>, ctx: ToolContext) {
+  const checks: string[] = [];
+  // CHR returns empty values for these explicit defaults.
+  const defaults: Record<string, string> = {
+    "mode-config": "none",
+    "remote-certificate": "none",
+    "policy-template-group": "default",
+    "match-by": "remote-id",
+    "my-id": "auto",
+    "remote-id": "auto",
+  };
+  for (const field of [
+    "peer",
+    "auth-method",
+    "my-id",
+    "remote-id",
+    "eap-methods",
+    "certificate",
+    "remote-certificate",
+    "generate-policy",
+    "mode-config",
+    "policy-template-group",
+    "notrack-chain",
+    "match-by",
+    "disabled",
+    "comment",
+  ]) {
+    const input = a[field.replaceAll("-", "_")];
+    const value = typeof input === "boolean" ? yesno(input) : input;
+    if (typeof value !== "string") continue;
+    const actual = `[:tostr [${identityValue(id, field)}]]`;
+    const empty = defaults[field] === value ? ` || (${actual}="")` : "";
+    checks.push(`((${actual}=${quoted(value)})${empty})`);
+  }
+  if (!checks.length) return;
+  const ok = await executeMikrotikCommand(`:put (${checks.join(" && ")})`, ctx).catch(() => "");
+  if (ok.trim() !== "true")
+    return "Error: IPsec identity settings unconfirmed. Read the row before retrying.";
+}
+
 const identityCredentials = cliOptions({
   key: z.string().trim().min(1).describe("RouterOS key name for RSA authentication"),
   "remote-key": z.string().trim().min(1).describe("RouterOS public key name for the peer"),
@@ -84,7 +180,7 @@ const identityOptions = cliOptions({
   "my-id": z.string().min(1),
   "remote-id": z.string().min(1),
   "match-by": z.enum(["remote-id", "certificate"]),
-  "eap-methods": z.string().min(1),
+  "eap-methods": eapMethods,
   "notrack-chain": z.string().min(1),
   "policy-template-group": z.string().min(1),
   secret: z.string().min(1),
@@ -599,7 +695,7 @@ export const ipsecTools: ToolModule = [
       " generate_policy ('port-override'/'port-strict') and mode_config enable dynamic" +
       " policy creation for road-warrior/IKEv2 EAP clients." +
       " For the remote endpoint use create_ipsec_peer; for traffic selectors use" +
-      " create_ipsec_policy. Copies return the verified ID. A new entry returns the identity detail for the peer on success.",
+      " create_ipsec_policy. Returns the verified identity ID. Check public policy and certificate settings with read_routeros_table on /ip/ipsec/identity.",
     inputSchema: {
       copy_from: addSelectors.copy_from.describe(
         "Copy a stable .id with disabled=true. Review inherited settings before enabling. Only static pre-shared-key sources. Supply a fresh secret and a peer without identities.",
@@ -622,7 +718,7 @@ export const ipsecTools: ToolModule = [
         .string()
         .optional()
         .describe("Remote peer's certificate name (rsa/digital-signature auth)"),
-      eap_methods: z.string().optional().describe("EAP method(s), e.g. 'eap-tls' (eap auth)"),
+      eap_methods: eapMethods.optional(),
       notrack_chain: z
         .string()
         .optional()
@@ -632,15 +728,13 @@ export const ipsecTools: ToolModule = [
     },
     async handler(a, ctx) {
       if (a.copy_from && !a.disabled) return "Error: Stage copies with disabled=true.";
+      const { method, error } = await identityMethod(a, ctx);
+      if (error) return error;
+      const verify = (id: string) => verifyIdentity(id, { ...a, auth_method: method }, ctx);
       ctx.info(`Creating IPsec identity: peer=${a.peer}`);
       const builder = new Cmd("/ip ipsec identity add")
         .set("peer", a.peer)
-        .opt(
-          "auth-method",
-          a.auth_method === "rsa-signature" && (await isRouterOS725OrLater(ctx))
-            ? "digital-signature"
-            : a.auth_method,
-        )
+        .set("auth-method", method ?? a.auth_method)
         .opt("secret", a.secret)
         .opt("my-id", a.my_id)
         .opt("remote-id", a.remote_id)
@@ -676,23 +770,17 @@ export const ipsecTools: ToolModule = [
         if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
           return "Error: Select a static pre-shared-key identity.";
         const findCreated = new Cmd(`${path} find where`).set("peer", a.peer);
-        return addVerifiedRow(path, builder, ctx, { copy_from: a.copy_from, findCreated }).catch(
-          () => "Error: Identity copy unconfirmed. Verify state before retrying.",
-        );
+        return addVerifiedRow(
+          path,
+          builder,
+          ctx,
+          { copy_from: a.copy_from, findCreated },
+          verify,
+        ).catch(() => "Error: Identity copy unconfirmed. Verify state before retrying.");
       }
-      const cmd = builder.build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result))
-        return `Failed to create IPsec identity: ${redactSecrets(result)}`;
-
-      const details = await executeMikrotikCommand(
-        `/ip ipsec identity print detail where peer=${quoted(a.peer)}`,
-        ctx,
+      return addVerifiedRow(identityPath, builder, ctx, {}, verify).catch(
+        () => "Error: Identity creation unconfirmed. Check the table before retrying.",
       );
-      return details.trim()
-        ? `IPsec identity created successfully:\n\n${redactSecrets(details)}`
-        : "IPsec identity created successfully.";
     },
   }),
 
@@ -1386,12 +1474,10 @@ export const ipsecTools: ToolModule = [
       const cmd = new Cmd("/ip ipsec identity set").set("numbers", a.id);
       const before = cmd.build();
       identityCredentials.append(cmd, a);
-      identityOptions.append(
-        cmd,
-        a.auth_method === "rsa-signature" && (await isRouterOS725OrLater(ctx))
-          ? { ...a, auth_method: "digital-signature" }
-          : a,
-      );
+      const { method, error } = await identityMethod(a, ctx);
+      if (error) return error;
+      const effective = { ...a, auth_method: method };
+      identityOptions.append(cmd, effective);
       if (a.peer !== undefined) cmd.set("peer", a.peer);
       if (a.certificate !== undefined) cmd.set("certificate", a.certificate);
       if (a.remote_certificate !== undefined) cmd.set("remote-certificate", a.remote_certificate);
@@ -1404,11 +1490,19 @@ export const ipsecTools: ToolModule = [
       const check = new Cmd("/ip ipsec identity print count-only where").set(".id", a.id).build();
       if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
         return "Error: Row missing or inaccessible.";
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
+      if (result === undefined)
+        return "Error: IPsec identity edit unconfirmed. Read the row before retrying.";
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
       if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
-      return "Edit accepted. Read the row again to confirm effective values.";
+      return (
+        (await verifyIdentity(
+          a.id,
+          a.unset?.length ? { ...effective, comment: "" } : effective,
+          ctx,
+        )) ?? "Edit accepted. Read the row again to confirm effective values."
+      );
     },
   }),
   defineTool({

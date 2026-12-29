@@ -48,7 +48,8 @@
     },
     "eap_methods": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,eap-(?:tls|ttls|peap|mschapv2))*$",
+      "description": "For auth_method=eap only. Comma-separated eap-tls, eap-ttls, eap-peap or eap-mschapv2 in preference order."
     },
     "notrack_chain": {
       "type": "string",
