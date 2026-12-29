@@ -237,6 +237,14 @@ On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand s
 
 Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
 
+## Reset GPS and TR-069 clients
+
+Disable the client before using `reset_routeros_properties`. Start with the menu alone, review the supported settings, then supply the replacement values and repeat the previewed request with `confirm_target`.
+
+For [GPS](https://manual.mikrotik.com/docs/cli-reference/system/gps/), supply `enabled=false`, `port`, `channel`, `init-channel`, `coordinate-format` and `set-system-time`. CHR 7.26rc4 enabled clock updates when the last option was omitted. The value `4294967295` clears `init-channel` but is a valid channel number for `channel`. Supply `gps-antenna-select` only on boards that advertise it. Pass the ordered `init_string` list outside `properties`. An empty list clears startup commands. Keep commas inside a BG77 command. Check the modem model, port use and command channels before enabling GPS.
+
+For [TR-069](https://manual.mikrotik.com/docs/cli-reference/tr069-client/), keep `enabled=false` and `check-certificate=true`. Specify the trusted HTTPS ACS URL, VRF, both usernames, request port, provisioning code, client certificate or `none`, periodic inform flag and interval. Supply the ACS password in `secret` and the separate HTTP Digest password in `connection_request_password`. Reset can erase both credentials. Use whole seconds from 1 through 4294967295 for the interval. Verify the trust chain and the management server before enabling the client. A changed ACS URL can trigger a new bootstrap.
+
 ## Reset RouterBOARD buttons and thermal controls
 
 Use `reset_routeros_properties` for [Mode](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/mode-button/), [Reset](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/reset-button/) or [WPS](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/wps-button/) button settings on supported boards. These menus control the script binding while RouterOS is running. They do not reset the device configuration.

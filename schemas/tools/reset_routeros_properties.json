@@ -3,6 +3,60 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "init_string": {
+      "description": "A documented GPS command or an ordered list. Keep a comma inside a BG77 command. Empty list or empty string clears the list. BG77 gnssconfig takes effect after a modem reboot.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "AT^WPDST=1",
+            "AT^WPDGP",
+            "AT+QGPS=1",
+            "AT+QGPSEND",
+            "AT+QGPSCFG=\"priority\",0",
+            "AT+QGPSCFG=\"priority\",1",
+            "AT+QGPSCFG=\"gnssconfig\",1",
+            "AT+QGPSCFG=\"gnssconfig\",2",
+            "AT+QGPSCFG=\"gnssconfig\",3",
+            "AT+QGPSCFG=\"gnssconfig\",4",
+            "AT+QGPSCFG=\"gnssconfig\",5"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "AT^WPDST=1,AT^WPDGP"
+        },
+        {
+          "type": "string",
+          "const": ""
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "AT^WPDST=1",
+              "AT^WPDGP",
+              "AT+QGPS=1",
+              "AT+QGPSEND",
+              "AT+QGPSCFG=\"priority\",0",
+              "AT+QGPSCFG=\"priority\",1",
+              "AT+QGPSCFG=\"gnssconfig\",1",
+              "AT+QGPSCFG=\"gnssconfig\",2",
+              "AT+QGPSCFG=\"gnssconfig\",3",
+              "AT+QGPSCFG=\"gnssconfig\",4",
+              "AT+QGPSCFG=\"gnssconfig\",5"
+            ]
+          }
+        }
+      ]
+    },
+    "connection_request_password": {
+      "description": "Replacement HTTP Digest password for connection requests on a disabled TR-069 client. Supply the separate ACS password in secret.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "script_source": {
       "description": "Complete reviewed replacement source for /system/script. Supply confirm_scripts=true. Existing schedulers and event handlers can run the replacement immediately.",
       "type": "string",
@@ -218,7 +272,7 @@
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "secret": {
-      "description": "Replacement password for a disabled local /user (write-only), VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+      "description": "Replacement password for a disabled local /user (write-only), VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password, local package mirror password or TR-069 ACS password. Never include a password in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -319,6 +373,8 @@
         "/system/routerboard/reset-button",
         "/system/routerboard/wps-button",
         "/system/health/settings",
+        "/system/gps",
+        "/tr069-client",
         "/interface/sstp-server/server",
         "/interface/l2tp-server/server",
         "/interface/pptp-server/server",

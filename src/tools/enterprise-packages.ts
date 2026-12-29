@@ -1,7 +1,7 @@
 /** Enterprise Packages — `/dude`, `/tr069-client`, `/ip firewall calea`, `/interface bridge calea`. */
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
-import { portNumber } from "../core/schema";
+import { portNumber, wholeSecondTimer } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -89,7 +89,7 @@ export const enterprisePackagesTools: ToolModule = [
       username: z.string().optional(),
       password: z.string().optional(),
       periodic_inform_enabled: z.boolean().optional(),
-      periodic_inform_interval: z.string().optional().describe("e.g. '1h'"),
+      periodic_inform_interval: wholeSecondTimer("1s", 1).optional(),
       connection_request_port: portNumber().optional(),
     },
     async handler(a, ctx) {

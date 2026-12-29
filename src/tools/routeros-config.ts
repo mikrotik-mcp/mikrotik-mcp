@@ -1,4 +1,5 @@
 import { inactivitySettings, resetGroupPolicy } from "./users";
+import { gpsInit, gpsCommands } from "./iot-telemetry";
 import { serviceSessions } from "./ip-service";
 import { schedulerReset } from "./scheduler";
 import { trafficMonitorReset } from "./tool-traffic-monitor";
@@ -965,6 +966,27 @@ const matchPort = scalarText(
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/system/gps": { channel: uint32Field, "init-channel": uint32Field, port: serviceName },
+  "/tr069-client": {
+    "acs-url": directoryUrl
+      .refine(
+        (s) =>
+          /^https:\/\/[^/?#]/i.test(s) &&
+          !s.includes("\\") &&
+          URL.canParse(s) &&
+          new URL(s).port !== "0",
+      )
+      .describe("Use a trusted HTTPS ACS URL without credentials, query or fragment."),
+    "connection-request-port": listenPort,
+    "periodic-inform-interval": scalarText(wholeSecondTimer("1s", 1)),
+    "client-certificate": serviceName,
+    vrf: serviceName,
+    username: serviceName,
+    "connection-request-username": serviceName,
+    "provisioning-code": z
+      .string()
+      .describe("Provisioning code sent to the ACS. Use an empty string to clear it."),
+  },
   ...Object.fromEntries(
     Object.keys(dudeResetFields).map((menu) => [
       menu,
@@ -3445,6 +3467,10 @@ function hardwareResetWarning(menu: string) {
 }
 
 const resetInput = {
+  init_string: gpsInit,
+  connection_request_password: settingsCredential.describe(
+    "Replacement HTTP Digest password for connection requests on a disabled TR-069 client. Supply the separate ACS password in secret.",
+  ),
   script_source: z
     .string()
     .min(1)
@@ -3563,7 +3589,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "Replacement password for a disabled local /user (write-only), VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "Replacement password for a disabled local /user (write-only), VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password, local package mirror password or TR-069 ACS password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -4524,6 +4550,8 @@ export const routerConfigTools: ToolModule = [
         ]),
       );
       const accounts = {
+        init_string: gpsCommands(parsed.init_string)?.join(";"),
+        connection_request_password: parsed.connection_request_password,
         script_source: parsed.script_source,
         ...containerSecrets,
         scep_challenge_password: parsed.scep_challenge_password,
@@ -7608,6 +7636,7 @@ export const routerConfigTools: ToolModule = [
                   tool: "reset_routeros_properties",
                   id_required: !Object.hasOwn(resetSettingsFields, a.menu),
                   warning:
+                    resetWarnings[a.menu] ??
                     hardwareResetWarning(a.menu) ??
                     accessWarnings[a.menu] ??
                     "Omitted properties can revert to device defaults.",

@@ -91,6 +91,16 @@ const gpsCommand = z.enum([
   'AT+QGPSCFG="gnssconfig",5',
 ]);
 
+export const gpsInit = z
+  .union([gpsCommand, z.literal("AT^WPDST=1,AT^WPDGP"), z.literal(""), z.array(gpsCommand)])
+  .optional()
+  .describe(
+    "A documented GPS command or an ordered list. Keep a comma inside a BG77 command. Empty list or empty string clears the list. BG77 gnssconfig takes effect after a modem reboot.",
+  );
+export function gpsCommands(init: z.infer<typeof gpsInit>) {
+  return typeof init === "string" ? init.split(/,(?=AT)/).filter(Boolean) : init;
+}
+
 // Project on the device. Plain print can wrap saved modem commands onto unlabelled lines.
 const gpsSettings = new Cmd(":local gps [/system gps print as-value];")
   .raw(
@@ -408,12 +418,7 @@ export const iotTelemetryTools: ToolModule = [
         .describe(
           "GPS command channel. 4294967295 clears the explicit selection on RouterOS 7.26rc4.",
         ),
-      init_string: z
-        .union([gpsCommand, z.literal("AT^WPDST=1,AT^WPDGP"), z.literal(""), z.array(gpsCommand)])
-        .optional()
-        .describe(
-          "A documented GPS command or an ordered list. Keep a comma inside a BG77 command. Empty list or empty string clears the list. BG77 gnssconfig takes effect after a modem reboot.",
-        ),
+      init_string: gpsInit,
       gps_antenna_select: z
         .enum(["internal", "external"])
         .optional()
@@ -442,8 +447,7 @@ export const iotTelemetryTools: ToolModule = [
         .opt("coordinate-format", a.coordinate_format)
         .bool("set-system-time", a.set_system_time)
         .opt("gps-antenna-select", a.gps_antenna_select);
-      const init = a.init_string;
-      const commands = typeof init === "string" ? init.split(/,(?=AT)/).filter(Boolean) : init;
+      const commands = gpsCommands(a.init_string);
       // RouterOS parses this string a second time as a list, including commas inside AT arguments.
       if (commands) cmd.set("init-string", commands.map(quoted).join(","));
       const write = cmd.build();

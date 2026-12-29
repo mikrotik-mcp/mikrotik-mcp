@@ -7801,6 +7801,36 @@ const packageCases: [string, Record<string, string | number | boolean>, Record<s
       {},
     ],
     ["/tool/romon", { enabled: false, id: "02:00:00:00:03:55" }, { secret: "fixture-a,fixture-b" }],
+    [
+      "/system/gps",
+      {
+        enabled: false,
+        port: "serial0",
+        channel: 2,
+        "init-channel": 3,
+        "coordinate-format": "dd",
+        "set-system-time": false,
+        "gps-antenna-select": "internal",
+      },
+      { init_string: 'AT+QGPSCFG="priority",0' },
+    ],
+    [
+      "/tr069-client",
+      {
+        enabled: false,
+        "check-certificate": true,
+        "acs-url": "https://acs.example.invalid:7547/cwmp",
+        vrf: "main",
+        username: "lab373",
+        "periodic-inform-enabled": true,
+        "periodic-inform-interval": "7m30s",
+        "connection-request-username": "device373",
+        "connection-request-port": 27547,
+        "provisioning-code": "Provision 373",
+        "client-certificate": "none",
+      },
+      { secret: "fixture-acs", connection_request_password: "fixture-digest" },
+    ],
   ];
 test.each(packageCases)(
   "%s reset verifies all configured fields including protected replacements",
@@ -7835,9 +7865,11 @@ test.each(packageCases)(
       for (const [key, input] of Object.entries(account))
         value[key] = digest(
           wrote
-            ? key === "secrets"
-              ? JSON.stringify(credentials[input]!.split(","))
-              : credentials[input]!
+            ? key === "init-string"
+              ? JSON.stringify([credentials[input]])
+              : key === "secrets"
+                ? JSON.stringify(credentials[input]!.split(","))
+                : credentials[input]!
             : "old",
         );
       if (menu === "/container/config")
@@ -7854,6 +7886,15 @@ test.each(packageCases)(
         for (const key of ["app-store-urls", "registry-mirrors"])
           value[key] = String(properties[key]).split(",").map(digest);
       if (menu === "/dude") value.status = "stopped";
+      if (menu === "/tr069-client")
+        Object.assign(value, {
+          enabled: "no",
+          "check-certificate": "yes",
+          status: "disabled",
+          "last-session-error": "",
+          "retry-count": 0,
+          "periodic-inform-interval": "00:07:30",
+        });
       if (menu === "/iot/wiliot")
         Object.assign(value, {
           owner: "",
@@ -7906,6 +7947,21 @@ test.each(packageCases)(
       }
     }
     if (menu === "/tool/romon") expect(plan.command).toContain("/tool romon get enabled");
+    if (menu === "/system/gps" || menu === "/tr069-client") {
+      const gps = menu === "/system/gps";
+      expect(plan.command).toContain(
+        gps ? "[/system gps get enabled]=false" : '[/tr069-client get enabled]="no"',
+      );
+      expect(plan.command).not.toContain("QGPS");
+      const partial = { ...properties };
+      delete partial[gps ? "set-system-time" : "periodic-inform-interval"];
+      for (const props of [
+        partial,
+        { ...properties, enabled: true },
+        ...(gps ? [] : [{ ...properties, "check-certificate": false }]),
+      ])
+        expect(await run(resetTool, { ...request, properties: props })).toContain("Error:");
+    }
     if (menu === "/iot/wiliot") {
       expect(plan.command).toContain("/iot wiliot get owner");
       for (const patch of [
@@ -7927,7 +7983,11 @@ test.each(packageCases)(
     for (const [field, input] of Object.entries(account)) {
       expect(plan.command.replaceAll('"', "")).toContain(` ${field}=<${input}>`);
       expect(
-        await run(resetTool, { ...confirmed, [input]: input === "sim_pin" ? "4321" : "changed" }),
+        await run(resetTool, {
+          ...confirmed,
+          [input]:
+            input === "init_string" ? "AT+QGPSEND" : input === "sim_pin" ? "4321" : "changed",
+        }),
       ).toContain("changed");
       expect(await run(resetTool, { ...confirmed, [input]: undefined })).toContain("Error:");
       expect(
@@ -7942,9 +8002,21 @@ test.each(packageCases)(
     expect(await run(resetTool, confirmed)).toContain("unconfirmed");
   },
 );
+test("TR-069 update rejects fractional and out-of-range inform periods before writing", async () => {
+  for (const periodic_inform_interval of ["0s", "1.5s", "4294967296s"])
+    await expect(run("update_tr069_client", { periodic_inform_interval })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
 test("rejects lossy time and memory values and misplaced reset credentials before I/O", async () => {
   for (const [menu, properties] of [
     ["/ip/dhcp-server/config", { "store-leases-disk": "1.5s" }],
+    ["/tr069-client", { "acs-url": "http://acs.example.invalid" }],
+    ["/tr069-client", { "acs-url": "https://user:pass@acs.example.invalid/" }],
+    ["/tr069-client", { "acs-url": "https://%" }],
+    ["/tr069-client", { "connection-request-port": 0 }],
+    ["/tr069-client", { "periodic-inform-interval": "1500ms" }],
+    ["/system/gps", { "init-channel": 4294967296 }],
+    ["/system/gps", { channel: -1 }],
     ["/ip/dhcp-server/config", { "interim-update": "60.1s" }],
     ["/system/package/local-update/mirror", { "check-interval": "299s" }],
     ["/container/config", { "memory-high": "0.5MiB" }],

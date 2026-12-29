@@ -185,6 +185,10 @@ export const snmpAuth = ["SHA256", "SHA384", "SHA512"] as const;
 export const snmpEncryption = ["AES", "AES256"] as const;
 export const configChoices: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> =
   {
+    "/system/gps": {
+      "coordinate-format": ["dd", "dms", "ddmm"],
+      "gps-antenna-select": ["internal", "external"],
+    },
     "/system/health/settings": {
       "fan-mode": ["auto", "manual"],
       "fan-switch": ["auto", "on"],

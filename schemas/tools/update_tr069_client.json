@@ -43,8 +43,8 @@
       "type": "boolean"
     },
     "periodic_inform_interval": {
-      "description": "e.g. '1h'",
-      "type": "string"
+      "type": "string",
+      "description": "Use 1s or a RouterOS duration in whole seconds (1..4294967295)."
     },
     "connection_request_port": {
       "type": "integer",

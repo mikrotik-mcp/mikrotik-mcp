@@ -1370,6 +1370,15 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/system/gps": {
+    values: "channel coordinate-format init-channel port gps-antenna-select",
+    switches: "enabled set-system-time",
+  },
+  "/tr069-client": {
+    values:
+      "acs-url client-certificate connection-request-port connection-request-username periodic-inform-interval provisioning-code username vrf",
+    switches: "enabled check-certificate periodic-inform-enabled",
+  },
   "/interface/sstp-server/server": {
     values:
       "authentication certificate ciphers default-profile keepalive-timeout max-mru max-mtu mrru pfs port tls-version",
@@ -3796,6 +3805,11 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/system/gps": { "init-string": "init_string" },
+  "/tr069-client": {
+    password: "secret",
+    "connection-request-password": "connection_request_password",
+  },
   "/system/script": { source: "script_source" },
   [legacySecurity]: {
     "wpa2-pre-shared-key": "wifi_passphrase",

@@ -62,13 +62,28 @@ const sstpServer = "/interface/sstp-server/server";
 const l2tpServer = "/interface/l2tp-server/server";
 const pptpServer = "/interface/pptp-server/server";
 const vpnServers = [sstpServer, l2tpServer, pptpServer];
-const maskSettings = [mirror, advanced, registry, dhcpConfig, email, sms, romon, l2tpServer];
+const gps = "/system/gps";
+const tr069 = "/tr069-client";
+const maskSettings = [
+  gps,
+  tr069,
+  mirror,
+  advanced,
+  registry,
+  dhcpConfig,
+  email,
+  sms,
+  romon,
+  l2tpServer,
+];
 
 /** Never send current source lists or account secrets over the management channel. */
 function protectedProjection(menu: string, path: string) {
   const hash = `[:convert ("${serviceSalt}" . $item) from=raw to=hex transform=sha512]`;
   if (menu === appSettings)
     return `:foreach key in={"app-store-urls";"registry-mirrors"} do={ :local hashes [:toarray ""]; :if ([:typeof ($state->$key)]!="array") do={ :error "Unknown sources" }; :foreach item in=($state->$key) do={ :set hashes ($hashes,${hash}) }; :set ($state->$key) $hashes }; `;
+  if (menu === gps)
+    return `:local list [${path} get init-string]; :if ([:typeof $list]!="array") do={ :error "Unknown GPS sequence" }; :local item [:serialize to=json options=json.no-string-conversion value=$list]; :set ($state->"init-string") ${hash}; `;
   if (menu === romon)
     return `:local list [${path} get secrets]; :if ([:typeof $list]!="array") do={ :error "Unknown RoMON secrets" }; :local item [:serialize to=json options=json.no-string-conversion value=$list]; :set ($state->"secrets") ${hash}; `;
   if (!maskSettings.includes(menu)) return "";
@@ -84,6 +99,10 @@ function protectedProjection(menu: string, path: string) {
 }
 
 export const resetWarnings: Readonly<Record<string, string>> = {
+  [gps]:
+    "Disable GPS first. Repeat enabled=false, port, channel, init-channel, coordinate-format and set-system-time. Omission can enable clock updates. Pass init_string separately, using [] to clear it. 4294967295 clears init-channel. Verify modem compatibility before enabling.",
+  [tr069]:
+    "Keep the TR-069 client disabled with enabled=false and check-certificate=true. Supply the trusted HTTPS ACS URL, VRF, accounts, certificate, provisioning code, request port and periodic inform settings. Supply secret and connection_request_password separately. Changing the ACS URL can trigger bootstrap when enabled.",
   [wiliot]:
     "Keep Wiliot inactive and unclaimed. Specify server, scanner, advertiser, wi-fi, features and spoof-gps. Include both decimal coordinates only when spoof-gps is true. Disabling hides saved coordinates. RouterOS lists bridge but does not implement that role.",
   [sstpServer]:
@@ -129,6 +148,10 @@ export function protectedReset(
     return { command, preview: command, expected: {} };
   }
   if (!maskSettings.includes(menu) && !vpnServers.includes(menu)) return;
+  if (menu === gps && inputs.init_string === undefined)
+    return "Error: Supply init_string explicitly. Use [] to clear GPS startup commands.";
+  if (menu === tr069 && (!inputs.secret || !inputs.connection_request_password))
+    return "Error: Supply both the ACS secret and connection_request_password.";
   if (menu === l2tpServer && !inputs.ipsec_secret)
     return "Error: Supply a replacement ipsec_secret.";
   if (menu === email && !!values.user !== !!inputs.secret)
@@ -145,6 +168,13 @@ export function protectedReset(
         return `Error: Supply ${input} explicitly to avoid losing an existing credential or changing RADIUS mode.`;
     } else {
       preview.set(field, `<${input}>`);
+      if (menu === gps) {
+        // The allowlisted AT commands can contain commas but never semicolons.
+        const sequence = value ? value.split(";") : [];
+        cmd.set(field, sequence.map(quoted).join(","));
+        expected[field] = serviceDigest(JSON.stringify(sequence));
+        continue;
+      }
       cmd.set(field, value);
     }
     expected[field] = serviceDigest(
@@ -169,17 +199,22 @@ export function protectedReset(
       !!inputs.paypal_password !== !!inputs.paypal_signature)
   )
     return "Error: Supply the private username with its password and the PayPal user with its password and signature.";
-  const condition = vpnServers.includes(menu)
-    ? `[/${menu.slice(1).replaceAll("/", " ")} get enabled]=false`
-    : menu === sms
-      ? "[/tool sms get receive-enabled]=false"
-      : menu === romon
-        ? "[/tool romon get enabled]=false"
-        : menu === mirror
-          ? "[/system package local-update mirror get enabled]=false"
-          : menu === advanced
-            ? "[/user-manager advanced get paypal-allow]=false"
-            : undefined;
+  const condition =
+    menu === gps
+      ? "[/system gps get enabled]=false"
+      : menu === tr069
+        ? '[/tr069-client get enabled]="no"'
+        : vpnServers.includes(menu)
+          ? `[/${menu.slice(1).replaceAll("/", " ")} get enabled]=false`
+          : menu === sms
+            ? "[/tool sms get receive-enabled]=false"
+            : menu === romon
+              ? "[/tool romon get enabled]=false"
+              : menu === mirror
+                ? "[/system package local-update mirror get enabled]=false"
+                : menu === advanced
+                  ? "[/user-manager advanced get paypal-allow]=false"
+                  : undefined;
   // CHR 7.26rc4 can replace mirror IPv4 addresses with ::, SMTP names with 0.0.0.0,
   // and a repeated SMS port with none. SMS set also clears omitted sender restrictions.
   let followup: Cmd | undefined;
@@ -291,7 +326,19 @@ export async function readServiceState(
   try {
     const parts = stateSchema.parse(JSON.parse(await executeMikrotikCommand(cmd.build(), ctx)));
     if (Object.hasOwn(resetWarnings, menu)) {
-      if (allowed.filter(Boolean).some((k) => !args.has(k))) return;
+      if (allowed.filter(Boolean).some((k) => !args.has(k) && k !== "gps-antenna-select")) return;
+      if (menu === gps) {
+        parts["init-channel"] ??= 4294967295;
+        if (!args.has("gps-antenna-select") && parts["gps-antenna-select"] !== undefined) return;
+      }
+      if (menu === tr069) {
+        if (parts.status !== "disabled") return;
+        for (const key of ["status", "last-session-error", "retry-count"]) delete parts[key];
+        for (const key of ["enabled", "check-certificate"]) {
+          if (parts[key] !== "yes" && parts[key] !== "no") return;
+          parts[key] = parts[key] === "yes";
+        }
+      }
       if (maskSettings.includes(menu))
         for (const key of Object.keys(resetCredentials[menu]!)) {
           const value = parts[key];
@@ -471,7 +518,8 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
     ["vrf", ["/ip vrf"]],
     ["lan-bridge", ["/interface bridge"]],
     ["hardware-port", ["/port"]],
-    ["port", ["/port", "/interface lte"]],
+    ["port", ["/port", menu === gps ? "/interface" : "/interface lte"]],
+    ["client-certificate", ["/certificate"]],
     ["radsec-certificate", ["/certificate"]],
     ["interfaces", menu === wirelessCap ? ["/interface wireless"] : links],
     ["bridge", ["/interface bridge"]],
@@ -490,7 +538,12 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
     ["allowed-interface-list", ["/interface list"]],
   ] as const) {
     const names = values[key];
-    if (names === undefined || (key === "port" && (menu !== sms || names === "none"))) continue;
+    if (
+      names === undefined ||
+      (key === "port" && ((menu !== gps && menu !== sms) || names === "none")) ||
+      (key === "client-certificate" && (menu !== tr069 || names === "none"))
+    )
+      continue;
     if (
       menu === "/user-manager" &&
       (key === "certificate" || key === "radsec-certificate") &&
@@ -525,7 +578,11 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
       let matches = 0;
       for (const path of paths) {
         const find = new Cmd(`${path} find where`).raw(`name=${quoted(name)}`);
-        if (menu === sstpServer && key === "certificate") find.raw("and private-key=yes");
+        if (
+          (menu === sstpServer && key === "certificate") ||
+          (menu === tr069 && key === "client-certificate")
+        )
+          find.raw("and private-key=yes");
         const count = await executeMikrotikCommand(`:put [:len [${find.build()}]]`, ctx);
         if (!/^\d+$/.test(count.trim())) return `Error: Cannot verify ${key}.`;
         matches += Number(count);
@@ -590,6 +647,20 @@ export function serviceResetError(menu: string, current: Record<string, string>,
       [romon]: ["enabled", "id"],
       [dhcpConfig]: ["accounting", "interim-update", "store-leases-disk"],
       [mirror]: ["enabled", "primary-server", "secondary-server", "check-interval"],
+      [gps]: ["enabled", "port", "channel", "init-channel", "coordinate-format", "set-system-time"],
+      [tr069]: [
+        "enabled",
+        "acs-url",
+        "vrf",
+        "username",
+        "periodic-inform-enabled",
+        "periodic-inform-interval",
+        "connection-request-username",
+        "connection-request-port",
+        "provisioning-code",
+        "client-certificate",
+        "check-certificate",
+      ],
       [registry]: ["memory-high", "memory-max", "swap-max"],
       [advanced]: ["paypal-allow", "paypal-use-sandbox"],
       [appSettings]: ["auto-update", "show-in-webfig"],
@@ -607,6 +678,11 @@ export function serviceResetError(menu: string, current: Record<string, string>,
         (current["receive-enabled"] !== "no" ||
           values["receive-enabled"] !== false ||
           (current["allowed-number"] && values["allowed-number"] !== current["allowed-number"]))) ||
+      (menu === gps &&
+        (current.enabled !== "no" ||
+          (current["gps-antenna-select"] !== undefined &&
+            values["gps-antenna-select"] === undefined))) ||
+      (menu === tr069 && (current.enabled !== "no" || values["check-certificate"] !== true)) ||
       (menu === mirror && current.enabled !== "no") ||
       (menu === advanced &&
         (values["paypal-allow"] !== false || current["paypal-allow"] !== "no")) ||
@@ -822,6 +898,7 @@ export function serviceMatches(
   }
   if (
     [
+      "periodic-inform-interval",
       "check-interval",
       "store-leases-disk",
       "upgrade-check-interval",
