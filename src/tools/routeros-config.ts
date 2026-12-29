@@ -15,8 +15,9 @@ import {
   appDefinition,
   writeAppDefinition,
   appService,
-  appMountError,
-  matchAppMounts,
+  appSecretError,
+  matchAppList,
+  appResourceError,
   appResources,
   matchEmptyAppLists,
   verifyAppLists,
@@ -3683,7 +3684,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare native RouterOS app settings or a disabled app",
     annotations: DANGEROUS,
     description:
-      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes and required USB serial devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. No command overrides or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Use secrets for named references or files. Omit values for RouterOS generation. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes, required USB serial devices and any additional serial port bindings in devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. No command overrides or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
     inputSchema: {
       request: appRequest,
       confirm_target: z
@@ -3696,6 +3697,8 @@ export const routerConfigTools: ToolModule = [
     async handler(a, ctx) {
       const r = appRequest.parse(a.request);
       const setup = r.action === "setup";
+      const secretError = !setup && appSecretError(r);
+      if (secretError) return secretError;
       let target = setup
         ? ["setup", r.disk, r.bridge, r.router_ip].join(" ")
         : ["add", r.name, r.image].join(" ");
@@ -3735,9 +3738,12 @@ export const routerConfigTools: ToolModule = [
         }
         return "Error: Settings unconfirmed. Verify app settings manually.";
       }
-      const { yaml, commands, lists, mounts } = appService(r.name, r);
+      const { yaml, commands, lists, mounts, declarations, values, devices, bindings } = appService(
+        r.name,
+        r,
+      );
       if (Buffer.byteLength(yaml) > 4096) return "Error: App YAML exceeds 4096 bytes.";
-      const problem = await appMountError(ctx, r);
+      const problem = await appResourceError(ctx, r);
       if (problem) return problem;
       const check = new Cmd("/app print count-only where").set("name", r.name);
       if ((await count(check)) !== "0") return "Error: App name already present or unsupported.";
@@ -3759,7 +3765,9 @@ export const routerConfigTools: ToolModule = [
         .opt("network-pvid", r.network_pvid)
         .bool("network-outgoing-access", r.network_outgoing_access)
         .bool("use-https", r.use_https)
-        .opt("extra-mounts", mounts.length ? mounts.join(",") : undefined);
+        .opt("extra-mounts", mounts.length ? mounts.join(",") : undefined)
+        .opt("devices", bindings)
+        .opt("secrets", values?.join(","));
       // A copy can retain the old image even when RouterOS stores the new YAML.
       if (r.copy_from) cmd.set("container-command-lines", "");
       check
@@ -3767,9 +3775,11 @@ export const routerConfigTools: ToolModule = [
         .set("yaml", yaml)
         .raw("and")
         .set("container-command-lines", commands)
-        .raw("and custom=yes and !running and !devices and !secrets and !configs");
+        .raw("and custom=yes and !running and !configs");
+      matchAppList(check, "devices", devices);
+      matchAppList(check, "secrets", values ?? declarations);
       matchEmptyAppLists(check, lists);
-      matchAppMounts(check, mounts);
+      matchAppList(check, "extra-mounts", mounts);
       if (r.network) check.raw("and").set("network", r.network);
       if (r.network_pvid !== undefined) check.raw("and").set("network-pvid", r.network_pvid);
       if (r.network_outgoing_access !== undefined)
@@ -4303,7 +4313,7 @@ export const routerConfigTools: ToolModule = [
                     ? "string"
                     : "array",
               input_hint:
-                "Use app_definition alone with name, current and replacement. Include the tagged image, ordered non-secret environment, ports, volumes and required_devices in each. Use [] for no variables. Omitted service resources are cleared. Change extra_mounts separately with identical YAML and both arrays explicit. Use [] to detach all router directories. Only disabled custom apps matching the generated single-service YAML are supported.",
+                "Use app_definition alone with name, current and replacement. Include the tagged image, ordered non-secret environment, ports, volumes, required_devices, devices and secrets in each. Supply both devices arrays for serial port edits with identical YAML. Explicitly supply secrets: [] to remove existing declarations. Use [] for no variables. Omitted service resources are cleared. Change extra_mounts separately with identical YAML and both arrays explicit. Use [] to detach all router directories. Only disabled custom apps matching the generated single-service YAML are supported.",
               advertised: available?.has(name),
               sensitive: true,
               can_unset: false,
@@ -4452,7 +4462,8 @@ export const routerConfigTools: ToolModule = [
             sensitive:
               !!credential ||
               inputKey === "secret" ||
-              (a.menu === "/app" && (name === "environment" || name === "extra-mounts")) ||
+              (a.menu === "/app" &&
+                (name === "environment" || name === "extra-mounts" || name === "secrets")) ||
               name === "pin" ||
               (a.menu === macsec && (name === "cak" || name === "ckn")) ||
               name === "socks5-user" ||

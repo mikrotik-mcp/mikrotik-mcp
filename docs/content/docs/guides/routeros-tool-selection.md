@@ -149,6 +149,35 @@ Use `list_ip_pool_used` with `pool_name` and `owner_filter` to select an IPv4 po
 
 On CHR 7.26rc4, `/ip pool used set` failed for every field on an active DHCP allocation. Change the pool or the service that owns the allocation. Use `expand_ip_pool` to append addresses, ranges or CIDRs and `update_ip_pool` to replace the entire list. An empty `next_pool` clears the chain. Check the allocation counts with `list_ip_pools` and `include_used=true` before removal.
 
+## Native app secrets
+
+Use `prepare_routeros_app` with `request.action` set to `add`. Review the tagged image and the access each service needs. For example, this disabled app declares one secret that RouterOS can generate on startup.
+
+```json
+{
+  "request": {
+    "action": "add",
+    "name": "example-app",
+    "image": "example/app:1",
+    "secrets": [{ "name": "db_password", "environment_keys": ["DB_PASSWORD"], "as_file": true }]
+  }
+}
+```
+
+The tool adds a named reference to the environment. With `as_file`, the main service also receives `/run/secrets/db_password`. Use either binding or both. See the [RouterOS Apps guide](https://manual.mikrotik.com/docs/containers/apps/). Keep literal credentials out of ordinary environment variables, labels and reasons.
+
+For explicit values, supply `value` on every secret through a trusted client. These values pass through the client. The app tools compare them on the router. For generated values, omit every `value`. After the router has generated values, the original empty declarations may no longer match. Inspect the disabled app before making further changes.
+
+For `edit_routeros_item`, include `secrets` in `app_definition.current` and `app_definition.replacement`. To remove all declarations, supply `secrets: []` in the replacement. Change router mounts separately. On CHR 7.26rc4 a YAML change reset stored values even when supplied in the same command. The tool verifies the new definition and effective image before writing explicit values separately. If verification fails, inspect the disabled app before retrying.
+
+## Native app serial devices
+
+Use `required_devices` for serial device requirements in YAML. Use `devices` for additional RouterOS serial ports. Check `/system/resource/hardware` and `/port` with `read_routeros_table` before selecting hardware. Each binding needs the current hardware `id`, `location`, `port` matching the hardware `device-name` and a container `target` such as `ttyUSB5`.
+
+The tool checks that the port is active, unused and unowned. Never assign a management console. On CHR 7.26rc4 RouterOS accepted a hardware ID on write and reported the location on read. Review the hardware again before activation. A disabled app does not reserve the port.
+
+To change bindings, supply `devices` in both the current and replacement definitions. Keep YAML and secret values identical. Use `devices: []` to detach all ports before changing YAML.
+
 ## Container health and DNS
 
 On RouterOS 7.26rc4 a running container with a healthcheck can show `H` (healthy) or `U` (unhealthy) in place of `R`. Use `list_containers` with `flag_filter` to match one exact flag. Use `get_container` with `runtime_fields=true` to inspect the flags together with the probe timings. Only a confirmed stopped state permits an image replacement.

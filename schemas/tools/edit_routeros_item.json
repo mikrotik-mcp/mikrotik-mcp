@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "app_definition": {
-      "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes and required_devices. Replacement overwrites all variables and resources. Omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
+      "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes, required_devices, devices and secrets. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
       "type": "object",
       "properties": {
         "name": {
@@ -14,6 +14,71 @@
         "current": {
           "type": "object",
           "properties": {
+            "devices": {
+              "description": "Additional unused RouterOS serial ports. Match each /system/resource/hardware ID, location and device-name (port). Supply a container target such as ttyUSB0. Grants port access on activation.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9a-fA-F]+$",
+                    "description": "Stable .id from a fresh listing"
+                  },
+                  "location": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.:_-]{0,127}$"
+                  },
+                  "port": {
+                    "type": "string",
+                    "pattern": "^serial\\d+$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "pattern": "^tty(?:USB|ACM|S)[0-9]{1,3}$"
+                  }
+                },
+                "required": ["id", "location", "port", "target"],
+                "additionalProperties": false
+              }
+            },
+            "secrets": {
+              "description": "Named secrets for main. Use environment_keys or as_file. Omit all values for RouterOS generation on startup. Supply [] explicitly to remove existing declarations.",
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  },
+                  "environment_keys": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z_0-9]{0,127}$"
+                    }
+                  },
+                  "as_file": {
+                    "description": "Expose /run/secrets/<name> in main.",
+                    "type": "boolean"
+                  },
+                  "value": {
+                    "description": "Sensitive. Omit for RouterOS generation. Never paste the value into environment, reason or labels.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\p{Cc}[\\],;\"\\\\]+$"
+                  }
+                },
+                "required": ["name"],
+                "additionalProperties": false
+              }
+            },
             "extra_mounts": {
               "description": "Additional router directories for main. Use existing, unshared absolute source paths and non-overlapping absolute targets. Review all file access before activation.",
               "maxItems": 8,
@@ -137,6 +202,71 @@
         "replacement": {
           "type": "object",
           "properties": {
+            "devices": {
+              "description": "Additional unused RouterOS serial ports. Match each /system/resource/hardware ID, location and device-name (port). Supply a container target such as ttyUSB0. Grants port access on activation.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9a-fA-F]+$",
+                    "description": "Stable .id from a fresh listing"
+                  },
+                  "location": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.:_-]{0,127}$"
+                  },
+                  "port": {
+                    "type": "string",
+                    "pattern": "^serial\\d+$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "pattern": "^tty(?:USB|ACM|S)[0-9]{1,3}$"
+                  }
+                },
+                "required": ["id", "location", "port", "target"],
+                "additionalProperties": false
+              }
+            },
+            "secrets": {
+              "description": "Named secrets for main. Use environment_keys or as_file. Omit all values for RouterOS generation on startup. Supply [] explicitly to remove existing declarations.",
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  },
+                  "environment_keys": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z_0-9]{0,127}$"
+                    }
+                  },
+                  "as_file": {
+                    "description": "Expose /run/secrets/<name> in main.",
+                    "type": "boolean"
+                  },
+                  "value": {
+                    "description": "Sensitive. Omit for RouterOS generation. Never paste the value into environment, reason or labels.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\p{Cc}[\\],;\"\\\\]+$"
+                  }
+                },
+                "required": ["name"],
+                "additionalProperties": false
+              }
+            },
             "extra_mounts": {
               "description": "Additional router directories for main. Use existing, unshared absolute source paths and non-overlapping absolute targets. Review all file access before activation.",
               "maxItems": 8,

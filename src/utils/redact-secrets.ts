@@ -1,4 +1,4 @@
-import { isAppMountCommand } from "./container-redaction";
+import { isAppMountCommand, isAppSecretCommand } from "./container-redaction";
 
 /**
  * Mask sensitive values in RouterOS print output before returning it to the
@@ -160,6 +160,7 @@ export function redactSecrets(text: string): string {
     return "/system gps [initialization check omitted]";
   if (text.includes("/cmr alert ") && text.includes("action.http-"))
     return "/cmr alert [webhook omitted]";
+  if (isAppSecretCommand(text)) return "/app [secrets omitted]";
   if (isAppMountCommand(text)) return "/app [mount paths omitted]";
   if (text.includes("/app get [") && text.includes(" environment]]"))
     return "/app [environment check omitted]";

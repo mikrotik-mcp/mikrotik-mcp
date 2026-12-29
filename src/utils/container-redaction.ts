@@ -24,6 +24,10 @@ export function redactContainerText(text: string): string {
   );
 }
 
+export function isAppSecretCommand(text: string) {
+  return text.includes("/app ") && (text.includes('$"secrets"') || text.includes(" secrets="));
+}
+
 export function isAppMountCommand(text: string) {
   return (
     (text.includes("/app ") &&
@@ -34,6 +38,7 @@ export function isAppMountCommand(text: string) {
 
 /** Keep command bytes intact for transport; log only the container command path. */
 export function containerCommandForLog(command: string): string {
+  if (isAppSecretCommand(command)) return "/app [secrets omitted]";
   if (isAppMountCommand(command)) return "/app [mount paths omitted]";
   if (command.includes("/app ") && (command.includes("yaml=") || command.includes(" environment")))
     return "/app [arguments omitted]";
@@ -59,6 +64,7 @@ export function redactContainerInput(tool: string, args: unknown): unknown {
         "env",
         "env-current",
         "extra_mounts",
+        "secrets",
         "environment",
         "value",
         "cmd",

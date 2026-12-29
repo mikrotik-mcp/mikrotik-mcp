@@ -373,3 +373,28 @@ test("MACsec reviews bind hidden CAK and CKN to the approved change", async () =
   }
   expect(command).not.toHaveBeenCalled();
 });
+
+test("native app approval hides secret values and binds the submitted list", async () => {
+  const secret = { name: "db_password", as_file: true, value: "private-example" };
+  const request = { action: "add", name: "labdemo", image: "example/demo:1", secrets: [secret] };
+  const args = {
+    request,
+    confirm_target: "add labdemo example/demo:1 reviewed",
+    reason: "Configure a disabled app",
+  };
+  const item = { device: "lab", tool: "prepare_routeros_app", args };
+  const reviewResult = await review(item);
+  expect(reviewResult.confirmation).toBeTruthy();
+  expect(JSON.stringify(reviewResult)).not.toContain("private-example");
+  const changed = { ...request, secrets: [{ ...secret, value: "changed" }] };
+  expect(
+    (
+      await call({
+        ...item,
+        confirmation: reviewResult.confirmation,
+        args: { ...args, request: changed },
+      })
+    ).status,
+  ).toBe(409);
+  expect(command).not.toHaveBeenCalled();
+});

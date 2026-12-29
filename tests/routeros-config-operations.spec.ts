@@ -1523,6 +1523,171 @@ const appEdit = {
     },
   },
 };
+const dbSecret = { name: "db_password", environment_keys: ["PGPASSWORD"], as_file: true };
+test("RouterOS app secrets use named references and bind explicit values to the reviewed request", async () => {
+  const tool = "prepare_routeros_app";
+  const request = {
+    action: "add",
+    name: "labdemo",
+    image: "example/demo:1",
+    secrets: [
+      { ...dbSecret, value: "private-fixture" },
+      { name: "admin_key", as_file: true, value: "private-second" },
+    ],
+  };
+  const preview = z.string().parse(await run(tool, { request }));
+  const confirm_target = preview.match(/confirm (add .+)\.$/)![1];
+  expect(preview).not.toContain("private-");
+  expect(
+    await run(tool, { request: { ...request, secrets: [dbSecret] }, confirm_target }),
+  ).toContain("changed");
+  expect(command).not.toHaveBeenCalled();
+  for (const v of ["0", "", "1", "true"]) command.mockResolvedValueOnce(v);
+  expect(await run(tool, { request, confirm_target })).toContain("verified");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  expect(calls[1]).toContain("PGPASSWORD=[secret:db_password]");
+  expect(calls[1]).toContain('secrets="admin_key:=private-second,db_password:=private-fixture"');
+  expect(calls[1]?.split(" disabled=")[0]).not.toContain("private-");
+  expect(calls[2]).toContain(
+    '[:tostr $"secrets"] = "admin_key:=private-second;db_password:=private-fixture"',
+  );
+  expect(calls[3]).toContain("main:PGPASSWORD=[secret:db_password]");
+  for (const cmd of calls) {
+    expect(redactSecrets(cmd)).not.toContain("private-");
+    expect(formatLogMessage(cmd)).not.toContain("private-");
+  }
+  expect(JSON.stringify(auditArguments(tool, { request }, false))).not.toContain("private-");
+  const fields = JSON.parse(
+    z
+      .string()
+      .parse(
+        await run("describe_routeros_fields", { menu: "/app", operation: "add", field: "secrets" }),
+      ),
+  );
+  expect(fields.fields[0]).toMatchObject({ input_key: "request.secrets", sensitive: true });
+});
+
+test("app secret lists reject duplicate keys, invalid references, mixed values and shadowed mounts", async () => {
+  const submit = (secrets: unknown, extra = {}) =>
+    run("prepare_routeros_app", {
+      request: { action: "add", name: "labdemo", image: "example/demo:1", secrets, ...extra },
+    });
+  for (const secrets of [
+    [dbSecret, dbSecret],
+    [{ name: "unused" }],
+    [{ ...dbSecret, name: "../a" }],
+    [{ ...dbSecret, value: "a,b" }],
+    [dbSecret, { name: "other", as_file: true, value: "fixture" }],
+  ])
+    await expect(submit(secrets)).rejects.toThrow();
+  expect(
+    await submit([dbSecret], { environment: [{ key: "PGPASSWORD", value: "test" }] }),
+  ).toContain("distinct environment");
+  expect(
+    await submit([dbSecret], {
+      volumes: [{ source: "data", target: "/run/secrets", read_only: true }],
+    }),
+  ).toContain("overlap");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("app edits check existing secrets, stage generated slots, rotate privately and verify clearing", async () => {
+  const { name, current: base } = appEdit.app_definition;
+  const generated = { ...base, secrets: [dbSecret] };
+  const explicit = { ...base, secrets: [{ ...dbSecret, value: "private-fixture" }] };
+  const changed = { ...base, secrets: [{ ...dbSecret, value: "private-new" }] };
+  const submit = (current: unknown, replacement: unknown) =>
+    run("edit_routeros_item", { ...appEdit, app_definition: { name, current, replacement } });
+  expect(await submit(generated, base)).toContain("Specify replacement secrets");
+  expect(await submit(explicit, generated)).toContain("Remove stored secrets");
+  expect(command).not.toHaveBeenCalled();
+  for (const v of ["*1", "", "*1", "true", "", "*1", "true"]) command.mockResolvedValueOnce(v);
+  expect(await submit(base, explicit)).toContain("verified");
+  expect(command.mock.calls[1][0]).toContain("] yaml=");
+  expect(command.mock.calls[1][0]).not.toContain("private-fixture");
+  expect(command.mock.calls[4][0]).toContain('[:tostr $"secrets"] = "db_password:="');
+  expect(command.mock.calls[4][0]).toContain('] secrets="db_password:=private-fixture"');
+  command.mockReset();
+  for (const v of ["*1", "true", "", "*1", "true"]) command.mockResolvedValueOnce(v);
+  expect(await submit(explicit, changed)).toContain("verified");
+  const write = command.mock.calls[2][0];
+  expect(write).toContain('[:tostr $"secrets"] = "db_password:=private-fixture"');
+  expect(write).toContain('] secrets="db_password:=private-new"');
+  expect(redactSecrets(write)).not.toContain("private-");
+  expect(formatLogMessage(write)).not.toContain("private-");
+  command.mockReset().mockResolvedValueOnce("");
+  expect(await submit(explicit, changed)).toContain("exact disabled");
+  expect(command).toHaveBeenCalledOnce();
+  command.mockReset();
+  for (const v of ["*1", "true", "", "*1"]) command.mockResolvedValueOnce(v);
+  expect(await submit(changed, { ...base, secrets: [] })).toContain("verified");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("!secrets");
+});
+
+const serialAppDevice = { id: "*A", location: "0000:00:05.0", port: "serial4", target: "ttyUSB5" };
+test("app serial passthrough verifies a free hardware row, uses its ID and checks its location", async () => {
+  const tool = "prepare_routeros_app";
+  const request = {
+    action: "add",
+    name: "labdemo",
+    image: "example/demo:1",
+    devices: [serialAppDevice],
+  };
+  const preview = z.string().parse(await run(tool, { request }));
+  const confirm_target = preview.match(/confirm (add .+)\.$/)![1];
+  const submit = () => run(tool, { request, confirm_target });
+  expect(await run(tool, { request: { ...request, devices: [] }, confirm_target })).toContain(
+    "changed",
+  );
+  for (const bad of [
+    { id: "0" },
+    { location: "foo;bar" },
+    { port: "ether1" },
+    { target: "/dev/sda" },
+  ])
+    await expect(
+      run(tool, { request: { ...request, devices: [{ ...serialAppDevice, ...bad }] } }),
+    ).rejects.toThrow();
+  await expect(
+    run(tool, { request: { ...request, devices: [serialAppDevice, serialAppDevice] } }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await submit()).toContain("unused serial");
+  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await submit()).toContain("unused serial");
+  expect(command.mock.calls).toHaveLength(2);
+  command.mockReset();
+  for (const v of ["1", "1", "0", "", "1"]) command.mockResolvedValueOnce(v);
+  expect(await submit()).toContain("verified");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  expect(calls[0]).toContain(
+    '.id=*A and device-name=serial4 and location=0000:00:05.0 and owner="" and !inactive',
+  );
+  expect(calls[1]).toContain('where name=serial4 and used-by="" and !inactive');
+  expect(calls[3]).toContain("devices=*A:ttyUSB5");
+  expect(calls[4]).toContain('[:tostr $"devices"] = "0000:00:05.0:ttyUSB5"');
+});
+
+test("app serial edits detach explicitly without requiring an unavailable old port", async () => {
+  const { name, current: base } = appEdit.app_definition;
+  const bound = { ...base, devices: [serialAppDevice] };
+  const submit = (replacement: unknown) =>
+    run("edit_routeros_item", {
+      ...appEdit,
+      app_definition: { name, current: bound, replacement },
+    });
+  expect(await submit(base)).toContain("Specify devices");
+  expect(await submit({ ...base, image: "example/demo:2", devices: [] })).toContain(
+    "Detach devices",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("").mockResolvedValueOnce("*1");
+  expect(await submit({ ...base, devices: [] })).toContain("verified");
+  expect(command.mock.calls[1][0]).toContain('[:tostr $"devices"] = "0000:00:05.0:ttyUSB5"');
+  expect(command.mock.calls[1][0]).toContain('] devices=""');
+  expect(command.mock.calls[2][0]).toContain("!devices");
+});
 test("disabled app definition checks both YAML and the effective image on the same row", async () => {
   for (const operation of ["set", "edit"]) {
     const info = JSON.parse(
@@ -1540,6 +1705,8 @@ test("disabled app definition checks both YAML and the effective image on the sa
       "app_definition.replacement.volumes",
       "app_definition.replacement.required_devices",
       "app_definition.replacement.extra_mounts",
+      "app_definition.replacement.secrets",
+      "app_definition.replacement.devices",
     ]);
   }
   // 7.26rc4 changed YAML and variables but kept the previous image.

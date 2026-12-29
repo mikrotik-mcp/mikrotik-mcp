@@ -2604,6 +2604,8 @@ export const appDefinitionFields: Readonly<Record<string, string>> = {
   "required-mounts": "app_definition.replacement.volumes",
   "required-hw-devices": "app_definition.replacement.required_devices",
   "extra-mounts": "app_definition.replacement.extra_mounts",
+  secrets: "app_definition.replacement.secrets",
+  devices: "app_definition.replacement.devices",
 };
 export const editorFields = new Map<string, ReadonlySet<string>>();
 for (const [menu, spec] of Object.entries({
