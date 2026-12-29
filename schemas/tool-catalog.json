@@ -52142,7 +52142,7 @@
             "type": "string"
           },
           "unset": {
-            "description": "Clear a guest, reject or server-fail VLAN or the reauthentication period.",
+            "description": "Clear a guest, reject or server-fail VLAN, the reauthentication period or comment.",
             "type": "array",
             "items": {
               "type": "string"
@@ -52207,7 +52207,8 @@
           },
           "eap_methods": {
             "type": "string",
-            "description": "Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2'"
+            "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,\\s*eap-(?:tls|ttls|peap|mschapv2))*$",
+            "description": "Comma-separated EAP methods in order: eap-tls, eap-ttls, eap-peap, eap-mschapv2."
           },
           "identity": {
             "type": "string",
@@ -52217,16 +52218,16 @@
           "anonymous_identity": {
             "type": "string"
           },
+          "certificate": {
+            "description": "Client certificate name for EAP-TLS or none to clear.",
+            "type": "string"
+          },
           "check_certificate": {
             "type": "string",
             "enum": ["no", "yes", "yes-without-crl"]
           },
-          "certificate": {
-            "description": "Client certificate name (required for eap-tls)",
-            "type": "string"
-          },
           "password": {
-            "description": "EAP password (password methods)",
+            "description": "EAP password for password methods. Never read back.",
             "type": "string"
           },
           "comment": {
@@ -52277,14 +52278,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetches full detail for a single 802.1X supplicant client entry (`/interface dot1x client print detail`). Accepts either an interface name (e.g. `'ether3'`) or a RouterOS `.id` string (e.g. `'*1'`) from list_dot1x_clients as `client_id` — tries `.id` lookup first, then falls back to interface name. Returns the complete supplicant configuration including EAP method, identity, certificate, and current authentication status. For a bulk view of all entries use list_dot1x_clients.",
+      "description": "Fetches full detail for a single 802.1X supplicant client entry (`/interface dot1x client print detail`). Accepts either an interface name (e.g. `'ether3'`) or a RouterOS `.id` string (e.g. `'*1'`) from list_dot1x_clients as `client_id`. Returns the complete supplicant configuration including EAP method, identity, certificate, and current authentication status. For a bulk view of all entries use list_dot1x_clients.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "client_id": {
             "type": "string",
-            "description": "Interface name (e.g. 'ether3') or RouterOS '.id'"
+            "minLength": 1,
+            "description": "Exact interface name or stable RouterOS .id"
           }
         },
         "required": ["client_id"]
@@ -52308,20 +52310,10 @@
             "type": "string",
             "minLength": 1
           },
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
-          "client_id": {
-            "type": "string",
-            "description": "Interface name or RouterOS '.id'"
-          },
           "eap_methods": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,\\s*eap-(?:tls|ttls|peap|mschapv2))*$",
+            "description": "Comma-separated EAP methods in order: eap-tls, eap-ttls, eap-peap, eap-mschapv2."
           },
           "identity": {
             "type": "string"
@@ -52329,14 +52321,16 @@
           "anonymous_identity": {
             "type": "string"
           },
+          "certificate": {
+            "description": "Client certificate name for EAP-TLS or none to clear.",
+            "type": "string"
+          },
           "check_certificate": {
             "type": "string",
             "enum": ["no", "yes", "yes-without-crl"]
           },
-          "certificate": {
-            "type": "string"
-          },
           "password": {
+            "description": "EAP password for password methods. Never read back.",
             "type": "string"
           },
           "comment": {
@@ -52344,6 +52338,26 @@
           },
           "disabled": {
             "type": "boolean"
+          },
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact interface name or stable RouterOS .id"
+          },
+          "unset": {
+            "description": "Clear comment, anonymous_identity, certificate or password.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "comment",
+                "anonymous_identity",
+                "anon_identity",
+                "anon-identity",
+                "certificate",
+                "password"
+              ]
+            }
           }
         },
         "required": ["client_id"]
@@ -52358,14 +52372,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Removes an 802.1X supplicant client entry (`/interface dot1x client remove`) identified by interface name or RouterOS `.id` from list_dot1x_clients. `client_id` accepts an interface name (e.g. `'ether3'`) or a `.id` string starting with `'*'`. Verifies the entry exists with a count-only check before deletion and returns an error if not found. Permanently stops 802.1X authentication on that interface; to temporarily halt authentication without deleting the entry use update_dot1x_client with `disabled=true`.",
+      "description": "Removes an 802.1X supplicant client entry (`/interface dot1x client remove`) identified by interface name or RouterOS `.id` from list_dot1x_clients. `client_id` accepts an interface name (e.g. `'ether3'`) or a `.id` string starting with `'*'`. Resolves one stable ID before deletion and verifies its absence afterwards. Permanently stops 802.1X authentication on that interface; to temporarily halt authentication without deleting the entry use update_dot1x_client with `disabled=true`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "client_id": {
             "type": "string",
-            "description": "Interface name or RouterOS '.id'"
+            "minLength": 1,
+            "description": "Exact interface name or stable RouterOS .id"
           }
         },
         "required": ["client_id"]

@@ -2,21 +2,14 @@
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { routerOSVersion } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
-import { unsetProperties } from "../core/schema";
+import { dot1xId, checkDot1x, resolveDot1x, removeDot1x } from "./_dot1x";
+import { rowId } from "./_row-operation";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import {
-  yesno,
-  whereClause,
-  quoteValue,
-  looksLikeError,
-  isEmpty,
-  Cmd,
-  quoted,
-} from "../core/routeros";
+import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 async function checkCertificateVersion(device?: string) {
   const v = await routerOSVersion(device);
@@ -24,14 +17,80 @@ async function checkCertificateVersion(device?: string) {
     return "Error: check_certificate requires RouterOS 7.26 or later.";
 }
 
-async function clientWriteError(command: string, ctx: ToolContext, withPassword: boolean) {
-  const result = await executeMikrotikCommand(command, ctx).catch((error: unknown) => {
-    if (withPassword) return;
-    throw error;
-  });
-  if (result === undefined || (withPassword && looksLikeError(result)))
+const path = "/interface dot1x client";
+const methods = z
+  .string()
+  .regex(/^eap-(?:tls|ttls|peap|mschapv2)(?:,\s*eap-(?:tls|ttls|peap|mschapv2))*$/)
+  .describe("Comma-separated EAP methods in order: eap-tls, eap-ttls, eap-peap, eap-mschapv2.");
+const fields = {
+  interface: z.string().trim().min(1).optional(),
+  eap_methods: methods.optional(),
+  identity: z.string().optional(),
+  anonymous_identity: z.string().optional(),
+  certificate: z
+    .string()
+    .optional()
+    .describe("Client certificate name for EAP-TLS or none to clear."),
+  check_certificate: z.enum(["no", "yes", "yes-without-crl"]).optional(),
+  password: z.string().optional().describe("EAP password for password methods. Never read back."),
+  comment: z.string().optional(),
+  disabled: z.boolean().optional(),
+};
+const reset = z.enum([
+  "comment",
+  "anonymous_identity",
+  "anon_identity",
+  "anon-identity",
+  "certificate",
+  "password",
+]);
+type ClientFields = z.infer<z.ZodObject<typeof fields>> & { unset?: z.infer<typeof reset>[] };
+
+function clientOptions(a: ClientFields) {
+  const values = { ...a };
+  for (const field of a.unset ?? []) {
+    const key =
+      field === "anon-identity" || field === "anon_identity" ? "anonymous_identity" : field;
+    if (a[key] !== undefined) return `Error: Do not set and unset ${key} together.`;
+    values[key] = key === "certificate" ? "none" : "";
+  }
+  const options = new Cmd("");
+  const verify = new Cmd("");
+  for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+    const value = values[key];
+    if (value === undefined) continue;
+    const field = key === "anonymous_identity" ? "anon-identity" : key.replaceAll("_", "-");
+    const normalized =
+      typeof value === "boolean"
+        ? yesno(value)
+        : key === "eap_methods"
+          ? [...new Set(value.split(/,\s*/))].join(",")
+          : key === "certificate" && value === ""
+            ? "none"
+            : value;
+    options.set(field, normalized);
+    if (key === "password") continue;
+    if (key === "comment" && value === "") verify.raw("and !comment");
+    else verify.raw("and").set(field, normalized);
+  }
+  return { args: options.build().trim(), check: verify.build().trim() };
+}
+
+async function writeClient(cmd: Cmd, id: string | undefined, check: string, ctx: ToolContext) {
+  const command = id ? cmd.build() : `:put [${cmd.build()}]`;
+  const result = await executeMikrotikCommand(command, ctx).catch(() => undefined);
+  const target = id ?? rowId.safeParse(result?.trim()).data;
+  if (!target || result === undefined || looksLikeError(result))
     return "Error: 802.1X client write unconfirmed. Check the entry before retrying.";
-  if (looksLikeError(result)) return `Failed to write dot1x client: ${redactSecrets(result)}`;
+  const issue = await checkDot1x(path, target, check, ctx);
+  if (issue) return issue;
+  const details = await executeMikrotikCommand(
+    new Cmd(`${path} print detail show-ids where`).set(".id", target).build(),
+    ctx,
+  ).catch(() => "");
+  if (isEmpty(details) || looksLikeError(details))
+    return "Error: 802.1X client details unavailable. Check the entry before retrying.";
+  return `Dot1x client ${id ? "updated" : "added"} successfully:\n\n${redactSecrets(details)}`;
 }
 
 export const dot1xClientTools: ToolModule = [
@@ -53,16 +112,10 @@ export const dot1xClientTools: ToolModule = [
       copy_from: addSelectors.copy_from.describe(
         "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
       ),
+      ...fields,
       interface: z.string().trim().min(1),
-      eap_methods: z
-        .string()
-        .describe("Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2'"),
+      eap_methods: methods,
       identity: z.string().min(1).describe("Required EAP identity (username)"),
-      anonymous_identity: z.string().optional(),
-      check_certificate: z.enum(["no", "yes", "yes-without-crl"]).optional(),
-      certificate: z.string().optional().describe("Client certificate name (required for eap-tls)"),
-      password: z.string().optional().describe("EAP password (password methods)"),
-      comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
@@ -72,42 +125,23 @@ export const dot1xClientTools: ToolModule = [
         if (error) return error;
       }
       if (a.copy_from) {
-        const methods = a.eap_methods.split(",");
+        const methods = a.eap_methods.split(/,\s*/);
         if (methods.includes("eap-tls") && (!a.certificate?.trim() || a.certificate === "none"))
           return "Error: Supply the EAP-TLS client certificate for the copy.";
         if (methods.some((method: string) => method !== "eap-tls") && !a.password)
           return "Error: Supply a new password for password-based EAP on the copy.";
       }
-      // Note: password is intentionally not logged.
-      ctx.info(`Adding dot1x client: interface=${a.interface}`);
-      const cmd = new Cmd("/interface dot1x client add")
-        .set("interface", a.interface)
-        .set("eap-methods", a.eap_methods)
-        .set("identity", a.identity)
-        .opt("anon-identity", a.anonymous_identity)
-        .opt("certificate", a.certificate)
-        .opt("check-certificate", a.check_certificate)
-        .opt("password", a.password)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
+      const options = clientOptions(a);
+      if (typeof options === "string") return options;
+      const cmd = new Cmd(`${path} add`).raw(options.args);
       if (a.copy_from) {
         if (a.password === undefined) cmd.set("password", "");
-        const path = "/interface dot1x client";
         const findCreated = new Cmd(`${path} find where`).set("interface", a.interface);
-        return addVerifiedRow(path, cmd, ctx, { copy_from: a.copy_from, findCreated }).catch(
-          () => "Error: 802.1X copy unconfirmed. Verify state before retrying.",
-        );
+        return addVerifiedRow(path, cmd, ctx, { copy_from: a.copy_from, findCreated }, (id) =>
+          checkDot1x(path, id, options.check, ctx),
+        ).catch(() => "Error: 802.1X copy unconfirmed. Verify state before retrying.");
       }
-
-      const error = await clientWriteError(cmd.build(), ctx, a.password !== undefined);
-      if (error) return error;
-      const details = await executeMikrotikCommand(
-        `/interface dot1x client print detail show-ids where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `Dot1x client added successfully:\n\n${redactSecrets(details)}`
-        : "Dot1x client addition completed but unable to verify.";
+      return writeClient(cmd, undefined, options.check, ctx);
     },
   }),
 
@@ -153,24 +187,18 @@ export const dot1xClientTools: ToolModule = [
     description:
       "Fetches full detail for a single 802.1X supplicant client entry (`/interface dot1x client print detail`). " +
       "Accepts either an interface name (e.g. `'ether3'`) or a RouterOS `.id` string (e.g. `'*1'`) from " +
-      "list_dot1x_clients as `client_id` — tries `.id` lookup first, then falls back to interface name. " +
+      "list_dot1x_clients as `client_id`. " +
       "Returns the complete supplicant configuration including EAP method, identity, certificate, and current " +
       "authentication status. For a bulk view of all entries use list_dot1x_clients.",
     inputSchema: {
-      client_id: z.string().describe("Interface name (e.g. 'ether3') or RouterOS '.id'"),
+      client_id: dot1xId,
     },
     async handler(a, ctx) {
-      ctx.info(`Getting dot1x client: client_id=${a.client_id}`);
-      let result = await executeMikrotikCommand(
-        `/interface dot1x client print detail show-ids where .id=${quoted(a.client_id)}`,
-        ctx,
+      const probe = new Cmd(`${path} print detail show-ids where`).set(
+        a.client_id.startsWith("*") ? ".id" : "interface",
+        a.client_id,
       );
-      if (isEmpty(result)) {
-        result = await executeMikrotikCommand(
-          `/interface dot1x client print detail show-ids where interface=${quoted(a.client_id)}`,
-          ctx,
-        );
-      }
+      const result = await executeMikrotikCommand(probe.build(), ctx);
       return isEmpty(result)
         ? `Dot1x client '${a.client_id}' not found.`
         : `DOT1X CLIENT DETAILS:\n\n${redactSecrets(result)}`;
@@ -189,52 +217,29 @@ export const dot1xClientTools: ToolModule = [
       "Returns the updated entry's full detail after the change. To add a new supplicant entry use add_dot1x_client; " +
       "to delete one use remove_dot1x_client.",
     inputSchema: {
-      interface: z.string().trim().min(1).optional(),
-
-      unset: unsetProperties,
-      client_id: z.string().describe("Interface name or RouterOS '.id'"),
-      eap_methods: z.string().optional(),
-      identity: z.string().optional(),
-      anonymous_identity: z.string().optional(),
-      check_certificate: z.enum(["no", "yes", "yes-without-crl"]).optional(),
-      certificate: z.string().optional(),
-      password: z.string().optional(),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      ...fields,
+      client_id: dot1xId,
+      unset: z
+        .array(reset)
+        .optional()
+        .describe("Clear comment, anonymous_identity, certificate or password."),
     },
     async handler(a, ctx) {
       if (a.check_certificate !== undefined) {
         const error = await checkCertificateVersion(ctx.device);
         if (error) return error;
       }
-      ctx.info(`Updating dot1x client: client_id=${a.client_id}`);
-      const selector = a.client_id.startsWith("*")
-        ? `.id=${quoted(a.client_id)}`
-        : `interface=${quoted(a.client_id)}`;
-      const base = `/interface dot1x client set [find ${selector}]`;
-      const cmd = new Cmd(base)
-        .opt("interface", a.interface)
-        .opt("eap-methods", a.eap_methods)
-        .opt("identity", a.identity)
-        .opt("anon-identity", a.anonymous_identity)
-        .opt("certificate", a.certificate)
-        .opt("check-certificate", a.check_certificate)
-        .opt("password", a.password);
-      if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
-      if (a.disabled !== undefined) cmd.raw(`disabled=${yesno(a.disabled)}`);
-
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
-
-      const error = await clientWriteError(built, ctx, a.password !== undefined);
-      if (error) return error;
-      const readSelector =
-        a.interface && !a.client_id.startsWith("*") ? `interface=${quoted(a.interface)}` : selector;
-      const details = await executeMikrotikCommand(
-        `/interface dot1x client print detail show-ids where ${readSelector}`,
+      const options = clientOptions(a);
+      if (typeof options === "string") return options;
+      if (!options.args) return "No updates specified.";
+      const id = await resolveDot1x(path, a.client_id, ctx);
+      if (!id) return "Error: 802.1X client not found or ambiguous. Refresh the listing.";
+      return writeClient(
+        new Cmd(`${path} set`).set("numbers", id).raw(options.args),
+        id,
+        options.check,
         ctx,
       );
-      return `Dot1x client updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -245,29 +250,13 @@ export const dot1xClientTools: ToolModule = [
     description:
       "Removes an 802.1X supplicant client entry (`/interface dot1x client remove`) identified by interface " +
       "name or RouterOS `.id` from list_dot1x_clients. `client_id` accepts an interface name (e.g. `'ether3'`) " +
-      "or a `.id` string starting with `'*'`. Verifies the entry exists with a count-only check before deletion " +
-      "and returns an error if not found. Permanently stops 802.1X authentication on that interface; " +
+      "or a `.id` string starting with `'*'`. Resolves one stable ID before deletion and verifies its absence afterwards. Permanently stops 802.1X authentication on that interface; " +
       "to temporarily halt authentication without deleting the entry use update_dot1x_client with `disabled=true`.",
     inputSchema: {
-      client_id: z.string().describe("Interface name or RouterOS '.id'"),
+      client_id: dot1xId,
     },
     async handler(a, ctx) {
-      ctx.info(`Removing dot1x client: client_id=${a.client_id}`);
-      const selector = a.client_id.startsWith("*")
-        ? `.id=${quoted(a.client_id)}`
-        : `interface=${quoted(a.client_id)}`;
-      const count = await executeMikrotikCommand(
-        `/interface dot1x client print count-only where ${selector}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Dot1x client '${a.client_id}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/interface dot1x client remove [find ${selector}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove dot1x client: ${result}`;
-      return `Dot1x client '${a.client_id}' removed successfully.`;
+      return removeDot1x(path, a.client_id, ctx);
     },
   }),
 ];

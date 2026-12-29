@@ -125,6 +125,8 @@ For current router management sessions, use `get_active_users` with `detail=true
 
 Use `list_mac_server_sessions` for MAC-Telnet clients. Select `interface_filter`, `src_address` or inclusive `min_uptime_seconds` and `max_uptime_seconds`. The IDs from `show_ids=true` belong to this table only. MAC WinBox sessions are excluded. Both `update_mac_server` and `update_mac_winbox` require an exact interface-list name. Check management connectivity before changing either list.
 
+For [802.1X clients](https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/client/), supply the EAP identity and a comma-separated list such as `eap-peap,eap-mschapv2`. Set `check_certificate` only on RouterOS 7.26 or later. To stage a copy, supply replacement credentials and `disabled=true`. To clear an outer identity, use `anonymous_identity=""`. Use `certificate="none"` to remove a certificate reference. The tool verifies public settings by row ID. It does not retrieve the password or test authentication.
+
 For [802.1X servers](https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/server/), use a stable `server_id` or an exact interface name. The tool resolves the ID once and checks it after a move or removal. Use `disabled=true` when staging a copy. Guest VLANs require `dot1x` without `mac-auth`. VLANs accept IDs 1 through 4094. Pass `none` to clear a VLAN or the reauthentication period, including on copies.
 
 Use `auth_timeout` and `retrans_timeout` in 10 ms increments starting at 100 ms. Use whole seconds for `reauth_period` and `interim_update`. The legacy `reauth_timeout` is an alias of `reauth_period`. Only one can be set or cleared per request. MAC-specific settings are visible for verification when MAC authentication is active.

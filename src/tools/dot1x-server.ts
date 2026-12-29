@@ -4,8 +4,8 @@ import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { vlanId } from "../core/schema";
 import { dedicatedUnset } from "../core/routeros-config-fields";
 import { routerOSDurationNanos } from "../core/routeros-time";
-import { rowId, resolveSingleRowId } from "./_row-operation";
-import type { ToolContext } from "../core/context";
+import { rowId } from "./_row-operation";
+import { dot1xId, checkDot1x, resolveDot1x, removeDot1x } from "./_dot1x";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -25,22 +25,6 @@ const RadiusMacFormat = z.enum([
 ]);
 
 const path = "/interface dot1x server";
-const serverId = z
-  .string()
-  .trim()
-  .min(1)
-  .refine((v) => !v.startsWith("*") || rowId.safeParse(v).success)
-  .describe("Exact interface name or stable RouterOS .id");
-function resolveServer(target: string, ctx: ToolContext) {
-  const id = target.startsWith("*");
-  return resolveSingleRowId(
-    path,
-    "interface",
-    id ? undefined : target,
-    id ? target : undefined,
-    ctx,
-  );
-}
 const vlanNumber = vlanId();
 const vlan = z
   .union([
@@ -142,17 +126,16 @@ function serverOptions(a: ServerFields) {
     else verify.raw("and").set(field, normalized);
   }
   for (const field of clear) {
+    if (field === "comment") {
+      options.set("comment", "");
+      verify.raw("and !comment");
+      continue;
+    }
     if (!resettable.includes(field)) return `Error: Unsupported 802.1X unset field ${field}.`;
     options.unset([field]);
     verify.raw("and").unset([field]);
   }
   return { args: options.build().trim(), check: verify.build().trim() };
-}
-async function checkServer(id: string, check: string, ctx: ToolContext) {
-  const cmd = new Cmd(`${path} print count-only where`).set(".id", id).raw(check);
-  const count = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
-  if (count.trim() !== "1")
-    return "Error: 802.1X server change unconfirmed. Inspect the original ID before retrying.";
 }
 export const dot1xServerTools: ToolModule = [
   defineTool({
@@ -190,7 +173,7 @@ export const dot1xServerTools: ToolModule = [
       if (a.copy_from) {
         const findCreated = new Cmd(`${path} find where`).set("interface", a.interface);
         return addVerifiedRow(path, cmd, ctx, { copy_from: a.copy_from, findCreated }, (id) =>
-          checkServer(id, fields.check, ctx),
+          checkDot1x(path, id, fields.check, ctx),
         ).catch(() => "Error: 802.1X copy unconfirmed. Verify state before retrying.");
       }
       const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx);
@@ -198,7 +181,7 @@ export const dot1xServerTools: ToolModule = [
       const id = rowId.safeParse(result.trim());
       if (!id.success)
         return "Error: 802.1X server creation unconfirmed. Inspect the interface before retrying.";
-      const issue = await checkServer(id.data, fields.check, ctx);
+      const issue = await checkDot1x(path, id.data, fields.check, ctx);
       if (issue) return issue;
       const details = await executeMikrotikCommand(
         new Cmd(`${path} print detail where`).set(".id", id.data).build(),
@@ -251,7 +234,7 @@ export const dot1xServerTools: ToolModule = [
       "For a summary list of all entries use `list_dot1x_servers`. " +
       "Returns the detailed entry or a not-found message if no match exists.",
     inputSchema: {
-      server_id: serverId,
+      server_id: dot1xId,
     },
     async handler(a, ctx) {
       const probe = new Cmd(`${path} print detail where`).set(
@@ -280,22 +263,28 @@ export const dot1xServerTools: ToolModule = [
 
       ...settings,
       unset: z
-        .array(z.string().refine((key) => resettable.includes(key.replaceAll("_", "-"))))
+        .array(
+          z
+            .string()
+            .refine((key) => key === "comment" || resettable.includes(key.replaceAll("_", "-"))),
+        )
         .optional()
-        .describe("Clear a guest, reject or server-fail VLAN or the reauthentication period."),
-      server_id: serverId,
+        .describe(
+          "Clear a guest, reject or server-fail VLAN, the reauthentication period or comment.",
+        ),
+      server_id: dot1xId,
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       const fields = serverOptions(a);
       if (typeof fields === "string") return fields;
       if (!fields.args) return "No updates specified.";
-      const id = await resolveServer(a.server_id, ctx);
+      const id = await resolveDot1x(path, a.server_id, ctx);
       if (!id) return "Error: 802.1X server not found or ambiguous. Refresh the listing.";
       const cmd = new Cmd(`${path} set`).set("numbers", id).raw(fields.args);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update dot1x server: ${result}`;
-      const issue = await checkServer(id, fields.check, ctx);
+      const issue = await checkDot1x(path, id, fields.check, ctx);
       if (issue) return issue;
       const details = await executeMikrotikCommand(
         new Cmd(`${path} print detail where`).set(".id", id).build(),
@@ -317,18 +306,10 @@ export const dot1xServerTools: ToolModule = [
       "Resolves exactly one stable ID before deletion and verifies its absence afterwards. " +
       "For creating an entry use `add_dot1x_server`; for non-destructive disabling use `update_dot1x_server` with `disabled=true`.",
     inputSchema: {
-      server_id: serverId,
+      server_id: dot1xId,
     },
     async handler(a, ctx) {
-      const id = await resolveServer(a.server_id, ctx);
-      if (!id) return "Error: 802.1X server not found or ambiguous. Refresh the listing.";
-      const cmd = new Cmd(`${path} remove`).set("numbers", id);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to remove dot1x server: ${result}`;
-      const check = new Cmd(`${path} print count-only where`).set(".id", id);
-      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
-        return "Error: 802.1X removal unconfirmed. Inspect the original ID before retrying.";
-      return `Dot1x server '${a.server_id}' removed successfully.`;
+      return removeDot1x(path, a.server_id, ctx);
     },
   }),
 ];

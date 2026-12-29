@@ -14,7 +14,8 @@
     },
     "eap_methods": {
       "type": "string",
-      "description": "Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2'"
+      "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,\\s*eap-(?:tls|ttls|peap|mschapv2))*$",
+      "description": "Comma-separated EAP methods in order: eap-tls, eap-ttls, eap-peap, eap-mschapv2."
     },
     "identity": {
       "type": "string",
@@ -24,16 +25,16 @@
     "anonymous_identity": {
       "type": "string"
     },
+    "certificate": {
+      "description": "Client certificate name for EAP-TLS or none to clear.",
+      "type": "string"
+    },
     "check_certificate": {
       "type": "string",
       "enum": ["no", "yes", "yes-without-crl"]
     },
-    "certificate": {
-      "description": "Client certificate name (required for eap-tls)",
-      "type": "string"
-    },
     "password": {
-      "description": "EAP password (password methods)",
+      "description": "EAP password for password methods. Never read back.",
       "type": "string"
     },
     "comment": {

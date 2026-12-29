@@ -123,6 +123,7 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
     input.source = ":nothing";
   if ("common_name" in shape && "pem" in shape) input.common_name = "fixture.test";
   if ("comment" in shape) input.comment = "coverage-contract";
+  if ("eap_methods" in input && "anonymous_identity" in shape) input.eap_methods = "eap-peap";
   if ("connect_to" in shape && "password" in shape && "user" in shape)
     input.password = "fixture-password";
   if ("new_name" in shape && Object.keys(input).length === 1) input.new_name = "fixture-renamed";
@@ -311,6 +312,7 @@ beforeEach(() => {
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (
       text.startsWith(":put [/interface dot1x server find where ") ||
+      text.startsWith(":put [/interface dot1x client find where ") ||
       text.startsWith(":put [/ip address find where ") ||
       text.startsWith(":put [/ipv6 address find where ") ||
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||

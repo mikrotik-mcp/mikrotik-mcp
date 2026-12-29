@@ -123,7 +123,7 @@
       "type": "string"
     },
     "unset": {
-      "description": "Clear a guest, reject or server-fail VLAN or the reauthentication period.",
+      "description": "Clear a guest, reject or server-fail VLAN, the reauthentication period or comment.",
       "type": "array",
       "items": {
         "type": "string"

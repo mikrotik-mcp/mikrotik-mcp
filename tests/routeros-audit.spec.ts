@@ -1941,8 +1941,9 @@ test("802.1X updates keep stable IDs and read back moved interfaces", async () =
   expect(issued()).toContain("count-only where .id=*F and interface=ether2");
   expect(issued()).toContain("print detail where .id=*F");
   expect(issued()).toContain("radius-mac-format=xx-xx-xx-xx-xx-xx");
+  command.mockResolvedValueOnce("*A");
   await run("update_dot1x_client", { client_id: "*A", interface: "ether3" });
-  expect(issued()).toContain('/interface dot1x client print detail show-ids where .id="*A"');
+  expect(issued()).toContain("/interface dot1x client print detail show-ids where .id=*A");
 });
 
 test("LACP user key uses the upper ten bits and requires 802.3ad", async () => {
@@ -3186,4 +3187,75 @@ test("802.1X never retries unconfirmed writes and verifies removal by ID", async
     );
     expect(command).toHaveBeenCalledTimes(3);
   }
+});
+
+test("802.1X client moves verify ordered methods and never query the password", async () => {
+  const base = { client_id: "ether2", interface: "ether3" };
+  for (const eap_methods of ["eap", "tls", "eap-peap,", "eap-ttls,eap-other"])
+    expect(() => parse("update_dot1x_client", { ...base, eap_methods })).toThrow();
+  command
+    .mockResolvedValueOnce("*D")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("interface=ether3");
+  const result = await run("update_dot1x_client", {
+    ...base,
+    eap_methods: "eap-peap, eap-ttls,eap-peap",
+    password: "fixture-secret",
+    unset: ["anon-identity", "certificate", "comment"],
+  });
+  expect(result).toContain("updated successfully");
+  expect(result).not.toContain("fixture-secret");
+  const [find, set, verify, details] = command.mock.calls.map(([c]) => c);
+  expect(find).toContain("find where interface=ether2");
+  expect(set).toContain(
+    'set numbers=*D interface=ether3 eap-methods=eap-peap,eap-ttls anon-identity="" certificate=none password=fixture-secret comment=""',
+  );
+  expect(verify).toContain(
+    'where .id=*D and interface=ether3 and eap-methods=eap-peap,eap-ttls and anon-identity="" and certificate=none and !comment',
+  );
+  expect(verify).not.toContain("password");
+  expect(details).toContain("where .id=*D");
+});
+
+test("802.1X clients verify creation, reject ambiguous edits and require removal confirmation", async () => {
+  const input = { interface: "ether2", identity: "lab", eap_methods: "eap-peap", disabled: true };
+  command.mockResolvedValueOnce("*D").mockResolvedValueOnce("0");
+  expect(await run("add_dot1x_client", input)).toContain("unconfirmed");
+  expect(issued()).toContain("count-only where .id=*D and interface=ether2");
+  expect(command).toHaveBeenCalledTimes(2);
+  const target = { client_id: "ether2" };
+  command.mockClear().mockResolvedValueOnce("*A;*D");
+  expect(await run("update_dot1x_client", { ...target, disabled: true })).toContain("ambiguous");
+  expect(command).toHaveBeenCalledOnce();
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*D")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run("remove_dot1x_client", target)).toContain("unconfirmed");
+  expect(issued()).toContain(
+    "remove numbers=*D\n/interface dot1x client print count-only where .id=*D",
+  );
+});
+
+test("802.1X rejects conflicting clears and missing details after a client update", async () => {
+  const target = { client_id: "*1" };
+  expect(
+    await run("update_dot1x_client", { ...target, password: "fixture", unset: ["password"] }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("");
+  expect(await run("update_dot1x_client", { ...target, unset: ["password"] })).toContain(
+    "details unavailable",
+  );
+  expect(issued()).toContain('set numbers=*1 password=""');
+  command.mockClear().mockResolvedValueOnce("*1");
+  await run("update_dot1x_server", { server_id: "*1", unset: ["comment"] });
+  expect(issued()).toContain('set numbers=*1 comment=""');
+  expect(issued()).toContain("where .id=*1 and !comment");
 });

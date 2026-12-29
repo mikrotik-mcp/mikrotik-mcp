@@ -7,20 +7,10 @@
       "type": "string",
       "minLength": 1
     },
-    "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
-      }
-    },
-    "client_id": {
-      "type": "string",
-      "description": "Interface name or RouterOS '.id'"
-    },
     "eap_methods": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^eap-(?:tls|ttls|peap|mschapv2)(?:,\\s*eap-(?:tls|ttls|peap|mschapv2))*$",
+      "description": "Comma-separated EAP methods in order: eap-tls, eap-ttls, eap-peap, eap-mschapv2."
     },
     "identity": {
       "type": "string"
@@ -28,14 +18,16 @@
     "anonymous_identity": {
       "type": "string"
     },
+    "certificate": {
+      "description": "Client certificate name for EAP-TLS or none to clear.",
+      "type": "string"
+    },
     "check_certificate": {
       "type": "string",
       "enum": ["no", "yes", "yes-without-crl"]
     },
-    "certificate": {
-      "type": "string"
-    },
     "password": {
+      "description": "EAP password for password methods. Never read back.",
       "type": "string"
     },
     "comment": {
@@ -43,6 +35,26 @@
     },
     "disabled": {
       "type": "boolean"
+    },
+    "client_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Exact interface name or stable RouterOS .id"
+    },
+    "unset": {
+      "description": "Clear comment, anonymous_identity, certificate or password.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "comment",
+          "anonymous_identity",
+          "anon_identity",
+          "anon-identity",
+          "certificate",
+          "password"
+        ]
+      }
     }
   },
   "required": ["client_id"]

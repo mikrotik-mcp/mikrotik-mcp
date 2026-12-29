@@ -184,6 +184,7 @@ function buildValidArgs(inputSchema?: Readonly<Record<string, unknown>>): Record
     const val = synthValue(schema as z.ZodTypeAny, key);
     if (val !== undefined) raw[key] = val;
   }
+  if ("eap_methods" in raw && "anonymous_identity" in inputSchema) raw.eap_methods = "eap-peap";
   const objSchema = z.object(inputSchema as z.ZodRawShape);
   const parsed = objSchema.safeParse(raw);
   return parsed.success ? parsed.data : raw;
@@ -592,8 +593,8 @@ update_script update_wireguard_peer
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
   expect(command.mock.calls[0][0]).toContain(
-    name === "remove_dot1x_server"
-      ? "dot1x server find where "
+    name === "remove_dot1x_server" || name === "remove_dot1x_client"
+      ? `dot1x ${name.endsWith("_server") ? "server" : "client"} find where `
       : name === "remove_ip_pool" || name === "remove_ipv6_pool"
         ? `${name === "remove_ip_pool" ? "ip" : "ipv6"} pool find where name=`
         : name === "remove_pppoe_server"

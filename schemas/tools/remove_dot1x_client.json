@@ -5,7 +5,8 @@
   "properties": {
     "client_id": {
       "type": "string",
-      "description": "Interface name or RouterOS '.id'"
+      "minLength": 1,
+      "description": "Exact interface name or stable RouterOS .id"
     }
   },
   "required": ["client_id"]
