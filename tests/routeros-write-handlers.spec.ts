@@ -431,8 +431,13 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "add_logging_rule" || tool.name === "update_logging_rule")
       args.regex_negated = false; // 7.17.2 has no inverse message filter.
     if (tool.name === "add_logging_action") {
-      delete args.bsd_syslog;
-      delete args.script; // This fixture uses the memory target.
+      for (const key of Object.keys(args)) delete args[key];
+      Object.assign(args, {
+        name: "fixture",
+        target: "memory",
+        memory_lines: 888,
+        memory_stop_on_full: true,
+      });
     }
     if (tool.name === "create_ipv6_pool" || tool.name === "update_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64, unset: undefined });

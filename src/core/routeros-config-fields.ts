@@ -1574,6 +1574,7 @@ export const resetFields: FieldMap = {
   "/port": { values: "baud-rate data-bits flow-control latency-timer name parity stop-bits" },
   "/system/console": rowSetFields["/system/console"]!,
   "/system/logging": { values: "action comment prefix regex topics", switches: "disabled" },
+  "/system/logging/action": rowSetFields["/system/logging/action"]!,
   "/system/ntp/client/servers": rowSetFields["/system/ntp/client/servers"]!,
   "/system/ups": rowSetFields["/system/ups"]!,
   "/tool/graphing/interface": rowSetFields["/tool/graphing/interface"]!,

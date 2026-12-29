@@ -137,6 +137,7 @@
         "/port",
         "/system/console",
         "/system/logging",
+        "/system/logging/action",
         "/system/ntp/client/servers",
         "/system/ups",
         "/tool/graphing/interface",

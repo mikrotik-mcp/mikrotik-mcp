@@ -567,6 +567,33 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Reset a logging destination
+
+Use `list_logging_actions` to get the stable ID. A rule can refer to an action by its exact name. RouterOS accepts abbreviated names, so the tools resolve the complete name to an ID before using it. CMR manages its own destinations.
+
+For an inverse filter on RouterOS 7.26 or later, pass the pattern in `regex` and set `regex_negated=true`. The tool includes the negation inside the quoted value when the pattern contains spaces or escapes. Use `[!]` for a literal exclamation mark at the start.
+
+Use `reset_routeros_properties` for an unreferenced custom action. Even disabled logging rules count as references. Reset can discard buffered messages. Inspect the preview and submit the same request with its `confirm_target` only after review.
+
+```json
+{
+  "menu": "/system/logging/action",
+  "id": "*5",
+  "properties": {
+    "name": "localBuffer",
+    "target": "memory",
+    "memory-lines": 2000,
+    "memory-stop-on-full": false
+  }
+}
+```
+
+- Use `remember` for the `echo` target. It shows missed messages once at the next login.
+- Supply a unique `disk-file-name` for disk output. The containing folder must exist.
+- For remote output, supply the destination and protocol. A TLS reset requires `check-certificate=true`. Syslog facility, severity and topic inclusion require the syslog format. CEF accepts a custom event delimiter.
+- For email, specify a recipient. RouterOS stores `email-start-tls` on the action, but `/tool/e-mail` controls the actual TLS mode.
+- For a script action, specify a reviewed saved script and `confirm_scripts=true`. A logging rule that references this action can run the script on every matching message.
+
 ## Select a Traffic Flow collector or reset a watchdog
 
 `list_traffic_flow_targets` shows stable IDs. Multiple rows can have the same address and port. Pass `numbers` to `remove_traffic_flow_target` to select one row. An address alone must resolve to one row. If you also supply `dst_address`, it must match the selected ID.

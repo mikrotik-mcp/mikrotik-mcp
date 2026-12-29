@@ -18,6 +18,7 @@ export function matchLeaseServer(cmd: Cmd, server?: string) {
 /** Never replay a name or MAC search inside a write. New matches could join between calls. */
 export async function resolveSingleRowId(
   menu:
+    | "/system logging action"
     | "/ip cloud back-to-home-user"
     | "/port"
     | "/interface ethernet switch"

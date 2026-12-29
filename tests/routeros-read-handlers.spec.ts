@@ -217,9 +217,14 @@ afterEach(() => setConfig(initial));
 // Projected column names such as add-default-route are data, not commands.
 function hasMutation(command: string) {
   return /\b(?:add|set|remove|enable|disable|reset|save|import)\b/.test(
-    command.replace(/ proplist=[a-z0-9.,-]+/g, ""),
+    command.replace(/ proplist=[a-z0-9.,-]+/g, "").replace(/"add-topics-string=?"/g, ""),
   );
 }
+test("projecting add-topics-string cannot hide a logging action write", () => {
+  const read = ':put ("add-topics-string=" . ($r->"add-topics-string"))';
+  expect(hasMutation(read)).toBe(false);
+  expect(hasMutation(`${read}; /system logging action add name=lab target=memory`)).toBe(true);
+});
 test("inventory contract covers a substantial set of router read handlers", () => {
   expect(cases.length).toBeGreaterThan(100);
   expect(new Set(cases.map((item) => item.menu)).size).toBeGreaterThan(10);

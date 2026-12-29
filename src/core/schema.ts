@@ -367,7 +367,12 @@ export const radiusProtocol = z.enum(["udp", "radsec"]);
 
 export const logCount = z.number().int().min(1).max(65535);
 export const logPort = z.number().int().min(0).max(65535);
-export const logTarget = z.enum(["memory", "disk", "echo", "remote", "email", "cmr", "script"]);
+// CHR advertises cmr but only the controller can create it.
+export const logTarget = z.enum(["memory", "disk", "echo", "remote", "email", "script"]);
+export const logActionName = z
+  .string()
+  .regex(/^[A-Za-z0-9]+$/, "Action names contain only letters and digits.")
+  .describe("Unique logging action name using letters and digits only.");
 export const logProtocol = z.enum(["udp", "tcp", "tls"]);
 export const logFormat = z.enum(["default", "syslog", "cef"]);
 export const syslogTime = z.enum(["bsd-syslog", "iso8601"]);

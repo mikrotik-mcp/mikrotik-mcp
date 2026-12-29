@@ -133,7 +133,7 @@ function splitPair(token: string): [string, string] | null {
   if (eq <= 0) return null;
   const key = token.slice(0, eq),
     value = token.slice(eq + 1);
-  // RouterOS 7.26 puts the regex negation operator outside the quoted pattern.
+  // Older clients may send the negation before the quoted pattern.
   if (key === "regex" && value.startsWith('!"') && value.endsWith('"'))
     return [key, `!${unquote(value.slice(1))}`];
   return [key, unquote(value)];
@@ -158,8 +158,6 @@ export function toRequest(command: string): RestRequest | null {
 
   const tokens = tokenize(cmd);
   if (tokens.length === 0) return null;
-  // REST cannot distinguish a quoted literal bang from a negated pattern.
-  if (tokens.some((token) => token.startsWith('regex="!'))) return null;
 
   // Walk the leading tokens, expanding each on `/` so `/ip address print` and
   // `/ip/address/print` parse identically. Menu segments accumulate until a
@@ -191,6 +189,12 @@ export function toRequest(command: string): RestRequest | null {
   if (NO_REST_MENU.some((m) => path === m.replace(/\/$/, "") || path.startsWith(m))) return null;
 
   const rest = tokens.slice(verbToken + 1);
+  // Only logging rule writes were verified to interpret the quoted leading bang as negation.
+  if (
+    (path !== "system/logging" || !(verb === "add" || verb === "set")) &&
+    rest.some((token) => token.startsWith('regex="!'))
+  )
+    return null;
   switch (verb) {
     case "print":
       return buildPrint(path, rest);

@@ -237,6 +237,12 @@ test("a negated logging pattern keeps the operator without embedding console quo
     path: "system/logging/*F",
     body: { regex: `!${regex}` },
   });
-  expect(toRequest('/system logging set numbers=*F regex="!literal"')).toBeNull();
+  expect(toRequest(`/system logging set numbers=*F regex=${quoted(`!${regex}`)}`)).toEqual(
+    toRequest(cmd),
+  );
+  expect(toRequest('/system logging add topics=info regex="!literal"')).toMatchObject({
+    body: { regex: "!literal" },
+  });
+  expect(toRequest('/ip dns static set numbers=*F regex="!literal"')).toBeNull();
   expect(toRequest('/system logging set numbers=*F regex=!"audit$"')).toBeNull();
 });

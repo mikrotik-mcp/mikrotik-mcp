@@ -27,27 +27,30 @@
       "minLength": 1
     },
     "email_cc": {
-      "type": "string",
-      "minLength": 1
+      "description": "Comma-separated CC recipients for email. Empty clears the list.",
+      "type": "string"
     },
     "email_start_tls": {
+      "description": "Email delivery follows the TLS setting in /tool/e-mail. The action's email-start-tls flag has no effect.",
       "type": "boolean"
     },
     "add_topics_string": {
+      "description": "Include topics in the syslog message.",
       "type": "boolean"
     },
     "cef_event_delimiter": {
-      "type": "string",
-      "minLength": 1
+      "description": "Terminator for CEF records. Empty removes the delimiter.",
+      "type": "string"
     },
     "name": {
       "type": "string",
-      "description": "Name for the new logging action"
+      "pattern": "^[A-Za-z0-9]+$",
+      "description": "Unique logging action name using letters and digits only."
     },
     "target": {
       "type": "string",
-      "enum": ["memory", "disk", "echo", "remote", "email", "cmr", "script"],
-      "description": "Where log messages are written"
+      "enum": ["memory", "disk", "echo", "remote", "email", "script"],
+      "description": "Where log messages are written. Only CMR can create a cmr destination."
     },
     "script": {
       "type": "string",
@@ -60,7 +63,8 @@
     },
     "remote": {
       "description": "Remote syslog server address (target=remote)",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "remote_port": {
       "description": "Remote log server port. Zero clears the explicit port.",
@@ -70,7 +74,18 @@
     },
     "src_address": {
       "description": "Source address used when sending to remote syslog (target=remote)",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
     },
     "bsd_syslog": {
       "description": "Use BSD-style syslog format",
@@ -127,7 +142,8 @@
     },
     "disk_file_name": {
       "description": "File name for target=disk",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "disk_lines_per_file": {
       "type": "integer",
@@ -155,7 +171,7 @@
       "type": "boolean"
     },
     "remember": {
-      "description": "Keep messages not yet displayed in console (target=memory)",
+      "description": "Keep missed terminal messages until the next login (target=echo)",
       "type": "boolean"
     },
     "email_to": {

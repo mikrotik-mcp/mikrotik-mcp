@@ -1,11 +1,18 @@
 /** System logging rules and actions — `/system logging`. */
 import { addSelectors } from "./_create-rule";
 import { ruleResolver } from "./_resolve-rule-id";
-import { eventScriptError } from "./_checked-write";
+import {
+  logActionError,
+  logActionMismatch,
+  logEmailNote,
+  logNameError,
+  loggingActionId,
+} from "./_logging-action";
 import {
   confirmScripts,
   eventScriptName,
   logCount,
+  logActionName,
   logPort,
   logProtocol,
   logTarget,
@@ -41,7 +48,10 @@ const ruleFilter = {
 function setLogRegex(cmd: Cmd, a: { regex?: string; regex_negated?: boolean }) {
   if (a.regex_negated !== undefined) {
     if (!a.regex) return "Error: Supply a nonempty regex with regex_negated.";
-    cmd.raw((a.regex_negated ? "regex=!" : "regex=") + quoted(a.regex));
+    if (a.regex.startsWith("!"))
+      return "Error: Omit the leading ! when supplying regex_negated. Use [!] to match a literal exclamation mark.";
+    // CHR 7.26rc4 rejects an external ! when the quoted value contains escapes.
+    cmd.set("regex", a.regex_negated ? `!${a.regex}` : a.regex);
   } else if (a.regex !== undefined) cmd.set("regex", a.regex);
 }
 
@@ -66,7 +76,7 @@ export const systemLoggingTools: ToolModule = [
         .describe(
           'Comma-separated required topics, e.g. "info,!debug". The empty string matches every topic including debug.',
         ),
-      action: z.string().optional().describe("Logging action name (default 'memory')"),
+      action: z.string().min(1).optional().describe("Exact logging action name (default memory)"),
       prefix: z.string().optional().describe("Text prepended to each matching log message"),
       disabled: z.boolean().optional(),
     },
@@ -76,13 +86,17 @@ export const systemLoggingTools: ToolModule = [
       );
       const cmd = new Cmd("/system logging add")
         .set("topics", a.topics)
-        .opt("action", a.action)
         .opt("comment", a.comment)
         .opt("prefix", a.prefix)
         .bool("disabled", a.disabled)
         .opt("copy-from", a.copy_from);
       const invalid = setLogRegex(cmd, a) ?? (await loggingVersionError(ctx, a));
       if (invalid) return invalid;
+      if (a.action !== undefined) {
+        const action = await loggingActionId(ctx, a.action);
+        if (!action) return logNameError;
+        cmd.set("action", action);
+      }
       if (a.copy_from && !(await ruleResolver("/system logging")(a.copy_from, ctx)))
         return "Error: Logging rule source missing. Refresh the table.";
       const id = (
@@ -94,7 +108,9 @@ export const systemLoggingTools: ToolModule = [
       const unconfirmed =
         "Error: Logging rule creation unconfirmed. Verify with list_logging_rules before retrying.";
       if (!/^\*[0-9a-fA-F]+$/.test(id)) return unconfirmed;
-      const read = new Cmd("/system logging print detail show-ids where").set(".id", id).build();
+      const match = new Cmd("/system logging print detail show-ids where").set(".id", id);
+      if (a.regex_negated) match.raw("and").set("regex", `!${a.regex}`);
+      const read = match.build();
       const details = await executeMikrotikCommand(
         (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
         ctx,
@@ -122,7 +138,11 @@ export const systemLoggingTools: ToolModule = [
       ctx.info("Listing logging rules");
       const filters: string[] = [];
       if (a.topics_filter) filters.push(`topics~${quoted(a.topics_filter)}`);
-      if (a.action_filter) filters.push(`action=${quoted(a.action_filter)}`);
+      if (a.action_filter !== undefined) {
+        const action = await loggingActionId(ctx, a.action_filter);
+        if (!action) return "No logging rules found matching the criteria.";
+        filters.push(`action=${action}`);
+      }
 
       const result = await executeMikrotikCommand(
         `:foreach r in=[/system logging print as-value${whereClause(filters)}] do={:put (".id=" . ($r->".id") . " topics=" . ($r->"topics") . " action=" . ($r->"action") . " prefix=" . ($r->"prefix") . " regex=" . ($r->"regex") . " disabled=" . ($r->"disabled") . " comment=" . ($r->"comment"))}`,
@@ -157,7 +177,11 @@ export const systemLoggingTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Removing logging rule: rule_id=${a.rule_id}`);
       const match = new Cmd("where").set(".id", a.rule_id);
-      if (a.expected_action) match.raw("and").set("action", a.expected_action);
+      if (a.expected_action) {
+        const action = await loggingActionId(ctx, a.expected_action);
+        if (!action) return logNameError;
+        match.raw("and").set("action", action);
+      }
       const check = new Cmd("/system logging print count-only").raw(match.build()).build();
       const count = (await executeMikrotikCommand(check, ctx)).trim();
       if (count === "0") return "Error: Logging rule not found or action changed.";
@@ -176,13 +200,10 @@ export const systemLoggingTools: ToolModule = [
     title: "Add System Logging Action",
     annotations: WRITE,
     description:
-      "Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules." +
-      " `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), cmr, email or script. For script, supply a reviewed saved script name and confirm_scripts=true. It runs on matching messages when a rule references this action." +
-      " Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog;" +
-      " `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email." +
-      " Once created, reference this action by name in `add_logging_rule`." +
-      " To list existing actions use `list_logging_actions`." +
-      " Returns the created action's detail.",
+      "Create a named logging destination for use by add_logging_rule. CMR manages its own actions. Supply only settings for the selected target. " +
+      "Use remote_log_format=syslog for facility, severity and topic options, or cef for a custom event delimiter. " +
+      "For target=script, supply a reviewed saved script name and confirm_scripts=true. It runs on matching messages when a rule references this action. " +
+      "Returns the created action after verifying the requested settings.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       comment: z.string().optional(),
@@ -191,21 +212,35 @@ export const systemLoggingTools: ToolModule = [
       remote_log_format: logFormat.optional(),
       check_certificate: z.boolean().optional(),
       vrf: z.string().trim().min(1).optional(),
-      email_cc: z.string().trim().min(1).optional(),
-      email_start_tls: z.boolean().optional(),
-      add_topics_string: z.boolean().optional(),
-      cef_event_delimiter: z.string().min(1).optional(),
+      email_cc: z
+        .string()
+        .trim()
+        .optional()
+        .describe("Comma-separated CC recipients for email. Empty clears the list."),
+      email_start_tls: z.boolean().optional().describe(logEmailNote.trim()),
+      add_topics_string: z.boolean().optional().describe("Include topics in the syslog message."),
+      cef_event_delimiter: z
+        .string()
+        .optional()
+        .describe("Terminator for CEF records. Empty removes the delimiter."),
 
-      name: z.string().describe("Name for the new logging action"),
-      target: logTarget.describe("Where log messages are written"),
+      name: logActionName,
+      target: logTarget.describe(
+        "Where log messages are written. Only CMR can create a cmr destination.",
+      ),
       script: eventScriptName.optional(),
       confirm_scripts: confirmScripts,
-      remote: z.string().optional().describe("Remote syslog server address (target=remote)"),
+      remote: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Remote syslog server address (target=remote)"),
       remote_port: logPort
         .optional()
         .describe("Remote log server port. Zero clears the explicit port."),
       src_address: z
-        .string()
+        .union([z.ipv4(), z.ipv6()])
         .optional()
         .describe("Source address used when sending to remote syslog (target=remote)"),
       bsd_syslog: z.boolean().optional().describe("Use BSD-style syslog format"),
@@ -215,7 +250,7 @@ export const systemLoggingTools: ToolModule = [
         .enum(["bsd", ...syslogTime.options])
         .optional()
         .describe("Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias."),
-      disk_file_name: z.string().optional().describe("File name for target=disk"),
+      disk_file_name: z.string().min(1).optional().describe("File name for target=disk"),
       disk_lines_per_file: logCount.optional(),
       disk_file_count: logCount
         .optional()
@@ -232,17 +267,11 @@ export const systemLoggingTools: ToolModule = [
       remember: z
         .boolean()
         .optional()
-        .describe("Keep messages not yet displayed in console (target=memory)"),
+        .describe("Keep missed terminal messages until the next login (target=echo)"),
       email_to: z.string().optional().describe("Recipient address for target=email"),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      if ((a.target === "script") !== (a.script !== undefined))
-        return "Error: Supply script exactly when target=script.";
-      const error =
-        (await loggingVersionError(ctx, a)) ??
-        (await eventScriptError(ctx, [a.script], a.confirm_scripts));
-      if (error) return error;
       if (a.bsd_syslog !== undefined && a.remote_log_format !== undefined)
         return "Error: Choose one syslog format input.";
       const modern =
@@ -251,61 +280,68 @@ export const systemLoggingTools: ToolModule = [
       if (a.copy_from && !(await ruleResolver("/system logging action")(a.copy_from, ctx)))
         return "Error: Logging action source missing. Refresh the table.";
       ctx.info(`Adding logging action: name=${a.name}, target=${a.target}`);
+      const { copy_from, confirm_scripts, disabled, bsd_syslog, syslog_time_format } = a;
+      const fields: Record<string, string | number | boolean> = {};
+      for (const key of [
+        "name",
+        "target",
+        "script",
+        "remote_protocol",
+        "remote_log_format",
+        "check_certificate",
+        "vrf",
+        "email_cc",
+        "email_start_tls",
+        "add_topics_string",
+        "cef_event_delimiter",
+        "remote",
+        "remote_port",
+        "src_address",
+        "syslog_facility",
+        "syslog_severity",
+        "disk_file_name",
+        "disk_lines_per_file",
+        "disk_file_count",
+        "disk_stop_on_full",
+        "memory_lines",
+        "memory_stop_on_full",
+        "remember",
+        "comment",
+        "email_to",
+      ] as const) {
+        const value = a[key];
+        if (value !== undefined) fields[key.replaceAll("_", "-")] = value;
+      }
+      if (bsd_syslog !== undefined)
+        fields[modern ? "remote-log-format" : "bsd-syslog"] = modern
+          ? bsd_syslog
+            ? "syslog"
+            : "default"
+          : bsd_syslog;
+      if (syslog_time_format)
+        fields["syslog-time-format"] =
+          syslog_time_format === "bsd" ? "bsd-syslog" : syslog_time_format;
+      const error = await logActionError(ctx, fields, "add", confirm_scripts, copy_from);
+      if (error) return error;
       const cmd = new Cmd("/system logging action add")
         .set("name", a.name)
         .set("target", a.target)
-        .opt("copy-from", a.copy_from)
-        .opt("script", a.script)
-        .opt("remote-protocol", a.remote_protocol)
-        .opt(
-          "remote-log-format",
-          modern ? (a.bsd_syslog ? "syslog" : "default") : a.remote_log_format,
-        )
-        .bool("check-certificate", a.check_certificate)
-        .opt("vrf", a.vrf)
-        .opt("email-cc", a.email_cc)
-        .bool("email-start-tls", a.email_start_tls)
-        .bool("add-topics-string", a.add_topics_string)
-        .opt("cef-event-delimiter", a.cef_event_delimiter)
-        .opt("remote", a.remote)
-        .opt("remote-port", a.remote_port)
-        .opt("src-address", a.src_address)
-        .bool("bsd-syslog", modern ? undefined : a.bsd_syslog)
-        .opt("syslog-facility", a.syslog_facility)
-        .opt("syslog-severity", a.syslog_severity)
-        .opt(
-          "syslog-time-format",
-          a.syslog_time_format === "bsd" ? "bsd-syslog" : a.syslog_time_format,
-        )
-        .opt("disk-file-name", a.disk_file_name)
-        .opt("disk-lines-per-file", a.disk_lines_per_file)
-        .opt("disk-file-count", a.disk_file_count)
-        .bool("disk-stop-on-full", a.disk_stop_on_full)
-        .opt("memory-lines", a.memory_lines)
-        .bool("memory-stop-on-full", a.memory_stop_on_full)
-        .bool("remember", a.remember)
-        .opt("comment", a.comment)
-        .opt("email-to", a.email_to)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add logging action: ${result}`;
-      if (a.script) {
-        const check = new Cmd("/system logging action print count-only where")
-          .set("name", a.name)
-          .raw("and target=script and")
-          .set("script", a.script);
-        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-          return "Error: Script action unconfirmed. Verify the saved action before retrying.";
+        .opt("copy-from", copy_from);
+      for (const [key, value] of Object.entries(fields)) {
+        if (key === "name" || key === "target") continue;
+        if (typeof value === "boolean") cmd.bool(key, value);
+        else cmd.set(key, value);
       }
-
+      const result = await executeMikrotikCommand(cmd.flag("disabled", disabled).build(), ctx);
+      if (looksLikeError(result)) return `Failed to add logging action: ${result}`;
+      const mismatch = await logActionMismatch(ctx, { name: a.name }, fields);
+      if (mismatch) return mismatch;
       const details = await executeMikrotikCommand(
         `/system logging action print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return details.trim()
-        ? `Logging action added successfully:\n\n${details}`
+      return details.trim() && !looksLikeError(details)
+        ? `Logging action added successfully.${a.target === "email" ? logEmailNote : ""}\n\n${details}`
         : "Logging action add completed but unable to verify.";
     },
   }),
@@ -347,6 +383,13 @@ export const systemLoggingTools: ToolModule = [
         "syslog-severity",
         "syslog-time-format",
         "email-to",
+        "email-cc",
+        "email-start-tls",
+        "remember",
+        "check-certificate",
+        "add-topics-string",
+        "managed",
+        "default",
         "remote-protocol",
         "remote-log-format",
         "vrf",
@@ -458,20 +501,25 @@ export const systemLoggingTools: ToolModule = [
       const cmd = new Cmd("/system logging set").set("numbers", a.id);
       const before = cmd.build();
       if (a.topics !== undefined) cmd.set("topics", a.topics);
-      if (a.action !== undefined) cmd.set("action", a.action);
       if (a.prefix !== undefined) cmd.set("prefix", a.prefix);
       const invalid = setLogRegex(cmd, a) ?? (await loggingVersionError(ctx, a));
       if (invalid) return invalid;
+      if (a.action !== undefined) {
+        const action = await loggingActionId(ctx, a.action);
+        if (!action) return logNameError;
+        cmd.set("action", action);
+      }
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
-      const check = new Cmd("/system logging print count-only where").set(".id", a.id).build();
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+      const check = new Cmd("/system logging print count-only where").set(".id", a.id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Row missing or inaccessible.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+      if (a.regex_negated) check.raw("and").set("regex", `!${a.regex}`);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
       return "Edit accepted. Read the row again to confirm effective values.";
     },

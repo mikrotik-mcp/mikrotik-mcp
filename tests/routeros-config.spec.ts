@@ -37,6 +37,7 @@ const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const checkedIpRows = [
   "/ip/traffic-flow/target",
+  "/system/logging/action",
   ...mappingRows,
   "/ip/firewall/layer7-protocol",
   "/ip/firewall/service-port",
@@ -101,6 +102,8 @@ function sample(menu: string, spec: FieldList) {
       properties: { name: "lab", address: "server.test", protocol: "UDP" },
       expected: "name=lab address=server.test protocol=UDP",
     };
+  if (menu === "/system/logging/action")
+    return { properties: { comment: "audit" }, expected: "comment=audit" };
   if (menu === "/iot/mqtt/subscriptions") return { properties: { qos: 1 }, expected: "qos=1" };
   const flag = spec.switches?.split(" ")[0];
   if (flag) return { properties: { [flag]: false }, expected: `${flag}=no` };

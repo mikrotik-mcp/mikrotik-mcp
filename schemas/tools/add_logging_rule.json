@@ -24,8 +24,9 @@
       "description": "Comma-separated required topics, e.g. \"info,!debug\". The empty string matches every topic including debug."
     },
     "action": {
-      "description": "Logging action name (default 'memory')",
-      "type": "string"
+      "description": "Exact logging action name (default memory)",
+      "type": "string",
+      "minLength": 1
     },
     "prefix": {
       "description": "Text prepended to each matching log message",

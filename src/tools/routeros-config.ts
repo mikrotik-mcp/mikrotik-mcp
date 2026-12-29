@@ -6,6 +6,15 @@ import {
 } from "./_service-reset";
 import { bandwidthSessions, bandwidthPort, bandwidthPrefix } from "./tool-bandwidth-server";
 import { cacheSize, kibibytes } from "./web-proxy";
+import {
+  logActionMenu,
+  logActionError,
+  logActionMismatch,
+  logEmailNote,
+  logResetState,
+  loggingActionId,
+  logNameError,
+} from "./_logging-action";
 import { flowMenu, flowSource, flowPath, flowAddress, verifyFlowTarget } from "./_flow-target";
 import { macAccessCommand } from "./tool-mac-server";
 import { filterMismatch } from "./routing-filter";
@@ -115,6 +124,7 @@ import {
   bgpFamilies,
   bgpRedistribute,
   logCount,
+  logActionName,
   logPort,
   keyId,
   ripTemplatePassword,
@@ -137,12 +147,7 @@ import {
   accountingInterval,
   ospfLinkTimer,
 } from "../core/schema";
-import {
-  routerOSVersion,
-  tlsVersionError,
-  loggingVersionError,
-  isRouterOS7253,
-} from "../core/routeros-v6";
+import { routerOSVersion, tlsVersionError, isRouterOS7253 } from "../core/routeros-v6";
 import {
   mac,
   managementKey,
@@ -625,6 +630,16 @@ const listenPort = numericField(portNumber()).describe("Use a port from 1 to 655
 const serviceCount = integer(1, 4294967295).describe("Use an integer from 1 to 4294967295.");
 const serviceAddress = z.union([z.ipv4(), z.ipv6()]).describe("Use a single IPv4 or IPv6 address.");
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [logActionMenu]: {
+    name: logActionName,
+    "disk-file-name": z.string().min(1).describe("Use a unique file name."),
+    "email-to": z.string().describe("Recipient for email actions."),
+    "email-cc": z.string().describe("Comma-separated CC recipients or empty to clear."),
+    "cef-event-delimiter": z.string().describe("CEF terminator. Use an empty string for none."),
+    remote: z.string().min(1).describe("Server address or hostname."),
+    "src-address": serviceAddress,
+    vrf: serviceName,
+  },
   [flowMenu]: {
     "src-address": flowAddress,
     "dst-address": flowAddress,
@@ -1970,6 +1985,10 @@ async function applyFields(
         );
         if (!pair.success) return `Error: Invalid upload/download value for ${key}.`;
         cmd.set(key, queuePair(pair.data)!);
+      } else if (menu === "/system/logging" && key === "action") {
+        const action = await loggingActionId(ctx, String(scalar));
+        if (!action) return logNameError;
+        cmd.set(key, action);
       } else if (menu === flowMenu && key === "src-address") {
         const source = await flowSource(ctx, String(scalar), row ?? changes["copy-from"]);
         if (!source) return "Error: Cannot verify the existing Traffic Flow source address.";
@@ -2336,7 +2355,7 @@ const editCredentialInputs = {
     ),
 };
 const rowScriptHelp =
-  "For HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.";
+  "For logging action script, HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.";
 const rowInput = {
   app_definition: appDefinition,
   confirm_files: confirmFiles,
@@ -3122,7 +3141,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target, confirm_scripts } = z
@@ -3132,15 +3151,19 @@ export const routerConfigTools: ToolModule = [
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-        dhcp
-          ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
-          : menu === ipsecMode
-            ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-            : menu.startsWith("/tool/graphing/")
-              ? " Omitted allow-address can expose graphs to all clients."
-              : menu === "/system/clock"
-                ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                : ""
+        menu === logActionMenu
+          ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
+              logEmailNote
+            }`
+          : dhcp
+            ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+            : menu === ipsecMode
+              ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+              : menu.startsWith("/tool/graphing/")
+                ? " Omitted allow-address can expose graphs to all clients."
+                : menu === "/system/clock"
+                  ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                  : ""
       }`;
       const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
       if (properties === undefined)
@@ -3205,6 +3228,10 @@ export const routerConfigTools: ToolModule = [
           menu === flowMenu ? id : undefined,
         );
         if (problem) return problem;
+      }
+      if (menu === logActionMenu) {
+        const error = await logActionError(ctx, properties, "reset", confirm_scripts, id);
+        if (error) return error;
       }
       if (verifiedIpRows.has(menu)) {
         const error = await ipRowError(ctx, menu, "reset", properties, id);
@@ -3313,6 +3340,7 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       const service = Object.hasOwn(serviceResetFields, menu);
       const snapshot = async () => {
+        if (menu === logActionMenu && id) return logResetState(ctx, id);
         if (service) return readServiceState(ctx, menu, path, args);
         if (id && !(await exists(path, id, ctx, guard, currentName))) return;
         if (id && (dhcp || list)) {
@@ -3374,6 +3402,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && menu === logActionMenu)
+        return "Error: Cannot verify an unreferenced custom logging action. Check the ID, default or managed flags and all logging rules.";
       if (!before)
         return currentName === undefined
           ? list
@@ -3468,6 +3498,13 @@ export const routerConfigTools: ToolModule = [
           if (!verifyHook) return "Error: Cannot verify the DHCP event binding.";
           return (await verifyHook(id)) ?? (await verifyDhcpReset(ctx, dhcp, id, properties));
         }
+        if (after && id && menu === logActionMenu)
+          return (
+            (await logActionMismatch(ctx, { id }, properties)) ??
+            `Reset accepted. Requested logging action settings verified. Review omitted defaults.${
+              properties.target === "email" ? logEmailNote : ""
+            }`
+          );
         if (after && id && verifiedIpRows.has(menu))
           return (
             (await verifyRowSettings(ctx, path, id, properties)) ??
@@ -4021,25 +4058,9 @@ export const routerConfigTools: ToolModule = [
         const linkError = await applyLinkCredentials(ctx, cmd, changes, args);
         if (linkError) return linkError;
       }
-      if (menu === "/system/logging/action") {
-        const versionError = await loggingVersionError(ctx, { target: changes.target });
-        if (versionError) return versionError;
-        if (
-          changes.target !== undefined &&
-          (changes.target === "script") !== (changes.script !== undefined)
-        )
-          return "Error: Supply script together with target=script.";
-        if (typeof changes.script === "string") {
-          if (changes.target === undefined) {
-            const check = new Cmd("/system logging action print count-only where")
-              .set(".id", id)
-              .raw("and target=script");
-            if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-              return "Error: A script-only edit requires a current script target.";
-          }
-          const error = await eventScriptError(ctx, [changes.script], true);
-          if (error) return error;
-        }
+      if (menu === logActionMenu) {
+        const error = await logActionError(ctx, changes, "set", args.confirm_scripts, id);
+        if (error) return error;
       }
       if (menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list") {
         const error = await listEntryError(ctx, path, changes, id);
@@ -4238,16 +4259,17 @@ export const routerConfigTools: ToolModule = [
           ? "Edit accepted. ZeroTier peer hint verified."
           : "Error: Peer hint settings unconfirmed. Verify state before retrying.";
       }
+      if (menu === logActionMenu)
+        return (
+          (await logActionMismatch(ctx, { id }, changes)) ??
+          `Edit accepted. Requested logging action settings verified.${
+            changes.target === "email" || changes["email-start-tls"] !== undefined
+              ? logEmailNote
+              : ""
+          }`
+        );
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
-      if (menu === "/system/logging/action" && typeof changes.script === "string") {
-        const check = new Cmd("/system logging action print count-only where")
-          .set(".id", id)
-          .raw("and target=script and")
-          .set("script", changes.script);
-        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-          return "Error: Script action unconfirmed. Verify the saved action before retrying.";
-      }
       if (fieldChecks[menu] === tunnelFields && changes.dscp !== undefined) {
         const error = await verifyTunnelDscp(ctx, path, { id }, TunnelDscp.parse(changes.dscp));
         if (error) return error;
@@ -5608,7 +5630,13 @@ export const routerConfigTools: ToolModule = [
                                               ? socksifyHint
                                               : dhcp && name === dhcpHooks[dhcp]
                                                 ? "Use a reviewed saved script name with confirm_scripts=true. Reset clears an omitted hook."
-                                                : (bgpHint?.description ?? validator?.description),
+                                                : a.menu === logActionMenu &&
+                                                    name === "email-start-tls"
+                                                  ? logEmailNote.trim()
+                                                  : a.menu === logActionMenu && name === "script"
+                                                    ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
+                                                    : (bgpHint?.description ??
+                                                      validator?.description),
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:

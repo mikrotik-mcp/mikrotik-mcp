@@ -32,10 +32,9 @@ export async function isRouterOS725OrLater(ctx: { device?: string }) {
 
 export async function loggingVersionError(
   ctx: { device?: string },
-  a: { target?: unknown; topics?: string; regex_negated?: boolean },
+  a: { topics?: string; regex_negated?: boolean },
 ) {
   if (
-    a.target !== "cmr" &&
     !a.regex_negated &&
     !a.topics?.split(",").some((t) => /^!?(?:cmr|cmrclnt|synce|usb)$/i.test(t.trim()))
   )
