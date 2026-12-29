@@ -56,11 +56,17 @@ const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
+/** A name-only service can be verified now but disappear when The Dude reloads its database. */
+export function dudeServiceNote(menu: string) {
+  return menu === "/dude/service"
+    ? " On CHR 7.26rc4, standalone service rows disappeared on database reload. Verify the device association in The Dude."
+    : "";
+}
 export const accessWarnings: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
     Object.keys(dudeResetFields).map((menu) => [
       menu,
-      "The Dude must be running. Back up the database, select the local object by ID and supply a nonempty name unused by other rows. Check dependencies before renaming. CHR ignores comments.",
+      `The Dude must be running. Back up the database, select the local object by ID and supply a nonempty name unused by other rows. Check dependencies before renaming. CHR ignores comments.${dudeServiceNote(menu)}`,
     ]),
   ),
   "/disk/btrfs/filesystem":

@@ -80,6 +80,7 @@ import {
   userProfile,
   hotspotUser,
   accessWarnings,
+  dudeServiceNote,
   absentWireguardValue,
   ntpKey,
   romonPort,
@@ -5212,7 +5213,7 @@ export const routerConfigTools: ToolModule = [
             if (Object.hasOwn(dudeResetFields, menu))
               return (
                 (await verifyRowSettings(ctx, path, id, properties)) ??
-                "The Dude reset verified. Check references to the previous name."
+                `The Dude reset verified. Check references to the previous name.${dudeServiceNote(menu)}`
               );
             if (Object.hasOwn(btrfsResetFields, menu))
               return (
@@ -6197,7 +6198,7 @@ export const routerConfigTools: ToolModule = [
       if (Object.hasOwn(dudeResetFields, menu))
         return (
           (await verifyRowSettings(ctx, path, id, changes)) ??
-          "Edit accepted. The Dude object settings verified."
+          `Edit accepted. The Dude object settings verified.${dudeServiceNote(menu)}`
         );
       if (verifiedIpRows.has(menu))
         return (
@@ -6679,6 +6680,7 @@ export const routerConfigTools: ToolModule = [
             ? (id) => verifyRowSettings(ctx, path, id, changes)
             : (verifyScripts ?? verifyTarget),
       );
+      if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       return wifi_passphrase ||
         wifi_eap_password ||
         ospf_auth_key ||

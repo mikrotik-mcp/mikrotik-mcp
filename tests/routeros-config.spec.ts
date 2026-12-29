@@ -350,6 +350,18 @@ test("every supported table edit binds exactly one present row and one selected 
     ]);
   }
 });
+test("The Dude warns that verified standalone services may disappear on reload", async () => {
+  const menu = "/dude/service",
+    properties = { name: "local" };
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+    "database reload",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await run("edit_routeros_item", { menu, id: "*F", confirm_target: `${menu} *F`, properties }),
+  ).toContain("database reload");
+});
 test("native comment menus preserve dedicated setters and reject arbitrary edits", async () => {
   for (const menu of Object.keys(rowEditFields).filter(
     (key) => !Object.hasOwn(rowSetFields, key) && rowEditFields[key]?.values === "comment",
@@ -3636,6 +3648,7 @@ test.each([
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
     if (menu.startsWith("/dude/")) {
+      if (menu === "/dude/service") expect(plan.warning).toContain("database reload");
       expect(plan.command).toContain('[/dude get status]="running"');
       expect(plan.command).toContain('and .id!="*A"');
       expect(await run(resetTool, { ...request, properties: { name: "  " } })).toContain("Error:");

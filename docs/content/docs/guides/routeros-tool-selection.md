@@ -243,6 +243,8 @@ Back up The Dude database and check the server is running. For a [device](https:
 
 On CHR 7.25.3 and 7.26rc4, RouterOS ignores comments on these local objects and reports that creating an agent is unimplemented. Use the object name for identification. The `/dude/ros` tables address managed routers and require separate checks on the downstream device.
 
+Check the device association for a [service](https://manual.mikrotik.com/docs/cli-reference/dude/service/). On CHR 7.26rc4, a database reload removed all three standalone services in an isolated test, including an untouched row. Their names and IDs were readable before the reload. The same test retained all three device types. Services attached to a managed device were not tested.
+
 ## Reset a text file
 
 For [`/file reset`](https://manual.mikrotik.com/docs/cli-reference/file/) use `manage_router_file` with `action=reset`, the current relative path in `source`, and either `destination`, `contents` or both. The tool resolves `numbers` from the exact source name. A new name must be free and in the same directory. Omit `contents` to preserve the original bytes during a rename. An explicit empty string truncates the file. CHR 7.26rc4 ignores type changes. Use `create_router_file` to create a directory.
