@@ -723,6 +723,27 @@ const legacy = cliOptions({
   "wps-mode": z.enum(["disabled", "push-button", "push-button-5s", "push-button-virtual-only"]),
 });
 
+// Reset takes native field names. Keep the modern driver's validators without legacy-only choices.
+export const wifiInterfaceReset = z.strictObject({
+  ...Object.fromEntries(
+    [...modern.names].map(([input, field]) => [
+      field,
+      modern.schema[input as keyof typeof modern.schema],
+    ]),
+  ),
+  name: interfaceName().optional(),
+  comment: z.string().optional(),
+  disabled: z.literal(true),
+  "configuration.mode": wifiMode.optional(),
+  "configuration.distance": z
+    .union([z.number().nonnegative(), z.string().regex(/^\d+(?:\.\d+)?$/)])
+    .optional(),
+  "configuration.antenna-gain": uint.max(30).optional(),
+  "configuration.tx-power": uint.max(40).optional(),
+  "channel.band": wifiBand.optional(),
+  "channel.width": wifiWidth.optional(),
+});
+
 export const wirelessSettings = {
   ...wifiCredentials,
   ...modern.schema,

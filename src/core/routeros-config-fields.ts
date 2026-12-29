@@ -2745,7 +2745,28 @@ export const bgpResetFields: FieldMap = {
     switches: `${template.switches} connect listen`,
   },
 };
+// The interface uses configuration.* for radio settings but keeps channel.*, security.* and other groups.
+const wifiSwitches = new Set([
+  ...rowSetFields["/interface/wifi/configuration"]!.switches!.split(" ").map((k) =>
+    k === "hide-ssid" || k === "station-roaming" ? `configuration.${k}` : k,
+  ),
+  "disable-running-check",
+]);
 export const wifiResetFields: FieldMap = {
+  "/interface/wifi": {
+    values: [
+      ...dedicatedEditFields["/interface/wifi"]!.values!.split(" ").filter(
+        (k) => !wifiSwitches.has(k),
+      ),
+      "aaa.password-format",
+    ].join(" "),
+    switches: [...wifiSwitches].join(" "),
+  },
+  "/caps-man/configuration": rowSetFields["/caps-man/configuration"]!,
+  "/caps-man/security": rowSetFields["/caps-man/security"]!,
+  "/caps-man/interface": rowSetFields["/caps-man/interface"]!,
+  "/caps-man/actual-interface-configuration":
+    rowSetFields["/caps-man/actual-interface-configuration"]!,
   "/interface/wifi/configuration": rowSetFields["/interface/wifi/configuration"]!,
   "/interface/wifi/network": rowSetFields["/interface/wifi/network"]!,
   "/interface/wifi/network/radio": rowSetFields["/interface/wifi/network/radio"]!,
@@ -3437,6 +3458,11 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...editableResetCredentials,
+  "/interface/wifi": stationCredentials,
+  "/caps-man/configuration": { "security.passphrase": "wifi_passphrase" },
+  "/caps-man/security": { passphrase: "wifi_passphrase" },
+  "/caps-man/interface": { "security.passphrase": "wifi_passphrase" },
+  "/caps-man/actual-interface-configuration": { "security.passphrase": "wifi_passphrase" },
   "/routing/bgp/connection": { "tcp-md5-key": "tcp_md5_key" },
 };
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {

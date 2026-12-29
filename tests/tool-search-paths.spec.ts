@@ -14,6 +14,11 @@ test.each([
   ["/export file=site", "create_export"],
   ["/ip/firewall/address-list/export where list=guest", "export_section"],
   ["/interface wifi remove numbers=*1", "remove_wireless_interface"],
+  ["/interface wifi reset", "reset_routeros_properties"],
+  ["/caps-man/configuration/reset", "reset_routeros_properties"],
+  ["/caps-man/interface/reset", "reset_routeros_properties"],
+  ["/caps-man/security/reset", "reset_routeros_properties"],
+  ["/caps-man/actual-interface-configuration/reset", "reset_routeros_properties"],
   ["/interface/wireless/remove", "remove_wireless_interface"],
   ["/zerotier/controller/member/add", "manage_zerotier_membership"],
   ["/zerotier/controller/member/remove", "manage_zerotier_membership"],
@@ -62,6 +67,6 @@ test.each([
 });
 test("unsupported, compound and unregistered commands do not introduce a tool", () => {
   expect(cliToolForQuery("/interface wifi monitor; /system reboot")).toBeUndefined();
-  expect(cliToolForQuery("/interface wifi reset")).toBeUndefined();
+  expect(cliToolForQuery("/interface wifi unknown-menu reset")).toBeUndefined();
   expect(searchToolIndex(buildToolIndex([]), "/interface print")).toEqual([]);
 });

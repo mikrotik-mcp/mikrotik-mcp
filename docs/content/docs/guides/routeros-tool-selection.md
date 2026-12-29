@@ -667,6 +667,30 @@ If the row stores a credential, supply its replacement through the separate `wif
 
 Review the redacted preview and repeat the same inputs with `confirm_target`. If the server restarts, preview again. Verification covers stored overrides on that disabled row. Check inherited security, VLANs and dependent interfaces before enabling it.
 
+## Reset a WiFi or CAPsMAN interface
+
+Use `reset_routeros_properties` for `/interface/wifi`, `/caps-man/interface` or `/caps-man/actual-interface-configuration`. Choose a static, stopped, disabled interface. Supply its stable ID, current name and `disabled=true`. If you include the radio MAC, parent interface or MLD name, preserve the current value. Use exact names for referenced profiles.
+
+```json
+{
+  "menu": "/interface/wifi",
+  "id": "*5",
+  "reason": "Reapply the office SSID and its existing security profile while the radio is offline",
+  "properties": {
+    "name": "office",
+    "disabled": true,
+    "configuration.mode": "ap",
+    "configuration.ssid": "Office",
+    "configuration.beacon-interval": "125ms",
+    "security": "office-wpa"
+  }
+}
+```
+
+A reset clears omitted overrides. Supply any required replacement credentials separately through `wifi_passphrase` or, for WiFi EAP, `wifi_eap_password`. Review the redacted preview and repeat the same request with `confirm_target`. CAPsMAN verification reads the underlying interface because the actual configuration view can hide profile references. Check the effective configuration before enabling a radio.
+
+For `/caps-man/configuration` and `/caps-man/security`, provide the current profile name and stable ID. These profiles have no disabled flag. First detach every reference from interfaces, configurations or provisioning rules, including disabled rules and every entry in the slave list. The tool checks again at execution.
+
 ## Reset WiFi CAP or CAPsMAN settings
 
 Use `configure_routeros_settings` to change individual overrides. For example, `unset: ["caps-man-names"]` removes the manager name filter. An empty list such as `interfaces=""` stays configured. Use full names for interfaces, interface lists, certificates and datapaths. RouterOS can expand a prefix to an unintended object.

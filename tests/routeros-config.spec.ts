@@ -1795,18 +1795,148 @@ test("BGP verifies confederations and fractional times, retaining template order
   ).toContain("non-default");
 });
 
+test("WiFi interface reset validates radio settings and rechecks the disabled static interface", async () => {
+  const menu = "/interface/wifi";
+  const properties = {
+    name: "Lab",
+    disabled: true,
+    "configuration.beacon-interval": "125ms",
+    "configuration.hide-ssid": false,
+    "radio-mac": "02:00:00:00:AA:01",
+  };
+  const input = { menu, id: "*A", properties };
+  for (const entry of [
+    { "configuration.mode": "ap-bridge" },
+    { "configuration.beacon-interval": "125.1ms" },
+    { "radio-mac": "invalid" },
+    { "configuration.tx-power": 41 },
+    { "security.passphrase": "inline" },
+  ]) {
+    command.mockReset();
+    expect(await run(resetTool, { ...input, properties: { ...properties, ...entry } })).toContain(
+      "Error:",
+    );
+    expect(command).not.toHaveBeenCalled();
+  }
+  const row = {
+    ".id": "*A",
+    name: "Lab",
+    disabled: true,
+    running: false,
+    "radio-mac": "02:00:00:00:AA:01",
+  };
+  for (const flag of [{ dynamic: true }, { running: true }, { disabled: false }]) {
+    profileRead(menu, { ...row, ...flag });
+    expect(await run(resetTool, input)).toContain("Verify the disabled");
+  }
+  profileRead(menu, row, {
+    ...row,
+    ...properties,
+    "configuration.beacon-interval": "00:00:00.125",
+  });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  expect(plan.command).toContain('and !dynamic and !running and radio-mac="02:00:00:00:AA:01"');
+  expect(await run(resetTool, { ...input, confirm_target: plan.confirm_target })).toContain(
+    "verified",
+  );
+});
+
+test("CAPsMAN reset checks all references and binds actual changes to the source profile", async () => {
+  for (const [part, reference] of [
+    ["configuration", '"Lab" in slave-configurations'],
+    ["security", '/caps-man configuration find where security="Lab"'],
+  ] as const) {
+    const menu = `/caps-man/${part}`;
+    const input = { menu, id: "*A", properties: { name: "Lab", comment: "" } };
+    profileRead(menu, { ".id": "*A", name: "Lab" });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+    expect(plan.command).toContain(reference);
+    expect(plan.command).toContain("/caps-man interface find where");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(reference);
+    command
+      .mockResolvedValueOnce(
+        [
+          "self reset cmd",
+          "child numbers arg",
+          "child name arg",
+          "child comment arg",
+          ...Object.keys(resetCredentials[menu]!).map((k) => `child ${k} arg`),
+        ].join("\n"),
+      )
+      .mockResolvedValueOnce("skipped");
+    expect(await run(resetTool, { ...input, confirm_target: plan.confirm_target })).toContain(
+      "Remove references",
+    );
+    expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+  }
+  const menu = "/caps-man/actual-interface-configuration";
+  const input = {
+    menu,
+    id: "*A",
+    properties: { name: "Lab", disabled: true, "configuration.ssid": "Wireless" },
+  };
+  const row = {
+    ".id": "*A",
+    name: "Lab",
+    disabled: true,
+    running: false,
+    configuration: "original",
+  };
+  profileRead(menu, row);
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  expect(command.mock.calls.at(-1)?.[0]).toContain("/caps-man interface get number=*A");
+  expect(plan.command).toContain("/caps-man actual-interface-configuration reset");
+  profileRead(menu, { ...row, configuration: "changed" });
+  expect(await run(resetTool, { ...input, confirm_target: plan.confirm_target })).toContain(
+    "changed",
+  );
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+});
+
 test.each(Object.keys(wifiResetFields))(
-  "%s reset previews all overrides on a disabled local row",
+  "%s reset previews each WiFi override without writing",
   async (menu) => {
     const spec = wifiResetFields[menu]!;
     const key = menu.endsWith("/radio") ? "labels" : menu.endsWith("/network") ? "ssid" : "name";
-    const base = { [key]: "Lab", disabled: true };
-    const row = { ".id": "*A", ...base, managed: false };
-    const examples: Record<string, string> = {
+    const shared = menu === "/caps-man/configuration" || menu === "/caps-man/security";
+    const base = { [key]: "Lab", ...(shared ? {} : { disabled: true }) };
+    const row = { ".id": "*A", ...base, managed: false, running: false };
+    const examples: Record<string, string | number> = {
+      "radio-mac": "02:00:00:00:AA:01",
+      "mac-address": "02:00:00:00:AA:02",
+      "interworking.hessid": "02:00:00:00:AA:03",
+      "configuration.beacon-interval": "125ms",
+      "channel.band": "5ghz-ax",
+      "channel.width": "20mhz",
+      "configuration.mode": "ap",
+      "security.authentication-types": "wpa2-psk",
+      "security.encryption": "ccmp",
+      "security.dh-groups": "19",
+      "security.eap-methods": "peap",
+      "steering.transition-threshold": -60,
+      mtu: 1400,
+      l2mtu: 1500,
       "aaa.mac-caching": "1m",
       "aaa.interim-update": "1m",
       "beacon-interval": "125ms",
     };
+    if (menu === "/interface/wifi") {
+      const create = moduleCatalog
+        .flatMap((m) => m.tools)
+        .find((t) => t.name === "create_wireless_interface")!;
+      const fields = z.toJSONSchema(z.object(create.inputSchema!)).properties!;
+      const aliases = dedicatedEditFields[menu]!.aliases;
+      for (const k of spec.values!.split(" ")) {
+        const schema = fields[aliases?.[k] ?? k.replaceAll(/[.-]/g, "_")] as {
+          type?: string;
+          enum?: string[];
+          anyOf?: { type?: string }[];
+        };
+        if (schema?.enum) examples[k] ??= schema.enum[0]!;
+        if (schema?.type === "integer" || schema?.anyOf?.some((v) => v.type === "integer"))
+          examples[k] ??= 1;
+      }
+    }
     for (const k of `${spec.values} ${spec.switches}`.split(" ")) {
       const value =
         k === key
@@ -1820,7 +1950,9 @@ test.each(Object.keys(wifiResetFields))(
       const result = await run(resetTool, { menu, id: "*A", properties: { ...base, [k]: value } });
       expect(result, `${menu} ${k}`).not.toContain("Error:");
       const plan = JSON.parse(z.string().parse(result));
-      expect(plan.command).toContain("find where .id=*A and disabled=yes");
+      expect(plan.command).toContain(
+        shared ? "find where .id=*A and name=" : "find where .id=*A and disabled=yes",
+      );
       if (key !== "name") expect(plan.command).toContain("and managed=no");
       expect(plan.command.replaceAll('"', "")).toContain(
         ` ${k}=${value === true ? "yes" : value === false ? "no" : String(value)} `,

@@ -5,7 +5,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { resetCredentials } from "../core/routeros-config-fields";
 import { bgpResetError, bgpAddressText, bgpAsText } from "./_bgp-reset";
-import { appendWifiCredentials } from "./_wifi-options";
+import { appendWifiCredentials, mac, wifiInterfaceReset } from "./_wifi-options";
 
 type Values = Record<string, string | number | boolean>;
 
@@ -28,6 +28,8 @@ function matches(key: string, value: unknown, want: Values[string]) {
   }
   if (typeof value !== "string" && typeof value !== "number") return false;
   if (String(value) === String(want)) return true;
+  if (key === "radio-mac" || key === "mac-address")
+    return String(value).toUpperCase() === String(want).toUpperCase();
   if (key === "as" || key === "remote.as") return String(value) === bgpAsText(String(want));
   if (key === "local.address" || key === "remote.address")
     return bgpAddressText(String(value)) === bgpAddressText(String(want));
@@ -40,7 +42,26 @@ function matches(key: string, value: unknown, want: Values[string]) {
   return duration !== null && routerOSDurationNanos(String(value)) === duration;
 }
 
-/** Replace disabled WiFi or BGP overrides without silently erasing an existing credential or changing scope. */
+/** CAPsMAN profiles have no disabled flag and can affect multiple provisioned radios. */
+export function sharedCapsProfile(menu: string) {
+  return menu === "/caps-man/configuration" || menu === "/caps-man/security";
+}
+
+/** Match a reference anywhere in the slave list, including disabled provisioning rules. */
+function capsUnused(menu: string, name: string) {
+  const security = menu === "/caps-man/security";
+  const field = security ? "security" : "configuration";
+  const value = quoted(name);
+  const interfaces = new Cmd("/caps-man interface find where").raw(`${field}=${value}`);
+  const profiles = security
+    ? new Cmd("/caps-man configuration find where").raw(`security=${value}`)
+    : new Cmd("/caps-man provisioning find where").raw(
+        `master-configuration=${value} or ${value} in slave-configurations`,
+      );
+  return ` and [:len [${interfaces.build()}]]=0 and [:len [${profiles.build()}]]=0`;
+}
+
+/** Replace local overrides without silently erasing an existing credential or changing scope. */
 export async function profileReset(
   ctx: ToolContext,
   menu: string,
@@ -50,6 +71,11 @@ export async function profileReset(
   values: Values,
   secrets: Record<string, string | undefined>,
 ) {
+  const caps = menu.startsWith("/caps-man/");
+  const shared = sharedCapsProfile(menu);
+  const iface = menu === "/interface/wifi" || (caps && !shared);
+  // Actual configuration hides profile names that can change between preview and execution.
+  const source = menu === "/caps-man/actual-interface-configuration" ? "/caps-man interface" : path;
   const bgp = menu.startsWith("/routing/bgp/");
   const template = menu === "/routing/bgp/template";
   const { wifi_passphrase: psk, wifi_eap_password: password, tcp_md5_key: tcpKey } = secrets;
@@ -57,11 +83,24 @@ export async function profileReset(
   const radio = menu.endsWith("/radio");
   const key = radio ? "labels" : network ? "ssid" : "name";
   const identity = values[key];
-  if (values.disabled !== true || typeof identity !== "string" || !identity.trim())
+  if (shared && (typeof identity !== "string" || !identity.trim()))
+    return "Error: Supply the current CAPsMAN profile name.";
+  if ((!shared && values.disabled !== true) || typeof identity !== "string" || !identity.trim())
     return `Error: Supply the current ${key} and disabled=true for a ${bgp ? "BGP" : "WiFi"} reset.`;
   if (radio && (psk || password)) return "Error: Radio overrides do not take credentials.";
   if (password?.includes("\0")) return "Error: NUL is unsupported in a WiFi password.";
-  const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
+  const find = new Cmd(`${source} find where`).set(".id", id);
+  if (!shared) find.raw("and disabled=yes");
+  if (iface) {
+    find.raw("and !dynamic and !running");
+    for (const field of ["radio-mac", "mac-address"]) {
+      if (values[field] !== undefined && !mac.safeParse(values[field]).success)
+        return `Error: Invalid ${field}.`;
+    }
+    for (const field of ["radio-mac", "master-interface", "mld-name"]) {
+      if (values[field] !== undefined) find.raw(`and ${field}=${quoted(values[field])}`);
+    }
+  }
   if (template) find.raw("and !default");
   if (network || radio) find.raw("and managed=no");
   find.raw(`and ${key}=${quoted(identity)}`);
@@ -80,27 +119,46 @@ export async function profileReset(
     if (problem) return problem;
     cmd.opt("tcp-md5-key", tcpKey);
   } else {
+    if (menu === "/interface/wifi") {
+      const parsed = wifiInterfaceReset.safeParse(values);
+      if (!parsed.success)
+        return `Error: Invalid WiFi interface field ${parsed.error.issues[0]?.path.join(".")}.`;
+    }
     const problem = appendWifiCredentials(
       cmd,
       values,
       psk,
       password,
       menu.endsWith("/security") ? "passphrase" : "security.passphrase",
+      !caps,
     );
     if (problem) return problem;
-    for (const name of ["aaa", "channel", "datapath", "interworking", "security", "steering"]) {
+    for (const name of [
+      "aaa",
+      "channel",
+      "configuration",
+      "datapath",
+      "interworking",
+      "security",
+      "steering",
+      "rates",
+      "mld-interface",
+    ]) {
       if (values[name] === undefined) continue;
-      const lookup = new Cmd(`/interface wifi ${name} find where`).raw(
-        `name=${quoted(values[name])}`,
-      );
+      const ref =
+        name === "mld-interface"
+          ? "/interface wifi"
+          : `${caps ? "/caps-man" : "/interface wifi"} ${name}`;
+      const lookup = new Cmd(`${ref} find where`).raw(`name=${quoted(values[name])}`);
       if ((await executeMikrotikCommand(`:put [:len [${lookup.build()}]]`, ctx)).trim() !== "1")
         return `Error: Supply an exact existing WiFi ${name} profile name.`;
     }
   }
+  const unused = shared ? capsUnused(menu, identity) : "";
   const guard = (body: string) =>
-    `:if ([:len [${find.build()}]]=1) do={ ${body} } else={ :put "skipped" }`;
+    `:if ([:len [${find.build()}]]=1${unused}) do={ ${body} } else={ :put "skipped" }`;
   // Network print as-value omits local overrides. Convert time before JSON loses subsecond precision.
-  const get = new Cmd(`${path} get`).set("number", id);
+  const get = new Cmd(`${source} get`).set("number", id);
   const protect = Object.keys(credentials)
     .map(
       (field) =>
@@ -120,7 +178,8 @@ export async function profileReset(
         const state = JSON.parse(await executeMikrotikCommand(read, ctx));
         if (
           state?.[".id"] !== id.toUpperCase() ||
-          state.disabled !== true ||
+          (!shared && state.disabled !== true) ||
+          (iface && (state.running !== false || state.dynamic === true)) ||
           (template && state.default === true) ||
           ((network || radio) && state.managed !== false) ||
           !matches(key, state[key], identity)
