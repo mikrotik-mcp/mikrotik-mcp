@@ -32,6 +32,23 @@ test("get selected static DNS properties distinguishes empty, absent and mismatc
   expect(exec).toHaveBeenCalledTimes(3);
 });
 
+test("count static entries with the same literal filters, including zero and errors", async () => {
+  const args = { exact_name: "ex.org", type_filter: "FWD", forward_to: "main" };
+  const where = 'where name="ex.org" and type="FWD" and forward-to="main"';
+  exec
+    .mockResolvedValueOnce("0\r\n")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("failure: unsupported")
+    .mockResolvedValueOnce("12");
+  expect(await run("list_dns_static", { ...args, count_only: true })).toBe("0");
+  await run("list_dns_static", args);
+  expect(exec.mock.calls[0][0]).toBe(`/ip dns static print count-only ${where}`);
+  expect(exec.mock.calls[1][0]).toContain(where);
+  expect(await run("list_dns_static", { count_only: true })).toMatch(/^Error:/);
+  expect(await run("list_dns_static", { count_only: true })).toBe("12");
+  expect(exec.mock.calls[3][0]).toBe("/ip dns static print count-only");
+});
+
 test("list static forwarding targets by exact group without resolving them", async () => {
   exec.mockResolvedValueOnce("2:*1,6:ex.org,0:,3:FWD,6:secure,5:false,4:true,");
   const result = await run("list_dns_static", { forward_to: "secure", type_filter: "FWD" });

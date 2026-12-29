@@ -10,7 +10,6 @@ import type { ToolModule } from "../core/registry";
 import {
   extractCreatedId,
   readBackUnavailable,
-  whereClause,
   quoteValue,
   looksLikeError,
   isEmpty,
@@ -382,12 +381,22 @@ export const dnsTools: ToolModule = [
       '(substring match on IP), type_filter (exact record type, e.g. "A", "CNAME", "MX"), ' +
       "disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). " +
       "Use forwarding_fields or forward_to to see explicit forward-to and match-subdomain values. Inspect named groups with list_dns_forwarders. " +
+      "Use count_only with the same filters to return just the number of matches. " +
       "To retrieve full field detail for one specific entry by `.id` use get_dns_static. " +
       "Returns a table of all matching static DNS records with their `.id` values.",
     inputSchema: {
       name_filter: z.string().optional(),
       address_filter: z.string().optional(),
       type_filter: recordType.optional(),
+      exact_name: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact hostname, without regex interpretation."),
+      count_only: z
+        .boolean()
+        .optional()
+        .describe("Return just the filtered record count, including zero."),
       forward_to: z
         .string()
         .min(1)
@@ -404,15 +413,26 @@ export const dnsTools: ToolModule = [
       ctx.info(`Listing static DNS entries with filters: name=${a.name_filter}`);
 
       const filters: string[] = [];
+      if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
       if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.regexp_only) filters.push('regexp~"."');
       if (a.forward_to) filters.push(`forward-to=${quoted(a.forward_to)}`);
+      const where = filters.length ? `where ${filters.join(" and ")}` : undefined;
+      if (a.count_only) {
+        const count = await executeMikrotikCommand(
+          new Cmd("/ip dns static print count-only").raw(where).build(),
+          ctx,
+        );
+        return /^\d+$/.test(count.trim())
+          ? count.trim()
+          : "Error: Unable to count static DNS entries.";
+      }
       if (a.forwarding_fields || a.forward_to) {
         const rows = await projectedRecords(
-          new Cmd("/ip dns static print as-value").raw(whereClause(filters).trim()),
+          new Cmd("/ip dns static print as-value").raw(where),
           [".id", "name", "regexp", "type", "forward-to", "match-subdomain", "disabled"],
           ctx,
         );
@@ -422,7 +442,7 @@ export const dnsTools: ToolModule = [
           : "No static DNS entries found matching the criteria.";
       }
 
-      const read = `/ip dns static print detail show-ids${whereClause(filters)}`;
+      const read = new Cmd("/ip dns static print detail show-ids").raw(where).build();
       const result = await executeMikrotikCommand(
         (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
         ctx,
