@@ -247,6 +247,9 @@ function settingsWritten(commands: string[]): Map<string, string> {
       const at = part.search(/(?:^|[\s/{])set(?:\s|$)/);
       if (at < 0) continue;
       let rest = part.slice(at).replace(/^[\s/{]*set/, "");
+      // SMS set clears omitted senders. Only the exact read of the same field preserves them.
+      if (part.startsWith("/tool sms set "))
+        rest = rest.replace(/ allowed-number=\[\/tool sms get allowed-number\]$/, "");
       // `[find ...]` and `where ...` choose the item. They do not write.
       for (let depth = 0; depth < 6; depth += 1) rest = rest.replace(/\[[^[\]]*\]/g, "§");
       rest = rest.replace(/\swhere\s.*$/, "");
@@ -280,6 +283,18 @@ function settingsWritten(commands: string[]): Map<string, string> {
   return written;
 }
 
+test("only a direct read of the SMS sender list preserves it", () => {
+  const cmd = "/tool sms set polling=no allowed-number=[/tool sms get allowed-number]";
+  expect([...settingsWritten([cmd])]).toEqual([["polling", "no"]]);
+  for (const changed of [
+    cmd.replace("get allowed-number", "get port"),
+    cmd.replace("/tool sms set", "/other set"),
+    cmd.replace("[/tool sms get allowed-number]", '""'),
+    `${cmd}extra`,
+    cmd.replace("polling=no", "allowed-number=other"),
+  ])
+    expect(settingsWritten([changed]).has("allowed-number")).toBe(true);
+});
 test("only an unchanged PPP quota from the same field and row is preserved", () => {
   const cmd =
     ":local quotaIn [/ppp secret get number=*A value-name=limit-bytes-in]; /ppp secret set numbers=*A limit-bytes-in=$quotaIn";

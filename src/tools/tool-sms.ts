@@ -46,8 +46,13 @@ export const smsTools: ToolModule = [
       port: z.string().optional().describe("LTE/modem port, e.g. 'lte1'"),
       receive_enabled: z.boolean().optional(),
       secret: z.string().optional().describe("Secret for remote SMS commands"),
-      allowed_number: z.string().optional(),
-      channel: z.number().int().min(0).optional(),
+      allowed_number: z
+        .string()
+        .optional()
+        .describe(
+          "Comma-separated allowed senders with country codes. Omit to keep the current list. An empty string clears sender restrictions.",
+        ),
+      channel: z.number().int().min(0).max(4294967295).optional(),
       sim_pin: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -64,11 +69,21 @@ export const smsTools: ToolModule = [
         .opt("sms-storage", a.sms_storage)
         .opt("sim-pin", a.sim_pin);
 
+      if (cmd.build() === "/tool sms set") return "No updates specified.";
+      // RouterOS 7.26rc4 clears all allowed senders even on a polling-only set.
+      if (a.allowed_number === undefined) cmd.raw("allowed-number=[/tool sms get allowed-number]");
       const built = cmd.build();
-      if (built === "/tool sms set") return "No updates specified.";
 
-      const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update sms settings: ${redactSecrets(result)}`;
+      const sensitive = a.secret !== undefined || a.sim_pin !== undefined;
+      const result = await executeMikrotikCommand(built, ctx).catch((err: unknown) => {
+        if (sensitive)
+          throw new Error("SMS settings update unconfirmed. Verify settings before retrying.");
+        throw err;
+      });
+      if (looksLikeError(result))
+        return sensitive
+          ? "Failed to update sms settings. Check the modem configuration."
+          : `Failed to update sms settings: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand("/tool sms print", ctx);
       return `SMS settings updated successfully:\n\n${redactSecrets(details)}`;
     },

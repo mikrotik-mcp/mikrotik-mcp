@@ -79,6 +79,7 @@ import {
   hotspotUser,
   accessWarnings,
   ntpKey,
+  romonPort,
   packageSource,
   community,
   accessReset,
@@ -734,6 +735,16 @@ const aaaFields = { "interim-update": scalarText(accountingInterval) };
 const listenPort = numericField(portNumber()).describe("Use a port from 1 to 65535.");
 const serviceCount = integer(1, 4294967295).describe("Use an integer from 1 to 4294967295.");
 const serviceAddress = z.union([z.ipv4(), z.ipv6()]).describe("Use a single IPv4 or IPv6 address.");
+const serviceHost = z
+  .union([z.ipv4(), z.ipv6()])
+  .refine(
+    (value) =>
+      !["unspecified", "broadcast", "multicast", "ipv4Mapped"].includes(
+        ipaddr.parse(value).range(),
+      ),
+    "Use one unicast host address.",
+  );
+
 const snmpList = z.string().refine((value) => {
   const entries = value.split(",");
   return new Set(entries).size === entries.length;
@@ -958,6 +969,38 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
         .union([z.literal("immediately"), wholeSecondTimer("never")])
         .describe("Use immediately, never or an interval in whole seconds."),
     ),
+  },
+  "/tool/romon": {
+    id: z
+      .union([z.literal("00:00:00:00:00:00"), hotspotMac])
+      .describe("Use a unicast MAC address or all zeros for automatic selection."),
+  },
+  [romonPort]: {
+    cost: numericField(z.uint32()).describe("Use an integer from 0 to 4294967295."),
+    interface: serviceName,
+  },
+  "/tool/sms": {
+    port: serviceName,
+    channel: numericField(z.uint32()).describe("Use an integer from 0 to 4294967295."),
+    "allowed-number": z
+      .string()
+      .regex(/^\+?\d+(?:,\+?\d+)*$/)
+      .describe("Use one or more complete phone numbers separated by commas."),
+  },
+  "/tool/e-mail": {
+    server: z
+      .union([
+        serviceHost,
+        z.hostname().refine((v) => !/^\d+(?:\.\d+)*$/.test(v) && !ipaddr.isValid(v)),
+      ])
+      .describe("Use a unicast IP address or SMTP hostname."),
+    port: listenPort,
+    from: serviceName,
+    vrf: serviceName,
+    user: z
+      .string()
+      .refine((v) => !v || !!v.trim())
+      .describe("Use a username or an empty string for anonymous SMTP."),
   },
   "/system/package/local-update/mirror": {
     "primary-server": serviceAddress,
@@ -1861,7 +1904,10 @@ async function verifyRowSettings(
     if (changes["start-time"] === "startup") check.raw("and !start-date");
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return path === "/snmp community" || path === cli(ntpKey) || path === cli(packageSource)
+    return path === cli(romonPort) ||
+      path === "/snmp community" ||
+      path === cli(ntpKey) ||
+      path === cli(packageSource)
       ? "Error: Credential settings unconfirmed. Verify the selected row before retrying."
       : path === "/system scheduler" || path === "/tool traffic-monitor"
         ? "Error: Event settings unconfirmed. Check the row before enabling."
@@ -2981,6 +3027,11 @@ const snmpPasswords = {
     .describe("A distinct privacy password for SNMPv3. Supply both passwords and both protocols."),
 };
 const resetInput = {
+  sim_pin: ltePin
+    .optional()
+    .describe(
+      "For SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
+    ),
   ...snmpPasswords,
   will_message: z
     .string()
@@ -3034,7 +3085,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -3612,15 +3663,6 @@ const provisionInput = {
     ),
   confirm_menu: z.string().describe("Repeat the exact slash-separated menu without /add."),
 };
-const serviceHost = z
-  .union([z.ipv4(), z.ipv6()])
-  .refine(
-    (value) =>
-      !["unspecified", "broadcast", "multicast", "ipv4Mapped"].includes(
-        ipaddr.parse(value).range(),
-      ),
-    "Use one unicast host address.",
-  );
 const syncPath = z
   .string()
   .min(1)
@@ -4000,6 +4042,7 @@ export const routerConfigTools: ToolModule = [
       );
       const accounts = {
         ...containerSecrets,
+        sim_pin: parsed.sim_pin,
         authentication_password: parsed.authentication_password,
         encryption_password: parsed.encryption_password,
         socks5_user: parsed.socks5_user,
@@ -4186,13 +4229,15 @@ export const routerConfigTools: ToolModule = [
         }
       }
       const credentialLabel =
-        menu === ntpKey
-          ? "NTP key"
-          : menu === packageSource
-            ? "Package source"
-            : menu === community
-              ? "SNMP community"
-              : undefined;
+        menu === romonPort
+          ? "RoMON port"
+          : menu === ntpKey
+            ? "NTP key"
+            : menu === packageSource
+              ? "Package source"
+              : menu === community
+                ? "SNMP community"
+                : undefined;
       if (
         menu === packageSource &&
         (!serviceHost.safeParse(properties.address).success ||

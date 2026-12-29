@@ -650,6 +650,12 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     "/routing/pimsm/instance": { afi: ["ip", "ipv6"] },
     "/routing/rip/interface-template": { mode: ["passive", "strict"] },
     "/snmp": { "trap-version": ["1", "2", "3"] },
+    "/tool/e-mail": {
+      tls: ["yes", "starttls"],
+      "certificate-verification": ["yes"],
+      "tls-version": tlsVersion.options.filter((v) => v !== "any"),
+    },
+    "/tool/sms": { "sms-storage": ["modem", "sim"] },
     "/snmp/community": {
       "authentication-protocol": snmpAuth,
       "encryption-protocol": snmpEncryption,

@@ -4,6 +4,7 @@ import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { resetCredentials } from "../core/routeros-config-fields";
 
+export const romonPort = "/tool/romon/port";
 export const ntpKey = "/system/ntp/key";
 export const packageSource = "/system/package/local-update/update-package-source";
 export const community = "/snmp/community";
@@ -31,6 +32,8 @@ type Values = Record<string, string | number | boolean>;
 const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  [romonPort]:
+    "Disable RoMON first. Repeat the current interface of a disabled static custom port with disabled=true. Supply cost, forbid and a nonempty comma-separated list in secret. Check the wildcard rule before enabling.",
   [ntpKey]:
     "Repeat key-id for a key unused by the local NTP client and server. Replace key-val via secret. Coordinate external peers. CHR 7.26rc4 ignores nonempty comments.",
   [packageSource]:
@@ -99,6 +102,32 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (menu === romonPort) {
+    if (
+      values.disabled !== true ||
+      typeof values.forbid !== "boolean" ||
+      values.cost === undefined ||
+      !values.interface ||
+      values.interface === "all" ||
+      !inputs.secret ||
+      inputs.secret.split(",").some((s) => !s.trim())
+    )
+      return `Error: ${accessWarnings[romonPort]}`;
+    const find = new Cmd(`${path} find where`)
+      .set(".id", id)
+      .raw("and !default and !dynamic and disabled=yes and")
+      .set("interface", values.interface);
+    return protectedReset(
+      ctx,
+      menu,
+      path,
+      id,
+      cmd,
+      inputs,
+      find,
+      "[/tool romon get enabled]=false",
+    );
+  }
   if (menu === ntpKey || menu === packageSource || menu === community) {
     if (!inputs.secret) return "Error: Supply secret separately for this reset.";
     const find = new Cmd(`${path} find where`).set(".id", id);
@@ -294,10 +323,18 @@ function protectedReset(
     }
     cmd.set(field, value);
     preview.set(field, `<${input}>`);
-    const hash = createHash("sha512").update(salt).update(value).digest("hex");
+    const expected = menu === romonPort ? JSON.stringify(value.split(",")) : value;
+    const hash = createHash("sha512").update(salt).update(expected).digest("hex");
     const matches = (expression: string) =>
       `([:convert ("${salt}" . ${expression}) from=raw to=hex transform=sha512]="${hash}")`;
-    proofs.push(matches(`($state->"${field}")`));
+    const saved = `($state->"${field}")`;
+    proofs.push(
+      matches(
+        menu === romonPort
+          ? `[:serialize to=json options=json.no-string-conversion value=${saved}]`
+          : saved,
+      ),
+    );
     if (field === "name") identity = ` and ${matches(`[${get.build()} value-name=name]`)}`;
   }
   const guard = (body: string, redact = false) => {

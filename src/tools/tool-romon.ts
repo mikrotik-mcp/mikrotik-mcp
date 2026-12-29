@@ -99,7 +99,13 @@ export const romonTools: ToolModule = [
         "Copy a stable .id to one unused interface with disabled=true and replacement secrets.",
       ),
       interface: z.string().default("all").describe("Interface, or 'all' for the default entry"),
-      cost: z.number().int().min(0).optional().describe("Path cost for the overlay"),
+      cost: z
+        .number()
+        .int()
+        .min(0)
+        .max(4294967295)
+        .optional()
+        .describe("Path cost for the overlay"),
       secrets: z.string().optional(),
       forbid: z.boolean().optional().describe("Forbid RoMON on this interface"),
       disabled: z.boolean().default(false),

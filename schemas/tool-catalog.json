@@ -12066,6 +12066,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "sim_pin": {
+            "description": "For SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
+            "type": "string",
+            "pattern": "^\\d{4,8}$"
+          },
           "authentication_password": {
             "description": "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
             "type": "string",
@@ -12183,7 +12188,7 @@
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "secret": {
-            "description": "NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "description": "SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12213,9 +12218,13 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/tool/romon/port",
               "/system/ntp/key",
               "/system/package/local-update/update-package-source",
               "/snmp/community",
+              "/tool/e-mail",
+              "/tool/romon",
+              "/tool/sms",
               "/app/settings",
               "/container/config",
               "/ip/dhcp-server/config",
@@ -15161,9 +15170,13 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/tool/romon/port",
               "/system/ntp/key",
               "/system/package/local-update/update-package-source",
               "/snmp/community",
+              "/tool/e-mail",
+              "/tool/romon",
+              "/tool/sms",
               "/app/settings",
               "/container/config",
               "/ip/dhcp-server/config",
@@ -15561,7 +15574,6 @@
               "/iot/lora",
               "/iot/wiliot/servers",
               "/ip/ipsec/key/rsa",
-              "/tool/romon/port",
               "/disk",
               "/interface",
               "/interface/dot1x/client",
@@ -15612,9 +15624,6 @@
               "/ip/ssh",
               "/ipv6/settings",
               "/system/gps",
-              "/tool/e-mail",
-              "/tool/romon",
-              "/tool/sms",
               "/tr069-client",
               "/task",
               "/user-manager/session",
@@ -71185,7 +71194,7 @@
             "description": "Path cost for the overlay",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "secrets": {
             "type": "string"
@@ -71299,12 +71308,13 @@
             "type": "string"
           },
           "allowed_number": {
+            "description": "Comma-separated allowed senders with country codes. Omit to keep the current list. An empty string clears sender restrictions.",
             "type": "string"
           },
           "channel": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "sim_pin": {
             "type": "string"

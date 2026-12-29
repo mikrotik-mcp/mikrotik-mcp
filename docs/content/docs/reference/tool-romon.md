@@ -41,7 +41,7 @@ Add an interface entry to the RoMON port table (`/tool romon port add`) — cont
 | ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from` | No       | Copy a stable .id to one unused interface with disabled=true and replacement secrets. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 | `interface` | No       | Interface, or 'all' for the default entry `{"default":"all","type":"string"}`                                                           |
-| `cost`      | No       | Path cost for the overlay `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                   |
+| `cost`      | No       | Path cost for the overlay `{"type":"integer","minimum":0,"maximum":4294967295}`                                                         |
 | `secrets`   | No       | `{"type":"string"}`                                                                                                                     |
 | `forbid`    | No       | Forbid RoMON on this interface `{"type":"boolean"}`                                                                                     |
 | `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                                                                    |

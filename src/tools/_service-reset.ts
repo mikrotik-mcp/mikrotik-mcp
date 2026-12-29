@@ -52,23 +52,37 @@ const registry = "/container/config";
 const dhcpConfig = "/ip/dhcp-server/config";
 const appSettings = "/app/settings";
 const appSources = ["app-store-urls", "registry-mirrors"];
-const maskSettings = [mirror, advanced, registry, dhcpConfig];
+const email = "/tool/e-mail";
+const sms = "/tool/sms";
+const romon = "/tool/romon";
+const maskSettings = [mirror, advanced, registry, dhcpConfig, email, sms, romon];
 
 /** Never send current source lists or account secrets over the management channel. */
 function protectedProjection(menu: string, path: string) {
   const hash = `[:convert ("${serviceSalt}" . $item) from=raw to=hex transform=sha512]`;
   if (menu === appSettings)
     return `:foreach key in={"app-store-urls";"registry-mirrors"} do={ :local hashes [:toarray ""]; :if ([:typeof ($state->$key)]!="array") do={ :error "Unknown sources" }; :foreach item in=($state->$key) do={ :set hashes ($hashes,${hash}) }; :set ($state->$key) $hashes }; `;
+  if (menu === romon)
+    return `:local list [${path} get secrets]; :if ([:typeof $list]!="array") do={ :error "Unknown RoMON secrets" }; :local item [:serialize to=json options=json.no-string-conversion value=$list]; :set ($state->"secrets") ${hash}; `;
   if (!maskSettings.includes(menu)) return "";
-  return Object.keys(resetCredentials[menu]!)
-    .map(
-      (key) =>
-        `:do { :local item [${path} get ${key}]; :if ([:typeof $item]!="str") do={ :error "Cannot verify credential" }; :set ($state->"${key}") ${hash} } on-error={ :error "Cannot verify credential" }; `,
-    )
-    .join("");
+  return (
+    (menu === sms ? ':set ($state->"last-ussd"); :set ($state->"status"); ' : "") +
+    Object.keys(resetCredentials[menu]!)
+      .map(
+        (key) =>
+          `:do { :local item [${path} get ${key}]; :if ([:typeof $item]!="str") do={ :error "Cannot verify credential" }; :set ($state->"${key}") ${hash} } on-error={ :error "Cannot verify credential" }; `,
+      )
+      .join("")
+  );
 }
 
 export const resetWarnings: Readonly<Record<string, string>> = {
+  [email]:
+    "Supply server, port, from, vrf, user (empty for anonymous), tls=yes or starttls, tls-version of at least 1.2 and certificate-verification=yes. Pair the user with a replacement password in secret. Hostnames are reapplied with set. No test message is sent.",
+  [sms]:
+    "Turn off reception. Repeat the allowed-number list. Supply port, channel, receive-enabled=false, polling, sms-storage and remove-sent-sms-after-send. Supply a nonempty number list and secret. A named port is reapplied with the number list. Replace any existing SIM PIN via sim_pin. A wrong PIN can lock the SIM.",
+  [romon]:
+    "Disable RoMON first. Supply enabled=false, id (all zeros for automatic) and a nonempty comma-separated list in secret. Check all port overrides before enabling.",
   [dhcpConfig]:
     "Supply accounting, interim-update, store-leases-disk and secret (empty, same-as-user or a fixed RADIUS password). This changes every DHCP server.",
   [mirror]:
@@ -96,6 +110,11 @@ export function protectedReset(
   inputs: Record<string, string | undefined>,
 ) {
   if (!maskSettings.includes(menu)) return;
+  if (menu === email && !!values.user !== !!inputs.secret)
+    return "Error: Supply the SMTP user and secret together.";
+  if (menu === romon && (!inputs.secret || inputs.secret.split(",").some((s) => !s.trim())))
+    return "Error: Supply a nonempty list of RoMON secrets.";
+  if (menu === sms && !inputs.secret) return "Error: Supply a replacement SMS secret.";
   const preview = new Cmd(cmd.build());
   const expected: Record<string, string> = {};
   for (const [field, input] of Object.entries(resetCredentials[menu]!)) {
@@ -107,7 +126,9 @@ export function protectedReset(
       preview.set(field, `<${input}>`);
       cmd.set(field, value);
     }
-    expected[field] = serviceDigest(value ?? "");
+    expected[field] = serviceDigest(
+      menu === romon ? JSON.stringify(value!.split(",")) : (value ?? ""),
+    );
   }
   if (
     menu === registry &&
@@ -128,22 +149,35 @@ export function protectedReset(
   )
     return "Error: Supply the private username with its password and the PayPal user with its password and signature.";
   const condition =
-    menu === mirror
-      ? "[/system package local-update mirror get enabled]=false"
-      : menu === advanced
-        ? "[/user-manager advanced get paypal-allow]=false"
-        : undefined;
-  // CHR 7.26rc4 can silently replace a changed IPv4 server with :: during reset.
-  const servers =
+    menu === sms
+      ? "[/tool sms get receive-enabled]=false"
+      : menu === romon
+        ? "[/tool romon get enabled]=false"
+        : menu === mirror
+          ? "[/system package local-update mirror get enabled]=false"
+          : menu === advanced
+            ? "[/user-manager advanced get paypal-allow]=false"
+            : undefined;
+  // CHR 7.26rc4 can replace mirror IPv4 addresses with ::, SMTP names with 0.0.0.0,
+  // and a repeated SMS port with none. SMS set also clears omitted sender restrictions.
+  let followup: Cmd | undefined;
+  if (menu === email && !ipaddr.isValid(String(values.server)))
+    followup = new Cmd("/tool e-mail set").set("server", values.server!);
+  if (menu === sms && values.port !== "none")
+    followup = new Cmd("/tool sms set")
+      .set("port", values.port!)
+      .set("allowed-number", values["allowed-number"]!);
+  if (
     menu === mirror &&
     ["primary-server", "secondary-server"].some((k) => ipaddr.IPv4.isValid(String(values[k])))
-      ? `; ${new Cmd("/system package local-update mirror set")
-          .set("primary-server", values["primary-server"]!)
-          .set("secondary-server", values["secondary-server"]!)
-          .build()}`
-      : "";
-  const guard = (c: string) =>
-    condition ? `:if (${condition}) do={ ${c}${servers} } else={ :put "skipped" }` : c;
+  )
+    followup = new Cmd("/system package local-update mirror set")
+      .set("primary-server", values["primary-server"]!)
+      .set("secondary-server", values["secondary-server"]!);
+  const guard = (c: string) => {
+    const body = followup ? `${c}; ${followup.build()}` : c;
+    return condition ? `:if (${condition}) do={ ${body} } else={ :put "skipped" }` : body;
+  };
   return { preview: guard(preview.build()), command: guard(cmd.build()), expected };
 }
 
@@ -265,6 +299,11 @@ export async function readServiceState(
           delete parts[key];
         parts["registry-url"] ??= "";
       }
+      if (menu === email) {
+        delete parts["last-status"];
+        delete parts["last-address"];
+      }
+      if (menu === romon) delete parts["current-id"];
       if (menu === mirror) delete parts["software-id"];
       if (menu === "/dude") {
         if (parts.status !== "stopped") return;
@@ -389,6 +428,7 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
     ["vrf", ["/ip vrf"]],
     ["lan-bridge", ["/interface bridge"]],
     ["hardware-port", ["/port"]],
+    ["port", ["/port", "/interface lte"]],
     ["radsec-certificate", ["/certificate"]],
     ["interfaces", menu === wirelessCap ? ["/interface wireless"] : links],
     ["bridge", ["/interface bridge"]],
@@ -405,7 +445,7 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
     ["allowed-interface-list", ["/interface list"]],
   ] as const) {
     const names = values[key];
-    if (names === undefined) continue;
+    if (names === undefined || (key === "port" && (menu !== sms || names === "none"))) continue;
     if (
       menu === "/user-manager" &&
       (key === "certificate" || key === "radsec-certificate") &&
@@ -443,6 +483,8 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
         const count = await executeMikrotikCommand(`:put [:len [${find.build()}]]`, ctx);
         if (!/^\d+$/.test(count.trim())) return `Error: Cannot verify ${key}.`;
         matches += Number(count);
+        // Serial ports also exist on devices without the LTE menu.
+        if (key === "port" && matches === 1) break;
       }
       if (matches !== 1) return `Error: Supply one exact existing name per entry for ${key}.`;
     }
@@ -452,6 +494,26 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
 export function serviceResetError(menu: string, current: Record<string, string>, values: Values) {
   if (Object.hasOwn(resetWarnings, menu)) {
     const required: Record<string, string[]> = {
+      [email]: [
+        "server",
+        "port",
+        "from",
+        "user",
+        "vrf",
+        "tls",
+        "tls-version",
+        "certificate-verification",
+      ],
+      [sms]: [
+        "port",
+        "channel",
+        "allowed-number",
+        "receive-enabled",
+        "polling",
+        "sms-storage",
+        "remove-sent-sms-after-send",
+      ],
+      [romon]: ["enabled", "id"],
       [dhcpConfig]: ["accounting", "interim-update", "store-leases-disk"],
       [mirror]: ["enabled", "primary-server", "secondary-server", "check-interval"],
       [registry]: ["memory-high", "memory-max", "swap-max"],
@@ -465,6 +527,11 @@ export function serviceResetError(menu: string, current: Record<string, string>,
       required[menu]!.some((k) => values[k] === undefined) ||
       values.enabled === true ||
       (menu === appSettings && values["auto-update"] !== false) ||
+      (menu === romon && current.enabled !== "no") ||
+      (menu === sms &&
+        (current["receive-enabled"] !== "no" ||
+          values["receive-enabled"] !== false ||
+          (current["allowed-number"] && values["allowed-number"] !== current["allowed-number"]))) ||
       (menu === mirror && current.enabled !== "no") ||
       (menu === advanced &&
         (values["paypal-allow"] !== false || current["paypal-allow"] !== "no")) ||
@@ -660,6 +727,10 @@ export function serviceMatches(
     return actual === containerBytes(requested, key === "swap-max");
   if (key === "tmpdir" || key === "layer-dir")
     return actual.replace(/^\//, "") === requested.replace(/^\//, "");
+  if (key === "server" && ipaddr.isValid(requested))
+    return normalizedAddresses(actual) === normalizedAddresses(requested);
+  if (key === "id" && z.mac().safeParse(requested).success)
+    return actual.toUpperCase() === requested.toUpperCase();
   if (key === "primary-server" || key === "secondary-server")
     return normalizedAddresses(actual) === normalizedAddresses(requested);
   if (key === "store-leases-disk") {

@@ -1369,6 +1369,12 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/tool/e-mail": { values: "certificate-verification from port server tls tls-version user vrf" },
+  "/tool/romon": { values: "id", switches: "enabled" },
+  "/tool/sms": {
+    values: "allowed-number channel port sms-storage",
+    switches: "polling receive-enabled remove-sent-sms-after-send",
+  },
   "/app/settings": globalSetFields["/app/settings"]!,
   "/container/config": {
     values: "layer-dir memory-high memory-max registry-url swap-max tmpdir username",
@@ -1484,6 +1490,7 @@ export const resetSettingsFields: FieldMap = {
   "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
 };
 const otherResetFields: FieldMap = {
+  "/tool/romon/port": rowSetFields["/tool/romon/port"]!,
   "/system/ntp/key": rowSetFields["/system/ntp/key"]!,
   "/system/package/local-update/update-package-source":
     rowSetFields["/system/package/local-update/update-package-source"]!,
@@ -3593,6 +3600,10 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/tool/e-mail": { password: "secret" },
+  "/tool/romon": { secrets: "secret" },
+  "/tool/romon/port": { secrets: "secret" },
+  "/tool/sms": { secret: "secret", "sim-pin": "sim_pin" },
   "/system/ntp/key": { "key-val": "secret" },
   "/system/package/local-update/update-package-source": { password: "secret" },
   "/snmp/community": {

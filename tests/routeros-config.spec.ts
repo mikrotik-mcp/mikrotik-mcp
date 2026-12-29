@@ -2120,6 +2120,27 @@ const credentialCases: typeof hotspotCases = [
     },
   ],
 ];
+test("RoMON port reset requires a disabled port, unsigned cost and complete secret list", async () => {
+  for (const [changes, secret] of [
+    [{ cost: 4294967296 }, "ok"],
+    [{ interface: "all" }, "ok"],
+    [{ disabled: false }, "ok"],
+    [{}, "a,,b"],
+  ] as const) {
+    const properties = {
+      interface: "ether2",
+      cost: 355,
+      forbid: true,
+      disabled: true,
+      comment: "reviewed",
+      ...changes,
+    };
+    expect(
+      await run(resetTool, { menu: "/tool/romon/port", id: "*A", properties, secret }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 test("Credential resets reject unsafe targets, incomplete replacements and ignored key comments", async () => {
   for (const [i, patch, extra] of [
     [0, { "key-id": 0 }, {}],
@@ -2159,6 +2180,11 @@ test.each([
   ...iotCases,
   ...eventCases,
   ...credentialCases,
+  [
+    "/tool/romon/port",
+    { interface: "ether2", cost: 355, forbid: true, disabled: true, comment: "reviewed" },
+    { secret: "fixture-c,fixture-d" },
+  ] as (typeof credentialCases)[number],
 ])(
   "Access reset verifies %s and keeps credentials off the preview",
   async (menu, properties, credentials) => {
@@ -2225,6 +2251,10 @@ test.each([
       expect(plan.command).toContain("connected=no and auto-connect=no and ssl=yes");
     if (menu === "/iot/modbus/security-rules")
       expect(write).toContain("allowed-function-codes=3,4 ");
+    if (menu === "/tool/romon/port") {
+      expect(plan.command).toContain("!default and !dynamic and disabled=yes and interface=ether2");
+      expect(plan.command).toContain("/tool romon get enabled");
+    }
     if (menu === "/system/ntp/key") {
       expect(plan.command).toContain("/system ntp client servers find where auth-key=355");
       expect(plan.command).toContain("/system ntp server get auth-key");
@@ -5653,6 +5683,34 @@ const packageCases: [string, Record<string, string | number | boolean>, Record<s
       {},
     ],
     ["/dude", { "data-directory": "lab343/dude", enabled: false }, {}],
+    [
+      "/tool/e-mail",
+      {
+        server: "mail.example.invalid",
+        port: 587,
+        tls: "starttls",
+        "certificate-verification": "yes",
+        "tls-version": "min-1.2",
+        vrf: "main",
+        from: "lab@example.invalid",
+        user: "lab355",
+      },
+      { secret: "fixture-email" },
+    ],
+    [
+      "/tool/sms",
+      {
+        port: "serial0",
+        channel: 1,
+        "allowed-number": "+12025550123",
+        "receive-enabled": false,
+        "sms-storage": "modem",
+        polling: true,
+        "remove-sent-sms-after-send": true,
+      },
+      { secret: "fixture-sms", sim_pin: "089521" },
+    ],
+    ["/tool/romon", { enabled: false, id: "02:00:00:00:03:55" }, { secret: "fixture-a,fixture-b" }],
   ];
 test.each(packageCases)(
   "%s reset verifies all configured fields including protected replacements",
@@ -5672,6 +5730,7 @@ test.each(packageCases)(
       mismatch = false;
     command.mockReset().mockImplementation(async (c) => {
       if (c.includes("/console inspect")) return inspect;
+      if (c.includes("/interface lte find where")) return "0";
       if (c.includes("find where")) return "1";
       if (c.includes(" reset ")) {
         wrote = true;
@@ -5684,7 +5743,13 @@ test.each(packageCases)(
           .update(item)
           .digest("hex");
       for (const [key, input] of Object.entries(account))
-        value[key] = digest(wrote ? credentials[input]! : "old");
+        value[key] = digest(
+          wrote
+            ? key === "secrets"
+              ? JSON.stringify(credentials[input]!.split(","))
+              : credentials[input]!
+            : "old",
+        );
       if (menu === "/container/config")
         Object.assign(value, {
           "memory-high": 1572864,
@@ -5723,6 +5788,16 @@ test.each(packageCases)(
                 : String(v);
       expect(plan.command.replaceAll('"', "")).toContain(` ${k}=${s}`);
     }
+    if (menu === "/tool/e-mail")
+      expect(plan.command).toContain("; /tool e-mail set server=mail.example.invalid");
+    if (menu === "/tool/sms") {
+      expect(plan.command).toContain("/tool sms get receive-enabled");
+      expect(plan.command.replaceAll('"', "")).toContain(
+        "; /tool sms set port=serial0 allowed-number=+12025550123",
+      );
+      expect(plan.command).not.toContain("089521");
+    }
+    if (menu === "/tool/romon") expect(plan.command).toContain("/tool romon get enabled");
     if (menu === "/system/package/local-update/mirror")
       expect(plan.command).toContain(
         "; /system package local-update mirror set primary-server=192.0.2.1 secondary-server=",
@@ -5730,7 +5805,9 @@ test.each(packageCases)(
     const confirmed = { ...request, confirm_target: plan.confirm_target };
     for (const [field, input] of Object.entries(account)) {
       expect(plan.command.replaceAll('"', "")).toContain(` ${field}=<${input}>`);
-      expect(await run(resetTool, { ...confirmed, [input]: "changed" })).toContain("changed");
+      expect(
+        await run(resetTool, { ...confirmed, [input]: input === "sim_pin" ? "4321" : "changed" }),
+      ).toContain("changed");
       expect(await run(resetTool, { ...confirmed, [input]: undefined })).toContain("Error:");
       expect(
         await run(resetTool, { ...confirmed, properties: { ...properties, [field]: "unsafe" } }),
@@ -5753,6 +5830,13 @@ test("rejects lossy time and memory values and misplaced reset credentials befor
     ["/container/config", { "registry-url": "https://name:password\x40registry.test" }],
     ["/iot/modbus", { "disable-security-rules": true }],
     ["/user-manager", { "accounting-port": 65536 }],
+    ["/tool/e-mail", { tls: "no" }],
+    ["/tool/e-mail", { "certificate-verification": "no" }],
+    ["/tool/e-mail", { server: "0.0.0.0" }],
+    ["/tool/e-mail", { port: 65536 }],
+    ["/tool/sms", { channel: 4294967296 }],
+    ["/tool/sms", { "allowed-number": "" }],
+    ["/tool/romon", { id: "ff:ff:ff:ff:ff:ff" }],
   ] as const)
     expect(await run(resetTool, { menu, properties })).toContain("Error:");
   for (const secret of ["unexpected", "hidden\0value"])
