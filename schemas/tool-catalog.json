@@ -12061,11 +12061,24 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "wifi_passphrase": {
+            "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "pattern": "^[ -~]+$"
+          },
+          "wifi_eap_password": {
+            "description": "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "trap_community_id": {
             "description": "For /snmp only. Select an existing /snmp/community by stable .id from read_routeros_table. Never pass the community name. Check the trap targets and version before changing the community.",
             "type": "string",
@@ -12304,7 +12317,11 @@
               "/ipv6/firewall/filter",
               "/ipv6/firewall/mangle",
               "/ipv6/firewall/nat",
-              "/ipv6/firewall/raw"
+              "/ipv6/firewall/raw",
+              "/interface/wifi/configuration",
+              "/interface/wifi/network",
+              "/interface/wifi/network/radio",
+              "/interface/wifi/security"
             ]
           },
           "id": {
@@ -15175,6 +15192,10 @@
               "/ipv6/firewall/mangle",
               "/ipv6/firewall/nat",
               "/ipv6/firewall/raw",
+              "/interface/wifi/configuration",
+              "/interface/wifi/network",
+              "/interface/wifi/network/radio",
+              "/interface/wifi/security",
               "/interface/ethernet/switch/l3hw-settings",
               "/interface/ethernet/switch/l3hw-settings/advanced",
               "/interface/ethernet/switch/qos/settings",
@@ -15249,9 +15270,6 @@
               "/interface/macsec",
               "/interface/ppp-client",
               "/interface/ppp-server",
-              "/interface/wifi/configuration",
-              "/interface/wifi/network",
-              "/interface/wifi/network/radio",
               "/interface/wireless/connect-list",
               "/interface/xfrm",
               "/iot/bluetooth/advertisers/ad-structures",
@@ -15315,7 +15333,6 @@
               "/interface/pptp-client",
               "/interface/sstp-client",
               "/interface/wifi/access-list",
-              "/interface/wifi/security",
               "/interface/wireless/access-list",
               "/interface/wireless/security-profiles",
               "/iot/bluetooth",

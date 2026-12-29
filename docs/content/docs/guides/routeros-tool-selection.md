@@ -620,6 +620,32 @@ Use `reset_routeros_properties` for an unreferenced custom action. Even disabled
 - For email, specify a recipient. RouterOS stores `email-start-tls` on the action, but `/tool/e-mail` controls the actual TLS mode.
 - For a script action, specify a reviewed saved script and `confirm_scripts=true`. A logging rule that references this action can run the script on every matching message.
 
+## Reset a disabled WiFi profile or network
+
+Use `reset_routeros_properties` with the stable row ID and `disabled=true`. Keep the current `name` for `/interface/wifi/configuration` and `/interface/wifi/security`, the current `ssid` for `/interface/wifi/network`, or the current `labels` for `/interface/wifi/network/radio`. Select a local row. Managed networks and radios must be changed on their controller.
+
+```json
+{
+  "menu": "/interface/wifi/configuration",
+  "id": "*A",
+  "properties": {
+    "name": "Office",
+    "disabled": true,
+    "mode": "ap",
+    "ssid": "Office",
+    "security": "Office-WPA",
+    "beacon-interval": "125ms",
+    "comment": ""
+  }
+}
+```
+
+Omitted overrides can disappear, including VLAN and authentication settings. The previous comment can survive a reset. Use an empty comment to clear it. Use `edit_routeros_item` for individual changes.
+
+If the row stores a credential, supply its replacement through the separate `wifi_passphrase` or `wifi_eap_password` input on a trusted client. Specify WPA2 or WPA3 authentication. For EAP include a username, PEAP or TTLS and server certificate verification. Use the `security.` prefix on these properties in configuration and network rows. Never put passwords in `properties` or the reason.
+
+Review the redacted preview and repeat the same inputs with `confirm_target`. If the server restarts, preview again. Verification covers stored overrides on that disabled row. Check inherited security, VLANs and dependent interfaces before enabling it.
+
 ## Reset WiFi CAP or CAPsMAN settings
 
 Use `configure_routeros_settings` to change individual overrides. For example, `unset: ["caps-man-names"]` removes the manager name filter. An empty list such as `interfaces=""` stays configured. Use full names for interfaces, interface lists, certificates and datapaths. RouterOS can expand a prefix to an unintended object.

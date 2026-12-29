@@ -1,7 +1,9 @@
 import {
   resetFields,
   resetSettingsFields,
+  resetCredentials,
   firewallResetFields,
+  wifiResetFields,
   verifiedResetSettings,
   rowAddFields,
   rowSetFields,
@@ -1550,9 +1552,9 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
     expect(info.unset).toEqual([]);
     const names = [spec.values, spec.switches, spec.bare].filter(Boolean).join(" ").split(" ");
     expect([...info.values, ...info.switches]).toEqual(names);
-    if (menu === "/snmp") {
-      expect(info.credential_inputs).toEqual(["trap_community_id"]);
-      names.push("trap-community");
+    if (resetCredentials[menu]) {
+      expect(info.credential_inputs).toEqual(Object.values(resetCredentials[menu]!));
+      names.push(...Object.keys(resetCredentials[menu]!));
     }
     expect(bindings(path, [])).toContainEqual(
       expect.objectContaining({
@@ -1564,6 +1566,147 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
   expect(cliToolForQuery("/system reset-configuration")).not.toBe(resetTool);
   expect(cliToolForQuery("/interface reset-counters")).not.toBe(resetTool);
   expect(command).not.toHaveBeenCalled();
+});
+
+function wifiRead(menu: string, row: Record<string, unknown>, saved = row) {
+  const spec = wifiResetFields[menu]!;
+  const fields = [
+    "numbers",
+    ...`${spec.values} ${spec.switches}`.split(" "),
+    ...Object.keys(resetCredentials[menu] ?? {}),
+  ];
+  let wrote = false;
+  command.mockReset().mockImplementation(async (cmd) => {
+    if (cmd.includes("/console inspect"))
+      return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+    if (cmd.includes(" get number=")) return JSON.stringify(wrote ? saved : row);
+    if (cmd.includes(" reset numbers=")) {
+      wrote = true;
+      return "";
+    }
+    if (cmd.includes("find where name=")) return "1";
+    return "";
+  });
+}
+
+test.each(Object.keys(wifiResetFields))(
+  "%s reset previews all overrides on a disabled local row",
+  async (menu) => {
+    const spec = wifiResetFields[menu]!;
+    const key = menu.endsWith("/radio") ? "labels" : menu.endsWith("/network") ? "ssid" : "name";
+    const base = { [key]: "Lab", disabled: true };
+    const row = { ".id": "*A", ...base, managed: false };
+    const examples: Record<string, string> = {
+      "aaa.mac-caching": "1m",
+      "aaa.interim-update": "1m",
+      "beacon-interval": "125ms",
+    };
+    for (const k of `${spec.values} ${spec.switches}`.split(" ")) {
+      const value =
+        k === key
+          ? "Lab"
+          : k === "disabled"
+            ? true
+            : spec.switches!.split(" ").includes(k)
+              ? false
+              : (configChoices[menu]?.[k]?.[0] ?? examples[k] ?? "1");
+      wifiRead(menu, row);
+      const result = await run(resetTool, { menu, id: "*A", properties: { ...base, [k]: value } });
+      expect(result, `${menu} ${k}`).not.toContain("Error:");
+      const plan = JSON.parse(z.string().parse(result));
+      expect(plan.command).toContain("find where .id=*A and disabled=yes");
+      if (key !== "name") expect(plan.command).toContain("and managed=no");
+      expect(plan.command.replaceAll('"', "")).toContain(
+        ` ${k}=${value === true ? "yes" : value === false ? "no" : String(value)} `,
+      );
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+    }
+    for (const field of Object.keys(resetCredentials[menu] ?? {})) {
+      const input = resetCredentials[menu]![field]!;
+      const prefix = menu.endsWith("/security") ? "" : "security.";
+      const properties =
+        input === "wifi_passphrase"
+          ? { ...base, [`${prefix}authentication-types`]: "wpa2-psk" }
+          : {
+              ...base,
+              [`${prefix}authentication-types`]: "wpa2-eap",
+              [`${prefix}eap-username`]: "lab",
+              [`${prefix}eap-methods`]: "peap",
+              [`${prefix}eap-certificate-mode`]: "verify-certificate",
+            };
+      const args = { menu, id: "*A", properties, [input]: "private-test-key" };
+      wifiRead(menu, row);
+      const plan = JSON.parse(z.string().parse(await run(resetTool, args)));
+      expect(plan.command.replaceAll('"', "")).toContain(` ${field}=<${input}>`);
+      expect(JSON.stringify(plan)).not.toContain("private-test-key");
+      expect(command.mock.calls.some(([cmd]) => cmd.includes("private-test-key"))).toBe(false);
+      expect(
+        await run(resetTool, {
+          ...args,
+          [input]: "another-test-key",
+          confirm_target: plan.confirm_target,
+        }),
+      ).toContain("changed");
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+      expect(await run(resetTool, { ...args, confirm_target: plan.confirm_target })).toContain(
+        "unconfirmed",
+      );
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(`${field}=private-test-key`))).toBe(
+        true,
+      );
+    }
+  },
+);
+
+test("WiFi network reset guards identity, saved secrets and precise beacon interval", async () => {
+  const menu = "/interface/wifi/network";
+  const properties = {
+    ssid: "Lab",
+    disabled: true,
+    "beacon-interval": "125ms",
+    "hide-ssid": false,
+    "security.authentication-types": "wpa3-psk,wpa2-psk",
+  };
+  const input = { menu, id: "*A", properties };
+  const row = { ".id": "*A", ssid: "Lab", disabled: true, managed: false };
+  for (const bad of [
+    { disabled: false },
+    { managed: true },
+    { ssid: "Lab2" },
+    { ".id": "*B" },
+    { "security.passphrase": "a".repeat(128) },
+  ]) {
+    wifiRead(menu, { ...row, ...bad });
+    expect(await run(resetTool, input)).toContain("Verify the disabled");
+  }
+  for (const extra of [
+    { disabled: false },
+    { ssid: "" },
+    { "security.passphrase": "private-test-key" },
+    { "beacon-interval": "125.1ms" },
+  ]) {
+    command.mockReset();
+    expect(await run(resetTool, { ...input, properties: { ...properties, ...extra } })).toContain(
+      "Error:",
+    );
+    expect(command).not.toHaveBeenCalled();
+  }
+  const saved = {
+    ...row,
+    ...properties,
+    "security.authentication-types": ["wpa2-psk", "wpa3-psk"],
+    "beacon-interval": "00:00:00.125",
+  };
+  wifiRead(menu, row, saved);
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  expect(plan.command).toContain("and !security.passphrase and !security.eap-password");
+  const apply = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, apply)).toContain("verified");
+  wifiRead(menu, row, { ...saved, "beacon-interval": "00:00:00.126" });
+  expect(await run(resetTool, apply)).toContain("unconfirmed");
+  wifiRead(menu, { ...row, comment: "edited" });
+  expect(await run(resetTool, apply)).toContain("changed");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
 });
 
 const firewallRow = {

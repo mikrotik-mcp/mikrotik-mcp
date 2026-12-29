@@ -3,6 +3,19 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "wifi_passphrase": {
+      "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[ -~]+$"
+    },
+    "wifi_eap_password": {
+      "description": "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "trap_community_id": {
       "description": "For /snmp only. Select an existing /snmp/community by stable .id from read_routeros_table. Never pass the community name. Check the trap targets and version before changing the community.",
       "type": "string",
@@ -241,7 +254,11 @@
         "/ipv6/firewall/filter",
         "/ipv6/firewall/mangle",
         "/ipv6/firewall/nat",
-        "/ipv6/firewall/raw"
+        "/ipv6/firewall/raw",
+        "/interface/wifi/configuration",
+        "/interface/wifi/network",
+        "/interface/wifi/network/radio",
+        "/interface/wifi/security"
       ]
     },
     "id": {

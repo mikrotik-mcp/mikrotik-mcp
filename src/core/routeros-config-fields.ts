@@ -2737,7 +2737,17 @@ export const firewallResetFields: FieldMap = Object.fromEntries(
       ];
     }),
 );
-export const resetFields: FieldMap = { ...otherResetFields, ...firewallResetFields };
+export const wifiResetFields: FieldMap = {
+  "/interface/wifi/configuration": rowSetFields["/interface/wifi/configuration"]!,
+  "/interface/wifi/network": rowSetFields["/interface/wifi/network"]!,
+  "/interface/wifi/network/radio": rowSetFields["/interface/wifi/network/radio"]!,
+  "/interface/wifi/security": rowSetFields["/interface/wifi/security"]!,
+};
+export const resetFields: FieldMap = {
+  ...otherResetFields,
+  ...firewallResetFields,
+  ...wifiResetFields,
+};
 
 function firewallAddFields(menu: string) {
   return { values: `${dedicatedEditFields[menu]!.values} copy-from disabled place-before` };
@@ -3409,6 +3419,12 @@ export const ponCredentials = {
 } as const;
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
   "/snmp": { "trap-community": "trap_community_id" },
+  "/interface/wifi/configuration": stationCredentials,
+  "/interface/wifi/network": stationCredentials,
+  "/interface/wifi/security": {
+    passphrase: "wifi_passphrase",
+    "eap-password": "wifi_eap_password",
+  },
 };
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
@@ -3436,10 +3452,7 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
   "/interface/pptp-client": { password: "ppp_password" },
   "/caps-man/actual-interface-configuration": { "security.passphrase": "wifi_passphrase" },
   "/routing/ospf/interface-template": { "auth-key": "ospf_auth_key" },
-  "/interface/wifi/security": {
-    passphrase: "wifi_passphrase",
-    "eap-password": "wifi_eap_password",
-  },
+
   "/file/sync": { password: "sync_password" },
   "/interface/wifi/access-list": { passphrase: "wifi_passphrase" },
   ...Object.fromEntries(
