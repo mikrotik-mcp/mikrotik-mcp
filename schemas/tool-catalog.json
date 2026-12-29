@@ -12061,11 +12061,17 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "tcp_md5_key": {
+            "description": "Explicit replacement for a disabled BGP connection's TCP authentication key. Never put it in properties.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "wifi_passphrase": {
             "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
             "type": "string",
@@ -12321,7 +12327,9 @@
               "/interface/wifi/configuration",
               "/interface/wifi/network",
               "/interface/wifi/network/radio",
-              "/interface/wifi/security"
+              "/interface/wifi/security",
+              "/routing/bgp/template",
+              "/routing/bgp/connection"
             ]
           },
           "id": {
@@ -15196,6 +15204,8 @@
               "/interface/wifi/network",
               "/interface/wifi/network/radio",
               "/interface/wifi/security",
+              "/routing/bgp/template",
+              "/routing/bgp/connection",
               "/interface/ethernet/switch/l3hw-settings",
               "/interface/ethernet/switch/l3hw-settings/advanced",
               "/interface/ethernet/switch/qos/settings",
@@ -15346,7 +15356,6 @@
               "/ip/smb/shares",
               "/ip/tftp",
               "/mpls/ldp",
-              "/routing/bgp/template",
               "/routing/ospf/interface-template",
               "/routing/rip/interface-template",
               "/system/package/local-update/update-package-source",
@@ -15383,7 +15392,6 @@
               "/ppp/profile",
               "/ppp/secret",
               "/radius",
-              "/routing/bgp/connection",
               "/routing/fantasy",
               "/system/scheduler",
               "/system/script",
@@ -40426,7 +40434,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that initiates or accepts a BGP session. Since 7.20 supply `name`, `remote_address`, `instance` and `local_role` for the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, `ebgp-peer`. For `address_families` pass a comma-separated list, e.g. `\"ip\"` or `\"ip,ipv6,l2vpn\"`. For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `\"3m\"` or `\"180s\"`. `input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. Requires RouterOS v7 with the routing package.",
+      "description": "Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that initiates or accepts a BGP session. Supply `remote_address` for a peer or prefix. For unnumbered BGP omit it and set `local_address` to the exact interface name. Since 7.20 supply `name`, `instance` and `local_role` for the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, `ebgp-peer`. For `address_families` pass a comma-separated list, e.g. `\"ip\"` or `\"ip,ipv6,l2vpn\"`. For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `\"3m\"` or `\"180s\"`. `input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. Requires RouterOS v7 with the routing package.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -40570,8 +40578,9 @@
             "description": "Unique connection name"
           },
           "remote_address": {
+            "description": "Peer IP or prefix (remote.address). Omit for unnumbered BGP with a local interface. Required on RouterOS v6.",
             "type": "string",
-            "description": "Peer IP address (remote.address)"
+            "minLength": 1
           },
           "remote_as": {
             "anyOf": [
@@ -40632,7 +40641,7 @@
             ]
           },
           "local_address": {
-            "description": "Local source address (local.address)",
+            "description": "Local source address or exact interface name for unnumbered BGP (local.address)",
             "type": "string"
           },
           "local_port": {
@@ -40758,7 +40767,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "remote_address"]
+        "required": ["name"]
       }
     },
     {

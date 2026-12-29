@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "tcp_md5_key": {
+      "description": "Explicit replacement for a disabled BGP connection's TCP authentication key. Never put it in properties.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
     "wifi_passphrase": {
       "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
       "type": "string",
@@ -258,7 +264,9 @@
         "/interface/wifi/configuration",
         "/interface/wifi/network",
         "/interface/wifi/network/radio",
-        "/interface/wifi/security"
+        "/interface/wifi/security",
+        "/routing/bgp/template",
+        "/routing/bgp/connection"
       ]
     },
     "id": {

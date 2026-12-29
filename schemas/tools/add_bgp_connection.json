@@ -142,8 +142,9 @@
       "description": "Unique connection name"
     },
     "remote_address": {
+      "description": "Peer IP or prefix (remote.address). Omit for unnumbered BGP with a local interface. Required on RouterOS v6.",
       "type": "string",
-      "description": "Peer IP address (remote.address)"
+      "minLength": 1
     },
     "remote_as": {
       "anyOf": [
@@ -204,7 +205,7 @@
       ]
     },
     "local_address": {
-      "description": "Local source address (local.address)",
+      "description": "Local source address or exact interface name for unnumbered BGP (local.address)",
       "type": "string"
     },
     "local_port": {
@@ -330,5 +331,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "remote_address"]
+  "required": ["name"]
 }

@@ -45,11 +45,28 @@ import {
   quoted,
 } from "../core/routeros";
 
+/** Without a peer address RouterOS discovers a neighbor on the exact local interface. */
+export async function unnumberedBgpError(ctx: ToolContext, local?: string, source?: string) {
+  if (!local?.trim())
+    return "Error: Supply remote_address or an exact local interface for unnumbered BGP.";
+  const query = new Cmd("/interface print count-only where").raw(`name=${quoted(local)}`);
+  if ((await executeMikrotikCommand(query.build(), ctx)).trim() !== "1")
+    return "Error: Unnumbered BGP requires an exact local interface name.";
+  if (source) {
+    const copy = new Cmd("/routing bgp connection print count-only where")
+      .set(".id", source)
+      .raw("and !remote.address");
+    if ((await executeMikrotikCommand(copy.build(), ctx)).trim() !== "1")
+      return "Error: An unnumbered copy requires a source without a remote address.";
+  }
+}
+
 async function addBgpRow(
   path: "/routing bgp connection" | "/routing bgp template",
   cmd: Cmd,
   ctx: ToolContext,
   { copy_from: source, save_to: file }: { copy_from?: string; save_to?: string },
+  unnumbered?: string,
 ) {
   try {
     if (source) {
@@ -63,13 +80,16 @@ async function addBgpRow(
       const problem = await bgpFileError(ctx, file);
       if (problem) return problem;
     }
-    return await addVerifiedRow(
-      path,
-      cmd,
-      ctx,
-      { copy_from: source },
-      file ? (id) => checkBgpOutput(ctx, path, id, file) : undefined,
-    );
+    return await addVerifiedRow(path, cmd, ctx, { copy_from: source }, async (id) => {
+      if (unnumbered) {
+        const check = new Cmd(`${path} print count-only where`)
+          .set(".id", id)
+          .raw(`and !remote.address and local.address=${quoted(unnumbered)}`);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Unnumbered BGP creation unconfirmed. Verify the local interface and remote address.";
+      }
+      if (file) return checkBgpOutput(ctx, path, id, file);
+    });
   } catch {
     return "Error: Could not verify the BGP row. Check the table before retrying.";
   }
@@ -88,7 +108,7 @@ async function explicitInstances(device?: string) {
 const UNSUPPORTED =
   "BGP is not available on this device (requires RouterOS v7 with the routing package).";
 
-const tcpKey = z
+export const bgpTcpKey = z
   .string()
   .min(1)
   .max(80)
@@ -280,7 +300,7 @@ export const routingBgpTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that " +
-      "initiates or accepts a BGP session. Since 7.20 supply `name`, `remote_address`, `instance` and `local_role` for " +
+      "initiates or accepts a BGP session. Supply `remote_address` for a peer or prefix. For unnumbered BGP omit it and set `local_address` to the exact interface name. Since 7.20 supply `name`, `instance` and `local_role` for " +
       "the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, " +
       '`ebgp-peer`. For `address_families` pass a comma-separated list, e.g. `"ip"` or `"ip,ipv6,l2vpn"`. ' +
       'For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `"3m"` or `"180s"`. ' +
@@ -302,14 +322,25 @@ export const routingBgpTools: ToolModule = [
       output_remove_private_as: z.boolean().optional(),
 
       name: z.string().describe("Unique connection name"),
-      remote_address: z.string().describe("Peer IP address (remote.address)"),
+      remote_address: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "Peer IP or prefix (remote.address). Omit for unnumbered BGP with a local interface. Required on RouterOS v6.",
+        ),
       remote_as: bgpConfederationAs.optional(),
       remote_port: portNumber().optional().describe("Peer TCP port (remote.port)"),
       as: bgpAs.optional(),
       local_role: role
         .optional()
         .describe("local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, …"),
-      local_address: z.string().optional().describe("Local source address (local.address)"),
+      local_address: z
+        .string()
+        .optional()
+        .describe(
+          "Local source address or exact interface name for unnumbered BGP (local.address)",
+        ),
       local_port: portNumber().optional().describe("Local TCP port (local.port)"),
       router_id: z.string().optional().describe("Override router-id for this connection"),
       cluster_id: z.string().optional().describe("Route-reflector cluster ID (cluster-id)"),
@@ -320,7 +351,7 @@ export const routingBgpTools: ToolModule = [
       multihop: z.boolean().optional().describe("Allow non-directly-connected peers"),
       nexthop_choice: nexthopChoice.optional().describe("default, force-self, or propagate"),
       use_bfd: z.boolean().optional().describe("Use BFD for fast failure detection (use-bfd)"),
-      tcp_md5_key: tcpKey.optional().describe("TCP MD5 authentication key (tcp-md5-key)"),
+      tcp_md5_key: bgpTcpKey.optional().describe("TCP MD5 authentication key (tcp-md5-key)"),
       connect: z.boolean().optional().describe("Actively initiate the TCP session (connect)"),
       listen: z.boolean().optional().describe("Accept incoming TCP session (listen)"),
       input_filter: z
@@ -402,9 +433,14 @@ export const routingBgpTools: ToolModule = [
         return "Error: Configure router ID, cluster ID and AS path selection on the BGP instance.";
       if (modern && (!a.instance || !a.local_role?.trim()))
         return "Error: RouterOS 7.20+ requires instance and local_role.";
+      if (a.remote_address === undefined) {
+        if (legacy) return "Error: RouterOS v6 BGP peers require remote_address.";
+        const problem = await unnumberedBgpError(ctx, a.local_address, a.copy_from);
+        if (problem) return problem;
+      }
       const builder = new Cmd(legacy ? "/routing bgp peer add" : "/routing bgp connection add")
         .set("name", a.name)
-        .set(legacy ? "remote-address" : "remote.address", a.remote_address)
+        .opt(legacy ? "remote-address" : "remote.address", a.remote_address)
         .opt(legacy ? "remote-as" : "remote.as", a.remote_as)
         .opt(legacy ? "remote-port" : "remote.port", a.remote_port)
         .opt("instance", a.instance)
@@ -444,7 +480,14 @@ export const routingBgpTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       const cmd = connectionOptions.append(builder, a);
-      if (a.copy_from || a.save_to) return addBgpRow("/routing bgp connection", cmd, ctx, a);
+      if (a.copy_from || a.save_to || a.remote_address === undefined)
+        return addBgpRow(
+          "/routing bgp connection",
+          cmd,
+          ctx,
+          a,
+          a.remote_address === undefined ? a.local_address : undefined,
+        );
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -500,7 +543,7 @@ export const routingBgpTools: ToolModule = [
       multihop: z.boolean().optional(),
       nexthop_choice: nexthopChoice.optional(),
       use_bfd: z.boolean().optional(),
-      tcp_md5_key: tcpKey.optional(),
+      tcp_md5_key: bgpTcpKey.optional(),
       connect: z.boolean().optional(),
       listen: z.boolean().optional(),
       input_filter: z.string().optional(),

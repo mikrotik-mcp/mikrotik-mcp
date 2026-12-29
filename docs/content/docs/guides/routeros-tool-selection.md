@@ -157,6 +157,27 @@ Use `input_allow_as` from 0 to 10. Set `hold_time` to `infinity` or 3 to 65535 w
 
 For authorized BGP troubleshooting, `save_to` on a connection or template names a new local `.pcap` file. This persistent setting can store sensitive routing information and consume disk space. Check template consumers first. The tool checks existing files and configured destinations, then verifies the setting by row ID. A disabled connection may have no file yet. Clear the setting with `unset: ["save_to"]` on `update_bgp_connection` or `unset: ["save-to"]` on `edit_routeros_item` for `/routing/bgp/template`. Clearing the setting leaves existing files intact.
 
+Use `reset_routeros_properties` for one disabled connection or custom template. Supply the stable row ID, current name and `disabled=true`. Inspect the current configuration first. On a connection, specify the exact instance, local role and remote address. For unnumbered BGP, omit `remote.address` and supply the exact local interface as `local.address`. This removes any previous remote address. To create that connection with `add_bgp_connection`, omit `remote_address` and supply `local_address`. RouterOS v6 requires `remote_address`. Provide a replacement for a stored TCP key using the separate `tcp_md5_key` input on a trusted client. The preview hides the key. Repeat the same inputs with `confirm_target` after reviewing the changes.
+
+```json
+{
+  "menu": "/routing/bgp/connection",
+  "id": "*A",
+  "properties": {
+    "name": "edge",
+    "disabled": true,
+    "instance": "core",
+    "local.role": "ebgp",
+    "remote.address": "192.0.2.2",
+    "remote.as": 64513,
+    "input.filter": "edge-in",
+    "output.filter-chain": "edge-out"
+  }
+}
+```
+
+Reset can clear remote AS restrictions, template references and route filters. On CHR 7.26rc4, comments, `connect`, `listen` and TTL overrides could persist. An empty comment clears the previous one. Verification covers requested local fields. Check inherited policy and every dependent connection before enabling a peer or template. For a partial change use `update_bgp_connection` or `edit_routeros_item` on a template.
+
 ## OSPF and IS-IS neighbors
 
 Use `diagnose_ospf_adjacency` with `instance` to select one OSPF process on both devices. Set `instance_a` and `instance_b` when their local names differ. The tool resolves the area name on each interface through the local area table and compares `area-id` and `instance-id`. It leaves ambiguous links unresolved. On a shared network, two routers that are neither DR nor BDR can stay in 2-Way.

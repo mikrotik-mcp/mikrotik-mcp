@@ -4,6 +4,7 @@ import {
   resetCredentials,
   firewallResetFields,
   wifiResetFields,
+  bgpResetFields,
   verifiedResetSettings,
   rowAddFields,
   rowSetFields,
@@ -1568,8 +1569,8 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
   expect(command).not.toHaveBeenCalled();
 });
 
-function wifiRead(menu: string, row: Record<string, unknown>, saved = row) {
-  const spec = wifiResetFields[menu]!;
+function profileRead(menu: string, row: Record<string, unknown>, saved = row) {
+  const spec = resetFields[menu]!;
   const fields = [
     "numbers",
     ...`${spec.values} ${spec.switches}`.split(" "),
@@ -1584,10 +1585,214 @@ function wifiRead(menu: string, row: Record<string, unknown>, saved = row) {
       wrote = true;
       return "";
     }
-    if (cmd.includes("find where name=")) return "1";
+    if (cmd.includes("/file find where")) return "0";
+    if (cmd.includes("find where name=") || cmd.includes("print count-only where name="))
+      return "1";
     return "";
   });
 }
+
+const peer = {
+  name: "edge",
+  disabled: true,
+  instance: "lab",
+  "local.role": "ebgp",
+  "remote.address": "192.0.2.1",
+};
+test.each(Object.keys(bgpResetFields))(
+  "%s reset previews every local field and guards the disabled row",
+  async (menu) => {
+    const conn = menu.endsWith("/connection");
+    const spec = bgpResetFields[menu]!;
+    const base = conn ? peer : { name: "edge", disabled: true };
+    const row = { ".id": "*A", ...base };
+    const examples: Record<string, string | number> = {
+      afi: "ip,ipv6",
+      as: "1.2",
+      "cisco-vpls-nlri-len-fmt": "bits",
+      "hold-time": "3m",
+      "keepalive-time": "1.25s",
+      "input.add-path": "ip",
+      "output.add-path": "ipv6",
+      "input.attr-error-handling": "revised",
+      "nexthop-choice": "force-self",
+      "output.default-originate": "never",
+      "output.redistribute": "connected",
+      "save-to": "lab.pcap",
+      "remote.as": "1.2/1.3",
+      "local.address": "ether1",
+      "local.port": 1179,
+      "remote.port": 179,
+      "local.ttl": 2,
+      "remote.ttl": 251,
+      "input.allow-as": 4,
+      "input.limit-process-routes-ipv4": 55,
+      "input.limit-process-routes-ipv6": 56,
+      "output.default-prepend": 1,
+      "input.affinity": 17,
+      "output.affinity": "input",
+    };
+    const keys = `${spec.values} ${spec.switches}`.split(" ");
+    expect(keys.length).toBe(conn ? 57 : 45);
+    for (const k of keys) {
+      const value =
+        (base as Record<string, string | boolean>)[k] ??
+        (spec.switches!.split(" ").includes(k) ? false : (examples[k] ?? "Lab"));
+      profileRead(menu, row);
+      const result = await run(resetTool, { menu, id: "*A", properties: { ...base, [k]: value } });
+      expect(result, `${menu} ${k}`).not.toContain("Error:");
+      const plan = JSON.parse(z.string().parse(result));
+      expect(plan.command).toContain("find where .id=*A and disabled=yes");
+      expect(plan.command).toContain(conn ? "and !tcp-md5-key" : "and !default");
+      expect(plan.command.replaceAll('"', "")).toContain(
+        ` ${k}=${value === true ? "yes" : value === false ? "no" : String(value)} `,
+      );
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+    }
+  },
+);
+
+test("add_bgp_connection supports an exact unnumbered interface without inheriting a remote address", async () => {
+  const args = {
+    name: "edge",
+    instance: "lab",
+    local_role: "ebgp",
+    local_address: "ether1",
+    disabled: true,
+  };
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
+  expect(await run("add_bgp_connection", args)).toContain("verified *F");
+  expect(command.mock.calls[1]?.[0]).toContain("local.address=ether1");
+  expect(command.mock.calls[1]?.[0]).not.toContain("remote.address=");
+  expect(command.mock.calls[3]?.[0]).toContain('and !remote.address and local.address="ether1"');
+  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run("add_bgp_connection", { ...args, copy_from: "*A" })).toContain(
+    "without a remote address",
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockReset();
+  expect(await run("add_bgp_connection", { ...args, local_address: undefined })).toContain(
+    "remote_address",
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("unnumbered BGP checks the exact interface and verifies removal of the remote endpoint", async () => {
+  const menu = "/routing/bgp/connection";
+  const row = { ".id": "*A", ...peer };
+  const properties = {
+    name: "edge",
+    disabled: true,
+    instance: "lab",
+    "local.role": "ebgp",
+    "local.address": "ether1",
+  };
+  const input = { menu, id: "*A", properties };
+  profileRead(menu, row, { ".id": "*A", ...properties });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  expect(plan.command).not.toContain("remote.address=");
+  expect(command.mock.calls[0]?.[0]).toBe('/interface print count-only where name="ether1"');
+  const apply = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, apply)).toContain("verified");
+  profileRead(menu, row, { ...row, ...properties });
+  expect(await run(resetTool, apply)).toContain("unconfirmed");
+  command.mockReset().mockResolvedValueOnce("0");
+  expect(
+    await run(resetTool, { ...input, properties: { ...properties, "local.address": "eth" } }),
+  ).toContain("exact local interface");
+});
+
+test("BGP approval protects the peer key, validates session options and rejects stale state", async () => {
+  const menu = "/routing/bgp/connection";
+  const row = { ".id": "*A", ...peer };
+  const input = { menu, id: "*A", properties: peer };
+  for (const invalid of [
+    { disabled: false },
+    { instance: "" },
+    { "remote.address": "" },
+    { "local.role": "bad" },
+    { "input.allow-as": 11 },
+    { "remote.as": "01.2" },
+    { as: "1.2/1.3" },
+    { "local.ttl": 256 },
+    { "remote.port": "0179" },
+    { "keepalive-time": "1.001s" },
+    { "hold-time": "4.5s" },
+    { "tcp-md5-key": "inline" },
+  ]) {
+    command.mockReset();
+    expect(await run(resetTool, { ...input, properties: { ...peer, ...invalid } })).toContain(
+      "Error:",
+    );
+    expect(command).not.toHaveBeenCalled();
+  }
+  profileRead(menu, { ...row, "tcp-md5-key": "a".repeat(128) });
+  expect(await run(resetTool, input)).toContain("replacement");
+  const withKey = { ...input, tcp_md5_key: "private-test-key" };
+  const plan = JSON.parse(z.string().parse(await run(resetTool, withKey)));
+  expect(plan.command.replaceAll('"', "")).toContain("tcp-md5-key=<tcp_md5_key>");
+  expect(JSON.stringify(plan)).not.toContain(withKey.tcp_md5_key);
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(withKey.tcp_md5_key))).toBe(false);
+  const apply = { ...withKey, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, { ...apply, tcp_md5_key: "another-key" })).toContain("changed");
+  profileRead(menu, { ...row, "tcp-md5-key": "b".repeat(128) });
+  expect(await run(resetTool, apply)).toContain("changed");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+  profileRead(menu, { ...row, "tcp-md5-key": "a".repeat(128) }, row);
+  expect(await run(resetTool, apply)).toContain("unconfirmed");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("tcp-md5-key=private-test-key"))).toBe(
+    true,
+  );
+});
+
+test("BGP verifies confederations and fractional times, retaining template order and prefix length", async () => {
+  const menu = "/routing/bgp/connection";
+  const properties = {
+    ...peer,
+    "remote.as": "1.2/1.3",
+    "remote.address": "2001:0db8::/64",
+    "keepalive-time": "1.25s",
+    afi: "ipv6,ip",
+    templates: "one,two",
+  };
+  const input = { menu, id: "*A", properties };
+  const row = { ".id": "*A", ...peer };
+  const saved = {
+    ...row,
+    ...properties,
+    "remote.as": "65538/65539",
+    "remote.address": "2001:db8::/64",
+    "keepalive-time": "00:00:01.250",
+    afi: ["ip", "ipv6"],
+    templates: ["one", "two"],
+  };
+  profileRead(menu, row, saved);
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  const apply = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, apply)).toContain("verified");
+  for (const bad of [
+    { "remote.as": "65538/65540" },
+    { "remote.address": "2001:db8::/65" },
+    { "keepalive-time": "00:00:01.240" },
+    { templates: ["two", "one"] },
+  ]) {
+    profileRead(menu, row, { ...saved, ...bad });
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+  }
+  profileRead("/routing/bgp/template", { ...row, default: true });
+  expect(
+    await run(resetTool, {
+      menu: "/routing/bgp/template",
+      id: "*A",
+      properties: { name: "edge", disabled: true },
+    }),
+  ).toContain("non-default");
+});
 
 test.each(Object.keys(wifiResetFields))(
   "%s reset previews all overrides on a disabled local row",
@@ -1610,7 +1815,7 @@ test.each(Object.keys(wifiResetFields))(
             : spec.switches!.split(" ").includes(k)
               ? false
               : (configChoices[menu]?.[k]?.[0] ?? examples[k] ?? "1");
-      wifiRead(menu, row);
+      profileRead(menu, row);
       const result = await run(resetTool, { menu, id: "*A", properties: { ...base, [k]: value } });
       expect(result, `${menu} ${k}`).not.toContain("Error:");
       const plan = JSON.parse(z.string().parse(result));
@@ -1635,7 +1840,7 @@ test.each(Object.keys(wifiResetFields))(
               [`${prefix}eap-certificate-mode`]: "verify-certificate",
             };
       const args = { menu, id: "*A", properties, [input]: "private-test-key" };
-      wifiRead(menu, row);
+      profileRead(menu, row);
       const plan = JSON.parse(z.string().parse(await run(resetTool, args)));
       expect(plan.command.replaceAll('"', "")).toContain(` ${field}=<${input}>`);
       expect(JSON.stringify(plan)).not.toContain("private-test-key");
@@ -1676,7 +1881,7 @@ test("WiFi network reset guards identity, saved secrets and precise beacon inter
     { ".id": "*B" },
     { "security.passphrase": "a".repeat(128) },
   ]) {
-    wifiRead(menu, { ...row, ...bad });
+    profileRead(menu, { ...row, ...bad });
     expect(await run(resetTool, input)).toContain("Verify the disabled");
   }
   for (const extra of [
@@ -1697,14 +1902,14 @@ test("WiFi network reset guards identity, saved secrets and precise beacon inter
     "security.authentication-types": ["wpa2-psk", "wpa3-psk"],
     "beacon-interval": "00:00:00.125",
   };
-  wifiRead(menu, row, saved);
+  profileRead(menu, row, saved);
   const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
   expect(plan.command).toContain("and !security.passphrase and !security.eap-password");
   const apply = { ...input, confirm_target: plan.confirm_target };
   expect(await run(resetTool, apply)).toContain("verified");
-  wifiRead(menu, row, { ...saved, "beacon-interval": "00:00:00.126" });
+  profileRead(menu, row, { ...saved, "beacon-interval": "00:00:00.126" });
   expect(await run(resetTool, apply)).toContain("unconfirmed");
-  wifiRead(menu, { ...row, comment: "edited" });
+  profileRead(menu, { ...row, comment: "edited" });
   expect(await run(resetTool, apply)).toContain("changed");
   expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
 });

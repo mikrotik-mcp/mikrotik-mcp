@@ -2737,6 +2737,14 @@ export const firewallResetFields: FieldMap = Object.fromEntries(
       ];
     }),
 );
+const template = rowSetFields["/routing/bgp/template"]!;
+export const bgpResetFields: FieldMap = {
+  "/routing/bgp/template": template,
+  "/routing/bgp/connection": {
+    values: `${template.values} instance local.address local.port local.role local.ttl remote.address remote.allowed-as remote.as remote.port remote.ttl`,
+    switches: `${template.switches} connect listen`,
+  },
+};
 export const wifiResetFields: FieldMap = {
   "/interface/wifi/configuration": rowSetFields["/interface/wifi/configuration"]!,
   "/interface/wifi/network": rowSetFields["/interface/wifi/network"]!,
@@ -2747,6 +2755,7 @@ export const resetFields: FieldMap = {
   ...otherResetFields,
   ...firewallResetFields,
   ...wifiResetFields,
+  ...bgpResetFields,
 };
 
 function firewallAddFields(menu: string) {
@@ -3417,7 +3426,7 @@ export const ponCredentials = {
   "registration-id": "pon_registration_id",
   "serial-number": "pon_serial_number",
 } as const;
-export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+const editableResetCredentials: Readonly<Record<string, Record<string, string>>> = {
   "/snmp": { "trap-community": "trap_community_id" },
   "/interface/wifi/configuration": stationCredentials,
   "/interface/wifi/network": stationCredentials,
@@ -3425,6 +3434,10 @@ export const resetCredentials: Readonly<Record<string, Record<string, string>>> 
     passphrase: "wifi_passphrase",
     "eap-password": "wifi_eap_password",
   },
+};
+export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  ...editableResetCredentials,
+  "/routing/bgp/connection": { "tcp-md5-key": "tcp_md5_key" },
 };
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
@@ -3435,7 +3448,7 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
     "authentication-password": "authentication_password",
     "encryption-password": "encryption_password",
   },
-  ...resetCredentials,
+  ...editableResetCredentials,
   "/interface/wireless/access-list": {
     "private-pre-shared-key": "wifi_passphrase",
     "management-protection-key": "management_protection_key",
