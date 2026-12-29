@@ -212,7 +212,11 @@ test("each singleton previews its exact field set and emits only the confirmed p
         ? { properties: { "pckt-limit": 128 }, expected: "pckt-limit=128" }
         : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
+    if (menu === "/system/health/settings")
+      command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     command.mockResolvedValueOnce("");
+    if (menu === "/system/health/settings")
+      command.mockResolvedValueOnce(JSON.stringify(properties));
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
     if (
@@ -231,7 +235,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
     expect(
       await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
     ).toContain("accepted");
-    expect(command.mock.calls[0]?.[0]).toBe(
+    expect(command.mock.calls[menu === "/system/health/settings" ? 1 : 0]?.[0]).toBe(
       `/${menu.slice(1).replaceAll("/", " ")} set ${expected}`,
     );
   }
@@ -1447,11 +1451,18 @@ test.each([
     "fan-target-temp=58 fan-full-speed-temp=65 fan-control-interval=30s fan-min-speed-percent=12 fan-mode=manual use-fan=main use-fan2=auxiliary fan-switch=auto",
   ],
 ] as const)("validates hardware and service settings in %s", async (menu, properties, expected) => {
+  if (menu === "/system/health/settings")
+    command.mockResolvedValueOnce(
+      ["self set cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join("\n"),
+    );
   command.mockResolvedValueOnce("");
+  if (menu === "/system/health/settings") command.mockResolvedValueOnce(JSON.stringify(properties));
   expect(
     await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
   ).toContain("accepted");
-  expect(command.mock.calls[0]?.[0]).toBe(`/${menu.slice(1).replaceAll("/", " ")} set ${expected}`);
+  expect(command.mock.calls[menu === "/system/health/settings" ? 1 : 0]?.[0]).toBe(
+    `/${menu.slice(1).replaceAll("/", " ")} set ${expected}`,
+  );
 });
 test.each([
   [
@@ -6850,6 +6861,148 @@ test("Wi-Fi multi-passphrase copies require an existing source and a replacement
     expect(cmd).toContain(part);
 });
 
+test.each(["mode", "reset", "wps"])(
+  "RouterBOARD %s reset checks physical settings and rechecks the script policy",
+  async (button) => {
+    const menu = `/system/routerboard/${button}-button`,
+      path = `/system routerboard ${button}-button`;
+    const inspect = buttonArgs.replace("self set", "self reset"),
+      state = "enabled: no\r\nhold-time: 0s..1m\r\non-event: ";
+    const properties = { enabled: true, "hold-time": "3..5", "on-event": "dark-mode" };
+    const request = { menu, properties, confirm_scripts: true };
+    for (const extra of [
+      { "hold-time": "3..61" },
+      { "hold-time": "5..1" },
+      { "on-event": ":put 1" },
+      { "on-event": "" },
+    ])
+      expect(
+        await run(resetTool, { ...request, properties: { ...properties, ...extra } }),
+      ).toContain("Error:");
+    expect(await run(resetTool, { ...request, confirm_scripts: false })).toContain(
+      "confirm_scripts",
+    );
+    expect(command).not.toHaveBeenCalled();
+    const allow = () =>
+      command
+        .mockResolvedValueOnce("*F")
+        .mockResolvedValueOnce("read;test")
+        .mockResolvedValueOnce(inspect);
+    allow().mockResolvedValueOnce("");
+    expect(await run(resetTool, request)).toContain("hardware");
+    allow().mockResolvedValueOnce(state);
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    expect(plan.command).toBe(`${path} reset enabled=yes hold-time=3..5 on-event=dark-mode`);
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("read,policy");
+    expect(await run(resetTool, apply)).toContain("policy");
+    allow().mockResolvedValueOnce(state.replace("enabled: no", "enabled: yes"));
+    expect(await run(resetTool, apply)).toContain("changed");
+    expect(command.mock.calls.every(([c]) => !c.startsWith(`${path} reset`))).toBe(true);
+    for (const [hold, outcome] of [
+      ["3s..5s", "verified"],
+      ["3s..6s", "unconfirmed"],
+    ] as const) {
+      allow()
+        .mockResolvedValueOnce(state)
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("true")
+        .mockResolvedValueOnce(hold);
+      expect(await run(resetTool, apply)).toContain(outcome);
+      expect(command.mock.calls.at(-3)?.[0]).toBe(plan.command);
+    }
+    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(state);
+    const clear = JSON.parse(
+      z.string().parse(await run(resetTool, { menu, properties: { enabled: false } })),
+    );
+    expect(clear.command).toBe(`${path} reset enabled=no on-event="" hold-time=0s..1m`);
+  },
+);
+test("thermal reset binds every current control and verifies saved fan settings and protection", async () => {
+  const menu = "/system/health/settings";
+  const properties = {
+    "fan-min-speed-percent": 12,
+    "fan-target-temp": 58,
+    "fan-full-speed-temp": 65,
+    "fan-control-interval": "00:00:30",
+    "fan-mode": "manual",
+    "use-fan": "main",
+    "use-fan2": "auxiliary",
+    "fan-switch": "auto",
+    "fan-on-threshold": 45,
+    "cpu-overtemp-check": true,
+    "cpu-overtemp-threshold": 100,
+    "cpu-overtemp-startup-delay": "1m",
+  };
+  const request = { menu, properties };
+  for (const extra of [
+    { "cpu-overtemp-check": false },
+    { "fan-switch": "off" },
+    { "fan-target-temp": 66 },
+    { "fan-full-speed-temp": 57 },
+    { "fan-min-speed-percent": 101 },
+    { "fan-control-interval": "30.1s" },
+  ])
+    expect(await run(resetTool, { menu, properties: { ...properties, ...extra } })).toContain(
+      "Error:",
+    );
+  expect(command).not.toHaveBeenCalled();
+  const inspect = ["self reset cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join(
+    "\n",
+  );
+  const state = Object.entries(properties)
+    .map(([k, v]) => `${k}: ${v === true ? "yes" : v}`)
+    .join("\r\n");
+  command.mockResolvedValueOnce(inspect.replace("child use-fan2 arg", ""));
+  expect(await run(resetTool, request)).toContain("arguments");
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(state);
+  expect(await run(resetTool, { menu, properties: { "fan-mode": "auto" } })).toContain(
+    "Repeat every",
+  );
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(`${state}\r\nactive-fan: main`);
+  const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+  expect(plan.command).toBe(
+    "/system health settings reset fan-min-speed-percent=12 fan-target-temp=58 fan-full-speed-temp=65 fan-control-interval=00:00:30 fan-mode=manual use-fan=main use-fan2=auxiliary fan-switch=auto fan-on-threshold=45 cpu-overtemp-check=yes cpu-overtemp-threshold=100 cpu-overtemp-startup-delay=1m",
+  );
+  const apply = { ...request, confirm_target: plan.confirm_target };
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(state.replace("58", "57"));
+  expect(await run(resetTool, apply)).toContain("changed");
+  for (const [secondary, outcome] of [
+    ["auxiliary", "verified"],
+    ["main", "unconfirmed"],
+  ] as const) {
+    const saved = {
+      ...properties,
+      "use-fan2": secondary,
+      "cpu-overtemp-startup-delay": "00:01:00",
+      "fan-control-interval": "30s",
+    };
+    command
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce(`${state}\r\nactive-fan: auxiliary`)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify(saved));
+    expect(await run(resetTool, apply)).toContain(outcome);
+    expect(command.mock.calls.at(-2)?.[0]).toBe(plan.command);
+  }
+});
+test("fan-only changes reject absent options and unverified settings", async () => {
+  const menu = "/system/health/settings";
+  const apply = () =>
+    run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "fan-mode": "manual", "use-fan2": "auxiliary" },
+    });
+  command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
+  expect(await apply()).toContain("Cannot verify support for use-fan2");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce("self set cmd\nchild fan-mode arg\nchild use-fan2 arg")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('{"fan-mode":"manual","use-fan2":"main"}');
+  expect(await apply()).toContain("unconfirmed");
+});
 test("thermal controls require the exact set menu and all requested hardware fields", async () => {
   const menu = "/system/health/settings";
   const properties = { "cpu-overtemp-check": true, "fan-on-threshold": 45 };

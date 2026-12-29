@@ -425,34 +425,48 @@ const thermalFields = {
   "fan-on-threshold": z.int(),
 };
 
+const healthMenu = "/system/health/settings";
+function thermalMatches(
+  saved: Record<string, unknown>,
+  changes: NonNullable<z.infer<typeof properties>>,
+) {
+  return Object.entries(changes).every(([key, value]) => {
+    const actual = saved?.[key];
+    if (key === "cpu-overtemp-startup-delay" || key === "fan-control-interval")
+      return (
+        typeof actual === "string" &&
+        exactRouterOSDurationSeconds(actual) === exactRouterOSDurationSeconds(String(value))
+      );
+    if (key === "cpu-overtemp-check") return actual === true || actual === "yes";
+    return actual === value || (typeof value === "number" && actual === String(value));
+  });
+}
+
 async function writeThermalSettings(
   cmd: Cmd,
   changes: NonNullable<z.infer<typeof properties>>,
   ctx: ToolContext,
 ) {
-  const available = await inspectArguments("/system/health/settings/set", ctx, true);
+  const available = await inspectArguments(`${healthMenu}/set`, ctx, true);
   for (const key of Object.keys(changes)) {
     if (!available?.has(key))
       return `Error: Cannot verify support for ${key} on this device. No settings changed.`;
   }
+  return applyThermal(cmd.build(), changes, ctx);
+}
+
+async function applyThermal(
+  command: string,
+  changes: NonNullable<z.infer<typeof properties>>,
+  ctx: ToolContext,
+) {
   try {
-    if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+    if ((await executeMikrotikCommand(command, ctx)).trim())
       return "Error: RouterOS rejected the thermal settings.";
     const read = new Cmd("/system health settings print as-value").jsonResult(true);
     const saved = JSON.parse(await executeMikrotikCommand(read, ctx));
-    if (
-      Object.entries(changes).every(([key, value]) => {
-        const actual = saved?.[key];
-        if (key === "cpu-overtemp-startup-delay" || key === "fan-control-interval")
-          return (
-            typeof actual === "string" &&
-            exactRouterOSDurationSeconds(actual) === exactRouterOSDurationSeconds(String(value))
-          );
-        if (key === "cpu-overtemp-check") return actual === true || actual === "yes";
-        return actual === value || (typeof value === "number" && actual === String(value));
-      })
-    )
-      return "Thermal settings verified. Monitor sensor readings on the device.";
+    if (thermalMatches(saved, changes))
+      return "Settings accepted. Thermal settings verified. Monitor sensor readings on the device.";
   } catch {
     // A disconnected session does not tell us whether the new thresholds took effect.
   }
@@ -2366,18 +2380,14 @@ const buttonFields = z
   })
   .partial();
 
-async function writeButton(
-  menu: string,
-  cmd: Cmd,
+function buttonScriptError(
+  ctx: ToolContext,
   changes: NonNullable<z.infer<typeof properties>>,
   confirmed: boolean | undefined,
-  ctx: ToolContext,
 ) {
   const name = changes["on-event"];
-  const hold = changes["hold-time"];
-  const path = cli(menu);
-  if (typeof name === "string" && name) {
-    const error = await eventScriptError(ctx, [name], confirmed, [
+  if (typeof name === "string" && name)
+    return eventScriptError(ctx, [name], confirmed, [
       "ftp",
       "reboot",
       "read",
@@ -2385,8 +2395,21 @@ async function writeButton(
       "test",
       "romon",
     ]);
-    if (error) return error;
-  }
+}
+const buttonWarning =
+  "Specify enabled. An omitted on-event clears the binding and an omitted hold-time becomes 0s..1m. Enabling requires a reviewed saved script and confirm_scripts=true. Check physical button behavior separately.";
+const thermalWarning =
+  "Repeat every current thermal control. Keep CPU overtemperature checks enabled and fan-switch on or auto. Check sensor readings and actual cooling after changing the settings.";
+async function writeButton(
+  menu: string,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  confirmed: boolean | undefined,
+  ctx: ToolContext,
+) {
+  const error = await buttonScriptError(ctx, changes, confirmed);
+  if (error) return error;
+  const path = cli(menu);
   // Unsupported buttons can have a command tree but no settings on the board.
   const available = await inspectArguments(`${menu}/set`, ctx, true);
   if (
@@ -2399,9 +2422,20 @@ async function writeButton(
     ).trim() !== "true"
   )
     return "Error: Cannot verify support for this button and its settings.";
+  return applyButton(path, cmd.build(), changes, ctx);
+}
+
+async function applyButton(
+  path: string,
+  command: string,
+  changes: NonNullable<z.infer<typeof properties>>,
+  ctx: ToolContext,
+) {
+  const name = changes["on-event"];
+  const hold = changes["hold-time"];
   const unknown = "Error: Button settings unconfirmed. Check the device before retrying.";
   try {
-    if ((await executeMikrotikCommand(cmd.build(), ctx)).trim()) return unknown;
+    if ((await executeMikrotikCommand(command, ctx)).trim()) return unknown;
     const checks: string[] = [];
     if (typeof name === "string")
       checks.push(`[:tostr [${path} get value-name=on-event]]=${quoted(name)}`);
@@ -2864,9 +2898,19 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "fan-min-speed-percent": z.int().min(0).max(100),
       "fan-target-temp": fanTemp,
       "fan-full-speed-temp": fanTemp,
-      "fan-control-interval": z.string().regex(/^(?:[5-9]|[12][0-9]|30)s$/, "Use 5s through 30s."),
+      "fan-control-interval": z.string().refine((value) => {
+        const seconds = exactRouterOSDurationSeconds(value);
+        return seconds !== null && seconds >= 5 && seconds <= 30;
+      }, "Use 5s through 30s."),
     })
-    .partial(),
+    .partial()
+    .refine(
+      (x) =>
+        x["fan-target-temp"] === undefined ||
+        x["fan-full-speed-temp"] === undefined ||
+        x["fan-target-temp"] <= x["fan-full-speed-temp"],
+      "The fan target cannot exceed the full-speed temperature.",
+    ),
   "/system/routerboard/mode-button": buttonFields,
   "/system/routerboard/reset-button": buttonFields,
   "/system/routerboard/wps-button": buttonFields,
@@ -3395,6 +3439,11 @@ const syncReplacement = syncPassword
 const ipsecReplacement = z.string().min(1).max(512).optional();
 const loraKey = z.string().min(1).max(4096).optional();
 const scepChallenge = z.string().min(1).max(512).optional();
+function hardwareResetWarning(menu: string) {
+  if (menu === healthMenu) return thermalWarning;
+  if (fieldChecks[menu] === buttonFields) return buttonWarning;
+}
+
 const resetInput = {
   script_source: z
     .string()
@@ -4451,6 +4500,7 @@ export const routerConfigTools: ToolModule = [
       const schedule = menu === "/system/scheduler";
       const monitor = menu === "/tool/traffic-monitor";
       const eventRow = schedule || monitor;
+      const button = fieldChecks[menu] === buttonFields;
       if (parsed.confirm_files && (menu !== netinstallRule || !properties))
         return "Error: Supply confirm_files only with Netinstall reset properties.";
       if (parsed.confirm_image_metadata_loss && (menu !== "/container" || !properties))
@@ -4529,6 +4579,7 @@ export const routerConfigTools: ToolModule = [
         : undefined;
       const warning =
         tunnelWarning ??
+        hardwareResetWarning(menu) ??
         ipsecResetWarnings[menu] ??
         resetWarnings[menu] ??
         containerWarning[menu] ??
@@ -4755,6 +4806,15 @@ export const routerConfigTools: ToolModule = [
         const issue = normalizeContainerReset(menu, properties, parsed.confirm_image_metadata_loss);
         if (issue) return issue;
       }
+      if (button) {
+        if (
+          typeof properties.enabled !== "boolean" ||
+          (properties.enabled && !properties["on-event"])
+        )
+          return `Error: ${buttonWarning}`;
+        properties["on-event"] ??= "";
+        properties["hold-time"] ??= "0s..1m";
+      }
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
       if (queue) {
@@ -4961,6 +5021,10 @@ export const routerConfigTools: ToolModule = [
         const problem = await checkListSource(ctx, source, list.data.file, id);
         if (problem) return problem;
       }
+      if (button) {
+        const issue = await buttonScriptError(ctx, properties, confirm_scripts);
+        if (issue) return issue;
+      }
       const args = await inspectArguments(`${menu}/reset`, ctx, true);
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -5079,6 +5143,27 @@ export const routerConfigTools: ToolModule = [
         }
         const raw = await executeMikrotikCommand(read, ctx);
         if (looksLikeError(raw)) return;
+        if (button) {
+          const current = parseKeyValues(raw);
+          if (
+            !["yes", "no"].includes(current.enabled ?? "") ||
+            !buttonRange(current["hold-time"] ?? "")
+          )
+            return;
+        }
+        if (menu === healthMenu) {
+          // The active fan can change independently of the configured cooling policy.
+          const current = parseKeyValues(raw);
+          delete current["active-fan"];
+          delete current["active-fan2"];
+          if (
+            !keys.length ||
+            keys.some((k) => !Object.hasOwn(current, k)) ||
+            Object.keys(current).some((k) => !Object.hasOwn(properties, k))
+          )
+            return;
+          return JSON.stringify(current);
+        }
         if (relay) {
           // Relay round-trip times change independently of the configured preference.
           if (parseKeyValues(raw)["prefer-relay-code"] === undefined) return;
@@ -5102,6 +5187,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && (button || menu === healthMenu))
+        return `Error: Cannot verify current hardware settings. ${warning}`;
       if (!before && eventRow)
         return "Error: Check the disabled row ID, name and current monitor interface.";
       if (!before && subscription)
@@ -5202,6 +5289,8 @@ export const routerConfigTools: ToolModule = [
         return JSON.stringify({ menu, id, command, warning, confirm_target: approval });
       if (confirm_target !== approval)
         return "Error: Device, command or target state changed. Preview again.";
+      if (button) return applyButton(path, command, properties, ctx);
+      if (menu === healthMenu) return applyThermal(command, properties, ctx);
       try {
         const sent = performance.now();
         const actual =
@@ -5626,11 +5715,7 @@ export const routerConfigTools: ToolModule = [
         return writeButton(menu, cmd, changes, confirm_scripts, ctx);
       if (menu === "/app/settings" && appSources.some((key) => changes[key] !== undefined))
         return writeAppSources(cmd, changes, ctx);
-      if (
-        menu === "/system/health/settings" &&
-        Object.keys(changes).some((key) => Object.hasOwn(thermalFields, key))
-      )
-        return writeThermalSettings(cmd, changes, ctx);
+      if (menu === healthMenu) return writeThermalSettings(cmd, changes, ctx);
       if (trap_community_id) {
         cmd.set("trap-community", trap_community_id);
         changes["trap-community"] = trap_community_id;
@@ -7523,7 +7608,9 @@ export const routerConfigTools: ToolModule = [
                   tool: "reset_routeros_properties",
                   id_required: !Object.hasOwn(resetSettingsFields, a.menu),
                   warning:
-                    accessWarnings[a.menu] ?? "Omitted properties can revert to device defaults.",
+                    hardwareResetWarning(a.menu) ??
+                    accessWarnings[a.menu] ??
+                    "Omitted properties can revert to device defaults.",
                 }
               : undefined,
         add: creator

@@ -237,6 +237,14 @@ On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand s
 
 Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
 
+## Reset RouterBOARD buttons and thermal controls
+
+Use `reset_routeros_properties` for [Mode](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/mode-button/), [Reset](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/reset-button/) or [WPS](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/wps-button/) button settings on supported boards. These menus control the script binding while RouterOS is running. They do not reset the device configuration.
+
+Supply `enabled` explicitly. To enable the button, select an existing reviewed script in `on-event` and set `confirm_scripts=true`. Keep the script's caller permission checks enabled and use only the permitted policies (`ftp`, `reboot`, `read`, `write`, `test`, `romon`). The preview fills an omitted `hold-time` with `0s..1m` and an omitted script with an empty binding when disabling. Check the preview and repeat the request with its `confirm_target`.
+
+For [thermal settings](https://manual.mikrotik.com/docs/cli-reference/system/health/settings/), use `configure_routeros_settings` to change individual controls. For a reset, supply every currently displayed control except the read-only `active-fan` and `active-fan2`. Keep CPU overtemperature checks enabled where available and select `auto` or `on` for `fan-switch`. The target temperature cannot exceed the full-speed temperature. Supply `use-fan2` only if the device advertises it. The tool checks stored values. Verify actual [cooling and sensor readings](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/health/) on the board.
+
 ## Reset stored scripts and global variables
 
 For a [stored script](https://manual.mikrotik.com/docs/cli-reference/system/script/), review its callers and stop any active job first. Existing schedulers and event handlers can run the new code immediately. Use `reset_routeros_properties` with `menu="/system/script"`, the stable `id`, `confirm_scripts=true` and the complete reviewed `script_source` outside `properties`. Include the current name, an explicit comma-separated policy and `dont-require-permissions=false` in `properties`. Empty strings clear policy, owner or comment. On 7.26rc4 omitted values can persist. Review the preview and submit the same request with `confirm_target`. Verification compares stored text and settings without running the script.
