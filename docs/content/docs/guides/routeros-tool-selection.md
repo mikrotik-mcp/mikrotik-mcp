@@ -326,6 +326,21 @@ Clearing an IoT buffer affects all stored entries in that buffer. Reset operatio
 
 `read_routeros_table` can project model-specific tables documented in the [MikroTik CLI reference](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/). For example, use `/interface/ethernet/switch/qos/profile` for traffic classes and `/interface/ethernet/switch/qos/port` for profile assignments. A switch chip may have different fields or no such menu. These paths are based on the manual and tested with mocked responses. Verify them on the intended model before relying on them.
 
+To find active [QoS profiles](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/qos/profile/) processed by the switch chip, use the following arguments with `read_routeros_table`.
+
+```json
+{
+  "menu": "/interface/ethernet/switch/qos/profile",
+  "fields": ["name", "traffic-class", "hw-offloaded"],
+  "filters": [
+    { "field": "inactive", "value": false },
+    { "field": "hw-offloaded", "value": true }
+  ]
+}
+```
+
+For [switch ACLs](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/acl/), select `customer-pcp` and `new-customer-pcp` to compare the matching and replacement priority. On a [PWR-LINE interface](https://manual.mikrotik.com/docs/cli-reference/interface/pwr-line/), select `running` and `slave` for link status. A missing flag can mean the device omitted the field. Treat it as unknown.
+
 The BFD authentication view excludes keys. The Back To Home file projection omits share URLs and keys. These views support inventory only. They do not provision keys, publish files or modify switch settings.
 
 ## CMR device status

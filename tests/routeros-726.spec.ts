@@ -6609,11 +6609,55 @@ test.each([
   expect(await run("read_routeros_table", { menu, fields: [secret] })).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(1);
 });
-test("switch QoS and PWR-LINE expose only the documented counters", async () => {
+test("hardware status filters keep false flags and project only the requested fields", async () => {
+  const menu = "/interface/ethernet/switch/qos/profile";
+  const fields = ["name", "traffic-class", "hw-offloaded"];
+  const filters = [
+    { field: "inactive", value: false },
+    { field: "hw-offloaded", value: true },
+  ];
+  expect(
+    printSelection(
+      "/interface ethernet switch qos profile print proplist=name,traffic-class,hw-offloaded where !inactive and hw-offloaded",
+    ),
+  ).toEqual({
+    tool: "read_routeros_table",
+    args: { menu, fields, filters },
+  });
+  const row = { ".id": "*1", name: "voice", "traffic-class": 3, "hw-offloaded": true };
+  command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [{ ...row, disabled: false }] }));
+  const result = await run("read_routeros_table", { menu, fields, filters });
+  expect(JSON.parse(z.string().parse(result)).rows).toEqual([row]);
+  const query = command.mock.calls[0][0];
+  expect(query).toContain("where !inactive and hw-offloaded");
+  expect(query).toContain("proplist=name,traffic-class,hw-offloaded");
+  expect(inventoryFields[menu]).not.toContain("hw-offloaded");
+  expect(await run("read_routeros_table", { menu, fields: ["running"] })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["/interface/ethernet/switch/acl", "new-customer-pcp", "4"],
+  ["/interface/ethernet/switch/qos/port", "running", "true"],
+  ["/interface/pwr-line", "slave", "false"],
+  ["/interface/w60g/station", "disabled", "false"],
+  ["/iot/gpio/digital", "disabled", "false"],
+  ["/lcd/interface", "default", "true"],
+  ["/routing/bfd/authentication", "transmit", "false"],
+  ["/system/ptp/port", "inactive", "true"],
+] as const)("%s reads the optional %s property by ID", async (menu, value_name, value) => {
+  command.mockResolvedValueOnce(`value=${value}\r\n`);
+  const result = await run("read_routeros_table", { menu, id: "*2", value_name });
+  expect(JSON.parse(z.string().parse(result)).values).toEqual({ [value_name]: value });
+  expect(command.mock.calls[0][0]).toContain(
+    `/${menu.slice(1).replaceAll("/", " ")} get number=*2 value-name=${value_name}`,
+  );
+});
+test("switch QoS and PWR-LINE expose documented counters and status flags", async () => {
   const menu = "/interface/ethernet/switch/qos/port",
     power = "/interface/pwr-line";
-  expect(tableQueryFields[menu].split(",")).toHaveLength(150);
-  expect(tableQueryFields[power].split(",")).toHaveLength(140);
+  expect(tableQueryFields[menu].split(",")).toHaveLength(152);
+  expect(tableQueryFields[power].split(",")).toHaveLength(143);
   for (const args of [
     { menu, fields: ["queue8-byte-use"] },
     { menu: power, print_mode: "usage" },
