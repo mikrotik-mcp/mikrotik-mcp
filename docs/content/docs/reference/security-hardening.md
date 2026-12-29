@@ -67,7 +67,7 @@ No tool-specific parameters.
 
 **Audit SSH Hardening** · Risk: **read**
 
-Read-only. Checks `/ip ssh`: strong-crypto (auto-fixable), RSA host-key below 2048 bits and host-key-type (report-only recommendation to migrate to ed25519 — regeneration invalidates known_hosts, so never auto-applied), and always-allow-password-login. Remediate the auto-fixable parts with harden_ssh_service.
+Read-only. Checks `/ip ssh`: strong-crypto (auto-fixable), RSA host-key below 2048 bits and unconditional password login (password-authentication or legacy always-allow-password-login). Only strong-crypto is eligible for harden_ssh_service.
 
 No tool-specific parameters.
 

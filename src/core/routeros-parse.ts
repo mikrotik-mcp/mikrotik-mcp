@@ -31,6 +31,19 @@ export function parseKeyValues(text: string): Record<string, string> {
   return out;
 }
 
+/** /ip ssh print puts each additional cipher on its own indented line. */
+export function parseSshSettings(text: string) {
+  const settings = parseKeyValues(text);
+  if (!settings.ciphers) return settings;
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trimStart().startsWith("ciphers:"));
+  for (const line of lines.slice(start + 1)) {
+    if (!/^[ \t]+[\w-]+[ \t]*$/.test(line)) break;
+    settings.ciphers += `,${line.trim()}`;
+  }
+  return settings;
+}
+
 const MONTHS: Record<string, number> = {
   jan: 0,
   feb: 1,

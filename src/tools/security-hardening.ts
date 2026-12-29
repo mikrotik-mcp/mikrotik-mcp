@@ -72,6 +72,7 @@ import { DANGEROUS, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry"
 import type { ToolModule } from "../core/registry";
 import { getDevice, resolveDeviceName } from "../core/runtime";
 import { looksLikeError } from "../core/routeros";
+import { parseSshSettings } from "../core/routeros-parse";
 import {
   HARDENING_CATEGORIES,
   auditCategory,
@@ -137,7 +138,7 @@ export async function fetchSecurityState(ctx: ToolContext): Promise<DeviceSecuri
     kv("/ipv6 settings print", ctx),
     safe("/ipv6 address print count-only", ctx),
     rows('/ip route print detail where dst-address="0.0.0.0/0"', ctx),
-    kv("/ip ssh print", ctx),
+    safe("/ip ssh print", ctx).then(parseSshSettings),
     rows("/ip service print detail", ctx),
     rows("/ip firewall service-port print detail", ctx),
     kv("/tool mac-server print", ctx),
@@ -488,9 +489,8 @@ const CATEGORY_TOOLS: CategoryTool[] = [
     auditTitle: "Audit SSH Hardening",
     auditDescription:
       "Read-only. Checks `/ip ssh`: strong-crypto (auto-fixable), RSA host-key below 2048 bits and " +
-      "host-key-type (report-only recommendation to migrate to ed25519 — regeneration invalidates " +
-      "known_hosts, so never auto-applied), and always-allow-password-login. Remediate the auto-fixable " +
-      "parts with harden_ssh_service.",
+      "unconditional password login (password-authentication or legacy always-allow-password-login). " +
+      "Only strong-crypto is eligible for harden_ssh_service.",
     fix: {
       name: "harden_ssh_service",
       title: "Harden SSH Service",

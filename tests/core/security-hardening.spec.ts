@@ -542,6 +542,24 @@ describe("ssh_hardening", () => {
     expect(f.fix).toBeUndefined();
   });
 
+  test("modern password-authentication supersedes the legacy SSH flag", () => {
+    for (const policy of ["yes", "yes-if-no-key", "no"]) {
+      const s = state({
+        ssh: { "password-authentication": policy, "always-allow-password-login": "yes" },
+      });
+      const f = auditCategory("ssh_hardening", s).find(
+        (x) => x.finding_id === "ssh:password-login",
+      );
+      if (policy === "yes") {
+        expect(f).toMatchObject({
+          target: "/ip ssh password-authentication",
+          proposed: "yes-if-no-key",
+          status: "needs_manual_review",
+        });
+        expect(f?.fix).toBeUndefined();
+      } else expect(f).toBeUndefined();
+    }
+  });
   test("does not flag a 2048-bit RSA key", () => {
     const s = state({
       ssh: { "strong-crypto": "yes", "host-key-type": "rsa", "host-key-size": "2048" },

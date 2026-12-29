@@ -2440,7 +2440,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/ip/smb": { values: "comment domain enabled interfaces" },
   "/ip/ssh": {
     values:
-      "forwarding-enabled host-key-size host-key-type known-hosts-trusted-subnets known-hosts-validation password-authentication publickey-authentication-options strong-crypto",
+      "ciphers forwarding-enabled host-key-size host-key-type known-hosts-trusted-subnets known-hosts-validation password-authentication publickey-authentication-options strong-crypto",
   },
   "/ip/traffic-flow": {
     values:

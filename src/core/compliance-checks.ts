@@ -214,6 +214,26 @@ export const ALL_CHECKS: ComplianceCheck[] = [
     severity: "critical",
     title: "None-crypto disabled",
     evaluate: (s) => {
+      const ciphers = s.ssh.ciphers;
+      if (ciphers) {
+        const list = ciphers.split(",").map((value) => value.trim());
+        if (list.includes("null"))
+          return {
+            status: "fail",
+            label: "SSH cipher list explicitly includes null",
+            detail: "Review client compatibility and select encrypted ciphers.",
+          };
+        if (list.includes("auto") && !isYes(s.ssh["strong-crypto"])) {
+          if (s.ssh["strong-crypto"] === undefined)
+            return { status: "skip", label: "Cannot assess auto without strong-crypto" };
+          return {
+            status: "fail",
+            label: "Automatic SSH policy permits unencrypted sessions",
+            detail: "Enable strong-crypto after checking client support.",
+          };
+        }
+        return { status: "pass", label: "None-crypto disabled" };
+      }
       const v = s.ssh["allow-none-crypto"];
       if (v === undefined) return { status: "skip", label: "SSH settings not available" };
       return isYes(v)

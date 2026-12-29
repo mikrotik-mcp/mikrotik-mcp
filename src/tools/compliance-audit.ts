@@ -29,7 +29,12 @@ import { READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { listDevices, resolveDeviceName } from "../core/runtime";
 import { looksLikeError } from "../core/routeros";
-import { parseCertExpiry, parseKeyValues, parseRecords } from "../core/routeros-parse";
+import {
+  parseCertExpiry,
+  parseKeyValues,
+  parseRecords,
+  parseSshSettings,
+} from "../core/routeros-parse";
 import { safe } from "../utils/safe-exec";
 
 /** Fetch all device state slices needed by the compliance engine. */
@@ -76,7 +81,7 @@ export async function fetchComplianceState(ctx: ToolContext): Promise<DeviceComp
   ]);
 
   // Parse structured outputs
-  const ssh = parseKeyValues(sshRaw);
+  const ssh = parseSshSettings(sshRaw);
   const services = servicesRaw ? parseRecords(servicesRaw).rows : [];
   const firewallFilter = firewallRaw ? parseRecords(firewallRaw).rows : [];
   const users = usersRaw ? parseRecords(usersRaw).rows : [];

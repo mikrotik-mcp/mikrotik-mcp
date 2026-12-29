@@ -356,6 +356,12 @@ Both endpoints need matching `cak` and `ckn` values. For a static pair, supply t
 
 Use `reset_routeros_counters` with scope `item` for one switch port or rule. Capture the old counters first. Read the device-specific [switch port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/reset-counters/) and [rule](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/reset-counters/) requirements. The tool does not fall back to a switch-wide reset if the chip rejects the selected ID.
 
+## SSH server settings
+
+Use `get_ssh_settings` to inspect `/ip/ssh`. Before changing ciphers, check client support and keep a separate management session open. With `set_ssh_settings`, supply `ciphers` as `aes-gcm`, `aes-ctr` or a comma-separated pair in the desired order. The tool verifies the full saved list. To use `auto`, enable `strong_crypto` first or in the same request. Test a new SSH connection before closing the original session.
+
+To clear host key validation exceptions for outbound SSH connections, pass `known_hosts_trusted_subnets` as an empty string. Check the router's known hosts first. For inbound logins, `password_authentication` set to `yes-if-no-key` permits password authentication for accounts without a configured key.
+
 ## Key material providers
 
 Use `add_routeros_item` or `edit_routeros_item` with `/system/keymat-provider`. Create a disabled row with a name and explicit type. Disable an existing provider before changing its key settings. Review dependent peers before enabling it separately.

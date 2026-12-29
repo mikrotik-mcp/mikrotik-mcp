@@ -52,6 +52,19 @@ function finding(state: DeviceComplianceState, id: string) {
 }
 
 describe("RouterOS compliance engine", () => {
+  test.each([
+    ["auto", "yes", "pass"],
+    ["auto", "no", "fail"],
+    ["auto", undefined, "skip"],
+    ["aes-gcm,aes-ctr", "no", "pass"],
+    ["aes-ctr,null", "no", "fail"],
+  ])("assesses SSH ciphers %s with strong-crypto %s", (ciphers, strong, expected) => {
+    const state = hardened();
+    state.ssh = { ciphers: ciphers!, ...(strong && { "strong-crypto": strong }) };
+    const result = finding(state, "ssh-none-crypto");
+    expect(result.status).toBe(expected);
+    expect(result.fix).toBeUndefined();
+  });
   test("a hardened snapshot passes every registered check and produces a complete report", () => {
     const report = runComplianceAudit(hardened());
     expect(report.totalChecks).toBe(ALL_CHECKS.length);

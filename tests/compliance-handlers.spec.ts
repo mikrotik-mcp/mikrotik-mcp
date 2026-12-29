@@ -41,6 +41,15 @@ beforeEach(() => {
 afterEach(() => setConfig(original));
 
 describe("compliance tools with offline RouterOS transcripts", () => {
+  test("modern SSH compliance sees each cipher even when null is on the second line", async () => {
+    command.mockResolvedValueOnce("ciphers: aes-gcm\r\n         null    \r\nstrong-crypto: no");
+    const report = await invoke("run_compliance_audit", {
+      categories: ["ssh_security"],
+      generate_fix_script: true,
+    });
+    expect(report).toContain("explicitly includes null");
+    expect(report).not.toContain("allow-none-crypto=no");
+  });
   test("collector issues exactly the documented read-only commands and parses multiple shapes", async () => {
     const state = await fetchComplianceState(ctx);
     expect(command.mock.calls).toHaveLength(18);

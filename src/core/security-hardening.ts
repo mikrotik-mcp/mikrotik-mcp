@@ -800,20 +800,22 @@ function auditSshHardening(state: DeviceSecurityState): Finding[] {
         "this needs the admin's explicit go-ahead — not auto-applied.",
     });
   }
-  if (isYes(ssh["always-allow-password-login"])) {
+  const login =
+    ssh["password-authentication"] !== undefined
+      ? "password-authentication"
+      : "always-allow-password-login";
+  if (isYes(ssh[login])) {
     findings.push({
       finding_id: "ssh:password-login",
       category: "ssh_hardening",
       severity: "medium",
       confidence: "needs_live_verification",
       status: "needs_manual_review",
-      title: "/ip ssh always-allow-password-login=yes",
-      target: "/ip ssh always-allow-password-login",
+      title: `/ip ssh ${login}=yes`,
+      target: `/ip ssh ${login}`,
       current: "yes",
-      proposed: "no — once every admin user has an SSH public key configured",
-      detail:
-        "needs_live_verification: only safe to disable password login after confirming all admin " +
-        "users have working public keys, or you will lock yourself out.",
+      proposed: login === "password-authentication" ? "yes-if-no-key" : "no",
+      detail: "Verify key access for every administrator before restricting password login.",
     });
   }
   return findings;

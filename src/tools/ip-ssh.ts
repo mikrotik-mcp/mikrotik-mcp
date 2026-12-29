@@ -5,11 +5,13 @@
  * ssh`, which only controls the listening port/ACL). This is where TCP
  * forwarding, crypto strength, password-vs-key policy and the host key live —
  * notably `forwarding-enabled`, which a bastion needs set to `local`/`both` for
- * SSH ProxyJump (`jumpVia`) to work. Full coverage: every `/ip ssh` property
- * plus its host-key commands (regenerate / export / import).
+ * SSH ProxyJump (`jumpVia`) to work. Cipher selection is limited to AES
+ * and the device's strong automatic policy.
  */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { parseSshSettings } from "../core/routeros-parse";
+import { isYes } from "../utils/yes";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -22,8 +24,8 @@ export const ipSshTools: ToolModule = [
     annotations: READ,
     description:
       "Show the RouterOS SSH **server** configuration (`/ip ssh print`) — TCP forwarding policy " +
-      "(`forwarding-enabled`), crypto strength (`strong-crypto`, `allow-none-crypto`), password-vs-key " +
-      "policy (`always-allow-password-login`), and the host key (`host-key-type`, `host-key-size`). " +
+      "(`forwarding-enabled`), cipher list (`ciphers`), `strong-crypto`, password policy " +
+      "(`password-authentication`) and the host key (`host-key-type`, `host-key-size`). " +
       "This is the SSH SERVER's behaviour, separate from `/ip service ssh` (which only sets the SSH " +
       "port and source-address ACL — see get_ip_service). Use this to check, for example, whether a " +
       "router can act as an SSH jump host (`forwarding-enabled` must be `local` or `both`).",
@@ -48,6 +50,7 @@ export const ipSshTools: ToolModule = [
       "(`jumpVia`); `remote` allows reverse forwarding.\n" +
       "• `strong_crypto` — use stronger crypto: prefer 256-bit+ ciphers, bigger DH primes, stronger HMACs, " +
       "and disable weak/legacy algorithms (recommended for hardening).\n" +
+      "• `ciphers` — ordered AES list or auto with strong crypto enabled. Verify your client's support and keep a backup management session open.\n" +
       "• `always_allow_password_login` — allow password auth even when the user has an SSH public key set.\n" +
       "• `password_authentication` — yes, no or yes-if-no-key. Verify key access first.\n" +
       "• `host_key_type` — RSA, Ed25519 or an available ECDSA curve. Changing it regenerates the host key, so " +
@@ -61,6 +64,12 @@ export const ipSshTools: ToolModule = [
         .describe(
           "TCP forwarding policy. `local`/`both` are required for this router to be a jump host.",
         ),
+      ciphers: z
+        .enum(["aes-gcm", "aes-ctr", "aes-gcm,aes-ctr", "aes-ctr,aes-gcm", "auto"])
+        .optional()
+        .describe(
+          "Ordered cipher list. For auto, enable strong_crypto first or in the same request.",
+        ),
       strong_crypto: z
         .boolean()
         .optional()
@@ -73,7 +82,12 @@ export const ipSshTools: ToolModule = [
         .enum(["none", "touch-required", "verify-required"])
         .optional(),
       known_hosts_validation: z.boolean().optional(),
-      known_hosts_trusted_subnets: z.string().trim().min(1).optional(),
+      known_hosts_trusted_subnets: z
+        .union([z.literal(""), z.string().trim().min(1)])
+        .optional()
+        .describe(
+          "Existing host key validation exceptions. An empty string clears all exceptions.",
+        ),
       always_allow_password_login: z
         .boolean()
         .optional()
@@ -100,6 +114,7 @@ export const ipSshTools: ToolModule = [
       const provided = [
         a.forwarding_enabled,
         a.strong_crypto,
+        a.ciphers,
         a.password_authentication,
         a.publickey_authentication_options,
         a.known_hosts_validation,
@@ -111,7 +126,7 @@ export const ipSshTools: ToolModule = [
       ].some((v) => v !== undefined);
       if (!provided) {
         return (
-          "No settings specified. Provide at least one of: forwarding_enabled, strong_crypto, " +
+          "No settings specified. Provide at least one of: forwarding_enabled, strong_crypto, ciphers, " +
           "password_authentication, publickey_authentication_options, known_hosts_validation, " +
           "known_hosts_trusted_subnets, always_allow_password_login, allow_none_crypto, host_key_type, host_key_size."
         );
@@ -130,10 +145,20 @@ export const ipSshTools: ToolModule = [
         (await isRouterOS725OrLater(ctx));
       if (modern && a.allow_none_crypto !== undefined)
         return "Error: allow-none-crypto is unavailable on this version.";
+      if (a.ciphers) {
+        if (a.allow_none_crypto !== undefined || a.strong_crypto === false)
+          return "Error: Do not combine ciphers with legacy or weakened encryption settings.";
+        const before = parseSshSettings(await executeMikrotikCommand("/ip ssh print", ctx));
+        if (!before.ciphers)
+          return "Error: Cannot verify support for SSH ciphers. No changes made.";
+        if (a.ciphers === "auto" && !a.strong_crypto && !isYes(before["strong-crypto"]))
+          return "Error: Enable strong_crypto before selecting auto.";
+      }
       ctx.info("Updating /ip ssh settings");
       const cmd = new Cmd("/ip ssh set")
         .opt("forwarding-enabled", a.forwarding_enabled)
         .bool("strong-crypto", a.strong_crypto)
+        .opt("ciphers", a.ciphers)
         .opt(
           "password-authentication",
           modern
@@ -144,17 +169,36 @@ export const ipSshTools: ToolModule = [
         )
         .opt("publickey-authentication-options", a.publickey_authentication_options)
         .bool("known-hosts-validation", a.known_hosts_validation)
-        .opt("known-hosts-trusted-subnets", a.known_hosts_trusted_subnets)
         .bool("always-allow-password-login", modern ? undefined : a.always_allow_password_login)
         .bool("allow-none-crypto", a.allow_none_crypto)
         .opt("host-key-type", a.host_key_type)
-        .opt("host-key-size", a.host_key_size)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("host-key-size", a.host_key_size);
+      if (a.known_hosts_trusted_subnets !== undefined)
+        cmd.set("known-hosts-trusted-subnets", a.known_hosts_trusted_subnets);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update SSH server settings: ${result}`;
 
-      const after = await executeMikrotikCommand("/ip ssh print", ctx);
+      const after = await executeMikrotikCommand("/ip ssh print", ctx).catch(() => "");
+      if (isEmpty(after) || looksLikeError(after))
+        return "Error: SSH settings unconfirmed. Verify access before retrying.";
+      if (a.ciphers) {
+        const saved = parseSshSettings(after);
+        if (
+          saved.ciphers !== a.ciphers ||
+          ((a.ciphers === "auto" || a.strong_crypto) && !isYes(saved["strong-crypto"]))
+        )
+          return "Error: Saved SSH cipher policy does not match the request. Verify access before retrying.";
+      }
+      if (
+        a.known_hosts_trusted_subnets === "" &&
+        (
+          await executeMikrotikCommand(
+            ":put [:len [/ip ssh get known-hosts-trusted-subnets]]",
+            ctx,
+          ).catch(() => "")
+        ).trim() !== "0"
+      )
+        return "Error: Could not verify that host key validation exceptions were cleared.";
       return `SSH server settings updated:\n\n${after}`;
     },
   }),

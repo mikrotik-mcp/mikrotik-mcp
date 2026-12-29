@@ -149,3 +149,67 @@ test("SSH host key import never returns device output or transport errors with s
   }
   expect(command).toHaveBeenCalledTimes(3);
 });
+
+test("SSH ciphers preserve ordering and verify continued print lines", async () => {
+  command
+    .mockResolvedValueOnce("ciphers: auto\r\nstrong-crypto: yes")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      "  ciphers: aes-gcm    \r\n           aes-ctr    \r\nstrong-crypto: yes",
+    );
+  expect(
+    await call("set_ssh_settings", { ciphers: "aes-gcm,aes-ctr", strong_crypto: true }),
+  ).toContain("updated");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/ip ssh print",
+    "/ip ssh set strong-crypto=yes ciphers=aes-gcm,aes-ctr",
+    "/ip ssh print",
+  ]);
+  const schema = z.object(ipSshTools.find((t) => t.name === "set_ssh_settings")!.inputSchema!);
+  for (const ciphers of ["", "aes-gcm,auto", "aes-ctr,aes-ctr", "null", "3des-cbc", "aes-gcm;quit"])
+    expect(schema.safeParse({ ciphers }).success).toBe(false);
+});
+test("SSH cipher changes reject incompatible or unavailable settings before mutation", async () => {
+  for (const patch of [{ allow_none_crypto: true }, { strong_crypto: false }])
+    expect(await call("set_ssh_settings", { ciphers: "auto", ...patch })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("ciphers: aes-gcm\nstrong-crypto: no")
+    .mockResolvedValueOnce("strong-crypto: yes");
+  expect(await call("set_ssh_settings", { ciphers: "auto" })).toContain("Enable strong_crypto");
+  expect(await call("set_ssh_settings", { ciphers: "aes-gcm" })).toContain("Cannot verify support");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual(["/ip ssh print", "/ip ssh print"]);
+});
+test("SSH cipher readback detects dropped entries, ignored strong policy and loss of access", async () => {
+  for (const [ciphers, result] of [
+    ["aes-gcm,aes-ctr", "ciphers: aes-gcm"],
+    ["auto", "ciphers: auto\nstrong-crypto: no"],
+    ["aes-gcm", "failure: unavailable"],
+  ]) {
+    command
+      .mockResolvedValueOnce("ciphers: auto")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(result);
+    expect(await call("set_ssh_settings", { ciphers, strong_crypto: true })).toMatch(/^Error:/);
+  }
+  command
+    .mockResolvedValueOnce("ciphers: aes-gcm\nstrong-crypto: yes")
+    .mockResolvedValueOnce("")
+    .mockRejectedValueOnce(new Error("lost"));
+  expect(await call("set_ssh_settings", { ciphers: "auto" })).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(12);
+});
+test("SSH explicitly clears and verifies host validation exceptions", async () => {
+  for (const size of ["0", "1"]) {
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("known-hosts-validation: yes")
+      .mockResolvedValueOnce(size);
+    const result = await call("set_ssh_settings", { known_hosts_trusted_subnets: "" });
+    expect(command.mock.calls.at(-3)![0]).toBe('/ip ssh set known-hosts-trusted-subnets=""');
+    expect(command.mock.calls.at(-1)![0]).toBe(
+      ":put [:len [/ip ssh get known-hosts-trusted-subnets]]",
+    );
+    expect(result).toContain(size === "0" ? "updated" : "Error:");
+  }
+});
