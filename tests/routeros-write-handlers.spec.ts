@@ -408,6 +408,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
         },
       ];
     if (tool.name === "add_script") delete args.owner; // Use the ordinary create path without a preflight lookup.
+    if (tool.name === "update_script") delete args.expected_owner; // Guarded owner changes exclude other edits.
     if (tool.name === "create_bridge" || tool.name === "update_bridge")
       delete args.last_member_interval;
     if (tool.name === "create_vrrp_interface" || tool.name === "update_vrrp_interface")

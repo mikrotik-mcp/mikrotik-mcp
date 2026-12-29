@@ -718,6 +718,9 @@ export const schedulerTools: ToolModule = [
       ),
       name: z.string().min(1).describe("Current name of the script to update"),
       owner: scriptOwner,
+      expected_owner: scriptOwner.describe(
+        "Guard an owner-only change. Supply only name, owner and expected_owner. The router checks the original ID, name and current owner before writing once.",
+      ),
       new_name: z.string().min(1).optional().describe("New name if renaming the script"),
       source: z
         .string()
@@ -739,10 +742,36 @@ export const schedulerTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating script: name=${a.name}`);
+      if (
+        a.expected_owner !== undefined &&
+        (a.owner === undefined ||
+          a.new_name !== undefined ||
+          a.source !== undefined ||
+          a.policy !== undefined ||
+          a.comment !== undefined ||
+          a.dont_require_permissions !== undefined ||
+          a.unset !== undefined)
+      )
+        return "Error: A guarded owner change requires only name, owner and expected_owner.";
       const find = new Cmd("/system script find where").set("name", a.name);
       const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
       if (!id) return `Script '${a.name}' not found.`;
       if (!rowId.safeParse(id).success) return "Error: Expected one matching script ID.";
+      if (a.expected_owner !== undefined) {
+        const check = find.raw("and").set(".id", id).raw("and").set("owner", a.expected_owner);
+        const write = new Cmd("/system script set").set("numbers", id).set("owner", a.owner);
+        const guard = new Cmd(`:if ([:len [${check.build()}]]=1) do={`)
+          .raw(write.build())
+          .raw('; :put "applied" } else={ :put "changed" }');
+        const result = await executeMikrotikCommand(guard.build(), ctx).catch(() => "");
+        if (result.trim() === "changed")
+          return "Error: Script or current owner changed. No update made.";
+        if (result.trim() !== "applied")
+          return "Error: Owner update unconfirmed. Check RouterOS support, permissions and current owner before retrying.";
+        if (!(await scriptMatches(ctx, id, { name: a.name, owner: a.owner }).catch(() => false)))
+          return "Error: Owner readback failed. Inspect the script before retrying.";
+        return `Script owner updated and verified on ${id}.`;
+      }
       const clearPolicy = a.unset?.includes("policy");
       if (
         a.unset?.some((key: string) => key !== "policy" && key !== "comment") ||

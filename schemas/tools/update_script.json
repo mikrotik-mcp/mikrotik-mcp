@@ -21,6 +21,11 @@
       "type": "string",
       "pattern": "^\\P{Cc}*$"
     },
+    "expected_owner": {
+      "description": "Guard an owner-only change. Supply only name, owner and expected_owner. The router checks the original ID, name and current owner before writing once.",
+      "type": "string",
+      "pattern": "^\\P{Cc}*$"
+    },
     "new_name": {
       "description": "New name if renaming the script",
       "type": "string",

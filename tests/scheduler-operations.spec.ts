@@ -115,3 +115,52 @@ test("typed environment reads preserve arrays, strings and nanoseconds and never
   }
   expect(command).toHaveBeenCalledTimes(5);
 });
+
+const guardedOwner = { name: "lab job", expected_owner: "admin", owner: "ops team" };
+test("guarded script owner changes check the original identity on-device and verify by ID", async () => {
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("applied\r\n")
+    .mockResolvedValueOnce("1");
+  expect(await run("update_script", guardedOwner)).toContain("verified on *F");
+  const write = command.mock.calls[1]![0];
+  expect(write).toContain(
+    '[:len [/system script find where name="lab job" and .id=*F and owner=admin]]=1',
+  );
+  expect(write).toContain('do={ /system script set numbers=*F owner="ops team" ;');
+  expect(write).not.toMatch(/source|policy|comment|dont-require|script run/);
+  expect(command.mock.calls[2]![0]).toBe(
+    '/system script print count-only where .id=*F and name="lab job" and owner="ops team"',
+  );
+});
+test("guarded owner updates reject mixed edits, missing or ambiguous targets and a changed owner", async () => {
+  for (const option of [
+    { owner: undefined },
+    { source: "" },
+    { comment: "x" },
+    { unset: ["policy"] },
+    { dont_require_permissions: false },
+    { new_name: "changed" },
+  ])
+    expect(await run("update_script", { ...guardedOwner, ...option })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*1;*2")
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("changed");
+  expect(await run("update_script", guardedOwner)).toContain("not found");
+  expect(await run("update_script", guardedOwner)).toContain("one matching");
+  expect(await run("update_script", guardedOwner)).toContain("No update made");
+  expect(command).toHaveBeenCalledTimes(4);
+});
+test.each(["failure: not enough permissions", "bad command name owner", "applied"])(
+  "never retries an uncertain owner change (%s)",
+  async (result) => {
+    command.mockResolvedValueOnce("*1").mockResolvedValueOnce(result).mockResolvedValueOnce("0");
+    expect(await run("update_script", guardedOwner)).toContain("Error:");
+    expect(command.mock.calls.filter(([cmd]) => cmd.includes("/system script set"))).toHaveLength(
+      1,
+    );
+  },
+);

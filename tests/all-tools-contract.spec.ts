@@ -416,6 +416,7 @@ function fixture(name: string) {
     delete input.hide_pin_number;
   }
   if (name === "add_script") return tool.handler({ name: "lab", source: ":nothing" } as never, ctx);
+  if (name === "update_script") delete input.expected_owner;
   if (name === "add_bridge_vlan") input.vlan_ids = "10,20-30";
   if (name === "update_netwatch")
     return tool.handler({ host: "example.org", type: "icmp", packet_count: 5 } as never, ctx);
