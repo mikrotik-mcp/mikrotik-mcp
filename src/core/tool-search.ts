@@ -669,9 +669,25 @@ tableRoutes.set("system logging action find", "list_logging_actions");
 for (const [path, tool] of dedicatedOperations)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
 
-// A slash separates menu tokens except inside the container status field.
-export function inventoryTokens(head: string) {
-  return head.trim().split(/[ /\t]+(?<!downloading\/)/);
+// Slashes separate menu names, but belong to arguments such as rates-a/g.
+// Preserve spaces in quoted CLI fields without interpreting RouterOS expressions.
+export function inventoryTokens(head: string): string[] {
+  const tokens: string[] = [];
+  let word = "",
+    inQuotes = false,
+    inMenu = true;
+  for (const ch of head.trim()) {
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (!inQuotes && (ch === " " || ch === "\t" || (inMenu && ch === "/"))) {
+      if (word || !tokens.length) tokens.push(word);
+      if (word === "print" || word === "get" || word === "find") inMenu = false;
+      word = "";
+    } else word += ch;
+  }
+  if (inQuotes) return [];
+  tokens.push(word);
+  return tokens;
 }
 
 // Recognize only exact conditions the inventory tool can represent. Never drop part of an expression.
@@ -681,7 +697,9 @@ export function tableFilters(where: string, allowed: readonly string[]) {
   const filters: { field: string; value: string | boolean }[] = [];
   for (const test of tests) {
     const term = test.trim();
-    const flag = /^(!?)([a-zA-Z][a-zA-Z0-9./-]*)$/.exec(term);
+    const flag =
+      /^(!?)([a-zA-Z][a-zA-Z0-9./-]*)$/.exec(term) ??
+      /^(!?)\$"([a-zA-Z][a-zA-Z0-9./-]* [a-zA-Z ]+)"$/.exec(term);
     if (flag && allowed.includes(flag[2]!)) {
       filters.push({ field: flag[2]!, value: !flag[1] });
       continue;

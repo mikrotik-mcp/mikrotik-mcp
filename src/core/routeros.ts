@@ -291,6 +291,11 @@ export class Cmd {
 
   /** A RouterOS switch is a bare token, with ! for an explicit negative. */
   switch(key: string, value: boolean | undefined): this {
+    // A quoted name alone is a truthy string in where. The $ prefix reads the row property.
+    if (key === "download/extract failed" || key === "Will message enabled") {
+      if (value !== undefined) this.parts.push((value ? "$" : "!$") + quoted(key));
+      return this;
+    }
     if (
       !/^[a-z][a-z0-9.-]*$/.test(key) &&
       !Cmd.rateFields.has(key) &&

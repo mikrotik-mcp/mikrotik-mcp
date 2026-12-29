@@ -322,6 +322,24 @@ Use `run_routeros_service_action` with an enumerated action such as `/ip/dns/adl
 
 Clearing an IoT buffer affects all stored entries in that buffer. Reset operations can restore defaults across the selected service. Back up configurations before resets. Limit system tracing to an approved diagnostic window, stop it explicitly with `/system/rtrace/stop` and keep any trace files private. A timeout leaves completion uncertain.
 
+## Read status fields with spaces or slashes
+
+In `read_routeros_table`, use the literal column name in `fields`, `value_name` and `filters`. For [containers](https://manual.mikrotik.com/docs/cli-reference/container/), `download/extract failed` identifies a failed image download or extraction. RouterOS can omit the flag in a normal row and return an empty string from `get`. Use a boolean filter to select the matching rows.
+
+To list [MQTT brokers](https://manual.mikrotik.com/docs/cli-reference/iot/mqtt/brokers/) with a last will, use the following arguments. The flag reports whether a will is configured without returning the topic or message.
+
+```json
+{
+  "menu": "/iot/mqtt/brokers",
+  "fields": ["name", "Will message enabled"],
+  "filters": [{ "field": "Will message enabled", "value": true }]
+}
+```
+
+For a CLI search, write `/iot mqtt brokers print proplist="name,Will message enabled" where $"Will message enabled"`. The `$` refers to the current row. A quoted string alone can match every row. Use `!$"Will message enabled"` for the opposite condition.
+
+Legacy wireless rates retain the slash in `basic-rates-a/g`, `supported-rates-a/g` and the Nstreme Dual field `rates-a/g`.
+
 ## Hardware and optional package inventory
 
 `read_routeros_table` can project model-specific tables documented in the [MikroTik CLI reference](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/). For example, use `/interface/ethernet/switch/qos/profile` for traffic classes and `/interface/ethernet/switch/qos/port` for profile assignments. A switch chip may have different fields or no such menu. These paths are based on the manual and tested with mocked responses. Verify them on the intended model before relying on them.

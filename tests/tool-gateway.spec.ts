@@ -249,6 +249,30 @@ describe("find_tools", () => {
       },
     ],
     [
+      '/container get *2 "download/extract failed"',
+      { menu: "/container", id: "*2", value_name: "download/extract failed" },
+    ],
+    [
+      '/iot mqtt brokers get number=*2 value-name="Will message enabled"',
+      { menu: "/iot/mqtt/brokers", id: "*2", value_name: "Will message enabled" },
+    ],
+    [
+      '/iot/mqtt/brokers/find where !$"Will message enabled"',
+      {
+        menu: "/iot/mqtt/brokers",
+        ids_only: true,
+        filters: [{ field: "Will message enabled", value: false }],
+      },
+    ],
+    [
+      "/interface/wireless/print proplist=basic-rates-a/g,supported-rates-a/g",
+      { menu: "/interface/wireless", fields: ["basic-rates-a/g", "supported-rates-a/g"] },
+    ],
+    [
+      "/interface wireless nstreme-dual get *5 rates-a/g",
+      { menu: "/interface/wireless/nstreme-dual", id: "*5", value_name: "rates-a/g" },
+    ],
+    [
       "/container get *1 downloading/extracting",
       { menu: "/container", id: "*1", value_name: "downloading/extracting" },
     ],

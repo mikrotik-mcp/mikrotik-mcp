@@ -5842,7 +5842,9 @@ test("public queries preserve dedicated prints and expose only approved fields",
       const defaults = (print as Readonly<Record<string, string>>)[menu]?.split(",") ?? [];
       const fields = projection.split(",");
       for (const field of fields)
-        expect(field, menu).toMatch(/^(?:[a-z0-9.-]+|AH|ESP|HTTPS|DHCP|downloading\/extracting)$/);
+        expect(field, menu).toMatch(
+          /^(?:[a-z0-9.-]+|AH|ESP|HTTPS|DHCP|downloading\/extracting|download\/extract failed|Will message enabled|(?:(?:basic|supported)-)?rates-a\/g)$/,
+        );
       expect(new Set(fields).size, menu).toBe(fields.length);
       expect(fields, menu).toEqual(expect.arrayContaining(defaults));
       const metadata = [
@@ -6413,6 +6415,36 @@ test.each([
   command.mockResolvedValueOnce("value=\r\n");
   const result = await run(selection.tool, { menu, id: "*A", value_name: field });
   expect(JSON.parse(result as string).values).toEqual({ [field]: "" });
+});
+
+test.each([
+  ["/container", "download/extract failed"],
+  ["/iot/mqtt/brokers", "Will message enabled"],
+])("quoted %s flags use property references in filters", async (menu, field) => {
+  const name = "read_routeros_table";
+  const head = `${menu}/print proplist="name,${field}"`;
+  for (const prefix of ["", "!"]) {
+    const where = `${prefix}$"${field}"`;
+    const selection = printSelection(`${head} where ${where}`)!;
+    expect(selection.args).toEqual({
+      menu,
+      fields: ["name", field],
+      filters: [{ field, value: !prefix }],
+    });
+    command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+    expect(await run(selection.tool, selection.args)).not.toContain("Error:");
+    const cmd = command.mock.calls.at(-1)![0];
+    expect(cmd).toContain(`where ${where}`);
+    expect(cmd).toContain(`proplist="name,${field}"`);
+  }
+  expect(printSelection(`${head} where "${field}"`)).toBeUndefined();
+  expect(printSelection(`${menu}/print proplist="name,${field}`)).toBeUndefined();
+  expect(await run(name, { menu, filters: [{ field, value: "false" }] })).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("value=true\r\n");
+  const reply = await run(name, { menu, id: "*2", value_name: field });
+  expect(JSON.parse(z.string().parse(reply)).values).toEqual({ [field]: "true" });
+  expect(command.mock.calls.at(-1)![0]).toContain(`get number=*2 value-name="${field}"`);
 });
 
 test("IPsec protocol filters precede slicing in native sort order", async () => {

@@ -561,6 +561,8 @@ export const inventoryTools: ToolModule = [
           !profilePrice.safeParse(value).success
         )
           return `Error: ${profilePrice.description}`;
+        if (field.includes(" ") && typeof value !== "boolean")
+          return "Error: Use a boolean filter for this status flag.";
         // by-romon holds a MAC address. Equality to "no" misses direct sessions.
         if (
           a.menu === "/user/active" &&
