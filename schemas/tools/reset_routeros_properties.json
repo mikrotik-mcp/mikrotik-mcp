@@ -3,6 +3,17 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "sync_password": {
+      "description": "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "confirm_files": {
+      "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
+      "type": "boolean",
+      "const": true
+    },
     "sim_pin": {
       "description": "For SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
       "type": "string",
@@ -155,6 +166,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/file/sync",
+        "/port/remote-access",
+        "/tool/netinstall",
         "/tool/romon/port",
         "/system/ntp/key",
         "/system/package/local-update/update-package-source",

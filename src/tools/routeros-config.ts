@@ -80,6 +80,9 @@ import {
   accessWarnings,
   ntpKey,
   romonPort,
+  syncRule,
+  serialRule,
+  netinstallRule,
   packageSource,
   community,
   accessReset,
@@ -330,6 +333,15 @@ function preview(menu: string, spec: FieldList, creating = false) {
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
 }
+const guardedRowLabels: Readonly<Record<string, string>> = {
+  [romonPort]: "RoMON port",
+  [ntpKey]: "NTP key",
+  [packageSource]: "Package source",
+  [community]: "SNMP community",
+  [syncRule]: "File sync rule",
+  [serialRule]: "Serial service",
+  [netinstallRule]: "Netinstall rule",
+};
 function cli(menu: string) {
   return `/${menu.slice(1).replaceAll("/", " ")}`;
 }
@@ -1505,6 +1517,17 @@ function netinstallIp(value: string) {
   const range = addressInterval(value, 4)!;
   return range.low === range.high ? value.split(/[-/]/)[0] : value;
 }
+/** Keep edit and reset consistent for installation defaults and singleton address ranges. */
+function prepareNetinstallChanges(changes: NonNullable<z.infer<typeof properties>>) {
+  if (
+    changes["apply-default-configuration"] === true &&
+    changes["keep-old-configuration"] !== false
+  )
+    return "Error: Applying defaults requires keep-old-configuration=false.";
+  const range = changes["ip-range"];
+  if (typeof range === "string" && netinstallRange.safeParse(range).success)
+    changes["ip-range"] = netinstallIp(range);
+}
 function unicastMac(value: string) {
   return (Number.parseInt(value.slice(0, 2), 16) & 1) === 0 && value !== "00:00:00:00:00:00";
 }
@@ -1904,11 +1927,8 @@ async function verifyRowSettings(
     if (changes["start-time"] === "startup") check.raw("and !start-date");
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return path === cli(romonPort) ||
-      path === "/snmp community" ||
-      path === cli(ntpKey) ||
-      path === cli(packageSource)
-      ? "Error: Credential settings unconfirmed. Verify the selected row before retrying."
+    return Object.hasOwn(guardedRowLabels, path.replaceAll(" ", "/"))
+      ? "Error: Settings unconfirmed. Verify the selected row before retrying."
       : path === "/system scheduler" || path === "/tool traffic-monitor"
         ? "Error: Event settings unconfirmed. Check the row before enabling."
         : path.startsWith("/iot ")
@@ -3026,7 +3046,15 @@ const snmpPasswords = {
     .optional()
     .describe("A distinct privacy password for SNMPv3. Supply both passwords and both protocols."),
 };
+const syncPassword = z.string().min(1).max(256);
+const syncReplacement = syncPassword
+  .optional()
+  .describe(
+    "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
+  );
 const resetInput = {
+  sync_password: syncReplacement,
+  confirm_files: confirmFiles,
   sim_pin: ltePin
     .optional()
     .describe(
@@ -3155,7 +3183,6 @@ const rowCredentials = {
       "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
     ),
 };
-const syncPassword = z.string().min(1).max(256);
 async function snmpCredentialError(
   ctx: ToolContext,
   auth: string,
@@ -3179,11 +3206,7 @@ const editCredentialInputs = {
   mschapv2_password: stationPassword.optional(),
   ...ponInputs,
   ...snmpPasswords,
-  sync_password: syncPassword
-    .optional()
-    .describe(
-      "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
-    ),
+  sync_password: syncReplacement,
   ...rowCredentials,
   ...wifiCredentials,
   secret: z
@@ -4021,6 +4044,8 @@ export const routerConfigTools: ToolModule = [
       const schedule = menu === "/system/scheduler";
       const monitor = menu === "/tool/traffic-monitor";
       const eventRow = schedule || monitor;
+      if (parsed.confirm_files && (menu !== netinstallRule || !properties))
+        return "Error: Supply confirm_files only with Netinstall reset properties.";
       if (parsed.confirm_image_metadata_loss && (menu !== "/container" || !properties))
         return "Error: Only /container accepts confirm_image_metadata_loss with properties.";
       if (tcp_md5_key && (!properties || !resetCredentials[menu]?.["tcp-md5-key"]))
@@ -4043,6 +4068,7 @@ export const routerConfigTools: ToolModule = [
       const accounts = {
         ...containerSecrets,
         sim_pin: parsed.sim_pin,
+        sync_password: parsed.sync_password,
         authentication_password: parsed.authentication_password,
         encryption_password: parsed.encryption_password,
         socks5_user: parsed.socks5_user,
@@ -4228,16 +4254,17 @@ export const routerConfigTools: ToolModule = [
             return `Error: Supply a nonempty string for ${key}.`;
         }
       }
-      const credentialLabel =
-        menu === romonPort
-          ? "RoMON port"
-          : menu === ntpKey
-            ? "NTP key"
-            : menu === packageSource
-              ? "Package source"
-              : menu === community
-                ? "SNMP community"
-                : undefined;
+      const guardedLabel = guardedRowLabels[menu];
+      if (menu === syncRule) {
+        const error = prepareSyncChanges(properties, parsed.sync_password);
+        if (error) return error;
+      } else if (menu === serialRule) {
+        const error = prepareSerialChanges(properties);
+        if (error) return error;
+      } else if (menu === netinstallRule) {
+        const problem = prepareNetinstallChanges(properties);
+        if (problem) return problem;
+      }
       if (
         menu === packageSource &&
         (!serviceHost.safeParse(properties.address).success ||
@@ -4245,7 +4272,7 @@ export const routerConfigTools: ToolModule = [
       )
         return "Error: Repeat the package source address and user.";
       const protectedAccess =
-        credentialLabel !== undefined ||
+        guardedLabel !== undefined ||
         menu === mqttBroker ||
         menu === socksUser ||
         menu === socksify ||
@@ -4318,6 +4345,28 @@ export const routerConfigTools: ToolModule = [
           properties["encryption-protocol"],
         );
         if (issue) return issue;
+      }
+      if (menu === syncRule || menu === serialRule || menu === netinstallRule) {
+        const { values, switches } = fieldsOf(spec, true);
+        if (
+          properties.disabled !== true ||
+          [...values, ...switches].some(
+            (key) => key !== "comment" && key !== "ip-range" && properties[key] === undefined,
+          )
+        )
+          return `Error: ${warning}`;
+      }
+      if (menu === serialRule) {
+        const problem = await serialChannelError(
+          ctx,
+          String(properties.port),
+          Number(properties.channel),
+        );
+        if (problem) return problem;
+      }
+      if (menu === netinstallRule) {
+        const problem = await netinstallFileError(ctx, parsed.confirm_files, properties);
+        if (problem) return problem;
       }
       const guarded =
         protectedAccess && id
@@ -4592,7 +4641,7 @@ export const routerConfigTools: ToolModule = [
         return "Error: Verify the disabled static row, name and endpoints. Replace configured credentials and check active SOCKS sessions.";
       if (!before && (fileRows.includes(menu) || menu === smbUser))
         return "Error: Check the disabled static row, current name, directory, interface or file mapping. Default SMB rows cannot be reset.";
-      if (!before && credentialLabel) return `Error: Check the target. ${warning}`;
+      if (!before && guardedLabel) return `Error: Check the target. ${warning}`;
       if (!before && protectedAccess)
         return "Error: Check the unused non-default HotSpot profile or disabled static account, existing bindings, OTP replacement and active sessions.";
       if (!before && hotspotRows.includes(menu))
@@ -4690,7 +4739,7 @@ export const routerConfigTools: ToolModule = [
           const after = reply.trim() ? undefined : await guarded.snapshot();
           if (protectedAccess && id) {
             const label =
-              credentialLabel ??
+              guardedLabel ??
               (menu === mqttBroker
                 ? "MQTT broker"
                 : menu === socksUser
@@ -5268,14 +5317,8 @@ export const routerConfigTools: ToolModule = [
       if (netinstallChange) {
         if (changes.disabled === false)
           return "Error: Enable Netinstall separately after reviewing the rule.";
-        if (
-          changes["apply-default-configuration"] === true &&
-          changes["keep-old-configuration"] !== false
-        )
-          return "Error: Applying defaults requires keep-old-configuration=false.";
-        const range = changes["ip-range"];
-        if (typeof range === "string" && netinstallRange.safeParse(range).success)
-          changes["ip-range"] = netinstallIp(range);
+        const problem = prepareNetinstallChanges(changes);
+        if (problem) return problem;
       }
       if (wifi) {
         const problem = applyWifiCredentials(

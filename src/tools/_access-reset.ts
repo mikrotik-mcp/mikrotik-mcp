@@ -4,6 +4,9 @@ import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { resetCredentials } from "../core/routeros-config-fields";
 
+export const syncRule = "/file/sync";
+export const serialRule = "/port/remote-access";
+export const netinstallRule = "/tool/netinstall";
 export const romonPort = "/tool/romon/port";
 export const ntpKey = "/system/ntp/key";
 export const packageSource = "/system/package/local-update/update-package-source";
@@ -32,6 +35,12 @@ type Values = Record<string, string | number | boolean>;
 const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  [syncRule]:
+    "Repeat disabled=true, both paths, mode, user and the complete ordered remote-address list on a disabled static rule. Supply a replacement sync_password. Review the transfer direction before enabling.",
+  [serialRule]:
+    "Repeat port, channel, protocol, ip-port, local-address and the single remote-addresses peer of a disabled service. Use host@port for tcp-client. Supply disabled=true and log-file as an empty string. IPv6 local-address is reapplied with set.",
+  [netinstallRule]:
+    "Repeat interface and mac-address on a disabled rule with disabled=true. Specify every switch, auto-reboot, version, extra-packages and all three file fields. Empty strings clear files or packages and select the update channel for version. Omit ip-range only for an existing link-local rule. Confirm reviewed files with confirm_files=true. Review installation and configuration loss risks before enabling.",
   [romonPort]:
     "Disable RoMON first. Repeat the current interface of a disabled static custom port with disabled=true. Supply cost, forbid and a nonempty comma-separated list in secret. Check the wildcard rule before enabling.",
   [ntpKey]:
@@ -102,6 +111,36 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (menu === syncRule || menu === serialRule || menu === netinstallRule) {
+    const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
+    const keys =
+      menu === syncRule
+        ? ["local-path", "remote-path", "mode", "user"]
+        : menu === serialRule
+          ? ["ip-port", "port", "channel", "protocol", "local-address"]
+          : ["mac-address", "interface"];
+    for (const key of keys) find.raw("and").set(key, values[key]!);
+    const unique =
+      menu === syncRule ? "local-path" : menu === serialRule ? "ip-port" : "mac-address";
+    const matches = new Cmd(`${path} find where`).set(unique, values[unique]!);
+    let guard = `[:len [${matches.build()}]]=1`;
+    if (menu === netinstallRule) {
+      if (values["ip-range"] === undefined) find.raw("and !ip-range");
+    } else {
+      const field = menu === syncRule ? "remote-address" : "remote-addresses";
+      const read = new Cmd(`${path} get`).set("number", id).set("value-name", field);
+      guard += ` and [:tostr [${read.build()}]]=${quoted(String(values[field]).replaceAll(",", ";"))}`;
+      if (menu === syncRule) find.raw("and !dynamic");
+      else {
+        find.raw("and !active");
+        // CHR 7.26rc4 accepts an IPv6 local address on reset but drops the binding.
+        const local = String(values["local-address"]);
+        if (local.includes(":"))
+          cmd.raw(`; ${path} set`).set("numbers", id).set("local-address", local);
+      }
+    }
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, guard);
+  }
   if (menu === romonPort) {
     if (
       values.disabled !== true ||

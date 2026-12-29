@@ -1490,6 +1490,9 @@ export const resetSettingsFields: FieldMap = {
   "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
 };
 const otherResetFields: FieldMap = {
+  "/file/sync": rowSetFields["/file/sync"]!,
+  "/port/remote-access": rowSetFields["/port/remote-access"]!,
+  "/tool/netinstall": rowSetFields["/tool/netinstall"]!,
   "/tool/romon/port": rowSetFields["/tool/romon/port"]!,
   "/system/ntp/key": rowSetFields["/system/ntp/key"]!,
   "/system/package/local-update/update-package-source":
@@ -3600,6 +3603,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/file/sync": { password: "sync_password" },
   "/tool/e-mail": { password: "secret" },
   "/tool/romon": { secrets: "secret" },
   "/tool/romon/port": { secrets: "secret" },

@@ -2093,6 +2093,90 @@ const eventCases: typeof hotspotCases = [
     { confirm_scripts: true },
   ],
 ];
+const transferCases: typeof hotspotCases = [
+  [
+    "/file/sync",
+    {
+      "local-path": "lab356/",
+      "remote-path": "remote356/",
+      "remote-address": "192.0.2.1,2001:db8::1",
+      mode: "download",
+      user: "lab356",
+      disabled: true,
+      comment: "reviewed",
+    },
+    { sync_password: "fixture-sync356" },
+  ],
+  [
+    "/port/remote-access",
+    {
+      port: "serial0",
+      channel: 0,
+      protocol: "tcp-client",
+      "ip-port": 13561,
+      "local-address": "2001:db8::20",
+      "remote-addresses": "2001:db8::30@2200",
+      "log-file": "",
+      disabled: true,
+      comment: "reviewed",
+    },
+    {},
+  ],
+  [
+    "/tool/netinstall",
+    {
+      interface: "ether2",
+      "mac-address": "02:00:00:00:03:56",
+      "ip-range": "192.0.2.40-192.0.2.50",
+      version: "7.26rc4",
+      "allow-etherboot": false,
+      "allow-flashfig": false,
+      wait: true,
+      "install-once": true,
+      "keep-old-configuration": false,
+      "apply-default-configuration": false,
+      "remove-branding": false,
+      "auto-reboot": "none",
+      "extra-packages": "container,rose-storage",
+      "script-file": "lab356/script.rsc",
+      "mode-file": "lab356/mode.rsc",
+      "branding-and-custom-packages": "lab356/branding.dpk",
+      disabled: true,
+      comment: "reviewed",
+    },
+    { confirm_files: true },
+  ],
+];
+test("Service resets reject incomplete endpoints, log capture and unreviewed Netinstall files", async () => {
+  for (const [index, patch, extra] of [
+    [0, { "local-path": "../unsafe" }, {}],
+    [0, { mode: "invalid" }, {}],
+    [0, { "remote-address": "192.0.2.1,192.0.2.1" }, {}],
+    [0, {}, { sync_password: undefined }],
+    [0, {}, { confirm_files: true }],
+    [1, { "log-file": "traffic.txt" }, {}],
+    [1, { "remote-addresses": "2001:db8::30" }, {}],
+    [1, { "ip-port": 0 }, {}],
+    [1, { "local-address": "192.0.2.4" }, {}],
+    [1, { disabled: false }, {}],
+    [2, { "mac-address": "00:00:00:00:00:00" }, {}],
+    [2, { "keep-old-configuration": true }, {}],
+    [2, { "apply-default-configuration": true }, {}],
+    [2, {}, { confirm_files: undefined }],
+  ] as const) {
+    const [menu, base, credentials] = transferCases[index]!;
+    expect(
+      await run(resetTool, {
+        menu,
+        id: "*A",
+        properties: { ...base, ...patch },
+        ...credentials,
+        ...extra,
+      }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 const credentialCases: typeof hotspotCases = [
   ["/system/ntp/key", { "key-id": 355, comment: "" }, { secret: "fixture-ntp354" }],
   [
@@ -2180,6 +2264,7 @@ test.each([
   ...iotCases,
   ...eventCases,
   ...credentialCases,
+  ...transferCases,
   [
     "/tool/romon/port",
     { interface: "ether2", cost: 355, forbid: true, disabled: true, comment: "reviewed" },
@@ -2208,6 +2293,8 @@ test.each([
         return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
       if (text.startsWith(":put [/system script find")) return "*5";
       if (text.startsWith("/iot mqtt brokers print count-only where name=")) return "1";
+      if (text.startsWith(":put [/port get") || text.startsWith("/file print count-only where"))
+        return "1";
       if (text.startsWith(":put [/system script get")) return "read;test";
       if (text.includes(" reset numbers=")) {
         wrote = true;
@@ -2251,6 +2338,26 @@ test.each([
       expect(plan.command).toContain("connected=no and auto-connect=no and ssl=yes");
     if (menu === "/iot/modbus/security-rules")
       expect(write).toContain("allowed-function-codes=3,4 ");
+    if (menu === "/file/sync") {
+      expect(plan.command).toContain("!dynamic");
+      expect(plan.command).toContain("192.0.2.1;2001:db8::1");
+      expect(plan.command).toContain("local-path=lab356/");
+    }
+    if (menu === "/port/remote-access") {
+      expect(plan.command).toContain("!active");
+      expect(write).toContain("; /port remote-access set numbers=*A local-address=2001:db8::20");
+    }
+    if (menu === "/tool/netinstall") {
+      expect(plan.command).toContain("mac-address=02:00:00:00:03:56 and interface=ether2");
+      const linkLocal = { ...properties };
+      delete linkLocal["ip-range"];
+      expect(
+        JSON.parse(z.string().parse(await run(resetTool, { ...request, properties: linkLocal })))
+          .command,
+      ).toContain("and !ip-range");
+      delete linkLocal["mac-address"];
+      expect(await run(resetTool, { ...request, properties: linkLocal })).toContain("Error:");
+    }
     if (menu === "/tool/romon/port") {
       expect(plan.command).toContain("!default and !dynamic and disabled=yes and interface=ether2");
       expect(plan.command).toContain("/tool romon get enabled");

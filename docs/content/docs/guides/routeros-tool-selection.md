@@ -741,6 +741,15 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset a file sync, remote serial or Netinstall rule
+
+Select a disabled row by its stable `id` and supply `disabled=true` in `properties`. Use `reset_routeros_properties` with the menu alone to see the fields. Repeat all fields except the optional comment and the Netinstall range exception below. Check the preview and resubmit identical inputs with `confirm_target`. An omitted comment can disappear.
+
+- For [file sync](https://manual.mikrotik.com/docs/cli-reference/file/sync/), repeat the local and remote paths, transfer direction, user and complete ordered list of peer IP addresses. Supply the replacement password in top-level `sync_password`. A partial reset on CHR 7.26rc4 cleared both paths and the password and selected the admin user. Review which side will receive data before enabling the rule.
+- For [remote serial access](https://manual.mikrotik.com/docs/cli-reference/port/remote-access/), repeat the serial port, channel, protocol, IP port, local address and single peer. Use `host@port` for `tcp-client` and a host address for `tcp-server`, `rfc2217` or `udp`. Set `log-file` to an empty string. CHR 7.26rc4 discarded the IPv6 local binding during reset, so the preview includes a second `set` on that row. Verify firewall restrictions and physical port availability before enabling.
+- For [Netinstall](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/), repeat the interface and target MAC. Supply every switch, the reboot action, version, extra packages and all file fields. Empty strings clear files or extra packages. An empty version selects the update channel. Omit `ip-range` only if already using link-local addressing. To switch to link-local, first use `edit_routeros_item` with `unset=["ip-range"]`.
+- Check the Netinstall scripts and packages before using `confirm_files=true`. The tool checks file names and presence only. Scripts require `keep-old-configuration=false`. A custom configuration script cannot be combined with applying the default configuration. Check `install-once`, `wait`, Etherboot and FlashFig before enabling the rule. A later installation can erase files and replace device settings.
+
 ## Reset SMTP, SMS or RoMON
 
 Send the menu and `properties` to `reset_routeros_properties`. Pass credentials separately, review the masked command and resubmit the same inputs with `confirm_target`. These checks verify saved settings only. They do not send mail or text messages, test a SIM or connect to a peer.

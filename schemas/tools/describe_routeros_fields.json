@@ -6,6 +6,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/file/sync",
+        "/port/remote-access",
+        "/tool/netinstall",
         "/tool/romon/port",
         "/system/ntp/key",
         "/system/package/local-update/update-package-source",
@@ -378,8 +381,6 @@
         "/zerotier/controller",
         "/zerotier/peer/hint",
         "/app",
-        "/file/sync",
-        "/port/remote-access",
         "/tool/traffic-generator/port",
         "/tool/traffic-generator/packet-template",
         "/tool/traffic-generator/raw-packet-template",
@@ -388,7 +389,6 @@
         "/ip/firewall/calea",
         "/interface/bridge/calea",
         "/ppp/l2tp-secret",
-        "/tool/netinstall",
         "/certificate",
         "/disk/btrfs/filesystem",
         "/dude/ros/health",
