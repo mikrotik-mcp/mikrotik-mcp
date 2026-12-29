@@ -1,5 +1,8 @@
 import {
   wifiControl,
+  wifiDefaultsMatch,
+  wifiResetWarning,
+  wirelessCertificateError,
   serviceResetError,
   serviceMatches,
   exactServiceNames,
@@ -871,6 +874,16 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/wifi/aaa": {
     "mac-caching": scalarText(wifiMacCaching),
     "interim-update": scalarText(wifiInterimUpdate),
+  },
+  "/interface/wireless/cap": {
+    "caps-man-addresses": z
+      .string()
+      .refine(
+        (v) =>
+          !v ||
+          v.split(",").every((a) => z.ipv4().safeParse(a).success || z.ipv6().safeParse(a).success),
+      )
+      .describe("Use comma-separated IPv4 or IPv6 addresses without zones, or an empty list."),
   },
   "/interface/wifi/access-list": {
     ...accessSignal,
@@ -3286,7 +3299,7 @@ export const routerConfigTools: ToolModule = [
                         : menu === "/snmp"
                           ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
                           : wifiControl(menu)
-                            ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
+                            ? wifiResetWarning(menu)
                             : menu === logActionMenu
                               ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
                                   logEmailNote
@@ -3729,7 +3742,7 @@ export const routerConfigTools: ToolModule = [
           const saved = JSON.parse(after) as Record<string, string>;
           if (
             keys.some((key) => !serviceMatches(key, saved[key], properties[key]!)) ||
-            (wifiControl(menu) && Object.keys(saved).some((key) => !Object.hasOwn(properties, key)))
+            (wifiControl(menu) && !wifiDefaultsMatch(menu, saved, properties))
           )
             return "Error: Service reset unconfirmed. Verify the effective configuration before retrying.";
           return "Reset accepted. Requested service settings verified. Review omitted defaults.";
@@ -3882,7 +3895,9 @@ export const routerConfigTools: ToolModule = [
         const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
         if (problem) return problem;
         if (menu === "/ip/socks" || menu === "/snmp" || wifiControl(menu)) {
-          const error = await exactServiceNames(ctx, menu, changes);
+          const error =
+            wirelessCertificateError(menu, changes) ??
+            (await exactServiceNames(ctx, menu, changes));
           if (error) return error;
         }
       }

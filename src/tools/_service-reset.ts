@@ -13,9 +13,64 @@ type Values = Record<string, string | number | boolean>;
 const scalar = z.union([z.number(), z.string(), z.boolean()]);
 const stateSchema = z.record(z.string(), z.union([scalar, z.array(scalar)]));
 
-/** Both WiFi management roles store sparse overrides and accept interface lists. */
+const wirelessCap = "/interface/wireless/cap";
+const manager = "/caps-man/manager";
+const mesh = "/interface/wifi/easymesh";
+const legacyDefaults: Record<string, Record<string, string>> = {
+  [wirelessCap]: {
+    bridge: "none",
+    certificate: "none",
+    interfaces: "",
+    "discovery-interfaces": "",
+    "caps-man-addresses": "",
+    "caps-man-names": "",
+    "caps-man-certificate-common-names": "",
+    "lock-to-caps-man": "no",
+    "static-virtual": "no",
+  },
+  [manager]: {
+    certificate: "none",
+    "ca-certificate": "none",
+    "package-path": "",
+    "upgrade-policy": "none",
+    "require-peer-certificate": "no",
+  },
+};
+
+/** WiFi omits inherited settings. The wireless package prints every default after reset. */
 export function wifiControl(menu: string) {
-  return menu === "/interface/wifi/cap" || menu === "/interface/wifi/capsman";
+  return (
+    menu === "/interface/wifi/cap" ||
+    menu === "/interface/wifi/capsman" ||
+    menu === mesh ||
+    Object.hasOwn(legacyDefaults, menu)
+  );
+}
+
+/** A reset must clear omitted overrides, including lists which could widen management access. */
+export function wifiDefaultsMatch(menu: string, saved: Record<string, string>, values: Values) {
+  return Object.entries(saved).every(
+    ([key, v]) => Object.hasOwn(values, key) || legacyDefaults[menu]?.[key] === v,
+  );
+}
+
+export function wifiResetWarning(menu: string) {
+  const base = " Reset clears omitted WiFi overrides. Specify enabled.";
+  if (menu === mesh)
+    return `${
+      base
+    } When enabling EasyMesh include role, bridge and dpp-onboarding. Only controllers supply backhaul and client configuration profiles.`;
+  if (menu === manager)
+    return `${
+      base
+    } To enable legacy CAPsMAN specify require-peer-certificate and upgrade-policy. Certificate auto requires a CA. Check CAP access before enabling.`;
+  if (menu === wirelessCap)
+    return `${
+      base
+    } To enable legacy CAP specify wireless interfaces, discovery-interfaces and lock-to-caps-man. Use a bridge name or none.`;
+  return `${
+    base
+  } To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades.`;
 }
 
 /** Read every list element. RouterOS JSON can turn long durations into dates unless converted first. */
@@ -27,11 +82,18 @@ export async function readServiceState(
 ) {
   if (menu === "/ip/cloud") return cloudResetState(ctx, args);
   const read = new Cmd(`${path} print as-value`);
-  // Only the stable ID may leave the router. A community name can grant access.
+  const spec = serviceResetFields[menu]!;
+  const allowed = [spec.values, spec.switches, ...Object.keys(resetCredentials[menu] ?? {})]
+    .join(" ")
+    .split(" ");
+  // Project EasyMesh locally on RouterOS. Its status includes backhaul and DPP secrets.
+  // Only the stable ID may leave the router for an SNMP community.
   const project =
-    menu === "/snmp"
-      ? ':local ids [/snmp community find where name=($state->"trap-community")]; :set ($state->"trap-community") [:tostr $ids]; :set ($state->"engine-id"); '
-      : "";
+    menu === mesh
+      ? `:local source $state; :set state [:toarray ""]; :foreach k in={${allowed.map((k) => quoted(k)).join(";")}} do={ :if ([:typeof ($source->$k)]!="nothing") do={ :set ($state->$k) ($source->$k) } }; `
+      : menu === "/snmp"
+        ? ':local ids [/snmp community find where name=($state->"trap-community")]; :set ($state->"trap-community") [:tostr $ids]; :set ($state->"engine-id"); '
+        : "";
   const cmd = new Cmd(
     `:local state [${read.build()}]; ${project}:foreach k,v in=$state do={ :if ([:typeof $v]="time") do={ :set ($state->$k) [:tostr $v] } }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
   );
@@ -42,10 +104,6 @@ export async function readServiceState(
     if (menu === "/system/watchdog")
       for (const key of ["send-email-to", "send-email-from", "send-smtp-server"])
         if (args.has(key)) parts[key] ??= "";
-    const spec = serviceResetFields[menu]!;
-    const allowed = [spec.values, spec.switches, ...Object.keys(resetCredentials[menu] ?? {})]
-      .join(" ")
-      .split(" ");
     if (menu === "/snmp") {
       const id = parts["trap-community"];
       if (typeof id !== "string" || !/^\*[0-9A-F]+$/i.test(id)) return;
@@ -68,11 +126,14 @@ export async function readServiceState(
       }
     }
     const wifi = wifiControl(menu);
-    if (wifi) {
+    const sparse = wifi && !legacyDefaults[menu];
+    if (sparse) {
       // WiFi omits inherited overrides, but reports enabled as an enum even with no overrides.
       if (parts.enabled !== "yes" && parts.enabled !== "no") return;
       parts.enabled = parts.enabled === "yes";
-      for (const key of menu === "/interface/wifi/cap"
+    }
+    if (wifi && menu !== mesh) {
+      for (const key of menu.endsWith("/cap")
         ? [
             "requested-certificate",
             "locked-caps-man-common-name",
@@ -81,13 +142,16 @@ export async function readServiceState(
           ]
         : ["generated-ca-certificate", "generated-certificate"])
         delete parts[key];
-      if (!args.has("enabled") || Object.keys(parts).some((k) => !args.has(k))) return;
+    }
+    if (wifi && !args.has("enabled")) return;
+    if (sparse) {
+      if (Object.keys(parts).some((k) => !args.has(k))) return;
     } else if (Object.keys(parts).length !== args.size) return;
     const state: Record<string, string> = {};
     for (const key of args) {
       const value = parts[key];
       if (!allowed.includes(key)) return;
-      if (wifi && value === undefined) continue;
+      if (sparse && value === undefined) continue;
       if (value === undefined) return;
       if (spec.switches?.split(" ").includes(key) && typeof value !== "boolean") return;
       if (Array.isArray(value) && value.some((item) => String(item).includes(","))) return;
@@ -105,14 +169,30 @@ export async function readServiceState(
   }
 }
 
+/** Legacy set keeps omitted certificates. Reset restores both certificate fields to none. */
+export function wirelessCertificateError(menu: string, values: Values) {
+  if (menu === wirelessCap && values["lock-to-caps-man"] === true && values.certificate === "none")
+    return "Error: Locking to CAPsMAN requires certificate=request or a certificate name.";
+  if (menu !== manager) return;
+  if (values["require-peer-certificate"] === true && values.certificate === "none")
+    return "Error: Requiring peer certificates needs a CAPsMAN certificate.";
+  if (values.certificate === "auto" && values["ca-certificate"] === "none")
+    return "Error: Certificate auto requires ca-certificate=auto or an issuing CA name.";
+}
+
 /** RouterOS expands unique name prefixes even for management and accounting settings. */
 export async function exactServiceNames(ctx: ToolContext, menu: string, values: Partial<Values>) {
   const wifi = wifiControl(menu);
   const links =
-    wifi || menu === "/ip/traffic-flow" ? ["/interface", "/interface list"] : ["/interface"];
+    (wifi && menu !== wirelessCap) || menu === "/ip/traffic-flow"
+      ? ["/interface", "/interface list"]
+      : ["/interface"];
   for (const [key, paths] of [
     ["vrf", ["/ip vrf"]],
-    ["interfaces", links],
+    ["interfaces", menu === wirelessCap ? ["/interface wireless"] : links],
+    ["bridge", ["/interface bridge"]],
+    ["bhaul-configuration", ["/interface wifi configuration"]],
+    ["fhaul-configurations", ["/interface wifi configuration"]],
     ["trap-interfaces", ["/interface"]],
     ["discovery-interfaces", links],
     ["slaves-datapath", ["/interface wifi datapath"]],
@@ -125,9 +205,12 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
   ] as const) {
     const names = values[key];
     if (names === undefined) continue;
+    if (key === "bridge" && menu === wirelessCap && names === "none") continue;
     if (
       key === "certificate" &&
-      (menu === "/interface/wifi/cap" ? names === "none" || names === "request" : names === "auto")
+      (menu.endsWith("/cap")
+        ? names === "none" || names === "request"
+        : names === "auto" || (menu === manager && names === "none"))
     )
       continue;
     if (key === "ca-certificate" && (names === "auto" || names === "none")) continue;
@@ -136,6 +219,7 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
       "trap-interfaces",
       "discovery-interfaces",
       "exclude-groups",
+      "fhaul-configurations",
     ].includes(key);
     if (names === "") {
       if (wifi && !list) return `Error: Supply an exact ${key} or use unset to clear the override.`;
@@ -221,18 +305,39 @@ export function serviceResetError(menu: string, current: Record<string, string>,
     return "Error: Specify enabled explicitly to avoid changing service access by omission.";
   if ((menu === "/ip/proxy" || menu === "/ip/socks") && values.enabled !== false)
     return "Error: Reset the proxy with enabled=false. Review access controls before enabling it separately.";
+  if (legacyDefaults[menu]) {
+    const error = wirelessCertificateError(menu, { ...legacyDefaults[menu], ...values });
+    if (error) return error;
+  }
   if (wifiControl(menu) && values.enabled) {
-    const cap = menu === "/interface/wifi/cap";
-    const scope = cap ? "discovery-interfaces" : "interfaces";
+    if (menu === mesh) {
+      if (!values.role || !values.bridge || values["dpp-onboarding"] === undefined)
+        return "Error: Supply role, bridge and dpp-onboarding explicitly to enable EasyMesh.";
+      if (
+        values.role === "agent" &&
+        (values["bhaul-configuration"] !== undefined ||
+          values["fhaul-configurations"] !== undefined)
+      )
+        return "Error: Supply EasyMesh configuration profiles only on a controller.";
+      return;
+    }
+    if (menu === wirelessCap && !values.interfaces)
+      return "Error: Specify the wireless interfaces to manage.";
+    const cap = menu.endsWith("/cap");
+    const scope = menu === manager ? "upgrade-policy" : cap ? "discovery-interfaces" : "interfaces";
     const trust = cap ? "lock-to-caps-man" : "require-peer-certificate";
     if (values[scope] === undefined || values[trust] === undefined)
       return `Error: Supply ${scope} and ${trust} explicitly when enabling WiFi management.`;
-    if (cap && values[trust] && (!values.certificate || values.certificate === "none"))
+    if (
+      menu === "/interface/wifi/cap" &&
+      values[trust] &&
+      (!values.certificate || values.certificate === "none")
+    )
       return "Error: Locking to CAPsMAN requires certificate=request or a certificate name.";
     for (const key of cap
       ? ["certificate", "caps-man-certificate-common-names", "caps-man-names", "caps-man-addresses"]
       : ["certificate", "ca-certificate"])
-      if (current[key] && values[key] === undefined)
+      if (current[key] && current[key] !== legacyDefaults[menu]?.[key] && values[key] === undefined)
         return `Error: Specify ${key} to avoid losing the existing WiFi management settings. Reset with enabled=false to clear them.`;
   }
   if (menu === "/ip/socks" && current["auth-method"] === "password" && !values["auth-method"])
@@ -266,14 +371,15 @@ function prefixList(value: string, family: 4 | 6) {
 }
 
 /** RouterOS compresses IPv6 addresses but retains interface zones and DNS names. */
-function normalizedAddresses(value: string) {
+function normalizedAddresses(value: string, mapped = false) {
   return value
     .split(",")
     .map((entry) => {
       const [host, ...zone] = entry.split("%");
-      return host && ipaddr.IPv6.isValid(host)
-        ? [ipaddr.parse(host).toString(), ...zone].join("%")
-        : entry;
+      if (!host || !ipaddr.IPv6.isValid(host)) return entry;
+      // Legacy CAP represents IPv4 manager addresses as ::ffff:a.b.c.d.
+      const address = mapped ? ipaddr.process(host) : ipaddr.parse(host);
+      return [address.toString(), ...zone].join("%");
     })
     .join(",");
 }
@@ -311,7 +417,10 @@ export function serviceMatches(
   if (key === "trap-interfaces")
     return actual.split(",").sort().join(",") === requested.split(",").sort().join(",");
   if (key === "caps-man-addresses" || key === "trap-target")
-    return normalizedAddresses(actual) === normalizedAddresses(requested);
+    return (
+      normalizedAddresses(actual, key === "caps-man-addresses") ===
+      normalizedAddresses(requested, key === "caps-man-addresses")
+    );
   if (key === "watch-address" && requested !== "none" && actual !== "none") {
     const [want, zone] = requested.split("%"),
       [got, savedZone] = actual.split("%");

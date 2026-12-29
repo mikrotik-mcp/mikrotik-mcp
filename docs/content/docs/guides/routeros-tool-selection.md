@@ -741,6 +741,31 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset legacy wireless management or EasyMesh
+
+Use `reset_routeros_properties` without a row ID. Set `enabled` explicitly. Review the preview before repeating it with `confirm_target`. Resetting a controller can disconnect access points. Use `configure_routeros_settings` for a partial change that keeps the other settings.
+
+- For [legacy CAP](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/cap/), enabling requires exact wireless `interfaces`, `discovery-interfaces` and `lock-to-caps-man`. Discovery takes actual interface names. Use IP addresses without zones for `caps-man-addresses`. RouterOS can report IPv4 addresses with a `::ffff:` prefix. Select a bridge by its complete name or use `none`. Locking requires a certificate name or `request`.
+- For [legacy CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/caps-man/manager/), specify `upgrade-policy` and `require-peer-certificate` when enabling. Peer verification requires a manager certificate. To generate one with `certificate=auto`, supply `ca-certificate=auto` or the name of the issuing CA.
+- For [EasyMesh](https://manual.mikrotik.com/docs/wireless/wifi/configuring-easymesh/), enabling requires the role, bridge and DPP onboarding choice. Supply backhaul and client configuration names on a controller. Use full names for all profiles. To remove an override, use `unset` in a partial change. An empty `fhaul-configurations` list remains configured.
+
+This example stages an EasyMesh controller with existing profiles and keeps it disabled.
+
+```json
+{
+  "menu": "/interface/wifi/easymesh",
+  "reason": "Prepare the controller for review before enrolling access points",
+  "properties": {
+    "enabled": false,
+    "role": "controller",
+    "bridge": "office-bridge",
+    "bhaul-configuration": "Office Backhaul",
+    "fhaul-configurations": "Staff,Guest",
+    "dpp-onboarding": false
+  }
+}
+```
+
 ## Select a Traffic Flow collector or reset a watchdog
 
 `list_traffic_flow_targets` shows stable IDs. Multiple rows can have the same address and port. Pass `numbers` to `remove_traffic_flow_target` to select one row. An address alone must resolve to one row. If you also supply `dst_address`, it must match the selected ID.

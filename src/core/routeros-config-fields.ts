@@ -1379,6 +1379,9 @@ export const serviceResetFields: FieldMap = {
   },
   "/ip/cloud/advanced": { switches: "use-local-address" },
   "/snmp": globalSetFields["/snmp"]!,
+  "/caps-man/manager": globalSetFields["/caps-man/manager"]!,
+  "/interface/wireless/cap": globalSetFields["/interface/wireless/cap"]!,
+  "/interface/wifi/easymesh": globalSetFields["/interface/wifi/easymesh"]!,
   "/interface/wifi/cap": globalSetFields["/interface/wifi/cap"]!,
   "/interface/wifi/capsman": globalSetFields["/interface/wifi/capsman"]!,
   "/system/resource/hardware/usb-settings":

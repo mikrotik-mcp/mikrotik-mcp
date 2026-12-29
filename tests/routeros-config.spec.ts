@@ -120,6 +120,27 @@ function sample(menu: string, spec: FieldList) {
   return { properties: { [key]: value }, expected: `${key}=${value}` };
 }
 
+const capDefaults = {
+  enabled: false,
+  interfaces: [],
+  "discovery-interfaces": [],
+  "caps-man-names": [],
+  "caps-man-addresses": [],
+  "caps-man-certificate-common-names": [],
+  bridge: "none",
+  certificate: "none",
+  "lock-to-caps-man": false,
+  "static-virtual": false,
+};
+const managerDefaults = {
+  enabled: false,
+  certificate: "none",
+  "ca-certificate": "none",
+  "require-peer-certificate": false,
+  "package-path": "",
+  "upgrade-policy": "none",
+};
+
 test("each singleton previews its exact field set and emits only the confirmed property", async () => {
   for (const [menu, spec] of Object.entries(globalSetFields)) {
     if (menu.endsWith("-button")) continue; // Hardware probes and readback are covered below.
@@ -136,6 +157,12 @@ test("each singleton previews its exact field set and emits only the confirmed p
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/interface/wifi/cap" || menu === "/interface/wifi/capsman")
       command.mockResolvedValueOnce('{"enabled":"no"}');
+    if (menu === "/interface/wifi/easymesh")
+      command.mockResolvedValueOnce('{"enabled":"no","dpp-onboarding":false}');
+    if (menu === "/interface/wireless/cap")
+      command.mockResolvedValueOnce(JSON.stringify(capDefaults));
+    if (menu === "/caps-man/manager")
+      command.mockResolvedValueOnce(JSON.stringify(managerDefaults));
     expect(
       await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
     ).toContain("accepted");
@@ -3533,6 +3560,46 @@ const serviceCases: [string, Record<string, boolean | number | string>, string[]
   ],
   ["/system/resource/hardware/usb-settings", { authorization: false }, []],
   [
+    "/interface/wireless/cap",
+    {
+      enabled: false,
+      interfaces: "",
+      "discovery-interfaces": "ether1,ether2",
+      "caps-man-names": "Main Lab,Backup Lab",
+      "caps-man-certificate-common-names": "First CA,Second CA",
+      "caps-man-addresses": "192.0.2.1,2001:0db8::1",
+      "static-virtual": true,
+      "lock-to-caps-man": true,
+      certificate: "request",
+      bridge: "br341",
+    },
+    ["1", "1", "1"],
+  ],
+  [
+    "/caps-man/manager",
+    {
+      enabled: false,
+      "ca-certificate": "auto",
+      certificate: "auto",
+      "require-peer-certificate": true,
+      "package-path": "lab341",
+      "upgrade-policy": "suggest-same-version",
+    },
+    [],
+  ],
+  [
+    "/interface/wifi/easymesh",
+    {
+      enabled: false,
+      role: "controller",
+      bridge: "br341",
+      "bhaul-configuration": "Back 341",
+      "fhaul-configurations": "Front 341,Second 341",
+      "dpp-onboarding": false,
+    },
+    ["1", "1", "1", "1"],
+  ],
+  [
     "/interface/wifi/cap",
     {
       enabled: false,
@@ -3570,8 +3637,15 @@ test.each(serviceCases)(
     const keys = Object.keys(properties);
     const inspect = ["self reset cmd", ...keys.map((k) => `child ${k} arg`)].join("\n");
     const state: Record<string, unknown> = { ...properties };
-    if (menu === "/interface/wifi/cap" || menu === "/interface/wifi/capsman") {
+    if (menu === "/interface/wifi/easymesh") {
       state.enabled = "no";
+      state["fhaul-configurations"] = ["Front 341", "Second 341"];
+    } else if (
+      menu === "/interface/wifi/cap" ||
+      menu === "/interface/wifi/capsman" ||
+      menu === "/interface/wireless/cap"
+    ) {
+      if (menu !== "/interface/wireless/cap") state.enabled = "no";
       for (const key of [
         "interfaces",
         "discovery-interfaces",
@@ -3580,6 +3654,10 @@ test.each(serviceCases)(
         "caps-man-addresses",
       ])
         if (key in state) state[key] = String(state[key]).replace("0db8", "db8").split(",");
+      if (menu === "/interface/wireless/cap") {
+        state.interfaces = [];
+        state["caps-man-addresses"] = ["::ffff:192.0.2.1", "2001:db8::1"];
+      }
     } else if ("interfaces" in state) state.interfaces = ["ether2", "ether3"];
     if ("allowed-addresses4" in state) {
       state["allowed-addresses4"] = ["192.0.2.0/24", "198.51.100.1/32"];
@@ -3763,6 +3841,137 @@ test("advanced cloud reset verifies the published address policy", async () => {
     ).toContain(stored ? "unconfirmed" : "verified");
   }
 });
+test.each([
+  ["/interface/wireless/cap", capDefaults, { "caps-man-names": ["old"] }],
+  ["/caps-man/manager", managerDefaults, { "upgrade-policy": "suggest-same-version" }],
+  ["/interface/wifi/easymesh", { enabled: "no" }, { "fhaul-configurations": [] }],
+] as const)(
+  "%s rejects stale approvals and distinguishes defaults from leftover settings",
+  async (menu, defaults, old) => {
+    const request = { menu, properties: { enabled: false } };
+    const spec = resetFields[menu]!;
+    const inspect = [
+      "self reset cmd",
+      ...`${spec.values} ${spec.switches}`.split(" ").map((k) => `child ${k} arg`),
+    ].join("\n");
+    const read = (state: object) =>
+      command
+        .mockReset()
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce(JSON.stringify(state));
+    const initial = { ...defaults, ...old };
+    read(initial);
+    const plan = JSON.parse((await run(resetTool, request)) as string);
+    if (menu === "/interface/wifi/easymesh") {
+      const projection = command.mock.calls[1]![0];
+      expect(projection).toContain(":local source $state; :set state [:toarray");
+      expect(projection).toContain('"fhaul-configurations"');
+      expect(projection).not.toMatch(/dpp-priv|passphrase/);
+    }
+    const confirmed = { ...request, confirm_target: plan.confirm_target };
+    read(defaults);
+    expect(await run(resetTool, confirmed)).toContain("changed");
+    expect(command).toHaveBeenCalledTimes(2);
+    for (const [saved, result] of [
+      [defaults, "verified"],
+      [initial, "unconfirmed"],
+    ] as const) {
+      read(initial).mockResolvedValueOnce("").mockResolvedValueOnce(JSON.stringify(saved));
+      expect(await run(resetTool, confirmed)).toContain(result);
+    }
+  },
+);
+
+test.each([
+  [
+    "/interface/wireless/cap",
+    { "lock-to-caps-man": true, certificate: "none" },
+    "requires certificate",
+  ],
+  ["/interface/wireless/cap", { enabled: true, interfaces: "" }, "wireless interfaces"],
+  ["/caps-man/manager", { certificate: "auto" }, "ca-certificate"],
+  ["/caps-man/manager", { "require-peer-certificate": true }, "CAPsMAN certificate"],
+  ["/caps-man/manager", { enabled: true, "require-peer-certificate": false }, "upgrade-policy"],
+  [
+    "/interface/wifi/easymesh",
+    { enabled: true, role: "agent", bridge: "bridge1" },
+    "dpp-onboarding",
+  ],
+  [
+    "/interface/wifi/easymesh",
+    {
+      enabled: true,
+      role: "agent",
+      bridge: "bridge1",
+      "dpp-onboarding": false,
+      "fhaul-configurations": "Lab",
+    },
+    "only on a controller",
+  ],
+] as const)("%s checks management dependencies before resetting", async (menu, fields, message) => {
+  const spec = resetFields[menu]!;
+  const inspect = [
+    "self reset cmd",
+    ...`${spec.values} ${spec.switches}`.split(" ").map((k) => `child ${k} arg`),
+  ].join("\n");
+  const current =
+    menu === "/interface/wireless/cap"
+      ? capDefaults
+      : menu === "/caps-man/manager"
+        ? managerDefaults
+        : { enabled: "no" };
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(JSON.stringify(current));
+  expect(await run(resetTool, { menu, properties: { enabled: false, ...fields } })).toContain(
+    message,
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("wireless set checks contradictory certificate pairs without treating omitted keys as resets", async () => {
+  const set = (menu: string, properties: Record<string, string | boolean>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  const manager = "/caps-man/manager";
+  expect(await set(manager, { certificate: "auto", "ca-certificate": "none" })).toContain(
+    "ca-certificate",
+  );
+  expect(await set(manager, { certificate: "none", "require-peer-certificate": true })).toContain(
+    "needs a CAPsMAN certificate",
+  );
+  expect(
+    await set("/interface/wireless/cap", { certificate: "none", "lock-to-caps-man": true }),
+  ).toContain("requires certificate");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce(
+    JSON.stringify({
+      ...managerDefaults,
+      certificate: "auto",
+      "ca-certificate": "auto",
+      "generated-certificate": "generated",
+    }),
+  );
+  expect(await set(manager, { certificate: "auto" })).toContain("verified");
+  expect(command.mock.calls[0]![0]).toBe("/caps-man manager set certificate=auto");
+});
+
+test("EasyMesh and legacy CAP validate complete names and reject addresses unsupported by wireless", async () => {
+  const set = (menu: string, properties: Record<string, string>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  const cap = "/interface/wireless/cap",
+    mesh = "/interface/wifi/easymesh";
+  for (const addr of ["router.test", "fe80::a%ether1", "192.0.2.1,"])
+    expect(await set(cap, { "caps-man-addresses": addr })).toContain("Error:");
+  expect(await set(mesh, { bridge: "" })).toContain("exact");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await set(cap, { interfaces: "ether1" })).toContain("exact");
+  expect(command.mock.calls[0]![0]).toContain('/interface wireless find where name="ether1"');
+  expect(await set(mesh, { "fhaul-configurations": "Front 341,Sec" })).toContain("exact");
+  expect(command.mock.calls[2]![0]).toContain(
+    '/interface wifi configuration find where name="Sec"',
+  );
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" set "))).toBe(false);
+});
+
 test("WiFi reset verifies sparse overrides and binds the preview to the full manager list", async () => {
   const menu = "/interface/wifi/cap";
   const request = { menu, properties: { enabled: false } };
