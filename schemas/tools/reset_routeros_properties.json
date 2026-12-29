@@ -207,7 +207,7 @@
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "secret": {
-      "description": "VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+      "description": "Replacement password for a disabled local /user (write-only), VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -237,6 +237,10 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/user",
+        "/user/group",
+        "/ip/service",
+        "/special-login",
         "/iot/bluetooth/advertisers/ad-structures",
         "/iot/lora/servers",
         "/iot/wiliot/servers",

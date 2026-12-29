@@ -2002,6 +2002,74 @@ const fileCases: typeof hotspotCases = [
     {},
   ],
 ];
+const managementCases: typeof hotspotCases = [
+  [
+    "/user",
+    {
+      name: "user366",
+      group: "idle366",
+      address: "192.0.2.0/25,2001:db8::/64",
+      disabled: true,
+      comment: "Lab",
+      "inactivity-policy": "logout",
+      "inactivity-timeout": "60001ms",
+    },
+    { secret: "fixture-user-366" },
+  ],
+  ["/user/group", { name: "review366", skin: "default", comment: "Lab2", policy: "read,test" }, {}],
+  ["/special-login", { user: "user366", port: "serial0", channel: 0, disabled: true }, {}],
+  [
+    "/ip/service",
+    {
+      port: 9730,
+      "available-from": "203.0.113.0/25",
+      disabled: true,
+      certificate: "test366",
+      "tls-version": "min-1.3",
+      vrf: "main",
+      "max-sessions": 31,
+    },
+    {},
+  ],
+  [
+    "/ip/service",
+    {
+      port: 9443,
+      address: "192.0.2.0/25,2001:db8::/64",
+      disabled: true,
+      certificate: "none",
+      "tls-version": "min-1.2",
+      vrf: "main",
+      "max-sessions": 15,
+    },
+    {},
+  ],
+  [
+    "/ip/service",
+    {
+      port: 8729,
+      "available-from": "198.51.100.0/25",
+      disabled: true,
+      vrf: "main",
+      "max-sessions": 10,
+    },
+    {},
+  ],
+  ["/user/group", { name: "none366", policy: "", comment: "", skin: "default" }, {}],
+  [
+    "/user",
+    {
+      name: "spare366",
+      group: "idle366",
+      disabled: true,
+      address: "",
+      comment: "",
+      "inactivity-timeout": "10m",
+      "inactivity-policy": "none",
+    },
+    { secret: "fixture-user-366" },
+  ],
+];
 const iotCases: typeof hotspotCases = [
   [
     "/iot/bluetooth/advertisers/ad-structures",
@@ -3447,6 +3515,7 @@ test.each([
   ...hotspotCases,
   ...fileCases,
   ...proxyCases,
+  ...managementCases,
   ...iotCases,
   ...eventCases,
   ...credentialCases,
@@ -3471,6 +3540,12 @@ test.each([
       [
         ...Object.keys(properties),
         ...(menu === "/interface/vrrp" ? ["group-master"] : []),
+        ...(menu === "/ip/service"
+          ? [
+              properties.address ? "available-from" : "address",
+              ...(properties.certificate ? [] : ["certificate", "tls-version"]),
+            ]
+          : []),
         ...(menu === "/iot/lora/servers"
           ? properties.protocol === "UDP"
             ? ["port", "certificate", "interval", "ssl"]
@@ -3531,6 +3606,38 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu === "/user" || menu === "/special-login" || menu === "/ip/service") {
+      const wrong = (extra: Record<string, unknown>) =>
+        run(resetTool, { ...request, properties: { ...properties, ...extra } });
+      expect(await wrong({ disabled: false })).toContain("Error:");
+      if (menu === "/user") {
+        expect(plan.command).toContain("/user active find where name=");
+        expect(await run(resetTool, { menu, id: "*A", properties })).toContain("Error:");
+        expect(await wrong({ name: "admin" })).toContain("Error:");
+        expect(await wrong({ "inactivity-timeout": "60.0001s" })).toContain("Error:");
+        expect(write).toContain('password="<secret>"');
+      } else if (menu === "/ip/service") {
+        expect(plan.command).toContain("!dynamic and proto=tcp");
+        expect(await wrong({ "max-sessions": 1001 })).toContain("Error:");
+        expect(
+          await wrong({ address: "192.0.2.0/24", "available-from": "192.0.2.0/24" }),
+        ).toContain("Error:");
+        expect(await wrong({ certificate: "none", "tls-version": "only-1.3" })).toContain("Error:");
+      } else {
+        expect(plan.command).toContain("/port find where name=serial0");
+        expect(await wrong({ channel: -1 })).toContain("Error:");
+      }
+    }
+    if (menu === "/user/group") {
+      expect(plan.command).toContain("/user find where group=*A");
+      expect(plan.command).toContain("/user aaa get default-group");
+      expect(write).toContain("!write");
+      expect(write.includes("!read")).toBe(!properties.policy);
+      for (const patch of [{ name: "full" }, { policy: "read,!read" }, { policy: "unknown" }])
+        expect(
+          await run(resetTool, { ...request, properties: { ...properties, ...patch } }),
+        ).toContain("Error:");
+    }
     if (menu === "/iot/lora/servers") {
       expect(plan.command).toContain("/iot lora find where disabled=no");
       if (properties.protocol === "UDP") {

@@ -2,5 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "list_ip_services",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "show_ids": {
+      "description": "Include the stable .id used by reset_routeros_properties.",
+      "type": "boolean"
+    },
+    "static_only": {
+      "description": "Exclude dynamic listeners and client connections.",
+      "type": "boolean"
+    }
+  }
 }

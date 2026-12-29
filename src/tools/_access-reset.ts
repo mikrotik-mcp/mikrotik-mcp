@@ -16,6 +16,7 @@ import {
   linkResetFields,
   certificateResetFields,
   iotServerResetFields,
+  managementResetFields,
   resetFields,
   resetCredentials,
   tunnelResetFields,
@@ -54,6 +55,14 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/user":
+    "Repeat the inactive disabled account's name, group, address list, comment, inactivity policy and timeout. Use empty strings only for already empty lists or comments. Supply a new nonempty password in secret. Reset can clear password expiry. RouterOS does not return the password for verification.",
+  "/user/group":
+    "Use an unused custom group. Repeat name, skin, comment and the exact list of granted policies. Use an empty policy for zero grants. The preview spells out every denial.",
+  "/special-login":
+    "Select a disabled binding by stable ID. Repeat user, port, channel and disabled=true.",
+  "/ip/service":
+    "Use a disabled static service. Repeat disabled=true, port, vrf, max-sessions and its complete available-from list (or address alias). Repeat certificate and tls-version together for TLS services.",
   "/iot/bluetooth/advertisers/ad-structures":
     "Disable advertisers and repeat the existing AD name, type and data. Service and manufacturer data require hexadecimal bytes.",
   "/iot/lora/servers":
@@ -645,6 +654,52 @@ function certificateTarget(menu: string, path: string, id: string, v: Values) {
   return { find, guard: guards.join(" and ") };
 }
 
+/** Keep a reset from widening management access or modifying an active principal. */
+function managementTarget(menu: string, path: string, id: string, v: Values, secret?: string) {
+  const error = `Error: ${accessWarnings[menu]}`;
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  let guard = "";
+  let fields: string;
+  if (menu !== "/user/group" && v.disabled !== true) return error;
+  if (menu === "/user") {
+    if (!secret?.trim() || typeof v.name !== "string" || v.name.toLowerCase() === "admin")
+      return error;
+    fields = "name group address comment disabled inactivity-policy inactivity-timeout";
+    find.raw("and !dynamic and !default");
+    const active = new Cmd("/user active find where").set("name", v.name);
+    guard = `[:len [${active.build()}]]=0`;
+  } else if (menu === "/user/group") {
+    if (typeof v.name !== "string" || ["full", "read", "write"].includes(v.name.toLowerCase()))
+      return error;
+    fields = "name policy skin comment";
+    find.raw("and !default");
+    const users = new Cmd("/user find where").set("group", id);
+    const sessions = new Cmd("/user active find where").set("group", v.name);
+    guard = `[:len [${users.build()}]]=0 and [:len [${sessions.build()}]]=0 and ([/user aaa get default-group]!=${quoted(v.name)})`;
+  } else if (menu === "/special-login") {
+    fields = "user port channel disabled";
+    if (typeof v.port !== "string" || !/^\d+$/.test(String(v.channel))) return error;
+    const port = new Cmd("/port find where").set("name", v.port);
+    guard = `[/port get [${port.build()}] channels]>${Number(v.channel)}`;
+  } else {
+    if ((v.address === undefined) === (v["available-from"] === undefined)) return error;
+    fields = `disabled port vrf max-sessions ${v.address === undefined ? "available-from" : "address"}`;
+    find.raw("and !dynamic and proto=tcp");
+    if (v.certificate !== undefined || v["tls-version"] !== undefined) {
+      fields += " certificate tls-version";
+      if (v.certificate === "none" && String(v["tls-version"]).endsWith("1.3")) return error;
+    } else find.raw("and !certificate and !tls-version");
+  }
+  for (const key of fields.split(" ")) {
+    const value = v[key];
+    if (value === undefined) return error;
+    if (key === "comment" && value === "") find.raw("and !comment");
+    else if (typeof value === "boolean") find.raw("and").bool(key, value);
+    else find.raw("and").set(key, value);
+  }
+  return { find, guard };
+}
+
 /** Compare credentials on the device. Never return an existing password, OTP key or event body. */
 export function accessReset(
   ctx: ToolContext,
@@ -655,6 +710,11 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(managementResetFields, menu)) {
+    const target = managementTarget(menu, path, id, values, inputs.secret);
+    if (typeof target === "string") return target;
+    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
+  }
   if (Object.hasOwn(iotServerResetFields, menu)) {
     const error = `Error: ${accessWarnings[menu]}`;
     const find = new Cmd(`${path} find where`).set(".id", id);
@@ -1072,6 +1132,7 @@ function protectedReset(
   const preview = new Cmd(cmd.build());
   const proofs: string[] = [];
   const keep: string[] = [];
+  let writeOnlyDigest: string | undefined;
   let identity = "";
   const get = new Cmd(`${path} get`).set("number", id);
   for (const [field, input] of Object.entries(credentials)) {
@@ -1115,6 +1176,12 @@ function protectedReset(
       expected = bytes.toString("base64");
     }
     const hash = createHash("sha512").update(salt).update(expected).digest("hex");
+    if (menu === "/user") {
+      // Local passwords are write-only. Bind the input to confirmation and verify only public state.
+      writeOnlyDigest = hash;
+      proofs.push('(($state->"expired")=false)');
+      continue;
+    }
     const matches = (expression: string) =>
       `([:convert ("${salt}" . ${expression}) from=raw to=hex transform=sha512]="${hash}")`;
     const saved = `($state->"${field}")`;
@@ -1161,7 +1228,7 @@ function protectedReset(
   return {
     command: guard(write(cmd.build())),
     preview: redacted,
-    approval: [redacted, proofs],
+    approval: writeOnlyDigest ? [redacted, proofs, writeOnlyDigest] : [redacted, proofs],
     async snapshot() {
       const state = (await executeMikrotikCommand(read, ctx).catch(() => "")).trim();
       return /^[a-f0-9]{128}\r?\n(true|false)$/.test(state) ? state : undefined;

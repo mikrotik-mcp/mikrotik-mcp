@@ -3,6 +3,14 @@
   "title": "get_ip_service",
   "type": "object",
   "properties": {
+    "show_ids": {
+      "description": "Include the stable .id used by reset_routeros_properties.",
+      "type": "boolean"
+    },
+    "static_only": {
+      "description": "Exclude dynamic listeners and client connections.",
+      "type": "boolean"
+    },
     "name": {
       "type": "string",
       "description": "Service name, e.g. 'ssh', 'www', 'winbox'"

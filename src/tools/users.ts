@@ -81,7 +81,20 @@ async function groupRights(id: string, ctx: ToolContext) {
 
 const BUILTIN_GROUPS = ["read", "write", "full"];
 
-const inactivitySettings = {
+/** Expand a group's complete grant list so reset cannot retain an omitted permission. */
+export function resetGroupPolicy(value: string) {
+  const entries = value === "" ? [] : value.split(",");
+  const names = entries.map((p) => p.replace(/^!/, ""));
+  if (
+    !policies.safeParse(entries).success ||
+    new Set(names).size !== names.length ||
+    names.some((p) => !VALID_POLICIES.includes(p))
+  )
+    return;
+  return VALID_POLICIES.map((p) => (entries.includes(p) ? p : `!${p}`)).join(",");
+}
+
+export const inactivitySettings = {
   inactivity_policy: z.enum(["none", "logout", "lockscreen"]).optional(),
   inactivity_timeout: z
     .string()

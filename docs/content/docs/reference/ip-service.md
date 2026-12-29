@@ -42,7 +42,10 @@ Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=fals
 
 Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns `/ip service print detail` including the configured max-sessions ceiling. For a single service's detail use `get_ip_service`.
 
-No tool-specific parameters.
+| Parameter     | Required | Definition                                                                     |
+| ------------- | -------- | ------------------------------------------------------------------------------ |
+| `show_ids`    | No       | Include the stable .id used by reset_routeros_properties. `{"type":"boolean"}` |
+| `static_only` | No       | Exclude dynamic listeners and client connections. `{"type":"boolean"}`         |
 
 ## get_ip_service
 
@@ -50,9 +53,11 @@ No tool-specific parameters.
 
 Retrieves full detail for a single router management service (`/ip service print detail`) — port, allowed source subnets, TLS certificate, and enabled/disabled state. Accepts a service name such as `ssh`, `www`, `winbox`, `api`, `api-ssl`, `telnet`, `ftp`, or `www-ssl`. To view all services at once use `list_ip_services`; to change the service use `set_ip_service`.
 
-| Parameter | Required | Definition                                                    |
-| --------- | -------- | ------------------------------------------------------------- |
-| `name`    | Yes      | Service name, e.g. 'ssh', 'www', 'winbox' `{"type":"string"}` |
+| Parameter     | Required | Definition                                                                     |
+| ------------- | -------- | ------------------------------------------------------------------------------ |
+| `show_ids`    | No       | Include the stable .id used by reset_routeros_properties. `{"type":"boolean"}` |
+| `static_only` | No       | Exclude dynamic listeners and client connections. `{"type":"boolean"}`         |
+| `name`        | Yes      | Service name, e.g. 'ssh', 'www', 'winbox' `{"type":"string"}`                  |
 
 ## set_ip_service
 
@@ -60,20 +65,20 @@ Retrieves full detail for a single router management service (`/ip service print
 
 Updates one or more attributes of a router management service (`/ip service set`) — port number, allowed source subnets (`address`, comma-separated CIDRs), TLS certificate name, or enabled/disabled state (`disabled: true/false`). Accepts a service name such as `ssh`, `winbox`, `api`, or `api-ssl`. Note: two services cannot share a port — if the chosen port is already used by another service the device rejects it (list_ip_services shows current ports). To toggle only the enabled state use `enable_ip_service` or `disable_ip_service` instead. Returns updated service detail on success.
 
-| Parameter            | Required | Definition                                                                                                                                                       |
-| -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preview`            | No       | Show the exact service edit without applying it `{"type":"boolean"}`                                                                                             |
-| `clear_address`      | No       | Explicitly clear address restrictions. This allows all sources permitted by the firewall. `{"type":"boolean"}`                                                   |
-| `max_sessions`       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                 |
-| `tls_version`        | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}`                                                                                     |
-| `available_from`     | No       | Allowed source prefixes on devices supporting available-from. For older devices use address. `{"type":"string","minLength":1}`                                   |
-| `confirm_ssh_change` | No       | Review the current SSH service and confirm alternate management access before changing its port, source restrictions, VRF or enabled state. `{"type":"boolean"}` |
-| `name`               | Yes      | Service name to update, e.g. 'ssh' `{"type":"string"}`                                                                                                           |
-| `port`               | No       | Listening port `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                  |
-| `address`            | No       | Allowed source subnets, comma-separated `{"type":"string"}`                                                                                                      |
-| `disabled`           | No       | Disable (true) or enable (false) the service `{"type":"boolean"}`                                                                                                |
-| `certificate`        | No       | Certificate name (for TLS services) `{"type":"string"}`                                                                                                          |
-| `vrf`                | No       | VRF the service is bound to (default 'main') `{"type":"string"}`                                                                                                 |
+| Parameter            | Required | Definition                                                                                                                                                              |
+| -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview`            | No       | Show the exact service edit without applying it `{"type":"boolean"}`                                                                                                    |
+| `clear_address`      | No       | Explicitly clear address restrictions. This allows all sources permitted by the firewall. `{"type":"boolean"}`                                                          |
+| `max_sessions`       | No       | Concurrent service sessions, 1..1000. `{"type":"integer","minimum":1,"maximum":1000}`                                                                                   |
+| `tls_version`        | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}`                                                                                            |
+| `available_from`     | No       | Allowed source prefixes on devices supporting available-from. For older devices use address. To clear restrictions use clear_address. `{"type":"string","minLength":1}` |
+| `confirm_ssh_change` | No       | Review the current SSH service and confirm alternate management access before changing its port, source restrictions, VRF or enabled state. `{"type":"boolean"}`        |
+| `name`               | Yes      | Service name to update, e.g. 'ssh' `{"type":"string"}`                                                                                                                  |
+| `port`               | No       | Listening port `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                         |
+| `address`            | No       | Allowed source subnets, comma-separated. Alias of available_from on 7.26. To remove the restriction use clear_address. `{"type":"string","minLength":1}`                |
+| `disabled`           | No       | Disable (true) or enable (false) the service `{"type":"boolean"}`                                                                                                       |
+| `certificate`        | No       | Certificate name (for TLS services) `{"type":"string"}`                                                                                                                 |
+| `vrf`                | No       | VRF the service is bound to (default 'main') `{"type":"string"}`                                                                                                        |
 
 ## enable_ip_service
 

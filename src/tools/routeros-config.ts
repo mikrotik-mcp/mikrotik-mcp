@@ -1,3 +1,5 @@
+import { inactivitySettings, resetGroupPolicy } from "./users";
+import { serviceSessions } from "./ip-service";
 import { schedulerReset } from "./scheduler";
 import { trafficMonitorReset } from "./tool-traffic-monitor";
 import { prepareNetwatchReset } from "./network-tools";
@@ -134,6 +136,7 @@ import {
   linkResetFields,
   certificateResetFields,
   iotServerResetFields,
+  managementResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -241,6 +244,7 @@ import {
   netinstallExtras,
   netinstallBoot,
   portNumber,
+  tlsVersion,
   radiusTimeout,
   zerotierHintFields,
   zerotierIdentitySecret,
@@ -370,6 +374,9 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    Object.keys(managementResetFields).map((menu) => [menu, "Management access"]),
+  ),
   ...Object.fromEntries(
     Object.keys(iotServerResetFields).map((menu) => [menu, "IoT configuration"]),
   ),
@@ -2733,6 +2740,18 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       (v) => v.window === undefined || v.interval === undefined || v.window <= v.interval,
       "window cannot exceed interval.",
     ),
+  "/user": z.object({
+    "inactivity-policy": inactivitySettings.inactivity_policy,
+    "inactivity-timeout": inactivitySettings.inactivity_timeout,
+  }),
+  "/special-login": z.object({ channel: uint32Field }).partial(),
+  "/ip/service": z
+    .object({
+      port: numericField(portNumber()),
+      "max-sessions": numericField(serviceSessions),
+      "tls-version": tlsVersion,
+    })
+    .partial(),
   "/iot/lora/servers": z
     .object({
       port: numericField(portNumber()),
@@ -3445,7 +3464,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "Replacement password for a disabled local /user (write-only), VRRP replacement password (up to 16 bytes), RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -4610,6 +4629,13 @@ export const routerConfigTools: ToolModule = [
       }
       if (menu === "/certificate" && Object.hasOwn(properties, "pem")) return resetPemHelp;
       const guardedLabel = guardedRowLabels[menu];
+      if (menu === "/user/group") {
+        const policy =
+          typeof properties.policy === "string" ? resetGroupPolicy(properties.policy) : undefined;
+        if (!policy)
+          return "Error: Repeat the complete RouterOS group grants as a comma-separated policy. Do not mix or repeat permission names.";
+        properties.policy = policy;
+      }
       // Reset fills in ten retries, while set retains the previous count.
       if (tunnel && typeof properties.keepalive === "string" && !properties.keepalive.includes(","))
         properties.keepalive = `${properties.keepalive},10`;
@@ -5139,6 +5165,11 @@ export const routerConfigTools: ToolModule = [
                       : "HotSpot");
             if (!after || !guarded.verified(after))
               return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
+            if (menu === "/user")
+              return (
+                (await verifyRowSettings(ctx, path, id, properties)) ??
+                "Disabled user settings verified. RouterOS accepted the replacement password. It is write-only. Login was not tested."
+              );
             if (Object.hasOwn(ipsecResetFields, menu))
               return (
                 (await verifyIpsecReset(ctx, menu, id, properties)) ??

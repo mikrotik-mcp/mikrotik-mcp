@@ -1,4 +1,4 @@
-import { tlsVersionError } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, tlsVersionError } from "../core/routeros-v6";
 import { projectedRows } from "./_projected-rows";
 import { fetchKv } from "../utils/safe-exec";
 /**
@@ -35,6 +35,28 @@ import {
  * dynamic row exists it selects the same single row as before.
  */
 const staticService = (name: string): string => `[find name=${quoted(name)} and !dynamic]`;
+
+export const serviceSessions = z.int().min(1).max(1000);
+const serviceFilters = {
+  show_ids: z
+    .boolean()
+    .optional()
+    .describe("Include the stable .id used by reset_routeros_properties."),
+  static_only: z.boolean().optional().describe("Exclude dynamic listeners and client connections."),
+};
+
+/** Identify configurable service rows even when a dynamic listener shares a name. */
+async function serviceDetails(
+  ctx: { device?: string },
+  a: { name?: string; show_ids?: boolean; static_only?: boolean },
+) {
+  const cmd = new Cmd("/ip service print detail");
+  if (a.show_ids) cmd.raw("show-ids");
+  if (a.name !== undefined) cmd.raw("where").set("name", a.name);
+  if (a.static_only) cmd.raw(a.name === undefined ? "where !dynamic" : "and !dynamic");
+  const read = cmd.build();
+  return a.show_ids && (await isRouterOS6(ctx)) ? legacyPrint(read) : read;
+}
 
 const reverseProxyPage = z.object({
   rows: z
@@ -161,9 +183,10 @@ export const ipServiceTools: ToolModule = [
     annotations: READ,
     description:
       "Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns `/ip service print detail` including the configured max-sessions ceiling. For a single service's detail use `get_ip_service`.",
-    async handler(_a, ctx) {
+    inputSchema: serviceFilters,
+    async handler(a, ctx) {
       ctx.info("Listing IP services");
-      const result = await executeMikrotikCommand("/ip service print detail", ctx);
+      const result = await executeMikrotikCommand(await serviceDetails(ctx, a), ctx);
       return isEmpty(result) ? "No IP services found." : `IP SERVICES:\n\n${result}`;
     },
   }),
@@ -175,14 +198,12 @@ export const ipServiceTools: ToolModule = [
     description:
       "Retrieves full detail for a single router management service (`/ip service print detail`) — port, allowed source subnets, TLS certificate, and enabled/disabled state. Accepts a service name such as `ssh`, `www`, `winbox`, `api`, `api-ssl`, `telnet`, `ftp`, or `www-ssl`. To view all services at once use `list_ip_services`; to change the service use `set_ip_service`.",
     inputSchema: {
+      ...serviceFilters,
       name: z.string().describe("Service name, e.g. 'ssh', 'www', 'winbox'"),
     },
     async handler(a, ctx) {
       ctx.info(`Getting IP service details: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/ip service print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
+      const result = await executeMikrotikCommand(await serviceDetails(ctx, a), ctx);
       return isEmpty(result)
         ? `IP service '${a.name}' not found.`
         : `IP SERVICE DETAILS:\n\n${result}`;
@@ -203,7 +224,7 @@ export const ipServiceTools: ToolModule = [
         .describe(
           "Explicitly clear address restrictions. This allows all sources permitted by the firewall.",
         ),
-      max_sessions: z.number().int().min(1).max(65535).optional(),
+      max_sessions: serviceSessions.optional().describe("Concurrent service sessions, 1..1000."),
       tls_version: tlsVersion.optional(),
       available_from: z
         .string()
@@ -211,7 +232,7 @@ export const ipServiceTools: ToolModule = [
         .min(1)
         .optional()
         .describe(
-          "Allowed source prefixes on devices supporting available-from. For older devices use address.",
+          "Allowed source prefixes on devices supporting available-from. For older devices use address. To clear restrictions use clear_address.",
         ),
       confirm_ssh_change: z
         .boolean()
@@ -222,12 +243,26 @@ export const ipServiceTools: ToolModule = [
 
       name: z.string().describe("Service name to update, e.g. 'ssh'"),
       port: portNumber().optional().describe("Listening port"),
-      address: z.string().optional().describe("Allowed source subnets, comma-separated"),
+      address: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe(
+          "Allowed source subnets, comma-separated. Alias of available_from on 7.26. To remove the restriction use clear_address.",
+        ),
       disabled: z.boolean().optional().describe("Disable (true) or enable (false) the service"),
       certificate: z.string().optional().describe("Certificate name (for TLS services)"),
       vrf: z.string().optional().describe("VRF the service is bound to (default 'main')"),
     },
     async handler(a, ctx) {
+      if (
+        (a.tls_version !== undefined || a.certificate !== undefined) &&
+        ["telnet", "ftp", "www", "ssh", "winbox", "api"].includes(a.name)
+      )
+        return "Error: TLS settings apply to www-ssl, api-ssl and reverse-proxy. RouterOS can silently ignore them on other services.";
+      if (a.certificate === "none" && a.tls_version?.endsWith("1.3"))
+        return "Error: TLS 1.3 requires a service certificate.";
       if (a.clear_address && (a.address !== undefined || a.available_from !== undefined))
         return "Error: Cannot set and clear service restrictions together.";
       if (a.address !== undefined && a.available_from !== undefined)
@@ -279,9 +314,11 @@ export const ipServiceTools: ToolModule = [
       }
 
       const details = await executeMikrotikCommand(
-        `/ip service print detail where name=${quoted(a.name)}`,
+        `/ip service print detail where name=${quoted(a.name)} and !dynamic`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Service update unconfirmed. Verify the static service before retrying.";
       return `IP service updated successfully:\n\n${details}`;
     },
   }),

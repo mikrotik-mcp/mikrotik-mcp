@@ -3034,7 +3034,14 @@ export const iotServerResetFields: FieldMap = {
   "/iot/lora/servers": rowSetFields["/iot/lora/servers"]!,
   "/iot/wiliot/servers": rowSetFields["/iot/wiliot/servers"]!,
 };
+export const managementResetFields: FieldMap = {
+  "/user": { values: dedicatedEditFields["/user"]!.values, switches: "disabled" },
+  "/user/group": { values: dedicatedEditFields["/user/group"]!.values },
+  "/ip/service": { values: dedicatedEditFields["/ip/service"]!.values, switches: "disabled" },
+  "/special-login": rowSetFields["/special-login"]!,
+};
 export const resetFields: FieldMap = {
+  ...managementResetFields,
   ...iotServerResetFields,
   ...certificateResetFields,
   ...linkResetFields,
@@ -3768,6 +3775,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/user": { password: "secret" },
   "/iot/lora/servers": { key: "lora_auth_key" },
   "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
   "/zerotier": { identity: "zerotier_identity_secret" },

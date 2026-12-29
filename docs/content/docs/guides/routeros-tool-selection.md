@@ -253,6 +253,15 @@ Use `transfer_local_vpn_profile` only with a trusted configuration. Review the a
 
 An import checks the new interface ID, disabled flag and peer count. If verification fails, inspect interfaces, peers and addresses before retrying. RouterOS can retain a partial import. Check routing and connectivity separately. WireGuard exports omit interface IP addresses, routes and firewall rules.
 
+## Management access resets
+
+Preview `reset_routeros_properties` with the exact `menu`, stable `id` and current `properties`. Check the generated command before returning `confirm_target`. Keep a separate administrative session available.
+
+- For `/ip/service`, use `list_ip_services` or `get_ip_service` with `show_ids=true` and `static_only=true`. Select a disabled service, repeat `disabled=true`, `port`, `vrf`, `max-sessions` (1–1000) and all allowed prefixes in `available-from` or its `address` alias. Include both `certificate` and `tls-version` for TLS services. RouterOS 7.26rc4 accepts TLS fields on the plain API service but ignores them. For a deliberate removal of source restrictions use `set_ip_service` with `clear_address=true`.
+- For `/user`, select a disabled local account with no active sessions. Repeat its name, group, address list, comment, `disabled=true`, inactivity policy and timeout. Use explicit empty strings for an already empty comment or address list. Supply the new password separately in `secret`. RouterOS can clear password expiry during reset. The tool verifies public settings only. Passwords are write-only. Review expiry and access restrictions before enabling the user.
+- For `/user/group`, select an unused custom group outside the AAA default. Repeat its name, skin, comment and complete policy. For example, `"read,test"` grants exactly those permissions. An empty string represents no grants. The preview includes a denial for each omitted right and must match the group's existing policy.
+- For `/special-login`, get the stable ID from `list_special_logins`. Repeat the disabled binding's user, serial port, channel and `disabled=true`. A user can have multiple bindings.
+
 ## SSH identities and local accounts
 
 Use `list_users` or `list_user_groups` with `show_ids=true` for the source `.id`. The `active_only` filter on `list_users` matches local accounts with a non-RADIUS session, including the account running the query.

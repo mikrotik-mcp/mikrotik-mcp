@@ -887,6 +887,31 @@ test("update_user_manager_router refuses unconfirmed writes", async () => {
   expect(command).not.toHaveBeenCalled();
 });
 
+test("service lookups can isolate static row IDs without changing default lists", async () => {
+  await run("list_ip_services", {});
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/ip service print detail");
+  await run("list_ip_services", { show_ids: true, static_only: true });
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/ip service print detail show-ids where !dynamic");
+  await run("get_ip_service", { name: "api-ssl", show_ids: true, static_only: true });
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/ip service print detail show-ids where name=api-ssl and !dynamic",
+  );
+});
+
+test("service edits enforce RouterOS session bounds and reject ignored TLS settings", async () => {
+  const submit = (extra: Record<string, unknown>) =>
+    run("set_ip_service", { name: "api", ...extra });
+  for (const max_sessions of [0, 1001])
+    expect(() => parse("set_ip_service", { name: "api", max_sessions })).toThrow();
+  expect(() => parse("set_ip_service", { name: "api", address: "  " })).toThrow();
+  expect(await submit({ tls_version: "min-1.2" })).toContain("TLS settings");
+  expect(await submit({ name: "www-ssl", certificate: "none", tls_version: "only-1.3" })).toContain(
+    "requires a service certificate",
+  );
+  expect(issued()).toBe("");
+  expect(await submit({ preview: true, max_sessions: 1000 })).toContain("max-sessions=1000");
+});
+
 test("set_ip_service builds the requested command", async () => {
   await run("set_ip_service", { name: "www-ssl", max_sessions: 10, tls_version: "only-1.2" });
   expect(issued()).toContain("max-sessions=10");
