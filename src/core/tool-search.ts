@@ -837,6 +837,12 @@ export function cliToolForQuery(query: string): string | undefined {
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
   if (
+    words[0] === "certificate" &&
+    words[1] === "export-certificate" &&
+    words.slice(2).some((w) => w.startsWith("export-passphrase="))
+  )
+    return "backup_certificate";
+  if (
     /^\/tool[ \t/]+fetch[ \t]/.test(q) &&
     /[ \t](?:(?:dst-path|keep-result|certificate|http-auth-scheme|http-data|http-content-encoding|http-header-field|user|password)=|output=file(?:\s|$)|http-method=(?:post|put|patch|delete)(?:\s|$)|as-value(?:\s|$))/.test(
       q,

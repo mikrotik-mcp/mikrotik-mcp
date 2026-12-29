@@ -85,6 +85,7 @@ export function requiredCalls(catalog: ReadonlySet<string>) {
         names.add(name);
   }
   if (!isV6) {
+    names.add("backup_certificate");
     names.add("audit_routeros_coverage");
     names.add("audit_evpn_vxlan");
     return names;

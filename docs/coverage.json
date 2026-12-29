@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1506,
+  "toolCount": 1507,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -1309,6 +1309,7 @@
         "remove_certificate",
         "import_certificate",
         "export_certificate",
+        "backup_certificate",
         "request_certificate_operation",
         "manage_local_certificate_access"
       ]

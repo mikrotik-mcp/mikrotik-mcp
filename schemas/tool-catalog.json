@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1506,
+  "toolCount": 1507,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -50276,7 +50276,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.",
+      "description": "Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. For a local encrypted key backup use backup_certificate. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50297,6 +50297,50 @@
           }
         },
         "required": ["name", "file_name"]
+      }
+    },
+    {
+      "name": "backup_certificate",
+      "title": "Back up a certificate and encrypted private key on the router",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Create a device-local encrypted certificate backup using /certificate export-certificate with export-passphrase. Select one issued certificate with a private key from list_certificates. Review the SHA-256 fingerprint and protect all output files. No download or key contents. Use export_certificate for public certificates.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "file_name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$",
+            "description": "New filename without extension or directory"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["pem", "pkcs12"]
+          },
+          "export_passphrase_ref": {
+            "type": "string",
+            "pattern": "^env:MIKROTIK_CERT_EXPORT_PASSPHRASE(?:_[A-Z0-9_]+)?$",
+            "description": "Dedicated server environment secret, e.g. env:MIKROTIK_CERT_EXPORT_PASSPHRASE. At least 12 characters."
+          },
+          "confirm_target": {
+            "description": "Omit to preview. Confirm the exact device, ID, fingerprint, format, destination and secret reference.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "file_name", "type", "export_passphrase_ref", "reason"]
       }
     },
     {

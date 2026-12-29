@@ -3,6 +3,9 @@ import { directoryUrl, eabId, eabKey } from "./cert-steward";
 import { readParseAnswer } from "../core/syntax-check";
 import { createPrivateKey, X509Certificate } from "node:crypto";
 import { rowId } from "./_row-operation";
+import { resolveSecret } from "../core/secret-ref";
+import { getDevice } from "../core/runtime";
+import { isMacTelnetDevice } from "../core/transport";
 import { projectedRecords, projectedRows } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -373,6 +376,28 @@ async function certificateRow(id: string, ctx: ToolContext) {
   const rows = await projectedRecords(cmd, templateFields, ctx);
   if (rows?.length === 1 && rows[0]?.[".id"]?.toUpperCase() === id.toUpperCase()) return rows[0];
 }
+
+const exportStem = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,80}$/)
+  .describe("New filename without extension or directory");
+const certificateBackup = {
+  id: rowId,
+  file_name: exportStem,
+  type: z.enum(["pem", "pkcs12"]),
+  export_passphrase_ref: z
+    .string()
+    .regex(/^env:MIKROTIK_CERT_EXPORT_PASSPHRASE(?:_[A-Z0-9_]+)?$/)
+    .describe(
+      "Dedicated server environment secret, e.g. env:MIKROTIK_CERT_EXPORT_PASSPHRASE. At least 12 characters.",
+    ),
+  confirm_target: z
+    .string()
+    .optional()
+    .describe(
+      "Omit to preview. Confirm the exact device, ID, fingerprint, format, destination and secret reference.",
+    ),
+};
 
 export const certificateTools: ToolModule = [
   defineTool({
@@ -849,7 +874,7 @@ export const certificateTools: ToolModule = [
     title: "Export a Public Certificate",
     annotations: WRITE,
     description:
-      "Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.",
+      "Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. For a local encrypted key backup use backup_certificate. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.",
     inputSchema: {
       name: z.string().trim().min(1),
       type: z
@@ -858,10 +883,7 @@ export const certificateTools: ToolModule = [
         .describe(
           "Default pem. Use pkcs12 only for a public certificate without an associated key.",
         ),
-      file_name: z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,80}$/)
-        .describe("New filename without extension or directory"),
+      file_name: exportStem,
     },
     async handler(a, ctx) {
       const type = a.type ?? "pem";
@@ -894,6 +916,93 @@ export const certificateTools: ToolModule = [
         if (count !== "0") break;
       }
       return "Error: Export not yet confirmed. Check list_files before retrying.";
+    },
+  }),
+  defineTool({
+    name: "backup_certificate",
+    title: "Back up a certificate and encrypted private key on the router",
+    annotations: DANGEROUS,
+    description:
+      "Create a device-local encrypted certificate backup using /certificate export-certificate with export-passphrase. Select one issued certificate with a private key from list_certificates. Review the SHA-256 fingerprint and protect all output files. No download or key contents. Use export_certificate for public certificates.",
+    inputSchema: certificateBackup,
+    async handler(input, ctx) {
+      const a = z.object(certificateBackup).parse(input);
+      const rows = await projectedRows(
+        new Cmd("/certificate print"),
+        [".id", "name", "fingerprint"],
+        ctx,
+        new Cmd("where").set(".id", a.id).raw("and private-key"),
+      );
+      const row = rows?.length === 1 ? rows[0] : undefined;
+      const fingerprint = row?.fingerprint;
+      if (
+        !fingerprint ||
+        !/^[0-9a-f]{64}$/i.test(fingerprint) ||
+        row?.[".id"]?.toUpperCase() !== a.id.toUpperCase()
+      )
+        return "Error: Expected one issued certificate with a private key and SHA-256 fingerprint.";
+      const files = (a.type === "pem" ? [".crt", ".key"] : [".p12"]).map(
+        (suffix) => a.file_name + suffix,
+      );
+      const target = JSON.stringify([
+        ctx.device ?? "default",
+        a.id,
+        fingerprint,
+        a.type,
+        a.file_name,
+        a.export_passphrase_ref,
+      ]);
+      if (a.confirm_target !== undefined && a.confirm_target !== target)
+        return "Error: Certificate backup target changed. Preview again.";
+      const unused = files.map((file) => new Cmd("/file find where").set("name", file).build());
+      const guard = unused.map((find) => `([:len [${find}]]=0)`).join(" and ");
+      if ((await executeMikrotikCommand(`:put (${guard})`, ctx).catch(() => "")).trim() !== "true")
+        return "Error: Use new filenames. Could not confirm all destinations are unused.";
+      if (a.confirm_target === undefined)
+        return JSON.stringify({ name: row.name, fingerprint, files, confirm_target: target });
+      let secret: string;
+      try {
+        if (isMacTelnetDevice(getDevice(ctx.device)))
+          return "Error: Use SSH for a private certificate backup.";
+        secret = resolveSecret(a.export_passphrase_ref);
+      } catch {
+        return "Error: Check the target device and dedicated certificate export secret.";
+      }
+      if (secret.trim().length < 12 || Buffer.byteLength(secret) > 256 || /[\r\n\0]/.test(secret))
+        return "Error: Use a dedicated passphrase of at least 12 characters and at most 256 bytes without line breaks or NUL.";
+      const source = new Cmd("/certificate find where")
+        .set(".id", a.id)
+        .raw("and private-key and")
+        .set("fingerprint", fingerprint);
+      const cmd = new Cmd(
+        `:do { :local cert [${source.build()}]; :if (([:len $cert]=1) and ${guard}) do={ /certificate export-certificate numbers=$cert`,
+      )
+        .set("type", a.type)
+        .set("file-name", a.file_name)
+        .set("export-passphrase", secret)
+        .raw('; :put "sent" } else={ :put "blocked" } }');
+      const status = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
+      if (status === "blocked")
+        return "Error: Certificate or destination changed. No backup written.";
+      const uncertain =
+        "Error: Backup unconfirmed. Protect and inspect any partial files before retrying.";
+      if (status !== "sent") return uncertain;
+      const checks = unused.map((find) => `([:len [${find} and size>0]]=1)`);
+      if (a.type === "pem")
+        checks.push(
+          `([:pick [/file get ${quoted(files[1]!)} contents] 0 37]="-----BEGIN ENCRYPTED PRIVATE KEY-----")`,
+        );
+      // RouterOS can acknowledge before files appear. Poll only the exact checks, never the export.
+      for (const delay of [0, 250, 500, 1000, 2000]) {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        const result = (
+          await executeMikrotikCommand(`:put (${checks.join(" and ")})`, ctx).catch(() => "")
+        ).trim();
+        if (result === "true")
+          return `Backup on router: ${files.join(", ")}. ${a.type === "pem" ? "Encrypted key header verified." : "PKCS#12 file present. Encryption and contents were not independently checked."} Protect the files and verify restoration separately.`;
+        if (result !== "false") break;
+      }
+      return uncertain;
     },
   }),
   defineTool({

@@ -42,11 +42,19 @@ The two changes require `confirm: true`. Confirm with the operator before any di
 | Probes and addressing  | `list_dhcp_networks` reads network settings. `update_netwatch` requires a unique host. Existing scripts may run when a probe is enabled.                                                                                                                      |
 | Endpoint health        | `fetch_from_router` checks GET or HEAD status for an authorized HTTP(S) endpoint. HTTPS validates the certificate. No credentials, query, redirects, file or body retrieval. [Activity history](/docs/guides/observability) omits this URL.                   |
 | HTTPS requests         | `send_routeros_https_request` requires a reason and `confirm_request` matching the method, URL, any address and any file destination. See [saving responses](#save-an-https-response-on-the-router). Check remote state before retrying.                      |
-| Files and certificates | `create_router_file` creates an empty file or directory at an unused relative path. `export_certificate` exports a public PEM certificate only.                                                                                                               |
+| Files and certificates | `create_router_file` creates an empty file or directory at an unused relative path. `export_certificate` exports a public certificate. Use `backup_certificate` for an encrypted local key backup.                                                            |
 | Script execution       | Use `list_script_jobs` and `stop_script_job` to manage an active execution independently of its saved script.                                                                                                                                                 |
 | User Manager           | `list_user_manager_profile_limitations` and `add_user_manager_profile_limitation` handle links between profiles and limitations.                                                                                                                              |
 
 These mappings describe supported operations, not every possible CLI argument. Check the [tool reference](/docs/reference) for exact parameters and risk annotations. When a package or permission is missing, a raw command does not supply it.
+
+## Back up one certificate
+
+For [certificate export](https://manual.mikrotik.com/docs/cli-reference/certificate/export-certificate/), use `export_certificate` for a public PEM certificate or a public PKCS#12 file from a row without a private key.
+
+To back up an issued certificate with its key, provision a dedicated `MIKROTIK_CERT_EXPORT_PASSPHRASE` environment secret on the MCP host. Use a unique random passphrase of 12 or more characters within 256 bytes. Select the stable ID from `list_certificates`. Call `backup_certificate` over SSH with `id`, `type`, an unused `file_name` stem and `export_passphrase_ref="env:MIKROTIK_CERT_EXPORT_PASSPHRASE"`. Verify the device, SHA-256 fingerprint and destination files before repeating the preview's `confirm_target`.
+
+The PEM option checks both files and the encrypted PKCS#8 header on the router. For PKCS#12 the tool checks that a nonempty archive appeared. Protect the files, verify restoration separately and remove temporary copies when finished. If the result is uncertain, check `list_files` before deciding whether to retry.
 
 ## Counter scope
 

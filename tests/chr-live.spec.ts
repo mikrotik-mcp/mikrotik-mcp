@@ -22,6 +22,7 @@ import { createContext } from "../src/core/context";
 import { parseItemId } from "../src/core/routeros";
 import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { decode } from "@toon-format/toon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { StartedTestContainer } from "testcontainers";
@@ -740,6 +741,28 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       reason: "Export disposable public certificate",
     });
     await expect.poll(() => call("list_files")).toContain("publiclab.crt");
+    if (!isV6) {
+      vi.stubEnv("MIKROTIK_CERT_EXPORT_PASSPHRASE_CHR", crypto.randomUUID());
+      try {
+        const request = {
+          id: await queryInternalId(":put [/certificate find where name=labca]"),
+          file_name: "encryptedlab",
+          type: "pem",
+          export_passphrase_ref: "env:MIKROTIK_CERT_EXPORT_PASSPHRASE_CHR",
+          reason: "Back up only the disposable CHR certificate",
+        };
+        const preview = decode(JSON.parse(await call("backup_certificate", request)).text) as {
+          fingerprint: string;
+          confirm_target: string;
+        };
+        expect(preview.fingerprint).toMatch(/^[a-f0-9]{64}$/i);
+        expect(
+          await call("backup_certificate", { ...request, confirm_target: preview.confirm_target }),
+        ).toContain("Encrypted key header verified");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
     await call("remove_certificate", { name });
     await call("import_certificate", {
       file_name: "publiclab.crt",

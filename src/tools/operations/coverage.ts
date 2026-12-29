@@ -341,6 +341,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
             : ["numbers", ...alternate.fields]
           : ["number", "value-name"],
     });
+  if (path === "/certificate/export-certificate")
+    result.push({
+      path,
+      source: "dedicated",
+      tool: "backup_certificate",
+      fields: ["numbers", "file-name", "type", "export-passphrase"],
+    });
   if (path === "/ip/dns/adlist/set")
     result.push({
       path,

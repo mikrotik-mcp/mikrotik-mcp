@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "backup_certificate",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "file_name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$",
+      "description": "New filename without extension or directory"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["pem", "pkcs12"]
+    },
+    "export_passphrase_ref": {
+      "type": "string",
+      "pattern": "^env:MIKROTIK_CERT_EXPORT_PASSPHRASE(?:_[A-Z0-9_]+)?$",
+      "description": "Dedicated server environment secret, e.g. env:MIKROTIK_CERT_EXPORT_PASSPHRASE. At least 12 characters."
+    },
+    "confirm_target": {
+      "description": "Omit to preview. Confirm the exact device, ID, fingerprint, format, destination and secret reference.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["id", "file_name", "type", "export_passphrase_ref", "reason"]
+}

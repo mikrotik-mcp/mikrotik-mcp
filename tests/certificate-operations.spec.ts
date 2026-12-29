@@ -710,3 +710,98 @@ test.each([
     expect(redactSecrets(cmd)).not.toMatch(/tenant|YWJjZA|private-123456|hidden/);
   },
 );
+
+test("public export and private backup have separate risks and CLI field bindings", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  const { riskOf } = await import("../src/observability/event");
+  const path = "/certificate/export-certificate";
+  expect(cliToolForQuery(path)).toBe("export_certificate");
+  expect(cliToolForQuery(`${path} export-passphrase=example`)).toBe("backup_certificate");
+  expect(bindings(path, [])).toContainEqual(
+    expect.objectContaining({
+      tool: "backup_certificate",
+      fields: ["numbers", "file-name", "type", "export-passphrase"],
+    }),
+  );
+  const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === "backup_certificate")!;
+  expect(riskOf(tool.annotations!)).toBe("DANGEROUS");
+});
+
+test.each(["pem", "pkcs12"])(
+  "certificate backup %s checks identity, uses an env secret and never replays the write",
+  async (type) => {
+    const { MikrotikConfigSchema } = await import("../src/config");
+    const { getConfig, setConfig } = await import("../src/core/runtime");
+    const original = getConfig();
+    const env = "MIKROTIK_CERT_EXPORT_PASSPHRASE_TEST",
+      secret = 'test "phrase$\\; secure';
+    const request = { id: "*A", file_name: "fixture", type, export_passphrase_ref: `env:${env}` };
+    const row = JSON.stringify([{ ".id": "*A", name: "lab", fingerprint: "ab".repeat(32) }]);
+    try {
+      setConfig(
+        MikrotikConfigSchema.parse({
+          devices: { test: { host: "192.0.2.1" } },
+          defaultDevice: "test",
+        }),
+      );
+      vi.stubEnv(env, secret);
+      for (const bad of [
+        { id: "*A;*B" },
+        { file_name: "../x" },
+        { export_passphrase_ref: "env:PATH" },
+        { export_passphrase_ref: secret },
+      ])
+        await expect(run("backup_certificate", { ...request, ...bad })).rejects.toThrow();
+      expect(command).not.toHaveBeenCalled();
+      command.mockResolvedValueOnce(row).mockResolvedValueOnce("true");
+      const { confirm_target, files } = publicRows(await run("backup_certificate", request));
+      expect(files).toEqual(type === "pem" ? ["fixture.crt", "fixture.key"] : ["fixture.p12"]);
+      expect(confirm_target).toContain("ab".repeat(32));
+      expect(confirm_target).not.toContain(secret);
+      const execute = () => run("backup_certificate", { ...request, confirm_target });
+      command.mockClear().mockResolvedValueOnce(row.replace("abab", "1234"));
+      expect(await execute()).toContain("changed");
+      expect(command).toHaveBeenCalledOnce();
+      command.mockClear().mockResolvedValueOnce(row).mockResolvedValueOnce("false");
+      expect(await execute()).toContain("unused");
+      expect(command).toHaveBeenCalledTimes(2);
+      vi.stubEnv(env, "short");
+      command.mockClear().mockResolvedValueOnce(row).mockResolvedValueOnce("true");
+      expect(await execute()).toMatch(/^Error/);
+      expect(command).toHaveBeenCalledTimes(2);
+      vi.stubEnv(env, secret);
+      for (const scenario of ["timeout", "blocked", "bad-check", "verified"]) {
+        command.mockReset().mockResolvedValueOnce(row).mockResolvedValueOnce("true");
+        if (scenario === "timeout") command.mockRejectedValueOnce(new Error(secret));
+        else if (scenario === "blocked") command.mockResolvedValueOnce("blocked");
+        else
+          command
+            .mockResolvedValueOnce("sent")
+            .mockResolvedValueOnce(scenario === "verified" ? "true" : "unknown");
+        const reply = await execute();
+        expect(reply).not.toContain(secret);
+        expect(reply).toContain(scenario === "verified" ? "Backup on router" : "Error:");
+        const writes = command.mock.calls.filter(([cmd]) =>
+          cmd.includes("/certificate export-certificate"),
+        );
+        expect(writes).toHaveLength(1);
+        const cmd = writes[0]![0];
+        expect(cmd).toContain("find where .id=*A and private-key and fingerprint=");
+        for (const file of files) expect(cmd).toContain(`/file find where name=${file}`);
+        expect(cmd).toContain(" export-passphrase=");
+        expect(redactSecrets(cmd)).not.toContain("phrase$");
+        expect(redactSecrets(cmd)).toContain('export-passphrase="***"');
+        if (scenario === "verified") {
+          const check = command.mock.calls.at(-1)![0];
+          expect(check).toContain("size>0");
+          expect(check.includes("BEGIN ENCRYPTED PRIVATE KEY")).toBe(type === "pem");
+          expect(check).not.toContain(secret);
+        }
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      setConfig(original);
+    }
+  },
+);

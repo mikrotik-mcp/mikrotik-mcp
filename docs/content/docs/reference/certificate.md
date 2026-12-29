@@ -15,6 +15,7 @@ description: "X.509 certificate management (`/certificate`)."
 - [Remove Certificate](#remove_certificate)
 - [Import Certificate from a File or PEM](#import_certificate)
 - [Export a Public Certificate](#export_certificate)
+- [Back up a certificate and encrypted private key on the router](#backup_certificate)
 - [Enroll or approve a certificate request](#request_certificate_operation)
 - [Check an attached certificate card or issue a local SCEP challenge](#manage_local_certificate_access)
 
@@ -138,13 +139,28 @@ Import a TLS certificate, private key or matching pair using exactly one of file
 
 **Export a Public Certificate** · Risk: **write**
 
-Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.
+Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. For a local encrypted key backup use backup_certificate. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.
 
 | Parameter   | Required | Definition                                                                                                                   |
 | ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `name`      | Yes      | `{"type":"string","minLength":1}`                                                                                            |
 | `type`      | No       | Default pem. Use pkcs12 only for a public certificate without an associated key. `{"type":"string","enum":["pem","pkcs12"]}` |
 | `file_name` | Yes      | New filename without extension or directory `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,80}$"}`                            |
+
+## backup_certificate
+
+**Back up a certificate and encrypted private key on the router** · Risk: **dangerous**
+
+Create a device-local encrypted certificate backup using /certificate export-certificate with export-passphrase. Select one issued certificate with a private key from list_certificates. Review the SHA-256 fingerprint and protect all output files. No download or key contents. Use export_certificate for public certificates.
+
+| Parameter               | Required | Definition                                                                                                                                                                                   |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                            |
+| `file_name`             | Yes      | New filename without extension or directory `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,80}$"}`                                                                                            |
+| `type`                  | Yes      | `{"type":"string","enum":["pem","pkcs12"]}`                                                                                                                                                  |
+| `export_passphrase_ref` | Yes      | Dedicated server environment secret, e.g. env:MIKROTIK_CERT_EXPORT_PASSPHRASE. At least 12 characters. `{"type":"string","pattern":"^env:MIKROTIK_CERT_EXPORT_PASSPHRASE(?:_[A-Z0-9_]+)?$"}` |
+| `confirm_target`        | No       | Omit to preview. Confirm the exact device, ID, fingerprint, format, destination and secret reference. `{"type":"string"}`                                                                    |
+| `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`            |
 
 ## request_certificate_operation
 
