@@ -19,6 +19,7 @@ import { bindings } from "../src/tools/operations/coverage";
 import { configChoices } from "../src/tools/_config-choices";
 import type { FieldList } from "../src/core/routeros-config-fields";
 import { cliToolForQuery } from "../src/core/tool-search";
+import { closeApprovals } from "../src/core/approvals";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
@@ -1862,6 +1863,26 @@ test.each(Object.keys(wifiResetFields))(
     }
   },
 );
+
+test("a WiFi reset preview cannot authorize a write after approval key rotation", async () => {
+  const menu = "/interface/wifi/security";
+  const input = {
+    menu,
+    id: "*A",
+    wifi_passphrase: "private-test-key",
+    properties: { name: "Lab", disabled: true, "authentication-types": "wpa2-psk" },
+  };
+  profileRead(menu, { ".id": "*A", name: "Lab", disabled: true });
+  const preview = async () =>
+    JSON.parse(z.string().parse(await run(resetTool, input))).confirm_target;
+  const token = await preview();
+  expect(token).toMatch(/^[a-f0-9]{64}$/);
+  expect(await preview()).toBe(token);
+  closeApprovals();
+  expect(await run(resetTool, { ...input, confirm_target: token })).toContain("changed");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+  expect(await preview()).not.toBe(token);
+});
 
 test("WiFi network reset guards identity, saved secrets and precise beacon interval", async () => {
   const menu = "/interface/wifi/network";

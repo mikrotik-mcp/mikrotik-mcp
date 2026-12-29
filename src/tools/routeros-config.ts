@@ -54,6 +54,7 @@ import {
   verifyAppLists,
 } from "./_app-definition";
 import { createHash } from "node:crypto";
+import { fingerprintOf } from "../core/approvals";
 import { directoryUrl } from "./cert-steward";
 import { routerOSDurationNanos, exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
@@ -3577,9 +3578,10 @@ export const routerConfigTools: ToolModule = [
                 : cmd.build();
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
-      const approval = createHash("sha256")
-        .update(JSON.stringify([ctx.device, guarded?.approval ?? command, state]))
-        .digest("hex");
+      const approval = fingerprintOf("reset_routeros_properties", ctx.device, [
+        guarded?.approval ?? command,
+        state,
+      ]);
       if (confirm_target === undefined)
         return JSON.stringify({ menu, id, command, warning, confirm_target: approval });
       if (confirm_target !== approval)
