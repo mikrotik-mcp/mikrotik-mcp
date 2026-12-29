@@ -78,6 +78,9 @@ import {
   userProfile,
   hotspotUser,
   accessWarnings,
+  ntpKey,
+  packageSource,
+  community,
   accessReset,
   mqttBroker,
   mqttSubscription,
@@ -1843,7 +1846,13 @@ async function verifyRowSettings(
         continue;
       }
     }
-    if ((key === "controllers" || key === "comment" || key === "ports") && value === "")
+    if (
+      (key === "controllers" ||
+        key === "comment" ||
+        key === "ports" ||
+        (key === "denied-oids" && path === "/snmp community")) &&
+      value === ""
+    )
       check.raw("and").switch(key, false);
     else matchSettings(check, { [key]: value });
   }
@@ -1852,15 +1861,17 @@ async function verifyRowSettings(
     if (changes["start-time"] === "startup") check.raw("and !start-date");
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return path === "/system scheduler" || path === "/tool traffic-monitor"
-      ? "Error: Event settings unconfirmed. Check the row before enabling."
-      : path.startsWith("/iot ")
-        ? "Error: IoT settings unconfirmed. Verify the selected row before retrying."
-        : path === "/tool netwatch"
-          ? "Error: Netwatch settings unconfirmed. Verify the probe before retrying."
-          : path.startsWith("/ip ")
-            ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
-            : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
+    return path === "/snmp community" || path === cli(ntpKey) || path === cli(packageSource)
+      ? "Error: Credential settings unconfirmed. Verify the selected row before retrying."
+      : path === "/system scheduler" || path === "/tool traffic-monitor"
+        ? "Error: Event settings unconfirmed. Check the row before enabling."
+        : path.startsWith("/iot ")
+          ? "Error: IoT settings unconfirmed. Verify the selected row before retrying."
+          : path === "/tool netwatch"
+            ? "Error: Netwatch settings unconfirmed. Verify the probe before retrying."
+            : path.startsWith("/ip ")
+              ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
+              : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
 }
 async function verifySocksify(
   ctx: ToolContext,
@@ -2954,7 +2965,23 @@ const socks5Credential = z
     "SOCKS5 credentials must fit in 255 bytes without NUL.",
   )
   .optional();
+const snmpPassword = z
+  .string()
+  .min(12)
+  .max(128)
+  .refine((v) => !v.includes("\0"), "Omit NUL characters.");
+const snmpPasswords = {
+  authentication_password: snmpPassword
+    .optional()
+    .describe(
+      "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
+    ),
+  encryption_password: snmpPassword
+    .optional()
+    .describe("A distinct privacy password for SNMPv3. Supply both passwords and both protocols."),
+};
 const resetInput = {
+  ...snmpPasswords,
   will_message: z
     .string()
     .min(1)
@@ -3007,7 +3034,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -3078,11 +3105,6 @@ const rowCredentials = {
     ),
 };
 const syncPassword = z.string().min(1).max(256);
-const snmpPassword = z
-  .string()
-  .min(12)
-  .max(128)
-  .refine((v) => !v.includes("\0"), "Omit NUL characters.");
 async function snmpCredentialError(
   ctx: ToolContext,
   auth: string,
@@ -3105,14 +3127,7 @@ const editCredentialInputs = {
   management_protection_key: managementKey,
   mschapv2_password: stationPassword.optional(),
   ...ponInputs,
-  authentication_password: snmpPassword
-    .optional()
-    .describe(
-      "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
-    ),
-  encryption_password: snmpPassword
-    .optional()
-    .describe("A distinct privacy password for SNMPv3. Supply both passwords and both protocols."),
+  ...snmpPasswords,
   sync_password: syncPassword
     .optional()
     .describe(
@@ -3985,6 +4000,8 @@ export const routerConfigTools: ToolModule = [
       );
       const accounts = {
         ...containerSecrets,
+        authentication_password: parsed.authentication_password,
+        encryption_password: parsed.encryption_password,
         socks5_user: parsed.socks5_user,
         socks5_password: parsed.socks5_password,
         will_message: parsed.will_message,
@@ -4168,7 +4185,22 @@ export const routerConfigTools: ToolModule = [
             return `Error: Supply a nonempty string for ${key}.`;
         }
       }
+      const credentialLabel =
+        menu === ntpKey
+          ? "NTP key"
+          : menu === packageSource
+            ? "Package source"
+            : menu === community
+              ? "SNMP community"
+              : undefined;
+      if (
+        menu === packageSource &&
+        (!serviceHost.safeParse(properties.address).success ||
+          !label.safeParse(properties.user).success)
+      )
+        return "Error: Repeat the package source address and user.";
       const protectedAccess =
+        credentialLabel !== undefined ||
         menu === mqttBroker ||
         menu === socksUser ||
         menu === socksify ||
@@ -4211,6 +4243,36 @@ export const routerConfigTools: ToolModule = [
           menu === flowMenu ? id : undefined,
         );
         if (problem) return problem;
+      }
+      if (menu === community) {
+        const { authentication_password: auth, encryption_password: privacy } = parsed;
+        const manager = String(properties.addresses).split("/");
+        const host = serviceHost.safeParse(manager[0]);
+        const denied = properties["denied-oids"];
+        if (
+          !auth ||
+          !privacy ||
+          !serviceLabel.safeParse(secret).success ||
+          properties.disabled !== true ||
+          properties["read-access"] !== true ||
+          properties["write-access"] !== false ||
+          properties.security !== "private" ||
+          !properties["authentication-protocol"] ||
+          !properties["encryption-protocol"] ||
+          !host.success ||
+          manager.length !== 2 ||
+          manager[1] !== (host.data.includes(":") ? "128" : "32") ||
+          typeof denied !== "string" ||
+          (denied !== "" && !denied.split(",").every((oid) => /^\d+(?:\.\d+)+$/.test(oid)))
+        )
+          return `Error: ${accessWarnings[community]}`;
+        const issue = await snmpCredentialError(
+          ctx,
+          auth,
+          privacy,
+          properties["encryption-protocol"],
+        );
+        if (issue) return issue;
       }
       const guarded =
         protectedAccess && id
@@ -4485,6 +4547,7 @@ export const routerConfigTools: ToolModule = [
         return "Error: Verify the disabled static row, name and endpoints. Replace configured credentials and check active SOCKS sessions.";
       if (!before && (fileRows.includes(menu) || menu === smbUser))
         return "Error: Check the disabled static row, current name, directory, interface or file mapping. Default SMB rows cannot be reset.";
+      if (!before && credentialLabel) return `Error: Check the target. ${warning}`;
       if (!before && protectedAccess)
         return "Error: Check the unused non-default HotSpot profile or disabled static account, existing bindings, OTP replacement and active sessions.";
       if (!before && hotspotRows.includes(menu))
@@ -4582,7 +4645,8 @@ export const routerConfigTools: ToolModule = [
           const after = reply.trim() ? undefined : await guarded.snapshot();
           if (protectedAccess && id) {
             const label =
-              menu === mqttBroker
+              credentialLabel ??
+              (menu === mqttBroker
                 ? "MQTT broker"
                 : menu === socksUser
                   ? "SOCKS user"
@@ -4590,7 +4654,7 @@ export const routerConfigTools: ToolModule = [
                     ? "SOCKSify"
                     : menu === smbUser
                       ? "SMB user"
-                      : "HotSpot";
+                      : "HotSpot");
             if (!after || !guarded.verified(after))
               return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
             return (

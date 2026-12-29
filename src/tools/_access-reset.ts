@@ -4,6 +4,9 @@ import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { resetCredentials } from "../core/routeros-config-fields";
 
+export const ntpKey = "/system/ntp/key";
+export const packageSource = "/system/package/local-update/update-package-source";
+export const community = "/snmp/community";
 export const mqttBroker = "/iot/mqtt/brokers";
 export const mqttSubscription = "/iot/mqtt/subscriptions";
 export const modbusRule = "/iot/modbus/security-rules";
@@ -28,6 +31,12 @@ type Values = Record<string, string | number | boolean>;
 const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  [ntpKey]:
+    "Repeat key-id for a key unused by the local NTP client and server. Replace key-val via secret. Coordinate external peers. CHR 7.26rc4 ignores nonempty comments.",
+  [packageSource]:
+    "Repeat the current unicast address and user. Replace password via secret. Check the trusted package source before any update. No connection is tested.",
+  [community]:
+    "Turn off SNMP first. Repeat the disabled custom private read-only SNMPv3 row's name via secret, both protocols, one manager address (/32 or /128), denied-oids (empty string if none), security=private, disabled=true, read-access=true and write-access=false. Supply distinct authentication_password and encryption_password.",
   [mqttBroker]:
     "Repeat name, address, port and any client-id on a disconnected broker with auto-connect=false. Specify ssl=true and certificate. Replace existing credentials via username and secret, and the last will via will-topic and will_message. Repeat keep-alive and parallel-scripts-limit to retain them.",
   [mqttSubscription]:
@@ -90,6 +99,51 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (menu === ntpKey || menu === packageSource || menu === community) {
+    if (!inputs.secret) return "Error: Supply secret separately for this reset.";
+    const find = new Cmd(`${path} find where`).set(".id", id);
+    if (menu === ntpKey) {
+      const key = values["key-id"];
+      if (!key || values.comment)
+        return "Error: Repeat key-id and omit the comment or leave it empty. RouterOS can ignore key comments.";
+      find.raw("and").set("key-id", key);
+      const references = new Cmd("/system ntp client servers find where").set("auth-key", key);
+      return protectedReset(
+        ctx,
+        menu,
+        path,
+        id,
+        cmd,
+        inputs,
+        find,
+        `[:len [${references.build()}]]=0 and [/system ntp server get auth-key]!=${Number(key)}`,
+      );
+    }
+    if (menu === packageSource) {
+      find.raw("and").set("address", values.address!).raw("and").set("user", values.user!);
+      return protectedReset(ctx, menu, path, id, cmd, inputs, find);
+    }
+    find.raw(
+      "and !default and disabled=yes and read-access=yes and write-access=no and security=private",
+    );
+    for (const k of ["authentication-protocol", "encryption-protocol"])
+      find.raw("and").set(k, values[k]!);
+    // Compare the entire list. A where filter can match just one member.
+    const expected = ["addresses", "denied-oids"].map((k) => {
+      const read = new Cmd(`${path} get`).set("number", id).set("value-name", k);
+      return `[:tostr [${read.build()}]]=${quoted(String(values[k]).replaceAll(",", ";"))}`;
+    });
+    return protectedReset(
+      ctx,
+      menu,
+      path,
+      id,
+      cmd,
+      inputs,
+      find,
+      `[/snmp get enabled]=false and ${expected.join(" and ")}`,
+    );
+  }
   const user = menu === hotspotUser;
   if (typeof values.name !== "string" || !values.name.trim())
     return "Error: Repeat the existing name.";
@@ -213,8 +267,24 @@ export function accessReset(
   }
   if (menu !== smbUser && menu !== mqttBroker && inputs.secret && inputs.secret.length > 255)
     return "Error: HotSpot passwords cannot exceed 255 characters.";
+  return protectedReset(ctx, menu, path, id, cmd, inputs, find, unused);
+}
+
+/** Match the selected row on every read and write, returning only a digest and credential checks. */
+function protectedReset(
+  ctx: ToolContext,
+  menu: string,
+  path: string,
+  id: string,
+  cmd: Cmd,
+  inputs: Record<string, string | undefined>,
+  find: Cmd,
+  unused = "",
+) {
   const preview = new Cmd(cmd.build());
   const proofs: string[] = [];
+  let identity = "";
+  const get = new Cmd(`${path} get`).set("number", id);
   for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
     if (!value) {
@@ -225,17 +295,20 @@ export function accessReset(
     cmd.set(field, value);
     preview.set(field, `<${input}>`);
     const hash = createHash("sha512").update(salt).update(value).digest("hex");
-    proofs.push(
-      `([:convert ("${salt}" . ($state->"${field}")) from=raw to=hex transform=sha512]="${hash}")`,
-    );
+    const matches = (expression: string) =>
+      `([:convert ("${salt}" . ${expression}) from=raw to=hex transform=sha512]="${hash}")`;
+    proofs.push(matches(`($state->"${field}")`));
+    if (field === "name") identity = ` and ${matches(`[${get.build()} value-name=name]`)}`;
   }
-  const guard = (body: string) =>
-    `:if ([:len [${find.build()}]]=1${unused ? ` and ${unused}` : ""}) do={ ${body} } else={ :put "skipped" }`;
-  const get = new Cmd(`${path} get`).set("number", id);
+  const guard = (body: string, redact = false) => {
+    const target = new Cmd(find.build());
+    if (menu === community && redact) target.raw("and").set("name", "<secret>");
+    return `:if ([:len [${target.build()}]]=1${unused ? ` and ${unused}` : ""}${redact ? "" : identity}) do={ ${body} } else={ :put "skipped" }`;
+  };
   const read = guard(
     `:local state [${get.build()}]; :put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,
   );
-  const redacted = guard(preview.build());
+  const redacted = guard(preview.build(), true);
   return {
     command: guard(cmd.build()),
     preview: redacted,

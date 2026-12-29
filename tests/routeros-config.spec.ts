@@ -2093,7 +2093,73 @@ const eventCases: typeof hotspotCases = [
     { confirm_scripts: true },
   ],
 ];
-test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases, ...eventCases])(
+const credentialCases: typeof hotspotCases = [
+  ["/system/ntp/key", { "key-id": 355, comment: "" }, { secret: "fixture-ntp354" }],
+  [
+    "/system/package/local-update/update-package-source",
+    { address: "192.0.2.1", user: "lab354" },
+    { secret: "fixture-pack354" },
+  ],
+  [
+    "/snmp/community",
+    {
+      addresses: "192.0.2.1/32",
+      "denied-oids": "1.3.6.1.2.1.1.5",
+      "authentication-protocol": "SHA256",
+      "encryption-protocol": "AES",
+      security: "private",
+      disabled: true,
+      "read-access": true,
+      "write-access": false,
+      comment: "reviewed",
+    },
+    {
+      secret: "fixture-name354",
+      authentication_password: "fixture-auth354",
+      encryption_password: "fixture-priv354",
+    },
+  ],
+];
+test("Credential resets reject unsafe targets, incomplete replacements and ignored key comments", async () => {
+  for (const [i, patch, extra] of [
+    [0, { "key-id": 0 }, {}],
+    [0, { comment: "ignored" }, {}],
+    [0, {}, { secret: undefined }],
+    [1, { address: "0.0.0.0" }, {}],
+    [1, { user: "" }, {}],
+    [1, {}, { secret: undefined }],
+    [2, { disabled: false }, {}],
+    [2, { "write-access": true }, {}],
+    [2, { addresses: "0.0.0.0/0" }, {}],
+    [2, { "denied-oids": undefined }, {}],
+    [2, { security: "none" }, {}],
+    [2, { "authentication-protocol": "MD5" }, {}],
+    [2, {}, { encryption_password: undefined }],
+    [2, {}, { authentication_password: "fixture-priv354" }],
+  ] as const) {
+    const [menu, base, credentials] = credentialCases[i]!;
+    expect(
+      await run(resetTool, {
+        menu,
+        id: "*A",
+        properties: Object.fromEntries(
+          Object.entries({ ...base, ...patch }).filter(([, v]) => v !== undefined),
+        ),
+        ...credentials,
+        ...extra,
+      }),
+    ).toContain("Error:");
+  }
+  expect(command.mock.calls.some(([s]) => s.includes(" reset numbers="))).toBe(false);
+});
+test.each([
+  ...hotspotCases,
+  ...fileCases,
+  ...proxyCases,
+  ...iotCases,
+  ...eventCases,
+  ...credentialCases,
+])(
   "Access reset verifies %s and keeps credentials off the preview",
   async (menu, properties, credentials) => {
     const spec = resetFields[menu]!;
@@ -2159,6 +2225,18 @@ test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases, ...eventCa
       expect(plan.command).toContain("connected=no and auto-connect=no and ssl=yes");
     if (menu === "/iot/modbus/security-rules")
       expect(write).toContain("allowed-function-codes=3,4 ");
+    if (menu === "/system/ntp/key") {
+      expect(plan.command).toContain("/system ntp client servers find where auth-key=355");
+      expect(plan.command).toContain("/system ntp server get auth-key");
+    }
+    if (menu.endsWith("/update-package-source"))
+      expect(plan.command).toContain("address=192.0.2.1 and user=lab354");
+    if (menu === "/snmp/community") {
+      expect(plan.command).toContain(
+        "!default and disabled=yes and read-access=yes and write-access=no and security=private",
+      );
+      expect(plan.command).toContain("/snmp get enabled");
+    }
     if (properties["on-event"]) {
       expect(write).toContain("on-event=audit353");
       expect(plan.command).toContain(

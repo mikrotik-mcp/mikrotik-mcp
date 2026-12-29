@@ -6,6 +6,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/system/ntp/key",
+        "/system/package/local-update/update-package-source",
+        "/snmp/community",
         "/app/settings",
         "/container/config",
         "/ip/dhcp-server/config",
@@ -382,8 +385,6 @@
         "/interface/bridge/calea",
         "/ppp/l2tp-secret",
         "/tool/netinstall",
-        "/snmp/community",
-        "/system/ntp/key",
         "/certificate",
         "/disk/btrfs/filesystem",
         "/dude/ros/health",
@@ -405,7 +406,6 @@
         "/iot/lora",
         "/iot/wiliot/servers",
         "/ip/ipsec/key/rsa",
-        "/system/package/local-update/update-package-source",
         "/tool/romon/port",
         "/disk",
         "/interface",

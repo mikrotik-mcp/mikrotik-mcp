@@ -1484,6 +1484,15 @@ export const resetSettingsFields: FieldMap = {
   "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
 };
 const otherResetFields: FieldMap = {
+  "/system/ntp/key": rowSetFields["/system/ntp/key"]!,
+  "/system/package/local-update/update-package-source":
+    rowSetFields["/system/package/local-update/update-package-source"]!,
+  "/snmp/community": {
+    ...rowSetFields["/snmp/community"]!,
+    values: rowSetFields["/snmp/community"]!.values!.split(" ")
+      .filter((k) => k !== "name")
+      .join(" "),
+  },
   ...resetSettingsFields,
   "/iot/modbus/security-rules": rowSetFields["/iot/modbus/security-rules"]!,
   "/iot/mqtt/subscriptions": rowSetFields["/iot/mqtt/subscriptions"]!,
@@ -3584,6 +3593,13 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/system/ntp/key": { "key-val": "secret" },
+  "/system/package/local-update/update-package-source": { password: "secret" },
+  "/snmp/community": {
+    name: "secret",
+    "authentication-password": "authentication_password",
+    "encryption-password": "encryption_password",
+  },
   "/iot/mqtt/brokers": { password: "secret", "will-message": "will_message" },
   "/ip/socks/users": { password: "secret" },
   "/ip/socksify": { "socks5-user": "socks5_user", "socks5-password": "socks5_password" },

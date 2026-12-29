@@ -12066,6 +12066,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "authentication_password": {
+            "description": "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          },
+          "encryption_password": {
+            "description": "A distinct privacy password for SNMPv3. Supply both passwords and both protocols.",
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          },
           "will_message": {
             "description": "Replacement MQTT last will payload. Pair with will-topic. Omit only on a broker without a last will.",
             "type": "string",
@@ -12171,7 +12183,7 @@
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "secret": {
-            "description": "MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "description": "NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12201,6 +12213,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/ntp/key",
+              "/system/package/local-update/update-package-source",
+              "/snmp/community",
               "/app/settings",
               "/container/config",
               "/ip/dhcp-server/config",
@@ -15146,6 +15161,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/ntp/key",
+              "/system/package/local-update/update-package-source",
+              "/snmp/community",
               "/app/settings",
               "/container/config",
               "/ip/dhcp-server/config",
@@ -15522,8 +15540,6 @@
               "/interface/bridge/calea",
               "/ppp/l2tp-secret",
               "/tool/netinstall",
-              "/snmp/community",
-              "/system/ntp/key",
               "/certificate",
               "/disk/btrfs/filesystem",
               "/dude/ros/health",
@@ -15545,7 +15561,6 @@
               "/iot/lora",
               "/iot/wiliot/servers",
               "/ip/ipsec/key/rsa",
-              "/system/package/local-update/update-package-source",
               "/tool/romon/port",
               "/disk",
               "/interface",

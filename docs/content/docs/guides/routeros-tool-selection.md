@@ -741,6 +741,14 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset an NTP key, package source or SNMP community
+
+Use `reset_routeros_properties` with the menu and stable `id`. Supply credentials at the top level over a trusted connection. Keep them out of `properties`, comments and the reason. Inspect the preview and resubmit the same inputs with `confirm_target`. A change to stored credentials invalidates the preview.
+
+- For an [NTP key](https://manual.mikrotik.com/docs/cli-reference/system/ntp/key/), repeat `key-id` in `properties` and supply the replacement key in `secret`. Remove local client and server references first, including disabled client entries. Coordinate changes with external peers. Omit `comment` or send an empty string. CHR 7.26rc4 accepts nonempty comments without storing them.
+- For a [local package source](https://manual.mikrotik.com/docs/cli-reference/system/package/local-update/update-package-source/), repeat the current unicast IPv4 or IPv6 `address` and `user`. Supply the replacement password in `secret`. Verification reads the stored configuration only. It does not contact the server or download packages.
+- For an [SNMP community](https://manual.mikrotik.com/docs/cli-reference/snmp/community/), turn off SNMP and select a disabled custom private read-only SNMPv3 row. Pass its current name in `secret` and distinct new passwords in `authentication_password` and `encryption_password`. Repeat `security=private`, `disabled=true`, `read-access=true`, `write-access=false` and both current protocols. Repeat one manager in `addresses` with `/32` or `/128` and the complete ordered `denied-oids` list separated by commas. Use an empty string only for an empty list. Check manager credentials and restrictions before enabling the row and SNMP.
+
 ## Reset a schedule or traffic monitor
 
 Use `list_schedulers` with `exact_name` or `name_filter`. Set `count_only=true` to count matches or `show_ids=true` for stable IDs. The listing omits event scripts. Use `read_routeros_table` for traffic monitor IDs.
