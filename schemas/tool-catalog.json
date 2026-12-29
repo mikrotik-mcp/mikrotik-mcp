@@ -12106,6 +12106,30 @@
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
+          "secret": {
+            "description": "Fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "paypal_password": {
+            "description": "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "paypal_signature": {
+            "description": "User Manager PayPal API signature. Requires paypal-allow=no. May accompany paypal_password.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "web_private_password": {
+            "description": "User Manager report password. Supply with web-private-username.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "confirm_scripts": {
             "description": "Confirm that the named scripts have been reviewed for automatic execution.",
             "type": "boolean"
@@ -12113,6 +12137,14 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/app/settings",
+              "/container/config",
+              "/ip/dhcp-server/config",
+              "/system/package/local-update/mirror",
+              "/user-manager",
+              "/user-manager/advanced",
+              "/iot/modbus",
+              "/dude",
               "/cmr",
               "/cmr/client",
               "/certificate/settings",
@@ -15010,6 +15042,14 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/app/settings",
+              "/container/config",
+              "/ip/dhcp-server/config",
+              "/system/package/local-update/mirror",
+              "/user-manager",
+              "/user-manager/advanced",
+              "/iot/modbus",
+              "/dude",
               "/cmr",
               "/cmr/client",
               "/certificate/settings",
@@ -15265,19 +15305,14 @@
               "/system/swos",
               "/interface/wireless/sniffer",
               "/interface/wireless/snooper",
-              "/app/settings",
               "/interface/bridge/settings",
-              "/iot/modbus",
               "/iot/wiliot",
-              "/ip/dhcp-server/config",
               "/system/health/settings",
               "/system/routerboard/settings",
-              "/system/package/local-update/mirror",
               "/system/routerboard/mode-button",
               "/system/routerboard/reset-button",
               "/system/routerboard/wps-button",
               "/tool/traffic-generator",
-              "/user-manager/advanced",
               "/user-manager/database",
               "/zerotier",
               "/interface/ethernet/switch/acl/policer",
@@ -15449,8 +15484,6 @@
               "/ip/service",
               "/mpls/ldp/neighbor",
               "/routing/route",
-              "/container/config",
-              "/dude",
               "/interface/l2tp-server/server",
               "/interface/pptp-server/server",
               "/interface/sstp-server/server",
@@ -15464,7 +15497,6 @@
               "/tool/romon",
               "/tool/sms",
               "/tr069-client",
-              "/user-manager",
               "/task",
               "/user-manager/session",
               "/user-manager/user-profile",

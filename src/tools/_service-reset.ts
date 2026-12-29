@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { containerBytes } from "./_container-safety";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { Cmd, yesno, quoted } from "../core/routeros";
@@ -19,7 +20,7 @@ export function cmrSettings(menu: string) {
 }
 
 // CMR local-id can transfer trust to a replacement controller. Compare it on-device only.
-const cmrSalt = randomBytes(32).toString("hex");
+const serviceSalt = randomBytes(32).toString("hex");
 export const cmrIdentity = z
   .string()
   .regex(/^[0-9a-fA-F]{128}$/)
@@ -29,7 +30,10 @@ export const cmrIdentity = z
   );
 
 export function cmrDigest(value: string) {
-  return createHash("sha512").update(cmrSalt).update(value.toUpperCase()).digest("hex");
+  return serviceDigest(value.toUpperCase());
+}
+function serviceDigest(value: string) {
+  return createHash("sha512").update(serviceSalt).update(value).digest("hex");
 }
 
 /** Only a disabled role can have its pairing identity replaced or cleared. */
@@ -39,7 +43,108 @@ export function disabledCmr(path: string, command: string) {
 
 /** A reset may erase an explicit local ID even when print omits it. */
 function cmrProjection(path: string) {
-  return `:local identity [${path} get local-id]; :set ($state->"local-id"); :if ([:typeof $identity]!="nil") do={ :if ([:len $identity]!=128) do={ :error "Invalid CMR identity" }; :set ($state->"local-id") [:convert ("${cmrSalt}" . $identity) from=raw to=hex transform=sha512] }; `;
+  return `:local identity [${path} get local-id]; :set ($state->"local-id"); :if ([:typeof $identity]!="nil") do={ :if ([:len $identity]!=128) do={ :error "Invalid CMR identity" }; :set ($state->"local-id") [:convert ("${serviceSalt}" . $identity) from=raw to=hex transform=sha512] }; `;
+}
+
+const mirror = "/system/package/local-update/mirror";
+const advanced = "/user-manager/advanced";
+const registry = "/container/config";
+const dhcpConfig = "/ip/dhcp-server/config";
+const appSettings = "/app/settings";
+const appSources = ["app-store-urls", "registry-mirrors"];
+const maskSettings = [mirror, advanced, registry, dhcpConfig];
+
+/** Never send current source lists or account secrets over the management channel. */
+function protectedProjection(menu: string, path: string) {
+  const hash = `[:convert ("${serviceSalt}" . $item) from=raw to=hex transform=sha512]`;
+  if (menu === appSettings)
+    return `:foreach key in={"app-store-urls";"registry-mirrors"} do={ :local hashes [:toarray ""]; :if ([:typeof ($state->$key)]!="array") do={ :error "Unknown sources" }; :foreach item in=($state->$key) do={ :set hashes ($hashes,${hash}) }; :set ($state->$key) $hashes }; `;
+  if (!maskSettings.includes(menu)) return "";
+  return Object.keys(resetCredentials[menu]!)
+    .map(
+      (key) =>
+        `:do { :local item [${path} get ${key}]; :if ([:typeof $item]!="str") do={ :error "Cannot verify credential" }; :set ($state->"${key}") ${hash} } on-error={ :error "Cannot verify credential" }; `,
+    )
+    .join("");
+}
+
+export const resetWarnings: Readonly<Record<string, string>> = {
+  [dhcpConfig]:
+    "Supply accounting, interim-update, store-leases-disk and secret (empty, same-as-user or a fixed RADIUS password). This changes every DHCP server.",
+  [mirror]:
+    "Keep the mirror disabled. Include both servers and the check interval. With IPv4, set reapplies the servers because reset can replace an address with ::. Supply a separate replacement secret for a named account.",
+  [registry]:
+    "Reset affects every container. Specify all three memory and swap limits. Supply a separate secret with an HTTPS registry and username. Omitted paths revert to defaults.",
+  [advanced]:
+    "Disable payments first. Supply paypal-allow=false, paypal-use-sandbox and replacements for any configured credentials. Check access to generated reports before enabling.",
+  [appSettings]:
+    "Supply auto-update=false and show-in-webfig. Preserve existing storage, network and source overrides explicitly. Check trust and per-app update overrides.",
+  "/user-manager":
+    "Keep User Manager disabled and supply use-profiles and require-message-auth. Check the RADIUS ports and both certificate settings before enabling.",
+  "/dude":
+    "Stop The Dude and back up the database before resetting. Supply enabled=false and data-directory. A different path can select a different database.",
+  "/iot/modbus":
+    "Supply disabled=true and disable-security-rules=false. Verify the serial port, timing and firewall rules before enabling.",
+};
+
+/** Include replacement credentials in approval and readback without returning them in the preview. */
+export function protectedReset(
+  menu: string,
+  cmd: Cmd,
+  values: Values,
+  current: Record<string, string>,
+  inputs: Record<string, string | undefined>,
+) {
+  if (!maskSettings.includes(menu)) return;
+  const preview = new Cmd(cmd.build());
+  const expected: Record<string, string> = {};
+  for (const [field, input] of Object.entries(resetCredentials[menu]!)) {
+    const value = inputs[input];
+    if (value === undefined) {
+      if (menu === dhcpConfig || current[field] !== serviceDigest(""))
+        return `Error: Supply ${input} explicitly to avoid losing an existing credential or changing RADIUS mode.`;
+    } else {
+      preview.set(field, `<${input}>`);
+      cmd.set(field, value);
+    }
+    expected[field] = serviceDigest(value ?? "");
+  }
+  if (
+    menu === registry &&
+    (!!values.username !== !!inputs.secret || (inputs.secret && !values["registry-url"]))
+  )
+    return "Error: Supply a registry username and secret together with a trusted HTTPS registry-url.";
+  if (
+    menu === mirror &&
+    (!!values.user !== !!inputs.secret ||
+      (inputs.secret && ipaddr.parse(String(values["primary-server"])).range() === "unspecified"))
+  )
+    return "Error: Supply a mirror user and secret together with a trusted primary-server.";
+  if (
+    menu === advanced &&
+    (!!values["web-private-username"] !== !!inputs.web_private_password ||
+      !!values["paypal-user"] !== !!inputs.paypal_password ||
+      !!inputs.paypal_password !== !!inputs.paypal_signature)
+  )
+    return "Error: Supply the private username with its password and the PayPal user with its password and signature.";
+  const condition =
+    menu === mirror
+      ? "[/system package local-update mirror get enabled]=false"
+      : menu === advanced
+        ? "[/user-manager advanced get paypal-allow]=false"
+        : undefined;
+  // CHR 7.26rc4 can silently replace a changed IPv4 server with :: during reset.
+  const servers =
+    menu === mirror &&
+    ["primary-server", "secondary-server"].some((k) => ipaddr.IPv4.isValid(String(values[k])))
+      ? `; ${new Cmd("/system package local-update mirror set")
+          .set("primary-server", values["primary-server"]!)
+          .set("secondary-server", values["secondary-server"]!)
+          .build()}`
+      : "";
+  const guard = (c: string) =>
+    condition ? `:if (${condition}) do={ ${c}${servers} } else={ :put "skipped" }` : c;
+  return { preview: guard(preview.build()), command: guard(cmd.build()), expected };
 }
 
 const wirelessCap = "/interface/wireless/cap";
@@ -123,12 +228,49 @@ export async function readServiceState(
       ? `:local source $state; :set state [:toarray ""]; :foreach k in={${allowed.map((k) => quoted(k)).join(";")}} do={ :if ([:typeof ($source->$k)]!="nothing") do={ :set ($state->$k) ($source->$k) } }; `
       : menu === "/snmp"
         ? ':local ids [/snmp community find where name=($state->"trap-community")]; :set ($state->"trap-community") [:tostr $ids]; :set ($state->"engine-id"); '
-        : "";
+        : protectedProjection(menu, path);
   const cmd = new Cmd(
     `:local state [${read.build()}]; ${project}:foreach k,v in=$state do={ :if ([:typeof $v]="time") do={ :set ($state->$k) [:tostr $v] } }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
   );
   try {
     const parts = stateSchema.parse(JSON.parse(await executeMikrotikCommand(cmd.build(), ctx)));
+    if (Object.hasOwn(resetWarnings, menu)) {
+      if (allowed.filter(Boolean).some((k) => !args.has(k))) return;
+      if (maskSettings.includes(menu))
+        for (const key of Object.keys(resetCredentials[menu]!)) {
+          const value = parts[key];
+          if (typeof value !== "string" || !/^[a-f0-9]{128}$/.test(value)) return;
+        }
+      if (menu === appSettings) {
+        for (const key of [
+          "assumed-router-ip",
+          "assumed-lan-bridge",
+          "certificate",
+          "certificate-status",
+        ])
+          delete parts[key];
+        for (const key of ["router-ip", "lan-bridge", "media-path", "download-path"])
+          parts[key] ??= "";
+        for (const key of appSources) {
+          const list = parts[key];
+          if (
+            !Array.isArray(list) ||
+            list.some((x) => typeof x !== "string" || !/^[a-f0-9]{128}$/.test(x))
+          )
+            return;
+        }
+      }
+      if (menu === registry) {
+        for (const key of ["assumed-registry-url", "memory-current", "swap-current"])
+          delete parts[key];
+        parts["registry-url"] ??= "";
+      }
+      if (menu === mirror) delete parts["software-id"];
+      if (menu === "/dude") {
+        if (parts.status !== "stopped") return;
+        delete parts.status;
+      }
+    }
     if (menu === "/ip/smb") delete parts.status;
     // Unset mail overrides are absent even with print as-value.
     if (menu === "/system/watchdog")
@@ -245,6 +387,9 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
       : ["/interface"];
   for (const [key, paths] of [
     ["vrf", ["/ip vrf"]],
+    ["lan-bridge", ["/interface bridge"]],
+    ["hardware-port", ["/port"]],
+    ["radsec-certificate", ["/certificate"]],
     ["interfaces", menu === wirelessCap ? ["/interface wireless"] : links],
     ["bridge", ["/interface bridge"]],
     ["bhaul-configuration", ["/interface wifi configuration"]],
@@ -261,6 +406,13 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
   ] as const) {
     const names = values[key];
     if (names === undefined) continue;
+    if (
+      menu === "/user-manager" &&
+      (key === "certificate" || key === "radsec-certificate") &&
+      names === "none"
+    )
+      continue;
+    if (menu === appSettings && key === "lan-bridge" && names === "none") continue;
     if (key === "bridge" && menu === wirelessCap && names === "none") continue;
     if (
       key === "certificate" &&
@@ -278,7 +430,7 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
       "fhaul-configurations",
     ].includes(key);
     if (names === "") {
-      if ((wifi || cmrSettings(menu)) && !list)
+      if ((wifi || cmrSettings(menu) || Object.hasOwn(resetWarnings, menu)) && !list)
         return `Error: Supply an exact ${key} or use unset to clear the override.`;
       continue;
     }
@@ -298,6 +450,41 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
 }
 
 export function serviceResetError(menu: string, current: Record<string, string>, values: Values) {
+  if (Object.hasOwn(resetWarnings, menu)) {
+    const required: Record<string, string[]> = {
+      [dhcpConfig]: ["accounting", "interim-update", "store-leases-disk"],
+      [mirror]: ["enabled", "primary-server", "secondary-server", "check-interval"],
+      [registry]: ["memory-high", "memory-max", "swap-max"],
+      [advanced]: ["paypal-allow", "paypal-use-sandbox"],
+      [appSettings]: ["auto-update", "show-in-webfig"],
+      "/user-manager": ["enabled", "use-profiles", "require-message-auth"],
+      "/dude": ["enabled", "data-directory"],
+      "/iot/modbus": ["disabled", "disable-security-rules"],
+    };
+    if (
+      required[menu]!.some((k) => values[k] === undefined) ||
+      values.enabled === true ||
+      (menu === appSettings && values["auto-update"] !== false) ||
+      (menu === mirror && current.enabled !== "no") ||
+      (menu === advanced &&
+        (values["paypal-allow"] !== false || current["paypal-allow"] !== "no")) ||
+      (menu === "/dude" && (!values["data-directory"] || current.enabled !== "no")) ||
+      (menu === "/iot/modbus" &&
+        (values.disabled !== true || values["disable-security-rules"] !== false))
+    )
+      return `Error: ${resetWarnings[menu]}`;
+    if (menu === appSettings)
+      for (const key of [
+        "disk",
+        "router-ip",
+        "lan-bridge",
+        "media-path",
+        "download-path",
+        ...appSources,
+      ])
+        if (current[key] && current[key] !== "none" && values[key] === undefined)
+          return `Error: Supply ${key} explicitly before resetting app settings.`;
+  }
   if (
     menu === "/certificate/settings" &&
     (!values["builtin-trust-store"] ||
@@ -467,8 +654,24 @@ export function serviceMatches(
   if (actual === undefined) return false;
   const requested = String(value);
   if (typeof value === "boolean") return actual === yesno(value);
+  if (appSources.includes(key))
+    return actual === (requested ? requested.split(",").map(serviceDigest).join(",") : "");
+  if (["memory-high", "memory-max", "swap-max"].includes(key))
+    return actual === containerBytes(requested, key === "swap-max");
+  if (key === "tmpdir" || key === "layer-dir")
+    return actual.replace(/^\//, "") === requested.replace(/^\//, "");
+  if (key === "primary-server" || key === "secondary-server")
+    return normalizedAddresses(actual) === normalizedAddresses(requested);
+  if (key === "store-leases-disk") {
+    if (actual === requested) return true;
+    const t = routerOSDurationNanos(requested);
+    if (actual === "immediately") return t === 0n;
+    if (actual === "never") return t === 4294967295000000000n;
+  }
   if (
     [
+      "check-interval",
+      "store-leases-disk",
       "upgrade-check-interval",
       "ping-timeout",
       "ping-start-after-boot",

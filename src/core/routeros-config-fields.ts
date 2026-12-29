@@ -1369,6 +1369,20 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/app/settings": globalSetFields["/app/settings"]!,
+  "/container/config": {
+    values: "layer-dir memory-high memory-max registry-url swap-max tmpdir username",
+  },
+  "/ip/dhcp-server/config": globalSetFields["/ip/dhcp-server/config"]!,
+  "/system/package/local-update/mirror": globalSetFields["/system/package/local-update/mirror"]!,
+  "/user-manager": {
+    values:
+      "accounting-port authentication-port certificate radsec-certificate require-message-auth",
+    switches: "enabled use-profiles",
+  },
+  "/user-manager/advanced": globalSetFields["/user-manager/advanced"]!,
+  "/iot/modbus": globalSetFields["/iot/modbus"]!,
+  "/dude": { values: "data-directory", switches: "enabled" },
   "/cmr": globalSetFields["/cmr"]!,
   "/cmr/client": globalSetFields["/cmr/client"]!,
   "/certificate/settings": {
@@ -3466,6 +3480,13 @@ export const ponCredentials = {
   "serial-number": "pon_serial_number",
 } as const;
 const editableResetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/ip/dhcp-server/config": { "radius-password": "secret" },
+  "/user-manager/advanced": {
+    "web-private-password": "web_private_password",
+    "paypal-password": "paypal_password",
+    "paypal-signature": "paypal_signature",
+  },
+  "/system/package/local-update/mirror": { password: "secret" },
   "/cmr": { "local-id": "cmr_identity_secret" },
   "/cmr/client": { "local-id": "cmr_identity_secret" },
   "/snmp": { "trap-community": "trap_community_id" },
@@ -3477,6 +3498,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/container/config": { password: "secret" },
   "/cmr/wifi": stationCredentials,
   ...editableResetCredentials,
   "/interface/wifi/access-list": { passphrase: "wifi_passphrase" },
@@ -3508,13 +3530,6 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
     "private-pre-shared-key": "wifi_passphrase",
     "management-protection-key": "management_protection_key",
   },
-  "/ip/dhcp-server/config": { "radius-password": "secret" },
-  "/user-manager/advanced": {
-    "web-private-password": "web_private_password",
-    "paypal-password": "paypal_password",
-    "paypal-signature": "paypal_signature",
-  },
-  "/system/package/local-update/mirror": { password: "secret" },
   "/interface/l2tp-client": { password: "ppp_password", "ipsec-secret": "ipsec_secret" },
   "/interface/sstp-client": { password: "ppp_password" },
   "/interface/pptp-client": { password: "ppp_password" },

@@ -31,6 +31,8 @@ import {
   changeContainerSource,
   containerRead,
   containerColumns,
+  containerBytes,
+  containerLimit,
   containerRunning,
   containerReadBack,
   containerWrite,
@@ -978,18 +980,33 @@ const deviceTools: ToolModule = [
     async handler(a, ctx) {
       if (a.memory_high !== undefined && a.ram_high !== undefined)
         throw new Error("Choose memory_high or its ram_high alias, not both.");
+      const limits = {
+        "memory-max": a.memory_max,
+        "memory-high": a.memory_high ?? a.ram_high,
+        "swap-max": a.swap_max,
+      };
       const cmd = new Cmd("/container config set")
         .opt("registry-url", a.registry_url)
         .opt("tmpdir", a.tmpdir)
         .opt("layer-dir", a.layer_dir)
-        .opt("memory-max", a.memory_max)
-        .opt("swap-max", a.swap_max)
-        .opt("memory-high", a.memory_high ?? a.ram_high)
+        .opt("memory-max", containerLimit(limits["memory-max"]))
+        .opt("swap-max", containerLimit(limits["swap-max"], true))
+        .opt("memory-high", containerLimit(limits["memory-high"]))
         .opt("username", a.username)
         .opt("password", a.password)
         .build();
       if (cmd === "/container config set") return "No updates specified.";
       await containerWrite(cmd, ctx);
+      const checks = Object.entries(limits).flatMap(([key, value]) =>
+        value === undefined
+          ? []
+          : [`([/container config get ${key}]=${containerBytes(value, key === "swap-max")})`],
+      );
+      if (
+        checks.length &&
+        (await containerReadBack(`:put (${checks.join(" and ")})`, ctx)).trim() !== "true"
+      )
+        return "Error: Container limits unconfirmed. Verify the saved byte counts before retrying.";
       return `Container config update accepted.\n\n${await containerReadBack("/container config print", ctx)}`;
     },
   }),

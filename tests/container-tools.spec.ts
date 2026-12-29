@@ -398,6 +398,28 @@ describe("container input validation and current/legacy command fields", () => {
     expect(calls()[0]).toBe("/container config set memory-high=256M");
     expect(calls()[0]).not.toContain("ram-high");
   });
+  test("global memory and swap limits convert binary fractions and verify exact saved byte counts", async () => {
+    const limits = { memory_high: "1M", memory_max: "1.5M", swap_max: "4KiB" };
+    exec
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("memory-max: 1536KiB");
+    expect(await run("set_container_config", limits)).toContain("accepted");
+    expect(calls()[0]).toBe(
+      "/container config set memory-max=1572864 swap-max=4096 memory-high=1M",
+    );
+    expect(calls()[1]).toContain("get memory-max]=1572864");
+    exec.mockResolvedValueOnce("").mockResolvedValueOnce("false");
+    expect(await run("set_container_config", limits)).toContain("unconfirmed");
+    expect(calls().filter((c) => c.startsWith("/container config set"))).toHaveLength(2);
+  });
+  test.each(["0.5MiB", "1000000", "0.1M", "-1", "1MB"])(
+    "rejects invalid memory size %s before writing",
+    async (memory_max) => {
+      await expect(run("set_container_config", { memory_max })).rejects.toThrow();
+      expect(exec).not.toHaveBeenCalled();
+    },
+  );
   test("conflicting memory aliases are rejected", async () => {
     await expect(
       run("set_container_config", { memory_high: "256M", ram_high: "128M" }),

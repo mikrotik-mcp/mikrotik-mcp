@@ -1,9 +1,35 @@
 import { z } from "zod";
+import { exactByteCount } from "../core/routeros-parse";
 import { peekCapabilities } from "../core/capability-cache";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, commandUnsupported, looksLikeError, parseItemId } from "../core/routeros";
 import { redactContainerText } from "../utils/container-redaction";
+
+/** RouterOS silently truncates 1.5M to 1M. Its unqualified K/M/G are binary. */
+export function containerBytes(value: string | number, swap = false) {
+  if (value === "unlimited") return "0";
+  const raw = String(value);
+  if (!/^\d+(?:\.\d+)?(?:[KMGT](?:iB)?|B)?$/i.test(raw)) return;
+  const bytes = exactByteCount(raw.replace(/([KMGT])$/i, "$1iB"));
+  if (
+    !bytes ||
+    !Number.isSafeInteger(Number(bytes)) ||
+    (!swap && bytes !== "0" && Number(bytes) < 1048576)
+  )
+    return;
+  return bytes;
+}
+
+export function containerLimit(value: string | number | undefined, swap = false) {
+  if (value === undefined) return;
+  const bytes = containerBytes(value, swap);
+  if (!bytes)
+    throw new Error(
+      "Use unlimited, zero or an exact byte size such as 32MiB. Nonzero memory limits must be at least 1MiB.",
+    );
+  return /^\d+[KMGT]$/.test(String(value)) || value === "unlimited" ? String(value) : bytes;
+}
 
 // Raw detail and terse include unquoted multi-word commands and healthcheck output.
 export function containerColumns(ctx: ToolContext) {

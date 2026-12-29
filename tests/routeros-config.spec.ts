@@ -16,6 +16,7 @@ import {
   globalSetFields,
   requiredOnCreate,
 } from "../src/core/routeros-config-fields";
+import { createHash } from "node:crypto";
 import { bindings } from "../src/tools/operations/coverage";
 import { configChoices } from "../src/tools/_config-choices";
 import type { FieldList } from "../src/core/routeros-config-fields";
@@ -3758,6 +3759,202 @@ test("CMR validates timer precision, storage, peer bytes and network labels befo
   expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
 });
 
+const packageCases: [string, Record<string, string | number | boolean>, Record<string, string>][] =
+  [
+    [
+      "/app/settings",
+      {
+        disk: "none",
+        "router-ip": "192.0.2.2",
+        "lan-bridge": "br343",
+        "download-path": "lab343/downloads",
+        "media-path": "lab343/media",
+        "auto-update": false,
+        "show-in-webfig": false,
+        "app-store-urls": "https://store.example.com,https://two.example.org/apps",
+        "registry-mirrors": "docker.io:mirror.example.com,*:mirror.example.org:443",
+      },
+      {},
+    ],
+    [
+      "/container/config",
+      {
+        "memory-high": "1.5M",
+        "memory-max": "64M",
+        "swap-max": "512KiB",
+        tmpdir: "lab343/tmp",
+        "layer-dir": "lab343/layers",
+        "registry-url": "https://registry.example.org",
+        username: "lab343",
+      },
+      { secret: "fixture-secret" },
+    ],
+    [
+      "/ip/dhcp-server/config",
+      { "store-leases-disk": "3m", accounting: false, "interim-update": "1m" },
+      { secret: "fixture-secret" },
+    ],
+    [
+      "/system/package/local-update/mirror",
+      {
+        enabled: false,
+        "primary-server": "192.0.2.1",
+        "secondary-server": "2001:0db8::1",
+        user: "lab343",
+        "check-interval": "3h",
+      },
+      { secret: "fixture-secret" },
+    ],
+    [
+      "/user-manager",
+      {
+        enabled: false,
+        "accounting-port": 1913,
+        "authentication-port": 1912,
+        "use-profiles": true,
+        "require-message-auth": "yes-access-request",
+        certificate: "none",
+        "radsec-certificate": "none",
+      },
+      {},
+    ],
+    [
+      "/user-manager/advanced",
+      {
+        "paypal-allow": false,
+        "paypal-currency": "EUR",
+        "paypal-use-sandbox": true,
+        "paypal-user": "lab343",
+        "web-private-username": "private343",
+      },
+      {
+        web_private_password: "fixture-web",
+        paypal_password: "fixture-pp",
+        paypal_signature: "fixture-signature",
+      },
+    ],
+    [
+      "/iot/modbus",
+      {
+        disabled: true,
+        "disable-security-rules": false,
+        "hardware-port": "serial0",
+        "tcp-port": 1502,
+        timeout: 2000,
+        "rx-switch-offset": 8,
+        "interframe-gap": 4,
+      },
+      {},
+    ],
+    ["/dude", { "data-directory": "lab343/dude", enabled: false }, {}],
+  ];
+test.each(packageCases)(
+  "%s reset verifies all configured fields including protected replacements",
+  async (menu, properties, credentials) => {
+    const request = { menu, properties, ...credentials };
+    const fields = resetFields[menu]!;
+    const account = resetCredentials[menu] ?? {};
+    const names = [
+      ...fields.values!.split(" "),
+      ...(fields.switches?.split(" ") ?? []),
+      ...Object.keys(account),
+    ];
+    expect(new Set(names)).toEqual(new Set([...Object.keys(properties), ...Object.keys(account)]));
+    expect(cliToolForQuery(`${menu}/reset`)).toBe(resetTool);
+    const inspect = ["self reset cmd", ...names.map((k) => `child ${k} arg`)].join("\n");
+    let wrote = false,
+      mismatch = false;
+    command.mockReset().mockImplementation(async (c) => {
+      if (c.includes("/console inspect")) return inspect;
+      if (c.includes("find where")) return "1";
+      if (c.includes(" reset ")) {
+        wrote = true;
+        return "";
+      }
+      const value: Record<string, unknown> = { ...properties };
+      const digest = (item: string) =>
+        createHash("sha512")
+          .update(c.match(/:convert \("([a-f0-9]+)"/)![1]!)
+          .update(item)
+          .digest("hex");
+      for (const [key, input] of Object.entries(account))
+        value[key] = digest(wrote ? credentials[input]! : "old");
+      if (menu === "/container/config")
+        Object.assign(value, {
+          "memory-high": 1572864,
+          "memory-max": 67108864,
+          "swap-max": 524288,
+          "layer-dir": "/lab343/layers",
+          tmpdir: "/lab343/tmp",
+          "memory-current": 2048,
+          "swap-current": 0,
+        });
+      if (menu === "/app/settings")
+        for (const key of ["app-store-urls", "registry-mirrors"])
+          value[key] = String(properties[key]).split(",").map(digest);
+      if (menu === "/dude") value.status = "stopped";
+      if (menu === "/system/package/local-update/mirror") value["secondary-server"] = "2001:db8::1";
+      if (wrote && mismatch) {
+        const secret = Object.keys(account)[0];
+        if (secret) value[secret] = digest("different");
+        else value[Object.keys(properties)[0]!] = "different";
+      }
+      return JSON.stringify(value);
+    });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    expect(wrote).toBe(false);
+    expect(JSON.stringify(plan)).not.toContain("fixture-");
+    for (const [k, v] of Object.entries(properties)) {
+      const s =
+        v === true
+          ? "yes"
+          : v === false
+            ? "no"
+            : v === "1.5M"
+              ? "1572864"
+              : v === "512KiB"
+                ? "524288"
+                : String(v);
+      expect(plan.command.replaceAll('"', "")).toContain(` ${k}=${s}`);
+    }
+    if (menu === "/system/package/local-update/mirror")
+      expect(plan.command).toContain(
+        "; /system package local-update mirror set primary-server=192.0.2.1 secondary-server=",
+      );
+    const confirmed = { ...request, confirm_target: plan.confirm_target };
+    for (const [field, input] of Object.entries(account)) {
+      expect(plan.command.replaceAll('"', "")).toContain(` ${field}=<${input}>`);
+      expect(await run(resetTool, { ...confirmed, [input]: "changed" })).toContain("changed");
+      expect(await run(resetTool, { ...confirmed, [input]: undefined })).toContain("Error:");
+      expect(
+        await run(resetTool, { ...confirmed, properties: { ...properties, [field]: "unsafe" } }),
+      ).toContain("Error:");
+    }
+    expect(wrote).toBe(false);
+    expect(await run(resetTool, confirmed)).toContain("verified");
+    expect(wrote).toBe(true);
+    wrote = false;
+    mismatch = true;
+    expect(await run(resetTool, confirmed)).toContain("unconfirmed");
+  },
+);
+test("rejects lossy time and memory values and misplaced reset credentials before I/O", async () => {
+  for (const [menu, properties] of [
+    ["/ip/dhcp-server/config", { "store-leases-disk": "1.5s" }],
+    ["/ip/dhcp-server/config", { "interim-update": "60.1s" }],
+    ["/system/package/local-update/mirror", { "check-interval": "299s" }],
+    ["/container/config", { "memory-high": "0.5MiB" }],
+    ["/container/config", { "registry-url": "https://name:password\x40registry.test" }],
+    ["/iot/modbus", { "disable-security-rules": true }],
+    ["/user-manager", { "accounting-port": 65536 }],
+  ] as const)
+    expect(await run(resetTool, { menu, properties })).toContain("Error:");
+  for (const secret of ["unexpected", "hidden\0value"])
+    expect(
+      await run(resetTool, { menu: "/dude", properties: { enabled: false }, secret }),
+    ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
 test.each(serviceCases)(
   "%s reset verifies every advertised service field",
   async (menu, properties, names) => {

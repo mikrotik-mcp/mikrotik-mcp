@@ -741,6 +741,39 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset global service and package settings
+
+Call `reset_routeros_properties` with the menu and reason to inspect the available fields. These menus have no row ID. A reset can clear omitted overrides for all users of the service. Preview with `properties`, check the exact command and repeat with `confirm_target`. If a password changes after preview, generate a fresh preview. Use an individual setter for partial changes.
+
+| Menu                                                                                                      | Before confirming                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [App settings](https://manual.mikrotik.com/docs/cli-reference/app/settings/)                              | Set `auto-update=false` and choose `show-in-webfig`. Repeat existing disk, address, bridge, path and source overrides. Use full bridge names. An empty string explicitly clears a source list. Review each app's update policy.                                                                       |
+| [Container configuration](https://manual.mikrotik.com/docs/cli-reference/container/config/)               | Include `memory-high`, `memory-max` and `swap-max`. Omitted paths revert to defaults. Use an HTTPS `registry-url` and separate `username` and `secret` for authenticated access.                                                                                                                      |
+| [DHCP server configuration](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/config/)        | Supply `accounting`, `interim-update` and `store-leases-disk`. Pass a fixed RADIUS password or the mode `empty` or `same-as-user` as `secret` outside `properties`. Timers use whole seconds. Lease storage also accepts `immediately` and `never`.                                                   |
+| [Local update mirror](https://manual.mikrotik.com/docs/cli-reference/system/package/local-update/mirror/) | Disable the mirror first. Include `enabled=false`, both server addresses and `check-interval` of at least five minutes. Supply `user` and a separate `secret` for a named account. With IPv4, the preview includes a second command because RouterOS 7.26rc4 can silently replace a server with `::`. |
+| `/user-manager`                                                                                           | Set `enabled=false` and supply `use-profiles` and `require-message-auth`. Review both RADIUS ports and both certificate choices before enabling.                                                                                                                                                      |
+| [User Manager advanced](https://manual.mikrotik.com/docs/cli-reference/user-manager/advanced/)            | Disable payments first. Supply `paypal-allow=false` and `paypal-use-sandbox`. For configured accounts supply replacement credentials separately. Match `web-private-username` with `web_private_password` and `paypal-user` with both `paypal_password` and `paypal_signature`.                       |
+| [Modbus](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/)                                      | Keep `disabled=true` and `disable-security-rules=false`. Select a port by its complete name. Timeout is in milliseconds. Review access rules before enabling.                                                                                                                                         |
+| `/dude`                                                                                                   | Stop The Dude first and back up its database. Specify `enabled=false` and `data-directory`. A new directory can select a different database.                                                                                                                                                          |
+
+This example resets container limits on a router with no registry credentials. Check storage paths and existing workloads first.
+
+```json
+{
+  "menu": "/container/config",
+  "reason": "Set reviewed memory and swap limits before deploying workloads",
+  "properties": {
+    "memory-high": "128MiB",
+    "memory-max": "1.5G",
+    "swap-max": "64MiB"
+  }
+}
+```
+
+The User Manager database is separate. Changing its directory can load different RADIUS settings, payment accounts and report credentials. Back up the database separately from the system backup and check both settings menus after a database change.
+
+Container limits use binary units. RouterOS can truncate a fractional size like `1.5G`. The server sends `1610612736` bytes and checks the saved value. Use `unlimited` or zero to remove a limit. Nonzero memory limits start at 1 MiB. Swap requires configured storage. For a partial change use `set_container_config`.
+
 ## Reset CMR settings and WiFi networks
 
 Use `reset_routeros_properties` for the [CMR controller](https://manual.mikrotik.com/docs/cli-reference/cmr/) or [client](https://manual.mikrotik.com/docs/cli-reference/cmr/client/). Omit the row ID. Specify `enabled` and `pairing-requirement`. Review omitted settings before repeating the request with `confirm_target`. This example disables the client and clears its controller addresses. Use `configure_routeros_settings` to change individual fields.
