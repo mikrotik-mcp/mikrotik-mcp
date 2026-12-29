@@ -53,6 +53,7 @@ const advanced = "/user-manager/advanced";
 const registry = "/container/config";
 const dhcpConfig = "/ip/dhcp-server/config";
 const appSettings = "/app/settings";
+const wiliot = "/iot/wiliot";
 const appSources = ["app-store-urls", "registry-mirrors"];
 const email = "/tool/e-mail";
 const sms = "/tool/sms";
@@ -83,6 +84,8 @@ function protectedProjection(menu: string, path: string) {
 }
 
 export const resetWarnings: Readonly<Record<string, string>> = {
+  [wiliot]:
+    "Keep Wiliot inactive and unclaimed. Specify server, scanner, advertiser, wi-fi, features and spoof-gps. Include both decimal coordinates only when spoof-gps is true. Disabling hides saved coordinates. RouterOS lists bridge but does not implement that role.",
   [sstpServer]:
     "Disable SSTP first. Specify enabled=false, authentication, default-profile, port, ciphers, PFS, a server certificate, verify-client-certificate=true and an explicit TLS version other than any.",
   [pptpServer]:
@@ -121,6 +124,10 @@ export function protectedReset(
   current: Record<string, string>,
   inputs: Record<string, string | undefined>,
 ) {
+  if (menu === wiliot) {
+    const command = `:if (([/iot wiliot get status]="inactive") and ([:len [/iot wiliot get owner]]=0) and ([:len [/iot wiliot get gateway-id]]=0)) do={ ${cmd.build()} } else={ :put "skipped" }`;
+    return { command, preview: command, expected: {} };
+  }
   if (!maskSettings.includes(menu) && !vpnServers.includes(menu)) return;
   if (menu === l2tpServer && !inputs.ipsec_secret)
     return "Error: Supply a replacement ipsec_secret.";
@@ -320,6 +327,26 @@ export async function readServiceState(
       }
       if (menu === romon) delete parts["current-id"];
       if (menu === mirror) delete parts["software-id"];
+      if (menu === wiliot) {
+        if (parts.status !== "inactive" || parts.owner !== "" || parts["gateway-id"] !== "") return;
+        for (const k of ["status", "gateway-id", "owner", "type"]) delete parts[k];
+        // CHR reports millionths of a degree and hides all three fields when off.
+        if (
+          parts["spoof-gps"] === undefined &&
+          parts.lat === undefined &&
+          parts.long === undefined
+        ) {
+          parts["spoof-gps"] = false;
+          parts.lat = parts.long = "";
+        } else {
+          if (parts["spoof-gps"] !== true) return;
+          for (const k of ["lat", "long"]) {
+            const n = parts[k];
+            if (typeof n !== "number" || !Number.isSafeInteger(n)) return;
+            parts[k] = n / 1000000;
+          }
+        }
+      }
       if (menu === "/dude") {
         if (parts.status !== "stopped") return;
         delete parts.status;
@@ -569,6 +596,7 @@ export function serviceResetError(menu: string, current: Record<string, string>,
       "/user-manager": ["enabled", "use-profiles", "require-message-auth"],
       "/dude": ["enabled", "data-directory"],
       "/iot/modbus": ["disabled", "disable-security-rules"],
+      [wiliot]: ["server", "scanner", "advertiser", "wi-fi", "features", "spoof-gps"],
     };
     if (
       required[menu]!.some((k) => values[k] === undefined) ||
@@ -767,6 +795,7 @@ export function serviceMatches(
 ) {
   if (actual === undefined) return false;
   const requested = String(value);
+  if (key === "lat" || key === "long") return actual !== "" && Number(actual) === Number(value);
   if (typeof value === "boolean") return actual === yesno(value);
   if (
     (key === "mrru" && requested === "disabled") ||

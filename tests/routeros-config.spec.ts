@@ -205,6 +205,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
     command.mockResolvedValueOnce("");
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
+    if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
     if (
       menu === "/cmr" ||
       menu === "/cmr/client" ||
@@ -226,6 +227,19 @@ test("each singleton previews its exact field set and emits only the confirmed p
     );
   }
 });
+test("Wiliot never enables hidden old coordinates or silently rounds a new position", async () => {
+  const menu = "/iot/wiliot";
+  const update = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  expect(await update({ "spoof-gps": true, lat: 0 })).toContain("both lat and long");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await update({ lat: 3 })).toContain("hidden");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("false");
+  expect(await update({ "spoof-gps": true, lat: 0, long: -0.000001 })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("get long]=-1");
+});
+
 test("rejects foreign menus, mixed fields, empty changes, secrets and wrong confirmations before I/O", async () => {
   const menu = "/ip/nat-pmp";
   await expect(run("configure_routeros_settings", { menu: "/system/script" })).rejects.toThrow();
@@ -1990,6 +2004,61 @@ const fileCases: typeof hotspotCases = [
 ];
 const iotCases: typeof hotspotCases = [
   [
+    "/iot/bluetooth/advertisers/ad-structures",
+    { name: "man365", type: "manufacturer-data", data: "FFFFABCD" },
+    {},
+  ],
+  [
+    "/iot/lora/servers",
+    {
+      name: "udp365",
+      address: "udp.example.test",
+      protocol: "UDP",
+      "up-port": 1751,
+      "down-port": 1752,
+      netid: "net365",
+      joineui: "join365",
+    },
+    {},
+  ],
+  [
+    "/iot/lora/servers",
+    {
+      name: "lns365",
+      address: "lns.example.test",
+      protocol: "LNS",
+      ssl: true,
+      port: 8901,
+      certificate: "none",
+    },
+    {},
+  ],
+  [
+    "/iot/lora/servers",
+    {
+      name: "cups365",
+      address: "cups.example.test",
+      protocol: "CUPS",
+      ssl: true,
+      port: 8902,
+      certificate: "none",
+      interval: 601,
+    },
+    { lora_auth_key: "fixture-station-365" },
+  ],
+  [
+    "/iot/wiliot/servers",
+    {
+      name: "Wiliot US East",
+      address: "mqtt.us-east-2.prod.wiliot.cloud",
+      port: 8883,
+      ssl: true,
+      certificate: "none",
+    },
+    {},
+  ],
+
+  [
     "/iot/mqtt/brokers",
     {
       name: "lab352",
@@ -3402,6 +3471,17 @@ test.each([
       [
         ...Object.keys(properties),
         ...(menu === "/interface/vrrp" ? ["group-master"] : []),
+        ...(menu === "/iot/lora/servers"
+          ? properties.protocol === "UDP"
+            ? ["port", "certificate", "interval", "ssl"]
+            : [
+                "netid",
+                "joineui",
+                "up-port",
+                "down-port",
+                ...(properties.protocol === "LNS" ? ["interval"] : []),
+              ]
+          : []),
         ...(menu === "/interface/dot1x/server"
           ? properties["guest-vlan-id"]
             ? ["mac-auth-mode", "radius-mac-format", "reauth-timeout"]
@@ -3451,6 +3531,37 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu === "/iot/lora/servers") {
+      expect(plan.command).toContain("/iot lora find where disabled=no");
+      if (properties.protocol === "UDP") {
+        expect(write).not.toContain("key=");
+        expect(await run(resetTool, { ...request, lora_auth_key: "unused" })).toContain("Error:");
+        const { netid, ...unfiltered } = properties;
+        expect(netid).toBeTruthy();
+        expect(await run(resetTool, { ...request, properties: unfiltered })).toContain("Error:");
+      } else if (properties.protocol === "LNS") {
+        expect(write).not.toContain("key=");
+        expect(plan.command).toContain('[:len ($original->"key")]=0');
+        expect(plan.command).toContain('key=($original->"key")');
+        expect(plan.command).toContain('($stored->"key")');
+      } else
+        expect(
+          await run(resetTool, { ...request, properties: { ...properties, ssl: false } }),
+        ).toContain("Error:");
+    }
+    if (menu === "/iot/wiliot/servers") {
+      expect(plan.command).toContain("/iot wiliot get status");
+      expect(
+        await run(resetTool, { ...request, properties: { ...properties, port: 0 } }),
+      ).toContain("Error:");
+    }
+    if (menu === "/iot/bluetooth/advertisers/ad-structures") {
+      expect(plan.command).toContain("/iot bluetooth advertisers find where disabled=no");
+      for (const data of ["FF", "00112", "AB:AB", "000Q"])
+        expect(await run(resetTool, { ...request, properties: { ...properties, data } })).toContain(
+          "Error:",
+        );
+    }
     if (menu.startsWith("/certificate")) {
       const wrong = (changes: Record<string, unknown>) =>
         run(resetTool, { ...request, properties: { ...properties, ...changes } });
@@ -7110,6 +7221,20 @@ const packageCases: [string, Record<string, string | number | boolean>, Record<s
     ],
     ["/dude", { "data-directory": "lab343/dude", enabled: false }, {}],
     [
+      "/iot/wiliot",
+      {
+        server: "Wiliot US East",
+        scanner: "none",
+        advertiser: "none",
+        "wi-fi": "ether1",
+        features: "gateway",
+        "spoof-gps": true,
+        lat: -15.123456,
+        long: 30.654321,
+      },
+      {},
+    ],
+    [
       "/tool/e-mail",
       {
         server: "mail.example.invalid",
@@ -7246,6 +7371,16 @@ test.each(packageCases)(
         for (const key of ["app-store-urls", "registry-mirrors"])
           value[key] = String(properties[key]).split(",").map(digest);
       if (menu === "/dude") value.status = "stopped";
+      if (menu === "/iot/wiliot")
+        Object.assign(value, {
+          owner: "",
+          status: "inactive",
+          "gateway-id": "",
+          type: "mikrotik-knot",
+          lat: -15123456,
+          long: 30654321,
+          features: ["gateway"],
+        });
       if (menu === "/system/package/local-update/mirror") value["secondary-server"] = "2001:db8::1";
       if (wrote && mismatch) {
         const secret = Object.keys(account)[0];
@@ -7288,6 +7423,19 @@ test.each(packageCases)(
       }
     }
     if (menu === "/tool/romon") expect(plan.command).toContain("/tool romon get enabled");
+    if (menu === "/iot/wiliot") {
+      expect(plan.command).toContain("/iot wiliot get owner");
+      for (const patch of [
+        { lat: 91 },
+        { long: -181 },
+        { lat: 0.0000001 },
+        { "spoof-gps": false },
+        { features: "invalid" },
+      ])
+        expect(
+          await run(resetTool, { ...request, properties: { ...properties, ...patch } }),
+        ).toContain("Error:");
+    }
     if (menu === "/system/package/local-update/mirror")
       expect(plan.command).toContain(
         "; /system package local-update mirror set primary-server=192.0.2.1 secondary-server=",

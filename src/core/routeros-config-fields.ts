@@ -139,6 +139,7 @@ export const globalSetFields: FieldMap = {
   },
   "/iot/wiliot": {
     values: "advertiser features lat long scanner server wi-fi",
+    switches: "spoof-gps",
   },
   "/iot/wiliot/options": {
     values: "pckt-limit token-refresh-handicap",
@@ -858,7 +859,7 @@ export const rowSetFields: FieldMap = {
   "/iot/lora": {
     values:
       "alt antenna antenna-gain channel-plan forward ftime-mode gateway-id lat listen-time long name network rssi-threshold servers tx-immediate-delay-us",
-    switches: "disabled lbt-enabled",
+    switches: "disabled lbt-enabled spoof-gps",
   },
   "/iot/lora/channels": {
     values: "bandwidth datarate freq-off radio spread-factor",
@@ -1402,6 +1403,7 @@ export const serviceResetFields: FieldMap = {
   },
   "/user-manager/advanced": globalSetFields["/user-manager/advanced"]!,
   "/iot/modbus": globalSetFields["/iot/modbus"]!,
+  "/iot/wiliot": globalSetFields["/iot/wiliot"]!,
   "/dude": { values: "data-directory", switches: "enabled" },
   "/cmr": globalSetFields["/cmr"]!,
   "/cmr/client": globalSetFields["/cmr/client"]!,
@@ -3026,7 +3028,14 @@ export const certificateResetFields: FieldMap = {
   "/certificate/scep-server": rowSetFields["/certificate/scep-server"]!,
   "/certificate/scep-server/ra": rowSetFields["/certificate/scep-server/ra"]!,
 };
+export const iotServerResetFields: FieldMap = {
+  "/iot/bluetooth/advertisers/ad-structures":
+    rowSetFields["/iot/bluetooth/advertisers/ad-structures"]!,
+  "/iot/lora/servers": rowSetFields["/iot/lora/servers"]!,
+  "/iot/wiliot/servers": rowSetFields["/iot/wiliot/servers"]!,
+};
 export const resetFields: FieldMap = {
+  ...iotServerResetFields,
   ...certificateResetFields,
   ...linkResetFields,
   ...accessPolicyResetFields,
@@ -3759,6 +3768,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/iot/lora/servers": { key: "lora_auth_key" },
   "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
   "/zerotier": { identity: "zerotier_identity_secret" },
   "/interface/wireguard": { "private-key": "wireguard_private_key" },

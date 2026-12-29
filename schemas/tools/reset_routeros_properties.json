@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "lora_auth_key": {
+      "description": "Optional replacement key for the same TLS-enabled LoRa LNS or CUPS server. Omit to keep its key on the router.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
     "scep_challenge_password": {
       "description": "Optional replacement challenge for an idle disabled SCEP registration authority. Omit to keep the current value on the router.",
       "type": "string",
@@ -231,6 +237,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/iot/bluetooth/advertisers/ad-structures",
+        "/iot/lora/servers",
+        "/iot/wiliot/servers",
         "/certificate",
         "/certificate/crl",
         "/certificate/scep-server",
@@ -295,6 +304,7 @@
         "/user-manager",
         "/user-manager/advanced",
         "/iot/modbus",
+        "/iot/wiliot",
         "/dude",
         "/cmr",
         "/cmr/client",

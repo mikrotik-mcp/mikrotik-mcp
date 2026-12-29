@@ -15,6 +15,7 @@ import {
   accessPolicyResetFields,
   linkResetFields,
   certificateResetFields,
+  iotServerResetFields,
   resetFields,
   resetCredentials,
   tunnelResetFields,
@@ -53,6 +54,12 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/iot/bluetooth/advertisers/ad-structures":
+    "Disable advertisers and repeat the existing AD name, type and data. Service and manufacturer data require hexadecimal bytes.",
+  "/iot/lora/servers":
+    "Disable LoRa gateways. Repeat name, address and current protocol. UDP requires up-port, down-port, netid and joineui (empty strings for no filters). For LNS or CUPS repeat ssl, certificate (none if absent), port and CUPS interval. Omit lora_auth_key to preserve the key. Only replace keys over TLS.",
+  "/iot/wiliot/servers":
+    "Keep Wiliot inactive. Repeat the server name, address, port, ssl and client certificate (none if absent).",
   "/certificate":
     "Only unsigned templates without keys, issued certificates or SCEP registration authority references qualify. Repeat name, subject, validity, key size, key usages, digest, trust store and trusted=false. A reset can drop omitted key usages. Never send PEM here.",
   "/certificate/crl":
@@ -648,6 +655,53 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(iotServerResetFields, menu)) {
+    const error = `Error: ${accessWarnings[menu]}`;
+    const find = new Cmd(`${path} find where`).set(".id", id);
+    let required: string, guard: string;
+    if (menu === "/iot/bluetooth/advertisers/ad-structures") {
+      required = "name type data";
+      guard = "[:len [/iot bluetooth advertisers find where disabled=no]]=0";
+    } else {
+      required = "name address port ssl certificate";
+      if (menu === "/iot/wiliot/servers") guard = '([/iot wiliot get status]="inactive")';
+      else {
+        guard = "[:len [/iot lora find where disabled=no]]=0";
+        if (values.protocol === "UDP") {
+          if (inputs.lora_auth_key) return error;
+          required = "name address protocol up-port down-port netid joineui";
+          find.raw("and !key and !port and !ssl and !certificate");
+        } else {
+          required += values.protocol === "CUPS" ? " protocol interval" : " protocol";
+          if (inputs.lora_auth_key && values.ssl !== true) return error;
+          if (values.ssl === false) find.raw('and key=""');
+          find.raw("and !netid and !joineui");
+        }
+      }
+    }
+    for (const key of required.split(" ")) {
+      const value = values[key];
+      if (value === undefined || (!String(value).trim() && key !== "netid" && key !== "joineui"))
+        return error;
+      if (key === "certificate" && value === "none")
+        find.raw("and (!certificate or certificate=none)");
+      else if (typeof value === "boolean") find.raw("and").bool(key, value);
+      else find.raw("and").set(key, value);
+    }
+    // UDP hides any old station key. Send no station credential on that protocol.
+    return protectedReset(
+      ctx,
+      menu,
+      path,
+      id,
+      cmd,
+      inputs,
+      find,
+      guard,
+      undefined,
+      values.protocol === "UDP" ? {} : undefined,
+    );
+  }
   if (Object.hasOwn(certificateResetFields, menu)) {
     const target = certificateTarget(menu, path, id, values);
     if (typeof target === "string") return target;
@@ -1013,19 +1067,24 @@ function protectedReset(
   find: Cmd,
   unused = "",
   reapply?: Cmd,
+  credentials = resetCredentials[menu] ?? {},
 ) {
   const preview = new Cmd(cmd.build());
   const proofs: string[] = [];
   const keep: string[] = [];
   let identity = "";
   const get = new Cmd(`${path} get`).set("number", id);
-  for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
+  for (const [field, input] of Object.entries(credentials)) {
     const value = inputs[input];
     if (
       value === undefined &&
-      (Object.hasOwn(linkResetFields, menu) || menu === "/certificate/scep-server/ra")
+      (Object.hasOwn(linkResetFields, menu) ||
+        menu === "/certificate/scep-server/ra" ||
+        menu === "/iot/lora/servers")
     ) {
       keep.push(field);
+      // A blank station key is valid in get, but reset rejects an explicit empty key.
+      if (menu === "/iot/lora/servers") continue;
       const ref = `${field}=($original->"${field}")`;
       cmd.raw(ref);
       preview.raw(ref);
@@ -1093,6 +1152,8 @@ function protectedReset(
     if (menu === "/zerotier")
       readable +=
         ' and (([:len ($original->"identity")]=270) or (([:len ($original->"identity")]=0) and ([:len ($original->"identity.public")]=0)))';
+    if (menu === "/iot/lora/servers")
+      command = `:if ([:len ($original->"key")]=0) do={ ${command} } else={ ${command} key=($original->"key") }`;
     const changed = keep.map((k) => `(($original->"${k}")!=($stored->"${k}"))`).join(" or ");
     return `:local original [${get.build()}]; :if (${readable}) do={ ${command}; :local stored [${get.build()}]; :if (${changed}) do={ :put "mismatch" } } else={ :put "skipped" }`;
   };

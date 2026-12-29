@@ -12076,6 +12076,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "lora_auth_key": {
+            "description": "Optional replacement key for the same TLS-enabled LoRa LNS or CUPS server. Omit to keep its key on the router.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
           "scep_challenge_password": {
             "description": "Optional replacement challenge for an idle disabled SCEP registration authority. Omit to keep the current value on the router.",
             "type": "string",
@@ -12304,6 +12310,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/iot/bluetooth/advertisers/ad-structures",
+              "/iot/lora/servers",
+              "/iot/wiliot/servers",
               "/certificate",
               "/certificate/crl",
               "/certificate/scep-server",
@@ -12368,6 +12377,7 @@
               "/user-manager",
               "/user-manager/advanced",
               "/iot/modbus",
+              "/iot/wiliot",
               "/dude",
               "/cmr",
               "/cmr/client",
@@ -15306,6 +15316,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/iot/bluetooth/advertisers/ad-structures",
+              "/iot/lora/servers",
+              "/iot/wiliot/servers",
               "/certificate",
               "/certificate/crl",
               "/certificate/scep-server",
@@ -15370,6 +15383,7 @@
               "/user-manager",
               "/user-manager/advanced",
               "/iot/modbus",
+              "/iot/wiliot",
               "/dude",
               "/cmr",
               "/cmr/client",
@@ -15669,7 +15683,6 @@
               "/interface/wireless/sniffer",
               "/interface/wireless/snooper",
               "/interface/bridge/settings",
-              "/iot/wiliot",
               "/system/health/settings",
               "/system/routerboard/settings",
               "/system/routerboard/mode-button",
@@ -15707,9 +15720,7 @@
               "/dude/ros/queue",
               "/dude/ros/route",
               "/dude/service",
-              "/iot/bluetooth/advertisers/ad-structures",
               "/iot/bluetooth/whitelist",
-              "/iot/lora/servers",
               "/interface/ethernet/switch/qos/port",
               "/special-login",
               "/app",
@@ -15734,7 +15745,6 @@
               "/iot/bluetooth/peripheral-devices",
               "/iot/bluetooth/scanners",
               "/iot/lora",
-              "/iot/wiliot/servers",
               "/ip/ipsec/key/rsa",
               "/disk",
               "/interface",

@@ -528,6 +528,17 @@ Use `get_ssh_settings` to inspect `/ip/ssh`. Before changing ciphers, check clie
 
 To clear host key validation exceptions for outbound SSH connections, pass `known_hosts_trusted_subnets` as an empty string. Check the router's known hosts first. For inbound logins, `password_authentication` set to `yes-if-no-key` permits password authentication for accounts without a configured key.
 
+## IoT server and location settings
+
+Use `reset_routeros_properties` to preview a reset and review the command before returning its `confirm_target`. Repeat the stable `id` and current settings for a row. A change to the row or its key invalidates the preview.
+
+- For `/iot/bluetooth/advertisers/ad-structures`, disable the advertisers first. Repeat the name, type and data. Service and manufacturer data start with a two-byte identifier. Use complete hexadecimal byte pairs without separators. Local names take nonempty text.
+- For `/iot/lora/servers`, disable the gateways and repeat the name, address and protocol. UDP takes `up-port`, `down-port`, `netid` and `joineui`. Supply each filter list in its current order and use an empty string for an empty list. LNS and CUPS take `port`, `ssl` and `certificate` (`none` if absent). CUPS also takes `interval` in seconds. Omit `lora_auth_key` to preserve the existing key or supply a replacement with TLS enabled. CHR 7.26rc4 can retain a hidden station key across protocol changes and discard UDP filters. Review both before changing protocols.
+- For `/iot/wiliot/servers`, keep the gateway inactive and repeat its server name, address, port, TLS flag and certificate.
+- For `/iot/wiliot`, omit the row ID. Keep the gateway inactive and unclaimed. Specify `server`, `scanner`, `advertiser`, `wi-fi`, `features` and `spoof-gps`. RouterOS can store `bridge` in the feature list. The 7.26 manual marks the bridge role as unimplemented.
+
+For Wiliot settings and LoRa gateway edits, supply both `lat` and `long` in decimal degrees with up to six decimal places when selecting `spoof-gps=true`. Omit them when setting it to false. On Wiliot, turning the option off hides the previous coordinates and leaves them stored. The tool checks Wiliot coordinates against the router's millionths of a degree. Configuration checks on CHR do not test radio transmissions or server connectivity.
+
 ## Managed Bluetooth tags
 
 Use `read_routeros_table` on `/iot/bluetooth/peripheral-devices` with `fields` set to `["address","address-type","persist"]`. A non-persistent entry can disappear after a minute without advertisements. Check the address against your own tag.

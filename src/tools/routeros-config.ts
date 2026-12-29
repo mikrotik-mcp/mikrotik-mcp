@@ -133,6 +133,7 @@ import {
   accessPolicyResetFields,
   linkResetFields,
   certificateResetFields,
+  iotServerResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -369,6 +370,9 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    Object.keys(iotServerResetFields).map((menu) => [menu, "IoT configuration"]),
+  ),
   ...Object.fromEntries(
     Object.keys(certificateResetFields).map((menu) => [menu, "Certificate configuration"]),
   ),
@@ -2413,6 +2417,15 @@ const serialPPP = pppSizes(pppMtu.max(1600)).extend({
 const vlanField = integer(1, 4094).optional();
 const reauthPeriod = wholeSecondTimer("1h", 1).optional();
 const scepLifetime = scalarText(wholeSecondTimer("1h", 300));
+const coordinate = (max: number) =>
+  scalarText(
+    z
+      .string()
+      .regex(/^-?\d{1,3}(?:\.\d{1,6})?$/)
+      .refine((s) => Math.abs(Number(s)) <= max, "Coordinate outside geographic range."),
+  );
+const gpsFields = { lat: coordinate(90), long: coordinate(180) };
+
 const wireguardKey = z
   .string()
   .regex(/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/)
@@ -2728,7 +2741,14 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       interval: integer(600, 4294967295),
     })
     .partial(),
-  "/iot/lora": z.object({ "antenna-gain": integer(-128, 127) }).partial(),
+  "/iot/lora": z.object({ ...gpsFields, "antenna-gain": integer(-128, 127) }).partial(),
+  "/iot/wiliot/servers": z.object({ port: numericField(portNumber()) }).partial(),
+  "/iot/wiliot": z
+    .object({
+      ...gpsFields,
+      features: z.enum(["gateway", "bridge", "gateway,bridge", "bridge,gateway"]),
+    })
+    .partial(),
   "/iot/lora/channels": z.object({ "freq-off": integer(-400000, 400000) }).partial(),
   "/ip/packing": z.object({ "aggregated-size": integer(20, 16384) }).partial(),
   "/routing/pimsm/bsr/rp-candidate": z.object({ holdtime: integer(150, 65535) }).partial(),
@@ -2934,6 +2954,23 @@ async function applyFields(
         .sort((a, b) => a - b)
         .join(",");
     }
+  }
+  if (menu === "/iot/wiliot" || menu === "/iot/lora") {
+    if (changes["spoof-gps"] === true && (changes.lat === undefined || changes.long === undefined))
+      return "Error: Supply both lat and long when enabling spoof-gps. RouterOS can retain hidden coordinates.";
+    if (changes["spoof-gps"] === false && (changes.lat !== undefined || changes.long !== undefined))
+      return "Error: Omit lat and long when disabling spoof-gps. Stored coordinates become hidden.";
+    if (menu === "/iot/wiliot" && changes.features === "bridge,gateway")
+      changes.features = "gateway,bridge";
+  }
+  if (menu === "/iot/bluetooth/advertisers/ad-structures" && changes.data !== undefined) {
+    const data = String(changes.data);
+    if (!data) return "Error: Supply nonempty Bluetooth AD data.";
+    if (
+      (changes.type === "service-data" || changes.type === "manufacturer-data") &&
+      !/^(?:[a-fA-F0-9]{2}){2,}$/.test(data)
+    )
+      return "Error: Supply at least two complete hexadecimal bytes for the service UUID or company ID.";
   }
   const checked = fieldChecks[menu]?.safeParse(changes);
   if (checked && !checked.success) {
@@ -3295,8 +3332,12 @@ const syncReplacement = syncPassword
     "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
   );
 const ipsecReplacement = z.string().min(1).max(512).optional();
+const loraKey = z.string().min(1).max(4096).optional();
 const scepChallenge = z.string().min(1).max(512).optional();
 const resetInput = {
+  lora_auth_key: loraKey.describe(
+    "Optional replacement key for the same TLS-enabled LoRa LNS or CUPS server. Omit to keep its key on the router.",
+  ),
   scep_challenge_password: scepChallenge.describe(
     "Optional replacement challenge for an idle disabled SCEP registration authority. Omit to keep the current value on the router.",
   ),
@@ -3455,14 +3496,9 @@ const rowCredentials = {
   scep_challenge_password: scepChallenge.describe(
     "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
   ),
-  lora_auth_key: z
-    .string()
-    .min(1)
-    .max(4096)
-    .optional()
-    .describe(
-      "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
-    ),
+  lora_auth_key: loraKey.describe(
+    "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
+  ),
 };
 async function snmpCredentialError(
   ctx: ToolContext,
@@ -4363,6 +4399,7 @@ export const routerConfigTools: ToolModule = [
       const accounts = {
         ...containerSecrets,
         scep_challenge_password: parsed.scep_challenge_password,
+        lora_auth_key: parsed.lora_auth_key,
         zerotier_identity_secret: parsed.zerotier_identity_secret,
         wireguard_private_key: parsed.wireguard_private_key,
         wireguard_preshared_key: parsed.wireguard_preshared_key,
@@ -5486,6 +5523,16 @@ export const routerConfigTools: ToolModule = [
         cmd.set("trap-community", trap_community_id);
         changes["trap-community"] = trap_community_id;
       }
+      if (
+        menu === "/iot/wiliot" &&
+        (changes.lat !== undefined || changes.long !== undefined) &&
+        changes["spoof-gps"] === undefined
+      ) {
+        if (
+          (await executeMikrotikCommand(":put [/iot wiliot get spoof-gps]", ctx)).trim() !== "true"
+        )
+          return "Error: Coordinates would be hidden. Supply spoof-gps=true with both lat and long.";
+      }
       const actual =
         cmr && (cmr_identity_secret || unset?.includes("local-id"))
           ? disabledCmr(cli(menu), cmd.build())
@@ -5498,6 +5545,27 @@ export const routerConfigTools: ToolModule = [
         return "Error: CMR settings unconfirmed. Verify state before retrying. Changing local-id requires a disabled role.";
       if (verifySnmp && result.trim())
         return "Error: SNMP settings unconfirmed. Read the settings before retrying.";
+      if (
+        menu === "/iot/wiliot" &&
+        !looksLikeError(result) &&
+        (changes["spoof-gps"] !== undefined ||
+          changes.lat !== undefined ||
+          changes.long !== undefined)
+      ) {
+        const proof = new Cmd(":put");
+        if (changes["spoof-gps"] === false)
+          proof.raw('([:typeof [/iot wiliot get spoof-gps]]="nil")');
+        else {
+          proof.raw("(([/iot wiliot get spoof-gps]=true)");
+          for (const k of ["lat", "long"])
+            if (changes[k] !== undefined)
+              proof.raw(`and ([/iot wiliot get ${k}]=${Math.round(Number(changes[k]) * 1000000)})`);
+          proof.raw(")");
+        }
+        if ((await executeMikrotikCommand(proof.build(), ctx).catch(() => "")).trim() !== "true")
+          return "Error: Wiliot coordinates unconfirmed. Verify the saved settings before retrying.";
+        return "Settings accepted. Wiliot location settings verified.";
+      }
       const verifyCrl = menu === "/certificate/settings" && (await isRouterOS725OrLater(ctx));
       if (verifySnmp || cmr || ((verifyCrl || wifiControl(menu)) && !looksLikeError(result))) {
         const label = cmr ? "CMR" : verifySnmp ? "SNMP" : verifyCrl ? "Certificate" : "WiFi";
