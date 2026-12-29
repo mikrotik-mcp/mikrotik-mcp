@@ -44,6 +44,8 @@ const qkd = {
   "qkd-peer-sae-id": "peer",
 };
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/routing/filter/select-rule")
+    return { properties: { chain: "test", "do-take": 1 }, expected: "chain=test do-take=1" };
   if (menu === provider && spec.values?.includes("copy-from"))
     return {
       properties: qkd,
@@ -1354,7 +1356,8 @@ test("only documented writable properties can be cleared, including dotted and n
     fields += unset.length;
   }
   expect(menus).toBeGreaterThanOrEqual(97);
-  expect(fields).toBeGreaterThanOrEqual(1008);
+  expect(rowSetFields["/routing/filter/select-rule"]?.unset).toBeUndefined();
+  expect(fields).toBeGreaterThanOrEqual(1003);
 });
 
 test("clearing configuration requires an exact menu, no conflicting values, and the original confirmation", async () => {

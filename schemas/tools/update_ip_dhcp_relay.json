@@ -14,19 +14,27 @@
       "type": "string"
     },
     "new_name": {
-      "type": "string"
+      "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
     },
     "interface": {
       "type": "string"
     },
     "dhcp_server": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Comma-separated upstream DHCP server IPv4 addresses. Use dhcp_server_vrf for the routing table."
     },
     "local_address": {
-      "type": "string"
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "delay_threshold": {
-      "type": "string"
+      "type": "string",
+      "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
     },
     "add_relay_info": {
       "type": "boolean"

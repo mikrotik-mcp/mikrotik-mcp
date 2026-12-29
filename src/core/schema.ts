@@ -9,6 +9,36 @@
 import { z } from "zod";
 import { routerOSDurationNanos } from "./routeros-time";
 
+// Both relay menus silently truncate fractional delays. A subsecond value disables the threshold.
+export const dhcpRelayDelay = z
+  .string()
+  .trim()
+  .refine((value) => {
+    if (value === "none") return true;
+    const nanos = routerOSDurationNanos(value);
+    return nanos !== null && nanos % 1000000000n === 0n && nanos <= 4294967295n * 1000000000n;
+  }, "Use none or a RouterOS duration in whole seconds (0..4294967295).")
+  .describe(
+    "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold.",
+  );
+
+export const dhcpv6Servers = z
+  .string()
+  .regex(/^[^\p{Cc}]+$/u)
+  .refine(
+    (list) =>
+      list.split(",").every((entry) => {
+        const [address, scope, extra] = entry.trim().split("%");
+        return (
+          extra === undefined &&
+          z.ipv6().safeParse(address).success &&
+          (scope === undefined || scope.trim().length > 0)
+        );
+      }),
+    "Use comma-separated IPv6 addresses with an optional %interface per address.",
+  )
+  .describe("Upstream DHCPv6 servers, e.g. 2001:db8::1,fe80::2%ether3.");
+
 export const ospfLinkTimer = z
   .string()
   .refine((value) => {

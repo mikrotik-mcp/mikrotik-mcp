@@ -1147,20 +1147,49 @@ test.each([
     expect(await run(name, input)).toContain("No change sent");
     expect(command).toHaveBeenCalledTimes(1);
     expect(issued()).toContain(`interface,${menu},${op}`);
-    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    const replies = (count: string) => {
+      command.mockResolvedValueOnce(inspect);
+      if (op === "set") command.mockResolvedValueOnce("*F").mockResolvedValueOnce("0");
+      command.mockResolvedValueOnce("");
+      if (op === "set") command.mockResolvedValueOnce("1");
+      command.mockResolvedValueOnce(count);
+    };
+    replies("0");
     expect(await run(name, input)).toContain("unconfirmed");
-    command
-      .mockResolvedValueOnce(inspect)
-      .mockResolvedValueOnce("")
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("verified");
+    replies("1");
+    command.mockResolvedValueOnce("verified");
     expect(await run(name, input)).toContain("successfully");
-    expect(command.mock.calls.at(-3)?.[0]).toContain(`${key}=${value}`);
+    expect(command.mock.calls.at(op === "set" ? -4 : -3)?.[0]).toContain(`${key}=${value}`);
     expect(command.mock.calls.at(-2)?.[0]).toBe(
-      `/interface ${menu} print count-only where name=${target} and ${key}=${value}`,
+      `/interface ${menu} print count-only where ${op === "set" ? ".id=*F and " : ""}name=${target} and ${key}=${value}`,
     );
   },
 );
+test.each([
+  ["update_bridge", "/interface bridge", "/interface"],
+  ["update_vlan_interface", "/interface vlan", "/interface"],
+  ["update_ip_dhcp_relay", "/ip dhcp-relay", "/ip dhcp-relay"],
+])("%s renames only the original row", async (name, path, scope) => {
+  const data = { name: "old", new_name: "new" };
+  for (const selector of ["", "*A;*B"]) {
+    command.mockClear().mockResolvedValueOnce(selector);
+    expect(await run(name, data)).toContain("exactly one");
+    expect(issued()).toBe(`:put [${path} find where name=old]`);
+  }
+  command.mockClear().mockResolvedValueOnce("*A").mockResolvedValueOnce("1");
+  expect(await run(name, data)).toContain("Duplicate");
+  expect(command.mock.calls[1]?.[0]).toBe(`${scope} print count-only where name=new`);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await run(name, data)).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toBe(`${path} set numbers=*A name=new`);
+  expect(command.mock.calls[3]?.[0]).toBe(`${path} print count-only where .id=*A and name=new`);
+});
+
 test("bridge hello time and hardware routing reject unsafe or ambiguous changes before IO", async () => {
   for (const hello_time of ["0s", "11s", "2m", "1s;"])
     expect(() => parse("create_bridge", { name: "lab", hello_time })).toThrow();

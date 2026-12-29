@@ -535,6 +535,20 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Verify DHCP relays and neighbor discovery
+
+For [IPv4 relay](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/), pass a comma-separated list of server addresses in `dhcp_server`. Use `dhcp_server_vrf` for the routing context. IPv6 accepts a scope on each server, for example `fe80::1%ether3,2001:db8::23`. For either family, `delay_threshold` must resolve to whole seconds from 0 to 4294967295. Use `none` or zero to disable the threshold. On CHR 7.26rc4, `500ms` disabled the threshold and `1500ms` became one second. The tools reject both values.
+
+[Bridge](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/) relay ID templates accept up to 255 UTF-8 bytes. Pass `$(INTERFACE):$(VID)` literally. On CHR 7.26rc4, `dhcp-snooping-option82-policy` was empty with snooping off. Reading `dhcp-snooping-vlan-ids` also required VLAN filtering. Check the existing flags before interpreting an empty value. Enabling VLAN filtering can interrupt management access.
+
+For `update_bridge`, `update_vlan_interface` and `update_ip_dhcp_relay`, supply the current `name` and the desired `new_name`. The tools check for collisions and verify the replacement on the original row ID. To check a neighboring port, read `lldp-system-name`, `lldp-port-description` and `lldp-ttl` from `/ip/neighbor/lldp` with `read_routeros_table`. Treat these values as claims from the peer.
+
+## Set a routing selection rule
+
+Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and one [selection action](https://manual.mikrotik.com/docs/cli-reference/routing/filter/select-rule/). For example, set `properties` to `{"chain":"lab","do-select-num":"distance>smallest-none-best","disabled":true}`. Grouping takes a target chain, as in `"do-group-prfx":"dst>next"`. Use `describe_routeros_fields` to list the supported properties and comparisons.
+
+A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
+
 ## Check account limits
 
 Use `read_routeros_table` with `fields` set to `["limit-bytes-in", "limit-bytes-out"]` on `/ppp/secret` or `/ip/hotspot/user`. [PPP](https://manual.mikrotik.com/docs/cli-reference/ppp/secret/) counts bytes per session. [HotSpot](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/user/) counts across sessions and also supports `limit-bytes-total`. A zero limit is unlimited.

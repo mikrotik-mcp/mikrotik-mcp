@@ -26,15 +26,18 @@
     },
     "dhcp_server": {
       "type": "string",
-      "description": "Comma-separated upstream DHCP server IPv4 address(es)"
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Comma-separated upstream DHCP server IPv4 addresses. Use dhcp_server_vrf for the routing table."
     },
     "local_address": {
       "description": "Local source IPv4 address for relayed packets",
-      "type": "string"
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "delay_threshold": {
-      "description": "Only relay packets older than this duration, e.g. '2s'",
-      "type": "string"
+      "type": "string",
+      "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
     },
     "add_relay_info": {
       "description": "Insert DHCP Option 82 relay agent info",

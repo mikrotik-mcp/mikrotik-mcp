@@ -39,7 +39,7 @@ export const routingFilterTools: ToolModule = [
       "BGP/OSPF input and output filters on RouterOS v7. Each rule belongs to a named chain (e.g. `bgp-in`) " +
       "and is written as a script-like expression such as `if (dst in 10.0.0.0/8) { set distance 30; accept }`. " +
       "Returns all rules with their chain, expression, comment, and enabled state; narrow by chain with `chain_filter`. " +
-      "For structured chain-dispatch (select-rule) entries use list_routing_filter_select_rules; " +
+      "For route selection actions use list_routing_filter_select_rules; " +
       "for IPv4 packet firewall rules use list_filter_rules; for routing policy rules use list_routing_rules.",
     inputSchema: {
       chain_filter: z.string().optional().describe("Show only rules in this chain"),
@@ -71,7 +71,7 @@ export const routingFilterTools: ToolModule = [
       '`rule` is the full script expression, e.g. `"if (dst-len <= 24) { accept } else { reject }"`. ' +
       "Specifying a new `chain` name implicitly creates that chain; reference it from a BGP/OSPF filter setting. " +
       "`place_before` takes a `.id` from list_routing_filter_rules to control insertion order. " +
-      "Returns the new rule's `.id` on success. For structured chain-dispatch rules use list_routing_filter_select_rules.",
+      "Returns the new rule's `.id` on success. For route selection actions use list_routing_filter_select_rules.",
     inputSchema: {
       chain: z.string().describe("Filter chain name, e.g. 'bgp-in'"),
       rule: z
@@ -209,14 +209,17 @@ export const routingFilterTools: ToolModule = [
     title: "List Routing Filter Select-Rules",
     annotations: READ,
     description:
-      "Lists routing filter select-rules (`/routing filter select-rule`) — structured prefix/length matchers " +
-      "that dispatch into a named filter chain on RouterOS v7. Select-rules are the structured front-end to chain " +
-      "dispatch; the chain logic itself (script expressions) is defined via add_routing_filter_rule. " +
-      "Returns all select-rules with their match conditions and target chain. " +
-      "For the script-expression rules inside chains use list_routing_filter_rules.",
-    async handler(_a, ctx) {
+      "Lists RouterOS v7 route selection rules (`/routing filter select-rule`) and their do-* actions. " +
+      "Use chain_filter for an exact chain name. Use add_routeros_item or edit_routeros_item with " +
+      "/routing/filter/select-rule to group, compare, take or filter routes. For script expressions use list_routing_filter_rules.",
+    inputSchema: {
+      chain_filter: z.string().optional().describe("Show only selection rules in this chain"),
+    },
+    async handler(a, ctx) {
       ctx.info("Listing routing filter select-rules");
-      const result = await executeMikrotikCommand("/routing filter select-rule print detail", ctx);
+      const cmd = new Cmd("/routing filter select-rule print detail");
+      if (a.chain_filter !== undefined) cmd.raw("where").set("chain", a.chain_filter);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? "No routing filter select-rules found."

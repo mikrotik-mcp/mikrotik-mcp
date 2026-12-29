@@ -73,6 +73,8 @@ import {
   routeDistance,
   routerDateTime,
   eventScriptName,
+  dhcpRelayDelay,
+  dhcpv6Servers,
   confirmScripts,
   dataPath,
   reservedFile,
@@ -325,7 +327,48 @@ const macsecCiphers = z
   .describe(
     "Ordered comma-separated list of aes-gcm-128, aes-gcm-256, aes-gcm-xpn-128 or aes-gcm-xpn-256. Verify support on both peers.",
   );
-const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+const selectRule = "/routing/filter/select-rule";
+const routeNumbers =
+  "bgp-input-local-as bgp-input-remote-as bgp-local-pref bgp-med bgp-out-med bgp-output-local-as bgp-output-remote-as bgp-path-len bgp-path-peer-prepend bgp-path-prepend bgp-weight distance dst-len ospf-ext-metric ospf-ext-tag ospf-metric ospf-tag rip-ext-metric rip-ext-tag rip-metric rip-tag scope target-scope".split(
+    " ",
+  );
+const routePrefixes =
+  "bgp-input-local-addr bgp-input-remote-addr bgp-output-local-addr bgp-output-remote-addr dst gw ospf-fwd pref-src".split(
+    " ",
+  );
+const routeComparisons = [
+  "largest-none-best",
+  "largest-none-worst",
+  "smallest-none-best",
+  "smallest-none-worst",
+];
+function routeExpression(fields: string[], group: boolean) {
+  const example = fields === routeNumbers ? "distance" : "dst";
+  return z
+    .string()
+    .refine((value) => {
+      const i = value.indexOf(">");
+      // RouterOS allows '>' in the target chain and an empty chain after the delimiter.
+      return (
+        i > 0 &&
+        fields.includes(value.slice(0, i)) &&
+        (group || routeComparisons.includes(value.slice(i + 1)))
+      );
+    })
+    .describe(
+      `Use one do-* action. Example ${example}>${group ? "my-chain" : "smallest-none-best"}. Properties: ${fields.join(", ")}.${group ? "" : ` Comparisons: ${routeComparisons.join(", ")}`}`,
+    );
+}
+const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [selectRule]: {
+    "do-take": integer(-2147483648, 2147483647).describe(
+      "Use one do-* action. Supply an integer from -2147483648 to 2147483647.",
+    ),
+    "do-select-num": routeExpression(routeNumbers, false),
+    "do-select-prfx": routeExpression(routePrefixes, false),
+    "do-group-num": routeExpression(routeNumbers, true),
+    "do-group-prfx": routeExpression(routePrefixes, true),
+  },
   "/zerotier": {
     port: numericField(zerotierPort).describe(zerotierPort.description!),
     "route-distance": numericField(routeDistance()).describe("Route distance, 1..255."),
@@ -870,6 +913,13 @@ const bgpHints: Readonly<Record<string, z.ZodType>> = {
   "input.allow-as": bgpAllowAs,
 };
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/ipv6/dhcp-relay": z
+    .object({
+      "delay-threshold": z.union([dhcpRelayDelay, z.int().min(0).max(4294967295)]),
+      "dhcp-server": dhcpv6Servers,
+      "link-address": z.ipv6(),
+    })
+    .partial(),
   "/system/ntp/key": z.object({ "key-id": numericField(keyId) }).partial(),
   "/zerotier/peer/hint": z.object(zerotierHintFields),
   "/tool/netinstall": z
@@ -1206,7 +1256,7 @@ async function editIsisTemplate(
       if (actual !== undefined && typeof actual !== "boolean") return uncertain;
       if (isisFlag(actual) !== isisFlag(value)) return uncertain;
     } else if (
-      numericChoices[isisTemplate]![key]
+      propertyValidators[isisTemplate]![key]
         ? actual !== Number(value)
         : (actual ?? "") !== String(value)
     )
@@ -1232,6 +1282,13 @@ async function applyFields(
     if (Object.hasOwn(changes, key)) return "Error: Cannot set and unset the same field.";
     cmd.switch(key, false);
   }
+  if (menu === selectRule) {
+    const count = Object.keys(changes).filter((key) => key.startsWith("do-")).length;
+    if (count > 1 || (!row && !changes["copy-from"] && count === 0))
+      return "Error: Supply exactly one do-* action when adding or resetting a selection rule. Set one to replace an existing action.";
+    if (!row && !changes["copy-from"] && changes.chain === undefined)
+      return "Error: Supply a chain for the selection rule.";
+  }
   const checked = fieldChecks[menu]?.safeParse(changes);
   if (checked && !checked.success) {
     const issue = checked.error.issues[0]!;
@@ -1253,9 +1310,9 @@ async function applyFields(
           return `Error: Supply the stable .id of an existing row for ${key}.`;
         continue; // addVerifiedRow appends the validated selectors once.
       }
-      const numeric = numericChoices[menu]?.[key];
-      if (numeric && !numeric.safeParse(value).success)
-        return `Error: ${key} — ${numeric.description}`;
+      const validator = propertyValidators[menu]?.[key];
+      if (validator && !validator.safeParse(value).success)
+        return `Error: ${key} — ${validator.description}`;
       const choices = configChoices[menu]?.[key];
       // Tunnel callers used false before dont-fragment became a no/inherit enum.
       const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
@@ -2448,7 +2505,7 @@ export const routerConfigTools: ToolModule = [
         properties["check-certificate"] ??= "yes";
       }
       const keys = Object.keys(properties);
-      if (keys.length) {
+      if (keys.length || menu === selectRule) {
         const problem = await applyFields(ctx, menu, cmd, spec, properties);
         if (problem) return problem;
       }
@@ -4626,7 +4683,8 @@ export const routerConfigTools: ToolModule = [
               : inputKey
                 ? inputs?.[inputKey]
                 : undefined;
-          const numeric = a.operation === "unset" ? undefined : numericChoices[a.menu]?.[name];
+          const validator =
+            a.operation === "unset" ? undefined : propertyValidators[a.menu]?.[name];
           const bgpHint =
             a.operation === "unset"
               ? undefined
@@ -4681,11 +4739,12 @@ export const routerConfigTools: ToolModule = [
                                             ? macsecHint
                                             : a.menu === socksify && name === "copy-from"
                                               ? socksifyHint
-                                              : (bgpHint?.description ?? numeric?.description),
+                                              : (bgpHint?.description ?? validator?.description),
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
               credential ||
+              (a.menu === selectRule && name !== "do-take" && name !== "disabled") ||
               (a.menu === socksify && ["name", "socks5-user", "socks5-server"].includes(name)) ||
               (a.menu === macsec &&
                 ["cak", "ckn", "interface", "name", "profile"].includes(name)) ||
@@ -4721,7 +4780,7 @@ export const routerConfigTools: ToolModule = [
               ? ((editor.unset ?? rowEditFields[a.menu]?.unset)?.split(" ").includes(name) ?? false)
               : unset.includes(name),
             cli_type: r?.type,
-            enum: numeric
+            enum: validator
               ? undefined
               : (boardValues ??
                 inputSchema?.enum ??

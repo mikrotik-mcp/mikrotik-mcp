@@ -2,5 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "list_routing_filter_select_rules",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "chain_filter": {
+      "description": "Show only selection rules in this chain",
+      "type": "string"
+    }
+  }
 }

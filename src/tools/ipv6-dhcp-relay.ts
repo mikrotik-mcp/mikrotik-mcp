@@ -1,5 +1,6 @@
 /** DHCPv6 relay — `/ipv6 dhcp-relay`. */
 import { z } from "zod";
+import { dhcpRelayDelay, dhcpv6Servers } from "../core/schema";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -28,9 +29,11 @@ export const ipv6DhcpRelayTools: ToolModule = [
 
       name: z.string().trim().min(1),
       interface: z.string().describe("Interface facing the DHCPv6 clients"),
-      dhcp_server: z.string().describe("Comma-separated upstream DHCPv6 server IPv6 address(es)"),
-      delay_threshold: z.string().trim().min(1).optional(),
-      delay_time: z.string().trim().min(1).optional().describe("Alias for delay_threshold"),
+      dhcp_server: dhcpv6Servers,
+      delay_threshold: dhcpRelayDelay.optional(),
+      delay_time: dhcpRelayDelay
+        .optional()
+        .describe("Alias for delay_threshold, in whole seconds or none."),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

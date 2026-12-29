@@ -22,7 +22,7 @@ import {
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, quoteValue, Cmd, quoted } from "../core/routeros";
+import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 const ProtocolMode = z
   .enum(["none", "rstp", "stp", "mstp"])
@@ -65,7 +65,18 @@ export const vlanRanges = z
   );
 
 const bridgeInterval = z.string().trim().min(1).max(64);
-const relayId = z.string().min(1).max(255);
+const relayId = z
+  .string()
+  .min(1)
+  .max(255)
+  .refine((value) => Buffer.byteLength(value) <= 255, "Use at most 255 UTF-8 bytes.")
+  .refine(
+    (value) => value.lastIndexOf("$(") <= value.lastIndexOf(")"),
+    "Close each $(VARIABLE) placeholder.",
+  )
+  .describe(
+    "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC).",
+  );
 const bridgeOptions = cliOptions({
   "hello-time": z
     .string()
@@ -460,7 +471,7 @@ export const bridgeTools: ToolModule = [
       )
         return "Enabling ARP inspection, IP source guard, RA guard or DHCPv6 snooping can clear DHCP bindings and interrupt clients. Review DHCP snooping and trusted ports, then set confirm_security_disruption=true.";
       ctx.info(`Updating bridge: name=${a.name}`);
-      const builder = new Cmd(`/interface bridge set [find name=${quoteValue(a.name)}]`)
+      const builder = new Cmd("")
         .opt("name", a.new_name)
         .opt("comment", a.comment)
         .bool("vlan-filtering", a.vlan_filtering)
@@ -506,10 +517,8 @@ export const bridgeTools: ToolModule = [
       const options = await bridgeInputs(a, ctx.device);
       if (!options)
         return "Error: Supply last_member_query_interval or its legacy alias, not both.";
-      const cmd = bridgeOptions.append(builder, options).unset(a.unset).build();
-
-      // No updates were supplied -> the command would just be the `set [find ...]` stem.
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
+      const cmd = bridgeOptions.append(builder, options).unset(a.unset).build().trim();
+      if (!cmd) return "No updates specified.";
 
       const result = await writeInterface("/interface/bridge", "set", a, cmd, ctx);
       if (result.startsWith("Error:")) return result;

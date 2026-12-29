@@ -5,7 +5,27 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { unsetProperties } from "../core/schema";
+import { unsetProperties, dhcpRelayDelay } from "../core/schema";
+import { prepareRename, replacementName } from "./_checked-write";
+
+const dhcpServers = z
+  .string()
+  .regex(/^[^\p{Cc}]+$/u)
+  .refine(
+    (list) =>
+      list.split(",").every((entry) => {
+        const address = entry.trim();
+        return (
+          address !== "0.0.0.0" &&
+          address !== "255.255.255.255" &&
+          z.ipv4().safeParse(address).success
+        );
+      }),
+    "Expected one or more valid upstream DHCP server IPv4 addresses.",
+  )
+  .describe(
+    "Comma-separated upstream DHCP server IPv4 addresses. Use dhcp_server_vrf for the routing table.",
+  );
 
 export const ipDhcpRelayTools: ToolModule = [
   defineTool({
@@ -27,15 +47,9 @@ export const ipDhcpRelayTools: ToolModule = [
         .optional()
         .describe("Relay name. Omit for an automatically assigned name."),
       interface: z.string().describe("Interface facing DHCP clients"),
-      dhcp_server: z.string().describe("Comma-separated upstream DHCP server IPv4 address(es)"),
-      local_address: z
-        .string()
-        .optional()
-        .describe("Local source IPv4 address for relayed packets"),
-      delay_threshold: z
-        .string()
-        .optional()
-        .describe("Only relay packets older than this duration, e.g. '2s'"),
+      dhcp_server: dhcpServers,
+      local_address: z.ipv4().optional().describe("Local source IPv4 address for relayed packets"),
+      delay_threshold: dhcpRelayDelay.optional(),
       add_relay_info: z.boolean().optional().describe("Insert DHCP Option 82 relay agent info"),
       relay_info_remote_id: z.string().optional(),
       disabled: z
@@ -96,17 +110,17 @@ export const ipDhcpRelayTools: ToolModule = [
     title: "Update IPv4 DHCP Relay",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set [find name=...]`). Supports `unset`.",
+      "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set`). Supports `unset`. Renaming verifies the original row ID and returns confirmation.",
     inputSchema: {
       dhcp_server_vrf: z.string().trim().min(1).optional(),
       local_address_as_src_ip: z.boolean().optional(),
 
       name: z.string(),
-      new_name: z.string().optional(),
+      new_name: replacementName,
       interface: z.string().optional(),
-      dhcp_server: z.string().optional(),
-      local_address: z.string().optional(),
-      delay_threshold: z.string().optional(),
+      dhcp_server: dhcpServers.optional(),
+      local_address: z.ipv4().optional(),
+      delay_threshold: dhcpRelayDelay.optional(),
       add_relay_info: z.boolean().optional(),
       relay_info_remote_id: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -114,7 +128,9 @@ export const ipDhcpRelayTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating IPv4 DHCP relay: name=${a.name}`);
-      const base = `/ip dhcp-relay set [find name=${quoted(a.name)}]`;
+      const rename = await prepareRename("/ip dhcp-relay", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/ip dhcp-relay set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
         .opt("interface", a.interface)
@@ -129,6 +145,7 @@ export const ipDhcpRelayTools: ToolModule = [
         .unset(a.unset)
         .build();
       if (cmd === base) return "No updates specified.";
+      if (rename) return rename.write(cmd);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update IPv4 DHCP relay: ${result}`;
       const details = await executeMikrotikCommand(

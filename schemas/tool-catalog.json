@@ -17927,22 +17927,26 @@
           "dhcp_agent_circuit_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "dhcp_agent_remote_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "dhcpv6_agent_circuit_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "dhcpv6_agent_remote_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "forward_reserved_addresses": {
             "type": "boolean",
@@ -18256,22 +18260,26 @@
           "dhcp_agent_circuit_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "dhcp_agent_remote_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "dhcpv6_agent_circuit_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "dhcpv6_agent_remote_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC)."
           },
           "forward_reserved_addresses": {
             "type": "boolean",
@@ -28146,15 +28154,18 @@
           },
           "dhcp_server": {
             "type": "string",
-            "description": "Comma-separated upstream DHCP server IPv4 address(es)"
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Comma-separated upstream DHCP server IPv4 addresses. Use dhcp_server_vrf for the routing table."
           },
           "local_address": {
             "description": "Local source IPv4 address for relayed packets",
-            "type": "string"
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "delay_threshold": {
-            "description": "Only relay packets older than this duration, e.g. '2s'",
-            "type": "string"
+            "type": "string",
+            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
           },
           "add_relay_info": {
             "description": "Insert DHCP Option 82 relay agent info",
@@ -28203,7 +28214,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set [find name=...]`). Supports `unset`.",
+      "description": "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set`). Supports `unset`. Renaming verifies the original row ID and returns confirmation.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28219,19 +28230,27 @@
             "type": "string"
           },
           "new_name": {
-            "type": "string"
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
           },
           "interface": {
             "type": "string"
           },
           "dhcp_server": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Comma-separated upstream DHCP server IPv4 addresses. Use dhcp_server_vrf for the routing table."
           },
           "local_address": {
-            "type": "string"
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "delay_threshold": {
-            "type": "string"
+            "type": "string",
+            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
           },
           "add_relay_info": {
             "type": "boolean"
@@ -33415,16 +33434,16 @@
           },
           "dhcp_server": {
             "type": "string",
-            "description": "Comma-separated upstream DHCPv6 server IPv6 address(es)"
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Upstream DHCPv6 servers, e.g. 2001:db8::1,fe80::2%ether3."
           },
           "delay_threshold": {
             "type": "string",
-            "minLength": 1
+            "description": "Minimum client delay before forwarding, e.g. 5s or 1m30s. Use none or zero to disable the threshold."
           },
           "delay_time": {
-            "description": "Alias for delay_threshold",
-            "type": "string",
-            "minLength": 1
+            "description": "Alias for delay_threshold, in whole seconds or none.",
+            "type": "string"
           },
           "comment": {
             "type": "string"
@@ -38998,7 +39017,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists routing filter rules (`/routing filter rule`) — the script-expression match/action chains used as BGP/OSPF input and output filters on RouterOS v7. Each rule belongs to a named chain (e.g. `bgp-in`) and is written as a script-like expression such as `if (dst in 10.0.0.0/8) { set distance 30; accept }`. Returns all rules with their chain, expression, comment, and enabled state; narrow by chain with `chain_filter`. For structured chain-dispatch (select-rule) entries use list_routing_filter_select_rules; for IPv4 packet firewall rules use list_filter_rules; for routing policy rules use list_routing_rules.",
+      "description": "Lists routing filter rules (`/routing filter rule`) — the script-expression match/action chains used as BGP/OSPF input and output filters on RouterOS v7. Each rule belongs to a named chain (e.g. `bgp-in`) and is written as a script-like expression such as `if (dst in 10.0.0.0/8) { set distance 30; accept }`. Returns all rules with their chain, expression, comment, and enabled state; narrow by chain with `chain_filter`. For route selection actions use list_routing_filter_select_rules; for IPv4 packet firewall rules use list_filter_rules; for routing policy rules use list_routing_rules.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -39018,7 +39037,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds a routing filter rule to a named chain (`/routing filter rule add`) — defines the match/action script expressions that BGP/OSPF consult as input/output filters on RouterOS v7. `rule` is the full script expression, e.g. `\"if (dst-len <= 24) { accept } else { reject }\"`. Specifying a new `chain` name implicitly creates that chain; reference it from a BGP/OSPF filter setting. `place_before` takes a `.id` from list_routing_filter_rules to control insertion order. Returns the new rule's `.id` on success. For structured chain-dispatch rules use list_routing_filter_select_rules.",
+      "description": "Adds a routing filter rule to a named chain (`/routing filter rule add`) — defines the match/action script expressions that BGP/OSPF consult as input/output filters on RouterOS v7. `rule` is the full script expression, e.g. `\"if (dst-len <= 24) { accept } else { reject }\"`. Specifying a new `chain` name implicitly creates that chain; reference it from a BGP/OSPF filter setting. `place_before` takes a `.id` from list_routing_filter_rules to control insertion order. Returns the new rule's `.id` on success. For route selection actions use list_routing_filter_select_rules.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -39149,11 +39168,16 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists routing filter select-rules (`/routing filter select-rule`) — structured prefix/length matchers that dispatch into a named filter chain on RouterOS v7. Select-rules are the structured front-end to chain dispatch; the chain logic itself (script expressions) is defined via add_routing_filter_rule. Returns all select-rules with their match conditions and target chain. For the script-expression rules inside chains use list_routing_filter_rules.",
+      "description": "Lists RouterOS v7 route selection rules (`/routing filter select-rule`) and their do-* actions. Use chain_filter for an exact chain name. Use add_routeros_item or edit_routeros_item with /routing/filter/select-rule to group, compare, take or filter routes. For script expressions use list_routing_filter_rules.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "chain_filter": {
+            "description": "Show only selection rules in this chain",
+            "type": "string"
+          }
+        }
       }
     },
     {

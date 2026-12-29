@@ -1223,7 +1223,6 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/routing/filter/select-rule": {
-    unset: "chain do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where",
     values:
       "chain comment do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where",
     switches: "disabled",

@@ -397,6 +397,7 @@ function fixture(name: string) {
     Object.assign(input, { interface: "ether1", prefix: "2001:db8::/64" });
   if (name === "add_ipv6_dhcp_client") input.pool_name = "isp-pd";
   if (name === "add_ipv6_dhcp_binding") input.iaid = 0;
+  if (name === "add_ipv6_dhcp_relay") input.dhcp_server = "2001:db8::1";
   if (name === "add_ipv6_address") input.address = "2001:db8::1/64";
   if (name === "create_ipv6_pool")
     Object.assign(input, { prefix: "2001:db8::/48", prefix_length: 64 });

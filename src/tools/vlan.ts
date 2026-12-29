@@ -194,7 +194,7 @@ export const vlanTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating VLAN interface: name=${a.name}`);
-      const cmd = new Cmd(`/interface vlan set [find name=${quoted(a.name)}]`)
+      const cmd = new Cmd("")
         .opt("name", a.new_name)
         .opt("vlan-id", a.vlan_id)
         .opt("interface", a.interface)
@@ -212,10 +212,9 @@ export const vlanTools: ToolModule = [
         .opt("loop-protect-disable-time", a.loop_protect_disable_time)
         .opt("loop-protect-send-interval", a.loop_protect_send_interval)
         .unset(a.unset)
-        .build();
-
-      // No updates were supplied -> the command would just be the `set [find ...]` stem.
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
+        .build()
+        .trim();
+      if (!cmd) return "No updates specified.";
 
       const result = await writeInterface("/interface/vlan", "set", a, cmd, ctx);
       if (result.startsWith("Error:")) return result;

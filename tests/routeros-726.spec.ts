@@ -142,6 +142,178 @@ test("inventory preserves full byte counts and separates durations from timestam
   );
 });
 
+test("selection rule listing quotes an exact chain and keeps the unfiltered query", async () => {
+  await run("list_routing_filter_select_rules", {});
+  await run("list_routing_filter_select_rules", { chain_filter: 'lab";next' });
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/routing filter select-rule print detail",
+    '/routing filter select-rule print detail where chain="lab\\";next"',
+  ]);
+});
+
+test("selection rules take exactly one action and use RouterOS property>argument syntax", async () => {
+  const menu = "/routing/filter/select-rule",
+    id = "*4";
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { chain: "test", ...properties },
+    });
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id, confirm_target: `${menu} ${id}`, properties });
+  expect(await add({ disabled: true })).toContain("one do-*");
+  for (const properties of [{}, { chain: "test" }, { "do-take": 1 }]) {
+    expect(await run("reset_routeros_properties", { menu, id, properties })).toMatch(
+      /^Error: .*do-\*|^Error: Supply a chain/,
+    );
+  }
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id,
+      confirm_target: `${menu} ${id}`,
+      unset: ["do-take"],
+    }),
+  ).toContain("cannot be unset");
+  for (const properties of [
+    { "do-select-num": "distance:smallest-none-best" },
+    { "do-select-prfx": "distance>largest-none-best" },
+    { "do-select-num": "distance>bad" },
+    { "do-group-num": "dst>target" },
+    { "do-group-prfx": "dst" },
+    { "do-take": 2147483648 },
+    { "do-take": "-2147483649" },
+    { "do-jump": "other", "do-where": "test" },
+  ])
+    for (const write of [add, edit]) expect(await write(properties)).toMatch(/^Error: .*do-/);
+  const info = JSON.parse(
+    z
+      .string()
+      .parse(
+        await run("describe_routeros_fields", { menu, operation: "set", field: "do-select-num" }),
+      ),
+  );
+  expect(info.fields[0]).toMatchObject({
+    can_unset: false,
+    type: "string",
+    input_hint: expect.stringContaining("distance>smallest-none-best"),
+  });
+  expect(command).not.toHaveBeenCalled();
+  for (const properties of [
+    { "do-select-num": "distance>smallest-none-best" },
+    { "do-group-prfx": "dst>one>two" },
+    { "do-group-num": "scope>" },
+    { "do-select-prfx": "gw>largest-none-worst" },
+    { "do-take": "-2147483648" },
+    { comment: "retains action" },
+  ]) {
+    await edit(properties);
+    const [field, value] = Object.entries(properties)[0]!;
+    expect(
+      command.mock.calls.some(
+        ([cmd]) =>
+          cmd.startsWith("/routing filter select-rule set ") &&
+          cmd.includes(`${field}=`) &&
+          cmd.includes(value),
+      ),
+    ).toBe(true);
+  }
+  await add({ "copy-from": "*6" });
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("copy-from="))).toBe(true);
+});
+
+test("bridge relay IDs respect the device byte limit and preserve placeholders", async () => {
+  for (const tool of ["create_bridge", "update_bridge"]) {
+    const name = "lab";
+    for (const key of [
+      "dhcp_agent_circuit_id",
+      "dhcp_agent_remote_id",
+      "dhcpv6_agent_circuit_id",
+      "dhcpv6_agent_remote_id",
+    ]) {
+      for (const value of ["a".repeat(256), "\u06AF".repeat(128), "$(VID"])
+        await expect(run(tool, { name, [key]: value })).rejects.toThrow();
+    }
+    expect(command).not.toHaveBeenCalled();
+    await run(tool, {
+      name,
+      dhcp_agent_remote_id: "$(BRIDGEMAC)",
+      dhcpv6_agent_circuit_id: `${"\u06AF".repeat(127)}A`,
+    });
+    expect(command.mock.calls[0]?.[0]).toContain('dhcp-agent-remote-id="\\$(BRIDGEMAC)"');
+    command.mockClear();
+  }
+});
+
+test("DHCP relay delays never truncate to a shorter time or disable forwarding thresholds", async () => {
+  const menu = "/ipv6/dhcp-relay";
+  const v4 = { name: "relay", interface: "lan", dhcp_server: "192.0.2.1,192.0.2.2" };
+  const v6 = { ...v4, dhcp_server: "fe80::1%ether3,2001:db8::2" };
+  for (const delay_threshold of ["1.5s", "500ms", "4294967296s", "-1s", ""]) {
+    for (const tool of ["add_ip_dhcp_relay", "update_ip_dhcp_relay"])
+      await expect(run(tool, { ...v4, delay_threshold })).rejects.toThrow();
+    await expect(
+      run("add_ipv6_dhcp_relay", { ...v6, delay_time: delay_threshold }),
+    ).rejects.toThrow();
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { "delay-threshold": delay_threshold },
+      }),
+    ).toContain("delay-threshold");
+  }
+  for (const dhcp_server of ["0.0.0.0", "255.255.255.255", "192.0.2.1,", "::1", "192.0.2.1@main"])
+    await expect(run("add_ip_dhcp_relay", { ...v4, dhcp_server })).rejects.toThrow();
+  for (const dhcp_server of ["fe80::1%", "fe80::1%ether1%ether2", "::1@main", "192.0.2.1"])
+    await expect(run("add_ipv6_dhcp_relay", { ...v6, dhcp_server })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  await run("add_ipv6_dhcp_relay", { ...v6, delay_threshold: "4294967295s" });
+  expect(command.mock.calls[0]?.[0]).toContain("delay-threshold=4294967295s");
+  expect(command.mock.calls[0]?.[0]).toContain(v6.dhcp_server);
+  await run("update_ip_dhcp_relay", { ...v4, delay_threshold: "none", local_address: "0.0.0.0" });
+  expect(command.mock.calls.at(-2)?.[0]).toContain("delay-threshold=none");
+});
+
+test.each([
+  [
+    "/interface/bridge",
+    [
+      "dhcp-agent-circuit-id",
+      "dhcp-agent-remote-id",
+      "dhcpv6-agent-circuit-id",
+      "dhcpv6-agent-remote-id",
+    ],
+  ],
+  ["/ip/dhcp-relay", ["relay-info-remote-id"]],
+  ["/routing/filter/rule", ["rule"]],
+  ["/routing/filter/select-rule", ["do-where"]],
+  ["/routing/filter/community-list", ["regexp"]],
+  ["/routing/filter/community-ext-list", ["regexp"]],
+  ["/routing/filter/community-large-list", ["regexp"]],
+  ["/routing/stats/step", ["context", "targets"]],
+  ["/ip/dns/cache/all", ["minimum", "refresh", "retry", "serial"]],
+  ["/ip/dns/static", ["regexp"]],
+  ["/ip/neighbor", ["address4", "address6", "discovered-by", "system-caps-enabled"]],
+  ["/ip/neighbor/lldp", ["lldp-system-description", "lldp-port-description", "lldp-ttl"]],
+] as const)(
+  "projects only the selected relay, route or discovery fields on %s",
+  async (menu, fields) => {
+    const raw = { ".id": "*1", [fields[0]]: "fixture318", "auth-key": "sentinel318" };
+    command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [raw] }));
+    const result = await run("read_routeros_table", { menu, fields });
+    expect(result).toContain("fixture318");
+    expect(result).not.toContain("sentinel318");
+    expect(command.mock.calls[0]?.[0]).toContain(`proplist=${fields.join(",")}`);
+    command.mockResolvedValueOnce("value=fixture318");
+    expect(await run("read_routeros_table", { menu, id: "*1", value_name: fields[0] })).toContain(
+      "fixture318",
+    );
+  },
+);
+
 const ponProfile = {
   "equipment-id": "test equipment",
   "vendor-id": "TEST",
@@ -691,6 +863,7 @@ test.each([
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
     "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
+    "/routing/filter/select-rule": { chain: "test", "do-take": 1 },
     "/interface/lte": { master: "lte1", name: "lte-2", "apn-profile": "work", disabled: true },
     "/iot/mqtt/subscriptions": { broker: "lab", topic: "telemetry" },
     "/ip/reverse-proxy": { sni: "copy.example" },
@@ -5981,6 +6154,8 @@ test("public queries preserve dedicated prints and expose only approved fields",
       expect(fields, menu).toEqual(expect.arrayContaining(defaults));
       const metadata = [
         "tcp-syncookies",
+        "lldp-port-description",
+        "lldp-system-description",
         "l2tpv3-cookie-length",
         "password-authentication",
         "minimum-password-length",

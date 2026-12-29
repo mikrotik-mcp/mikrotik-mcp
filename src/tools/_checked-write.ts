@@ -95,8 +95,14 @@ export async function prepareSelectorChange(
       if ((await executeMikrotikCommand(exists.build(), ctx)).trim() !== "1")
         return "Error: Expected one existing destination interface.";
     }
-    const scope =
-      path === "/interface ovpn-client" || path === "/interface lte" ? "/interface" : path;
+    const scope = [
+      "/interface ovpn-client",
+      "/interface lte",
+      "/interface bridge",
+      "/interface vlan",
+    ].includes(path)
+      ? "/interface"
+      : path;
     const check = new Cmd(`${scope} print count-only where`).set(field, target);
     if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
       return "Error: Duplicate or inaccessible destination selector.";
@@ -207,20 +213,33 @@ export async function writeInterface(
   } else if (input.unset?.some((k) => k.replaceAll("_", "-") === key))
     return `Error: Set ${key} explicitly instead of unsetting it.`;
   const value = menu === "/interface/bridge" ? input.hello_time : input.l3_hw_offloading;
-  const write = () =>
-    typeof command === "string"
-      ? executeMikrotikCommand(command, ctx)
-      : input.copy_from
-        ? addVerifiedRow(menu.replace("/interface/", "/interface "), command, ctx, input)
-        : executeMikrotikCommand(command.build(), ctx);
-  if (value === undefined) return write();
-  const args = await inspectArguments(`${menu}/${operation}`, ctx).catch(() => undefined);
-  if (!args?.has(key)) return `Error: ${key} unavailable for ${operation}. No change sent.`;
-  const result = await write();
+  if (value !== undefined) {
+    const args = await inspectArguments(`${menu}/${operation}`, ctx).catch(() => undefined);
+    if (!args?.has(key)) return `Error: ${key} unavailable for ${operation}. No change sent.`;
+  }
+  const path = menu.replace("/interface/", "/interface ");
+  const rename = operation === "set" ? await prepareRename(path, input, ctx) : undefined;
+  if (typeof rename === "string") return rename;
+  let result: string;
+  if (typeof command === "string") {
+    // Set callers supply only the patch so a rename can bind it to the original ID.
+    if (rename) result = await rename.write(new Cmd(rename.base).raw(command).build());
+    else {
+      const selector = menu === "/interface/bridge" ? quoteValue(input.name) : quoted(input.name);
+      result = await executeMikrotikCommand(
+        new Cmd(`${path} set [find name=${selector}]`).raw(command).build(),
+        ctx,
+      );
+    }
+  } else
+    result = input.copy_from
+      ? await addVerifiedRow(path, command, ctx, input)
+      : await executeMikrotikCommand(command.build(), ctx);
+  if (value === undefined) return result;
   if (result.startsWith("Error:") || looksLikeError(result)) return result;
-  const count = new Cmd(
-    `${menu === "/interface/bridge" ? "/interface bridge" : "/interface vlan"} print count-only where`,
-  )
+  const count = new Cmd(`${path} print count-only where`);
+  if (rename) count.set(".id", rename.id).raw("and");
+  count
     .set("name", input.new_name ?? input.name)
     .raw("and")
     .set(key, typeof value === "boolean" ? yesno(value) : value);
