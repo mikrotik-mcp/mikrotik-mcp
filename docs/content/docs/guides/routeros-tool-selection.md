@@ -594,6 +594,27 @@ Use `reset_routeros_properties` for an unreferenced custom action. Even disabled
 - For email, specify a recipient. RouterOS stores `email-start-tls` on the action, but `/tool/e-mail` controls the actual TLS mode.
 - For a script action, specify a reviewed saved script and `confirm_scripts=true`. A logging rule that references this action can run the script on every matching message.
 
+## Reset WiFi CAP or CAPsMAN settings
+
+Use `configure_routeros_settings` to change individual overrides. For example, `unset: ["caps-man-names"]` removes the manager name filter. An empty list such as `interfaces=""` stays configured. Use full names for interfaces, interface lists, certificates and datapaths. RouterOS can expand a prefix to an unintended object.
+
+Use `reset_routeros_properties` to clear all omitted overrides. Both menus take `enabled` and no row ID. Review the preview before repeating the request with its `confirm_target`. Disabling either role can disconnect access points.
+
+```json
+{
+  "menu": "/interface/wifi/cap",
+  "properties": {
+    "enabled": false,
+    "discovery-interfaces": "ether2",
+    "caps-man-addresses": "192.0.2.10,2001:db8::10"
+  }
+}
+```
+
+- To enable [CAP](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/cap/) during reset, supply `discovery-interfaces` and `lock-to-caps-man`. Locking requires a named certificate or `certificate=request`.
+- To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
+- Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
+
 ## Select a Traffic Flow collector or reset a watchdog
 
 `list_traffic_flow_targets` shows stable IDs. Multiple rows can have the same address and port. Pass `numbers` to `remove_traffic_flow_target` to select one row. An address alone must resolve to one row. If you also supply `dst_address`, it must match the selected ID.

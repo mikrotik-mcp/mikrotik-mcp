@@ -126,6 +126,8 @@ test("each singleton previews its exact field set and emits only the confirmed p
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
     command.mockResolvedValueOnce("");
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
+    if (menu === "/interface/wifi/cap" || menu === "/interface/wifi/capsman")
+      command.mockResolvedValueOnce('{"enabled":"no"}');
     expect(
       await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
     ).toContain("accepted");
@@ -2709,6 +2711,36 @@ const serviceCases: [string, Record<string, boolean | number | string>, string[]
     [],
   ],
   ["/system/resource/hardware/usb-settings", { authorization: false }, []],
+  [
+    "/interface/wifi/cap",
+    {
+      enabled: false,
+      "caps-man-addresses": "192.0.2.1,2001:0db8::1,fe80::a%ether1,Router.TEST",
+      "caps-man-names": "Lab1,Lab2",
+      "caps-man-certificate-common-names": "Team A,Team B",
+      certificate: "none",
+      "discovery-interfaces": "ether1,LabLAN",
+      "mld-datapath": "LabData",
+      "slaves-datapath": "LabData",
+      "lock-to-caps-man": false,
+      "mld-static": true,
+      "slaves-static": false,
+    },
+    ["1", "0", "0", "1", "1", "1"],
+  ],
+  [
+    "/interface/wifi/capsman",
+    {
+      enabled: false,
+      "ca-certificate": "none",
+      certificate: "auto",
+      interfaces: "ether1,LabLAN",
+      "require-peer-certificate": true,
+      "package-path": "lab333",
+      "upgrade-policy": "suggest-same-version",
+    },
+    ["1", "0", "0", "1"],
+  ],
 ];
 
 test.each(serviceCases)(
@@ -2717,7 +2749,17 @@ test.each(serviceCases)(
     const keys = Object.keys(properties);
     const inspect = ["self reset cmd", ...keys.map((k) => `child ${k} arg`)].join("\n");
     const state: Record<string, unknown> = { ...properties };
-    if ("interfaces" in state) state.interfaces = ["ether2", "ether3"];
+    if (menu === "/interface/wifi/cap" || menu === "/interface/wifi/capsman") {
+      state.enabled = "no";
+      for (const key of [
+        "interfaces",
+        "discovery-interfaces",
+        "caps-man-certificate-common-names",
+        "caps-man-names",
+        "caps-man-addresses",
+      ])
+        if (key in state) state[key] = String(state[key]).replace("0db8", "db8").split(",");
+    } else if ("interfaces" in state) state.interfaces = ["ether2", "ether3"];
     if ("allowed-addresses4" in state) {
       state["allowed-addresses4"] = ["192.0.2.0/24", "198.51.100.1/32"];
       state["allowed-addresses6"] = ["2001:db8::/64", "2001:db8:1::1/128"];
@@ -2767,6 +2809,89 @@ test.each(serviceCases)(
       );
       expect(command.mock.calls[names.length + 2][0]).toBe(plan.command);
     }
+  },
+);
+
+test("WiFi reset verifies sparse overrides and binds the preview to the full manager list", async () => {
+  const menu = "/interface/wifi/cap";
+  const request = { menu, properties: { enabled: false } };
+  const inspect =
+    "self reset cmd\nchild enabled arg\nchild caps-man-names arg\nchild mld-static arg";
+  const state = { enabled: "no", "caps-man-names": ["primary", "backup"], "mld-static": false };
+  const read = (current: object) =>
+    command
+      .mockReset()
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce(JSON.stringify(current));
+  read(state);
+  const { confirm_target } = JSON.parse((await run(resetTool, request)) as string);
+  read({ ...state, "caps-man-names": ["primary", "new"] });
+  expect(await run(resetTool, { ...request, confirm_target })).toContain("state changed");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const [result, message] of [
+    [{ enabled: "no", "current-caps-man-identity": "runtime" }, "verified"],
+    [{ enabled: "no", "mld-static": false }, "unconfirmed"],
+    [{ enabled: "no", "caps-man-names": [] }, "unconfirmed"],
+    [{ enabled: "yes" }, "unconfirmed"],
+    [{ enabled: "no", extra: "unknown" }, "unconfirmed"],
+  ] as const) {
+    read(state).mockResolvedValueOnce("").mockResolvedValueOnce(JSON.stringify(result));
+    expect(await run(resetTool, { ...request, confirm_target })).toContain(message);
+  }
+});
+
+test("WiFi management checks exact references before set and verifies removal of explicit overrides", async () => {
+  const menu = "/interface/wifi/capsman";
+  const input = { menu, confirm_menu: menu };
+  const set = "configure_routeros_settings";
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await run(set, { ...input, properties: { interfaces: "shared" } })).toContain("exact");
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("0");
+  expect(await run(set, { ...input, properties: { certificate: "aut" } })).toContain("exact");
+  for (const [saved, message] of [
+    [{ enabled: "no", interfaces: [] }, "verified"],
+    [{ enabled: "no" }, "unconfirmed"],
+    [{ enabled: "no", interfaces: [], "require-peer-certificate": false }, "unconfirmed"],
+  ] as const) {
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(JSON.stringify(saved));
+    expect(
+      await run(set, {
+        ...input,
+        properties: { interfaces: "" },
+        unset: ["require-peer-certificate"],
+      }),
+    ).toContain(message);
+  }
+});
+
+test.each([
+  [
+    "/interface/wifi/cap",
+    { "discovery-interfaces": "none", "lock-to-caps-man": true },
+    "requires certificate",
+  ],
+  [
+    "/interface/wifi/cap",
+    { "discovery-interfaces": "none", "lock-to-caps-man": false },
+    "Specify certificate",
+  ],
+  ["/interface/wifi/capsman", { interfaces: "none" }, "require-peer-certificate"],
+  ["/interface/wifi/capsman", { "require-peer-certificate": true }, "interfaces"],
+] as const)(
+  "WiFi reset protects management scope and trust for %s",
+  async (menu, fields, issue) => {
+    const properties = { enabled: true, ...fields };
+    command
+      .mockResolvedValueOnce(
+        [
+          "self reset cmd",
+          ...[...Object.keys(properties), "certificate"].map((k) => `child ${k} arg`),
+        ].join("\n"),
+      )
+      .mockResolvedValueOnce(JSON.stringify({ enabled: "no", certificate: "trusted" }));
+    expect(await run(resetTool, { menu, properties })).toContain(issue);
+    expect(command).toHaveBeenCalledTimes(2);
   },
 );
 

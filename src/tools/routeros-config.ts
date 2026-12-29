@@ -1,4 +1,5 @@
 import {
+  wifiControl,
   serviceResetError,
   serviceMatches,
   exactServiceNames,
@@ -3151,19 +3152,21 @@ export const routerConfigTools: ToolModule = [
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-        menu === logActionMenu
-          ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
-              logEmailNote
-            }`
-          : dhcp
-            ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
-            : menu === ipsecMode
-              ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-              : menu.startsWith("/tool/graphing/")
-                ? " Omitted allow-address can expose graphs to all clients."
-                : menu === "/system/clock"
-                  ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                  : ""
+        wifiControl(menu)
+          ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
+          : menu === logActionMenu
+            ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
+                logEmailNote
+              }`
+            : dhcp
+              ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+              : menu === ipsecMode
+                ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+                : menu.startsWith("/tool/graphing/")
+                  ? " Omitted allow-address can expose graphs to all clients."
+                  : menu === "/system/clock"
+                    ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                    : ""
       }`;
       const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
       if (properties === undefined)
@@ -3522,7 +3525,10 @@ export const routerConfigTools: ToolModule = [
           );
         if (after && service) {
           const saved = JSON.parse(after) as Record<string, string>;
-          if (keys.some((key) => !serviceMatches(key, saved[key], properties[key]!)))
+          if (
+            keys.some((key) => !serviceMatches(key, saved[key], properties[key]!)) ||
+            (wifiControl(menu) && Object.keys(saved).some((key) => !Object.hasOwn(properties, key)))
+          )
             return "Error: Service reset unconfirmed. Verify the effective configuration before retrying.";
           return "Reset accepted. Requested service settings verified. Review omitted defaults.";
         }
@@ -3673,7 +3679,7 @@ export const routerConfigTools: ToolModule = [
       if (!trap_community_id || properties || unset) {
         const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
         if (problem) return problem;
-        if (menu === "/ip/socks") {
+        if (menu === "/ip/socks" || wifiControl(menu)) {
           const error = await exactServiceNames(ctx, menu, changes);
           if (error) return error;
         }
@@ -3720,6 +3726,23 @@ export const routerConfigTools: ToolModule = [
       )
         return writeThermalSettings(cmd, changes, ctx);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (wifiControl(menu) && !looksLikeError(result)) {
+        const { values, switches } = fieldsOf(spec);
+        const state = await readServiceState(
+          ctx,
+          menu,
+          cli(menu),
+          new Set([...values, ...switches]),
+        );
+        const saved: Record<string, string> | undefined = state ? JSON.parse(state) : undefined;
+        if (
+          !saved ||
+          unset?.some((k) => Object.hasOwn(saved, k)) ||
+          Object.entries(changes).some(([k, v]) => !serviceMatches(k, saved[k], v))
+        )
+          return "Error: WiFi settings unconfirmed. Read the settings before retrying.";
+        return "Settings accepted. Requested WiFi settings verified.";
+      }
       if (menu === ipsecSettings && !looksLikeError(result)) {
         const settings = parseKeyValues(
           await executeMikrotikCommand("/ip ipsec settings print", ctx).catch(() => ""),

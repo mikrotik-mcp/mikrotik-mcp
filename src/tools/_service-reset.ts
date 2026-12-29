@@ -11,6 +11,11 @@ type Values = Record<string, string | number | boolean>;
 const scalar = z.union([z.number(), z.string(), z.boolean()]);
 const stateSchema = z.record(z.string(), z.union([scalar, z.array(scalar)]));
 
+/** Both WiFi management roles store sparse overrides and accept interface lists. */
+export function wifiControl(menu: string) {
+  return menu === "/interface/wifi/cap" || menu === "/interface/wifi/capsman";
+}
+
 /** Read every list element. RouterOS JSON can turn long durations into dates unless converted first. */
 export async function readServiceState(
   ctx: ToolContext,
@@ -31,11 +36,28 @@ export async function readServiceState(
         if (args.has(key)) parts[key] ??= "";
     const spec = serviceResetFields[menu]!;
     const allowed = [spec.values, spec.switches].join(" ").split(" ");
-    if (Object.keys(parts).length !== args.size) return;
+    const wifi = wifiControl(menu);
+    if (wifi) {
+      // WiFi omits inherited overrides, but reports enabled as an enum even with no overrides.
+      if (parts.enabled !== "yes" && parts.enabled !== "no") return;
+      parts.enabled = parts.enabled === "yes";
+      for (const key of menu === "/interface/wifi/cap"
+        ? [
+            "requested-certificate",
+            "locked-caps-man-common-name",
+            "current-caps-man-address",
+            "current-caps-man-identity",
+          ]
+        : ["generated-ca-certificate", "generated-certificate"])
+        delete parts[key];
+      if (!args.has("enabled") || Object.keys(parts).some((k) => !args.has(k))) return;
+    } else if (Object.keys(parts).length !== args.size) return;
     const state: Record<string, string> = {};
     for (const key of args) {
       const value = parts[key];
-      if (!allowed.includes(key) || value === undefined) return;
+      if (!allowed.includes(key)) return;
+      if (wifi && value === undefined) continue;
+      if (value === undefined) return;
       if (spec.switches?.split(" ").includes(key) && typeof value !== "boolean") return;
       if (Array.isArray(value) && value.some((item) => String(item).includes(","))) return;
       state[key] =
@@ -54,22 +76,37 @@ export async function readServiceState(
 
 /** RouterOS expands unique name prefixes even for management and accounting settings. */
 export async function exactServiceNames(ctx: ToolContext, menu: string, values: Partial<Values>) {
+  const wifi = wifiControl(menu);
+  const links =
+    wifi || menu === "/ip/traffic-flow" ? ["/interface", "/interface list"] : ["/interface"];
   for (const [key, paths] of [
     ["vrf", ["/ip vrf"]],
-    [
-      "interfaces",
-      menu === "/ip/traffic-flow" ? ["/interface", "/interface list"] : ["/interface"],
-    ],
+    ["interfaces", links],
+    ["discovery-interfaces", links],
+    ["slaves-datapath", ["/interface wifi datapath"]],
+    ["mld-datapath", ["/interface wifi datapath"]],
+    ["certificate", ["/certificate"]],
+    ["ca-certificate", ["/certificate"]],
     ["default-group", ["/user group"]],
     ["exclude-groups", ["/user group"]],
     ["allowed-interface-list", ["/interface list"]],
   ] as const) {
     const names = values[key];
-    if (names === undefined || names === "") continue;
-    for (const name of new Set(
-      key === "interfaces" || key === "exclude-groups" ? String(names).split(",") : [String(names)],
-    )) {
-      if (key === "interfaces" && name === "all") continue;
+    if (names === undefined) continue;
+    if (
+      key === "certificate" &&
+      (menu === "/interface/wifi/cap" ? names === "none" || names === "request" : names === "auto")
+    )
+      continue;
+    if (key === "ca-certificate" && (names === "auto" || names === "none")) continue;
+    const list = key === "interfaces" || key === "discovery-interfaces" || key === "exclude-groups";
+    if (names === "") {
+      if (wifi && !list) return `Error: Supply an exact ${key} or use unset to clear the override.`;
+      continue;
+    }
+    for (const name of new Set(list ? String(names).split(",") : [String(names)])) {
+      if (!name.trim()) return `Error: Supply a complete name for ${key}.`;
+      if (!wifi && key === "interfaces" && name === "all") continue;
       let matches = 0;
       for (const path of paths) {
         const find = new Cmd(`${path} find where`).raw(`name=${quoted(name)}`);
@@ -119,6 +156,20 @@ export function serviceResetError(menu: string, current: Record<string, string>,
     return "Error: Specify enabled explicitly to avoid changing service access by omission.";
   if ((menu === "/ip/proxy" || menu === "/ip/socks") && values.enabled !== false)
     return "Error: Reset the proxy with enabled=false. Review access controls before enabling it separately.";
+  if (wifiControl(menu) && values.enabled) {
+    const cap = menu === "/interface/wifi/cap";
+    const scope = cap ? "discovery-interfaces" : "interfaces";
+    const trust = cap ? "lock-to-caps-man" : "require-peer-certificate";
+    if (values[scope] === undefined || values[trust] === undefined)
+      return `Error: Supply ${scope} and ${trust} explicitly when enabling WiFi management.`;
+    if (cap && values[trust] && (!values.certificate || values.certificate === "none"))
+      return "Error: Locking to CAPsMAN requires certificate=request or a certificate name.";
+    for (const key of cap
+      ? ["certificate", "caps-man-certificate-common-names", "caps-man-names", "caps-man-addresses"]
+      : ["certificate", "ca-certificate"])
+      if (current[key] && values[key] === undefined)
+        return `Error: Specify ${key} to avoid losing the existing WiFi management settings. Reset with enabled=false to clear them.`;
+  }
   if (menu === "/ip/socks" && current["auth-method"] === "password" && !values["auth-method"])
     return "Error: Specify auth-method explicitly. Reset otherwise removes password authentication.";
   if (
@@ -145,6 +196,19 @@ function prefixList(value: string, family: 4 | 6) {
     .map((entry) => {
       const [address, mask] = entry.split("/");
       return `${ipaddr.parse(address!).toString()}/${mask ?? (family === 4 ? 32 : 128)}`;
+    })
+    .join(",");
+}
+
+/** RouterOS compresses IPv6 addresses but retains interface zones and DNS names. */
+function capAddresses(value: string) {
+  return value
+    .split(",")
+    .map((entry) => {
+      const [host, ...zone] = entry.split("%");
+      return host && ipaddr.IPv6.isValid(host)
+        ? [ipaddr.parse(host).toString(), ...zone].join("%")
+        : entry;
     })
     .join(",");
 }
@@ -176,6 +240,7 @@ export function serviceMatches(
     const family = key === "allowed-addresses4" ? 4 : 6;
     return prefixList(actual, family) === prefixList(requested, family);
   }
+  if (key === "caps-man-addresses") return capAddresses(actual) === capAddresses(requested);
   if (key === "watch-address" && requested !== "none" && actual !== "none") {
     const [want, zone] = requested.split("%"),
       [got, savedZone] = actual.split("%");

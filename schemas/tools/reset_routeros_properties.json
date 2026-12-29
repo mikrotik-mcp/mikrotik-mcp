@@ -10,6 +10,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/wifi/cap",
+        "/interface/wifi/capsman",
         "/system/resource/hardware/usb-settings",
         "/system/watchdog",
         "/ip/traffic-flow",

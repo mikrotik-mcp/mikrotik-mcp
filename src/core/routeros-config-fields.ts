@@ -1369,6 +1369,8 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/interface/wifi/cap": globalSetFields["/interface/wifi/cap"]!,
+  "/interface/wifi/capsman": globalSetFields["/interface/wifi/capsman"]!,
   "/system/resource/hardware/usb-settings":
     globalSetFields["/system/resource/hardware/usb-settings"]!,
   "/system/watchdog": {

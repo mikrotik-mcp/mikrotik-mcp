@@ -12073,6 +12073,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/wifi/cap",
+              "/interface/wifi/capsman",
               "/system/resource/hardware/usb-settings",
               "/system/watchdog",
               "/ip/traffic-flow",
@@ -14928,6 +14930,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/wifi/cap",
+              "/interface/wifi/capsman",
               "/system/resource/hardware/usb-settings",
               "/system/watchdog",
               "/ip/traffic-flow",
@@ -15153,8 +15157,6 @@
               "/app/settings",
               "/caps-man/manager",
               "/interface/bridge/settings",
-              "/interface/wifi/cap",
-              "/interface/wifi/capsman",
               "/interface/wireless/cap",
               "/iot/modbus",
               "/iot/wiliot",
