@@ -5,6 +5,7 @@ import {
   serviceActions,
   itemActions,
   removableMenus,
+  wirelessSessionMenus,
   counterMenus,
   globalCounterMenus,
   allCounterMenus,
@@ -134,7 +135,12 @@ test.each(Object.keys(guardedRemovals))(
 
 test("every supported removal uses a single ID and verifies absence on the same menu", async () => {
   for (const menu of removableMenus) {
-    if (menu === "/task" || menu === "/tool/netinstall/devices") continue; // These require a second identity below.
+    if (
+      menu === "/task" ||
+      menu === "/tool/netinstall/devices" ||
+      wirelessSessionMenus.some((m) => m === menu)
+    )
+      continue; // These require a second identity below.
     command.mockClear();
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(cliToolForQuery(`${path} remove`)).toBe("remove_routeros_item");
@@ -742,4 +748,92 @@ test("task removal rechecks the same terminated, non-current task from the PTY a
   expect(command.mock.calls[2]?.[0]).toContain(".id=*A and terminated and !current and task-id=32");
   expect(command.mock.calls[2]?.[0]).toContain("/task remove numbers=*A ;");
   expect(command.mock.calls[3]?.[0]).toBe("/task print count-only where task-id=32");
+});
+
+const removeSupport = "self remove cmd\nchild numbers arg";
+test.each(wirelessSessionMenus)(
+  "review one current session on %s and verify absence after removal",
+  async (menu) => {
+    const { bindings } = await import("../src/tools/operations/coverage");
+    const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+    const cap = menu === "/caps-man/remote-cap";
+    const mac = "02:00:00:00:00:01";
+    const key = cap ? "base-mac" : "mac-address",
+      field = cap ? "name" : "interface";
+    const row = JSON.stringify([{ ".id": "*A", [key]: mac, [field]: "lab one" }]);
+    const remove = (confirm_target: string) =>
+      run("remove_routeros_item", { menu, id: "*A", confirm_target });
+    expect(cliToolForQuery(`${path} remove`)).toBe("remove_routeros_item");
+    expect(bindings(`${menu}/remove`, [])).toContainEqual(
+      expect.objectContaining({ tool: "remove_routeros_item", fields: ["numbers"] }),
+    );
+    command.mockResolvedValueOnce(row);
+    const preview = JSON.parse((await remove("preview")) as string);
+    expect(JSON.parse(preview.confirm_target)).toEqual(["test", menu, "*A", mac, "lab one"]);
+    expect(command).toHaveBeenCalledOnce();
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `${path} print as-value proplist=${key},${field} where .id=*A`,
+    );
+    for (const stale of [
+      `${menu} *A`,
+      preview.confirm_target.replace("test", "other"),
+      preview.confirm_target.replace("lab one", "lab two"),
+      preview.confirm_target.replace(":01", ":02"),
+    ]) {
+      command.mockClear().mockResolvedValueOnce(row);
+      expect(await remove(stale)).toMatch(/^Error/);
+      expect(command).toHaveBeenCalledOnce();
+    }
+    command
+      .mockClear()
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce(removeSupport)
+      .mockResolvedValueOnce("removed")
+      .mockResolvedValueOnce("0");
+    expect(await remove(preview.confirm_target)).toContain("Removal verified");
+    const [, inspect, write, verify] = command.mock.calls.map(([c]) => c);
+    expect(inspect).toContain(`path=${menu.slice(1).replaceAll("/", ",")},remove`);
+    expect(write).toContain(`[${path} find where .id=*A and ${key}=${mac} and ${field}="lab one"]`);
+    expect(write).toContain(`:if ([:len $hits]=1) do={ ${path} remove numbers=$hits;`);
+    expect(verify).toBe(`${path} print count-only where .id=*A`);
+    expect(command.mock.calls.every(([, target]) => target === ctx)).toBe(true);
+  },
+);
+
+test("wireless removal fails closed on invalid rows, unsupported commands and uncertain results", async () => {
+  const menu = "/interface/wifi/registration-table",
+    id = "*A",
+    mac = "02:00:00:00:00:01";
+  const row = { ".id": id, "mac-address": mac, interface: "wifi1" };
+  const input = { menu, id, confirm_target: JSON.stringify(["test", menu, id, mac, "wifi1"]) };
+  const remove = () => run("remove_routeros_item", input);
+  for (const rows of [
+    [],
+    [row, row],
+    [{ ...row, ".id": "*B" }],
+    [{ ...row, "mac-address": "bad" }],
+    [{ ...row, interface: "" }],
+  ]) {
+    command.mockClear().mockResolvedValueOnce(JSON.stringify(rows));
+    expect(await remove()).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledOnce();
+  }
+  for (const support of ["self set cmd\nchild numbers arg", "self remove cmd\nchild number arg"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce(JSON.stringify([row]))
+      .mockResolvedValueOnce(support);
+    expect(await remove()).toContain("support");
+    expect(command).toHaveBeenCalledTimes(2);
+  }
+  for (const reply of ["", "failure: no such item", "removed"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce(JSON.stringify([row]))
+      .mockResolvedValueOnce(removeSupport)
+      .mockResolvedValueOnce(reply)
+      .mockResolvedValue("1");
+    expect(await remove()).toContain("unconfirmed");
+    expect(command).toHaveBeenCalledTimes(reply === "removed" ? 4 : 3);
+  }
 });

@@ -339,7 +339,12 @@ test("snapshot actions respect menu support and current write permissions", asyn
       "set_routeros_item_enabled",
     ]),
   );
-  for (const runtime of [menu, "/ip/proxy/cache-contents"])
+  for (const runtime of [
+    menu,
+    "/ip/proxy/cache-contents",
+    "/interface/wifi/registration-table",
+    "/caps-man/remote-cap",
+  ])
     expect(await actions(runtime)).toEqual(["remove_routeros_item"]);
   expect(await actions("/ip/ipsec/settings")).toContain("configure_routeros_settings");
   configure({ readOnly: true });

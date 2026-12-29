@@ -10639,7 +10639,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently remove one existing table item, including network configuration, Wi-Fi, routing, service, package-specific and account records. Can destroy data, revoke access, end a session or break connectivity. Check device, menu, backups and ID before confirming. For /dude/ros menus check the managed device too. Use read_routeros_table first. Only unused inactive ports, terminated non-current tasks and the last slave APN on an LTE modem can be removed from those menus. No row numbers, expressions or bulk deletion.",
+      "description": "Permanently remove one existing table item, including network configuration, Wi-Fi, routing, service, package-specific and account records. Can destroy data, revoke access, end a session or break connectivity. Check device, menu, backups and ID before confirming. For /dude/ros menus check the managed device too. Use read_routeros_table first. Only unused inactive ports, terminated non-current tasks and the last slave APN on an LTE modem can be removed from those menus. Wireless registration or remote CAP removal can interrupt management and client access. Use confirm_target=preview first for these sessions. No row numbers, expressions or bulk deletion.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10836,7 +10836,11 @@
               "/user-manager/profile-limitation",
               "/user-manager/session",
               "/user-manager/user/group",
-              "/user/ssh-keys/private"
+              "/user/ssh-keys/private",
+              "/caps-man/registration-table",
+              "/caps-man/remote-cap",
+              "/interface/wifi/registration-table",
+              "/interface/wireless/registration-table"
             ]
           },
           "id": {
@@ -10848,7 +10852,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "description": "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12. For /tool/netinstall/devices append the MAC from the reviewed BOOTP record. Check install-once rules before forgetting a device."
+            "description": "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12. For /tool/netinstall/devices append the MAC from the reviewed BOOTP record. Check install-once rules before forgetting a device. For wireless registrations and /caps-man/remote-cap, send preview first, then repeat its exact confirm_target after operator review."
           },
           "reason": {
             "type": "string",

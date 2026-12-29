@@ -7,6 +7,7 @@ import {
   itemActions,
   itemSelector,
   removableMenus,
+  wirelessSessionMenus,
   counterMenus,
   allCounterMenus,
   globalCounterMenus,
@@ -126,9 +127,64 @@ const removalInput = {
     .min(1)
     .max(240)
     .describe(
-      "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12. For /tool/netinstall/devices append the MAC from the reviewed BOOTP record. Check install-once rules before forgetting a device.",
+      "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12. For /tool/netinstall/devices append the MAC from the reviewed BOOTP record. Check install-once rules before forgetting a device. For wireless registrations and /caps-man/remote-cap, send preview first, then repeat its exact confirm_target after operator review.",
     ),
 };
+
+async function removeWirelessSession(
+  menu: string,
+  id: string,
+  confirmation: string,
+  ctx: ToolContext,
+) {
+  const cap = menu === "/caps-man/remote-cap";
+  const macField = cap ? "base-mac" : "mac-address";
+  const labelField = cap ? "name" : "interface";
+  const path = cliMenu(menu);
+  const rows = await projectedRows(
+    new Cmd(`${path} print`),
+    [".id", macField, labelField],
+    ctx,
+    new Cmd("where").set(".id", id),
+  );
+  const row = rows?.length === 1 ? rows[0] : undefined;
+  const mac = row?.[macField];
+  const label = row?.[labelField];
+  if (
+    !mac ||
+    !z.mac().safeParse(mac).success ||
+    !label ||
+    row?.[".id"]?.toUpperCase() !== id.toUpperCase()
+  )
+    return "Error: Expected one wireless session with a MAC and interface or CAP name. Refresh the table.";
+  const target = JSON.stringify([ctx.device ?? "default", menu, id, mac, label]);
+  if (confirmation === "preview")
+    return JSON.stringify({
+      confirm_target: target,
+      impact: cap
+        ? "Removing a managed CAP can interrupt its clients and management connection."
+        : "Removing the registration interrupts the selected wireless connection.",
+      warning: "Use wired management. The device may reconnect immediately.",
+    });
+  if (confirmation !== target)
+    return "Error: Wireless session changed or confirmation mismatch. Preview again.";
+  if (!(await inspectArguments(`${menu}/remove`, ctx, true))?.has("numbers"))
+    return "Error: Cannot confirm removal support for this menu on this router.";
+  // The registration can change between preview and execution. Recheck all identifiers on-device.
+  const match = new Cmd(`${path} find where`)
+    .set(".id", id)
+    .raw("and")
+    .set(macField, mac)
+    .raw("and")
+    .set(labelField, label);
+  const remove = new Cmd(
+    `:local hits [${match.build()}]; :if ([:len $hits]=1) do={ ${path} remove numbers=$hits; :put "removed" }`,
+  );
+  const reply = await executeMikrotikCommand(remove.build(), ctx).catch(() => "");
+  if (reply.trim() !== "removed" || (await countById(path, id, ctx).catch(() => null)) !== 0)
+    return "Error: Wireless session removal unconfirmed. Refresh the table before any further action.";
+  return "Removal verified for the original session ID. The device may reconnect.";
+}
 
 const itemActionInput = {
   action: z
@@ -1456,11 +1512,13 @@ export const itemTools: ToolModule = [
     title: "Remove a single confirmed RouterOS row",
     annotations: DANGEROUS,
     description:
-      "Permanently remove one existing table item, including network configuration, Wi-Fi, routing, service, package-specific and account records. Can destroy data, revoke access, end a session or break connectivity. Check device, menu, backups and ID before confirming. For /dude/ros menus check the managed device too. Use read_routeros_table first. Only unused inactive ports, terminated non-current tasks and the last slave APN on an LTE modem can be removed from those menus. No row numbers, expressions or bulk deletion.",
+      "Permanently remove one existing table item, including network configuration, Wi-Fi, routing, service, package-specific and account records. Can destroy data, revoke access, end a session or break connectivity. Check device, menu, backups and ID before confirming. For /dude/ros menus check the managed device too. Use read_routeros_table first. Only unused inactive ports, terminated non-current tasks and the last slave APN on an LTE modem can be removed from those menus. Wireless registration or remote CAP removal can interrupt management and client access. Use confirm_target=preview first for these sessions. No row numbers, expressions or bulk deletion.",
     inputSchema: removalInput,
     async handler(input, ctx) {
       const { menu, id, confirm_target } = z.object(removalInput).parse(input);
       if (menu === "/task") return changeTask("remove", id, confirm_target, ctx);
+      if (wirelessSessionMenus.some((entry) => entry === menu))
+        return removeWirelessSession(menu, id, confirm_target, ctx);
       const path = cliMenu(menu);
       if (menu === "/tool/netinstall/devices") {
         const mac = confirm_target.split(" ")[2];

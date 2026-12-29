@@ -756,6 +756,13 @@ export const globalCounterMenus = [
   "/radius/incoming",
 ] as const;
 
+export const wirelessSessionMenus = [
+  "/caps-man/registration-table",
+  "/caps-man/remote-cap",
+  "/interface/wifi/registration-table",
+  "/interface/wireless/registration-table",
+] as const;
+
 export const removableMenus = [
   "/zerotier",
   "/cmr/alert",
@@ -947,6 +954,7 @@ export const removableMenus = [
   "/user-manager/session",
   "/user-manager/user/group",
   "/user/ssh-keys/private",
+  ...wirelessSessionMenus,
 ] as const;
 
 export const defaultScripts = ["caps-mode-script", "custom-script", "script"] as const;
