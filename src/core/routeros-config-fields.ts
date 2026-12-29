@@ -1369,6 +1369,7 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/snmp": globalSetFields["/snmp"]!,
   "/interface/wifi/cap": globalSetFields["/interface/wifi/cap"]!,
   "/interface/wifi/capsman": globalSetFields["/interface/wifi/capsman"]!,
   "/system/resource/hardware/usb-settings":
@@ -3369,6 +3370,9 @@ export const ponCredentials = {
   "registration-id": "pon_registration_id",
   "serial-number": "pon_serial_number",
 } as const;
+export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/snmp": { "trap-community": "trap_community_id" },
+};
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
   "/iot/bluetooth/peripheral-devices": { "mtik-key": "mtik_key" },
@@ -3378,7 +3382,7 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
     "authentication-password": "authentication_password",
     "encryption-password": "encryption_password",
   },
-  "/snmp": { "trap-community": "trap_community_id" },
+  ...resetCredentials,
   "/interface/wireless/access-list": {
     "private-pre-shared-key": "wifi_passphrase",
     "management-protection-key": "management_protection_key",

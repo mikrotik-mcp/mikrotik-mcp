@@ -8463,6 +8463,7 @@ test("L2TP copies reject duplicate ranges and send an explicit replacement secre
 test("SNMP trap community uses a stable ID and compares names only on the router", async () => {
   const menu = "/snmp";
   const name = "configure_routeros_settings";
+  version.minor = 24; // Earlier versions compare the community name directly on the router.
   const input = { menu, confirm_menu: menu, trap_community_id: "*A" };
   const edit = (extra = {}) => run(name, { ...input, ...extra });
   expect(JSON.parse(z.string().parse(await run(name, { menu })))).toMatchObject({
@@ -8508,6 +8509,148 @@ test("SNMP trap community uses a stable ID and compares names only on the router
       expect(after).toBe(
         ":put ([/snmp get trap-community]=[/snmp community get number=*A value-name=name])",
       );
+  }
+});
+
+const snmp = {
+  menu: "/snmp",
+  trap_community_id: "*A",
+  properties: {
+    enabled: false,
+    contact: "Lab Contact",
+    location: "Room 334",
+    "engine-id-suffix": "Lab334",
+    "src-address": "2001:0db8::11",
+    "trap-generators": "start-trap,interfaces,temp-exception",
+    "trap-interfaces": "ether2,ether1",
+    "trap-target": "192.0.2.1,2001:0db8::1",
+    "trap-version": 3,
+    vrf: "main",
+  },
+};
+const snmpState = {
+  ...snmp.properties,
+  "trap-community": "*A",
+  "trap-version": "3",
+  "trap-interfaces": ["ether1", "ether2"],
+  "trap-generators": ["start-trap", "interfaces", "temp-exception"],
+  "trap-target": ["192.0.2.1", "2001:db8::1"],
+  "src-address": "2001:db8::11",
+};
+function snmpBefore(state: object = snmpState) {
+  const inspect = ["self reset cmd", ...Object.keys(snmpState).map((k) => `child ${k} arg`)].join(
+    "\n",
+  );
+  return command
+    .mockReset()
+    .mockResolvedValue("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(inspect)
+    .mockResolvedValueOnce(JSON.stringify(state));
+}
+
+test("SNMP reset projects the community ID, preserves target order and reapplies an IPv6 source", async () => {
+  const tool = "reset_routeros_properties";
+  const description = JSON.parse(
+    z.string().parse(
+      await run("describe_routeros_fields", {
+        menu: "/snmp",
+        operation: "reset",
+        field: "trap-community",
+      }),
+    ),
+  );
+  expect(description.fields).toMatchObject([{ sensitive: true, input_key: "trap_community_id" }]);
+  snmpBefore();
+  const plan = JSON.parse(z.string().parse(await run(tool, snmp)));
+  const projection = command.mock.calls[2]![0];
+  expect(projection).toContain('/snmp community find where name=($state->"trap-community")');
+  const redact = projection.indexOf(':set ($state->"trap-community") [:tostr $ids]');
+  expect(redact).toBeGreaterThan(0);
+  expect(projection.indexOf(":serialize")).toBeGreaterThan(redact);
+  for (const [k, v] of Object.entries(snmp.properties))
+    expect(plan.command.replaceAll('"', "")).toContain(` ${k}=${v === false ? "no" : String(v)}`);
+  expect(plan.command).toContain("trap-community=*A");
+  expect(plan.command).toContain("; /snmp set src-address=2001:0db8::11");
+  const approved = { ...snmp, confirm_target: plan.confirm_target };
+  snmpBefore({ ...snmpState, "trap-target": ["192.0.2.1", "2001:db8::2"] });
+  expect(await run(tool, approved)).toContain("target state changed");
+  expect(command).toHaveBeenCalledTimes(6);
+  for (const [result, expected] of [
+    [snmpState, "verified"],
+    [{ ...snmpState, "src-address": "0.0.0.0" }, "unconfirmed"],
+    [{ ...snmpState, "trap-target": ["2001:db8::1", "192.0.2.1"] }, "unconfirmed"],
+    [{ ...snmpState, "trap-community": "*B" }, "unconfirmed"],
+    [{ ...snmpState, "trap-interfaces": ["ether1"] }, "unconfirmed"],
+    [{ ...snmpState, enabled: true }, "unconfirmed"],
+  ] as const) {
+    snmpBefore()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify(result));
+    expect(await run(tool, approved)).toContain(expected);
+    expect(command.mock.calls[6]![0]).toBe(plan.command);
+  }
+});
+
+test.each([
+  [{ enabled: true }, "enabled=false"],
+  [{ "trap-version": undefined }, "trap-version"],
+  [{ "engine-id-suffix": undefined }, "engine-id-suffix"],
+  [{ "trap-interfaces": undefined }, "trap-interfaces"],
+  [{ vrf: undefined }, "vrf"],
+] as const)("SNMP reset rejects unsafe changes %j", async (changes, expected) => {
+  snmpBefore({ ...snmpState, vrf: "management" });
+  const properties = JSON.parse(JSON.stringify({ ...snmp.properties, ...changes }));
+  expect(await run("reset_routeros_properties", { ...snmp, properties })).toContain(expected);
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("SNMP rejects raw community names, unknown IDs, invalid target lists and partial interface names before writing", async () => {
+  const tool = "reset_routeros_properties";
+  for (const properties of [
+    { "trap-community": "secret" },
+    { "trap-target": "192.0.2.10,host" },
+    { "trap-interfaces": "ether1,ether1" },
+    { "trap-generators": "start-trap,start-trap" },
+    { "trap-generators": "start" },
+    { "src-address": "192.0.2.0/24" },
+  ])
+    expect(await run(tool, { ...snmp, properties })).toMatch(/^Error:/);
+  expect(await run(tool, { ...snmp, trap_community_id: undefined })).toContain("trap_community_id");
+  expect(await run(tool, { ...snmp, menu: "/ip/dns" })).toContain("trap_community_id");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run(tool, snmp)).toContain("existing");
+  snmpBefore().mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(
+    await run(tool, { ...snmp, properties: { ...snmp.properties, "trap-interfaces": "eth" } }),
+  ).toContain("exact");
+  expect(command.mock.calls.at(-1)?.[0]).toContain('/interface find where name="eth"');
+});
+
+test("SNMP setters check saved fields even when a community is supplied and keep router errors private", async () => {
+  const input = {
+    menu: "/snmp",
+    confirm_menu: "/snmp",
+    trap_community_id: "*A",
+    properties: { "trap-version": 3, "trap-interfaces": "" },
+  };
+  for (const [result, expected] of [
+    [{ ...snmpState, "trap-interfaces": undefined }, "verified"],
+    [{ ...snmpState, "trap-interfaces": undefined, "trap-version": "1" }, "unconfirmed"],
+    [{ ...snmpState, "trap-community": "sensitive-name" }, "unconfirmed"],
+    [snmpState, "unconfirmed"],
+    [null, "unconfirmed"],
+  ] as const) {
+    command.mockReset().mockResolvedValueOnce("1");
+    if (result) command.mockResolvedValueOnce("").mockResolvedValueOnce(JSON.stringify(result));
+    else command.mockRejectedValueOnce(new Error("sensitive-name"));
+    const response = await run("configure_routeros_settings", input);
+    expect(response).toContain(expected);
+    expect(response).not.toContain("sensitive-name");
   }
 });
 

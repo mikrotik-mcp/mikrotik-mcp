@@ -30,6 +30,7 @@ import {
   appDefinitionFields,
   resetFields,
   resetSettingsFields,
+  resetCredentials,
   globalSetFields,
   supportsRowEdit,
   editorFields,
@@ -512,7 +513,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     const { values, switches, bare } = resetFields[menu]!;
     add(
       "reset_routeros_properties",
-      [Object.hasOwn(resetSettingsFields, menu) ? "" : "numbers", values, switches, bare]
+      [
+        Object.hasOwn(resetSettingsFields, menu) ? "" : "numbers",
+        values,
+        switches,
+        bare,
+        ...Object.keys(resetCredentials[menu] ?? {}),
+      ]
         .filter(Boolean)
         .join(" ")
         .split(" ")

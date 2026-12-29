@@ -1547,6 +1547,10 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
     expect(info.unset).toEqual([]);
     const names = [spec.values, spec.switches, spec.bare].filter(Boolean).join(" ").split(" ");
     expect([...info.values, ...info.switches]).toEqual(names);
+    if (menu === "/snmp") {
+      expect(info.credential_inputs).toEqual(["trap_community_id"]);
+      names.push("trap-community");
+    }
     expect(bindings(path, [])).toContainEqual(
       expect.objectContaining({
         tool: resetTool,

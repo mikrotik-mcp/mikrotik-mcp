@@ -775,6 +775,31 @@ For a page of [file metadata](https://manual.mikrotik.com/docs/system-informatio
 
 To inspect RouterOS packages, select `package-name`, `package-version`, `package-architecture` or `package-build-time`. On CHR 7.26rc4, RouterOS omits these values for relative file names. The tool uses full paths for package queries and restores the requested relative names in the result.
 
+## Reset SNMP notification settings
+
+Use [SNMP settings](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/snmp/) to select collectors and the events they receive. Use `configure_routeros_settings` to change individual fields. Use `reset_routeros_properties` to clear omitted settings. Reset stops the agent. Review the preview before repeating the request with its `confirm_target`.
+
+Read `/snmp/community` with `read_routeros_table`. Select an existing stable ID as `trap_community_id`. Never put a community name in the request or the reason. Replace the example ID, addresses and interface names with reviewed values.
+
+```json
+{
+  "menu": "/snmp",
+  "trap_community_id": "*A",
+  "properties": {
+    "enabled": false,
+    "trap-version": 3,
+    "trap-target": "192.0.2.10,2001:db8::10",
+    "trap-generators": "interfaces",
+    "trap-interfaces": "ether1,ether2",
+    "vrf": "main"
+  }
+}
+```
+
+Keep `enabled=false` and specify `trap-version` on reset. Include any existing `engine-id-suffix` or explicitly clear it with an empty string. Changing the engine ID can interrupt SNMPv3 monitoring. Specify `vrf` if the agent currently uses a different routing table. When resetting with the `interfaces` generator, list the interfaces or explicitly choose `all`.
+
+On CHR 7.26rc4, reset sometimes discarded an IPv6 `src-address`. The preview includes a second `set` for that address. The tool verifies stored settings after the write. Check community permissions and permitted source networks before separately enabling the service. Confirm receipt at each collector.
+
 ## Read SNMP identifiers, DHCP activity and certificates
 
 Use `read_routeros_table` with `{"menu":"/interface","print_mode":"oid","filters":[{"field":"name","value":"ether1"}]}` to list local [SNMP object identifiers](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/snmp/). For a singleton use `read_routeros_settings` with `{"menu":"/system/resource","print_mode":"oid"}`. Neither call contacts an SNMP agent or enables SNMP.

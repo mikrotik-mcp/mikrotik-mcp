@@ -3,6 +3,11 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "trap_community_id": {
+      "description": "For /snmp only. Select an existing /snmp/community by stable .id from read_routeros_table. Never pass the community name. Check the trap targets and version before changing the community.",
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
     "confirm_scripts": {
       "description": "Confirm that the named scripts have been reviewed for automatic execution.",
       "type": "boolean"
@@ -10,6 +15,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/snmp",
         "/interface/wifi/cap",
         "/interface/wifi/capsman",
         "/system/resource/hardware/usb-settings",

@@ -65,6 +65,7 @@ import {
   editorInputName,
   resetFields,
   resetSettingsFields,
+  resetCredentials,
   verifiedResetSettings,
   serviceResetFields,
   globalSetFields,
@@ -148,7 +149,12 @@ import {
   accountingInterval,
   ospfLinkTimer,
 } from "../core/schema";
-import { routerOSVersion, tlsVersionError, isRouterOS7253 } from "../core/routeros-v6";
+import {
+  routerOSVersion,
+  tlsVersionError,
+  isRouterOS7253,
+  isRouterOS725OrLater,
+} from "../core/routeros-v6";
 import {
   mac,
   managementKey,
@@ -630,7 +636,33 @@ const aaaFields = { "interim-update": scalarText(accountingInterval) };
 const listenPort = numericField(portNumber()).describe("Use a port from 1 to 65535.");
 const serviceCount = integer(1, 4294967295).describe("Use an integer from 1 to 4294967295.");
 const serviceAddress = z.union([z.ipv4(), z.ipv6()]).describe("Use a single IPv4 or IPv6 address.");
+const snmpList = z.string().refine((value) => {
+  const entries = value.split(",");
+  return new Set(entries).size === entries.length;
+});
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/snmp": {
+    "src-address": serviceAddress,
+    vrf: serviceName,
+    "trap-target": z
+      .string()
+      .refine((v) => !v || v.split(",").every((ip) => serviceAddress.safeParse(ip).success))
+      .describe(
+        "Comma-separated IPv4 or IPv6 addresses in collector order. Empty clears the targets.",
+      ),
+    "trap-generators": snmpList
+      .refine(
+        (v) =>
+          !v ||
+          v.split(",").every((g) => ["interfaces", "start-trap", "temp-exception"].includes(g)),
+      )
+      .describe(
+        "Comma-separated interfaces, start-trap or temp-exception without repeats. Empty clears the generators.",
+      ),
+    "trap-interfaces": snmpList.describe(
+      "Exact interface names separated by commas, all, or empty to clear. Omit duplicates.",
+    ),
+  },
   [logActionMenu]: {
     name: logActionName,
     "disk-file-name": z.string().min(1).describe("Use a unique file name."),
@@ -2227,6 +2259,7 @@ function resetSettingsError(
 }
 
 const resetInput = {
+  trap_community_id: settingsInput.trap_community_id,
   confirm_scripts: confirmScripts,
   menu: menuOf(resetFields),
   id: stableId.optional().describe("Stable .id for a row. Omit for a settings menu."),
@@ -3145,32 +3178,44 @@ export const routerConfigTools: ToolModule = [
       "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
-      const { menu, id, properties, confirm_target, confirm_scripts } = z
+      const { menu, id, properties, confirm_target, confirm_scripts, trap_community_id } = z
         .object(resetInput)
         .parse(input);
       const dhcp = dhcpPath(menu);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-        wifiControl(menu)
-          ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
-          : menu === logActionMenu
-            ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
-                logEmailNote
-              }`
-            : dhcp
-              ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
-              : menu === ipsecMode
-                ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-                : menu.startsWith("/tool/graphing/")
-                  ? " Omitted allow-address can expose graphs to all clients."
-                  : menu === "/system/clock"
-                    ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                    : ""
+        menu === "/snmp"
+          ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
+          : wifiControl(menu)
+            ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
+            : menu === logActionMenu
+              ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
+                  logEmailNote
+                }`
+              : dhcp
+                ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+                : menu === ipsecMode
+                  ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+                  : menu.startsWith("/tool/graphing/")
+                    ? " Omitted allow-address can expose graphs to all clients."
+                    : menu === "/system/clock"
+                      ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                      : ""
       }`;
+      if (trap_community_id && (menu !== "/snmp" || !properties))
+        return "Error: Supply trap_community_id with /snmp reset properties only.";
       const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
       if (properties === undefined)
-        return JSON.stringify({ menu, ...fieldsOf(spec, true), id_required: row, warning });
+        return JSON.stringify({
+          menu,
+          ...fieldsOf(spec, true),
+          id_required: row,
+          warning,
+          credential_inputs: resetCredentials[menu]
+            ? Object.values(resetCredentials[menu])
+            : undefined,
+        });
       if (row !== (id !== undefined))
         return row
           ? "Error: Supply one stable row ID."
@@ -3231,6 +3276,17 @@ export const routerConfigTools: ToolModule = [
           menu === flowMenu ? id : undefined,
         );
         if (problem) return problem;
+      }
+      if (menu === "/snmp") {
+        if (!trap_community_id || !(await exists("/snmp community", trap_community_id, ctx)))
+          return "Error: Supply trap_community_id from an existing /snmp/community row.";
+        cmd.set("trap-community", trap_community_id);
+        properties["trap-community"] = trap_community_id;
+        keys.push("trap-community");
+        // CHR 7.26rc4 can silently replace an IPv6 source with 0.0.0.0 during reset.
+        const source = properties["src-address"];
+        if (typeof source === "string" && source.includes(":"))
+          cmd.raw("; /snmp set").set("src-address", source);
       }
       if (menu === logActionMenu) {
         const error = await logActionError(ctx, properties, "reset", confirm_scripts, id);
@@ -3679,15 +3735,16 @@ export const routerConfigTools: ToolModule = [
       if (!trap_community_id || properties || unset) {
         const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
         if (problem) return problem;
-        if (menu === "/ip/socks" || wifiControl(menu)) {
+        if (menu === "/ip/socks" || menu === "/snmp" || wifiControl(menu)) {
           const error = await exactServiceNames(ctx, menu, changes);
           if (error) return error;
         }
       }
-      if (trap_community_id) {
+      if (trap_community_id && !(await exists("/snmp community", trap_community_id, ctx)))
+        return "Error: Refresh /snmp/community and select an existing stable ID.";
+      const verifySnmp = menu === "/snmp" && (await isRouterOS725OrLater(ctx));
+      if (trap_community_id && !verifySnmp) {
         const path = "/snmp community";
-        if (!(await exists(path, trap_community_id, ctx)))
-          return "Error: Refresh /snmp/community and select an existing stable ID.";
         // RouterOS accepts a stable ID but returns a name. Compare on-device only.
         const get = new Cmd(`${path} get`)
           .set("number", trap_community_id)
@@ -3725,14 +3782,23 @@ export const routerConfigTools: ToolModule = [
         Object.keys(changes).some((key) => Object.hasOwn(thermalFields, key))
       )
         return writeThermalSettings(cmd, changes, ctx);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (wifiControl(menu) && !looksLikeError(result)) {
+      if (trap_community_id) {
+        cmd.set("trap-community", trap_community_id);
+        changes["trap-community"] = trap_community_id;
+      }
+      const result = verifySnmp
+        ? await executeMikrotikCommand(cmd.build(), ctx).catch(() => "failed")
+        : await executeMikrotikCommand(cmd.build(), ctx);
+      if (verifySnmp && result.trim())
+        return "Error: SNMP settings unconfirmed. Read the settings before retrying.";
+      if (verifySnmp || (wifiControl(menu) && !looksLikeError(result))) {
+        const label = verifySnmp ? "SNMP" : "WiFi";
         const { values, switches } = fieldsOf(spec);
         const state = await readServiceState(
           ctx,
           menu,
           cli(menu),
-          new Set([...values, ...switches]),
+          new Set([...values, ...switches, ...Object.keys(resetCredentials[menu] ?? {})]),
         );
         const saved: Record<string, string> | undefined = state ? JSON.parse(state) : undefined;
         if (
@@ -3740,8 +3806,8 @@ export const routerConfigTools: ToolModule = [
           unset?.some((k) => Object.hasOwn(saved, k)) ||
           Object.entries(changes).some(([k, v]) => !serviceMatches(k, saved[k], v))
         )
-          return "Error: WiFi settings unconfirmed. Read the settings before retrying.";
-        return "Settings accepted. Requested WiFi settings verified.";
+          return `Error: ${label} settings unconfirmed. Read the settings before retrying.`;
+        return `Settings accepted. Requested ${label} settings verified.`;
       }
       if (menu === ipsecSettings && !looksLikeError(result)) {
         const settings = parseKeyValues(
@@ -5392,7 +5458,9 @@ export const routerConfigTools: ToolModule = [
           ? creationCredentials[a.menu]
           : a.operation === "set"
             ? editableCredentials[a.menu]
-            : undefined;
+            : a.operation === "reset"
+              ? resetCredentials[a.menu]
+              : undefined;
       const appFields =
         a.menu === "/app" && (a.operation === "edit" || a.operation === "set")
           ? Object.keys(appDefinitionFields)

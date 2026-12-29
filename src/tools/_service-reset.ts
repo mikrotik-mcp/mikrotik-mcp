@@ -4,7 +4,7 @@ import type { ToolContext } from "../core/context";
 import { Cmd, yesno, quoted } from "../core/routeros";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { executeMikrotikCommand } from "../core/connector";
-import { serviceResetFields } from "../core/routeros-config-fields";
+import { serviceResetFields, resetCredentials } from "../core/routeros-config-fields";
 import { proxyKiB } from "./web-proxy";
 
 type Values = Record<string, string | number | boolean>;
@@ -24,8 +24,13 @@ export async function readServiceState(
   args: ReadonlySet<string>,
 ) {
   const read = new Cmd(`${path} print as-value`);
+  // Only the stable ID may leave the router. A community name can grant access.
+  const project =
+    menu === "/snmp"
+      ? ':local ids [/snmp community find where name=($state->"trap-community")]; :set ($state->"trap-community") [:tostr $ids]; :set ($state->"engine-id"); '
+      : "";
   const cmd = new Cmd(
-    `:local state [${read.build()}]; :foreach k,v in=$state do={ :if ([:typeof $v]="time") do={ :set ($state->$k) [:tostr $v] } }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
+    `:local state [${read.build()}]; ${project}:foreach k,v in=$state do={ :if ([:typeof $v]="time") do={ :set ($state->$k) [:tostr $v] } }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
   );
   try {
     const parts = stateSchema.parse(JSON.parse(await executeMikrotikCommand(cmd.build(), ctx)));
@@ -35,7 +40,14 @@ export async function readServiceState(
       for (const key of ["send-email-to", "send-email-from", "send-smtp-server"])
         if (args.has(key)) parts[key] ??= "";
     const spec = serviceResetFields[menu]!;
-    const allowed = [spec.values, spec.switches].join(" ").split(" ");
+    const allowed = [spec.values, spec.switches, ...Object.keys(resetCredentials[menu] ?? {})]
+      .join(" ")
+      .split(" ");
+    if (menu === "/snmp") {
+      const id = parts["trap-community"];
+      if (typeof id !== "string" || !/^\*[0-9A-F]+$/i.test(id)) return;
+      if (args.has("trap-interfaces")) parts["trap-interfaces"] ??= [];
+    }
     const wifi = wifiControl(menu);
     if (wifi) {
       // WiFi omits inherited overrides, but reports enabled as an enum even with no overrides.
@@ -82,6 +94,7 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
   for (const [key, paths] of [
     ["vrf", ["/ip vrf"]],
     ["interfaces", links],
+    ["trap-interfaces", ["/interface"]],
     ["discovery-interfaces", links],
     ["slaves-datapath", ["/interface wifi datapath"]],
     ["mld-datapath", ["/interface wifi datapath"]],
@@ -99,14 +112,19 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
     )
       continue;
     if (key === "ca-certificate" && (names === "auto" || names === "none")) continue;
-    const list = key === "interfaces" || key === "discovery-interfaces" || key === "exclude-groups";
+    const list = [
+      "interfaces",
+      "trap-interfaces",
+      "discovery-interfaces",
+      "exclude-groups",
+    ].includes(key);
     if (names === "") {
       if (wifi && !list) return `Error: Supply an exact ${key} or use unset to clear the override.`;
       continue;
     }
     for (const name of new Set(list ? String(names).split(",") : [String(names)])) {
       if (!name.trim()) return `Error: Supply a complete name for ${key}.`;
-      if (!wifi && key === "interfaces" && name === "all") continue;
+      if (!wifi && (key === "interfaces" || key === "trap-interfaces") && name === "all") continue;
       let matches = 0;
       for (const path of paths) {
         const find = new Cmd(`${path} find where`).raw(`name=${quoted(name)}`);
@@ -122,6 +140,19 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
 export function serviceResetError(menu: string, current: Record<string, string>, values: Values) {
   if (menu === "/system/resource/hardware/usb-settings" && values.authorization === undefined)
     return "Error: Specify authorization explicitly. Reset can remove the USB authorization requirement.";
+  if (menu === "/snmp") {
+    if (values.enabled !== false || values["trap-version"] === undefined)
+      return "Error: Supply enabled=false and trap-version. Review community permissions before enabling SNMP separately.";
+    if (current.vrf !== "main" && !values.vrf)
+      return "Error: Specify vrf explicitly to avoid moving SNMP to main.";
+    if (current["engine-id-suffix"] && values["engine-id-suffix"] === undefined)
+      return "Error: Specify engine-id-suffix explicitly. Changing the engine ID can disrupt SNMPv3.";
+    if (
+      String(values["trap-generators"]).split(",").includes("interfaces") &&
+      !values["trap-interfaces"]
+    )
+      return "Error: Supply trap-interfaces explicitly for interface notifications.";
+  }
   if (menu === "/system/watchdog") {
     if (
       values["watchdog-timer"] === undefined ||
@@ -201,7 +232,7 @@ function prefixList(value: string, family: 4 | 6) {
 }
 
 /** RouterOS compresses IPv6 addresses but retains interface zones and DNS names. */
-function capAddresses(value: string) {
+function normalizedAddresses(value: string) {
   return value
     .split(",")
     .map((entry) => {
@@ -240,7 +271,11 @@ export function serviceMatches(
     const family = key === "allowed-addresses4" ? 4 : 6;
     return prefixList(actual, family) === prefixList(requested, family);
   }
-  if (key === "caps-man-addresses") return capAddresses(actual) === capAddresses(requested);
+  if (key === "trap-community") return actual.toUpperCase() === requested.toUpperCase();
+  if (key === "trap-interfaces")
+    return actual.split(",").sort().join(",") === requested.split(",").sort().join(",");
+  if (key === "caps-man-addresses" || key === "trap-target")
+    return normalizedAddresses(actual) === normalizedAddresses(requested);
   if (key === "watch-address" && requested !== "none" && actual !== "none") {
     const [want, zone] = requested.split("%"),
       [got, savedZone] = actual.split("%");
