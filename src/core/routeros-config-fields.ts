@@ -3040,7 +3040,12 @@ export const managementResetFields: FieldMap = {
   "/ip/service": { values: dedicatedEditFields["/ip/service"]!.values, switches: "disabled" },
   "/special-login": rowSetFields["/special-login"]!,
 };
+export const btrfsResetFields: FieldMap = {
+  "/disk/btrfs/filesystem": rowSetFields["/disk/btrfs/filesystem"]!,
+  "/disk/btrfs/subvolume": rowSetFields["/disk/btrfs/subvolume"]!,
+};
 export const resetFields: FieldMap = {
+  ...btrfsResetFields,
   ...managementResetFields,
   ...iotServerResetFields,
   ...certificateResetFields,

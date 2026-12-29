@@ -9205,6 +9205,13 @@ test("Btrfs local transfers protect destinations and distinguish row creation fr
   const create = (properties: Record<string, unknown>) =>
     run("add_routeros_item", { menu, confirm_menu: menu, properties });
   const send = { type: "send", fs: "pool", "send-subvolumes": "snap", file: "disk1/new.send" };
+  const stream = { type: "send", fs: "pool", "send-subvolumes": "snap" };
+  expect(await create(stream)).toContain("file or ssh-address");
+  for (const port of [0, 65536, "2.5"])
+    expect(await create({ ...stream, "ssh-address": "192.0.2.1", "ssh-port": port })).toMatch(
+      /^Error/,
+    );
+
   for (const extra of [
     { file: "../bad" },
     { file: "setup.npk" },

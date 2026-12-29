@@ -137,6 +137,7 @@ import {
   certificateResetFields,
   iotServerResetFields,
   managementResetFields,
+  btrfsResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -374,6 +375,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Object.keys(btrfsResetFields).map((menu) => [menu, "Btrfs"])),
   ...Object.fromEntries(
     Object.keys(managementResetFields).map((menu) => [menu, "Management access"]),
   ),
@@ -2745,6 +2747,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     "inactivity-timeout": inactivitySettings.inactivity_timeout,
   }),
   "/special-login": z.object({ channel: uint32Field }).partial(),
+  "/disk/btrfs/transfer": z.object({ "ssh-port": numericField(portNumber()) }).partial(),
   "/ip/service": z
     .object({
       port: numericField(portNumber()),
@@ -3848,6 +3851,13 @@ async function addBtrfsTransfer(
     (changes["send-parent"] !== undefined || changes["send-subvolumes"] !== undefined)
   )
     return "Error: Receive does not accept send parameters.";
+  if (
+    type === "send" &&
+    file === undefined &&
+    !copy_from &&
+    (typeof changes["ssh-address"] !== "string" || !changes["ssh-address"].trim())
+  )
+    return "Error: A Btrfs send requires a destination file or ssh-address.";
   if (file !== undefined || copy_from || type === "receive") {
     if (typeof file !== "string" || !dataPath.safeParse(file).success || reservedFile.test(file))
       return "Error: Supply a relative data file path.";
@@ -5169,6 +5179,11 @@ export const routerConfigTools: ToolModule = [
               return (
                 (await verifyRowSettings(ctx, path, id, properties)) ??
                 "Disabled user settings verified. RouterOS accepted the replacement password. It is write-only. Login was not tested."
+              );
+            if (Object.hasOwn(btrfsResetFields, menu))
+              return (
+                (await verifyRowSettings(ctx, path, id, properties)) ??
+                "Btrfs reset verified. Check mount paths before mounting."
               );
             if (Object.hasOwn(ipsecResetFields, menu))
               return (

@@ -6,6 +6,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/disk/btrfs/filesystem",
+        "/disk/btrfs/subvolume",
         "/user",
         "/user/group",
         "/ip/service",
@@ -401,7 +403,6 @@
         "/interface/lte",
         "/system/keymat-provider",
         "/user-manager/payment",
-        "/disk/btrfs/subvolume",
         "/disk/btrfs/transfer",
         "/dude/agent",
         "/dude/device",
@@ -424,7 +425,6 @@
         "/tool/calea",
         "/ip/firewall/calea",
         "/interface/bridge/calea",
-        "/disk/btrfs/filesystem",
         "/dude/ros/health",
         "/dude/ros/interface",
         "/dude/ros/neighbor",

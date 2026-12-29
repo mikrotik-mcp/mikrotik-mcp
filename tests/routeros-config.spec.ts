@@ -2002,6 +2002,21 @@ const fileCases: typeof hotspotCases = [
     {},
   ],
 ];
+const btrfsCases: typeof hotspotCases = [
+  ["/disk/btrfs/filesystem", { label: "pool", "default-subvolume": "<FS_ROOT>" }, {}],
+  [
+    "/disk/btrfs/subvolume",
+    {
+      fs: "pool",
+      name: "snap",
+      parent: "data",
+      "read-only": true,
+      mount: false,
+      mountpoint: "archive",
+    },
+    {},
+  ],
+];
 const managementCases: typeof hotspotCases = [
   [
     "/user",
@@ -3515,6 +3530,7 @@ test.each([
   ...hotspotCases,
   ...fileCases,
   ...proxyCases,
+  ...btrfsCases,
   ...managementCases,
   ...iotCases,
   ...eventCases,
@@ -3606,6 +3622,27 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu.startsWith("/disk/btrfs/")) {
+      const wrong = (extra: Record<string, unknown>) =>
+        run(resetTool, { ...request, properties: { ...properties, ...extra } });
+      expect(plan.command).toContain("!scrubbing and !balancing and !replacing and !missing-devs");
+      if (menu.endsWith("/filesystem")) {
+        expect(plan.command).toContain(
+          "/disk btrfs subvolume find where fs=pool and !dead and name=",
+        );
+        expect(await wrong({ "default-subvolume": "" })).toContain("Error:");
+      } else {
+        expect(plan.command).toContain("!default and !dead and !mounted and !mount");
+        expect(plan.command).toContain("snapshot=yes and parent=data");
+        for (const extra of [
+          { mount: true },
+          { name: "<FS_ROOT>" },
+          { mountpoint: "../bad" },
+          { parent: "" },
+        ])
+          expect(await wrong(extra)).toContain("Error:");
+      }
+    }
     if (menu === "/user" || menu === "/special-login" || menu === "/ip/service") {
       const wrong = (extra: Record<string, unknown>) =>
         run(resetTool, { ...request, properties: { ...properties, ...extra } });

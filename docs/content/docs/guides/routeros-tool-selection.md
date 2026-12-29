@@ -237,6 +237,15 @@ On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand s
 
 Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
 
+## Btrfs reset and transfer destinations
+
+Preview `reset_routeros_properties` by stable row ID and review the command before passing back `confirm_target`. Both [filesystem](https://manual.mikrotik.com/docs/cli-reference/disk/btrfs/filesystem/) and [subvolume](https://manual.mikrotik.com/docs/cli-reference/disk/btrfs/subvolume/) resets require a unique filesystem label, all devices present and no active scrub, balance or replacement.
+
+- For a filesystem, repeat `label` and choose a unique live `default-subvolume` on that filesystem. Use `<FS_ROOT>` for the root. This selection affects future mounts.
+- For an unmounted, non-default subvolume with automatic mounting off, repeat `fs`, `name`, `read-only` and `mount=false`. Supply a relative `mountpoint`. Repeat the snapshot's `parent` exactly or omit it for an ordinary subvolume. Review the new path before mounting.
+
+CHR 7.26rc4 advertised `/disk/btrfs/transfer/reset` but returned an internal error on a completed local send. To start another transfer, use `add_routeros_item` and choose a new destination file or an SSH address with an optional port from 1 to 65535. Copies require a different local file.
+
 ## Btrfs snapshot identity
 
 On CHR 7.25.3 and 7.26rc4, set the [subvolume](https://manual.mikrotik.com/docs/cli-reference/disk/btrfs/subvolume/) name, parent and read-only flag at creation. A read-only snapshot requires a parent. A copy can inherit the parent from an existing snapshot. Use `read_routeros_table` on `/disk/btrfs/subvolume` with `fs`, `name`, `fullname`, `uuid` and `read-only` to identify the resulting row. The temporary ID returned by RouterOS during creation can change immediately.

@@ -7,7 +7,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
 import { instanceAddressFilter, nodeAddress } from "./operations/manage-zerotier-membership";
 import { z } from "zod";
-import { byteQuota, tlsVersion } from "../core/schema";
+import { byteQuota, tlsVersion, dataPath } from "../core/schema";
 import { AllowedMethods, HostUniq, VlanRanges } from "./pppoe";
 import {
   ipsecResetFields,
@@ -17,6 +17,7 @@ import {
   certificateResetFields,
   iotServerResetFields,
   managementResetFields,
+  btrfsResetFields,
   resetFields,
   resetCredentials,
   tunnelResetFields,
@@ -55,6 +56,10 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/disk/btrfs/filesystem":
+    "Select an idle, complete filesystem. Repeat its unique label and supply one live default-subvolume name, including <FS_ROOT> for the root. A new default changes what future mounts expose.",
+  "/disk/btrfs/subvolume":
+    "Select an unmounted, non-default subvolume with mount=false. Repeat fs, name, read-only and the snapshot parent if present. Set a relative mountpoint. Omit parent for an ordinary subvolume.",
   "/user":
     "Repeat the inactive disabled account's name, group, address list, comment, inactivity policy and timeout. Use empty strings only for already empty lists or comments. Supply a new nonempty password in secret. Reset can clear password expiry. RouterOS does not return the password for verification.",
   "/user/group":
@@ -710,6 +715,50 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(btrfsResetFields, menu)) {
+    const error = `Error: ${accessWarnings[menu]}`;
+    const find = new Cmd(`${path} find where`).set(".id", id);
+    const filesystem = menu === "/disk/btrfs/filesystem";
+    const label = filesystem ? values.label : values.fs;
+    if (typeof label !== "string" || !label.trim()) return error;
+    const pool = new Cmd("/disk btrfs filesystem find where").set("label", label).build();
+    const idle = "and !scrubbing and !balancing and !replacing and !missing-devs";
+    let guard = `[:len [${pool}]]=1 and [:len [${pool} ${idle}]]=1`;
+    if (filesystem) {
+      const target = values["default-subvolume"];
+      if (typeof target !== "string" || !target.trim()) return error;
+      find.raw("and").set("label", label);
+      const volume = new Cmd("/disk btrfs subvolume find where")
+        .set("fs", label)
+        .raw("and !dead and")
+        .set("name", target);
+      guard += ` and [:len [${volume.build()}]]=1`;
+    } else {
+      // RouterOS rejects reset if any immutable snapshot setting is omitted or changed.
+      const { name, parent, "read-only": readonly } = values;
+      if (
+        typeof name !== "string" ||
+        !name.trim() ||
+        name === "<FS_ROOT>" ||
+        typeof readonly !== "boolean" ||
+        values.mount !== false ||
+        !dataPath.safeParse(values.mountpoint).success
+      )
+        return error;
+      find
+        .raw("and !default and !dead and !mounted and !mount and")
+        .set("fs", label)
+        .raw("and")
+        .set("name", name)
+        .raw("and")
+        .bool("read-only", readonly);
+      if (parent === undefined) find.raw("and !parent and !snapshot");
+      else if (typeof parent === "string" && parent.trim())
+        find.raw("and snapshot=yes and").set("parent", parent);
+      else return error;
+    }
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, guard);
+  }
   if (Object.hasOwn(managementResetFields, menu)) {
     const target = managementTarget(menu, path, id, values, inputs.secret);
     if (typeof target === "string") return target;
