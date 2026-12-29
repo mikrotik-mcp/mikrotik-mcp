@@ -17,12 +17,22 @@
       "type": "string"
     },
     "validity": {
-      "description": "Validity period, e.g. '30d'. Defaults to unlimited for new profiles. Copies inherit the source validity.",
+      "description": "Use unlimited or a whole number of seconds from 1 to 4294967295, e.g. 1h30m or 30d. Defaults to unlimited. Copies inherit the source validity.",
       "type": "string"
     },
     "price": {
-      "type": "number",
-      "minimum": 0
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 42949672.95
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d{0,7})(?:\\.\\d{1,2})?$"
+        }
+      ],
+      "description": "Use 0 to 42949672.95 in displayed units, with at most two decimal places and no leading zeros."
     },
     "starts_when": {
       "type": "string",
@@ -35,23 +45,25 @@
             {
               "type": "integer",
               "minimum": 1,
-              "maximum": 4294967295
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,9}$"
             },
             {
               "type": "string",
               "const": "unlimited"
             }
-          ]
+          ],
+          "description": "Use unlimited or 1 to 2147483647 simultaneous sessions."
         },
         {
           "type": "string",
           "const": "off"
-        },
-        {
-          "type": "string",
-          "pattern": "^[1-9]\\d{0,9}$"
         }
-      ]
+      ],
+      "description": "Use off to inherit the user limit, unlimited or 1 to 2147483647 simultaneous sessions."
     },
     "comment": {
       "type": "string"

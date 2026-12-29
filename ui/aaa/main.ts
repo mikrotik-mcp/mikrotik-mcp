@@ -84,7 +84,7 @@ const SECTIONS: Section[] = [
       { key: "name", label: "Name", required: true },
       { key: "password", label: "Password", type: "password", required: true },
       { key: "group", label: "Group" },
-      { key: "shared-users", label: "Shared users", type: "number" },
+      { key: "shared-users", label: "Shared users", placeholder: "1 or unlimited" },
       { key: "attributes", label: "Attributes" },
       { key: "caller-id", label: "Caller ID" },
       { key: "otp-secret", label: "OTP secret", type: "password" },
@@ -105,8 +105,8 @@ const SECTIONS: Section[] = [
     fields: [
       { key: "name", label: "Name", required: true },
       { key: "name-for-users", label: "Display name" },
-      { key: "validity", label: "Validity", placeholder: "30d" },
-      { key: "price", label: "Price", type: "number" },
+      { key: "validity", label: "Validity", placeholder: "30d or unlimited" },
+      { key: "price", label: "Price", placeholder: "0.00" },
       {
         key: "starts-when",
         label: "Starts when",

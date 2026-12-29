@@ -9,6 +9,7 @@ import {
   legacyRows,
 } from "../core/routeros-v6";
 import { z } from "zod";
+import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { accountingStatus } from "../core/schema";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -166,7 +167,9 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
       return `Error: ${a.value_name} in ${a.menu} requires RouterOS 7.26 or later.`;
   }
-  const asString = a.as_string ?? (!a.as_string_value && bgpTextField(a.menu, a.value_name));
+  const price = a.menu === "/user-manager/profile" && a.value_name === "price";
+  const asString =
+    a.as_string ?? (!a.as_string_value && (price || bgpTextField(a.menu, a.value_name)));
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
     .set("value-name", column ?? a.value_name)
@@ -210,6 +213,9 @@ const idInput = z.union([z.string().regex(rowId), z.string().regex(fileId)]);
 
 const inventoryInput = {
   ...valueInput,
+  as_string: valueInput.as_string.describe(
+    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths.",
+  ),
   ids_only: z
     .boolean()
     .optional()
@@ -549,6 +555,12 @@ export const inventoryTools: ToolModule = [
       const filters = [];
       for (const filter of a.filters ?? []) {
         const { field, value } = filter;
+        if (
+          a.menu === "/user-manager/profile" &&
+          field === "price" &&
+          !profilePrice.safeParse(value).success
+        )
+          return `Error: ${profilePrice.description}`;
         // by-romon holds a MAC address. Equality to "no" misses direct sessions.
         if (
           a.menu === "/user/active" &&
@@ -772,6 +784,8 @@ export const inventoryTools: ToolModule = [
             if (Object.hasOwn(row, source))
               item[key] =
                 health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
+          if (a.menu === "/user-manager/profile" && item.price !== undefined && !legacy)
+            item.price = profileAmount(item.price);
           return item;
         });
         if (
@@ -784,7 +798,13 @@ export const inventoryTools: ToolModule = [
           const key = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v ?? "") ?? ""));
           rows.sort((left, right) => {
             for (const { field, descending } of order) {
-              const diff = collator.compare(key(left[field]), key(right[field]));
+              const diff =
+                a.menu === "/user-manager/profile" &&
+                field === "price" &&
+                typeof left.price === "number" &&
+                typeof right.price === "number"
+                  ? left.price - right.price
+                  : collator.compare(key(left[field]), key(right[field]));
               if (diff) return descending ? -diff : diff;
             }
             return 0;

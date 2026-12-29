@@ -23,12 +23,12 @@ const edit = (fields: Record<string, string> = { profile: "10M-Standard" }) =>
 beforeEach(() => run.mockReset());
 
 test("ordinary edits and blank profile preserve existing assignments", async () => {
-  run.mockResolvedValue("");
+  run.mockResolvedValue("*1 name=alice");
   expect(
     (await updateAaaEntity(ctx, "um-users", "alice", { comment: "Updated", profile: "" })).ok,
   ).toBe(true);
   expect(run).toHaveBeenCalledExactlyOnceWith(
-    "/user-manager user set [find name=alice] comment=Updated",
+    expect.stringContaining("/user-manager user set numbers=$uid comment=Updated"),
     ctx,
   );
 });
@@ -131,7 +131,7 @@ test("combined rename and profile change uses the new name and never sends profi
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce(json(pending))
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*1 name=renamed")
     .mockResolvedValueOnce(json({ ...pending, user }))
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce(json({ ...pending, user, state: "running-active" }));
@@ -139,8 +139,8 @@ test("combined rename and profile change uses the new name and never sends profi
     (await updateAaaEntity(ctx, "um-users", "alice", { name: user, profile, comment: "Updated" }))
       .ok,
   ).toBe(true);
-  expect(writes()[0]).toBe(
-    `/user-manager user set [find where name=alice] name=${quoteValue(user)} comment=Updated`,
+  expect(writes()[0]).toContain(
+    `/user-manager user set numbers=$uid name=${quoteValue(user)} comment=Updated`,
   );
   expect(writes()[1]).toContain(`user=${quoteValue(user)} profile=${quoteValue(profile)}`);
   expect(commands().every((cmd) => !cmd.includes("\n"))).toBe(true);
@@ -199,4 +199,27 @@ test("profile verification tolerates case changes but rejects duplicate hex IDs"
     .mockResolvedValueOnce(json(active, { ...same, state: "used" }));
   expect((await edit()).ok).toBe(false);
   expect(writes()).toEqual([]);
+});
+
+test("an assignment waiting for first authentication is activated in place", async () => {
+  const pending = { ...target, state: "waiting" };
+  run
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(json(old, pending))
+    .mockResolvedValueOnce(json(old, pending))
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(json({ ...target, state: "running-active" }));
+  expect((await edit()).ok).toBe(true);
+  expect(writes()).toEqual([
+    "/user-manager user-profile activate-user-profile [find where .id=*2 user=alice profile=10M-Standard]",
+  ]);
+});
+test("zero matching account or profile rows never confirm an edit", async () => {
+  run.mockResolvedValue("");
+  for (const slug of ["um-users", "um-profiles"])
+    expect(await updateAaaEntity(ctx, slug, "missing", { comment: "new" })).toMatchObject({
+      ok: false,
+      reviewRequired: true,
+    });
 });

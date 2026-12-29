@@ -285,9 +285,19 @@ Use `edit_routeros_item` with the menu and ID alone to see which fields are avai
 
 Credential-bearing menus expose selected non-secret settings only. Traffic generator objects expose labels only. CALEA rows expose only their administrative comment. These edits cannot construct packets, start a stream, configure an interception target or replace credentials.
 
+## User Manager profiles and payments
+
+Enter a profile `price` in the units shown on the router, from 0 to 42949672.95 with up to two decimal places. For example, enter `1.99`. RouterOS returns `199` in raw `print as-value` output. The inventory, reports and price filters use `1.99`. For raw hundredths, request `value_name="price"` and `as_string=false` on one profile ID.
+
+Use `unlimited` or a positive whole number of seconds up to 4294967295 for `validity`. Durations such as `1h30m` work. CHR 7.26rc4 turned `10ms` into unlimited access. New profiles default to `unlimited`. Copies inherit the source validity. Both `shared_users` and `override_shared_users` accept 1 through 2147483647 or `unlimited`. Only the profile override accepts `off` to inherit the user limit.
+
+When editing a User Manager account, the dashboard activates a selected service profile immediately. This starts the validity period even for a profile waiting for first login. Leave the profile selector blank to keep pending assignments intact. The dashboard reuses a single matching waiting assignment and checks its ID after activation.
+
+Use `read_routeros_table` for `/user-manager/payment`. CHR 7.26rc4 rejected manual creation with internal error 3 and left the table empty, even with User Manager and profiles enabled. The payment gateway stayed disabled. On this build the tool stops before adding a payment row. For an existing transaction, `edit_routeros_item` checks the ID and verifies the new `user-message` on the router without returning its text.
+
 ## Additional record types
 
-`add_routeros_item` supports MACsec profiles, QKD provider settings, Modbus security rules and User Manager payment records. Use a named MACsec profile and check cipher support on both peers. Keep Modbus access limited to required clients and function codes. Do not supply credentials in comments or user messages. The payment record tool does not process a charge or set an approval status. Verify the new row by its returned ID.
+`add_routeros_item` supports MACsec profiles, QKD provider settings, Modbus security rules and, on supported releases, User Manager payment records. Use a named MACsec profile and check cipher support on both peers. Keep Modbus access limited to required clients and function codes. Do not supply credentials in comments or user messages. The payment record tool does not process a charge or set an approval status. Verify the new row by its returned ID.
 
 ## File previews
 

@@ -152,3 +152,27 @@ describe("AAA data operations", () => {
     expect(command.mock.calls.at(-1)?.[0]).toBe("/radius reset-counters");
   });
 });
+
+test("AAA forms share profile and account validation and supply mandatory validity", async () => {
+  const invalid: Record<string, string>[] = [
+    { price: "01.20" },
+    { price: "12.345" },
+    { validity: "0s" },
+    { "override-shared-users": "2147483648" },
+  ];
+  for (const fields of invalid) {
+    expect((await addAaaEntity(ctx, "um-profiles", { name: "lab", ...fields })).ok).toBe(false);
+    expect((await updateAaaEntity(ctx, "um-profiles", "lab", fields)).ok).toBe(false);
+  }
+  expect(
+    (await addAaaEntity(ctx, "um-users", { name: "lab", "shared-users": "2147483648" })).ok,
+  ).toBe(false);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("");
+  await addAaaEntity(ctx, "um-profiles", { name: "plan", price: "1.99" });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/user-manager profile add name=plan price=1.99 validity=unlimited",
+  );
+  await updateAaaEntity(ctx, "um-users", "lab", { "shared-users": "unlimited" });
+  expect(command.mock.calls[1]?.[0]).toContain("shared-users=unlimited");
+});

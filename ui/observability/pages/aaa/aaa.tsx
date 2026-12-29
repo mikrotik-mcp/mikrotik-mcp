@@ -1413,7 +1413,7 @@ const UM_USERS_CONFIG: EntityConfig = {
     { key: "name", label: "Name", required: true },
     { key: "password", label: "Password", type: "password", required: true },
     { key: "group", label: "Group", placeholder: "default" },
-    { key: "shared-users", label: "Shared users", type: "number", placeholder: "1" },
+    { key: "shared-users", label: "Shared users", placeholder: "1 or unlimited" },
     { key: "caller-id", label: "Caller ID (MAC)", placeholder: "AA:BB:CC:DD:EE:FF" },
     {
       key: "otp-secret",
@@ -1449,8 +1449,8 @@ const UM_PROFILES_CONFIG: EntityConfig = {
   fields: [
     { key: "name", label: "Name", required: true },
     { key: "name-for-users", label: "Display name" },
-    { key: "validity", label: "Validity", placeholder: "30d" },
-    { key: "price", label: "Price", type: "number" },
+    { key: "validity", label: "Validity", placeholder: "30d or unlimited" },
+    { key: "price", label: "Price", placeholder: "0.00" },
     {
       key: "starts-when",
       label: "Starts when",

@@ -5,6 +5,12 @@ import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({
+    board: "CHR QEMU",
+    version: { major: 7, minor: 26, raw: "7.26rc4" },
+  }),
+}));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
@@ -185,7 +191,7 @@ test("session limits include RouterOS named modes and user reads exclude credent
   command.mockResolvedValueOnce("").mockResolvedValueOnce("name=lab");
   await run("add_user_manager_profile", { name: "lab", override_shared_users: "off" });
   expect(command.mock.calls[0]?.[0]).toContain("validity=unlimited override-shared-users=off");
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("name=test");
+  command.mockResolvedValueOnce("*1 name=test");
   await run("update_user_manager_user", { name: "test", shared_users: "unlimited" });
   expect(command.mock.calls[2]?.[0]).toContain("shared-users=unlimited");
   command.mockResolvedValueOnce("name=test").mockResolvedValueOnce("name=test");
@@ -195,4 +201,153 @@ test("session limits include RouterOS named modes and user reads exclude credent
     expect(text).toContain("print detail proplist=name,disabled,group,shared-users");
     expect(text).not.toMatch(/password|otp-secret/);
   }
+});
+
+const planMenu = "/user-manager/profile";
+test.each([
+  ["validity", "0s"],
+  ["validity", "10ms"],
+  ["validity", "12.5s"],
+  ["validity", "4294967296s"],
+  ["price", 1.009],
+  ["price", "1.999"],
+  ["price", "01.20"],
+  ["price", -1],
+  ["price", "42949672.96"],
+  ["override_shared_users", 2147483648],
+  ["override_shared_users", "4294967295"],
+] as const)(
+  "rejects lossy profile %s=%s across create and both edit paths",
+  async (field, value) => {
+    await expect(
+      run("add_user_manager_profile", { name: "plan", [field]: value }),
+    ).rejects.toThrow();
+    await expect(
+      run("update_user_manager_profile", { id: "*1", confirm: true, [field]: value }),
+    ).rejects.toThrow();
+    expect(
+      await run("edit_routeros_item", {
+        menu: planMenu,
+        id: "*1",
+        confirm_target: `${planMenu} *1`,
+        properties: { [field.replaceAll("_", "-")]: value },
+      }),
+    ).toContain("Error:");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("profile amounts use decimal units and whole-second durations up to the device bounds", async () => {
+  command.mockResolvedValue("");
+  await run("add_user_manager_profile", {
+    name: "plan",
+    validity: "1.5h",
+    price: 0.29,
+    override_shared_users: "2147483647",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "validity=1.5h price=0.29 override-shared-users=2147483647",
+  );
+  await run("add_user_manager_profile", {
+    name: "max",
+    validity: "4294967295s",
+    price: "42949672.95",
+  });
+  expect(command.mock.calls[2]?.[0]).toContain("price=42949672.95");
+});
+test("account and bulk limits reject silent clamping and advertise the verified range", async () => {
+  const shared_users = 2147483648;
+  await expect(run("update_user_manager_user", { name: "one", shared_users })).rejects.toThrow();
+  await expect(
+    run("prepare_user_manager_output", {
+      request: { action: "batch", prefix: "test", count: 2, shared_users },
+      confirm_target: "batch test 2",
+    }),
+  ).rejects.toThrow();
+  const described = await run("describe_routeros_fields", {
+    menu: "/user-manager/user",
+    operation: "set",
+  });
+  expect(described).toContain("2147483647");
+  expect(command).not.toHaveBeenCalled();
+});
+test("profile reads and filters agree on units, while explicit raw get retains hundredths", async () => {
+  const input = { menu: planMenu, id: "*1", value_name: "price" };
+  command
+    .mockResolvedValueOnce(
+      '{"total":3,"rows":[{".id":"*1","price":109},{".id":"*2","price":120},{".id":"*3","price":0}]}',
+    )
+    .mockResolvedValueOnce("value=1.09")
+    .mockResolvedValueOnce("value=109");
+  const list = JSON.parse(
+    z
+      .string()
+      .parse(
+        await run("read_routeros_table", { menu: planMenu, fields: ["price"], order_by: "price" }),
+      ),
+  );
+  expect(list.rows.map((r: { price: number }) => r.price)).toEqual([0, 1.09, 1.2]);
+  expect(JSON.parse(z.string().parse(await run("read_routeros_table", input))).values.price).toBe(
+    "1.09",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain("value-name=price as-string");
+  expect(
+    JSON.parse(z.string().parse(await run("read_routeros_table", { ...input, as_string: false })))
+      .values.price,
+  ).toBe("109");
+  expect(command.mock.calls[2]?.[0]).not.toContain("as-string");
+  expect(
+    await run("read_routeros_table", {
+      menu: planMenu,
+      filters: [{ field: "price", value: "01.20" }],
+    }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+test("payment preview explains CHR rejection and add stops before writing on 7.26rc4 CHR", async () => {
+  const menu = "/user-manager/payment";
+  expect(await run("add_routeros_item", { menu })).toContain("CHR 7.26rc4");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { currency: "USD", price: 1, profile: "plan", user: "lab" },
+    }),
+  ).toMatch(/^Error: CHR 7.26rc4/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("payment message verifies the selected ID and never returns its text", async () => {
+  const menu = "/user-manager/payment";
+  const input = {
+    menu,
+    id: "*2",
+    confirm_target: `${menu} *2`,
+    properties: { "user-message": 'check "$x"' },
+  };
+  command
+    .mockResolvedValueOnce("true\r\n")
+    .mockResolvedValueOnce("false")
+    .mockRejectedValueOnce(new Error('check "$x"'));
+  expect(await run("edit_routeros_item", input)).toBe("Payment message verified.");
+  const wire = command.mock.calls[0]?.[0];
+  expect(wire).toContain("/user-manager payment find where .id=*2");
+  expect(wire).toContain("/user-manager payment get number=*2 value-name=user-message");
+  expect(wire).toContain("\\$x");
+  for (let i = 0; i < 2; i++)
+    expect(await run("edit_routeros_item", input)).toMatch(/^Error: Payment message unconfirmed/);
+});
+
+test("a missing or unverifiable user cannot report success or leak write errors", async () => {
+  for (const raw of ["", "Flags: X - DISABLED", "failure: password=fixture"]) {
+    command.mockResolvedValueOnce(raw);
+    const out = await run("update_user_manager_user", { name: "none", password: "fixture" });
+    expect(out).toContain("unconfirmed");
+    expect(out).not.toContain("fixture");
+  }
+  command.mockResolvedValueOnce("*F X name=new shared-users=2");
+  expect(
+    await run("update_user_manager_user", { name: "one", new_name: "new", shared_users: 2 }),
+  ).toContain("updated successfully");
+  const wire = command.mock.calls.at(-1)?.[0];
+  expect(wire).toContain('find where name="one"');
+  expect(wire).toContain('where .id=$uid and name="new" and shared-users=2');
 });

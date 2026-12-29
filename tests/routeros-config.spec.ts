@@ -22,6 +22,10 @@ import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ board: "test", version: null }),
+  peekCapabilities: () => undefined,
+}));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}, context = ctx) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
@@ -119,6 +123,21 @@ test("every supported table edit binds exactly one present row and one selected 
     if (spec.values?.split(" ").includes("comment"))
       expect(cliToolForQuery(`${menu}/comment`)).toBe("edit_routeros_item");
     if (spec.unset) expect(cliToolForQuery(`${menu}/unset`)).toBe("edit_routeros_item");
+    if (menu === "/user-manager/payment") {
+      command.mockResolvedValueOnce("true");
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          confirm_target: `${menu} *A`,
+          id: "*A",
+          properties: { "user-message": "lab" },
+        }),
+      ).toBe("Payment message verified.");
+      expect(command.mock.calls.map(([text]) => text)).toEqual([
+        ':if ([:len [/user-manager payment find where .id=*A]] = 1) do={ /user-manager payment set numbers=*A user-message=lab; :put ([:tostr [/user-manager payment get number=*A value-name=user-message]] = "lab") }',
+      ]);
+      continue;
+    }
     const template = menu === "/routing/isis/interface-template";
     const snapshot = template ? '[{".id":"*A","levels":["l1"]}]' : "1";
     command

@@ -78,7 +78,7 @@ export function UserProfileField({
       </div>
       <span className="monitor-hint">
         {user
-          ? "Choose the profile this user should use. Save to activate your selection."
+          ? "Saving activates the selected profile immediately, including plans waiting for first login."
           : "Assign a service profile as part of creating this user."}
       </span>
       {user && data && (

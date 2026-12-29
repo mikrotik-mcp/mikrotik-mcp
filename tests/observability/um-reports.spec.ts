@@ -625,3 +625,15 @@ describe("User Manager accounting reports", () => {
     }
   });
 });
+
+test("display profile prices once without mutating raw cached hundredths", () => {
+  const s = snapshot();
+  s.sources.profiles.rows = [{ price: "199" }, { price: "0" }, { name: "unknown" }];
+  for (let n = 0; n < 2; n++)
+    expect(buildUmReport(s, query()).inventory.profiles).toEqual([
+      { price: "1.99" },
+      { price: "0" },
+      { name: "unknown" },
+    ]);
+  expect(s.sources.profiles.rows[0]?.price).toBe("199");
+});

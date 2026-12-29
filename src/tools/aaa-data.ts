@@ -12,11 +12,12 @@
  * Allowed attribute keys are whitelisted per entity so a request can only set
  * the fields the matching tool exposes (never an arbitrary RouterOS option).
  */
+import { profileFields, userFields } from "../core/user-manager-fields";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { commandUnsupported, isEmpty, looksLikeError, quoteValue, Cmd } from "../core/routeros";
 import { parseKeyValues, parseRecords } from "../core/routeros-parse";
-import { updateUmUserWithProfile } from "./um-user-profile";
+import { editUmRecord, updateUmUserWithProfile } from "./um-user-profile";
 
 export const UM_NOT_AVAILABLE =
   "User Manager is not available on this device (the user-manager package is not installed).";
@@ -217,6 +218,17 @@ export async function listAaaEntity(ctx: ToolContext, slug: string): Promise<Aaa
   };
 }
 
+function checkUmFields(slug: string, fields: AaaRow): OpResult | undefined {
+  const limits =
+    slug === "um-profiles" ? profileFields : slug === "um-users" ? userFields : undefined;
+  if (!limits) return;
+  for (const [key, schema] of Object.entries(limits)) {
+    const value = fields[key];
+    if (value !== undefined && value !== "" && !schema.safeParse(value).success)
+      return { ok: false, message: `${key} — ${schema.description}` };
+  }
+}
+
 /** Keep only whitelisted, non-empty attribute keys for an entity. */
 function pickFields(entity: AaaEntity, fields: AaaRow): [string, string][] {
   return entity.fields
@@ -236,6 +248,8 @@ export async function addAaaEntity(
   fields: AaaRow,
 ): Promise<OpResult> {
   const entity = entityFor(slug);
+  const error = checkUmFields(slug, fields);
+  if (error) return error;
   if (entity.readonly) return { ok: false, message: `${slug} is read-only.` };
   // A profile is an assignment, not an attribute accepted by /user-manager user add.
   const profile = slug === "um-users" ? fields.profile : undefined;
@@ -262,6 +276,7 @@ export async function addAaaEntity(
   }
   const pairs = pickFields(entity, fields);
   if (pairs.length === 0) return { ok: false, message: "No fields supplied." };
+  if (slug === "um-profiles" && !fields.validity) pairs.push(["validity", "unlimited"]);
   const cmd = applyFields(new Cmd(`/${entity.menu} add`), pairs).build();
   const out = await executeMikrotikCommand(cmd, ctx);
   if (commandUnsupported(out)) return { ok: false, message: UM_NOT_AVAILABLE };
@@ -300,11 +315,32 @@ export async function updateAaaEntity(
   fields: AaaRow,
 ): Promise<OpResult> {
   const entity = entityFor(slug);
+  const error = checkUmFields(slug, fields);
+  if (error) return error;
   if (entity.readonly) return { ok: false, message: `${slug} is read-only.` };
   const pairs = pickFields(entity, fields);
   if (slug === "um-users" && fields.profile !== undefined && fields.profile !== "")
     return updateUmUserWithProfile(ctx, id, fields.profile, pairs);
   if (pairs.length === 0) return { ok: false, message: "No updates supplied." };
+  if (slug === "um-users" || slug === "um-profiles") {
+    const user = slug === "um-users";
+    const reply = await editUmRecord(
+      ctx,
+      user ? "user" : "profile",
+      id,
+      fields.name || id,
+      applyFields(new Cmd(""), pairs),
+      fields[user ? "shared-users" : "override-shared-users"] || undefined,
+    );
+    if (reply === null) return { ok: false, message: UM_NOT_AVAILABLE };
+    return reply
+      ? { ok: true, message: "Updated." }
+      : {
+          ok: false,
+          reviewRequired: true,
+          message: "Update unconfirmed. Refresh the table before retrying.",
+        };
+  }
   const cmd = applyFields(new Cmd(`/${entity.menu} set ${findClause(entity, id)}`), pairs).build();
   const out = await executeMikrotikCommand(cmd, ctx);
   if (commandUnsupported(out)) return { ok: false, message: UM_NOT_AVAILABLE };

@@ -50,6 +50,8 @@ import { addressInterval, numeric } from "../core/address-interval";
 import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, vlanRanges } from "./bridge";
+import { getCapabilities } from "../core/capability-cache";
+import { profileFields, userFields } from "../core/user-manager-fields";
 import { verifyTunnelDscp, tunnelMacError } from "./ipv6-tunnels";
 import { eventScriptError, prepareRowScripts, inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
@@ -143,6 +145,11 @@ function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    ...(menu === "/user-manager/payment" &&
+      creating && {
+        warning:
+          "CHR 7.26rc4 rejects manual payment creation. Read the transaction table with read_routeros_table.",
+      }),
     credential_inputs: inputs ? Object.values(inputs) : undefined,
     cmr_actions: menu === "/cmr/alert" ? cmrActionFields : undefined,
     app_definition: menu === "/app" && !creating ? appDefinitionFields : undefined,
@@ -236,6 +243,8 @@ const ospfLinkFields = {
   "transmit-delay": ospfTimer,
 };
 const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/user-manager/profile": profileFields,
+  "/user-manager/user": userFields,
   "/routing/ospf/area": { "default-cost": ospfAreaCost },
   "/routing/ospf/area/range": { cost: ospfAreaCost },
   "/routing/ospf/interface": ospfLinkFields,
@@ -2614,6 +2623,21 @@ export const routerConfigTools: ToolModule = [
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
       if (menu === isisTemplate) return editIsisTemplate(ctx, id, cmd, changes, unset);
+      if (menu === "/user-manager/payment") {
+        const message = changes["user-message"];
+        if (typeof message !== "string") return "Error: Supply user-message as text.";
+        const find = new Cmd("/user-manager payment find where").set(".id", id);
+        const get = new Cmd("/user-manager payment get")
+          .set("number", id)
+          .set("value-name", "user-message");
+        const query = new Cmd(
+          `:if ([:len [${find.build()}]] = 1) do={ ${cmd.build()}; :put ([:tostr [${get.build()}]] = ${quoted(message)}) }`,
+        ).build();
+        const result = await executeMikrotikCommand(query, ctx).catch(() => "");
+        return result.trim() === "true"
+          ? "Payment message verified."
+          : "Error: Payment message unconfirmed. Verify the record before retrying.";
+      }
       const bgpFile =
         menu === "/routing/bgp/template" && typeof changes["save-to"] === "string"
           ? changes["save-to"]
@@ -2978,6 +3002,11 @@ export const routerConfigTools: ToolModule = [
       if (typeof verifyScripts === "string") return verifyScripts;
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      if (menu === "/user-manager/payment") {
+        const caps = await getCapabilities(ctx.device);
+        if (caps.version?.raw === "7.26rc4" && /^CHR(?: |$)/.test(caps.board))
+          return "Error: CHR 7.26rc4 rejects manual User Manager payment creation. Read existing transactions with read_routeros_table.";
+      }
       if (
         menu === "/ip/hotspot/profile" &&
         changes["rate-limit"] &&

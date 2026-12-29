@@ -1,8 +1,42 @@
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
-import { Cmd, commandUnsupported, looksLikeError } from "../core/routeros";
+import { Cmd, commandUnsupported, looksLikeError, quoted } from "../core/routeros";
 import type { OpResult } from "./aaa-data";
+
+export const publicUserFields = "name,disabled,group,shared-users,caller-id,attributes,comment";
+
+// A set with an empty [find] succeeds silently. Bind and read back the same ID even on rename.
+export async function editUmRecord(
+  ctx: ToolContext,
+  kind: "user" | "profile",
+  name: string,
+  updated: string,
+  changes: Cmd,
+  limit?: string | number,
+) {
+  const path = `/user-manager ${kind}`;
+  const fields = kind === "user" ? publicUserFields : "name,price,validity,override-shared-users";
+  const read = new Cmd(`${path} print detail show-ids proplist=${fields} where .id=$uid`).raw(
+    `and name=${quoted(updated)}`,
+  );
+  if (limit !== undefined)
+    read.raw("and").set(kind === "user" ? "shared-users" : "override-shared-users", limit);
+  const query = new Cmd(
+    `:local handle [${path} find where name=${quoted(name)}]; :if ([:len $handle]=1) do={ :local uid [:pick $handle 0];`,
+  )
+    .raw(`${path} set numbers=$uid`)
+    .raw(changes.build().trim())
+    .raw(";")
+    .raw(read.build())
+    .raw("}")
+    .build();
+  const reply = await executeMikrotikCommand(query, ctx).catch((error) =>
+    commandUnsupported(String(error)) ? "bad command name" : "",
+  );
+  if (commandUnsupported(reply)) return null;
+  return !looksLikeError(reply) && /^[ \t]*\*[\dA-F]+\s/im.test(reply) ? reply : undefined;
+}
 
 const assignmentSchema = z
   .array(
@@ -13,7 +47,7 @@ const assignmentSchema = z
         .toUpperCase(),
       user: z.string(),
       profile: z.string(),
-      state: z.enum(["running-active", "running active", "running", "used"]),
+      state: z.enum(["waiting", "running-active", "running active", "running", "used"]),
     }),
   )
   .max(1000);
@@ -94,10 +128,12 @@ export async function updateUmUserWithProfile(
         throw new Error("Router rejected update");
     };
     if (pairs.length) {
-      const selector = new Cmd("find where").set("name", user).build();
-      const command = new Cmd("/user-manager user set").raw(`[${selector}]`);
-      for (const [key, value] of pairs) command.set(key, value);
-      await write(command.build());
+      const changes = new Cmd("");
+      for (const [key, value] of pairs) changes.set(key, value);
+      writeAttempted = true;
+      const limit = pairs.find(([key]) => key === "shared-users")?.[1];
+      if (!(await editUmRecord(ctx, "user", user, renamed, changes, limit)))
+        throw new Error("User update unconfirmed");
     }
     // A rename updates RouterOS references. Re-read before using any assignment ID.
     rows = await assignments(ctx, renamed);

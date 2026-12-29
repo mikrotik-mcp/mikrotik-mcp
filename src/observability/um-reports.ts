@@ -1,3 +1,4 @@
+import { profileAmount } from "../core/user-manager-fields";
 import type { ToolContext } from "../core/context";
 import { createContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
@@ -794,7 +795,10 @@ export function buildUmReport(snapshot: UmSnapshot, query: UmReportQuery) {
       pages,
     },
     inventory: {
-      profiles: sources.profiles.rows,
+      // Persisted snapshots keep raw RouterOS units. Convert only on display.
+      profiles: sources.profiles.rows.map((row) =>
+        row.price === undefined ? row : { ...row, price: String(profileAmount(row.price)) },
+      ),
       limitations: sources.limitations.rows,
       profileLimits: sources.profileLimits.rows,
       assignments: sources.assignments.rows.filter((r) => !query.user || r.user === query.user),

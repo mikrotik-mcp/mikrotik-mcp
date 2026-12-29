@@ -1,4 +1,10 @@
 import { addSelectors, addVerifiedRow } from "./_create-rule";
+import {
+  sessionLimit,
+  profileLimit,
+  profilePrice,
+  profileValidity,
+} from "../core/user-manager-fields";
 import { routerOSVersion } from "../core/routeros-v6";
 import { rowId, rowOperation } from "./_row-operation";
 import {
@@ -31,6 +37,7 @@ import {
   quoted,
 } from "../core/routeros";
 import { redactSecrets } from "../utils";
+import { editUmRecord, publicUserFields } from "./um-user-profile";
 import { provisionUserManagerRouter } from "./user-manager-nas";
 
 const NOT_AVAILABLE = "User Manager is not available on this device (package not installed).";
@@ -39,15 +46,6 @@ const accountingId = z
   .string()
   .min(1)
   .describe("Exact acct-session-id as text, including leading zeros.");
-const sessionLimit = z.union([z.number().int().min(1).max(4294967295), z.literal("unlimited")]);
-const profileLimit = z.union([
-  sessionLimit,
-  z.literal("off"),
-  z
-    .string()
-    .regex(/^[1-9]\d{0,9}$/)
-    .refine((v) => Number(v) <= 4294967295),
-]);
 const characterSets = z
   .array(z.enum(["uppercase", "lowercase", "numbers"]))
   .min(1)
@@ -79,7 +77,6 @@ const reportColumns = z
   .max(14)
   .refine((v) => new Set(v).size === v.length);
 // RouterOS does not accept .id in the User Manager proplist.
-const publicUserFields = "name,disabled,group,shared-users,caller-id,attributes,comment";
 const userManagerToolsDefs: ToolModule = [
   // ── SETTINGS `/user-manager` ──────────────────────────────────────────────
   defineTool({
@@ -181,7 +178,7 @@ const userManagerToolsDefs: ToolModule = [
       name: z.string().describe("Login name for the user"),
       password: z.string().describe("Login password for the user"),
       group: z.string().optional(),
-      shared_users: sessionLimit.optional().describe("Max simultaneous sessions"),
+      shared_users: sessionLimit.optional(),
       attributes: z.string().optional().describe("Custom RADIUS attributes"),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
       otp_secret: z
@@ -311,7 +308,7 @@ const userManagerToolsDefs: ToolModule = [
     title: "Update User Manager RADIUS User",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing User Manager RADIUS user (`/user-manager user set [find name=...]`)" +
+      "Modifies an existing User Manager RADIUS user (`/user-manager user set` by stable ID after an exact name lookup)" +
       " — change name, password, group, shared-users limit, RADIUS attributes, comment, or" +
       " enabled/disabled state. Locate the user by its current `name` (from" +
       " list_user_manager_users or get_user_manager_user). Returns the updated record with" +
@@ -331,7 +328,7 @@ const userManagerToolsDefs: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating User Manager user: name=${a.name}`);
-      const cmd = new Cmd(`/user-manager user set [find name=${quoted(a.name)}]`)
+      const cmd = new Cmd("")
         .opt("name", a.new_name)
         .opt("password", a.password)
         .opt("group", a.group)
@@ -341,20 +338,19 @@ const userManagerToolsDefs: ToolModule = [
         .opt("otp-secret", a.otp_secret)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result))
-        return `Failed to update User Manager user: ${redactSecrets(result)}`;
-
-      const target = a.new_name ?? a.name;
-      const details = await executeMikrotikCommand(
-        `/user-manager user print detail proplist=${publicUserFields} where name=${quoted(target)}`,
+        .unset(a.unset);
+      if (!cmd.build().trim()) return "No updates specified.";
+      const details = await editUmRecord(
         ctx,
+        "user",
+        a.name,
+        a.new_name ?? a.name,
+        cmd,
+        a.shared_users,
       );
+      if (details === null) return NOT_AVAILABLE;
+      if (!details)
+        return "Error: User Manager user update unconfirmed. Verify the name and current settings before retrying.";
       return `User Manager user updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
@@ -406,13 +402,12 @@ const userManagerToolsDefs: ToolModule = [
         .string()
         .optional()
         .describe("Display name shown to users. On copies this defaults to the new profile name."),
-      validity: z
-        .string()
+      validity: profileValidity
         .optional()
         .describe(
-          "Validity period, e.g. '30d'. Defaults to unlimited for new profiles. Copies inherit the source validity.",
+          `${profileValidity.description} Defaults to unlimited. Copies inherit the source validity.`,
         ),
-      price: z.number().min(0).optional(),
+      price: profilePrice.optional(),
       starts_when: z.enum(["assigned", "first-auth"]).optional(),
       override_shared_users: profileLimit.optional(),
       comment: z.string().optional(),
@@ -1250,10 +1245,10 @@ const userManagerToolsDefs: ToolModule = [
     fields: {
       name: z.string().trim().min(1).optional(),
       name_for_users: z.string().trim().min(1).optional(),
-      validity: z.string().trim().min(1).optional(),
+      validity: profileValidity.optional(),
       starts_when: z.enum(["first-auth", "assigned"]).optional(),
       override_shared_users: profileLimit.optional(),
-      price: z.string().trim().min(1).optional(),
+      price: profilePrice.optional(),
       comment: z.string().optional(),
     },
   }),
