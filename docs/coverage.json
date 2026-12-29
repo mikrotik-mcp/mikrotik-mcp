@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1508,
+  "toolCount": 1509,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -729,6 +729,7 @@
     {
       "slug": "dns",
       "tools": [
+        "add_dns_forwarder",
         "list_dns_forwarders",
         "set_dns_servers",
         "get_dns_settings",
