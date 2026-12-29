@@ -1,7 +1,7 @@
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { unsetProperties } from "../core/schema";
-import { Cmd, looksLikeError } from "../core/routeros";
+import { Cmd, looksLikeError, parseItemId } from "../core/routeros";
 import { DANGEROUS, defineTool } from "../core/registry";
 import { executeMikrotikCommand } from "../core/connector";
 
@@ -56,10 +56,10 @@ export async function resolveSingleRowId(
     find.set(field, value);
   else return undefined;
   const result = await executeMikrotikCommand(`:put [${find.build()}]`, ctx);
-  const parsed = rowId.safeParse(result.trim());
-  if (!parsed.success || (numbers && parsed.data.toLowerCase() !== numbers.toLowerCase()))
+  const id = parseItemId(result);
+  if (!id?.startsWith("*") || (numbers && id.toLowerCase() !== numbers.toLowerCase()))
     return undefined;
-  return parsed.data;
+  return id;
 }
 
 export function resolveAddressId(

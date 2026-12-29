@@ -352,6 +352,20 @@ test("reject a duplicate disk file and unreviewed script edits", async () => {
   );
   expect(command).toHaveBeenCalledOnce();
 });
+test.each(["0", "*B;*C", "*B\n*D", "*B trailing", "*B\u0000", "*"])(
+  "logging filters reject an invalid device response %j before a second command",
+  async (id) => {
+    command.mockResolvedValueOnce(id);
+    expect(await run("list_logging_rules", { action_filter: "memory" })).toContain("No logging");
+    expect(command).toHaveBeenCalledTimes(1);
+  },
+);
+test("logging filters preserve the exact hexadecimal ID from the device", async () => {
+  command.mockResolvedValueOnce(" *00aB\r\n").mockResolvedValueOnce(".id=*1 topics=info");
+  await run("list_logging_rules", { action_filter: "memory" });
+  expect(command.mock.lastCall?.[0]).toContain("print as-value where action=*00aB]");
+});
+
 test("exact logging action lookup protects listing, creation, update and deletion", async () => {
   command.mockResolvedValue("");
   for (const [name, args] of [
