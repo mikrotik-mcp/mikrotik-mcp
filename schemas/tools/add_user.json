@@ -18,8 +18,13 @@
       "type": "string"
     },
     "group": {
-      "default": "read",
+      "description": "Exact group. Defaults to read for ordinary creation. Required when copying.",
       "type": "string"
+    },
+    "copy_from": {
+      "description": "Local .id from list_users with show_ids. Requires disabled=true, a new password, group and name. Omitted address and inactivity settings are inherited.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "address": {
       "type": "string"

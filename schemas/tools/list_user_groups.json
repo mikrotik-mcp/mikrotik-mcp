@@ -3,6 +3,10 @@
   "title": "list_user_groups",
   "type": "object",
   "properties": {
+    "show_ids": {
+      "description": "Include stable .id values for copy_from.",
+      "type": "boolean"
+    },
     "name_filter": {
       "type": "string"
     },

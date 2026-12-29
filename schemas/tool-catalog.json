@@ -71849,7 +71849,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a local user account (`/user add`) — grants interactive access to the router via SSH, Winbox, web, telnet, or API. The `group` parameter (default: `read`) sets permissions; built-in groups are `read`, `write`, `full`; use `add_user_group` to create custom groups. Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. Returns the created account's full detail including its `.id`.",
+      "description": "Create a local user account (`/user add`) — grants interactive access to the router via SSH, Winbox, web, telnet, or API. The `group` parameter (default: `read`) sets permissions; built-in groups are `read`, `write`, `full`; use `add_user_group` to create custom groups. Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. Copies return the verified account ID. Other creations return account details.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -71869,8 +71869,13 @@
             "type": "string"
           },
           "group": {
-            "default": "read",
+            "description": "Exact group. Defaults to read for ordinary creation. Required when copying.",
             "type": "string"
+          },
+          "copy_from": {
+            "description": "Local .id from list_users with show_ids. Requires disabled=true, a new password, group and name. Omitted address and inactivity settings are inherited.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "address": {
             "type": "string"
@@ -71895,11 +71900,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List local router user accounts (`/user print`) — shows each account's group, address restriction, and enabled/disabled state. Supports optional filters: `name_filter` (name substring match), `group_filter` (exact group name), `disabled_only`. Note: `active_only` is accepted by the schema but is not applied as a filter — it has no effect on the output. Passwords are redacted from output. For currently logged-in sessions use `get_active_users`. For PPP dial-in secrets use `create_ppp_secret`.",
+      "description": "List local router user accounts (`/user print`) — shows each account's group, address restriction, and enabled/disabled state. Supports optional filters: `name_filter` (name substring match), `group_filter` (exact group name), `disabled_only`. Use active_only for accounts with at least one local (non-RADIUS) session. Passwords are redacted from output. For currently logged-in sessions use `get_active_users`. For PPP dial-in secrets use `create_ppp_secret`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Include stable .id values for copy_from.",
+            "type": "boolean"
+          },
           "name_filter": {
             "type": "string"
           },
@@ -72059,13 +72068,18 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a custom user group (`/user group add`) that defines a named permission policy for router access. List permissions individually. Prefix a permission with ! to deny it. Unlisted permissions are denied. Omitting policy grants no permissions. The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. Returns the created group's full detail.",
+      "description": "Create a custom user group (`/user group add`) that defines a named permission policy for router access. List permissions individually. Prefix a permission with ! to deny it. Unlisted permissions are denied. Omitting policy grants no permissions. The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. Copies return the verified group ID. Other creations return group details.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string"
+          },
+          "copy_from": {
+            "description": "Group .id from list_user_groups with show_ids. Copies skin and comment unless overridden. Supply all desired grants. No grants by default.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "policy": {
             "default": [],
@@ -72139,6 +72153,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Include stable .id values for copy_from.",
+            "type": "boolean"
+          },
           "name_filter": {
             "type": "string"
           },

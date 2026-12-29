@@ -169,6 +169,11 @@ An import checks the new interface ID, disabled flag and peer count. If verifica
 
 ## SSH identities and local accounts
 
+Use `list_users` or `list_user_groups` with `show_ids=true` for the source `.id`. The `active_only` filter on `list_users` matches local accounts with a non-RADIUS session, including the account running the query.
+
+- To copy a group, pass `copy_from` and a new name to `add_user_group`. List every permission to grant in `policy`. The tool explicitly denies all other rights and verifies the result. On CHR 7.26rc4 an empty native policy inherited the source grants when copying.
+- To copy a local account, use `add_user` with `copy_from`, a new name, a fresh password, an exact group and `disabled=true`. Review the copied address restrictions and inactivity settings before enabling the account. The tool verifies the new ID, name, group and disabled state without reading the password.
+
 Keep independent administrative access when changing login settings. RouterOS can delete a local source file after importing a key.
 
 - For incoming connections, `set_user_ssh_keys` imports a public key file for `username`. The default SSH policy can stop accepting password login for that user. Check the resulting fingerprint with `list_user_ssh_keys`.

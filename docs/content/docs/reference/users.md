@@ -33,31 +33,33 @@ description: "Users, groups, active sessions and SSH keys (`/user`)."
 
 **Add Local User Account** · Risk: **write**
 
-Create a local user account (`/user add`) — grants interactive access to the router via SSH, Winbox, web, telnet, or API. The `group` parameter (default: `read`) sets permissions; built-in groups are `read`, `write`, `full`; use `add_user_group` to create custom groups. Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. Returns the created account's full detail including its `.id`.
+Create a local user account (`/user add`) — grants interactive access to the router via SSH, Winbox, web, telnet, or API. The `group` parameter (default: `read`) sets permissions; built-in groups are `read`, `write`, `full`; use `add_user_group` to create custom groups. Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. Copies return the verified account ID. Other creations return account details.
 
-| Parameter            | Required | Definition                                                                                                                |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}`                                                                 |
-| `inactivity_timeout` | No       | Console idle timeout from 1m through 1d. Accepts whole milliseconds, e.g. 60.5s, 60000ms or 00:01:00. `{"type":"string"}` |
-| `name`               | Yes      | `{"type":"string"}`                                                                                                       |
-| `password`           | Yes      | `{"type":"string"}`                                                                                                       |
-| `group`              | No       | `{"default":"read","type":"string"}`                                                                                      |
-| `address`            | No       | `{"type":"string"}`                                                                                                       |
-| `comment`            | No       | `{"type":"string"}`                                                                                                       |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                                                      |
+| Parameter            | Required | Definition                                                                                                                                                                                                |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}`                                                                                                                                                 |
+| `inactivity_timeout` | No       | Console idle timeout from 1m through 1d. Accepts whole milliseconds, e.g. 60.5s, 60000ms or 00:01:00. `{"type":"string"}`                                                                                 |
+| `name`               | Yes      | `{"type":"string"}`                                                                                                                                                                                       |
+| `password`           | Yes      | `{"type":"string"}`                                                                                                                                                                                       |
+| `group`              | No       | Exact group. Defaults to read for ordinary creation. Required when copying. `{"type":"string"}`                                                                                                           |
+| `copy_from`          | No       | Local .id from list_users with show_ids. Requires disabled=true, a new password, group and name. Omitted address and inactivity settings are inherited. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `address`            | No       | `{"type":"string"}`                                                                                                                                                                                       |
+| `comment`            | No       | `{"type":"string"}`                                                                                                                                                                                       |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                      |
 
 ## list_users
 
 **List Local User Accounts** · Risk: **read**
 
-List local router user accounts (`/user print`) — shows each account's group, address restriction, and enabled/disabled state. Supports optional filters: `name_filter` (name substring match), `group_filter` (exact group name), `disabled_only`. Note: `active_only` is accepted by the schema but is not applied as a filter — it has no effect on the output. Passwords are redacted from output. For currently logged-in sessions use `get_active_users`. For PPP dial-in secrets use `create_ppp_secret`.
+List local router user accounts (`/user print`) — shows each account's group, address restriction, and enabled/disabled state. Supports optional filters: `name_filter` (name substring match), `group_filter` (exact group name), `disabled_only`. Use active_only for accounts with at least one local (non-RADIUS) session. Passwords are redacted from output. For currently logged-in sessions use `get_active_users`. For PPP dial-in secrets use `create_ppp_secret`.
 
-| Parameter       | Required | Definition                           |
-| --------------- | -------- | ------------------------------------ |
-| `name_filter`   | No       | `{"type":"string"}`                  |
-| `group_filter`  | No       | `{"type":"string"}`                  |
-| `disabled_only` | No       | `{"default":false,"type":"boolean"}` |
-| `active_only`   | No       | `{"default":false,"type":"boolean"}` |
+| Parameter       | Required | Definition                                                    |
+| --------------- | -------- | ------------------------------------------------------------- |
+| `show_ids`      | No       | Include stable .id values for copy_from. `{"type":"boolean"}` |
+| `name_filter`   | No       | `{"type":"string"}`                                           |
+| `group_filter`  | No       | `{"type":"string"}`                                           |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}`                          |
+| `active_only`   | No       | `{"default":false,"type":"boolean"}`                          |
 
 ## get_user
 
@@ -121,14 +123,15 @@ Re-enable a previously disabled local user account (`/user set [find name=...] d
 
 **Add User Group** · Risk: **write**
 
-Create a custom user group (`/user group add`) that defines a named permission policy for router access. List permissions individually. Prefix a permission with ! to deny it. Unlisted permissions are denied. Omitting policy grants no permissions. The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. Returns the created group's full detail.
+Create a custom user group (`/user group add`) that defines a named permission policy for router access. List permissions individually. Prefix a permission with ! to deny it. Unlisted permissions are denied. Omitting policy grants no permissions. The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. Copies return the verified group ID. Other creations return group details.
 
-| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`    | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `policy`  | No       | Permissions to grant. Unlisted rights are denied. Prefix a permission with ! to deny explicitly. dude and tikapp are legacy names. `{"default":[],"type":"array","items":{"type":"string","enum":["local","!local","telnet","!telnet","ssh","!ssh","ftp","!ftp","reboot","!reboot","read","!read","write","!write","policy","!policy","test","!test","winbox","!winbox","password","!password","web","!web","sniff","!sniff","sensitive","!sensitive","api","!api","romon","!romon","rest-api","!rest-api","dude","!dude","tikapp","!tikapp"]}}` |
-| `skin`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `comment` | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`      | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `copy_from` | No       | Group .id from list_user_groups with show_ids. Copies skin and comment unless overridden. Supply all desired grants. No grants by default. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                                                                                                                                                                                                     |
+| `policy`    | No       | Permissions to grant. Unlisted rights are denied. Prefix a permission with ! to deny explicitly. dude and tikapp are legacy names. `{"default":[],"type":"array","items":{"type":"string","enum":["local","!local","telnet","!telnet","ssh","!ssh","ftp","!ftp","reboot","!reboot","read","!read","write","!write","policy","!policy","test","!test","winbox","!winbox","password","!password","web","!web","sniff","!sniff","sensitive","!sensitive","api","!api","romon","!romon","rest-api","!rest-api","dude","!dude","tikapp","!tikapp"]}}` |
+| `skin`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## list_user_groups
 
@@ -136,10 +139,11 @@ Create a custom user group (`/user group add`) that defines a named permission p
 
 List all user groups (`/user group print`), including built-in groups (`read`, `write`, `full`) and custom ones, showing their policy sets. Supports optional filters: `name_filter` (name substring), `policy_filter` (policy substring). To see individual user accounts use `list_users`; to see which users belong to a specific group use `list_users` with `group_filter`.
 
-| Parameter       | Required | Definition          |
-| --------------- | -------- | ------------------- |
-| `name_filter`   | No       | `{"type":"string"}` |
-| `policy_filter` | No       | `{"type":"string"}` |
+| Parameter       | Required | Definition                                                    |
+| --------------- | -------- | ------------------------------------------------------------- |
+| `show_ids`      | No       | Include stable .id values for copy_from. `{"type":"boolean"}` |
+| `name_filter`   | No       | `{"type":"string"}`                                           |
+| `policy_filter` | No       | `{"type":"string"}`                                           |
 
 ## get_user_group
 

@@ -112,3 +112,114 @@ test("active user detail explicitly requests group and filters local logins even
   await run("get_active_users", { radius: false });
   expect(command.mock.calls[1]?.[0]).toContain("print as-value where radius=no]");
 });
+
+function projected(...fields: string[]) {
+  return fields.map((field) => `${Buffer.byteLength(field)}:${field},`).join("\n");
+}
+
+test("active_only selects exact non-RADIUS accounts once and preserves list filters", async () => {
+  command
+    .mockResolvedValueOnce(["lab", "lab", "lab 2"].map((n) => projected(n)).join("\n"))
+    .mockResolvedValueOnce("*4 lab");
+  expect(
+    await run("list_users", { active_only: true, show_ids: true, disabled_only: true }),
+  ).toContain("*4 lab");
+  expect(command.mock.calls[0]?.[0]).toContain("/user active print as-value where !radius");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    '/user print show-ids where disabled=yes (name="lab" or name="lab 2")',
+  );
+  await run("list_user_groups", { show_ids: true });
+  expect(command.mock.calls[2]?.[0]).toBe("/user group print show-ids");
+});
+
+test("active_only never falls back to all users on an empty or malformed session list", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("failure: no access");
+  expect(await run("list_users", { active_only: true })).toContain("No active");
+  expect(await run("list_users", { active_only: true })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+const account = {
+  copy_from: "*2",
+  name: "newuser",
+  password: "sample-only",
+  group: "lab",
+  disabled: true,
+};
+test("local copies require an exact group, a password and a disabled destination", async () => {
+  for (const override of [
+    { password: "" },
+    { group: undefined },
+    { disabled: false },
+    { copy_from: "1" },
+  ]) {
+    expect(await run("add_user", { ...account, ...override })).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("add_user", account)).toContain("exact name");
+  expect(command.mock.calls[0]?.[0]).toBe('/user group print count-only where name="lab"');
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test.each(["true", "false"])("verify copied account by ID and disabled=%s", async (disabled) => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*3")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(projected("*3", "newuser", "lab", disabled));
+  const result = await run("add_user", account);
+  expect(result).toContain(disabled === "true" ? "verified *3" : "unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    ":put [/user add name=newuser password=sample-only group=lab disabled=yes copy-from=*2]",
+  );
+  expect(command.mock.calls[4]?.[0]).toContain("where .id=*3");
+  expect(result).not.toContain(account.password);
+});
+
+test("account copy errors never echo a password", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error(account.password));
+  const result = await run("add_user", account);
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain(account.password);
+});
+
+const sourceRights =
+  "local;read;!telnet;!ssh;!ftp;!reboot;!write;!policy;!test;!winbox;!password;!web;!sniff;!sensitive;!api;!romon;!rest-api";
+test.each([[], ["read"], ["!read"]].map((policy) => ({ policy })))(
+  "group copy denies every unlisted right with $policy",
+  async ({ policy }) => {
+    const selected = sourceRights.replace(
+      "local;read",
+      policy.includes("read") ? "!local;read" : "!local;!read",
+    );
+    command
+      .mockResolvedValueOnce(projected("*4", "base", sourceRights))
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*5")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(projected("*5", "ops", selected.split(";").reverse().join(";")));
+    const result = await run("add_user_group", { name: "ops", copy_from: "*4", policy });
+    expect(result).toContain("verified *5");
+    expect(command.mock.calls[2]?.[0]).toContain(
+      `policy=${selected.replaceAll(";", ",")} copy-from=*4`,
+    );
+  },
+);
+test("unknown grants block copying and inherited grants fail verification", async () => {
+  const input = { name: "ops", copy_from: "*4" };
+  command.mockResolvedValueOnce(projected("*4", "base", `${sourceRights};future`));
+  expect(await run("add_user_group", input)).toContain("No group added");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce(projected("*4", "base", sourceRights))
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*5")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(projected("*5", "ops", sourceRights));
+  expect(await run("add_user_group", input)).toContain("permissions unconfirmed");
+});

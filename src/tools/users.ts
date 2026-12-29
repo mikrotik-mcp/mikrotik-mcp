@@ -9,6 +9,7 @@ import {
 } from "../core/registry";
 import { inspectPublicKey } from "../ssh/public-key";
 import { projectedRecords } from "./_projected-rows";
+import { addVerifiedRow } from "./_create-rule";
 import { rowId } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { parseItemId } from "./_resolve-rule-id";
@@ -55,6 +56,25 @@ async function policyError(entries: string[], ctx: ToolContext) {
     if (legacyPolicies.includes(name) && (await isRouterOS725OrLater(ctx)))
       return `Error: Unsupported legacy policy ${name} on this RouterOS release.`;
   }
+}
+
+async function groupRights(id: string, ctx: ToolContext) {
+  const rows = await projectedRecords(
+    new Cmd("/user group print as-value where").set(".id", id),
+    [".id", "name", "policy"],
+    ctx,
+  );
+  const row = rows?.[0];
+  if (rows?.length !== 1 || !row || row[".id"] !== id || !row.name || !row.policy) return;
+  const rights = row.policy.split(";");
+  const names = rights.map((p) => p.replace(/^!/, ""));
+  if (
+    new Set(names).size !== names.length ||
+    !names.every((name) => VALID_POLICIES.includes(name) || legacyPolicies.includes(name)) ||
+    !VALID_POLICIES.every((name) => names.includes(name))
+  )
+    return;
+  return { name: row.name, rights, names };
 }
 
 const BUILTIN_GROUPS = ["read", "write", "full"];
@@ -203,30 +223,70 @@ export const userTools: ToolModule = [
       "Create a local user account (`/user add`) — grants interactive access to the router via SSH, Winbox, web, telnet, or API. " +
       "The `group` parameter (default: `read`) sets permissions; built-in groups are `read`, `write`, `full`; use `add_user_group` to create custom groups. " +
       "Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. " +
-      "Returns the created account's full detail including its `.id`.",
+      "Copies return the verified account ID. Other creations return account details.",
     inputSchema: {
       ...inactivitySettings,
       name: z.string(),
       password: z.string(),
-      group: z.string().default("read"),
+      group: z
+        .string()
+        .optional()
+        .describe("Exact group. Defaults to read for ordinary creation. Required when copying."),
+      copy_from: rowId
+        .optional()
+        .describe(
+          "Local .id from list_users with show_ids. Requires disabled=true, a new password, group and name. Omitted address and inactivity settings are inherited.",
+        ),
       address: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding user: name=${a.name}, group=${a.group}`);
+      const group = a.group ?? "read";
+      ctx.info(`Adding user: name=${a.name}, group=${group}`);
       const cmd = new Cmd("/user add")
         .set("name", a.name)
         .set("password", a.password)
-        .set("group", a.group)
+        .set("group", group)
         .opt("address", a.address)
         .opt("inactivity-policy", a.inactivity_policy)
         .opt("inactivity-timeout", a.inactivity_timeout)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx).catch(() => "failure");
+      if (a.copy_from !== undefined) {
+        if (
+          !rowId.safeParse(a.copy_from).success ||
+          !a.name.trim() ||
+          !a.password.trim() ||
+          !a.group?.trim() ||
+          a.disabled !== true
+        )
+          return "Error: Copy requires a stable ID, new name, password, explicit group and disabled=true.";
+        const findGroup = new Cmd("/user group print count-only where").raw(
+          `name=${quoted(group)}`,
+        );
+        if ((await executeMikrotikCommand(findGroup.build(), ctx)).trim() !== "1")
+          return "Error: Select an existing group by exact name. No account added.";
+        return addVerifiedRow("/user", cmd, ctx, a, async (id) => {
+          const rows = await projectedRecords(
+            new Cmd("/user print as-value where").set(".id", id),
+            [".id", "name", "group", "disabled"],
+            ctx,
+          );
+          const user = rows?.[0];
+          if (
+            id === a.copy_from ||
+            rows?.length !== 1 ||
+            user?.[".id"] !== id ||
+            user.name !== a.name ||
+            user.group !== group ||
+            user.disabled !== "true"
+          )
+            return `Error: Account ${id} or disabled status unconfirmed. Check list_users before proceeding.`;
+        }).catch(() => "Error: Account creation unconfirmed. Check list_users before retrying.");
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "failure");
 
       if (result.trim()) {
         const userId = parseItemId(result);
@@ -257,9 +317,10 @@ export const userTools: ToolModule = [
     description:
       "List local router user accounts (`/user print`) — shows each account's group, address restriction, and enabled/disabled state. " +
       "Supports optional filters: `name_filter` (name substring match), `group_filter` (exact group name), `disabled_only`. " +
-      "Note: `active_only` is accepted by the schema but is not applied as a filter — it has no effect on the output. " +
+      "Use active_only for accounts with at least one local (non-RADIUS) session. " +
       "Passwords are redacted from output. For currently logged-in sessions use `get_active_users`. For PPP dial-in secrets use `create_ppp_secret`.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Include stable .id values for copy_from."),
       name_filter: z.string().optional(),
       group_filter: z.string().optional(),
       disabled_only: z.boolean().default(false),
@@ -272,7 +333,26 @@ export const userTools: ToolModule = [
       if (a.group_filter) filters.push(`group=${quoted(a.group_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
 
-      const result = await executeMikrotikCommand(`/user print${whereClause(filters)}`, ctx);
+      if (a.active_only) {
+        const sessions = await projectedRecords(
+          new Cmd("/user active print as-value where !radius"),
+          ["name"],
+          ctx,
+        );
+        if (!sessions) return "Error: Unable to verify active local sessions.";
+        const names = [
+          ...new Set(
+            sessions.map((session) => session.name).filter((name): name is string => !!name),
+          ),
+        ];
+        if (!names.length) return "No active local users found.";
+        filters.push(`(${names.map((name) => `name=${quoted(name)}`).join(" or ")})`);
+      }
+      const cmd = new Cmd("/user print")
+        .raw(a.show_ids ? "show-ids" : "")
+        .raw(whereClause(filters).trim());
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Unable to list local users.";
       if (isEmpty(result)) return "No users found matching the criteria.";
       return `USERS:\n\n${redactSecrets(result)}`;
     },
@@ -386,9 +466,14 @@ export const userTools: ToolModule = [
       "Create a custom user group (`/user group add`) that defines a named permission policy for router access. " +
       "List permissions individually. Prefix a permission with ! to deny it. Unlisted permissions are denied. Omitting policy grants no permissions. " +
       "The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. " +
-      "Returns the created group's full detail.",
+      "Copies return the verified group ID. Other creations return group details.",
     inputSchema: {
       name: z.string(),
+      copy_from: rowId
+        .optional()
+        .describe(
+          "Group .id from list_user_groups with show_ids. Copies skin and comment unless overridden. Supply all desired grants. No grants by default.",
+        ),
       policy: policies
         .default([])
         .describe(
@@ -400,17 +485,45 @@ export const userTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Adding user group: name=${a.name}`);
 
-      const invalid = await policyError(a.policy ?? [], ctx);
+      const policy: string[] = a.policy ?? [];
+      const invalid = await policyError(policy, ctx);
       if (invalid) return invalid;
 
+      let selected = policy;
+      if (a.copy_from !== undefined) {
+        if (!a.name.trim() || !rowId.safeParse(a.copy_from).success)
+          return "Error: Provide a group name and stable source ID.";
+        const source = await groupRights(a.copy_from, ctx);
+        if (
+          !source ||
+          source.name === a.name ||
+          policy.some((p) => !source.names.includes(p.replace(/^!/, "")))
+        )
+          return "Error: Verify the source permissions and choose a different group name. No group added.";
+        // On 7.26rc4 copy-from with policy="" inherits every source grant.
+        selected = source.names.map((p) => (policy.includes(p) ? p : `!${p}`));
+      }
       const cmd = new Cmd("/user group add")
         .set("name", a.name)
-        .set("policy", (a.policy ?? []).join(","))
+        .set("policy", selected.join(","))
         .opt("skin", a.skin)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from)
+        return addVerifiedRow("/user group", cmd, ctx, a, async (id) => {
+          const created = await groupRights(id, ctx);
+          if (
+            id === a.copy_from ||
+            !created ||
+            created.name !== a.name ||
+            created.rights.length !== selected.length ||
+            !selected.every((p) => created.rights.includes(p))
+          )
+            return `Error: Group ${
+              id
+            } permissions unconfirmed. Inspect the group before assigning users.`;
+        });
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
 
       if (result.trim()) {
         const groupId = parseItemId(result);
@@ -443,6 +556,7 @@ export const userTools: ToolModule = [
       "Supports optional filters: `name_filter` (name substring), `policy_filter` (policy substring). " +
       "To see individual user accounts use `list_users`; to see which users belong to a specific group use `list_users` with `group_filter`.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Include stable .id values for copy_from."),
       name_filter: z.string().optional(),
       policy_filter: z.string().optional(),
     },
@@ -452,7 +566,11 @@ export const userTools: ToolModule = [
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.policy_filter) filters.push(`policy~${quoted(a.policy_filter)}`);
 
-      const result = await executeMikrotikCommand(`/user group print${whereClause(filters)}`, ctx);
+      const cmd = new Cmd("/user group print")
+        .raw(a.show_ids ? "show-ids" : "")
+        .raw(whereClause(filters).trim());
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Unable to list user groups.";
       if (isEmpty(result)) return "No user groups found matching the criteria.";
       return `USER GROUPS:\n\n${result}`;
     },

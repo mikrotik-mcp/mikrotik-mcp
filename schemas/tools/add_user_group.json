@@ -6,6 +6,11 @@
     "name": {
       "type": "string"
     },
+    "copy_from": {
+      "description": "Group .id from list_user_groups with show_ids. Copies skin and comment unless overridden. Supply all desired grants. No grants by default.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "policy": {
       "default": [],
       "description": "Permissions to grant. Unlisted rights are denied. Prefix a permission with ! to deny explicitly. dude and tikapp are legacy names.",
