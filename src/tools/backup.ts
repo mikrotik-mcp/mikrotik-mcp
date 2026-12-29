@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { listItemIds } from "./_resolve-rule-id";
 import { projectedRecords } from "./_projected-rows";
 import { z } from "zod";
+import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { dataPath, reservedFile } from "../core/schema";
 import { exportFilters } from "./_export-options";
 import { buildExportCommand } from "../backups/create";
@@ -395,6 +396,7 @@ export const backupTools: ToolModule = [
       "List files and directories of any type on the router, including USB and container storage. " +
       "Returns names, types and sizes without reading contents. Use backup_info for an exact filename and its timestamp.",
     inputSchema: {
+      ...filePrintInput,
       name_filter: z.string().min(1).optional().describe("RouterOS name regex, e.g. home-socks5"),
       size_bytes: z
         .boolean()
@@ -404,7 +406,10 @@ export const backupTools: ToolModule = [
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
       const cmd = new Cmd(legacy || a.size_bytes ? "/file print as-value" : "/file print");
-      if (!legacy) cmd.set("proplist", "name,type,size");
+      const options = filePrintOptions(a);
+      if (legacy && options)
+        return { text: "File listing options require RouterOS 7.", isError: true };
+      if (!legacy) cmd.raw(options).set("proplist", "name,type,size");
       if (a.name_filter) cmd.raw(`where name~${quoted(a.name_filter)}`);
       if (a.size_bytes) {
         const rows = await projectedRecords(cmd, ["name", "type", "size"], ctx);

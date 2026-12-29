@@ -30,10 +30,14 @@ description: "Binary backups, text exports, file transfer and restore."
 
 List files and directories of any type on the router, including USB and container storage. Returns names, types and sizes without reading contents. Use backup_info for an exact filename and its timestamp.
 
-| Parameter     | Required | Definition                                                                                  |
-| ------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `name_filter` | No       | RouterOS name regex, e.g. home-socks5 `{"type":"string","minLength":1}`                     |
-| `size_bytes`  | No       | Return JSON with integer size_bytes, or null when no size is reported. `{"type":"boolean"}` |
+| Parameter     | Required | Definition                                                                                                                                                                   |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`        | No       | RouterOS /file directory, e.g. flash/logs. Use / for the root. Setting path lists direct children by default. `{"type":"string","maxLength":1024,"pattern":"^[^\\p{Cc}]*$"}` |
+| `recursive`   | No       | For /file, include subdirectories. Defaults to true without path and false with path. `{"type":"boolean"}`                                                                   |
+| `relative`    | No       | For /file, display and filter names relative to path. File IDs stay unchanged. `{"type":"boolean"}`                                                                          |
+| `show_hidden` | No       | Include hidden entries in /file listings. `{"type":"boolean"}`                                                                                                               |
+| `name_filter` | No       | RouterOS name regex, e.g. home-socks5 `{"type":"string","minLength":1}`                                                                                                      |
+| `size_bytes`  | No       | Return JSON with integer size_bytes, or null when no size is reported. `{"type":"boolean"}`                                                                                  |
 
 ## create_backup
 

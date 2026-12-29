@@ -25,6 +25,24 @@
       "type": "string",
       "enum": ["all", "config"]
     },
+    "path": {
+      "description": "RouterOS /file directory, e.g. flash/logs. Use / for the root. Setting path lists direct children by default.",
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^[^\\p{Cc}]*$"
+    },
+    "recursive": {
+      "description": "For /file, include subdirectories. Defaults to true without path and false with path.",
+      "type": "boolean"
+    },
+    "relative": {
+      "description": "For /file, display and filter names relative to path. File IDs stay unchanged.",
+      "type": "boolean"
+    },
+    "show_hidden": {
+      "description": "Include hidden entries in /file listings.",
+      "type": "boolean"
+    },
     "ids_only": {
       "description": "Use find to return one page of stable row IDs and total count without reading row contents.",
       "type": "boolean"

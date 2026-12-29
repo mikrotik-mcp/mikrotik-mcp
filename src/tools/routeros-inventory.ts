@@ -9,6 +9,7 @@ import {
   legacyRows,
 } from "../core/routeros-v6";
 import { z } from "zod";
+import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { accountingStatus } from "../core/schema";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
@@ -226,6 +227,7 @@ const idInput = z.union([z.string().regex(rowId), z.string().regex(fileId)]);
 
 const inventoryInput = {
   ...valueInput,
+  ...filePrintInput,
   as_string: valueInput.as_string.describe(
     "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
   ),
@@ -366,6 +368,11 @@ async function oidPage(
   });
 }
 
+function relativeName(name: string, prefix: string) {
+  if (!name.startsWith(prefix)) throw new Error("File outside requested directory");
+  return name.slice(prefix.length);
+}
+
 // RouterOS count-only overwrites the group named "total". Keep the native
 // show-ids buckets and count on-device so even that label survives.
 async function groupedPage(
@@ -375,9 +382,11 @@ async function groupedPage(
   ctx: ToolContext,
   column: string,
   prelude: string,
+  view: string,
+  filePrefix: string,
 ) {
   const read = new Cmd(`${base} print as-value show-ids`)
-    .raw(a.config ? "config" : a.menu === "/certificate" ? a.entry_type : undefined)
+    .raw(view.trim())
     .set("group-by", column)
     .raw(where.trim())
     .build();
@@ -413,6 +422,9 @@ async function groupedPage(
       groups.some((g) => g.ids && g.ids.length > g.count)
     )
       return "Error: Incomplete group page. Refresh the table.";
+    if (filePrefix && a.group_by === "name") {
+      for (const group of groups) group.value = relativeName(group.value, filePrefix);
+    }
     return JSON.stringify({
       menu: a.menu,
       group_by: a.group_by,
@@ -508,6 +520,28 @@ export const inventoryTools: ToolModule = [
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
+      // CHR loses NPK metadata and matches no package filters under relative paths.
+      const packageInfo =
+        a.relative &&
+        a.path &&
+        (a.fields?.some((k) => k.startsWith("package-")) ||
+          a.filters?.some(({ field }) => field.startsWith("package-")) ||
+          a.group_by?.startsWith("package-") ||
+          a.order_by?.includes("package-"));
+      const directory = packageInfo ? a.path!.split("/").filter(Boolean).join("/") : "";
+      const filePrefix = directory ? `${directory}/` : "";
+      const fileOptions = filePrintOptions(filePrefix ? { ...a, relative: false } : a);
+      if (
+        fileOptions &&
+        (a.menu !== "/file" ||
+          a.value_name ||
+          a.as_string !== undefined ||
+          a.as_string_value !== undefined ||
+          a.values)
+      )
+        return "Error: Use path, recursive, relative and show_hidden only with /file print.";
+      if (fileOptions && (await isRouterOS6(ctx)))
+        return "Error: File listing options require RouterOS 7.";
       if (a.id && !validId(a.menu, a.id)) return "Error: Invalid ID for this menu.";
       const from = a.from?.map((id) => (id.startsWith("**") ? id : id.toUpperCase()));
       if (
@@ -616,6 +650,7 @@ export const inventoryTools: ToolModule = [
         !a.filters &&
         !a.config &&
         !a.print_mode &&
+        !fileOptions &&
         !a.entry_type &&
         !a.chain &&
         !from &&
@@ -670,6 +705,10 @@ export const inventoryTools: ToolModule = [
           !profilePrice.safeParse(value).success
         )
           return `Error: ${profilePrice.description}`;
+        if (filePrefix && field === "name" && typeof value === "string") {
+          filters.push({ field, value: filePrefix + value });
+          continue;
+        }
         if (field === "file" && typeof value !== "string")
           return "Error: Supply an exact file path.";
         if (field.includes(" ") && typeof value !== "boolean")
@@ -729,8 +768,9 @@ export const inventoryTools: ToolModule = [
         a.menu === "/ip/ipsec/active-peers" &&
         [...columns, ...order.map((o) => o.field)].some((k) => /^(tx|rx)-(bytes|packets)$/.test(k));
       const certScope = a.menu === "/certificate" ? a.entry_type : undefined;
-      const view = certScope
-        ? ` ${certScope}`
+      const scope = fileOptions || certScope;
+      const view = scope
+        ? ` ${scope}`
         : a.config
           ? " config"
           : a.print_mode
@@ -738,7 +778,8 @@ export const inventoryTools: ToolModule = [
             : needsStats
               ? " stats"
               : "";
-      if (a.group_by) return groupedPage(a, base, where, ctx, column(a.group_by), prelude);
+      if (a.group_by)
+        return groupedPage(a, base, where, ctx, column(a.group_by), prelude, view, filePrefix);
       if (a.count_only) {
         const count = await executeMikrotikCommand(
           new Cmd(`${prelude}${base} print count-only${view}${where}`).build(),
@@ -754,9 +795,13 @@ export const inventoryTools: ToolModule = [
         .opt("values", a.config ? "config" : a.values)
         .raw(where.trim())
         .build();
+      // find ignores file print options and includes unsigned certificate templates.
+      if (scope && !nativeOrder)
+        prelude = `:local scopedIds [:toarray ""]; :foreach item in=[${base} print as-value${view} proplist=name${where}] do={ :set ($scopedIds->[:len $scopedIds]) ($item->".id") }; `;
+      const refs = scope ? "$scopedIds" : `[${find}]`;
       if (a.ids_only) {
         const query = new Cmd(
-          `${prelude}:local ids [${find}]; :put [:len $ids]; :foreach entry in=[:pick $ids ${a.offset} ${end}] do={:put $entry}`,
+          `${prelude}:local ids ${refs}; :put [:len $ids]; :foreach entry in=[:pick $ids ${a.offset} ${end}] do={:put $entry}`,
         );
         const raw = await executeMikrotikCommand(query.build(), ctx, { maxMs: 10000 }).catch(
           () => "",
@@ -779,10 +824,6 @@ export const inventoryTools: ToolModule = [
           ids,
         });
       }
-      // Certificate print scopes exclude templates. Plain find includes them.
-      if (certScope && !nativeOrder)
-        prelude = `:local certIds [:toarray ""]; :foreach item in=[${base} print as-value${view} proplist=name${where}] do={ :set ($certIds->[:len $certIds]) ($item->".id") }; `;
-      const refs = certScope ? "$certIds" : `[${find}]`;
       // find returns table order. Rebuild the requested order using only matching IDs.
       const resolve = requested
         ? `:local matched [:toarray ""]; :foreach item in=${refs} do={ :set ($matched->[:tostr $item]) $item }; :local ids [:toarray ""]; :foreach ref in=${requested} do={ :if ([:tostr ($matched->$ref)]=$ref) do={ :set ($ids->[:len $ids]) ($matched->$ref) } }`
@@ -815,11 +856,13 @@ export const inventoryTools: ToolModule = [
               : `${resolve}; :local page [:pick $ids ${a.offset} ${end}]`;
       if (oid) return oidPage(a, base, pageSelection, ctx);
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
+      // /file from= ignores both path and relative, even for IDs outside the selected directory.
+      const byId = !!fileOptions || filterById.has(a.menu);
       const read = (columns: string) =>
         new Cmd(`${base} print as-value${view}`)
           // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
           .set("proplist", columns)
-          .raw(filterById.has(a.menu) ? "where .id in $page" : "from=$page")
+          .raw(byId ? "where .id in $page" : "from=$page")
           .build();
       // Optional hardware columns can break the entire print on CHR. Retry only defaults.
       const hardwareField =
@@ -837,7 +880,7 @@ export const inventoryTools: ToolModule = [
       // CHR can ignore from= or return no rows when order-by is repeated.
       // For ID filters, restore the requested order on just the selected page.
       const reorder =
-        nativeOrder && filterById.has(a.menu)
+        (nativeOrder || requested) && byId
           ? '; :local indexed [:toarray ""]; :foreach item in=$rows do={ :set ($indexed->[:tostr ($item->".id")]) $item }; :foreach i,ref in=$page do={ :set ($rows->$i) ($indexed->[:tostr $ref]) }'
           : "";
       const assign = snapshotJobs ? ":set rows $page" : `:set rows [${read(fields)}]${reorder}`;
@@ -875,7 +918,7 @@ export const inventoryTools: ToolModule = [
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
       const request = legacy
         ? new Cmd(
-            `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${filterById.has(a.menu) ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
+            `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${byId ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
           ).build()
         : command;
       const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
@@ -909,6 +952,8 @@ export const inventoryTools: ToolModule = [
             if (Object.hasOwn(row, source))
               item[key] =
                 health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
+          if (filePrefix && typeof item.name === "string")
+            item.name = relativeName(item.name, filePrefix);
           if (a.menu === "/user-manager/profile" && item.price !== undefined && !legacy)
             item.price = profileAmount(item.price);
           // These sentinels are outside the valid input ranges. Keep real numbers numeric.

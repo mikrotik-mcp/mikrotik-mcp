@@ -16,6 +16,7 @@
  * and calls {@link searchToolIndex}; this file knows nothing about the catalog.
  */
 import type { InvocationExample } from "./registry";
+import { filePrintInput } from "./file-print";
 import { catalogTerms } from "./tool-vocabulary";
 import {
   rowAddFields,
@@ -738,7 +739,20 @@ export function printSelection(
   const allowed = columns[menu]!.split(",");
   for (const token of tokens.slice(pos + 1)) {
     if (token === "as-value" || token === "without-paging") continue;
-    if (token === "config" && valueSourceMenus.has(menu)) args.config = true;
+    if (menu === "/file" && token.startsWith("path=")) {
+      const path = token.slice(5);
+      if (
+        args.path !== undefined ||
+        /[\\$]/.test(path) ||
+        !filePrintInput.path.safeParse(path).success
+      )
+        return;
+      args.path = path;
+    } else if (menu === "/file" && /^!?(?:recursive|relative|show-hidden)$/.test(token)) {
+      const key = token.replace(/^!/, "").replace("-", "_");
+      if (args[key] !== undefined) return;
+      args[key] = !token.startsWith("!");
+    } else if (token === "config" && valueSourceMenus.has(menu)) args.config = true;
     else if (table && token === "count-only") args.count_only = true;
     else if (
       !args.print_mode &&
@@ -860,7 +874,17 @@ export function printSelection(
       /^\/ip(?:v6)?\/firewall\//.test(menu))
   )
     return;
-  if (args.print_mode === "oid" && args.ids_only && !args.group_by) delete args.ids_only; // OID pages always include .id.
+  // These print pages already include .id with their metadata.
+  if (
+    (args.print_mode === "oid" || menu === "/file") &&
+    args.ids_only &&
+    !args.group_by &&
+    !args.count_only
+  ) {
+    delete args.ids_only;
+    if (menu === "/file" && Object.keys(args).length === 1)
+      args.fields = tableSummaryFields["/file"].split(",");
+  }
   if (args.print_mode && (args.config || args.ids_only || args.count_only || args.group_by)) return;
   if (
     args.group_by &&

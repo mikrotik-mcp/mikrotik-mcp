@@ -549,6 +549,16 @@ Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and
 
 A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
 
+## List files in a directory
+
+Use `list_files` with `{"path":"flash/logs","relative":true,"size_bytes":true}` to read names, types and exact sizes. Omit `size_bytes` for the RouterOS table. Neither form reads file contents.
+
+Without `path`, RouterOS lists files recursively by default. Set `path` to `/` to list only the root directory. With a path, set `recursive` to `true` to include subdirectories. Set `show_hidden` to `true` to include hidden entries. When `relative` is true, use names relative to that directory in filters.
+
+For a page of [file metadata](https://manual.mikrotik.com/docs/system-information-and-utilities/files/), use `read_routeros_table` with `{"menu":"/file","path":"flash/logs","recursive":true,"relative":true,"fields":["name","size","last-modified"],"order_by":"-name","order_scope":"table","limit":10}`. Use the same options with `count_only` or `ids_only` and omit the columns and sorting. A `from` list selects matching IDs within the directory even if the list includes files elsewhere.
+
+To inspect RouterOS packages, select `package-name`, `package-version`, `package-architecture` or `package-build-time`. On CHR 7.26rc4, RouterOS omits these values for relative file names. The tool uses full paths for package queries and restores the requested relative names in the result.
+
 ## Read SNMP identifiers, DHCP activity and certificates
 
 Use `read_routeros_table` with `{"menu":"/interface","print_mode":"oid","filters":[{"field":"name","value":"ether1"}]}` to list local [SNMP object identifiers](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/snmp/). For a singleton use `read_routeros_settings` with `{"menu":"/system/resource","print_mode":"oid"}`. Neither call contacts an SNMP agent or enables SNMP.

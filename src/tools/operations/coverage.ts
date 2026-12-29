@@ -467,6 +467,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (op === "print") {
     const tool = reads.get(menu);
     if (tool && tool !== dedicated) result.push({ path, tool, source: "dedicated", fields: [] });
+    const file = menu === "/file" ? ["path", "recursive", "relative", "show-hidden"] : [];
+    if (file.length) add("list_files", [...file, "where"]);
     const config = valueSourceMenus.has(menu) ? ["config"] : [];
     if (Object.hasOwn(tableQueryFields, menu))
       add("read_routeros_table", [
@@ -479,6 +481,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         "where",
         ...(filterById.has(menu) ? [] : ["from"]),
         ...config,
+        ...file,
         ...(menuPrintModes[menu] ?? []),
         ...(printSelectors[menu] ?? []),
       ]);

@@ -358,7 +358,7 @@ test("certificate scopes select rows before pagination, counting and grouping", 
     await run(tool, { ...args, offset: 1 });
     const query = command.mock.calls.at(-1)?.[0];
     expect(query).toContain(`/certificate print as-value ${entry_type} proplist=name`);
-    expect(query).toContain(":local ids $certIds; :local page [:pick $ids 1 ");
+    expect(query).toContain(":local ids $scopedIds; :local page [:pick $ids 1 ");
     expect(query).not.toContain("/certificate find");
     expect(await run(tool, { ...args, count_only: true })).toBe("1");
     expect(command.mock.calls.at(-1)?.[0]).toBe(`/certificate print count-only ${entry_type}`);
@@ -6898,6 +6898,135 @@ test("device mode and IGMP interfaces accept the documented values selector", as
   expect(command.mock.calls[1]?.[0]).toContain("find values=all");
 });
 
+test("file print keeps the directory and switches for page, order, count and group queries", async () => {
+  const menu = "/file",
+    tool = "read_routeros_table",
+    path = "lab 323/تست";
+  const options = `path="${path}" !recursive relative show-hidden`;
+  const args = { menu, path, recursive: false, relative: true, show_hidden: true };
+  expect(printSelection(`/file print ${options} where name="a.txt"`)).toEqual({
+    tool,
+    args: { ...args, filters: [{ field: "name", value: "a.txt" }] },
+  });
+  expect(cliToolForQuery("/file/print path=flash/logs recursive")).toBe(tool);
+  expect(printSelection(`/file print show-ids ${options}`)).toEqual({ tool, args });
+  for (const name of ["list_files", tool])
+    expect(bindings("/file/print", []).find((b) => b.tool === name)?.fields).toEqual(
+      expect.arrayContaining(["path", "recursive", "relative", "show-hidden"]),
+    );
+  for (const extra of [
+    { from: ["**Ref", "**Outside"] },
+    { order_by: "-name", order_scope: "table" },
+  ]) {
+    command.mockResolvedValueOnce(
+      '{"total":1,"rows":[{".id":"**Ref","name":"a.txt","contents":"private"}]}',
+    );
+    const result = await run(tool, { ...args, ...extra, fields: ["name"] });
+    expect(JSON.parse(result as string).rows).toEqual([{ ".id": "**Ref", name: "a.txt" }]);
+    const query = command.mock.calls.at(-1)![0];
+    expect(query.split(`/file print as-value ${options}`)).toHaveLength(3);
+    expect(query).toContain("proplist=name where .id in $page");
+    expect(query).not.toMatch(/from=\$page|\/file find|contents|detail/);
+  }
+  expect(await run(tool, { ...args, count_only: true })).toBe("1");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(`/file print count-only ${options}`);
+  command.mockResolvedValueOnce('{"total":0,"groups":[]}');
+  await run(tool, { ...args, group_by: "type", count_only: true });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    `/file print as-value show-ids ${options} group-by=type`,
+  );
+  command.mockResolvedValueOnce("1\n**Ref");
+  expect(JSON.parse((await run(tool, { ...args, ids_only: true })) as string).ids).toEqual([
+    "**Ref",
+  ]);
+  expect(command.mock.calls.at(-1)?.[0]).toContain(`/file print as-value ${options} proplist=name`);
+});
+test("file listing quotes paths, preserves explicit root and never applies switches to get or unrelated tables", async () => {
+  const menu = "/file",
+    tool = "read_routeros_table";
+  for (const args of [
+    { menu: "/interface", relative: false },
+    { menu, path: "flash", id: "**Ref", value_name: "name" },
+    { menu, show_hidden: true, fields: ["contents"] },
+  ]) {
+    expect(await run(tool, args)).toContain("Error:");
+  }
+  for (const q of [
+    "/file print relative !relative",
+    "/file print !recursive recursive",
+    "/file print path=x path=y",
+    "/file print recursive=no",
+    "/file print path=$var",
+    "/interface print path=flash",
+  ])
+    expect(printSelection(q)).toBeUndefined();
+  await expect(run("list_files", { path: "x\n/file print" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  await run("list_files", { path: "", show_hidden: false, recursive: true });
+  expect(command.mock.calls[0]?.[0]).toBe('/file print path="" recursive proplist=name,type,size');
+  await run("list_files", { path: 'x";:put $x', relative: true, name_filter: "txt" });
+  expect(command.mock.calls[1]?.[0]).toBe(
+    '/file print path="x\\";:put \\$x" relative proplist=name,type,size where name~"txt"',
+  );
+  await run(tool, { menu, path: "flash/logs", count_only: true });
+  expect(command.mock.calls[2]?.[0]).toBe("/file print count-only path=flash/logs");
+});
+test("negative file display options never cancel recursive traversal", async () => {
+  for (const extra of [
+    { relative: false },
+    { show_hidden: false },
+    { show_hidden: false, relative: false, recursive: true },
+  ]) {
+    await run("list_files", extra);
+    expect(command.mock.calls.at(-1)?.[0]).toBe("/file print recursive proplist=name,type,size");
+    await run("read_routeros_table", {
+      menu: "/file",
+      ...extra,
+      path: "disk",
+      recursive: true,
+      count_only: true,
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toBe("/file print count-only path=disk recursive");
+  }
+});
+test("relative package columns and filters use full paths only on the router", async () => {
+  const tool = "read_routeros_table";
+  const args = { menu: "/file", path: "disk/my packages/", relative: true };
+  const filters = [
+    { field: "name", value: "gps.npk" },
+    { field: "package-name", value: "gps" },
+  ];
+  command.mockResolvedValueOnce(
+    '{"total":1,"rows":[{".id":"**Ref","name":"disk/my packages/gps.npk","package-name":"gps"}]}',
+  );
+  const result = await run(tool, { ...args, filters, fields: ["name", "package-name"] });
+  expect(JSON.parse(result as string).rows).toEqual([
+    { ".id": "**Ref", name: "gps.npk", "package-name": "gps" },
+  ]);
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'path="disk/my packages/" proplist=name where name="disk/my packages/gps.npk" and package-name="gps"',
+  );
+  command.mockResolvedValueOnce(
+    '{"total":1,"groups":[{"value":"disk/my packages/gps.npk","count":1}]}',
+  );
+  const grouped = await run(tool, { ...args, filters, group_by: "name", count_only: true });
+  expect(JSON.parse(grouped as string).groups[0].value).toBe("gps.npk");
+  command.mockResolvedValueOnce('{"total":1,"rows":[{"name":"elsewhere/gps.npk"}]}');
+  expect(await run(tool, { ...args, fields: ["name", "package-name"] })).toContain("Error:");
+  expect(printSelection("/file print show-ids")?.args.fields).toContain("name");
+});
+test("legacy file listings reject unsupported options before requesting metadata", async () => {
+  version.major = 6;
+  try {
+    expect(await run("list_files", { show_hidden: false })).toMatchObject({ isError: true });
+    expect(
+      await run("read_routeros_table", { menu: "/file", path: "/", count_only: true }),
+    ).toContain("Error:");
+    expect(command).not.toHaveBeenCalled();
+  } finally {
+    version.major = 7;
+  }
+});
 test("opaque file IDs round-trip through find and get only for /file", async () => {
   const menu = "/file",
     id = "**20guhw5HYh9WJjAljGCQhTI",
