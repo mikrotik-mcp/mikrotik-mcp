@@ -13392,6 +13392,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "zerotier_identity_secret": {
+            "description": "Restore a complete ZeroTier identity only on a disabled instance. Includes private key material. Use a trusted client and keep the original node offline.",
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]{128}:[a-fA-F0-9]{128}$"
+          },
           "confirm_scripts": {
             "description": "Confirm that the named scripts have been reviewed for automatic execution.",
             "type": "boolean"
@@ -25609,7 +25614,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `route_distance`, or `interfaces`. Supports `unset`.",
+      "description": "Tune one uniquely named ZeroTier instance by verified ID. Set port=0 for automatic selection. To replace a disabled instance identity, supply disabled=true, confirm_identity_id and zerotier_identity_secret separately from ordinary changes. This changes the node address. Keep the original node offline.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25626,10 +25631,20 @@
             "type": "string"
           },
           "port": {
-            "description": "UDP port (default 9993)",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "Unique UDP port, or 0 for automatic assignment."
+          },
+          "zerotier_identity_secret": {
+            "description": "Restore a complete ZeroTier identity only on a disabled instance. Includes private key material. Use a trusted client and keep the original node offline.",
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]{128}:[a-fA-F0-9]{128}$"
+          },
+          "confirm_identity_id": {
+            "description": "For identity restoration only. Repeat the disabled instance .id from list_zerotier.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "interfaces": {
             "description": "Interface list or 'all'",

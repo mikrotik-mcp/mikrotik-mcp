@@ -350,6 +350,11 @@ function fixture(name: string) {
     delete input.comment;
     input.forwarding_override = "ether2";
   }
+  if (name === "update_zerotier_instance") {
+    // Restore requests cannot be mixed with ordinary edits.
+    delete input.zerotier_identity_secret;
+    delete input.confirm_identity_id;
+  }
   if (name === "set_disk") delete input.new_slot; // Slot changes are submitted separately.
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (name === "import_certificate") input.file_name = "lab.crt";
@@ -521,7 +526,14 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
   command.mockImplementation(async (cmd: string) =>
     countProbe(cmd) ? "1" : cmd.startsWith(":foreach i in=[/") ? "*1\n*2" : "failure: denied",
   );
+  if (name === "update_zerotier_instance") command.mockResolvedValueOnce("*F");
   expect(await reply(name)).toMatch(/^(Failed|Error:)/);
+  if (name === "update_zerotier_instance") {
+    expect(command.mock.calls).toHaveLength(2);
+    expect(command.mock.calls[0]?.[0]).toContain("/zerotier find where name=");
+    expect(command.mock.calls[1]?.[0]).toContain("numbers=*F");
+    return;
+  }
   expect(
     command.mock.calls.filter(([cmd]) => !countProbe(cmd) && !cmd.startsWith(":foreach i in=[/")),
   ).toHaveLength(1);

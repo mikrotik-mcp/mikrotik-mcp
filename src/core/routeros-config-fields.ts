@@ -1963,7 +1963,8 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "blackhole check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
   },
   "/zerotier": {
-    setOnly: "disabled",
+    setOnly: "disabled identity",
+    aliases: { identity: "zerotier_identity_secret" },
     selector: "name",
     values: "name backup-priorities comment interfaces port route-distance",
   },
@@ -3350,6 +3351,7 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
 export const creationCredentials: Readonly<Record<string, Record<string, string>>> = {
   "/caps-man/security": { passphrase: "wifi_passphrase" },
   "/caps-man/configuration": { "security.passphrase": "wifi_passphrase" },
+  "/zerotier": { identity: "zerotier_identity_secret" },
   "/ip/hotspot/profile": { "mac-auth-password": "mac_auth_password" },
   "/interface/lte": { pin: "sim_pin" },
   ...sharedCredentials,
@@ -3357,7 +3359,7 @@ export const creationCredentials: Readonly<Record<string, Record<string, string>
 
 export const rowAddFields: FieldMap = {
   "/zerotier": {
-    values: "backup-priorities comment interfaces name port route-distance",
+    values: "backup-priorities comment copy-from interfaces name port route-distance",
     switches: "disabled",
   },
   "/interface/ethernet/switch/acl/policer": {

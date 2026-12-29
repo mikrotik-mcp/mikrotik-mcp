@@ -3,6 +3,11 @@
   "title": "add_routeros_item",
   "type": "object",
   "properties": {
+    "zerotier_identity_secret": {
+      "description": "Restore a complete ZeroTier identity only on a disabled instance. Includes private key material. Use a trusted client and keep the original node offline.",
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]{128}:[a-fA-F0-9]{128}$"
+    },
     "confirm_scripts": {
       "description": "Confirm that the named scripts have been reviewed for automatic execution.",
       "type": "boolean"

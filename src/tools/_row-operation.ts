@@ -36,6 +36,7 @@ export async function resolveSingleRowId(
     | "/interface wifi"
     | "/interface wifiwave2"
     | "/interface wireless"
+    | "/zerotier"
     | "/interface wlan",
   field: "name" | "mac-address" | "service-name" | "interface" | "duid" | "address",
   value: string | undefined,

@@ -768,7 +768,10 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       await getTool(zerotierTools, "list_zerotier").handler({ include_peers: true } as never, ctx),
     ).toContain("peer1");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('[{"name":"zt1","disabled":"no"}]');
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('[{".id":"*A","name":"zt1","disabled":"no"}]');
     expect(
       await getTool(zerotierTools, "update_zerotier_instance").handler(
         { name: "zt1", disabled: false } as never,

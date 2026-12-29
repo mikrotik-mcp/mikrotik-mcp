@@ -1,8 +1,12 @@
 /** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
 import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
-import { nodeAddress, memberAddressFilter } from "./operations/manage-zerotier-membership";
-import { rowId, rowOperation } from "./_row-operation";
+import {
+  nodeAddress,
+  memberAddressFilter,
+  instanceAddressFilter,
+} from "./operations/manage-zerotier-membership";
+import { resolveSingleRowId, rowId, rowOperation } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import {
   DANGEROUS,
@@ -18,7 +22,8 @@ import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import {
   interfaceName,
-  portNumber,
+  zerotierIdentitySecret,
+  zerotierPort,
   routeDistance,
   unsetProperties,
   zerotierHintFields,
@@ -32,7 +37,7 @@ const copySource = addSelectors.copy_from.describe(
 const networkId = z.string().regex(/^[a-fA-F0-9]{16}$/);
 
 // The instance identity includes the private key. Only request its public component.
-async function publicInstances(ctx: ToolContext, name?: string) {
+async function publicInstances(ctx: ToolContext, name?: string, id?: string) {
   const rows = await projectedRows(
     new Cmd("/zerotier print"),
     [
@@ -53,7 +58,11 @@ async function publicInstances(ctx: ToolContext, name?: string) {
     ctx,
     name === undefined ? undefined : new Cmd("where").set("name", name),
   );
-  if (!rows || (name !== undefined && (rows.length !== 1 || rows[0]?.name !== name))) return;
+  if (
+    !rows ||
+    (name !== undefined && (rows.length !== 1 || rows[0]?.name !== name || rows[0]?.[".id"] !== id))
+  )
+    return;
   return rows
     .map((row) =>
       Object.entries(row)
@@ -97,12 +106,17 @@ export const zerotierTools: ToolModule = [
     title: "Update ZeroTier Instance",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. " +
-      "enable `zt1`, set `port`, `route_distance`, or `interfaces`. Supports `unset`.",
+      "Tune one uniquely named ZeroTier instance by verified ID. Set port=0 for automatic selection. To replace a disabled instance identity, supply disabled=true, confirm_identity_id and zerotier_identity_secret separately from ordinary changes. This changes the node address. Keep the original node offline.",
     inputSchema: {
       new_name: replacementName,
       name: z.string().default("zt1").describe("ZeroTier instance name (default: 'zt1')"),
-      port: portNumber().optional().describe("UDP port (default 9993)"),
+      port: zerotierPort.optional(),
+      zerotier_identity_secret: zerotierIdentitySecret,
+      confirm_identity_id: rowId
+        .optional()
+        .describe(
+          "For identity restoration only. Repeat the disabled instance .id from list_zerotier.",
+        ),
       interfaces: z.string().optional().describe("Interface list or 'all'"),
       backup_priorities: z
         .string()
@@ -117,9 +131,59 @@ export const zerotierTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating ZeroTier instance: name=${a.name}`);
+      if (a.unset?.includes("identity"))
+        return "Error: Do not unset the ZeroTier instance identity.";
+      const identity = a.zerotier_identity_secret;
+      if (identity || a.confirm_identity_id) {
+        const id = a.confirm_identity_id;
+        if (
+          !identity ||
+          !id ||
+          !a.disabled ||
+          !a.name.trim() ||
+          a.new_name !== undefined ||
+          a.port !== undefined ||
+          a.route_distance !== undefined ||
+          a.interfaces !== undefined ||
+          a.backup_priorities !== undefined ||
+          a.comment !== undefined ||
+          a.unset?.length
+        )
+          return "Error: Restore only the identity with name, confirm_identity_id and disabled=true.";
+        const check = new Cmd("/zerotier print count-only where")
+          .set(".id", id)
+          .raw("and")
+          .set("name", a.name)
+          .raw("and disabled=yes");
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Expected a disabled instance matching that ID and name.";
+        const publicId = identity.slice(0, identity.lastIndexOf(":"));
+        const other = new Cmd("/zerotier print count-only where")
+          .raw(`.id!=${quoted(id)} and`)
+          .raw(instanceAddressFilter(publicId));
+        if ((await executeMikrotikCommand(other.build(), ctx)).trim() !== "0")
+          return "Error: Duplicate or inaccessible ZeroTier address.";
+        const write = new Cmd("/zerotier set").set("numbers", id).set("identity", identity);
+        try {
+          if (looksLikeError(await executeMikrotikCommand(write.build(), ctx)))
+            return "Error: RouterOS rejected the ZeroTier identity.";
+          if (
+            (
+              await executeMikrotikCommand(
+                check.raw("and").set("identity.public", publicId).build(),
+                ctx,
+              )
+            ).trim() === "1"
+          )
+            return "Verified the public identity on the disabled ZeroTier instance.";
+        } catch {
+          // A transport error may contain the identity. Never replay a key change.
+        }
+        return "Error: Identity change unconfirmed. Verify state before retrying.";
+      }
       const rename = await prepareRename("/zerotier", a, ctx);
       if (typeof rename === "string") return rename;
-      const base = rename?.base ?? `/zerotier set [find name=${quoted(a.name)}]`;
+      const base = rename?.base ?? "/zerotier set";
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
         .opt("port", a.port)
@@ -128,13 +192,14 @@ export const zerotierTools: ToolModule = [
         .opt("route-distance", a.route_distance)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
-      if (cmd === base) return "No updates specified.";
-      if (rename) return rename.write(cmd);
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .unset(a.unset);
+      if (cmd.build() === base) return "No updates specified.";
+      if (rename) return rename.write(cmd.build());
+      const id = await resolveSingleRowId("/zerotier", "name", a.name, undefined, ctx);
+      if (!id) return "Error: Expected one matching ZeroTier instance.";
+      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the ZeroTier instance update.";
-      const details = await publicInstances(ctx, a.name);
+      const details = await publicInstances(ctx, a.name, id);
       if (!details) return "Error: ZeroTier instance update unconfirmed. Refresh before retrying.";
       return `ZeroTier instance updated successfully:\n\n${details}`;
     },

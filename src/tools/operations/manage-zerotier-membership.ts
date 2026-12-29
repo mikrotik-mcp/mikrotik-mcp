@@ -8,9 +8,18 @@ import { quoteValue, quoted } from "../../core/routeros";
 
 export const nodeAddress = z.string().regex(/^[0-9a-fA-F]{10}$/);
 // RouterOS preserves case and compares addresses as strings. Match all hex spellings.
+function addressPattern(address: string) {
+  return nodeAddress
+    .parse(address)
+    .toLowerCase()
+    .replace(/[a-f]/g, (c) => `[${c}${c.toUpperCase()}]`);
+}
+export function instanceAddressFilter(identity: string) {
+  return `identity.public~${quoted(`^${addressPattern(identity.slice(0, 10))}:`)}`;
+}
 export function memberAddressFilter(address: string) {
   const lower = nodeAddress.parse(address).toLowerCase();
-  const pattern = lower.replace(/[a-f]/g, (c) => `[${c}${c.toUpperCase()}]`);
+  const pattern = addressPattern(lower);
   return pattern === lower
     ? `zt-address=${quoteValue(lower)}`
     : `zt-address~${quoted(`^${pattern}$`)}`;

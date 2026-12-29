@@ -15,10 +15,20 @@
       "type": "string"
     },
     "port": {
-      "description": "UDP port (default 9993)",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "Unique UDP port, or 0 for automatic assignment."
+    },
+    "zerotier_identity_secret": {
+      "description": "Restore a complete ZeroTier identity only on a disabled instance. Includes private key material. Use a trusted client and keep the original node offline.",
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]{128}:[a-fA-F0-9]{128}$"
+    },
+    "confirm_identity_id": {
+      "description": "For identity restoration only. Repeat the disabled instance .id from list_zerotier.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "interfaces": {
       "description": "Interface list or 'all'",

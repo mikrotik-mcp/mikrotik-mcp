@@ -93,6 +93,8 @@ import {
   netinstallBoot,
   portNumber,
   zerotierHintFields,
+  zerotierIdentitySecret,
+  zerotierPort,
   ospfLinkTimer,
 } from "../core/schema";
 import {
@@ -111,6 +113,7 @@ import {
 } from "./_wifi-options";
 import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
 import { listEntryError, listResetCheck } from "./_address-list";
+import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues } from "../core/routeros-parse";
 import { Cmd, quoted, looksLikeError, yesno } from "../core/routeros";
@@ -160,6 +163,11 @@ function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    ...(menu === "/zerotier" &&
+      creating && {
+        zerotier:
+          "Use a new name and disabled=true for copies and identity restores. Copies clear inherited identities and select an available port by default.",
+      }),
     ...(menu === socksify && { socksify: socksifyHint }),
     ...(menu === macsec && {
       macsec: macsecHint,
@@ -304,6 +312,10 @@ const macsecCiphers = z
     "Ordered comma-separated list of aes-gcm-128, aes-gcm-256, aes-gcm-xpn-128 or aes-gcm-xpn-256. Verify support on both peers.",
   );
 const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/zerotier": {
+    port: numericField(zerotierPort).describe(zerotierPort.description!),
+    "route-distance": numericField(routeDistance()).describe("Route distance, 1..255."),
+  },
   [socksify]: {
     name: z.string().trim().min(1).describe("Unique SOCKSify service name."),
     port: numericField(portNumber()).describe("Unique local TCP port, 1..65535. Default 952."),
@@ -1548,6 +1560,7 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 }
 
 const createInput = {
+  zerotier_identity_secret: zerotierIdentitySecret,
   confirm_scripts: confirmScripts,
   cmr_actions: cmrActions,
   ...wifiCredentials,
@@ -3139,6 +3152,9 @@ export const routerConfigTools: ToolModule = [
         lora_auth_key,
       } = args;
       const spec = rowAddFields[menu]!;
+      const ztIdentity = args.zerotier_identity_secret;
+      if (ztIdentity && (menu !== "/zerotier" || !changes))
+        return "Error: Supply a ZeroTier identity only with /zerotier properties.";
       if (args.cmr_actions && (menu !== "/cmr/alert" || !changes))
         return "Error: Supply cmr_actions with /cmr/alert properties.";
       if (changes === undefined) return preview(menu, spec, true);
@@ -3248,6 +3264,46 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (menu === "/zerotier") {
+        const name = changes.name;
+        const staged = !!(source || ztIdentity);
+        if (staged && (changes.disabled !== true || typeof name !== "string" || !name.trim()))
+          return "Error: Supply a new name and disabled=true for ZeroTier copies and identity restores.";
+        if (name !== undefined) {
+          if (typeof name !== "string" || !name.trim())
+            return "Error: Supply a nonempty ZeroTier name.";
+          const duplicate = new Cmd("/zerotier print count-only where").set("name", name);
+          if (ztIdentity) duplicate.raw("or").raw(instanceAddressFilter(ztIdentity));
+          if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+            return "Error: Duplicate or inaccessible ZeroTier name or address.";
+        }
+        if (staged && typeof name === "string") {
+          // Native copy-from duplicates the private identity and listening port, even when disabled.
+          cmd.set("identity", ztIdentity ?? "");
+          if (source && changes.port === undefined) cmd.set("port", 0);
+          return addVerifiedRow(
+            path,
+            cmd,
+            ctx,
+            { copy_from: typeof source === "string" ? source : undefined },
+            async (id) => {
+              const check = new Cmd("/zerotier print count-only where")
+                .set(".id", id)
+                .raw("and disabled=yes and")
+                .set("name", name);
+              if (Number(changes.port)) check.raw("and").set("port", Number(changes.port));
+              else check.raw("and port>0");
+              if (ztIdentity)
+                check
+                  .raw("and")
+                  .set("identity.public", ztIdentity.slice(0, ztIdentity.lastIndexOf(":")));
+              else check.raw('and !identity.public and identity=""');
+              if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+                return "Error: ZeroTier instance unconfirmed. Verify state before enabling.";
+            },
+          ).catch(() => "Error: ZeroTier creation unconfirmed. Verify state before retrying.");
+        }
+      }
       if (menu === socksify) {
         if (missingIdentity()) return "Error: Supply a unique SOCKSify name.";
         const settings = { ...changes };
@@ -4500,6 +4556,7 @@ export const routerConfigTools: ToolModule = [
                 (name === "environment" || name === "extra-mounts" || name === "secrets")) ||
               name === "pin" ||
               (a.menu === macsec && (name === "cak" || name === "ckn")) ||
+              inputKey === "zerotier_identity_secret" ||
               name === "nv2-preshared-key" ||
               name === "management-protection-key" ||
               name === "socks5-user" ||

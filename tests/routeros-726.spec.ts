@@ -633,9 +633,10 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
     "/interface/macsec": { name: "new-entry", interface: "ether3", disabled: true },
     "/ip/socksify": { name: "new-entry", port: 1052, disabled: true },
+    "/zerotier": { name: "new-entry", disabled: true },
   };
   for (const [field, total] of [
-    ["copy-from", 137],
+    ["copy-from", 138],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -665,6 +666,7 @@ test("generic add validates selectors and verifies the inserted position in each
       for (const value of ["3", 3, "*A;quit"]) expect(await create(value)).toMatch(/^Error:/);
       expect(command).not.toHaveBeenCalled();
       const uniqueCheck = [
+        "/zerotier",
         "/cmr/alert",
         "/interface/vpls",
         "/interface/lte",
@@ -705,6 +707,7 @@ test("generic add validates selectors and verifies the inserted position in each
               : menu === "/interface/lte" ||
                   menu.startsWith("/interface/macsec") ||
                   menu === "/ip/socksify" ||
+                  menu === "/zerotier" ||
                   menu === "/iot/lora/servers" ||
                   menu === "/certificate/scep-server/ra"
                 ? "1"
@@ -2369,6 +2372,7 @@ test("dedicated set discovery keeps additional inputs out of edit and generic wr
     ["/interface/lte", "pin"],
     ["/interface/wireless", "nv2-preshared-key"],
     ["/interface/wireless", "nv2-sync-secret"],
+    ["/zerotier", "identity"],
     ["/routing/bgp/connection", "tcp-md5-key"],
     ["/interface/ovpn-client", "password"],
     ["/tool/traffic-monitor", "on-event"],

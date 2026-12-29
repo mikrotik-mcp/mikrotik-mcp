@@ -21,15 +21,126 @@ test("ZeroTier public reads and update checks exclude the instance secret", asyn
   expect(list).toContain("identity.public=public");
   expect(list).not.toContain("secret");
   expect(command.mock.calls[0]?.[0]).not.toMatch(/[,=]identity[,"]/);
-  command.mockResolvedValueOnce("").mockResolvedValueOnce(row);
-  const result = await run("update_zerotier_instance", { backup_priorities: "ether1:1" });
-  expect(command.mock.calls[2]?.[0]).toContain("backup-priorities=ether1:1");
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("").mockResolvedValueOnce(row);
+  const result = await run("update_zerotier_instance", { backup_priorities: "ether1:1", port: 0 });
+  expect(command.mock.calls[3]?.[0]).toContain("port=0 backup-priorities=ether1:1 numbers=*1");
   expect(result).not.toContain("secret");
   expect(result).toContain(".id=*1");
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("identity=secret");
+  command
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("identity=secret");
   expect(await run("update_zerotier_instance", { disabled: false })).toContain("unconfirmed");
 });
 
+const publicId = `a123456789:0:${"c".repeat(128)}`;
+const privatePart = "e".repeat(128);
+const credential = { zerotier_identity_secret: `${publicId}:${privatePart}` };
+const menu = "/zerotier";
+const destination = { name: "offline", disabled: true };
+const addInstance = (properties: Record<string, unknown>, args = {}) =>
+  run("add_routeros_item", { menu, confirm_menu: menu, properties, ...args });
+test("instance writes require a unique selector and identity restores bind an exact disabled ID", async () => {
+  const edit = (patch = {}) =>
+    run("update_zerotier_instance", {
+      ...destination,
+      ...credential,
+      confirm_identity_id: "*1",
+      ...patch,
+    });
+  for (const patch of [
+    { disabled: false },
+    { confirm_identity_id: undefined },
+    { new_name: "changed" },
+    { unset: ["identity"] },
+    { port: 0 },
+  ])
+    expect(await edit(patch)).toMatch(/^Error:/);
+  await expect(edit({ zerotier_identity_secret: publicId })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*1;*2");
+  expect(await run("update_zerotier_instance", { name: "dup", comment: "avoid" })).toContain(
+    "one matching",
+  );
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("disabled instance");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await edit()).toContain("Duplicate");
+  expect(command.mock.calls.every(([c]) => !c.includes(" set "))).toBe(true);
+  for (const response of ["1", "0", "", "1"]) command.mockResolvedValueOnce(response);
+  expect(await edit()).toContain("Verified the public identity");
+  expect(command.mock.calls.at(-4)?.[0]).toContain(".id=*1 and name=offline and disabled=yes");
+  expect(command.mock.calls.at(-3)?.[0]).toContain('identity.public~"^[aA]123456789:"');
+  expect(command.mock.calls.at(-2)?.[0]).toContain("set numbers=*1 identity=");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(publicId);
+  expect(command.mock.calls.filter(([c]) => c.includes(privatePart))).toHaveLength(1);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockRejectedValueOnce(new Error(privatePart));
+  expect(await edit()).toMatch(/^Error: Identity change unconfirmed/);
+});
+test("ZeroTier copies clear identities, use free ports and check the returned row", async () => {
+  const props = { ...destination, "copy-from": "*A" };
+  for (const patch of [
+    { disabled: false },
+    { name: "" },
+    { port: 65536 },
+    { "route-distance": 256 },
+    { identity: "untrusted" },
+  ])
+    expect(await addInstance({ ...props, ...patch })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  for (const result of ["0", "1", "*B", "1", "1"]) command.mockResolvedValueOnce(result);
+  expect(await addInstance(props)).toContain("verified *B");
+  expect(command.mock.calls[2]?.[0]).toContain('identity="" port=0 copy-from=*A');
+  expect(command.mock.calls[4]?.[0]).toContain(
+    'where .id=*B and disabled=yes and name=offline and port>0 and !identity.public and identity=""',
+  );
+  for (const result of ["0", "1", "*C", "1", "0"]) command.mockResolvedValueOnce(result);
+  expect(await addInstance({ ...props, port: 24002 })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("port=24002");
+});
+test("ZeroTier restore credentials stay out of public hints, preview, memory and logs", async () => {
+  const { auditArguments, redactAuditText } = await import("../src/observability/event");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const { assertMemorySafe } = await import("../src/memory/knowledge");
+  for (const operation of ["add", "set"]) {
+    const meta = JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation, field: "identity" })),
+    );
+    expect(meta.fields).toMatchObject([{ sensitive: true, input_key: "zerotier_identity_secret" }]);
+  }
+  expect(await addInstance({ name: "active" }, credential)).toMatch(/^Error/);
+  expect(
+    await addInstance(destination, {
+      ...credential,
+      menu: "/ip/socksify",
+      confirm_menu: "/ip/socksify",
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const result of ["0", "*B", "1", "1"]) command.mockResolvedValueOnce(result);
+  expect(await addInstance({ ...destination, port: "0" }, credential)).toContain("verified *B");
+  const write = command.mock.calls[1]![0];
+  expect(write).toContain(privatePart);
+  expect(command.mock.calls.at(-1)?.[0]).toContain(publicId);
+  expect(redactSecrets(write)).not.toContain(privatePart);
+  expect(redactSecrets(`identity=${publicId}`)).toContain(publicId);
+  expect(
+    redactAuditText(JSON.stringify({ identity: credential.zerotier_identity_secret })),
+  ).not.toContain(privatePart);
+  expect(JSON.stringify(auditArguments("add_routeros_item", credential, false))).not.toContain(
+    privatePart,
+  );
+  expect(() => assertMemorySafe(write)).toThrow("credential vault");
+  command.mockResolvedValueOnce("0").mockRejectedValueOnce(new Error(privatePart));
+  expect(await addInstance(destination, credential)).toMatch(
+    /^Error: ZeroTier creation unconfirmed/,
+  );
+});
 test("ZeroTier controller creation accepts both IPv6 modes, routes and an explicit ID", async () => {
   command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   await run("manage_zerotier_controller", {

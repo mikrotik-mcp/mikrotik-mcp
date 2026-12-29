@@ -18,6 +18,19 @@ export const ospfLinkTimer = z
   .describe("OSPF interval from 1 to 65535 whole seconds, e.g. 10s.");
 
 const peerAddress = z.union([z.ipv4(), z.ipv6()]);
+export const zerotierPort = z
+  .int()
+  .min(0)
+  .max(65535)
+  .describe("Unique UDP port, or 0 for automatic assignment.");
+export const zerotierIdentitySecret = z
+  .string()
+  .regex(/^[a-fA-F0-9]{10}:0:[a-fA-F0-9]{128}:[a-fA-F0-9]{128}$/)
+  .toLowerCase()
+  .optional()
+  .describe(
+    "Restore a complete ZeroTier identity only on a disabled instance. Includes private key material. Use a trusted client and keep the original node offline.",
+  );
 export const zerotierHintFields = {
   identity: z
     .string()

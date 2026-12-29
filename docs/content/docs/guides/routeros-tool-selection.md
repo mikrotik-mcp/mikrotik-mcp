@@ -356,6 +356,28 @@ Both endpoints need matching `cak` and `ckn` values. For a static pair, supply t
 
 Use `reset_routeros_counters` with scope `item` for one switch port or rule. Capture the old counters first. Read the device-specific [switch port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/reset-counters/) and [rule](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/reset-counters/) requirements. The tool does not fall back to a switch-wide reset if the chip rejects the selected ID.
 
+## ZeroTier instances
+
+Use `list_zerotier` for the stable ID and public identity. RouterOS accepts
+duplicate instance names. `update_zerotier_instance` resolves a unique name
+before ordinary edits. Choose a UDP port from 1 to 65535 or use `0` to let
+RouterOS select one. Route distance accepts 1 through 255.
+
+For `add_routeros_item` with `menu=/zerotier`, put `copy-from`, a new `name`
+and `disabled=true` in `properties`. A native copy carries over the private
+identity and listening port. The tool clears the copied identity and requests
+an available port unless you explicitly supply replacements.
+
+To restore a [ZeroTier identity](https://manual.mikrotik.com/docs/cli-reference/zerotier/),
+keep the original node offline. Use a trusted client and supply the full
+`zerotier_identity_secret` at the top level, outside `properties`. Creation
+requires a new name and `disabled=true`. For an existing disabled instance,
+send its `name`, `confirm_identity_id`, `disabled=true` and the secret to
+`update_zerotier_instance` without other changes. The tool checks the address
+for local conflicts and verifies the stored public identity. This does not
+test network membership or whether the keys work together. Keep the public
+`identity` of a peer hint separate from an instance backup.
+
 ## SwOS, application categories and ZeroTier hints
 
 On a supported RouterBOARD use `read_routeros_settings` with `/system/swos` to check the management address and access restrictions. This view does not change the active boot OS. On RouterOS builds that expose `/tool/apptraffic/stats/categories`, use `read_routeros_table` for traffic totals and hourly counters. For `/zerotier/peer/hint`, inspect the instance, peer identity and current endpoints before changing addresses or the disabled flag with `edit_routeros_item`.
