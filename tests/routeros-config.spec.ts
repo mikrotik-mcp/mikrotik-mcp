@@ -2118,6 +2118,322 @@ test("L2TPv3 cookies stay out of RouterOS logs", () => {
     'send-cookie="***" peer-cookie="***"',
   );
 });
+const accessCases: typeof hotspotCases = [
+  [
+    "/ppp/profile",
+    {
+      name: "profile361",
+      comment: "audit361",
+      "only-one": "yes",
+      "use-encryption": "required",
+      "use-upnp": "no",
+      "use-mpls": "no",
+      "use-compression": "no",
+      "change-tcp-mss": "yes",
+      "use-ipv6": "yes",
+      "bridge-learning": "no",
+      "address-list": "audit361",
+      "local-address": "192.0.2.1",
+      "remote-address": "192.0.2.2",
+      "dns-server": "192.0.2.3",
+      "wins-server": "192.0.2.4",
+      "idle-timeout": "1m",
+      "session-timeout": "1h",
+      "rate-limit": "5M/5M",
+      "queue-type": "default/default",
+      "parent-queue": "none",
+      "insert-queue-before": "first",
+      "interface-list": "list361",
+      bridge: "br361",
+      "bridge-horizon": 2,
+      "bridge-port-trusted": false,
+      "bridge-port-vid": 161,
+      "bridge-port-priority": 64,
+      "bridge-path-cost": 12,
+      "incoming-filter": "forward",
+      "outgoing-filter": "forward",
+      "dhcpv6-lease-time": "1h",
+      "dhcpv6-pd-pool": "pd361",
+      "dhcpv6-use-radius": false,
+      "remote-ipv6-prefix-pool": "v6361",
+      "remote-ipv6-prefix-reuse": false,
+      "on-up": "note361",
+      "on-down": "",
+    },
+    { confirm_scripts: true },
+  ],
+  [
+    "/radius",
+    {
+      disabled: true,
+      comment: "audit361",
+      "accounting-backup": false,
+      "accounting-port": 1813,
+      address: "192.0.2.10",
+      "authentication-port": 1812,
+      "called-id": "lab361",
+      certificate: "none",
+      domain: "lab.invalid",
+      protocol: "udp",
+      "radsec-timeout": "3300ms",
+      realm: "lab.invalid",
+      "require-message-auth": "yes-for-request-resp",
+      service: "ppp,dot1x",
+      "src-address": "192.0.2.1",
+      timeout: "1100ms",
+    },
+    { secret: "fixture-secret-361" },
+  ],
+  [
+    "/interface/dot1x/client",
+    {
+      disabled: true,
+      comment: "audit361",
+      "anon-identity": "anon361",
+      certificate: "none",
+      "check-certificate": "yes",
+      "eap-methods": "eap-peap,eap-mschapv2",
+      identity: "id361",
+      interface: "ether2",
+    },
+    { secret: "fixture-secret-361" },
+  ],
+  [
+    "/interface/dot1x/server",
+    {
+      disabled: true,
+      comment: "audit361",
+      accounting: true,
+      "auth-timeout": "60s",
+      "auth-types": "dot1x",
+      "guest-vlan-id": 111,
+      interface: "ether3",
+      "interim-update": "5m",
+      "reauth-period": "1h",
+      "reject-vlan-id": 112,
+      "retrans-timeout": "1s",
+      "server-fail-vlan-id": 113,
+    },
+    {},
+  ],
+  [
+    "/interface/lte/apn",
+    {
+      name: "apn361",
+      comment: "audit361",
+      "add-default-route": true,
+      apn: "apn361",
+      authentication: "chap",
+      "default-route-distance": 10,
+      "ip-type": "auto",
+      "ipv6-interface": "ether3",
+      "use-network-apn": false,
+      "use-peer-dns": false,
+      user: "user361",
+    },
+    { secret: "fixture-secret-361" },
+  ],
+  [
+    "/interface/ppp-client",
+    {
+      disabled: true,
+      comment: "audit361",
+      "data-channel": 0,
+      "max-mtu": 1400,
+      "max-mru": 1400,
+      "modem-init": "",
+      mrru: 1600,
+      "null-modem": false,
+      port: "serial0",
+      profile: "default-encryption",
+      name: "serial361",
+      allow: "mschap2",
+      "add-default-route": true,
+      apn: "lab361",
+      "dial-command": "ATDT",
+      "dial-on-demand": false,
+      "info-channel": 0,
+      "keepalive-timeout": 20,
+      "network-mode": "auto",
+      phone: "*99#",
+      "remote-address": "192.0.2.7",
+      "use-peer-dns": false,
+      user: "user361",
+      "default-route-distance": 43,
+    },
+    { ppp_password: "fixture-ppp_password-361", sim_pin: "4361" },
+  ],
+  [
+    "/interface/ppp-server",
+    {
+      disabled: true,
+      comment: "audit361",
+      "data-channel": 0,
+      "max-mtu": 1400,
+      "max-mru": 1400,
+      "modem-init": "",
+      mrru: 1600,
+      "null-modem": false,
+      port: "serial0",
+      profile: "default-encryption",
+      name: "server361",
+      authentication: "mschap2",
+      "ring-count": 2,
+    },
+    {},
+  ],
+  [
+    "/radius",
+    {
+      disabled: true,
+      comment: "audit361",
+      "accounting-backup": false,
+      "accounting-port": 1813,
+      address: "2001:db8:5::1",
+      "authentication-port": 1812,
+      "called-id": "lab361",
+      certificate: "lab361",
+      domain: "lab.invalid",
+      protocol: "radsec",
+      "radsec-timeout": "3300ms",
+      realm: "lab.invalid",
+      "require-message-auth": "yes-for-request-resp",
+      service: "dot1x",
+      "src-address": "2001:db8:5::2",
+      timeout: "1100ms",
+    },
+    {},
+  ],
+  [
+    "/interface/dot1x/client",
+    {
+      disabled: true,
+      comment: "audit361",
+      "anon-identity": "anon361",
+      certificate: "lab361",
+      "check-certificate": "yes",
+      "eap-methods": "eap-tls",
+      identity: "id361",
+      interface: "ether3",
+    },
+    {},
+  ],
+  [
+    "/interface/dot1x/server",
+    {
+      disabled: true,
+      comment: "audit361",
+      accounting: true,
+      "auth-timeout": "60s",
+      "auth-types": "dot1x,mac-auth",
+      interface: "ether2",
+      "interim-update": "5m",
+      "mac-auth-mode": "mac-as-username",
+      "radius-mac-format": "XX:XX:XX:XX:XX:XX",
+      "reject-vlan-id": 112,
+      "retrans-timeout": "1s",
+      "server-fail-vlan-id": 113,
+      "reauth-timeout": "1h",
+    },
+    {},
+  ],
+  [
+    "/interface/lte/apn",
+    {
+      name: "pt361",
+      comment: "audit361",
+      "add-default-route": true,
+      apn: "apn361",
+      authentication: "chap",
+      "default-route-distance": 10,
+      "ip-type": "auto",
+      "passthrough-interface": "ether2",
+      "passthrough-mac": "02:00:00:00:03:61",
+      "passthrough-subnet-size": 32,
+      "use-network-apn": false,
+      "use-peer-dns": false,
+      user: "user361",
+    },
+    { secret: "fixture-secret-361" },
+  ],
+];
+test("require exact access settings, compatible transport and lossless timing", async () => {
+  for (const [index, patch, extra] of [
+    [0, { "session-timeout": "1500ms", "on-up": "" }, {}],
+    [0, { "on-up": ":nothing" }, {}],
+    [0, {}, { confirm_scripts: false }],
+    [1, { timeout: "9ms" }, {}],
+    [1, { "radsec-timeout": "60001ms" }, {}],
+    [1, { "require-message-auth": "no" }, {}],
+    [2, { "check-certificate": "no" }, {}],
+    [3, { "reauth-timeout": "3h" }, {}],
+    [3, { "retrans-timeout": "101ms" }, {}],
+    [3, { "interim-update": "1.5s" }, {}],
+    [4, { "passthrough-interface": "ether2" }, {}],
+    [5, { "max-mru": 1601 }, {}],
+    [5, { "keepalive-timeout": "disabled" }, {}],
+    [6, { "ring-count": 101 }, {}],
+    [7, {}, { secret: "unused" }],
+    [8, { certificate: "none" }, {}],
+    [9, { "guest-vlan-id": 40 }, {}],
+  ] as const) {
+    const [menu, base, credentials] = accessCases[index]!;
+    expect(
+      await run(resetTool, {
+        menu,
+        id: "*A",
+        properties: { ...base, ...patch },
+        ...credentials,
+        ...extra,
+      }),
+    ).toContain("Error:");
+  }
+  expect(command.mock.calls.some(([s]) => s.includes(" reset numbers="))).toBe(false);
+});
+test("RadSec accepts a certificate without a UDP secret and UDP still requires a secret", async () => {
+  const entry = { address: "192.0.2.4", service: "ppp", disabled: true };
+  expect(await run("add_radius_server", entry)).toContain("secret");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0 address=192.0.2.4 disabled=yes");
+  await run("add_radius_server", {
+    ...entry,
+    protocol: "radsec",
+    certificate: "test",
+    timeout: "11ms",
+    radsec_timeout: "60s",
+  });
+  expect(command.mock.calls[0]![0]).toContain('secret=""');
+  expect(command.mock.calls[0]![0]).toContain("protocol=radsec");
+  command.mockResolvedValueOnce("failure: secret=do-not-log");
+  expect(
+    await run("update_radius_server", { radius_id: "*1", secret: "do-not-log" }),
+  ).not.toContain("do-not-log");
+});
+test("dedicated PPP profile and RADIUS tools respect RouterOS precision and ranges", () => {
+  const catalog = moduleCatalog.flatMap((m) => m.tools);
+  for (const name of ["create_ppp_profile", "update_ppp_profile"]) {
+    const shape = catalog.find((t) => t.name === name)!.inputSchema!;
+    for (const [key, max] of [
+      ["bridge_port_priority", 255],
+      ["bridge_path_cost", 200000000],
+      ["bridge_horizon", 4294967295],
+    ] as const) {
+      expect(z.safeParse(shape[key]!, max).success).toBe(true);
+      expect(z.safeParse(shape[key]!, max + 1).success).toBe(false);
+    }
+    for (const key of ["idle_timeout", "session_timeout", "dhcpv6_lease_time"])
+      expect(z.safeParse(shape[key]!, "1500ms").success).toBe(false);
+  }
+  for (const name of ["add_radius_server", "update_radius_server"]) {
+    const shape = catalog.find((t) => t.name === name)!.inputSchema!;
+    for (const field of ["timeout", "radsec_timeout"]) {
+      for (const val of ["60s", "10ms", "11ms"])
+        expect(z.safeParse(shape[field]!, val).success).toBe(true);
+      for (const val of ["9ms", "61s", "11.1ms"])
+        expect(z.safeParse(shape[field]!, val).success).toBe(false);
+    }
+  }
+});
 const vpnCases: typeof hotspotCases = [
   [
     "/interface/l2tp-ether",
@@ -2860,6 +3176,7 @@ test.each([
   ...tunnelCases,
   ...pppCases,
   ...vpnCases,
+  ...accessCases,
   [
     "/tool/romon/port",
     { interface: "ether2", cost: 355, forbid: true, disabled: true, comment: "reviewed" },
@@ -2874,6 +3191,16 @@ test.each([
     expect(
       [
         ...Object.keys(properties),
+        ...(menu === "/interface/dot1x/server"
+          ? properties["guest-vlan-id"]
+            ? ["mac-auth-mode", "radius-mac-format", "reauth-timeout"]
+            : ["guest-vlan-id", "reauth-period"]
+          : []),
+        ...(menu === "/interface/lte/apn"
+          ? properties["ipv6-interface"]
+            ? ["passthrough-interface", "passthrough-mac", "passthrough-subnet-size"]
+            : ["ipv6-interface"]
+          : []),
         ...(menu === "/interface/l2tp-ether" && properties["unmanaged-mode"] === false
           ? [
               "local-address",
@@ -2913,6 +3240,13 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu === "/ppp/profile") {
+      expect(plan.command).toContain("/ppp secret find where profile=");
+      expect(plan.command).toContain("/interface sstp-server server get default-profile");
+      expect(plan.command).toContain("/ppp active find");
+    }
+    if (menu === "/interface/lte/apn")
+      expect(plan.command).toContain("/interface lte find where !apn-profile");
     if (menu === "/interface/ovpn-server/server")
       expect(plan.command).toContain("/certificate find where private-key=yes");
     if (menu === "/interface/l2tp-ether")
@@ -3033,11 +3367,14 @@ test.each([
       expect(
         await run(resetTool, {
           ...apply,
-          [input]: input.endsWith("_cookie")
-            ? "fe12fe12"
-            : input === "hotspot_otp_secret"
-              ? "MY======"
-              : "other-fixture",
+          [input]:
+            input === "sim_pin"
+              ? "3456"
+              : input.endsWith("_cookie")
+                ? "fe12fe12"
+                : input === "hotspot_otp_secret"
+                  ? "MY======"
+                  : "other-fixture",
         }),
       ).toContain("changed");
     saved = "b".repeat(128);
@@ -3054,7 +3391,7 @@ test.each([
       );
     result = "0";
     expect(await run(resetTool, apply)).toContain("unconfirmed");
-    if (resetCredentials[menu]) {
+    if (inputs.length) {
       wrote = false;
       proof = false;
       result = "1";

@@ -363,6 +363,14 @@ export const bridgePortPriority = z.enum([
   "0xf0",
 ]);
 export const accountingStatus = z.enum(["start", "stop", "interim", "close-acked", "expired"]);
+export const radiusTimeout = z
+  .string()
+  .trim()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns >= 10_000_000n && ns <= 60_000_000_000n && ns % 1_000_000n === 0n;
+  }, "Use whole milliseconds from 10ms to 60s.")
+  .describe("RADIUS response timeout in whole milliseconds, 10ms to 60s.");
 export const radiusProtocol = z.enum(["udp", "radsec"]);
 
 export const logCount = z.number().int().min(1).max(65535);

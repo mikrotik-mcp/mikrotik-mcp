@@ -2968,7 +2968,32 @@ export const ipsecResetFields: FieldMap = {
     switches: "disabled template tunnel",
   },
 };
+export const accessPolicyResetFields: FieldMap = {
+  "/ppp/profile": {
+    values:
+      "address-list bridge bridge-horizon bridge-learning bridge-path-cost bridge-port-priority bridge-port-vid change-tcp-mss comment dhcpv6-lease-time dhcpv6-pd-pool dns-server idle-timeout incoming-filter insert-queue-before interface-list local-address name on-down on-up only-one outgoing-filter parent-queue queue-type rate-limit remote-address remote-ipv6-prefix-pool session-timeout use-compression use-encryption use-ipv6 use-mpls use-upnp wins-server",
+    switches: "bridge-port-trusted dhcpv6-use-radius remote-ipv6-prefix-reuse",
+  },
+  "/radius": {
+    values:
+      "accounting-port address authentication-port called-id certificate comment domain protocol radsec-timeout realm require-message-auth service src-address timeout",
+    switches: "accounting-backup disabled",
+  },
+  "/interface/dot1x/client": {
+    values: dedicatedEditFields["/interface/dot1x/client"]!.values,
+    switches: "disabled",
+  },
+  "/interface/dot1x/server": {
+    values:
+      "auth-timeout auth-types comment guest-vlan-id interface interim-update mac-auth-mode radius-mac-format reauth-period reauth-timeout reject-vlan-id retrans-timeout server-fail-vlan-id",
+    switches: "accounting disabled",
+  },
+  "/interface/lte/apn": rowSetFields["/interface/lte/apn"]!,
+  "/interface/ppp-client": rowSetFields["/interface/ppp-client"]!,
+  "/interface/ppp-server": rowSetFields["/interface/ppp-server"]!,
+};
 export const resetFields: FieldMap = {
+  ...accessPolicyResetFields,
   "/ppp/l2tp-secret": rowSetFields["/ppp/l2tp-secret"]!,
   "/interface/ovpn-server/server": {
     values:
@@ -3698,6 +3723,10 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/radius": { secret: "secret" },
+  "/interface/dot1x/client": { password: "secret" },
+  "/interface/lte/apn": { password: "secret" },
+  "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
   "/ppp/l2tp-secret": { secret: "secret" },
   "/interface/l2tp-ether": {
     "ipsec-secret": "ipsec_secret",

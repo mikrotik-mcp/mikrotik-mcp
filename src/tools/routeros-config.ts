@@ -129,6 +129,7 @@ import {
   tunnelResetFields,
   ipsecResetFields,
   pppResetFields,
+  accessPolicyResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -185,6 +186,7 @@ import {
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { dot1xTimer } from "./dot1x-server";
 import { lteFields, ltePin, legacyLte } from "./lte";
 import { graphAddress, graphCommentError } from "./tool-graphing";
 import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
@@ -233,6 +235,7 @@ import {
   netinstallExtras,
   netinstallBoot,
   portNumber,
+  radiusTimeout,
   zerotierHintFields,
   zerotierIdentitySecret,
   zerotierPort,
@@ -250,6 +253,7 @@ import {
 } from "../core/schema";
 import {
   routerOSVersion,
+  pppQueueError,
   tlsVersionError,
   isRouterOS7253,
   isRouterOS725OrLater,
@@ -358,6 +362,9 @@ const guardedRowLabels: Readonly<Record<string, string>> = {
   "/ppp/l2tp-secret": "L2TP",
   "/interface/l2tp-ether": "L2TP Ethernet",
   ...Object.fromEntries(Object.keys(tunnelResetFields).map((menu) => [menu, "Tunnel"])),
+  ...Object.fromEntries(
+    Object.keys(accessPolicyResetFields).map((menu) => [menu, "Access policy"]),
+  ),
   ...Object.fromEntries(Object.keys(pppResetFields).map((menu) => [menu, "PPP"])),
   ...Object.fromEntries(Object.keys(ipsecResetFields).map((menu) => [menu, "IPsec"])),
   "/interface/xfrm": "XFRM interface",
@@ -1931,6 +1938,7 @@ async function verifyRowSettings(
       continue;
     if (path === "/tool netwatch" && key.endsWith("-script")) continue;
     if (path === "/iot mqtt subscriptions" && key === "on-message") continue;
+    if (path === "/ppp profile" && (key === "on-up" || key === "on-down")) continue;
     if (path === "/ip socks users" && key === "rate-limit") {
       const rate = socksRateText(String(value));
       if (rate === undefined) return "Error: Cannot verify SOCKS rate.";
@@ -2374,7 +2382,48 @@ const pppSizes = (mtu: z.ZodType) =>
     .partial();
 const l2tpCookie = z.string().regex(/^(?:[a-fA-F0-9]{8}){1,2}$/);
 const l2tpId = integer(0, 65535);
+const serialPPP = pppSizes(pppMtu.max(1600)).extend({
+  "data-channel": integer(0, 4294967295).optional(),
+});
+const vlanField = integer(1, 4094).optional();
+const reauthPeriod = wholeSecondTimer("1h", 1).optional();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/ppp-client": serialPPP.extend({
+    "info-channel": integer(0, 4294967295).optional(),
+    "keepalive-timeout": integer(0, 4294967295).optional(),
+    "default-route-distance": integer(1, 255).optional(),
+  }),
+  "/interface/ppp-server": serialPPP.extend({ "ring-count": integer(1, 100).optional() }),
+  "/ppp/profile": z
+    .object({
+      "bridge-horizon": integer(0, 4294967295),
+      "bridge-path-cost": integer(1, 200000000),
+      "bridge-port-priority": integer(0, 255),
+      "bridge-port-vid": vlanField,
+      "idle-timeout": accountingInterval,
+      "session-timeout": accountingInterval,
+      "dhcpv6-lease-time": accountingInterval,
+    })
+    .partial(),
+  "/interface/lte/apn": z.object({ "default-route-distance": integer(1, 4294967295).optional() }),
+  "/radius": z
+    .object({
+      "accounting-port": listenPort,
+      "authentication-port": listenPort,
+      timeout: radiusTimeout,
+      "radsec-timeout": radiusTimeout,
+    })
+    .partial(),
+  "/interface/dot1x/server": z.object({
+    "auth-timeout": dot1xTimer.optional(),
+    "retrans-timeout": dot1xTimer.optional(),
+    "interim-update": accountingInterval.optional(),
+    "guest-vlan-id": vlanField,
+    "reject-vlan-id": vlanField,
+    "server-fail-vlan-id": vlanField,
+    "reauth-period": reauthPeriod,
+    "reauth-timeout": reauthPeriod,
+  }),
   "/interface/sstp-server/server": pppSizes(sstpServerMtu).extend({ port: listenPort.optional() }),
   "/interface/l2tp-server/server": pppSizes(pppMtu).extend({
     "max-sessions": numericField(pppSessions).optional(),
@@ -2775,6 +2824,10 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (menu === "/ppp/profile") {
+    const queueError = await pppQueueError(ctx, changes["queue-type"]);
+    if (queueError) return queueError;
+  }
   if (new Set(unset).size !== unset.length) return "Error: Duplicate unset field.";
   for (const key of unset) {
     if (!clearable.includes(key))
@@ -3197,7 +3250,7 @@ const resetInput = {
   sim_pin: ltePin
     .optional()
     .describe(
-      "For SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
+      "For a disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
     ),
   ...snmpPasswords,
   will_message: z
@@ -3252,7 +3305,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -4439,7 +4492,7 @@ export const routerConfigTools: ToolModule = [
       }
       // MQTT and HotSpot must expand reviewed script names into command text before applyFields.
       const verifyHook =
-        menu === userProfile || subscription || dhcp || eventRow
+        menu === userProfile || subscription || dhcp || eventRow || menu === "/ppp/profile"
           ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
           : undefined;
       if (typeof verifyHook === "string") return verifyHook;

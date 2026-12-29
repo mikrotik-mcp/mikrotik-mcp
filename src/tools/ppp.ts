@@ -1,5 +1,6 @@
 /** PPP profiles, secrets, and active sessions — `/ppp`. The shared backend for L2TP/PPTP/SSTP/OpenVPN. */
 import { accountingInterval, byteQuota, unsetProperties } from "../core/schema";
+import { pppQueueError } from "../core/routeros-v6";
 import { readScriptField } from "./_script-source";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -49,8 +50,13 @@ export const pppTools: ToolModule = [
       remote_ipv6_prefix_reuse: z.boolean().optional(),
       use_ipv6: z.enum(["default", "no", "yes", "required"]).optional(),
       parent_queue: z.string().trim().min(1).optional(),
-      queue_type: z.string().trim().min(1).optional(),
-      dhcpv6_lease_time: z.string().trim().min(1).optional(),
+      queue_type: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Upload and download queue types, e.g. default/default on RouterOS 7.26."),
+      dhcpv6_lease_time: accountingInterval.optional(),
       dhcpv6_use_radius: Dhcpv6UseRadius.optional(),
       insert_queue_before: z.string().trim().min(1).optional(),
       bridge_learning: BridgeLearning.optional(),
@@ -64,21 +70,28 @@ export const pppTools: ToolModule = [
       incoming_filter: z.string().optional().describe("Firewall chain for incoming packets"),
       outgoing_filter: z.string().optional().describe("Firewall chain for outgoing packets"),
       rate_limit: z.string().optional().describe("Rate limit, e.g. '10M/10M'"),
-      session_timeout: z.string().optional().describe("Max session duration, e.g. '1h'"),
-      idle_timeout: z.string().optional().describe("Disconnect after this idle time, e.g. '5m'"),
+      session_timeout: accountingInterval.optional().describe("Max session duration, e.g. '1h'"),
+      idle_timeout: accountingInterval
+        .optional()
+        .describe("Disconnect after this idle time, e.g. '5m'"),
       use_encryption: UseEncryption.optional(),
       use_mpls: UseMpls.optional().describe("MPLS over the link policy"),
       use_compression: UseCompression.optional().describe("Compression policy"),
       change_tcp_mss: ChangeTcpMss.optional(),
       only_one: OnlyOne.optional().describe("Allow only one session per user"),
       bridge: z.string().optional(),
-      bridge_horizon: z.number().int().min(0).optional().describe("Bridge split-horizon group"),
-      bridge_path_cost: z.number().int().min(1).optional().describe("Bridge port path cost"),
+      bridge_horizon: z
+        .int()
+        .min(0)
+        .max(4294967295)
+        .optional()
+        .describe("Bridge split-horizon group"),
+      bridge_path_cost: z.int().min(1).max(200000000).optional().describe("Bridge port path cost"),
       bridge_port_priority: z
         .number()
         .int()
         .min(0)
-        .max(240)
+        .max(255)
         .optional()
         .describe("Bridge port priority"),
       dhcpv6_pd_pool: z.string().optional().describe("IPv6 prefix delegation pool name"),
@@ -88,6 +101,8 @@ export const pppTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating PPP profile: name=${a.name}`);
+      const queueError = await pppQueueError(ctx, a.queue_type);
+      if (queueError) return queueError;
       const cmd = new Cmd("/ppp profile add")
         .set("name", a.name)
         .opt("local-address", a.local_address)
@@ -229,8 +244,13 @@ export const pppTools: ToolModule = [
       remote_ipv6_prefix_reuse: z.boolean().optional(),
       use_ipv6: z.enum(["default", "no", "yes", "required"]).optional(),
       parent_queue: z.string().trim().min(1).optional(),
-      queue_type: z.string().trim().min(1).optional(),
-      dhcpv6_lease_time: z.string().trim().min(1).optional(),
+      queue_type: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Upload and download queue types, e.g. default/default on RouterOS 7.26."),
+      dhcpv6_lease_time: accountingInterval.optional(),
       dhcpv6_use_radius: Dhcpv6UseRadius.optional(),
       insert_queue_before: z.string().trim().min(1).optional(),
       bridge_learning: BridgeLearning.optional(),
@@ -246,21 +266,28 @@ export const pppTools: ToolModule = [
       incoming_filter: z.string().optional().describe("Firewall chain for incoming packets"),
       outgoing_filter: z.string().optional().describe("Firewall chain for outgoing packets"),
       rate_limit: z.string().optional(),
-      session_timeout: z.string().optional().describe("Max session duration, e.g. '1h'"),
-      idle_timeout: z.string().optional().describe("Disconnect after this idle time, e.g. '5m'"),
+      session_timeout: accountingInterval.optional().describe("Max session duration, e.g. '1h'"),
+      idle_timeout: accountingInterval
+        .optional()
+        .describe("Disconnect after this idle time, e.g. '5m'"),
       use_encryption: UseEncryption.optional(),
       use_mpls: UseMpls.optional().describe("MPLS over the link policy"),
       use_compression: UseCompression.optional().describe("Compression policy"),
       change_tcp_mss: ChangeTcpMss.optional(),
       only_one: OnlyOne.optional(),
       bridge: z.string().optional(),
-      bridge_horizon: z.number().int().min(0).optional().describe("Bridge split-horizon group"),
-      bridge_path_cost: z.number().int().min(1).optional().describe("Bridge port path cost"),
+      bridge_horizon: z
+        .int()
+        .min(0)
+        .max(4294967295)
+        .optional()
+        .describe("Bridge split-horizon group"),
+      bridge_path_cost: z.int().min(1).max(200000000).optional().describe("Bridge port path cost"),
       bridge_port_priority: z
         .number()
         .int()
         .min(0)
-        .max(240)
+        .max(255)
         .optional()
         .describe("Bridge port priority"),
       dhcpv6_pd_pool: z.string().optional().describe("IPv6 prefix delegation pool name"),
@@ -270,6 +297,8 @@ export const pppTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating PPP profile: name=${a.name}`);
+      const queueError = await pppQueueError(ctx, a.queue_type);
+      if (queueError) return queueError;
       const events = await prepareEventChange(
         ctx,
         "/ppp profile",

@@ -9,6 +9,7 @@ import { AllowedMethods, HostUniq, VlanRanges } from "./pppoe";
 import {
   ipsecResetFields,
   pppResetFields,
+  accessPolicyResetFields,
   resetFields,
   resetCredentials,
   tunnelResetFields,
@@ -47,6 +48,20 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/ppp/profile":
+    "Repeat a non-default profile name and all existing policy fields. Only available without active PPP sessions, local references or PPP RADIUS. Specify both on-up and on-down as reviewed saved script names with confirm_scripts=true or empty strings to clear.",
+  "/radius":
+    "Repeat the disabled server's address, service, ports, timeouts, source, certificate, realm, domain, called ID and accounting settings. Require message authentication. Send secret separately for UDP. For RadSec use a certificate with a private key and omit secret.",
+  "/interface/dot1x/client":
+    "Repeat disabled=true, interface, identity, anonymous identity, EAP methods, certificate and check-certificate=yes. Supply secret separately for password methods. For EAP-TLS use a private certificate.",
+  "/interface/dot1x/server":
+    "Repeat disabled=true, interface, authentication, accounting, timers, configured VLANs and any MAC settings. Specify at most one reauthentication period alias. Guest VLAN excludes MAC authentication.",
+  "/interface/lte/apn":
+    "Select an unused non-default APN. Repeat APN name, network, authentication, user, routing, DNS, IPv6 or passthrough settings. Send secret separately for CHAP or PAP.",
+  "/interface/ppp-client":
+    "Repeat the disabled serial client's port, channels, dialing, modem, PPP, authentication and route settings with disabled=true. Supply ppp_password and any existing sim_pin separately. A wrong PIN can lock the SIM.",
+  "/interface/ppp-server":
+    "Repeat the disabled serial server's name, profile, port, channel, ring count, modem and authentication settings with disabled=true.",
   "/interface/ovpn-server/server":
     "Repeat disabled=true and every listener, authentication and route setting, including the MAC and VRF. Use an existing server certificate with a private key, require-client-certificate=true and an explicit TLS version other than any. Omit tun-server-ipv6 only if absent.",
   "/ppp/l2tp-secret":
@@ -234,6 +249,150 @@ function pppResetTarget(
   return { find, guard };
 }
 
+// A PPP profile has no disabled flag. Check all local consumers again in the write command.
+function unusedPppProfile(name: string) {
+  const checks = ["[:len [/ppp active find]]=0", "[/ppp aaa get use-radius]=false"];
+  for (const path of [
+    "/ppp secret",
+    "/interface ppp-client",
+    "/interface ppp-server",
+    "/interface pppoe-client",
+    "/interface pptp-client",
+    "/interface l2tp-client",
+    "/interface sstp-client",
+    "/interface ovpn-client",
+    "/interface pppoe-server server",
+    "/interface ovpn-server server",
+  ]) {
+    const find = new Cmd(`${path} find where`).set(
+      path.endsWith(" server") ? "default-profile" : "profile",
+      name,
+    );
+    checks.push(`[:len [${find.build()}]]=0`);
+  }
+  for (const kind of ["l2tp", "pptp", "sstp"])
+    checks.push(`[/interface ${kind}-server server get default-profile]!=${quoted(name)}`);
+  return checks.join(" and ");
+}
+
+/** Bind the original access policy to both reads and the reset so omission cannot widen a rule. */
+function accessPolicyTarget(
+  menu: string,
+  path: string,
+  id: string,
+  v: Values,
+  inputs: Record<string, string | undefined>,
+) {
+  const error = `Error: ${accessWarnings[menu]}`;
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  const spec = accessPolicyResetFields[menu]!;
+  const skip = new Set(["comment", "disabled", "max-mtu", "max-mru", "mrru", "keepalive-timeout"]);
+  const optional = new Set<string>();
+  let guard = "";
+  if (menu === "/ppp/profile" || menu === "/interface/lte/apn") {
+    if (typeof v.name !== "string" || !v.name.trim()) return error;
+    find.raw("and !default");
+  } else {
+    if (v.disabled !== true) return error;
+    find.raw("and disabled=yes");
+  }
+  if (menu === "/ppp/profile") {
+    if (v["on-up"] === undefined || v["on-down"] === undefined) return error;
+    skip.add("on-up").add("on-down");
+    guard = unusedPppProfile(String(v.name));
+  } else if (menu === "/interface/lte/apn") {
+    const pass = v["passthrough-interface"] !== undefined;
+    if (
+      (pass && (v["ipv6-interface"] !== undefined || v["passthrough-interface"] === "none")) ||
+      pass !== (v["passthrough-mac"] !== undefined) ||
+      pass !== (v["passthrough-subnet-size"] !== undefined) ||
+      (v.authentication === "none"
+        ? inputs.secret !== undefined || v.user
+        : !inputs.secret || !v.user)
+    )
+      return error;
+    for (const k of [
+      "passthrough-interface",
+      "passthrough-subnet-size",
+      "passthrough-mac",
+      "ipv6-interface",
+      "default-route-distance",
+      "user",
+    ])
+      optional.add(k);
+    // Legacy multi-profile LTE rows lack apn-profile. Block those rows instead of comparing only the first entry.
+    guard = `[:len [/interface lte find where !apn-profile or apn-profile=${quoted(String(v.name))}]]=0`;
+  } else if (menu === "/radius" || menu === "/interface/dot1x/client") {
+    const radius = menu === "/radius";
+    if (radius) optional.add("src-address");
+    const tls = radius
+      ? v.protocol === "radsec"
+      : String(v["eap-methods"]).split(",").includes("eap-tls");
+    if (
+      radius
+        ? v["require-message-auth"] !== "yes-for-request-resp"
+        : v["check-certificate"] !== "yes"
+    )
+      return error;
+    if (tls) {
+      if (!v.certificate || v.certificate === "none") return error;
+      const cert = new Cmd("/certificate find where private-key=yes and").set(
+        "name",
+        v.certificate,
+      );
+      guard = `[:len [${cert.build()}]]=1`;
+    }
+    const password = radius ? !tls : v["eap-methods"] !== "eap-tls";
+    if (password ? !inputs.secret : inputs.secret !== undefined) return error;
+  } else if (menu === "/interface/dot1x/server") {
+    const mac = String(v["auth-types"]).split(",").includes("mac-auth");
+    if (
+      (mac && v["guest-vlan-id"] !== undefined) ||
+      mac !== (v["mac-auth-mode"] !== undefined) ||
+      mac !== (v["radius-mac-format"] !== undefined) ||
+      (v["reauth-period"] !== undefined && v["reauth-timeout"] !== undefined)
+    )
+      return error;
+    if (v["reauth-period"] !== undefined) skip.add("reauth-timeout");
+    else skip.add("reauth-period");
+    for (const k of [
+      "guest-vlan-id",
+      "reject-vlan-id",
+      "server-fail-vlan-id",
+      "mac-auth-mode",
+      "radius-mac-format",
+      "reauth-timeout",
+    ])
+      optional.add(k);
+  } else {
+    find.raw("and !running");
+    const client = menu === "/interface/ppp-client";
+    if (!AllowedMethods.safeParse(client ? v.allow : v.authentication).success) return error;
+    if (client) {
+      if (
+        !inputs.ppp_password ||
+        !v.user ||
+        v["add-default-route"] !== (v["default-route-distance"] !== undefined)
+      )
+        return error;
+      for (const k of ["default-route-distance", "network-mode", "remote-address"]) optional.add(k);
+    }
+  }
+  for (const key of [spec.values, spec.switches].join(" ").split(" ")) {
+    if (skip.has(key)) continue;
+    const value = v[key];
+    if (value === undefined) {
+      if (menu !== "/ppp/profile" && !optional.has(key)) return error;
+      find.raw(`and !${key}`);
+    } else {
+      find.raw("and");
+      if (typeof value === "boolean") find.bool(key, value);
+      else find.set(key, value);
+    }
+  }
+  return { find, guard };
+}
+
 /** Compare credentials on the device. Never return an existing password, OTP key or event body. */
 export function accessReset(
   ctx: ToolContext,
@@ -244,6 +403,11 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(accessPolicyResetFields, menu)) {
+    const target = accessPolicyTarget(menu, path, id, values, inputs);
+    if (typeof target === "string") return target;
+    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
+  }
   if (menu === "/ppp/l2tp-secret") {
     if (!inputs.secret || !z.cidrv4().safeParse(values.address).success)
       return `Error: ${accessWarnings[menu]}`;
@@ -603,6 +767,8 @@ function protectedReset(
     if (!value) {
       if (
         menu === socksify ||
+        menu === "/radius" ||
+        menu === "/interface/dot1x/client" ||
         (menu === "/interface/l2tp-ether" && field === "ipsec-secret") ||
         field === "will-message" ||
         field === "ppk-secret"

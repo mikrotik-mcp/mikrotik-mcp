@@ -1,5 +1,5 @@
 /** RADIUS client — `/radius`. The router authenticates against external RADIUS servers. */
-import { portNumber, radiusProtocol, unsetProperties } from "../core/schema";
+import { portNumber, radiusProtocol, radiusTimeout, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -26,20 +26,25 @@ export const radiusTools: ToolModule = [
       " default authentication port is 1812 and accounting port is 1813.",
     inputSchema: {
       copy_from: addSelectors.copy_from.describe(
-        "Copy a stable .id with disabled=true. Supply an unused address, services and replacement secret. Omitted ports and accounting-backup are inherited.",
+        "Copy a stable .id with disabled=true. Supply an unused address, services and a replacement UDP secret or RadSec certificate. Omitted ports and accounting-backup are inherited.",
       ),
       place_before: addSelectors.place_before,
-      radsec_timeout: z.string().trim().min(1).optional(),
+      radsec_timeout: radiusTimeout.optional(),
       require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
 
       address: z.string().describe("RADIUS server IP address or hostname"),
-      secret: z.string().describe("Shared secret used with the RADIUS server"),
+      secret: z
+        .string()
+        .optional()
+        .describe(
+          "Shared secret for UDP. Omit for RadSec, which authenticates with a certificate.",
+        ),
       service: z
         .string()
         .describe('Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x"'),
       authentication_port: portNumber().optional(),
       accounting_port: portNumber().optional(),
-      timeout: z.string().optional().describe('Request timeout, e.g. "300ms"'),
+      timeout: radiusTimeout.optional(),
       src_address: z.string().optional(),
       realm: z.string().optional(),
       called_id: z.string().optional(),
@@ -60,9 +65,11 @@ export const radiusTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding RADIUS server: address=${a.address}, service=${a.service}`);
+      if (a.protocol !== "radsec" && !a.secret)
+        return "Error: Supply a shared secret for RADIUS over UDP.";
       const cmd = new Cmd("/radius add")
         .set("address", a.address)
-        .set("secret", a.secret)
+        .set("secret", a.secret ?? "")
         .set("service", a.service)
         .opt("authentication-port", a.authentication_port ?? (a.copy_from ? undefined : 1812))
         .opt("accounting-port", a.accounting_port ?? (a.copy_from ? undefined : 1813))
@@ -80,8 +87,13 @@ export const radiusTools: ToolModule = [
         .flag("disabled", a.disabled);
       try {
         if (a.copy_from) {
-          if (!a.disabled || !a.secret || !a.address.trim() || !a.service.trim())
-            return "Error: Stage copies disabled with a new address, services and shared secret.";
+          if (
+            !a.disabled ||
+            !a.address.trim() ||
+            !a.service.trim() ||
+            (a.protocol === "radsec" && (!a.certificate || a.certificate === "none"))
+          )
+            return "Error: Stage copies disabled with a new address, services and a UDP secret or RadSec certificate.";
           const findCreated = new Cmd("/radius find where").set("address", a.address);
           return await addVerifiedRow("/radius", cmd, ctx, { ...a, findCreated });
         }
@@ -170,7 +182,7 @@ export const radiusTools: ToolModule = [
       " redacted. To create a new entry use `add_radius_server`; to toggle enabled state only" +
       " use `enable_radius_server` or `disable_radius_server`.",
     inputSchema: {
-      radsec_timeout: z.string().trim().min(1).optional(),
+      radsec_timeout: radiusTimeout.optional(),
       require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
 
       unset: unsetProperties,
@@ -180,7 +192,7 @@ export const radiusTools: ToolModule = [
       service: z.string().optional(),
       authentication_port: portNumber().optional(),
       accounting_port: portNumber().optional(),
-      timeout: z.string().optional(),
+      timeout: radiusTimeout.optional(),
       src_address: z.string().optional(),
       realm: z.string().optional(),
       called_id: z.string().optional(),
@@ -225,8 +237,9 @@ export const radiusTools: ToolModule = [
       // No updates supplied -> the command would just be the `set <id>` stem.
       if (!/[=!]/.test(cmd)) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update RADIUS server: ${result}`;
+      const result = await executeMikrotikCommand(cmd, ctx).catch(() => undefined);
+      if (result === undefined || looksLikeError(result))
+        return "Error: RADIUS update unconfirmed. Verify the server entry before retrying.";
 
       const details = await executeMikrotikCommand(
         `/radius print detail where .id=${quoted(a.radius_id)}`,

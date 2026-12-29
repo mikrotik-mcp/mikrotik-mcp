@@ -337,9 +337,10 @@ export async function prepareRowScripts(
           : "Error: Event script unconfirmed. Verify the row before enabling.";
     };
   }
-  if (menu !== "/iot/mqtt/subscriptions" && menu !== "/ip/hotspot/user/profile") return;
+  const ppp = menu === "/ppp/profile";
+  if (!ppp && menu !== "/iot/mqtt/subscriptions" && menu !== "/ip/hotspot/user/profile") return;
   const mqtt = menu === "/iot/mqtt/subscriptions";
-  const path = mqtt ? "/iot mqtt subscriptions" : "/ip hotspot user profile";
+  const path = ppp ? "/ppp profile" : mqtt ? "/iot mqtt subscriptions" : "/ip hotspot user profile";
   if (
     mqtt &&
     id &&
@@ -350,7 +351,11 @@ export async function prepareRowScripts(
     return "Error: Clear or explicitly replace on-message before changing the subscription target.";
   const expected: Record<string, string> = {};
   const names: string[] = [];
-  for (const field of mqtt ? ["on-message"] : ["on-login", "on-logout"]) {
+  for (const field of ppp
+    ? ["on-up", "on-down"]
+    : mqtt
+      ? ["on-message"]
+      : ["on-login", "on-logout"]) {
     const name = changes[field] ?? (!id && changes["copy-from"] ? "" : undefined);
     if (name === undefined) continue;
     if (name === "") expected[field] = "";

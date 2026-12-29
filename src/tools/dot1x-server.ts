@@ -36,7 +36,7 @@ const vlan = z
     z.literal("none"),
   ])
   .describe("VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering.");
-const timer = z
+export const dot1xTimer = z
   .string()
   .trim()
   .refine((value) => {
@@ -62,8 +62,8 @@ function seconds(min: number) {
 }
 const reauth = z.union([seconds(1), z.literal("none")]);
 const settings = {
-  auth_timeout: timer.optional(),
-  retrans_timeout: timer.optional(),
+  auth_timeout: dot1xTimer.optional(),
+  retrans_timeout: dot1xTimer.optional(),
   radius_mac_format: RadiusMacFormat.optional(),
   auth_types: AuthTypes.optional(),
   accounting: z.boolean().optional(),

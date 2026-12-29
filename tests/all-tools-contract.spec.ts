@@ -335,6 +335,7 @@ function fixture(name: string) {
   const tool = toolsByName.get(name);
   if (!tool) throw new Error(`Unknown tool ${name}`);
   const input = buildValidArgs(tool.inputSchema);
+  if (name === "add_radius_server") input.secret = "fixture-secret";
   if (name === "add_ipv6_address_list_entry") input.address = "2001:db8::1";
   if (/^create_(l2tp|sstp|pptp)_client$/.test(name)) input.password = "fixture-password";
   // An update with no optional fields stops before contacting RouterOS.

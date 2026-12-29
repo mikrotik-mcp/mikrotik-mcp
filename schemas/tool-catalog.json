@@ -12122,7 +12122,7 @@
             "const": true
           },
           "sim_pin": {
-            "description": "For SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
+            "description": "For a disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
             "type": "string",
             "pattern": "^\\d{4,8}$"
           },
@@ -12243,7 +12243,7 @@
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "secret": {
-            "description": "SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "description": "RADIUS UDP shared secret, 802.1X client password, LTE APN password, SMTP password, SMS command secret, comma-separated RoMON secrets, NTP replacement key, package source password, existing private SNMPv3 community name, MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12273,6 +12273,13 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ppp/profile",
+              "/radius",
+              "/interface/dot1x/client",
+              "/interface/dot1x/server",
+              "/interface/lte/apn",
+              "/interface/ppp-client",
+              "/interface/ppp-server",
               "/ppp/l2tp-secret",
               "/interface/ovpn-server/server",
               "/interface/l2tp-ether",
@@ -15254,6 +15261,13 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ppp/profile",
+              "/radius",
+              "/interface/dot1x/client",
+              "/interface/dot1x/server",
+              "/interface/lte/apn",
+              "/interface/ppp-client",
+              "/interface/ppp-server",
               "/ppp/l2tp-secret",
               "/interface/ovpn-server/server",
               "/interface/l2tp-ether",
@@ -15639,8 +15653,6 @@
               "/dude/ros/route",
               "/dude/service",
               "/interface/macsec",
-              "/interface/ppp-client",
-              "/interface/ppp-server",
               "/iot/bluetooth/advertisers/ad-structures",
               "/iot/bluetooth/whitelist",
               "/iot/lora/servers",
@@ -15665,7 +15677,6 @@
               "/dude/ros/routerboard",
               "/interface/ethernet",
               "/interface/ethernet/pon",
-              "/interface/lte/apn",
               "/interface/wireless/security-profiles",
               "/iot/bluetooth",
               "/iot/bluetooth/advertisers",
@@ -15676,8 +15687,6 @@
               "/ip/ipsec/key/rsa",
               "/disk",
               "/interface",
-              "/interface/dot1x/client",
-              "/interface/dot1x/server",
               "/interface/ethernet/switch/rule",
               "/interface/vrrp",
               "/interface/wireguard",
@@ -15686,8 +15695,6 @@
               "/ip/cloud/back-to-home-file",
               "/ip/cloud/back-to-home-user",
               "/ip/ssh/known-hosts",
-              "/ppp/profile",
-              "/radius",
               "/routing/fantasy",
               "/system/script",
               "/system/script/environment",
@@ -55912,12 +55919,13 @@
             "minLength": 1
           },
           "queue_type": {
+            "description": "Upload and download queue types, e.g. default/default on RouterOS 7.26.",
             "type": "string",
             "minLength": 1
           },
           "dhcpv6_lease_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "dhcpv6_use_radius": {
             "anyOf": [
@@ -56011,19 +56019,19 @@
             "description": "Bridge split-horizon group",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "bridge_path_cost": {
             "description": "Bridge port path cost",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 200000000
           },
           "bridge_port_priority": {
             "description": "Bridge port priority",
             "type": "integer",
             "minimum": 0,
-            "maximum": 240
+            "maximum": 255
           },
           "dhcpv6_pd_pool": {
             "description": "IPv6 prefix delegation pool name",
@@ -56136,12 +56144,13 @@
             "minLength": 1
           },
           "queue_type": {
+            "description": "Upload and download queue types, e.g. default/default on RouterOS 7.26.",
             "type": "string",
             "minLength": 1
           },
           "dhcpv6_lease_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "dhcpv6_use_radius": {
             "anyOf": [
@@ -56242,19 +56251,19 @@
             "description": "Bridge split-horizon group",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "bridge_path_cost": {
             "description": "Bridge port path cost",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 200000000
           },
           "bridge_port_priority": {
             "description": "Bridge port priority",
             "type": "integer",
             "minimum": 0,
-            "maximum": 240
+            "maximum": 255
           },
           "dhcpv6_pd_pool": {
             "description": "IPv6 prefix delegation pool name",
@@ -60426,7 +60435,7 @@
         "type": "object",
         "properties": {
           "copy_from": {
-            "description": "Copy a stable .id with disabled=true. Supply an unused address, services and replacement secret. Omitted ports and accounting-backup are inherited.",
+            "description": "Copy a stable .id with disabled=true. Supply an unused address, services and a replacement UDP secret or RadSec certificate. Omitted ports and accounting-backup are inherited.",
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
@@ -60437,7 +60446,7 @@
           },
           "radsec_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
           },
           "require_message_auth": {
             "type": "string",
@@ -60448,8 +60457,8 @@
             "description": "RADIUS server IP address or hostname"
           },
           "secret": {
-            "type": "string",
-            "description": "Shared secret used with the RADIUS server"
+            "description": "Shared secret for UDP. Omit for RadSec, which authenticates with a certificate.",
+            "type": "string"
           },
           "service": {
             "type": "string",
@@ -60466,8 +60475,8 @@
             "maximum": 65535
           },
           "timeout": {
-            "description": "Request timeout, e.g. \"300ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
           },
           "src_address": {
             "type": "string"
@@ -60502,7 +60511,7 @@
             "type": "boolean"
           }
         },
-        "required": ["address", "secret", "service"]
+        "required": ["address", "service"]
       }
     },
     {
@@ -60568,7 +60577,7 @@
         "properties": {
           "radsec_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
           },
           "require_message_auth": {
             "type": "string",
@@ -60606,7 +60615,8 @@
             "maximum": 65535
           },
           "timeout": {
-            "type": "string"
+            "type": "string",
+            "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
           },
           "src_address": {
             "type": "string"

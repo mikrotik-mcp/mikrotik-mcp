@@ -41,6 +41,19 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("PPP profiles need both directions of queue-type on 7.26", async () => {
+  for (const name of ["create_ppp_profile", "update_ppp_profile"]) {
+    for (const queue_type of ["default", "default/", "/default"])
+      expect(await run(name, { name: "lab", queue_type })).toContain("upload/download");
+  }
+  expect(command).not.toHaveBeenCalled();
+  await run("create_ppp_profile", { name: "lab", queue_type: "default/default" });
+  expect(command.mock.calls[0]![0]).toContain("queue-type=default/default");
+  version.minor = 25;
+  command.mockClear();
+  await run("create_ppp_profile", { name: "lab", queue_type: "default" });
+  expect(command.mock.calls[0]![0]).toContain("queue-type=default");
+});
 test("PPP account edits preserve omitted 64-bit limits on the same row", async () => {
   const name = "update_ppp_secret";
   expect(await run(name, { name: "lab", unset: ["limit_bytes_in"] })).toContain("zero");

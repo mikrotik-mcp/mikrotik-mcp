@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "copy_from": {
-      "description": "Copy a stable .id with disabled=true. Supply an unused address, services and replacement secret. Omitted ports and accounting-backup are inherited.",
+      "description": "Copy a stable .id with disabled=true. Supply an unused address, services and a replacement UDP secret or RadSec certificate. Omitted ports and accounting-backup are inherited.",
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
@@ -15,7 +15,7 @@
     },
     "radsec_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
     },
     "require_message_auth": {
       "type": "string",
@@ -26,8 +26,8 @@
       "description": "RADIUS server IP address or hostname"
     },
     "secret": {
-      "type": "string",
-      "description": "Shared secret used with the RADIUS server"
+      "description": "Shared secret for UDP. Omit for RadSec, which authenticates with a certificate.",
+      "type": "string"
     },
     "service": {
       "type": "string",
@@ -44,8 +44,8 @@
       "maximum": 65535
     },
     "timeout": {
-      "description": "Request timeout, e.g. \"300ms\"",
-      "type": "string"
+      "type": "string",
+      "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
     },
     "src_address": {
       "type": "string"
@@ -80,5 +80,5 @@
       "type": "boolean"
     }
   },
-  "required": ["address", "secret", "service"]
+  "required": ["address", "service"]
 }

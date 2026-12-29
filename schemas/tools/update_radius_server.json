@@ -5,7 +5,7 @@
   "properties": {
     "radsec_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
     },
     "require_message_auth": {
       "type": "string",
@@ -43,7 +43,8 @@
       "maximum": 65535
     },
     "timeout": {
-      "type": "string"
+      "type": "string",
+      "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
     },
     "src_address": {
       "type": "string"

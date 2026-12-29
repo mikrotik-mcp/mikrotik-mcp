@@ -30,6 +30,14 @@ export async function isRouterOS725OrLater(ctx: { device?: string }) {
   return !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
 }
 
+/** RouterOS 7.26 expects both directions of the dynamic PPP queue. */
+export async function pppQueueError(ctx: { device?: string }, queue: unknown) {
+  if (queue === undefined || (typeof queue === "string" && /^[^/]+\/[^/]+$/.test(queue))) return;
+  const version = await routerOSVersion(ctx.device);
+  if (version && (version.major > 7 || (version.major === 7 && version.minor >= 26)))
+    return "Error: Supply both PPP queue types as upload/download.";
+}
+
 export async function loggingVersionError(
   ctx: { device?: string },
   a: { topics?: string; regex_negated?: boolean },
