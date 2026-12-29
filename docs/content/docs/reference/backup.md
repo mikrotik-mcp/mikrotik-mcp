@@ -185,6 +185,7 @@ Copy or rename one file in the router root or use write with contents to overwri
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `action`         | Yes      | `{"type":"string","enum":["copy","rename","write"]}`                                                                                                                              |
+| `type`           | No       | Creation only. RouterOS ignores type changes on existing files. `{"not":{}}`                                                                                                      |
 | `source`         | Yes      | `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}`                                                  |
 | `contents`       | No       | UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data. `{"type":"string","maxLength":61439}`                                                              |
 | `destination`    | No       | Required for copy and rename only `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`                                                                              |

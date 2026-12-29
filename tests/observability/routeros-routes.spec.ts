@@ -181,6 +181,7 @@ test("row reviews bind management keys to the exact target and hide them", async
     menu,
   ]);
   expect(schema.credentialMenus.hkdf_secret).toEqual(["/system/keymat-provider"]);
+  expect(schema.credentialMenus.mtik_key).toEqual(["/iot/bluetooth/peripheral-devices"]);
   expect(schema.credentialMenus.mschapv2_password).toEqual([menu]);
   const args = {
     menu,

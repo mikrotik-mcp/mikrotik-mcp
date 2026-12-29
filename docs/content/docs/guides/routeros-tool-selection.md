@@ -184,7 +184,7 @@ On RouterOS 7.26rc4 a running container with a healthcheck can show `H` (healthy
 
 Use `read_routeros_table` on `/container` for `healthcheck-status`. It returns `good`, `failed`, an empty string or `unknown`. Probe commands and their output may contain secrets. Filter or group by `healthy` or `unhealthy` instead.
 
-The `dns` field holds the container override. Set it to an empty string to inherit the router's DNS servers. The `default-dns` field shows those servers even when an override exists. RouterOS accepted writes to `default-dns` and `healthcheck-status` in the lab but ignored both values.
+Use `dns` with a comma-separated list of IPv4 or IPv6 addresses. `add_container` and `update_container` verify the full list after writing. Set it to an empty string to inherit the router's DNS servers. The `default-dns` field shows those servers even when an override exists. RouterOS accepted writes to `default-dns` and `healthcheck-status` in the lab but ignored both values. Both tools reject `default_dns` and `healthcheck_status` before changing other settings.
 
 ## WireGuard profile transfers
 
@@ -371,6 +371,12 @@ Use a positive whole-second interval or a future date in `YYYY-MM-DD HH:MM:SS` f
 Use `get_ssh_settings` to inspect `/ip/ssh`. Before changing ciphers, check client support and keep a separate management session open. With `set_ssh_settings`, supply `ciphers` as `aes-gcm`, `aes-ctr` or a comma-separated pair in the desired order. The tool verifies the full saved list. To use `auto`, enable `strong_crypto` first or in the same request. Test a new SSH connection before closing the original session.
 
 To clear host key validation exceptions for outbound SSH connections, pass `known_hosts_trusted_subnets` as an empty string. Check the router's known hosts first. For inbound logins, `password_authentication` set to `yes-if-no-key` permits password authentication for accounts without a configured key.
+
+## Managed Bluetooth tags
+
+Use `read_routeros_table` on `/iot/bluetooth/peripheral-devices` with `fields` set to `["address","address-type","persist"]`. A non-persistent entry can disappear after a minute without advertisements. Check the address against your own tag.
+
+For `edit_routeros_item`, confirm the exact menu and ID. Supply only the current `address` and `address-type` in `properties`. Pass the [32 hexadecimal characters](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/peripheral-devices/) separately as `mtik_key`. The tool checks the row before writing and reports only whether a key is present. It cannot verify that the key belongs to the tag.
 
 ## Key material providers
 

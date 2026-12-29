@@ -149,6 +149,15 @@ const containerSignal = z.enum([
   "31-SIGSYS",
 ]);
 
+const dnsAddress = z.union([z.ipv4(), z.ipv6()]);
+const defaultDnsHelp =
+  "Read-only router defaults. Use dns to override or an empty string to inherit.";
+const healthStatusHelp =
+  "Read-only probe result. Inspect healthcheck-status with read_routeros_table.";
+const derivedFields = {
+  default_dns: z.never({ error: defaultDnsHelp }).optional().describe(defaultDnsHelp),
+  healthcheck_status: z.never({ error: healthStatusHelp }).optional().describe(healthStatusHelp),
+};
 const SETTINGS = {
   interface: textValue
     .optional()
@@ -172,6 +181,13 @@ const SETTINGS = {
   hostname: z.string().optional(),
   dns: z
     .string()
+    .refine(
+      (value) =>
+        value === "" ||
+        (!/[\r\n]/.test(value) &&
+          value.split(",").every((ip) => dnsAddress.safeParse(ip.trim()).success)),
+      "Expected a comma-separated list of IPv4 or IPv6 addresses, or an empty string.",
+    )
     .optional()
     .describe(
       "Comma-separated DNS addresses. Set an empty string to inherit default-dns from /ip dns.",
@@ -698,6 +714,7 @@ const deviceTools: ToolModule = [
     description:
       "Copy with copy_from only from a stopped, unprivileged container without custom resources or command overrides. Supply a new name, disabled unused VETH, new relative root_dir, trusted archive or registry image and optional comment. Copies disable autostart and automatic restarts. Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
     inputSchema: {
+      ...derivedFields,
       ...runtimeSettings,
 
       ...SETTINGS,
@@ -727,12 +744,12 @@ const deviceTools: ToolModule = [
         .opt("remote-image", a.remote_image)
         .opt("file", a.file);
       await containerWrite(settings(cmd, a), ctx);
-      if (a.privileged === false) {
-        const verify = new Cmd("/container print count-only where")
-          .set("name", a.name)
-          .raw("and privileged=no");
+      if (a.privileged === false || a.dns !== undefined) {
+        const verify = new Cmd("/container print count-only where").set("name", a.name);
+        if (a.privileged === false) verify.raw("and privileged=no");
+        if (a.dns !== undefined) verify.raw("and").set("dns", a.dns);
         if ((await containerReadBack(verify.build(), ctx)).trim() !== "1")
-          return "Error: Container privilege setting unconfirmed. Verify state before retrying.";
+          return "Error: Container settings unconfirmed. Inspect DNS and privileges before retrying.";
       }
       const readback = await containerReadBack(
         new Cmd("/container print detail")
@@ -752,6 +769,7 @@ const deviceTools: ToolModule = [
     description:
       "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
     inputSchema: {
+      ...derivedFields,
       ...runtimeSettings,
       ...IDENTITY,
       file: archive
@@ -791,15 +809,14 @@ const deviceTools: ToolModule = [
       if (a.new_name !== undefined) await requireFreeContainerName(a.new_name, ctx);
       const cmd = new Cmd("/container set").set("numbers", id).opt("name", a.new_name);
       await containerWrite(settings(cmd, a), ctx);
-      if (a.new_name !== undefined || a.privileged === false) {
+      if (a.new_name !== undefined || a.privileged === false || a.dns !== undefined) {
         const verify = new Cmd("/container print count-only where").set(".id", id);
         if (a.new_name !== undefined) verify.raw("and").set("name", a.new_name);
         if (a.privileged === false) verify.raw("and privileged=no");
+        if (a.dns !== undefined) verify.raw("and").set("dns", a.dns);
         const count = await containerReadBack(verify.build(), ctx);
         if (count.trim() !== "1")
-          return a.privileged === false
-            ? "Error: Container settings unverified. Inspect privilege and name before retrying."
-            : "Error: Container rename unverified. Inspect the original ID before retrying.";
+          return "Error: Container settings unverified. Inspect DNS, name and privileges on the original ID before retrying.";
       }
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id, ctx), ctx)}`;
     },

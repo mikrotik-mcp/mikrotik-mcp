@@ -155,6 +155,9 @@ const socksify = "/ip/socksify";
 const socksifyHint =
   "Use a unique name and local port. Copies require disabled=true and clear omitted SOCKS5 credentials. Changes to a running service apply after you disable and re-enable it.";
 const keymat = "/system/keymat-provider";
+const peripherals = "/iot/bluetooth/peripheral-devices";
+const tagKeyHelp =
+  "For a managed tag, supply mtik_key separately with just the current address and address-type in properties. These identify the existing row and are not changed.";
 const macsec = "/interface/macsec";
 const macsecHint =
   "Treat cak and ckn as secrets. A copy needs a new name, an unused Ethernet parent and disabled=true. Omitted key fields get fresh values.";
@@ -170,6 +173,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
           "Use a new name and disabled=true for copies and identity restores. Copies clear inherited identities and select an available port by default.",
       }),
     ...(menu === socksify && { socksify: socksifyHint }),
+    ...(menu === peripherals && { tag: tagKeyHelp }),
     ...(menu === keymat && {
       keymat:
         "Stage changes on disabled providers. Create with name, type, disabled=true and either a separate hkdf_secret (also on copies) or QKD endpoint, certificate and both IDs. Use a matching type for copy-from.",
@@ -1560,6 +1564,11 @@ async function snmpCredentialError(
   }
 }
 const editCredentialInputs = {
+  mtik_key: z
+    .string()
+    .regex(/^[0-9a-fA-F]{32}$/, "Supply the tag's 32 hexadecimal characters.")
+    .optional()
+    .describe(tagKeyHelp),
   management_protection_key: managementKey,
   mschapv2_password: stationPassword.optional(),
   ...ponInputs,
@@ -2788,6 +2797,39 @@ export const routerConfigTools: ToolModule = [
       const changes = properties ?? {};
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
+      if (args.mtik_key !== undefined) {
+        const { address, "address-type": type } = changes;
+        if (
+          args.app_definition ||
+          args.cmr_actions ||
+          Object.keys(changes).length !== 2 ||
+          typeof address !== "string" ||
+          !z.mac().safeParse(address).success ||
+          (type !== "public" && type !== "random")
+        )
+          return `Error: ${tagKeyHelp}`;
+        // A non-persistent tag can age out between listing and editing.
+        const path = cli(peripherals);
+        const match = new Cmd(`${path} find where`)
+          .set(".id", id)
+          .raw("and")
+          .set("address", address.toUpperCase())
+          .raw("and")
+          .set("address-type", type)
+          .build();
+        const set = new Cmd(`${path} set`).set("numbers", id).set("mtik-key", args.mtik_key);
+        const write = new Cmd(`:if ([:len [${match}]] = 1) do={`)
+          .raw(set.build())
+          .raw(";")
+          .raw(`:put ([:len [${match} and mtik-key~"."]] = 1)`)
+          .raw('} else={ :put "missing" }');
+        const result = (await executeMikrotikCommand(write.build(), ctx).catch(() => "")).trim();
+        if (result === "missing")
+          return "Error: Tag missing or address changed. Refresh the peripheral list.";
+        return result === "true"
+          ? "Edit accepted. Tag key presence verified without returning the key."
+          : "Error: Tag key unconfirmed. Verify the peripheral before retrying.";
+      }
       if (args.app_definition) {
         if (menu !== "/app" || properties || unset || rotating || args.cmr_actions)
           return "Error: Edit app_definition separately on one disabled /app.";

@@ -7,6 +7,10 @@
       "type": "string",
       "enum": ["copy", "rename", "write"]
     },
+    "type": {
+      "description": "Creation only. RouterOS ignores type changes on existing files.",
+      "not": {}
+    },
     "source": {
       "type": "string",
       "minLength": 1,

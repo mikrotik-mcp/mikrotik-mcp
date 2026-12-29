@@ -223,6 +223,36 @@ describe("container source settings and copies", () => {
     expect(calls().filter((c) => c.startsWith("/container set"))).toHaveLength(1);
     expect(calls().join(" ")).not.toContain("repull");
   });
+  test("reject derived state and malformed DNS before applying any other settings", async () => {
+    for (const fields of [
+      { default_dns: "192.0.2.1" },
+      { healthcheck_status: "good" },
+      { dns: "example.org" },
+      { dns: "192.0.2.1," },
+      { dns: "192.0.2.1,\n::1" },
+    ]) {
+      await expect(run("add_container", { ...base, ...fields })).rejects.toThrow(/Read-only|IPv4/);
+      await expect(
+        run("update_container", { id: "*A", comment: "keep", ...fields }),
+      ).rejects.toThrow(/Read-only|IPv4/);
+    }
+    expect(exec).not.toHaveBeenCalled();
+  });
+  test("verify the complete DNS override or inheritance on the exact container", async () => {
+    replies("0", "", "1", "stopped");
+    const dns = "192.0.2.53,2001:db8::53";
+    expect(await run("add_container", { ...base, privileged: false, dns })).toContain(
+      "add accepted",
+    );
+    expect(calls()[1]).toContain(`dns=${quoteValue(dns)}`);
+    expect(calls()[2]).toContain(`name=newbox and privileged=no and dns=${quoteValue(dns)}`);
+    replies("1\n*A", "confirmed-stopped", "", "0");
+    expect(await run("update_container", { id: "*A", dns: "" })).toContain("unverified");
+    expect(calls().slice(6)).toEqual([
+      '/container set numbers=*A dns=""',
+      '/container print count-only where .id=*A and dns=""',
+    ]);
+  });
   test("explicit unprivileged mode is verified on create and update", async () => {
     replies("0", "", "1", "stopped");
     await run("add_container", { ...base, privileged: false });

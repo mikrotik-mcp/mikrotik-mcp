@@ -1727,6 +1727,7 @@ export const tableQueryFields = {
   "/interface": `${tableSummaryFields["/interface"]},inactive,passthrough,power-limited,slave,fp-rps-drop,vrf`,
   "/iot/bluetooth": `${tableSummaryFields["/iot/bluetooth"]},offline,antenna,public-address,random-static-address,rx-acl,rx-evt,tx-acl`,
   "/iot/bluetooth/whitelist": `${tableSummaryFields["/iot/bluetooth/whitelist"]},address-type,device`,
+  "/iot/bluetooth/peripheral-devices": `${tableSummaryFields["/iot/bluetooth/peripheral-devices"]},address-type,persist`,
   "/iot/lora": `${tableSummaryFields["/iot/lora"]},antenna,antenna-gain,channel-plan,firmware-id,ftime-mode,lbt-enabled,listen-time,rssi-threshold,rx-packets,spoof-gps,tx-immediate-delay-us,tx-packets,tx-toa`,
   "/iot/lora/channels": `${tableSummaryFields["/iot/lora/channels"]},datarate,freq,freq-off,spread-factor`,
   "/iot/lora/joineui": `${tableSummaryFields["/iot/lora/joineui"]},logging`,

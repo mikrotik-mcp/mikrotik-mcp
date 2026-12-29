@@ -960,6 +960,13 @@ export const backupTools: ToolModule = [
       "Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. An empty string truncates the file. Verify free space and back up the original first.",
     inputSchema: {
       action: z.enum(["copy", "rename", "write"]),
+      type: z
+        .never({
+          error:
+            "RouterOS ignores file type changes. Use create_router_file for a new file or directory.",
+        })
+        .optional()
+        .describe("Creation only. RouterOS ignores type changes on existing files."),
       source: dataPath,
       contents: fileText.optional(),
       destination: z

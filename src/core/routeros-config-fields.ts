@@ -3305,6 +3305,7 @@ export const ponCredentials = {
 } as const;
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
+  "/iot/bluetooth/peripheral-devices": { "mtik-key": "mtik_key" },
   "/interface/ethernet": ponCredentials,
   "/interface/ethernet/pon": ponCredentials,
   "/snmp/community": {

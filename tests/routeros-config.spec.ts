@@ -2357,3 +2357,43 @@ test("provider rotation never returns device diagnostics with key material", asy
   expect(result).not.toContain(hkdf_secret);
   expect(command).toHaveBeenCalledTimes(3);
 });
+
+test("bind a managed tag key to its current peripheral ID, address and type", async () => {
+  const menu = "/iot/bluetooth/peripheral-devices";
+  const properties = { address: "02:00:00:00:00:ab", "address-type": "public" };
+  const mtik_key = "aB".repeat(16);
+  const input = { menu, id: "*A", confirm_target: `${menu} *A`, properties, mtik_key };
+  const edit = (changes = {}) => run("edit_routeros_item", { ...input, ...changes });
+  const info = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { menu, operation: "set", field: "mtik-key" })),
+  );
+  expect(info.fields[0]).toMatchObject({ sensitive: true, input_key: "mtik_key" });
+  for (const bad of [mtik_key.slice(1), `00${mtik_key}`, "z".repeat(32)])
+    await expect(edit({ mtik_key: bad })).rejects.toThrow("32 hexadecimal");
+  for (const change of [
+    { properties: {} },
+    { properties: { ...properties, address: "wrong" } },
+    { properties: { ...properties, "address-type": "unknown" } },
+    { properties: { ...properties, persist: true } },
+    { menu: "/system/keymat-provider" },
+    { confirm_target: `${menu} *B` },
+    { mtik_key: undefined, properties: { "mtik-key": mtik_key } },
+  ])
+    expect(await edit(change)).toMatch(/^Error:/);
+  expect(await run("read_routeros_table", { menu, fields: ["mtik-key"] })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("missing")
+    .mockRejectedValueOnce(new Error(mtik_key))
+    .mockResolvedValueOnce("true");
+  expect(await edit()).toContain("Tag missing");
+  expect(await edit()).toBe("Error: Tag key unconfirmed. Verify the peripheral before retrying.");
+  expect(await edit()).toContain("presence verified");
+  expect(command).toHaveBeenCalledTimes(3);
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain("find where .id=*A and address=02:00:00:00:00:AB and address-type=public");
+  expect(cmd).toContain(`set numbers=*A mtik-key=${mtik_key}`);
+  expect(cmd).not.toContain(" get ");
+});

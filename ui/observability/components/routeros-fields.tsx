@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SecretInput, MultiSelect, Field, NumberInput, Select, TextInput } from "../kit";
 
 export interface Parameter {
+  not?: Record<string, unknown>;
   type?: string;
   const?: string | boolean;
   items?: Parameter;
@@ -62,7 +63,7 @@ function Control({
   }
   if (
     field.type === "string" &&
-    /password|secret|passphrase|nv2[-_]preshared[-_]key|management[-_]protection[-_]key|^socks5-user$|^cak$|^ckn$|^paypal_signature$|^value$|^data_hex$|^url$/i.test(
+    /password|secret|passphrase|mtik[-_]key|nv2[-_]preshared[-_]key|management[-_]protection[-_]key|^socks5-user$|^cak$|^ckn$|^paypal_signature$|^value$|^data_hex$|^url$/i.test(
       name,
     )
   )
@@ -216,6 +217,8 @@ export function RouterosFields({
   onChange: (v: Values) => void;
 }) {
   const names = Object.keys(schema.properties).filter((name) => {
+    const excluded = schema.properties[name]?.not;
+    if (excluded && Object.keys(excluded).length === 0) return false;
     const menus = schema.credentialMenus?.[name];
     return name !== "device" && (!menus || menus.includes(String(values.menu)));
   });

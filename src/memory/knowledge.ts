@@ -219,7 +219,7 @@ export function assertMemorySafe(...values: string[]): void {
       return begin !== -1 && /PRIVATE KEY-----/i.test(line.slice(begin));
     }) ||
     /[a-f0-9]{10}:0:[a-f0-9]{128}:[a-f0-9]{128}/i.test(value) ||
-    /\b(?:hkdf[-_]secret|zerotier_identity_secret|cak|ckn|nv2[-_](?:preshared[-_]key|sync[-_]secret)|management[-_]?protection[-_]?key|mschapv2[-_]?password|socks5[-_]?user|password|passwd|paypal[-_ ]?signature|(?:paypal|web[-_]private)[-_]password|private[-_ ]?key|api[-_ ]?key|access[-_ ]?token|secret)["']?\s*[:=]\s*["']?[^\s"']+|\bBearer\s+[A-Za-z0-9._~+/-]{12,}/i.test(
+    /\b(?:mtik[-_]?key|hkdf[-_]secret|zerotier_identity_secret|cak|ckn|nv2[-_](?:preshared[-_]key|sync[-_]secret)|management[-_]?protection[-_]?key|mschapv2[-_]?password|socks5[-_]?user|password|passwd|paypal[-_ ]?signature|(?:paypal|web[-_]private)[-_]password|private[-_ ]?key|api[-_ ]?key|access[-_ ]?token|secret)["']?\s*[:=]\s*["']?[^\s"']+|\bBearer\s+[A-Za-z0-9._~+/-]{12,}/i.test(
       value,
     )
   ) {

@@ -87,3 +87,18 @@ test("redacts WireGuard key assignments and detail output", () => {
     'private-key="***" public-key=abc preshared-key="***"\n  private-key: ***\npreshared-key: ***',
   );
 });
+
+test("tag credentials are private in traces, audits and memory", async () => {
+  const { auditArguments, redactAuditText } = await import("../../src/observability/event");
+  const { assertMemorySafe } = await import("../../src/memory/knowledge");
+  const mtik_key = "aB".repeat(16);
+  expect(JSON.stringify(auditArguments("edit_routeros_item", { mtik_key }, false))).not.toContain(
+    mtik_key,
+  );
+  for (const line of [`mtik-key=${mtik_key}`, `mtik-key: ${mtik_key}`, `mtik_key="${mtik_key}"`]) {
+    expect(redactSecrets(line)).not.toContain(mtik_key);
+    expect(redactAuditText(line)).not.toContain(mtik_key);
+    expect(() => assertMemorySafe(line)).toThrow("credential vault");
+  }
+  expect(redactAuditText(JSON.stringify({ mtik_key }))).not.toContain(mtik_key);
+});

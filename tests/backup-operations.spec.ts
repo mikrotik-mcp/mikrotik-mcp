@@ -96,6 +96,10 @@ test("long escaped text extends only the new ID at the expected size and stops o
 });
 test("file replacement binds the preview to the selected ID, checks size and hides failures", async () => {
   const input = { action: "write", source: "sample.txt", contents: "private" };
+  await expect(run("manage_router_file", { ...input, type: "directory" })).rejects.toThrow(
+    "file type",
+  );
+  expect(command).not.toHaveBeenCalled();
   const edit = (confirm_target?: string) => run("manage_router_file", { ...input, confirm_target });
   command.mockResolvedValueOnce("**v1").mockResolvedValueOnce("**v2");
   const preview = await edit();

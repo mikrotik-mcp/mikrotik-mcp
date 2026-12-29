@@ -3,6 +3,14 @@
   "title": "add_container",
   "type": "object",
   "properties": {
+    "default_dns": {
+      "description": "Read-only router defaults. Use dns to override or an empty string to inherit.",
+      "not": {}
+    },
+    "healthcheck_status": {
+      "description": "Read-only probe result. Inspect healthcheck-status with read_routeros_table.",
+      "not": {}
+    },
     "privileged": {
       "description": "Explicitly disable privileged mode. This tool cannot grant host privileges.",
       "type": "boolean",

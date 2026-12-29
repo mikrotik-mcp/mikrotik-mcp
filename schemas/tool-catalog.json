@@ -12881,6 +12881,11 @@
             },
             "additionalProperties": false
           },
+          "mtik_key": {
+            "description": "For a managed tag, supply mtik_key separately with just the current address and address-type in properties. These identify the existing row and are not changed.",
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{32}$"
+          },
           "management_protection_key": {
             "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
             "type": "string",
@@ -74340,6 +74345,10 @@
             "type": "string",
             "enum": ["copy", "rename", "write"]
           },
+          "type": {
+            "description": "Creation only. RouterOS ignores type changes on existing files.",
+            "not": {}
+          },
           "source": {
             "type": "string",
             "minLength": 1,
@@ -77349,6 +77358,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "default_dns": {
+            "description": "Read-only router defaults. Use dns to override or an empty string to inherit.",
+            "not": {}
+          },
+          "healthcheck_status": {
+            "description": "Read-only probe result. Inspect healthcheck-status with read_routeros_table.",
+            "not": {}
+          },
           "privileged": {
             "description": "Explicitly disable privileged mode. This tool cannot grant host privileges.",
             "type": "boolean",
@@ -77596,6 +77613,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "default_dns": {
+            "description": "Read-only router defaults. Use dns to override or an empty string to inherit.",
+            "not": {}
+          },
+          "healthcheck_status": {
+            "description": "Read-only probe result. Inspect healthcheck-status with read_routeros_table.",
+            "not": {}
+          },
           "privileged": {
             "description": "Explicitly disable privileged mode. This tool cannot grant host privileges.",
             "type": "boolean",

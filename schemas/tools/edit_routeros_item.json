@@ -478,6 +478,11 @@
       },
       "additionalProperties": false
     },
+    "mtik_key": {
+      "description": "For a managed tag, supply mtik_key separately with just the current address and address-type in properties. These identify the existing row and are not changed.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{32}$"
+    },
     "management_protection_key": {
       "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
       "type": "string",
