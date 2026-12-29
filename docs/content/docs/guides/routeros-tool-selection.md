@@ -237,6 +237,12 @@ On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand s
 
 Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
 
+## Reset local objects in The Dude
+
+Back up The Dude database and check the server is running. For a [device](https://manual.mikrotik.com/docs/cli-reference/dude/device/), device type, notification, probe or service, read the object's stable ID and check references before renaming it. Use `reset_routeros_properties` with that ID and an explicit `name`. Review the preview and repeat the request with its `confirm_target`. Reset rejects a name held by another row. The router can have duplicate device, device type and service names.
+
+On CHR 7.25.3 and 7.26rc4, RouterOS ignores comments on these local objects and reports that creating an agent is unimplemented. Use the object name for identification. The `/dude/ros` tables address managed routers and require separate checks on the downstream device.
+
 ## Reset a text file
 
 For [`/file reset`](https://manual.mikrotik.com/docs/cli-reference/file/) use `manage_router_file` with `action=reset`, the current relative path in `source`, and either `destination`, `contents` or both. The tool resolves `numbers` from the exact source name. A new name must be free and in the same directory. Omit `contents` to preserve the original bytes during a rename. An explicit empty string truncates the file. CHR 7.26rc4 ignores type changes. Use `create_router_file` to create a directory.

@@ -237,6 +237,11 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/dude/device",
+        "/dude/device-type",
+        "/dude/notification",
+        "/dude/probe",
+        "/dude/service",
         "/disk/btrfs/filesystem",
         "/disk/btrfs/subvolume",
         "/user",

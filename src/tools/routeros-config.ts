@@ -138,6 +138,7 @@ import {
   iotServerResetFields,
   managementResetFields,
   btrfsResetFields,
+  dudeResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -375,6 +376,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Object.keys(dudeResetFields).map((menu) => [menu, "The Dude"])),
   ...Object.fromEntries(Object.keys(btrfsResetFields).map((menu) => [menu, "Btrfs"])),
   ...Object.fromEntries(
     Object.keys(managementResetFields).map((menu) => [menu, "Management access"]),
@@ -944,6 +946,24 @@ const matchPort = scalarText(
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  ...Object.fromEntries(
+    Object.keys(dudeResetFields).map((menu) => [
+      menu,
+      {
+        name: serviceName,
+        comment: z
+          .string()
+          .describe(
+            "RouterOS 7.25.3 and 7.26rc4 ignore comments on local Dude objects. Omit comment on those versions.",
+          ),
+      },
+    ]),
+  ),
+  "/dude/agent": {
+    name: serviceName.describe(
+      "Use a nonempty agent name. RouterOS 7.25.3 and 7.26rc4 do not implement agent creation.",
+    ),
+  },
   [socksUser]: { "rate-limit": scalarText(socksRate) },
   [socksAccess]: {
     "src-address": socksSource,
@@ -3138,11 +3158,20 @@ async function applyFields(
       }
     }
   }
-  if (menu.startsWith("/dude/") && !menu.startsWith("/dude/ros/") && (await isRouterOS7253(ctx))) {
-    if (menu === "/dude/agent" && !row)
-      return "Error: RouterOS 7.25.3 does not implement Dude agent creation.";
-    if (menu !== "/dude/agent" && changes.comment !== undefined)
-      return "Error: RouterOS 7.25.3 ignores comments on these Dude objects. Omit comment.";
+  if (
+    (menu === "/dude/agent" && !row) ||
+    (Object.hasOwn(dudeResetFields, menu) && changes.comment !== undefined)
+  ) {
+    const version = await routerOSVersion(ctx.device);
+    if (
+      version?.raw === "7.26rc4" ||
+      (version?.major === 7 && version.minor === 25 && version.patch === 3)
+    ) {
+      const release = version.raw ?? "7.25.3";
+      return menu === "/dude/agent"
+        ? `Error: RouterOS ${release} does not implement Dude agent creation.`
+        : `Error: RouterOS ${release} ignores comments on these Dude objects. Omit comment.`;
+    }
   }
   if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
   if (menu === "/system/ups" && changes.comment !== undefined && (await isRouterOS7253(ctx)))
@@ -5180,6 +5209,11 @@ export const routerConfigTools: ToolModule = [
                 (await verifyRowSettings(ctx, path, id, properties)) ??
                 "Disabled user settings verified. RouterOS accepted the replacement password. It is write-only. Login was not tested."
               );
+            if (Object.hasOwn(dudeResetFields, menu))
+              return (
+                (await verifyRowSettings(ctx, path, id, properties)) ??
+                "The Dude reset verified. Check references to the previous name."
+              );
             if (Object.hasOwn(btrfsResetFields, menu))
               return (
                 (await verifyRowSettings(ctx, path, id, properties)) ??
@@ -6160,6 +6194,11 @@ export const routerConfigTools: ToolModule = [
           (await verifySocksify(ctx, id, changes)) ??
           "Edit accepted. Saved SOCKSify settings verified. Changes to a running service apply after you disable and re-enable it."
         );
+      if (Object.hasOwn(dudeResetFields, menu))
+        return (
+          (await verifyRowSettings(ctx, path, id, changes)) ??
+          "Edit accepted. The Dude object settings verified."
+        );
       if (verifiedIpRows.has(menu))
         return (
           (await verifyRowSettings(ctx, path, id, changes, unset)) ??
@@ -6633,7 +6672,10 @@ export const routerConfigTools: ToolModule = [
         },
         menu === ipsecMode || menu === ipsecGroup
           ? (id) => verifyIpsecRow(ctx, path, id, changes)
-          : menu === openflow || menu === openflowPort || verifiedIpRows.has(menu)
+          : menu === openflow ||
+              menu === openflowPort ||
+              verifiedIpRows.has(menu) ||
+              Object.hasOwn(dudeResetFields, menu)
             ? (id) => verifyRowSettings(ctx, path, id, changes)
             : (verifyScripts ?? verifyTarget),
       );

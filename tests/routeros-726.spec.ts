@@ -1611,6 +1611,7 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu === "/ip/socksify" ||
                   menu === "/system/keymat-provider" ||
                   menu.startsWith("/openflow") ||
+                  /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
                   menu === "/ip/nat-pmp/interfaces" ||
                   menu === "/ip/upnp/interfaces" ||
                   menu.startsWith("/ip/kid-control") ||
@@ -1742,6 +1743,49 @@ test("Btrfs verifies a unique path in the source filesystem when the temporary I
       .mockResolvedValueOnce(lookup);
     expect(await create(props)).toContain("unconfirmed");
     expect(command).toHaveBeenCalledTimes(4);
+  }
+});
+
+test("The Dude field descriptions distinguish advertised and effective settings", async () => {
+  const hint = async (menu: string, field: string) =>
+    JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, field, operation: "add" })),
+    ).fields[0].input_hint;
+  expect(await hint("/dude/device", "comment")).toContain("ignore comments");
+  expect(await hint("/dude/agent", "name")).toContain("agent creation");
+  expect(
+    await run("add_routeros_item", {
+      menu: "/dude/probe",
+      confirm_menu: "/dude/probe",
+      properties: { name: " " },
+    }),
+  ).toContain("nonempty name");
+  expect(command).not.toHaveBeenCalled();
+});
+test("7.26rc4 also rejects unimplemented Dude agents and discarded comments", async () => {
+  Object.assign(version, { raw: "7.26rc4" });
+  try {
+    const create = (menu: string, properties: Record<string, string>) =>
+      run("add_routeros_item", { menu, confirm_menu: menu, properties });
+    expect(await create("/dude/agent", { name: "lab" })).toContain("does not implement");
+    for (const key of ["device", "device-type", "probe", "notification", "service"]) {
+      const menu = `/dude/${key}`,
+        properties = { name: "lab", comment: "ignored" };
+      expect(await create(menu, properties)).toContain("ignores comments");
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          id: "*6",
+          confirm_target: `${menu} *6`,
+          properties,
+        }),
+      ).toContain("ignores comments");
+    }
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    expect(await create("/dude/device", { name: "lab" })).toContain("unconfirmed");
+  } finally {
+    Reflect.deleteProperty(version, "raw");
   }
 });
 

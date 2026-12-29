@@ -18,6 +18,7 @@ import {
   iotServerResetFields,
   managementResetFields,
   btrfsResetFields,
+  dudeResetFields,
   resetFields,
   resetCredentials,
   tunnelResetFields,
@@ -56,6 +57,12 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    Object.keys(dudeResetFields).map((menu) => [
+      menu,
+      "The Dude must be running. Back up the database, select the local object by ID and supply a nonempty name unused by other rows. Check dependencies before renaming. CHR ignores comments.",
+    ]),
+  ),
   "/disk/btrfs/filesystem":
     "Select an idle, complete filesystem. Repeat its unique label and supply one live default-subvolume name, including <FS_ROOT> for the root. A new default changes what future mounts expose.",
   "/disk/btrfs/subvolume":
@@ -715,6 +722,14 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(dudeResetFields, menu)) {
+    if (values.name === undefined) return `Error: ${accessWarnings[menu]}`;
+    const find = new Cmd(`${path} find where`).set(".id", id);
+    const conflict = new Cmd(`${path} find where`)
+      .set("name", values.name)
+      .raw(`and .id!=${quoted(id)}`);
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, `[:len [${conflict.build()}]]=0`);
+  }
   if (Object.hasOwn(btrfsResetFields, menu)) {
     const error = `Error: ${accessWarnings[menu]}`;
     const find = new Cmd(`${path} find where`).set(".id", id);
@@ -1251,7 +1266,11 @@ function protectedReset(
   const guard = (body: string, redact = false) => {
     const target = new Cmd(find.build());
     if (menu === community && redact) target.raw("and").set("name", "<secret>");
-    return `:if ([:len [${target.build()}]]=1${unused ? ` and ${unused}` : ""}${redact ? "" : identity}) do={ ${body} } else={ :put "skipped" }`;
+    const checked = `:if ([:len [${target.build()}]]=1${unused ? ` and ${unused}` : ""}${redact ? "" : identity}) do={ ${body} } else={ :put "skipped" }`;
+    // A stopped Dude server can stall find. Test its status before querying the table.
+    return Object.hasOwn(dudeResetFields, menu)
+      ? `:if ([/dude get status]="running") do={ ${checked} } else={ :put "skipped" }`
+      : checked;
   };
   const read = guard(
     `:local state [${get.build()}]; :put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,

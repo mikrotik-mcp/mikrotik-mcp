@@ -79,7 +79,16 @@ const qkd = {
   "qkd-kme-id": "kme",
   "qkd-peer-sae-id": "peer",
 };
+const dudeCases: typeof hotspotCases = [
+  ["/dude/device", { name: "inventory" }, {}],
+  ["/dude/device-type", { name: "branch" }, {}],
+  ["/dude/probe", { name: "availability" }, {}],
+  ["/dude/notification", { name: "notice" }, {}],
+  ["/dude/service", { name: "service" }, {}],
+];
 function sample(menu: string, spec: FieldList) {
+  if (dudeCases.some(([path]) => path === menu))
+    return { properties: { name: "lab" }, expected: "name=lab" };
   if (menu === "/user-manager/user/group")
     return {
       properties: { "allowed-auth-methods": "eap-tls" },
@@ -330,6 +339,7 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/ip/socksify"
         ? `${check} and !dynamic and ${expected}`
         : staged ||
+            dudeCases.some(([path]) => path === menu) ||
             checkedIpRows.includes(menu) ||
             ipsecRows.includes(menu) ||
             menu.startsWith("/openflow") ||
@@ -885,6 +895,7 @@ test("all creation menus discover their own fields and check the returned stable
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
       menu === provider ||
+      dudeCases.some(([path]) => path === menu) ||
       checkedIpRows.includes(menu) ||
       ipsecRows.includes(menu) ||
       menu.startsWith("/openflow") ||
@@ -920,6 +931,7 @@ test("all creation menus discover their own fields and check the returned stable
         ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
         : []),
       ...(menu === provider ||
+      dudeCases.some(([path]) => path === menu) ||
       checkedIpRows.includes(menu) ||
       ipsecRows.includes(menu) ||
       menu.startsWith("/openflow")
@@ -3530,6 +3542,7 @@ test.each([
   ...hotspotCases,
   ...fileCases,
   ...proxyCases,
+  ...dudeCases,
   ...btrfsCases,
   ...managementCases,
   ...iotCases,
@@ -3622,6 +3635,14 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu.startsWith("/dude/")) {
+      expect(plan.command).toContain('[/dude get status]="running"');
+      expect(plan.command).toContain('and .id!="*A"');
+      expect(await run(resetTool, { ...request, properties: { name: "  " } })).toContain("Error:");
+      expect(
+        await run(resetTool, { ...request, properties: { ...properties, comment: "ignored" } }),
+      ).toContain("Error:");
+    }
     if (menu.startsWith("/disk/btrfs/")) {
       const wrong = (extra: Record<string, unknown>) =>
         run(resetTool, { ...request, properties: { ...properties, ...extra } });

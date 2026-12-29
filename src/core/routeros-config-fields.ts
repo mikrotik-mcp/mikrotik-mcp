@@ -3044,7 +3044,16 @@ export const btrfsResetFields: FieldMap = {
   "/disk/btrfs/filesystem": rowSetFields["/disk/btrfs/filesystem"]!,
   "/disk/btrfs/subvolume": rowSetFields["/disk/btrfs/subvolume"]!,
 };
+// CHR accepts comments on these local Dude objects without storing them.
+export const dudeResetFields: FieldMap = {
+  "/dude/device": { values: "name" },
+  "/dude/device-type": { values: "name" },
+  "/dude/notification": { values: "name" },
+  "/dude/probe": { values: "name" },
+  "/dude/service": { values: "name" },
+};
 export const resetFields: FieldMap = {
+  ...dudeResetFields,
   ...btrfsResetFields,
   ...managementResetFields,
   ...iotServerResetFields,
