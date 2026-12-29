@@ -12,11 +12,66 @@ import {
 } from "../core/registry";
 import { isRouterOS6, isRouterOS725OrLater, isRouterOS7253 } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
+import { parseKeyValues } from "../core/routeros-parse";
 import { z } from "zod";
 import { mqttKeepAlive, mqttQos, mqttScriptLimit, portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../core/routeros";
+
+const modbusSample = z.object({
+  values: z.array(z.int().min(0).max(65535)).min(1).max(8),
+  address: z.int().optional(),
+  function: z.literal(3).optional(),
+  status: z.literal("ok").optional(),
+  time: z.string().optional(),
+  data: z
+    .string()
+    .regex(/^(?:[0-9a-fA-F]{2}){4,19}$/)
+    .optional(),
+});
+
+function readModbusReply(raw: string, count: number, unit: number, structured: boolean) {
+  const invalid = "Error: No valid holding registers returned.";
+  if (!raw.trim() || raw.length > 2048 || looksLikeError(raw)) return invalid;
+  // Native output pads each value to the width of the longest field and wraps lists.
+  const text = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+  let sample: unknown;
+  if (structured) {
+    try {
+      sample = JSON.parse(raw);
+    } catch {
+      return invalid;
+    }
+  } else {
+    const joined = text.replace(/\n(?=\d+$)/gm, ",");
+    const fields = parseKeyValues(joined);
+    if (
+      Object.keys(fields).length !== joined.split("\n").length ||
+      !fields.values ||
+      !/^\d{1,5}(?:,[ \t]*\d{1,5})*$/.test(fields.values)
+    )
+      return invalid;
+    sample = {
+      ...fields,
+      values: fields.values.split(",").map(Number),
+      address: fields.address === undefined ? undefined : Number(fields.address),
+      function: fields.function === undefined ? undefined : Number(fields.function),
+    };
+  }
+  const parsed = modbusSample.safeParse(sample);
+  if (
+    !parsed.success ||
+    parsed.data.values.length !== count ||
+    (parsed.data.address !== undefined && parsed.data.address !== unit)
+  )
+    return invalid;
+  return structured ? JSON.stringify(parsed.data) : text;
+}
 
 const defaultSections = ["bluetooth", "gpio_digital", "gpio_analog", "modbus"] as const;
 const iotSection = z.enum([...defaultSections, "mqtt"]);
@@ -661,7 +716,7 @@ export const iotTelemetryTools: ToolModule = [
     title: "Read holding registers on an authorized Modbus instrument",
     annotations: DANGEROUS,
     description:
-      "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP (default port 502) or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
+      "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP (default port 502) or serial RTU with fixed function 3. For RTU, supply register and count or encode that pair as data or values. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
     inputSchema: {
       transport: z.enum(["tcp", "rtu"]),
       ip: z.ipv4().optional(),
@@ -678,8 +733,37 @@ export const iotTelemetryTools: ToolModule = [
         .optional()
         .describe("RTU only. Transmit to receive switch offset in microseconds."),
       unit: z.number().int().min(1).max(247),
-      register: z.number().int().min(0).max(65535),
-      count: z.number().int().min(1).max(8),
+      register: z
+        .int()
+        .min(0)
+        .max(65535)
+        .optional()
+        .describe(
+          "First holding register. Required with count unless RTU data or values supply the pair.",
+        ),
+      count: z.int().min(1).max(8).optional().describe("Read 1 to 8 consecutive registers."),
+      function: z
+        .literal(3)
+        .optional()
+        .describe("Only Modbus function 3 (read holding registers)."),
+      data: z
+        .string()
+        .regex(/^[0-9a-fA-F]{8}$/)
+        .optional()
+        .describe(
+          "RTU only. Start register and count as two 16-bit hexadecimal words, e.g. 20000001.",
+        ),
+      values: z
+        .array(z.int().min(0).max(255))
+        .length(4)
+        .optional()
+        .describe(
+          "RTU only. Start register and count as four big-endian bytes, e.g. [32,0,0,1]. Use instead of data.",
+        ),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return the one-shot sample as JSON on RouterOS with :serialize support."),
       confirm_target: z
         .string()
         .describe(
@@ -694,15 +778,31 @@ export const iotTelemetryTools: ToolModule = [
           : a.port !== undefined || a.timeout_ms !== undefined
       )
         return "Error: port and timeout_ms require TCP. rx_switch_offset_us requires RTU.";
-      if (tcp !== (a.ip !== undefined) || a.register + a.count > 65536)
+      if ((tcp && (a.values || a.data)) || (a.values && a.data))
+        return "Error: Use only one of data or values on RTU, neither on TCP.";
+      const bytes = a.values
+        ? Buffer.from(a.values)
+        : a.data
+          ? Buffer.from(a.data, "hex")
+          : undefined;
+      const register = bytes?.readUInt16BE(0) ?? a.register;
+      const count = bytes?.readUInt16BE(2) ?? a.count;
+      if (
+        tcp !== (a.ip !== undefined) ||
+        register === undefined ||
+        count === undefined ||
+        count < 1 ||
+        count > 8 ||
+        register + count > 65536 ||
+        (a.register !== undefined && a.register !== register) ||
+        (a.count !== undefined && a.count !== count)
+      )
         return "Error: Verify the transport and register range.";
       const port = a.port ?? 502;
       const endpoint = port === 502 ? a.ip : `${a.ip}:${port}`;
       if (
         a.confirm_target !==
-        [a.transport, endpoint, a.unit, a.register, a.count]
-          .filter((v) => v !== undefined)
-          .join(" ")
+        [a.transport, endpoint, a.unit, register, count].filter((v) => v !== undefined).join(" ")
       )
         return "Error: Confirm the exact instrument and registers.";
       const word = (n: number) => n.toString(16).padStart(4, "0").toUpperCase();
@@ -712,20 +812,24 @@ export const iotTelemetryTools: ToolModule = [
             .set("port", port)
             .opt("timeout", a.timeout_ms)
             .set("slave-id", a.unit)
-            .set("reg-addr", a.register)
-            .set("num-regs", a.count)
+            .set("reg-addr", register)
+            .set("num-regs", count)
             .raw("once")
         : new Cmd("/iot modbus transceive")
             .set("address", a.unit)
             .set("function", 3)
-            .set("data", word(a.register) + word(a.count))
+            .set(
+              a.values ? "values" : "data",
+              a.values ? a.values.join(",") : word(register) + word(count),
+            )
             .opt("rx-switch-offset", a.rx_switch_offset_us);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, {
-        maxMs: Math.max(8000, (a.timeout_ms ?? 0) + 2000),
+      const query = a.as_value
+        ? `:put [:serialize to=json options=json.no-string-conversion value=[${cmd.raw("as-value").build()}]]`
+        : cmd.build();
+      const raw = await executeMikrotikCommand(query, ctx, {
+        maxMs: tcp ? Math.max(8000, (a.timeout_ms ?? 0) + 2000) : 12000,
       });
-      if (looksLikeError(raw) || !raw.trim() || /status[:=]\s*error/i.test(raw))
-        return "Error: No valid holding registers returned.";
-      return raw.slice(0, 512);
+      return readModbusReply(raw, count, a.unit, !!a.as_value);
     },
   }),
   defineTool({

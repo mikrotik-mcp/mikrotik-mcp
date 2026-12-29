@@ -204,8 +204,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/container/save": "number file name commit",
   "/container/update": "number",
   "/container/repull": "number file remote-image",
-  "/iot/modbus/read-holding-registers": "ip port timeout slave-id reg-addr num-regs",
-  "/iot/modbus/transceive": "address function data rx-switch-offset",
+  "/iot/modbus/read-holding-registers": "ip port timeout slave-id reg-addr num-regs once as-value",
+  "/iot/modbus/transceive": "address function data values rx-switch-offset as-value",
   "/tool/romon/ping": "id size interval count",
   "/interface/mesh/traceroute": "mesh address hoplimit",
   "/interface/wifi/frequency-scan":

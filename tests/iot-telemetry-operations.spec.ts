@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { bindings } from "../src/tools/operations/coverage";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
@@ -303,6 +304,127 @@ test("Modbus confirms custom TCP ports and keeps timing parameters on the right 
   expect(command.mock.calls.at(-1)?.[0]).toBe(
     "/iot modbus transceive address=1 function=3 data=00010002 rx-switch-offset=0",
   );
+});
+
+const modbus = "read_modbus_holding_registers";
+const rtuRead = { transport: "rtu", unit: 1, confirm_target: "rtu 1 8192 1" };
+test("RTU byte lists and hex words address the same confirmed holding register", async () => {
+  expect(bindings("/iot/modbus/transceive", [])).toContainEqual(
+    expect.objectContaining({
+      tool: modbus,
+      fields: expect.arrayContaining(["values", "data", "function", "as-value"]),
+    }),
+  );
+  command.mockResolvedValue("address: 1\r\n function: 3\r\n values: 0\r\n status: ok");
+  expect(await run(modbus, { ...rtuRead, function: 3, values: [32, 0, 0, 1] })).toContain(
+    "values: 0",
+  );
+  expect(command.mock.calls[0]![0]).toBe(
+    "/iot modbus transceive address=1 function=3 values=32,0,0,1",
+  );
+  expect(await run(modbus, { ...rtuRead, data: "20000001", register: 8192, count: 1 })).toContain(
+    "values: 0",
+  );
+  expect(command.mock.calls[1]![0]).toBe(
+    "/iot modbus transceive address=1 function=3 data=20000001",
+  );
+  await run(modbus, { ...rtuRead, data: "ffff0001", confirm_target: "rtu 1 65535 1" });
+  expect(command.mock.calls[2]![0]).toContain("data=FFFF0001");
+});
+test("reject malformed bytes, mismatched targets and invalid ranges before I/O", async () => {
+  const values = [32, 0, 0, 1];
+  for (const change of [
+    { values: [0, 1] },
+    { values: [256, 0, 0, 1] },
+    { values: [-1, 0, 0, 1] },
+    { values: [1.2, 0, 0, 1] },
+    { data: "2000zz01" },
+    { function: 6, values },
+  ])
+    await expect(run(modbus, { ...rtuRead, ...change })).rejects.toThrow();
+  for (const change of [
+    {},
+    { register: 8192 },
+    { count: 1 },
+    { values, data: "20000001" },
+    { values, register: 0 },
+    { values, count: 2 },
+    { values: [32, 0, 0, 0], confirm_target: "rtu 1 8192 0" },
+    { values: [32, 0, 0, 9], confirm_target: "rtu 1 8192 9" },
+    { data: "ffff0002", confirm_target: "rtu 1 65535 2" },
+    { data: "00010001" },
+    { values, transport: "tcp", ip: "192.0.2.1", confirm_target: "tcp 192.0.2.1 1 8192 1" },
+  ])
+    expect(await run(modbus, { ...rtuRead, ...change })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("preserve all eight registers and status despite RouterOS column padding", async () => {
+  const words = [0, 255, 256, 32767, 32768, 65280, 65534, 65535];
+  const rows = [
+    "address: 1",
+    "function: 3",
+    "data: 010310000000FF01007FFF8000FF00FFFEFFFF",
+    "values: 0",
+    ...words.slice(1).map((n) => `        ${n}`),
+    "time: 2026-01-02 03:04:05",
+    "status: ok",
+  ];
+  const raw = rows.map((s) => s.padEnd(55)).join("\r\n");
+  expect(raw.length).toBeGreaterThan(512);
+  command.mockResolvedValueOnce(raw);
+  const out = await run(modbus, {
+    ...rtuRead,
+    values: [32, 0, 0, 8],
+    confirm_target: "rtu 1 8192 8",
+  });
+  expect(out).toContain("65535");
+  expect(out).toContain("status: ok");
+  for (const bad of [
+    "values: 0,1",
+    "values: 1\r\nvalues: 2",
+    "values: 65536",
+    "values: -1",
+    "values: 1\nstatus: timeout",
+    "values: 1\naddress: 2",
+    "values: 1\nfunction: 131",
+    "status: ok",
+    "values: 1\nstatus=error",
+  ]) {
+    command.mockResolvedValueOnce(bad);
+    expect(await run(modbus, { ...rtuRead, values: [32, 0, 0, 1] })).toMatch(/^Error:/);
+  }
+});
+test("structured Modbus samples validate the response before returning public fields", async () => {
+  const input = { ...rtuRead, data: "20000001", as_value: true };
+  const sample = { address: 1, function: 3, status: "ok", values: [0], data: "0103020000" };
+  command.mockResolvedValueOnce(JSON.stringify({ ...sample, other: "omitted" }));
+  expect(JSON.parse(z.string().parse(await run(modbus, input)))).toEqual(sample);
+  expect(command.mock.calls[0]![0]).toContain("function=3 data=20000001 as-value]");
+  for (const bad of [
+    { address: 2 },
+    { function: 131 },
+    { status: "timeout" },
+    { values: [] },
+    { values: [null] },
+    { values: [0, 1] },
+    { values: [65536] },
+  ]) {
+    command.mockResolvedValueOnce(JSON.stringify({ ...sample, ...bad }));
+    expect(await run(modbus, input)).toMatch(/^Error:/);
+  }
+  command.mockResolvedValueOnce('{"values":[65535]}');
+  expect(
+    await run(modbus, {
+      transport: "tcp",
+      ip: "192.0.2.1",
+      unit: 1,
+      register: 0,
+      count: 1,
+      confirm_target: "tcp 192.0.2.1 1 0 1",
+      as_value: true,
+    }),
+  ).toBe('{"values":[65535]}');
+  expect(command.mock.calls.at(-1)![0]).toContain("num-regs=1 once as-value]");
 });
 
 test("Bluetooth decoding projects numeric values only and omits the original advertisement from audit", async () => {

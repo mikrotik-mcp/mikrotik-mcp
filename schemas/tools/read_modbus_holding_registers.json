@@ -36,14 +36,41 @@
       "maximum": 247
     },
     "register": {
+      "description": "First holding register. Required with count unless RTU data or values supply the pair.",
       "type": "integer",
       "minimum": 0,
       "maximum": 65535
     },
     "count": {
+      "description": "Read 1 to 8 consecutive registers.",
       "type": "integer",
       "minimum": 1,
       "maximum": 8
+    },
+    "function": {
+      "description": "Only Modbus function 3 (read holding registers).",
+      "type": "number",
+      "const": 3
+    },
+    "data": {
+      "description": "RTU only. Start register and count as two 16-bit hexadecimal words, e.g. 20000001.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}$"
+    },
+    "values": {
+      "description": "RTU only. Start register and count as four big-endian bytes, e.g. [32,0,0,1]. Use instead of data.",
+      "minItems": 4,
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      }
+    },
+    "as_value": {
+      "description": "Return the one-shot sample as JSON on RouterOS with :serialize support.",
+      "type": "boolean"
     },
     "confirm_target": {
       "type": "string",
@@ -54,5 +81,5 @@
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["transport", "unit", "register", "count", "confirm_target", "reason"]
+  "required": ["transport", "unit", "confirm_target", "reason"]
 }

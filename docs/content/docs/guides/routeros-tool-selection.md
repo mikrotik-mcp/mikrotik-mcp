@@ -470,6 +470,9 @@ An accepted maintenance request can still fail on the device. Wait for the expec
 
 - `decode_bluetooth_sensor_sample` uses one supplied advertisement. The dashboard omits the original bytes and the tool returns selected numerical metrics.
 - `read_modbus_holding_registers` reads one through eight registers. Match the instrument's register map, unit and transport before a read.
+  - For TCP, supply `ip`, `unit`, `register` and `count`. Include a non-default port in `confirm_target`, for example `tcp 192.0.2.1:1502 1 8192 1`.
+  - For [serial RTU](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/transceive/), `register=8192` and `count=1` can also be expressed as `data="20000001"` or `values=[32,0,0,1]`. The two words are big-endian. Confirm `rtu 1 8192 1` for unit 1. Only function 3 is accepted. Conflicting ranges are rejected before contacting the router.
+  - `as_value=true` returns JSON on routers with `:serialize` support. The returned `values` are 16-bit register readings. Their count must match the request.
 - `test_lora_lab_transmitter` requests one fixed marker on a shielded bench. Confirm the approved channel and RF setup with the operator. Verify actual reception separately.
 - `measure_legacy_radio_counters` requires a single test channel, headers-only mode, no file or streaming and an empty buffer. Sampling can interrupt service and leave metadata in radio memory. Use `test_wireless_alignment_audio` only when someone onsite expects the sound.
 - `measure_legacy_channel_load` takes one [legacy channel sample](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/snooper/snoop/) with multi-channel mode off. It recognizes the BAND, FREQ, USE, BW, NET-COUNT and STA-COUNT layout. Only utilization and bandwidth reach the caller. An unrecognized layout is an error, never a zero-load reading.

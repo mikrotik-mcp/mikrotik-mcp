@@ -197,20 +197,24 @@ Use only an authorized, preconfigured peripheral by exact name. Connect, disconn
 
 **Read holding registers on an authorized Modbus instrument** · Risk: **dangerous**
 
-Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP (default port 502) or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.
+Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP (default port 502) or serial RTU with fixed function 3. For RTU, supply register and count or encode that pair as data or values. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.
 
-| Parameter             | Required | Definition                                                                                                                                                                        |
-| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transport`           | Yes      | `{"type":"string","enum":["tcp","rtu"]}`                                                                                                                                          |
-| `ip`                  | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
-| `port`                | No       | TCP only. Defaults to 502. `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                       |
-| `timeout_ms`          | No       | TCP response timeout in milliseconds. `{"type":"integer","minimum":10,"maximum":10000}`                                                                                           |
-| `rx_switch_offset_us` | No       | RTU only. Transmit to receive switch offset in microseconds. `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                          |
-| `unit`                | Yes      | `{"type":"integer","minimum":1,"maximum":247}`                                                                                                                                    |
-| `register`            | Yes      | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                                  |
-| `count`               | Yes      | `{"type":"integer","minimum":1,"maximum":8}`                                                                                                                                      |
-| `confirm_target`      | Yes      | Repeat transport, IP if TCP (append :port for a non-default port), unit, start register and count separated by spaces. `{"type":"string"}`                                        |
-| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter             | Required | Definition                                                                                                                                                                                           |
+| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transport`           | Yes      | `{"type":"string","enum":["tcp","rtu"]}`                                                                                                                                                             |
+| `ip`                  | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                         |
+| `port`                | No       | TCP only. Defaults to 502. `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                          |
+| `timeout_ms`          | No       | TCP response timeout in milliseconds. `{"type":"integer","minimum":10,"maximum":10000}`                                                                                                              |
+| `rx_switch_offset_us` | No       | RTU only. Transmit to receive switch offset in microseconds. `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                             |
+| `unit`                | Yes      | `{"type":"integer","minimum":1,"maximum":247}`                                                                                                                                                       |
+| `register`            | No       | First holding register. Required with count unless RTU data or values supply the pair. `{"type":"integer","minimum":0,"maximum":65535}`                                                              |
+| `count`               | No       | Read 1 to 8 consecutive registers. `{"type":"integer","minimum":1,"maximum":8}`                                                                                                                      |
+| `function`            | No       | Only Modbus function 3 (read holding registers). `{"type":"number","const":3}`                                                                                                                       |
+| `data`                | No       | RTU only. Start register and count as two 16-bit hexadecimal words, e.g. 20000001. `{"type":"string","pattern":"^[0-9a-fA-F]{8}$"}`                                                                  |
+| `values`              | No       | RTU only. Start register and count as four big-endian bytes, e.g. [32,0,0,1]. Use instead of data. `{"minItems":4,"maxItems":4,"type":"array","items":{"type":"integer","minimum":0,"maximum":255}}` |
+| `as_value`            | No       | Return the one-shot sample as JSON on RouterOS with :serialize support. `{"type":"boolean"}`                                                                                                         |
+| `confirm_target`      | Yes      | Repeat transport, IP if TCP (append :port for a non-default port), unit, start register and count separated by spaces. `{"type":"string"}`                                                           |
+| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                    |
 
 ## decode_bluetooth_sensor_sample
 
