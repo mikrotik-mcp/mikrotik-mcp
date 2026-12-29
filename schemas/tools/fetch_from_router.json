@@ -3,6 +3,16 @@
   "title": "fetch_from_router",
   "type": "object",
   "properties": {
+    "json_fields": {
+      "description": "For an authorized public HTTPS GET only, select top-level diagnostic fields from JSON up to 32 KiB. No response body or scripts are returned.",
+      "minItems": 1,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["ip", "country", "country_code", "status", "success", "ok", "count", "code"]
+      }
+    },
     "url": {
       "description": "HTTP or HTTPS endpoint without embedded credentials, query or fragment",
       "type": "string",
