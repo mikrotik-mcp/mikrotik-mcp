@@ -2371,7 +2371,11 @@ test("file shares accept displayed paths and finite router timestamps", async ()
   command.mockResolvedValueOnce("*F");
   await run(tool, input);
   expect(issued()).toContain("path=usb1/photos");
-  expect(issued()).toContain('expires="2030-10-01 00:00:00"');
+  expect(issued()).toContain(
+    '[:totime "2030-10-01 00:00:00"] - [:totime ([/system clock get date]." ".[/system clock get time])]',
+  );
+  expect(issued()).toContain("expires=$bthTTL");
+  expect(issued()).not.toContain('expires="2030-10-01 00:00:00"');
 });
 
 test("re-enabling one file share binds its path, upload permission and expiry", async () => {
@@ -2964,4 +2968,129 @@ test("WireGuard client port and keepalive reject overflow and quote non-bare val
   await run(tool, { peer_id: "*A", client_listen_port: 0, persistent_keepalive: "25 s" });
   expect(issued()).toContain('persistent-keepalive="25 s"');
   expect(issued()).toContain("client-listen-port=0");
+});
+
+test("Back To Home defaults to no LAN access and refuses ineffective expiry edits", async () => {
+  expect(() =>
+    parse("update_back_to_home_user", { numbers: "*A", disabled: false, expires: "never" }),
+  ).toThrow(/ignores expiry/);
+  expect(
+    await run("update_back_to_home_user", { numbers: "*A", disabled: false, unset: ["expires"] }),
+  ).toContain("ignores expiry");
+  expect(command).not.toHaveBeenCalled();
+  expect(parse("add_back_to_home_user", { name: "guest" })).toMatchObject({ allow_lan: false });
+  for (const expires of ["1h;quit", "0s", "0.1s", "2107-01-01 00:00:00"])
+    expect(() => parse("add_back_to_home_user", { name: "guest", expires })).toThrow();
+  for (const operation of ["set", "edit"])
+    expect(
+      await run("describe_routeros_fields", {
+        menu: "/ip/cloud/back-to-home-user",
+        operation,
+        field: "expires",
+      }),
+    ).toMatch(/^Error:/);
+  expect(issued()).toBe("");
+});
+test("Back To Home copies only public client settings and verifies a distinct public key", async () => {
+  const tool = "add_back_to_home_user";
+  const input = { copy_from: "*A", name: "new", disabled: true, expires: "1h" };
+  for (const patch of [{ disabled: false }, { expires: undefined }])
+    expect(await run(tool, { ...input, ...patch })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const source = {
+    ".id": "*A",
+    name: "old",
+    "file-access-token": "secret-token",
+    "private-key": "hidden",
+    "file-access": "full",
+    "file-access-path": "private",
+    "allow-lan": true,
+    "client-dns": "192.0.2.1",
+    "client-allowed-address": ["192.0.2.0/24", "2001:db8::/32"],
+    comment: "sample",
+  };
+  command
+    .mockResolvedValueOnce(JSON.stringify([source]))
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(
+      JSON.stringify([{ ".id": "*B", name: "new", "file-access-token": "secret-token" }]),
+    );
+  const result = await run(tool, input);
+  expect(result).toContain(".id=*B");
+  expect(result).not.toContain("secret-token");
+  expect(issued()).not.toMatch(/hidden|secret-token|private-key|file-access-token|copy-from=/);
+  const write = command.mock.calls[1]![0];
+  expect(write).toContain("name=new allow-lan=no comment=sample disabled=yes expires=1h");
+  expect(write).toContain(
+    "client-dns=192.0.2.1 client-allowed-address=192.0.2.0/24,2001:db8::/32 file-access=disabled",
+  );
+  expect(write).not.toContain("file-access-path");
+  expect(command.mock.calls[2]![0]).toContain(
+    "public-key!=[/ip cloud back-to-home-user get number=*A value-name=public-key]",
+  );
+  command
+    .mockResolvedValueOnce(JSON.stringify([source]))
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("0");
+  expect(await run(tool, input)).toContain("unconfirmed");
+});
+test("Back To Home copies check the source, upload policy and distinct link without exposing it", async () => {
+  const tool = "manage_back_to_home_file";
+  const a = {
+    action: "add",
+    path: "other.txt",
+    copy_from: "*1",
+    disabled: true,
+    confirm: true,
+    expires: "30m",
+  };
+  for (const patch of [{ action: "set", id: "*2" }, { disabled: false }, { expires: undefined }])
+    expect(await run(tool, { ...a, ...patch })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run(tool, a)).toContain("missing");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*2").mockResolvedValueOnce("1");
+  expect(await run(tool, a)).toContain("presence verified");
+  expect(command.mock.calls[2]![0]).toContain(
+    "path=other.txt allow-uploads=no disabled=yes expires=30m copy-from=*1",
+  );
+  expect(command.mock.calls[3]![0]).toContain(
+    'path=/other.txt and allow-uploads=no and disabled=yes and expires!=never and key~"." and key!=[/ip cloud back-to-home-file get number=*1 value-name=key]',
+  );
+  for (const result of ["0", "https://secret.test"]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*3").mockResolvedValueOnce(result);
+    expect(await run(tool, a)).toMatch(/^Error: Share change unconfirmed/);
+  }
+  expect(command).toHaveBeenCalledTimes(10);
+});
+test("absolute share expiry rejects old dates, overflow and silent calendar drift", async () => {
+  const a = { action: "set", id: "*1", expires: "2030-10-01 00:00:00", confirm: true };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("expired");
+  expect(await run("manage_back_to_home_file", a)).toContain("future");
+  expect(issued()).toContain("($bthTTL + [:timestamp]) >= 4294967295s");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("false");
+  expect(await run("manage_back_to_home_file", a)).toContain("expiry unconfirmed");
+  expect(command.mock.calls.at(-1)![0]).toContain(
+    'get number=*1 value-name=expires] = "2030-10-01 00:00:00"',
+  );
+  const confirm_target = JSON.stringify(["offline", "enable", "*1", "/a.txt", false, a.expires]);
+  command.mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(
+    await run("set_back_to_home_file_enabled", {
+      id: "*1",
+      enabled: true,
+      path: "a.txt",
+      expires: a.expires,
+      expected_allow_uploads: false,
+      confirm_target,
+    }),
+  ).toContain("State verified");
+  expect(command.mock.calls.at(-2)![0]).toMatch(
+    /expires=\$bthTTL.*expiry mismatch.*enable numbers=\*1/,
+  );
 });

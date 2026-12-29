@@ -21,9 +21,8 @@
       "type": "boolean"
     },
     "expires": {
-      "type": "string",
-      "minLength": 1,
-      "description": "RouterOS interval, absolute date and time, or never"
+      "description": "Unsupported on existing users. RouterOS ignores expiry edits. Create a replacement user.",
+      "not": {}
     },
     "comment": {
       "type": "string"

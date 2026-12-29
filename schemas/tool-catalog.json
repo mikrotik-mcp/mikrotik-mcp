@@ -25307,13 +25307,28 @@
             "minLength": 1
           },
           "allow_lan": {
-            "default": true,
+            "default": false,
+            "description": "Allow access to the local network. Off by default.",
             "type": "boolean"
           },
-          "expires": {
+          "copy_from": {
+            "description": "Copy DNS, allowed addresses and comment from this user ID. Supply a new name, disabled=true and an explicit expiry. RouterOS generates new keys by default. LAN and file access are never inherited.",
             "type": "string",
-            "minLength": 1,
-            "description": "RouterOS interval, absolute date and time, or never"
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
+              },
+              {
+                "type": "string",
+                "const": "never"
+              }
+            ],
+            "description": "Creation only. Supply a positive whole-second interval, a router-local date and time, or never."
           },
           "comment": {
             "type": "string"
@@ -25403,9 +25418,8 @@
             "type": "boolean"
           },
           "expires": {
-            "type": "string",
-            "minLength": 1,
-            "description": "RouterOS interval, absolute date and time, or never"
+            "description": "Unsupported on existing users. RouterOS ignores expiry edits. Create a replacement user.",
+            "not": {}
           },
           "comment": {
             "type": "string"
@@ -25529,7 +25543,7 @@
           "expires": {
             "type": "string",
             "maxLength": 48,
-            "description": "Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time."
+            "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
           },
           "confirm_target": {
             "description": "Repeat the exact target from the preview.",
@@ -25545,17 +25559,26 @@
     },
     {
       "name": "manage_back_to_home_file",
-      "title": "Manage back to home file",
+      "title": "Manage Back To Home file shares",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Manage a file share without returning URLs. Add requires a file path (optional leading slash) and finite expiry. Use set_back_to_home_file_enabled for state changes. Uploads default off. Never share credentials or backups. Confirm only after reviewing the path and access. (/ip cloud back-to-home-file manage). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Manage a file share without returning URLs. Add requires a file path (optional leading slash) and finite expiry. Copies require disabled=true and get a new link. Use set_back_to_home_file_enabled for state changes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["add", "set", "remove"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
           "path": {
             "type": "string",
             "minLength": 1,
@@ -25573,16 +25596,12 @@
           "expires": {
             "type": "string",
             "maxLength": 48,
-            "description": "Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time."
+            "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
           },
-          "action": {
+          "copy_from": {
+            "description": "Copy a share by stable ID with disabled=true, a path and fresh expiry. Uploads default to false. Verify the new link before enabling.",
             "type": "string",
-            "enum": ["add", "set", "remove"]
-          },
-          "id": {
-            "type": "string",
-            "pattern": "^\\*[0-9a-fA-F]+$",
-            "description": "Stable .id from a fresh listing"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "confirm": {
             "type": "boolean",

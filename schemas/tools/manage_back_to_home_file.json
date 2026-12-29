@@ -3,6 +3,15 @@
   "title": "manage_back_to_home_file",
   "type": "object",
   "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["add", "set", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
     "path": {
       "type": "string",
       "minLength": 1,
@@ -20,16 +29,12 @@
     "expires": {
       "type": "string",
       "maxLength": 48,
-      "description": "Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time."
+      "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
     },
-    "action": {
+    "copy_from": {
+      "description": "Copy a share by stable ID with disabled=true, a path and fresh expiry. Uploads default to false. Verify the new link before enabling.",
       "type": "string",
-      "enum": ["add", "set", "remove"]
-    },
-    "id": {
-      "type": "string",
-      "pattern": "^\\*[0-9a-fA-F]+$",
-      "description": "Stable .id from a fresh listing"
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "confirm": {
       "type": "boolean",

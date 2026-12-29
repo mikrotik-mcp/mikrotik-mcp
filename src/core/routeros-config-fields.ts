@@ -1935,8 +1935,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/ip/cloud/back-to-home-user": {
     setOnly: "disabled private-key public-key",
     selector: "numbers",
-    values:
-      "allow-lan client-allowed-address client-dns comment expires file-access file-access-path name",
+    values: "allow-lan client-allowed-address client-dns comment file-access file-access-path name",
   },
   "/ip/hotspot/user": {
     setOnly: "disabled otp-secret password",
@@ -2657,10 +2656,10 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     },
     "/file": { values: "contents name type" },
     "/ip/cloud/back-to-home-user": {
-      values: `${dedicatedEditFields["/ip/cloud/back-to-home-user"]!.values} ${dedicatedEditFields["/ip/cloud/back-to-home-user"]!.setOnly}`,
+      values: `${dedicatedEditFields["/ip/cloud/back-to-home-user"]!.values} ${dedicatedEditFields["/ip/cloud/back-to-home-user"]!.setOnly} copy-from expires`,
     },
     "/ip/cloud/back-to-home-file": {
-      values: "path allow-uploads expires comment disabled",
+      values: "path allow-uploads expires comment disabled copy-from",
       fixed: { action: "add" },
       requiredInputs: requiredBackToHomeFileInputs,
     },

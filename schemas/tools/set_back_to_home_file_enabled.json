@@ -23,7 +23,7 @@
     "expires": {
       "type": "string",
       "maxLength": 48,
-      "description": "Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time."
+      "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
     },
     "confirm_target": {
       "description": "Repeat the exact target from the preview.",

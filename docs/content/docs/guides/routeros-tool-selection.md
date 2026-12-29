@@ -356,6 +356,16 @@ Both endpoints need matching `cak` and `ckn` values. For a static pair, supply t
 
 Use `reset_routeros_counters` with scope `item` for one switch port or rule. Capture the old counters first. Read the device-specific [switch port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/reset-counters/) and [rule](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/reset-counters/) requirements. The tool does not fall back to a switch-wide reset if the chip rejects the selected ID.
 
+## Back To Home users and file shares
+
+Use `add_back_to_home_user` with `allow_lan: true` only when the user needs LAN access. It defaults to false. Set `expires` at creation. RouterOS accepts later expiry edits but keeps the original date, so `update_back_to_home_user` rejects them. Create and verify a replacement before retiring the old account.
+
+To copy a user, provide `copy_from` with the stable source ID, a new name, `disabled: true` and an explicit expiry. Only the DNS server, allowed client addresses and comment are inherited. Review routes before enabling. The router generates new credentials unless you supply them. File permissions require a separate choice.
+
+To copy a file share with `manage_back_to_home_file`, use `action: "add"` with `copy_from`, `disabled: true`, a path and a finite expiry. Uploads default to false. The tool checks that the new link key differs from the original without returning either link.
+
+Use a positive whole-second interval or a future date in `YYYY-MM-DD HH:MM:SS` format in router time. Check the router clock first. On ARM64 CHR 7.25.3, a literal date produced an expiry decades too late. The tools calculate the remaining interval on the router and check the stored date.
+
 ## SSH server settings
 
 Use `get_ssh_settings` to inspect `/ip/ssh`. Before changing ciphers, check client support and keep a separate management session open. With `set_ssh_settings`, supply `ciphers` as `aes-gcm`, `aes-ctr` or a comma-separated pair in the desired order. The tool verifies the full saved list. To use `auto`, enable `strong_crypto` first or in the same request. Test a new SSH connection before closing the original session.

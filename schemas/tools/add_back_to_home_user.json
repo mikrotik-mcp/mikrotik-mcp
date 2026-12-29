@@ -8,13 +8,28 @@
       "minLength": 1
     },
     "allow_lan": {
-      "default": true,
+      "default": false,
+      "description": "Allow access to the local network. Off by default.",
       "type": "boolean"
     },
-    "expires": {
+    "copy_from": {
+      "description": "Copy DNS, allowed addresses and comment from this user ID. Supply a new name, disabled=true and an explicit expiry. RouterOS generates new keys by default. LAN and file access are never inherited.",
       "type": "string",
-      "minLength": 1,
-      "description": "RouterOS interval, absolute date and time, or never"
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "expires": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 48,
+          "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
+        },
+        {
+          "type": "string",
+          "const": "never"
+        }
+      ],
+      "description": "Creation only. Supply a positive whole-second interval, a router-local date and time, or never."
     },
     "comment": {
       "type": "string"
