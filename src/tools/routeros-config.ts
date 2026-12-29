@@ -54,7 +54,12 @@ import { bridgeModeError, vlanRanges } from "./bridge";
 import { getCapabilities } from "../core/capability-cache";
 import { profileFields, userFields } from "../core/user-manager-fields";
 import { verifyTunnelDscp, tunnelMacError } from "./ipv6-tunnels";
-import { eventScriptError, prepareRowScripts, inspectArguments } from "./_checked-write";
+import {
+  eventScriptError,
+  prepareRowScripts,
+  inspectArguments,
+  pppQuotaWrite,
+} from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
@@ -356,6 +361,11 @@ const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>
     "server-priority": integer(0, 255).describe("0..255. Lower priority values take precedence."),
   },
   "/user-manager/profile": profileFields,
+  "/ip/hotspot/user/profile": {
+    "shared-users": z
+      .union([z.literal("unlimited"), integer(0, 2147483647)])
+      .describe("Use 1..2147483647 concurrent devices, or unlimited (0)."),
+  },
   "/user-manager/user": userFields,
   "/routing/ospf/area": { "default-cost": ospfAreaCost },
   "/routing/ospf/area/range": { cost: ospfAreaCost },
@@ -1656,12 +1666,14 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
       : "Error: Script policy clear unconfirmed. Verify grants before retrying.";
   }
   // Native unset takes one value-name. Clear multiple overrides in one set to avoid partial loops.
-  const write = new Cmd(`${path} ${keys.length === 1 ? "unset" : "set"}`).set("numbers", id);
-  if (keys.length === 1) write.set("value-name", keys[0]!);
+  const single = keys.length === 1 && path !== "/ppp secret";
+  const write = new Cmd(`${path} ${single ? "unset" : "set"}`).set("numbers", id);
+  if (single) write.set("value-name", keys[0]!);
   else for (const key of keys) write.switch(key, false);
+  const update = path === "/ppp secret" ? pppQuotaWrite(write, id) : write.build();
   const check = `[:len [${match}]]=1`;
   const cmd = new Cmd(
-    `:do { :if (${check}) do={ ${write.build()}; :if (${check}) do={ :put "accepted" } } }`,
+    `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
   );
   const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
   return raw.trim() === "accepted"
@@ -1671,7 +1683,9 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
 
 async function commentRow(path: string, id: string, value: string, ctx: ToolContext) {
   const match = new Cmd(`${path} find where`).set(".id", id).build();
-  const write = new Cmd(`${path} comment`).set("numbers", id).raw("comment=$newLabel").build();
+  const cmdName = path === "/ppp secret" ? "set" : "comment";
+  const change = new Cmd(`${path} ${cmdName}`).set("numbers", id).raw("comment=$newLabel");
+  const write = path === "/ppp secret" ? pppQuotaWrite(change, id) : change.build();
   const read = new Cmd(`${path} get`).set("number", id).set("value-name", "comment").build();
   // Never send the old label back. A missing row can also read as an empty string on CHR.
   const check = `[:len [${match}]]=1`;

@@ -444,9 +444,14 @@ test.each(accessStateMenus)(
       expect(command).not.toHaveBeenCalled();
       for (const value of ["1", "0", "", "1"]) command.mockResolvedValueOnce(value);
       expect(await run(name, { ...a, confirm_target: target })).toContain("verified");
-      expect(command.mock.calls[2]?.[0]).toBe(
-        `/${menu.slice(1).replaceAll("/", " ")} ${verb} numbers=*AB`,
-      );
+      if (menu === "/ppp/secret")
+        expect(command.mock.calls[2]?.[0]).toContain(
+          `/ppp secret set numbers=*AB disabled=${enabled ? "no" : "yes"} limit-bytes-in=$quotaIn limit-bytes-out=$quotaOut`,
+        );
+      else
+        expect(command.mock.calls[2]?.[0]).toBe(
+          `/${menu.slice(1).replaceAll("/", " ")} ${verb} numbers=*AB`,
+        );
       expect(command.mock.calls[3]?.[0]).toContain(`and disabled=${enabled ? "no" : "yes"}`);
     }
   },

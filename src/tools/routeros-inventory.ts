@@ -352,6 +352,18 @@ async function groupedPage(
   }
 }
 
+// Preserve the decimal token before JSON.parse rounds a RouterOS 64-bit counter.
+function parseInventory(raw: string): unknown {
+  return JSON.parse(raw, (_key: string, value: unknown, context?: { source?: string }) =>
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    !Number.isSafeInteger(value) &&
+    context?.source
+      ? context.source
+      : value,
+  );
+}
+
 function projectFields(fields: string[], source: "item" | "values") {
   const names = fields.map(quoted).join(";");
   return `:local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($${source}->$field)]!="nil" && [:typeof ($${source}->$field)]!="nothing") do={ :set ($selected->$field) ($${source}->$field) } }`;
@@ -743,7 +755,16 @@ export const inventoryTools: ToolModule = [
         a.menu === "/container" && columns.includes("healthcheck-status")
           ? `${healthSummary('($item->"healthcheck-status")')}; :set ($selected->"healthcheck-status") $brief; `
           : "";
-      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}${health}:set ($rows->$idx) $selected }`;
+      // RouterOS serializes durations of at least one day as dates in January 1970.
+      const durations = columns.filter((key) =>
+        /(?:^|-)timeout$|^(?:uptime|limit-uptime|idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
+          key,
+        ),
+      );
+      const formatTime = durations.length
+        ? `:foreach duration in={${durations.map(quoted).join(";")}} do={ :if ([:typeof ($selected->$duration)]="time") do={ :set ($selected->$duration) [:tostr ($selected->$duration)] } }; `
+        : "";
+      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}${formatTime}${health}:set ($rows->$idx) $selected }`;
       const command = new Cmd(
         `:do { ${prelude}${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
@@ -775,7 +796,7 @@ export const inventoryTools: ToolModule = [
                   total: raw.split(/\r?\n/, 1)[0],
                   rows: legacyRows(raw.replace(/^\d+(?:\r?\n|$)/, ""), keys),
                 }
-              : JSON.parse(raw),
+              : parseInventory(raw),
           );
         const allowed = new Set([".id", ...selected]);
         if (fallback && result.reduced) allowed.delete(hardwareField);
@@ -868,7 +889,7 @@ export const inventoryTools: ToolModule = [
         return "Error: Settings unavailable. Check router version and privileges.";
       try {
         // RouterOS serializes an empty associative projection as [] on CHR.
-        const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : JSON.parse(raw);
+        const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : parseInventory(raw);
         if (Array.isArray(decoded) && decoded.length === 0)
           return "Error: No supported settings returned. Check device hardware and installed packages.";
         const result = z.record(z.string(), z.unknown()).parse(decoded);

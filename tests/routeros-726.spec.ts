@@ -41,6 +41,107 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("PPP account edits preserve omitted 64-bit limits on the same row", async () => {
+  const name = "update_ppp_secret";
+  expect(await run(name, { name: "lab", unset: ["limit_bytes_in"] })).toContain("zero");
+  expect(command).not.toHaveBeenCalled();
+  expect(await run(name, { name: "lab", comment: "test" })).toContain("exactly one");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("0").mockResolvedValueOnce("");
+  expect(await run(name, { name: "lab", new_name: "two", limit_bytes_in: 0 })).toContain(
+    "verified",
+  );
+  const write = command.mock.calls[3]![0];
+  expect(write).toContain(":local quotaIn 0;");
+  expect(write).toContain(":local quotaOut [/ppp secret get number=*F value-name=limit-bytes-out]");
+  expect(write).toContain(
+    "/ppp secret set numbers=*F name=two limit-bytes-in=$quotaIn limit-bytes-out=$quotaOut",
+  );
+  expect(write).toContain(
+    "/ppp secret find where .id=*F and limit-bytes-in=$quotaIn and limit-bytes-out=$quotaOut",
+  );
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("failure: PPP quota check failed");
+  expect(await run(name, { name: "two", limit_bytes_out: "9223372036854775807" })).toMatch(
+    /^Error/,
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(":local quotaOut 9223372036854775807;");
+});
+
+test("PPP comments and address clears carry both quotas through set", async () => {
+  const menu = "/ppp/secret",
+    id = "*A";
+  for (const edit of [{ properties: { comment: "kept" } }, { unset: ["remote-address"] }]) {
+    await run("edit_routeros_item", { menu, id, confirm_target: `${menu} ${id}`, ...edit });
+    const write = command.mock.calls.at(-1)?.[0];
+    expect(write).toContain("/ppp secret set numbers=*A");
+    expect(write).toContain("limit-bytes-in=$quotaIn limit-bytes-out=$quotaOut");
+  }
+});
+
+test("HotSpot and PPP reject inexact, negative and out-of-range byte limits before writing", async () => {
+  for (const [name, args] of [
+    ["create_ppp_secret", { name: "lab", password: "test" }],
+    ["update_ppp_secret", { name: "lab" }],
+    ["add_hotspot_user", { name: "lab", password: "test", confirm: true }],
+    ["update_hotspot_user", { id: "*A", confirm: true }],
+  ] as const) {
+    const schema = z.object(tools.get(name)!.inputSchema!);
+    expect(schema.safeParse({ ...args, limit_bytes_in: "9223372036854775807" }).success, name).toBe(
+      true,
+    );
+    for (const limit_bytes_in of [
+      "9223372036854775808",
+      Number.MAX_SAFE_INTEGER + 1,
+      "1e2",
+      "-1",
+      -1,
+      0.5,
+    ])
+      await expect(run(name, { ...args, limit_bytes_in })).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("HotSpot profile shared-users rejects values RouterOS clamps or wraps", async () => {
+  for (const value of [-1, 2147483648, "2147483648"]) {
+    const menu = "/ip/hotspot/user/profile";
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*1",
+        properties: { "shared-users": value },
+        confirm_target: `${menu} *1`,
+      }),
+    ).toContain("2147483647");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("inventory preserves full byte counts and separates durations from timestamps", async () => {
+  const read = "read_routeros_table";
+  command.mockResolvedValueOnce(
+    '{"total":1,"rows":[{".id":"*1","limit-bytes-in":9007199254740993,"limit-bytes-out":42,"last-logged-out":"2026-01-02 00:00:00"}]}',
+  );
+  const data = await run(read, {
+    menu: "/ppp/secret",
+    fields: ["limit-bytes-in", "limit-bytes-out", "last-logged-out"],
+  });
+  expect(JSON.parse(z.string().parse(data)).rows[0]).toEqual({
+    ".id": "*1",
+    "limit-bytes-in": "9007199254740993",
+    "limit-bytes-out": 42,
+    "last-logged-out": "2026-01-02 00:00:00",
+  });
+  expect(command.mock.calls[0]?.[0]).not.toContain("foreach duration");
+  await run(read, {
+    menu: "/ip/hotspot/user/profile",
+    fields: ["session-timeout", "mac-cookie-timeout", "add-mac-cookie", "shared-users"],
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    ':foreach duration in={"session-timeout";"mac-cookie-timeout"}',
+  );
+});
+
 const ponProfile = {
   "equipment-id": "test equipment",
   "vendor-id": "TEST",
@@ -4891,7 +4992,8 @@ test.each([
   ["create_ppp_secret", { name: "lab", password: "test", service: "async" }, "service=async"],
   ["update_ppp_secret", { name: "lab", service: "async" }, "service=async"],
 ] as const)("%s sends the documented value %s", async (name, args, expected) => {
-  if (name === "update_switch_port") command.mockResolvedValueOnce("*F");
+  if (name === "update_switch_port" || name === "update_ppp_secret")
+    command.mockResolvedValueOnce("*F");
   await run(name, args);
   expect(command.mock.calls.some(([line]) => line.includes(expected))).toBe(true);
 });
@@ -5853,6 +5955,8 @@ test("public queries preserve dedicated prints and expose only approved fields",
         "password-authentication",
         "minimum-password-length",
         "http-cookie-lifetime",
+        "add-mac-cookie",
+        "mac-cookie-timeout",
         "cookie-length",
       ];
       expect(

@@ -1,10 +1,15 @@
 /** PPP profiles, secrets, and active sessions — `/ppp`. The shared backend for L2TP/PPTP/SSTP/OpenVPN. */
-import { unsetProperties } from "../core/schema";
+import { byteQuota, unsetProperties } from "../core/schema";
 import { readScriptField } from "./_script-source";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
-import { prepareEventChange } from "./_checked-write";
+import {
+  prepareEventChange,
+  prepareRename,
+  replacementName,
+  pppQuotaWrite,
+} from "./_checked-write";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -388,18 +393,8 @@ export const pppTools: ToolModule = [
       remote_address: z.string().optional(),
       routes: z.string().optional().describe("Routes added while this client is connected"),
       caller_id: z.string().optional(),
-      limit_bytes_in: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Max bytes the client may upload"),
-      limit_bytes_out: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Max bytes the client may download"),
+      limit_bytes_in: byteQuota.optional(),
+      limit_bytes_out: byteQuota.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -497,17 +492,17 @@ export const pppTools: ToolModule = [
     title: "Update PPP Secret (VPN User Account)",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing PPP secret — a VPN user credential (`/ppp secret set [find name=...]`). " +
+      "Modifies an existing PPP secret — a VPN user credential (`/ppp secret set`). " +
       "Targets the account by its current username; supply `new_name` to rename it. Any combination of fields can be changed — password, service restriction (any/async/l2tp/pptp/sstp/ovpn/pppoe), profile, local/remote address, caller-id, comment, or disabled state. " +
       "For updating connection templates (rate-limit, encryption, DNS) use update_ppp_profile instead. " +
-      "Password is redacted in the returned output. Returns the account's updated detail after the change.",
+      "Verifies the stable account ID, name and both session byte limits without displaying credentials. Set a limit to zero to remove it.",
     inputSchema: {
       ipv6_routes: z.string().trim().min(1).optional(),
       remote_ipv6_prefix: z.cidrv6().optional(),
 
       unset: unsetProperties,
       name: z.string().describe("Current username of the secret to update"),
-      new_name: z.string().optional(),
+      new_name: replacementName,
       password: z.string().optional(),
       service: Service.optional(),
       profile: z.string().optional(),
@@ -515,24 +510,16 @@ export const pppTools: ToolModule = [
       remote_address: z.string().optional(),
       routes: z.string().optional().describe("Routes added while this client is connected"),
       caller_id: z.string().optional(),
-      limit_bytes_in: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Max bytes the client may upload"),
-      limit_bytes_out: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Max bytes the client may download"),
+      limit_bytes_in: byteQuota.optional(),
+      limit_bytes_out: byteQuota.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating PPP secret: name=${a.name}`);
-      const cmd = new Cmd(`/ppp secret set [find name=${quoted(a.name)}]`)
+      if (a.unset?.some((key: string) => /^limit[-_]bytes[-_](in|out)$/.test(key)))
+        return "Error: Set the byte limit to zero instead of using unset.";
+      const patch = new Cmd("")
         .opt("name", a.new_name)
         .opt("password", a.password)
         .opt("service", a.service)
@@ -543,24 +530,16 @@ export const pppTools: ToolModule = [
         .opt("remote-ipv6-prefix", a.remote_ipv6_prefix)
         .opt("routes", a.routes)
         .opt("caller-id", a.caller_id)
-        .opt("limit-bytes-in", a.limit_bytes_in)
-        .opt("limit-bytes-out", a.limit_bytes_out)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .unset(a.unset)
-        .build();
-
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update PPP secret: ${redactSecrets(result)}`;
-
-      const target = a.new_name ?? a.name;
-      const details = await executeMikrotikCommand(
-        `/ppp secret print detail where name=${quoted(target)}`,
-        ctx,
-      );
-      return `PPP secret updated successfully:\n\n${redactSecrets(details)}`;
+        .build()
+        .trim();
+      if (!patch && a.limit_bytes_in === undefined && a.limit_bytes_out === undefined)
+        return "No updates specified.";
+      const row = await prepareRename("/ppp secret", { ...a, new_name: a.new_name ?? a.name }, ctx);
+      if (!row || typeof row === "string") return row ?? "Error: Account unavailable.";
+      return row.write(pppQuotaWrite(new Cmd(row.base).raw(patch), row.id, a));
     },
   }),
 

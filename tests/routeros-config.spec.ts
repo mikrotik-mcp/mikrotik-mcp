@@ -255,7 +255,11 @@ test("dedicated tables expose only the approved unset keys and keep the original
     expect(await run("edit_routeros_item", { ...args, unset: [unset[0]] })).toContain(
       "Unset accepted",
     );
-    expect(command.mock.calls[0]?.[0]).toContain(`unset numbers=*A value-name=${unset[0]}`);
+    expect(command.mock.calls[0]?.[0]).toContain(
+      menu === "/ppp/secret"
+        ? `set numbers=*A !${unset[0]} limit-bytes-in=$quotaIn limit-bytes-out=$quotaOut`
+        : `unset numbers=*A value-name=${unset[0]}`,
+    );
     if (unset.length > 1) {
       command.mockResolvedValueOnce("accepted");
       expect(await run("edit_routeros_item", { ...args, unset })).toContain("Unset accepted");

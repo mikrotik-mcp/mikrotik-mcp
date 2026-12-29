@@ -521,6 +521,16 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Check account limits
+
+Use `read_routeros_table` with `fields` set to `["limit-bytes-in", "limit-bytes-out"]` on `/ppp/secret` or `/ip/hotspot/user`. [PPP](https://manual.mikrotik.com/docs/cli-reference/ppp/secret/) counts bytes per session. [HotSpot](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/user/) counts across sessions and also supports `limit-bytes-total`. A zero limit is unlimited.
+
+On create or update, supply a decimal string for byte limits above `9007199254740991`, up to `"9223372036854775807"`. Table reads return integers outside the safe JavaScript range as strings. Keep those strings intact when filtering or copying values.
+
+On CHR 7.26rc4, even a comment or state change can truncate omitted PPP byte limits to 32 bits. `update_ppp_secret`, `edit_routeros_item` and `set_routeros_access_enabled` preserve and check both limits on the same row. After an unconfirmed change, read the row before retrying.
+
+For [HotSpot profiles](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/user/profile/), read `shared-users`, `session-timeout` and `mac-cookie-timeout` on `/ip/hotspot/user/profile`. Set `shared-users` to a device count from 1 through 2147483647, or use `unlimited` (0). Cookie settings expose timing and policy only.
+
 ## Read a serial PPP modem
 
 Use `list_serial_ppp` to find the client ID. Pass that `id` and `action="/interface/ppp-client/info"` to `diagnose_routeros_item`. The first reading can arrive before the modem responds. The tool takes the final reading from a three-second sample and returns the manufacturer, model and revision when available.

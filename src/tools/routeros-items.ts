@@ -19,7 +19,7 @@ import {
 import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
 import { projectedRows } from "./_projected-rows";
-import { inspectArguments } from "./_checked-write";
+import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
@@ -76,8 +76,14 @@ async function changeState(
   const previous = await countById(path, a.id, ctx, requested);
   if (previous === null) return "Error: Could not determine current state.";
   if (previous === 1) return "Entry already in requested state.";
-  const write = new Cmd(path + (a.enabled ? " enable" : " disable")).set("numbers", a.id);
-  if (looksLikeError(await executeMikrotikCommand(write.build(), ctx)))
+  const write =
+    a.menu === "/ppp/secret"
+      ? pppQuotaWrite(
+          new Cmd("/ppp secret set").set("numbers", a.id).bool("disabled", !a.enabled),
+          a.id,
+        )
+      : new Cmd(path + (a.enabled ? " enable" : " disable")).set("numbers", a.id).build();
+  if (looksLikeError(await executeMikrotikCommand(write, ctx)))
     return "Error: RouterOS rejected the state change.";
   return (await countById(path, a.id, ctx, requested)) === 1
     ? "Entry state verified."

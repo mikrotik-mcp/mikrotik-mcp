@@ -31917,19 +31917,46 @@
             "maxLength": 128
           },
           "limit_bytes_in": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "limit_bytes_out": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "limit_bytes_total": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "limit_uptime": {
             "type": "string",
@@ -32047,19 +32074,46 @@
             "minLength": 1
           },
           "limit_bytes_total": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "limit_bytes_in": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "limit_bytes_out": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "comment": {
             "type": "string"
@@ -55359,16 +55413,32 @@
             "type": "string"
           },
           "limit_bytes_in": {
-            "description": "Max bytes the client may upload",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "limit_bytes_out": {
-            "description": "Max bytes the client may download",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "comment": {
             "type": "string"
@@ -55437,7 +55507,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing PPP secret — a VPN user credential (`/ppp secret set [find name=...]`). Targets the account by its current username; supply `new_name` to rename it. Any combination of fields can be changed — password, service restriction (any/async/l2tp/pptp/sstp/ovpn/pppoe), profile, local/remote address, caller-id, comment, or disabled state. For updating connection templates (rate-limit, encryption, DNS) use update_ppp_profile instead. Password is redacted in the returned output. Returns the account's updated detail after the change.",
+      "description": "Modifies an existing PPP secret — a VPN user credential (`/ppp secret set`). Targets the account by its current username; supply `new_name` to rename it. Any combination of fields can be changed — password, service restriction (any/async/l2tp/pptp/sstp/ovpn/pppoe), profile, local/remote address, caller-id, comment, or disabled state. For updating connection templates (rate-limit, encryption, DNS) use update_ppp_profile instead. Verifies the stable account ID, name and both session byte limits without displaying credentials. Set a limit to zero to remove it.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -55464,7 +55534,10 @@
             "description": "Current username of the secret to update"
           },
           "new_name": {
-            "type": "string"
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
           },
           "password": {
             "type": "string"
@@ -55490,16 +55563,32 @@
             "type": "string"
           },
           "limit_bytes_in": {
-            "description": "Max bytes the client may upload",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "limit_bytes_out": {
-            "description": "Max bytes the client may download",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              }
+            ],
+            "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
           },
           "comment": {
             "type": "string"

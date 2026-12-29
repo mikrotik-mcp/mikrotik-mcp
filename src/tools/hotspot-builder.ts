@@ -15,6 +15,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { byteQuota } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, DESTRUCTIVE, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -673,9 +674,9 @@ export const hotspotBuilderTools: ToolModule = [
       unset: z.array(z.literal("comment")).max(1).optional(),
       profile: z.string().min(1).max(128).optional(),
       server: z.string().min(1).max(128).optional(),
-      limit_bytes_in: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-      limit_bytes_out: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-      limit_bytes_total: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+      limit_bytes_in: byteQuota.optional(),
+      limit_bytes_out: byteQuota.optional(),
+      limit_bytes_total: byteQuota.optional(),
       limit_uptime: z
         .string()
         .regex(/^[0-9]{1,6}[smhdw]$/)
@@ -825,9 +826,9 @@ export const hotspotBuilderTools: ToolModule = [
       email: z.string().trim().min(1).optional(),
       routes: z.string().trim().min(1).optional(),
       limit_uptime: z.string().trim().min(1).optional(),
-      limit_bytes_total: z.number().int().min(0).max(9007199254740991).optional(),
-      limit_bytes_in: z.number().int().min(0).max(9007199254740991).optional(),
-      limit_bytes_out: z.number().int().min(0).max(9007199254740991).optional(),
+      limit_bytes_total: byteQuota.optional(),
+      limit_bytes_in: byteQuota.optional(),
+      limit_bytes_out: byteQuota.optional(),
       comment: z.string().optional(),
       password: userPassword,
       otp_secret: otpSecret.optional(),

@@ -3,7 +3,14 @@ import { eventScriptName } from "../core/schema";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { routingChangeError } from "./_switch-update";
 import type { ToolContext } from "../core/context";
-import { Cmd, commandUnsupported, looksLikeError, yesno, quoted } from "../core/routeros";
+import {
+  Cmd,
+  commandUnsupported,
+  looksLikeError,
+  yesno,
+  quoted,
+  quoteValue,
+} from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 
 export const replacementName = z
@@ -19,6 +26,35 @@ export const replacementName = z
 export const replacementInterface = replacementName.describe(
   "Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row.",
 );
+
+// CHR 7.26rc4 truncates omitted PPP byte limits to 32 bits on set, comment and disable.
+// Keep both values on the router so an unrelated edit never rounds a 64-bit quota.
+export function pppQuotaWrite(
+  cmd: Cmd,
+  id: string,
+  limits: { limit_bytes_in?: string | number; limit_bytes_out?: string | number } = {},
+) {
+  const script = new Cmd("");
+  for (const [field, variable, value] of [
+    ["limit-bytes-in", "quotaIn", limits.limit_bytes_in],
+    ["limit-bytes-out", "quotaOut", limits.limit_bytes_out],
+  ] as const) {
+    const get = new Cmd("/ppp secret get").set("number", id).set("value-name", field).build();
+    script.raw(`:local ${variable} ${value === undefined ? `[${get}]` : quoteValue(value)};`);
+    cmd.raw(`${field}=$${variable}`);
+  }
+  const check = new Cmd("/ppp secret find where")
+    .set(".id", id)
+    .raw("and limit-bytes-in=$quotaIn and limit-bytes-out=$quotaOut");
+  return script
+    .raw(
+      ':if ([:typeof $quotaIn]!="num" || [:typeof $quotaOut]!="num") do={ :error "failure: cannot read PPP byte limits" };',
+    )
+    .raw(cmd.build())
+    .raw(`; :if ([:len [${check.build()}]] != 1) do={ :error "failure: PPP quota check failed" }`)
+    .build()
+    .trim();
+}
 
 export function prepareRename(
   path: string,
@@ -66,6 +102,7 @@ export async function prepareSelectorChange(
       return "Error: Duplicate or inaccessible destination selector.";
   }
   return {
+    id,
     base: new Cmd(`${path} set`).set("numbers", id).build(),
     async write(
       command: string,

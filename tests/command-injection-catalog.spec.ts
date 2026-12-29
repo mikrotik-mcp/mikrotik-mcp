@@ -255,12 +255,43 @@ function settingsWritten(commands: string[]): Map<string, string> {
         const value = match[2]!
           .replace(/§(\d+)§/g, (_, index) => strings[Number(index)]!)
           .replace(/[}\s]+$/, "");
+        // A PPP limit read unchanged from this exact row is a carry-over, not a new setting.
+        const row = part.match(/^\s*\/ppp secret set numbers=(\*[\dA-Fa-f]+)\s/)?.[1];
+        const variable =
+          match[1] === "limit-bytes-in"
+            ? "quotaIn"
+            : match[1] === "limit-bytes-out"
+              ? "quotaOut"
+              : undefined;
+        if (
+          row &&
+          variable &&
+          value === `$${variable}` &&
+          resolved.includes(
+            `:local ${variable} [/ppp secret get number=${row} value-name=${match[1]}];`,
+          ) &&
+          resolved.split(` ${variable} `).length === 2
+        )
+          continue;
         written.set(match[1]!, value);
       }
     }
   }
   return written;
 }
+
+test("only an unchanged PPP quota from the same field and row is preserved", () => {
+  const cmd =
+    ":local quotaIn [/ppp secret get number=*A value-name=limit-bytes-in]; /ppp secret set numbers=*A limit-bytes-in=$quotaIn";
+  expect(settingsWritten([cmd]).size).toBe(0);
+  for (const changed of [
+    cmd.replace("number=*A", "number=*B"),
+    cmd.replace("value-name=limit-bytes-in", "value-name=limit-bytes-out"),
+    cmd.replace("$quotaIn", "0"),
+    cmd.replace("; ", "; :set quotaIn 0; "),
+  ])
+    expect(settingsWritten([changed]).has("limit-bytes-in")).toBe(true);
+});
 
 test("exact interface-list writes retain their input provenance", () => {
   const cmd =

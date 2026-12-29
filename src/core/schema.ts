@@ -65,6 +65,17 @@ export const routerDateTime = z
   .templateLiteral([z.iso.date(), " ", z.iso.time({ precision: 0 })])
   .describe("YYYY-MM-DD HH:MM:SS using the clock on the router.");
 
+export const byteQuota = z
+  .union([
+    z.int().nonnegative(),
+    z
+      .string()
+      .regex(/^(?:0|[1-9]\d{0,18})$/)
+      .refine((v) => v.length < 19 || v <= "9223372036854775807"),
+  ])
+  .describe(
+    "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807.",
+  );
 export const modemDiagnostic = z.enum(["AT+CSQ", "AT+CGMR"]);
 export const tlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
 

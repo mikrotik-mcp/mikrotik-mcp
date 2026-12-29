@@ -72,19 +72,46 @@
       "maxLength": 128
     },
     "limit_bytes_in": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d{0,18})$"
+        }
+      ],
+      "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
     },
     "limit_bytes_out": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d{0,18})$"
+        }
+      ],
+      "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
     },
     "limit_bytes_total": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d{0,18})$"
+        }
+      ],
+      "description": "Byte limit, 0 for unlimited. Supply a decimal string above 9007199254740991, up to 9223372036854775807."
     },
     "limit_uptime": {
       "type": "string",
