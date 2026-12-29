@@ -45,6 +45,9 @@ beforeEach(() => {
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const checkedIpRows = [
+  "/ip/media",
+  "/ip/tftp",
+  "/ip/smb/shares",
   "/ip/hotspot",
   "/ip/hotspot/ip-binding",
   "/ip/hotspot/walled-garden",
@@ -81,6 +84,11 @@ function sample(menu: string, spec: FieldList) {
     return {
       properties: { "packet-types": "access-accept" },
       expected: "packet-types=access-accept",
+    };
+  if (menu === "/ip/media" && spec.values?.includes("copy-from"))
+    return {
+      properties: { interface: "ether2", path: "lab" },
+      expected: "interface=ether2 path=lab",
     };
   if (menu === "/ip/hotspot/ip-binding" && spec.values?.includes("copy-from"))
     return { properties: { address: "192.0.2.3" }, expected: "address=192.0.2.3" };
@@ -281,7 +289,9 @@ test("every supported table edit binds exactly one present row and one selected 
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       mappingRows.includes(menu) ||
       menu === "/ip/kid-control/device" ||
-      menu === "/ip/hotspot/walled-garden"
+      menu === "/ip/hotspot/walled-garden" ||
+      menu === "/ip/media" ||
+      menu === "/ip/smb/shares"
         ? `${check} and !dynamic`
         : check,
       `${path} set numbers=*A ${expected}`,
@@ -1912,8 +1922,56 @@ const hotspotCases: [string, Record<string, unknown>, Record<string, unknown>][]
     { secret: "fixture-abc", hotspot_otp_secret: "JBSWY3DPEHPK3PXP" },
   ],
 ];
-test.each(hotspotCases)(
-  "HotSpot reset verifies %s and keeps credentials off the preview",
+const fileCases: typeof hotspotCases = [
+  [
+    "/ip/smb/shares",
+    {
+      name: "docs349",
+      directory: "lab349",
+      "valid-users": "test349,guest",
+      "invalid-users": "deny349",
+      "require-encryption": true,
+      "read-only": true,
+      disabled: true,
+      comment: "checked",
+    },
+    {},
+  ],
+  [
+    "/ip/smb/users",
+    { name: "test349", "read-only": true, disabled: true, comment: "checked" },
+    { secret: "fixture-smb" },
+  ],
+  [
+    "/ip/media",
+    {
+      path: "lab349",
+      interface: "ether2",
+      "allowed-ip": "192.0.2.1",
+      "friendly-name": "media349",
+      disabled: true,
+    },
+    {},
+  ],
+  [
+    "/ip/tftp",
+    {
+      "req-filename": "boot",
+      "real-filename": "lab349/boot",
+      allow: false,
+      "allow-overwrite": false,
+      "allow-rollover": true,
+      "read-only": true,
+      "ip-addresses": "192.0.2.0/24,198.51.100.2-198.51.100.6,2001:db8::/64",
+      "reading-window-size": "pipelining",
+      disabled: true,
+      comment: "checked",
+    },
+    {},
+  ],
+];
+test.each([...hotspotCases, ...fileCases])(
+  "Access reset verifies %s and keeps credentials off the preview",
   async (menu, properties, credentials) => {
     const spec = resetFields[menu]!;
     const publicFields = [spec.values, spec.switches].filter(Boolean).join(" ").split(" ");
@@ -1922,6 +1980,7 @@ test.each(hotspotCases)(
       [
         ...Object.keys(properties),
         ...(menu.endsWith("/walled-garden/ip") ? ["dst-host"] : []),
+        ...(menu === "/ip/media" ? ["allowed-hostname"] : []),
       ].sort(),
     ).toEqual([...publicFields].sort());
     const request = { menu, properties, id: "*A", ...credentials };
@@ -1942,11 +2001,21 @@ test.each(hotspotCases)(
         return `${saved}\r\n${String(!wrote || proof)}`;
       if (text.startsWith(":put ((")) return "true";
       if (text.includes("print count-only")) return result;
-      throw new Error(`Unexpected HotSpot command ${text.slice(0, 68)}`);
+      throw new Error(`Unexpected access reset command ${text.slice(0, 68)}`);
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
     for (const field of Object.keys(properties)) expect(write).toContain(`${field}=`);
+    if (menu === "/ip/smb/shares")
+      expect(plan.command).toContain(
+        "!default and !dynamic and name=docs349 and directory=/lab349",
+      );
+    if (menu === "/ip/media")
+      expect(plan.command).toContain("!dynamic and interface=ether2 and path=lab349");
+    if (menu === "/ip/smb/users")
+      expect(plan.command).toContain("!default and name=test349 and !dynamic and disabled=yes");
+    if (menu === "/ip/tftp")
+      expect(plan.command).toContain("req-filename=boot and real-filename=lab349/boot");
     if (credentials.confirm_scripts) expect(write).toContain("dont-require-permissions=no");
     if (properties.disabled) expect(plan.command).toContain("disabled=yes");
     for (const input of Object.values(resetCredentials[menu] ?? {})) {
@@ -1962,6 +2031,12 @@ test.each(hotspotCases)(
     saved = "a".repeat(128);
     expect(await run(resetTool, apply)).toContain("verified");
     expect(wrote).toBe(true);
+    if (menu === "/ip/smb/shares")
+      expect(command.mock.calls.at(-1)?.[0]).toContain("directory=/lab349");
+    if (menu === "/ip/tftp")
+      expect(command.mock.calls.at(-1)?.[0]).toContain(
+        "2001:db8::/64,192.0.2.0/24,198.51.100.2-198.51.100.6",
+      );
     result = "0";
     expect(await run(resetTool, apply)).toContain("unconfirmed");
     if (credentials.secret) {
@@ -2039,6 +2114,103 @@ test("HotSpot IP garden rejects inherited protocol and destination conflicts", a
   ]);
 });
 
+test("file service resets require explicit access decisions and disabled rows", async () => {
+  for (const [menu, values, credentials] of fileCases) {
+    const request = { menu, id: "*A", ...credentials };
+    for (const key of Object.keys(values)) {
+      if (["comment", "friendly-name", "reading-window-size"].includes(key)) continue;
+      const properties = { ...values };
+      delete properties[key];
+      expect(await run(resetTool, { ...request, properties }), `${menu} missing ${key}`).toMatch(
+        /^Error:/,
+      );
+    }
+    expect(
+      await run(resetTool, { ...request, properties: { ...values, disabled: false } }),
+    ).toContain("disabled");
+  }
+  expect(
+    await run(resetTool, { menu: "/ip/smb/users", id: "*A", properties: fileCases[1]![1] }),
+  ).toContain("password");
+  expect(command).not.toHaveBeenCalled();
+});
+test("TFTP accepts dual-stack lists but rejects invalid ranges before a write", async () => {
+  const menu = "/ip/tftp";
+  for (const value of [
+    "192.0.2.9-192.0.2.1",
+    "192.0.2.1,",
+    "2001:db8::1-2001:db8::2",
+    "192.0.2.1/33",
+    "::/129",
+    "fe80::1%ether1",
+  ]) {
+    const properties = { "ip-addresses": value };
+    expect(
+      await run("edit_routeros_item", { menu, confirm_target: `${menu} *1`, id: "*1", properties }),
+    ).toContain("ip-addresses");
+    await expect(
+      run("add_tftp_rule", {
+        req_filename: "boot",
+        real_filename: "disk/boot",
+        ip_addresses: value,
+      }),
+    ).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("DLNA copies stay disabled and conflicting inherited client filters block writes", async () => {
+  const menu = "/ip/media";
+  const add = { confirm: true, copy_from: "*A", path: "disk/music", interface: "bridge" };
+  expect(await run("add_media_share", { ...add, disabled: false })).toContain("disabled");
+  expect(
+    await run("add_media_share", { ...add, allowed_ip: "192.0.2.3", allowed_hostname: "TV" }),
+  ).toContain("Choose");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: {
+        interface: "bridge",
+        path: "disk/music",
+        "allowed-ip": "192.0.2.1",
+        "allowed-hostname": "TV",
+      },
+    }),
+  ).toContain("Choose");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("add_media_share", { ...add, allowed_hostname: "TV" })).toContain("inherited");
+  expect(command.mock.calls[0]?.[0]).toContain("!dynamic and allowed-ip=0.0.0.0");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run("add_media_share", add)).toContain("verified");
+  expect(command.mock.calls[2]?.[0]).toContain("disabled=yes");
+});
+test("DLNA clear uses explicit fields and supports both CLI and tool names", async () => {
+  const edit = "update_media_share",
+    args = { confirm: true, id: "*1" };
+  for (const unset of [["allowed_ip", "allowed-ip"], ["allowed_hostname"]])
+    expect(await run(edit, { ...args, allowed_hostname: "TV", unset })).toContain(
+      "same media field",
+    );
+  await expect(run(edit, { ...args, unset: ["path"] })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await run(edit, {
+      ...args,
+      allowed_ip: "192.0.2.9",
+      unset: ["allowed-hostname", "friendly_name"],
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'friendly-name="" allowed-ip=192.0.2.9 allowed-hostname=""',
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run(edit, { ...args, allowed_hostname: "TV", unset: ["allowed_ip"] })).toContain(
+    "verified",
+  );
+  expect(command.mock.calls[4]?.[0]).toContain("allowed-ip=0.0.0.0 allowed-hostname=TV");
+});
 const poolReset = { menu: "/ip/pool", id: "*A", properties: { ranges: "192.0.2.5-192.0.2.10" } };
 const inspectReset = "self reset cmd\nchild numbers arg\nchild ranges arg\nchild comment arg";
 function readPool(state = "*A name=old") {

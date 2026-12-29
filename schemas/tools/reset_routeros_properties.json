@@ -92,7 +92,7 @@
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "secret": {
-      "description": "HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+      "description": "SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -195,6 +195,10 @@
         "/tool/graphing",
         "/ipv6/nd/prefix/default",
         "/ipv6/nd/settings",
+        "/ip/smb/shares",
+        "/ip/smb/users",
+        "/ip/media",
+        "/ip/tftp",
         "/ip/kid-control",
         "/ip/kid-control/device",
         "/ip/proxy/access",

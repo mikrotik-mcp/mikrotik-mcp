@@ -741,6 +741,21 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset file access and DLNA sharing
+
+For `reset_routeros_properties`, select a disabled static row by `menu` and `id`. Include `disabled=true` in `properties`. Review the command, then repeat the same request with `confirm_target`. Check client access before enabling the result.
+
+| Menu             | Include in the request                                                                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/ip/smb/shares` | Repeat the current `name` and `directory`. Specify `read-only`, `require-encryption`, `valid-users` and `invalid-users`. An empty `valid-users` allows all SMB users except those explicitly denied.                                  |
+| `/ip/smb/users`  | Repeat the current `name`. Specify `read-only` and provide the replacement password separately in `secret` over a trusted connection. Default SMB rows are excluded.                                                                  |
+| `/ip/media`      | Repeat `path` and `interface`. Specify `allowed-ip` or `allowed-hostname`. A host name is matched against the DHCP lease on this router. An empty name and `0.0.0.0` together remove client restrictions.                             |
+| `/ip/tftp`       | Repeat `req-filename` and `real-filename`. Specify `ip-addresses`, `allow`, `read-only`, `allow-overwrite` and `allow-rollover`. Use `none` or `pipelining` for `reading-window-size`. Check the first matching rule before enabling. |
+
+On CHR 7.26rc4, a direct SMB user reset without access settings cleared the password and turned off read-only access. A direct TFTP reset cleared both filename fields and the client list and changed a deny rule to allow. Empty request and address filters match every request and client. Use a selective edit to retain other settings.
+
+Media copies start disabled. To change the client restriction with `update_media_share`, send `allowed_ip` with `unset=["allowed-hostname"]` or `allowed_hostname` with `unset=["allowed-ip"]`. The tool writes explicit clear values because this menu rejects CLI `unset`. To list TFTP clients, combine IPv4 addresses, ranges or subnets and IPv6 addresses or prefixes, for example `192.0.2.0/24,198.51.100.2-198.51.100.6,2001:db8::/64`. RouterOS lists IPv6 entries first.
+
 ## Reset HotSpot settings
 
 Use `reset_routeros_properties` with the exact menu, stable `id` and `properties`. Review omitted settings, then resubmit the same inputs with the returned `confirm_target`. Reset can remove limits, hooks and match conditions. Use a selective edit to keep unspecified settings.

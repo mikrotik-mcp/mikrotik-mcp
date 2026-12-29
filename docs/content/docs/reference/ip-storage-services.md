@@ -88,7 +88,7 @@ Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioni
 | `place_before`        | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                          |
 | `req_filename`        | Yes      | Requested filename regex, e.g. '.*' or 'pxelinux.0' `{"type":"string"}`                                                                                 |
 | `real_filename`       | Yes      | Actual path on router storage `{"type":"string"}`                                                                                                       |
-| `ip_addresses`        | No       | Allowed client IP/CIDR `{"type":"string"}`                                                                                                              |
+| `ip_addresses`        | No       | Comma-separated IPv4 addresses, ranges or subnets and IPv6 addresses or prefixes. Empty matches every client. `{"type":"string"}`                       |
 | `allow`               | No       | `{"type":"boolean"}`                                                                                                                                    |
 | `read_only`           | No       | `{"type":"boolean"}`                                                                                                                                    |
 | `allow_overwrite`     | No       | Allow uploads to replace existing files on a writable rule `{"type":"boolean"}`                                                                         |
@@ -131,16 +131,16 @@ Configure DLNA media settings. RouterOS 7.17 supports thumbnails here. Enable or
 
 **Add media share** · Risk: **dangerous**
 
-Add one DLNA share. Review the directory, local interface and permitted client before confirming (/ip media add). Confirm the target. Refresh before retrying an unverified write.
+Add one DLNA share. Choose one client IP or DHCP host name. Copies start disabled. Review inherited access before enabling (/ip media add). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter          | Required | Definition                                                                                                                                                                        |
 | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`        | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
-| `path`             | Yes      | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                                 |
+| `path`             | Yes      | Use a nonempty relative directory. An omitted directory can expose all files. `{"type":"string","minLength":1,"maxLength":255}`                                                   |
 | `interface`        | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `friendly_name`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `allowed_ip`       | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
-| `allowed_hostname` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `allowed_hostname` | No       | `{"type":"string"}`                                                                                                                                                               |
 | `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
@@ -149,20 +149,20 @@ Add one DLNA share. Review the directory, local interface and permitted client b
 
 **Update media share** · Risk: **dangerous**
 
-Update one DLNA share. Review the directory, local interface and permitted client before confirming (/ip media set). Confirm the target. Refresh before retrying an unverified write.
+Update one static DLNA share. Use one client IP or DHCP host name. Clear the IP with 0.0.0.0 or the host name with an empty string. The unset list also clears these filters and friendly-name. Clearing both filters allows all clients (/ip media set). Confirm the target. Refresh before retrying an unverified write.
 
-| Parameter          | Required | Definition                                                                                                                                                                                                                                                   |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `path`             | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                                                                                                            |
-| `interface`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `friendly_name`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `allowed_ip`       | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
-| `allowed_hostname` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `unset`            | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `id`               | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
-| `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
-| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`             | No       | Use a nonempty relative directory. An omitted directory can expose all files. `{"type":"string","minLength":1,"maxLength":255}`                                                   |
+| `interface`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `friendly_name`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `allowed_ip`       | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `allowed_hostname` | No       | `{"type":"string"}`                                                                                                                                                               |
+| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`            | No       | `{"minItems":1,"maxItems":3,"type":"array","items":{"type":"string","enum":["allowed-ip","allowed_ip","allowed-hostname","allowed_hostname","friendly-name","friendly_name"]}}`   |
+| `id`               | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## remove_media_share
 

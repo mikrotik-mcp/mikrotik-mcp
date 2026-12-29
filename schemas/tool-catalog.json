@@ -12155,7 +12155,7 @@
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "secret": {
-            "description": "HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "description": "SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12258,6 +12258,10 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/smb/shares",
+              "/ip/smb/users",
+              "/ip/media",
+              "/ip/tftp",
               "/ip/kid-control",
               "/ip/kid-control/device",
               "/ip/proxy/access",
@@ -15191,6 +15195,10 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/smb/shares",
+              "/ip/smb/users",
+              "/ip/media",
+              "/ip/tftp",
               "/ip/kid-control",
               "/ip/kid-control/device",
               "/ip/proxy/access",
@@ -15433,7 +15441,6 @@
               "/interface/ethernet/switch/unicast-fdb",
               "/cmr/alert",
               "/cmr/upgrade",
-              "/ip/media",
               "/interface/lte",
               "/interface/macsec/profile",
               "/system/keymat-provider",
@@ -15486,7 +15493,6 @@
               "/interface/bridge/calea",
               "/ppp/l2tp-secret",
               "/tool/netinstall",
-              "/ip/smb/users",
               "/ip/socks/users",
               "/snmp/community",
               "/system/ntp/key",
@@ -15512,8 +15518,6 @@
               "/iot/mqtt/brokers",
               "/iot/wiliot/servers",
               "/ip/ipsec/key/rsa",
-              "/ip/smb/shares",
-              "/ip/tftp",
               "/system/package/local-update/update-package-source",
               "/tool/romon/port",
               "/disk",
@@ -28734,8 +28738,8 @@
             "description": "Actual path on router storage"
           },
           "ip_addresses": {
-            "description": "Allowed client IP/CIDR",
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated IPv4 addresses, ranges or subnets and IPv6 addresses or prefixes. Empty matches every client."
           },
           "allow": {
             "type": "boolean"
@@ -28837,7 +28841,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Add one DLNA share. Review the directory, local interface and permitted client before confirming (/ip media add). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Add one DLNA share. Choose one client IP or DHCP host name. Copies start disabled. Review inherited access before enabling (/ip media add). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28850,7 +28854,8 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Use a nonempty relative directory. An omitted directory can expose all files."
           },
           "interface": {
             "type": "string",
@@ -28866,8 +28871,7 @@
             "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "allowed_hostname": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "disabled": {
             "type": "boolean"
@@ -28892,7 +28896,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Update one DLNA share. Review the directory, local interface and permitted client before confirming (/ip media set). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Update one static DLNA share. Use one client IP or DHCP host name. Clear the IP with 0.0.0.0 or the host name with an empty string. The unset list also clears these filters and friendly-name. Clearing both filters allows all clients (/ip media set). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28900,7 +28904,8 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Use a nonempty relative directory. An omitted directory can expose all files."
           },
           "interface": {
             "type": "string",
@@ -28916,18 +28921,25 @@
             "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "allowed_hostname": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "disabled": {
             "type": "boolean"
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "minItems": 1,
+            "maxItems": 3,
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": [
+                "allowed-ip",
+                "allowed_ip",
+                "allowed-hostname",
+                "allowed_hostname",
+                "friendly-name",
+                "friendly_name"
+              ]
             }
           },
           "id": {

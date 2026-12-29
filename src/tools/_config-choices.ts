@@ -570,6 +570,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     },
     "/ip/dhcp-server/matcher": { "matching-type": ["exact", "substring"] },
     "/ip/hotspot/ip-binding": { type: ["blocked", "bypassed", "regular"] },
+    "/ip/tftp": { "reading-window-size": ["none", "pipelining"] },
     "/ip/hotspot/profile": {
       "radius-mac-format": hotspotMacFormats,
       "mac-auth-mode": ["mac-as-username", "mac-as-username-and-password"],

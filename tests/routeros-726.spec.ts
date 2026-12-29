@@ -1404,7 +1404,7 @@ test.each([
     { group: "239.1.1.2", source: "192.0.2.1", upstream_interface: "ether1" },
     " and dynamic=no",
   ],
-  ["add_media_share", { path: "lab", interface: "ether1" }, ""],
+  ["add_media_share", { path: "lab", interface: "ether1" }, " and dynamic=no"],
 ] as const)(
   "%s checks a copy source with the same scope as the new row",
   async (tool, fields, filter) => {
@@ -1460,6 +1460,7 @@ test("generic add validates selectors and verifies the inserted position in each
     },
     "/interface/ppp-client": { name: "lab", port: "serial0", disabled: true },
     "/interface/ppp-server": { name: "lab", port: "serial0", disabled: true },
+    "/ip/media": { interface: "ether2", path: "lab", disabled: true },
     "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
     "/ip/hotspot/ip-binding": { address: "192.0.2.10", disabled: true },
     "/cmr/layout/link": { comment: "new link" },
@@ -1566,6 +1567,7 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu === "/ip/nat-pmp/interfaces" ||
                   menu === "/ip/upnp/interfaces" ||
                   menu.startsWith("/ip/kid-control") ||
+                  menu === "/ip/media" ||
                   menu === "/ip/hotspot" ||
                   menu === "/ip/hotspot/ip-binding" ||
                   menu.startsWith("/ip/hotspot/walled-garden") ||

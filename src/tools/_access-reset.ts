@@ -4,6 +4,10 @@ import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { resetCredentials } from "../core/routeros-config-fields";
 
+export const smbUser = "/ip/smb/users";
+export const smbShare = "/ip/smb/shares";
+export const media = "/ip/media";
+export const tftp = "/ip/tftp";
 export const hotspot = "/ip/hotspot";
 export const binding = "/ip/hotspot/ip-binding";
 export const garden = "/ip/hotspot/walled-garden";
@@ -16,7 +20,15 @@ type Values = Record<string, string | number | boolean>;
 
 const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
-export const hotspotWarnings: Readonly<Record<string, string>> = {
+export const accessWarnings: Readonly<Record<string, string>> = {
+  [smbUser]:
+    "Repeat the existing name on a disabled static non-default account. Specify disabled=true, read-only and a replacement password in secret. Reset can otherwise clear the password and grant write access.",
+  [smbShare]:
+    "Repeat the name and directory of a disabled static non-default share. Supply disabled=true, read-only, require-encryption, valid-users and invalid-users. An empty allow list permits all SMB users except those denied.",
+  [media]:
+    "Repeat the interface and path of a disabled static share. Specify disabled=true and allowed-hostname or allowed-ip. An empty host or 0.0.0.0 allows every client on the interface.",
+  [tftp]:
+    "Repeat req-filename and real-filename on the disabled rule. Specify disabled=true, ip-addresses, allow, read-only, allow-overwrite and allow-rollover. Empty client or request filters match all. Review file access and rule order before enabling.",
   [garden]: gardenNote,
   [gardenIp]: gardenNote,
   [hotspot]:
@@ -48,7 +60,7 @@ export function bindHotspotRow(match: Cmd, menu: string, values: Values) {
 }
 
 /** Compare credentials on the device. Never return an existing password, OTP key or event body. */
-export function hotspotReset(
+export function accessReset(
   ctx: ToolContext,
   menu: string,
   path: string,
@@ -65,8 +77,12 @@ export function hotspotReset(
     .set(".id", id)
     .raw("and !default and")
     .set("name", values.name);
-  let unused: string;
-  if (user) {
+  let unused = "";
+  if (menu === smbUser) {
+    if (values.disabled !== true || typeof values["read-only"] !== "boolean" || !inputs.secret)
+      return "Error: Specify disabled=true, read-only and a replacement SMB password in secret.";
+    find.raw("and !dynamic and disabled=yes");
+  } else if (user) {
     if (values.disabled !== true || !values.server || !values.profile || !inputs.secret)
       return "Error: Repeat server, profile and disabled=true. Supply a replacement password in secret.";
     find
@@ -125,7 +141,7 @@ export function hotspotReset(
       return "Error: Supply secret only for login-by=mac and mac-auth-mode=mac-as-username.";
     unused = `[:len [/ip hotspot find where profile=${name}]]=0`;
   }
-  if (inputs.secret && inputs.secret.length > 255)
+  if (menu !== smbUser && inputs.secret && inputs.secret.length > 255)
     return "Error: HotSpot passwords cannot exceed 255 characters.";
   const preview = new Cmd(cmd.build());
   const proofs: string[] = [];
@@ -143,7 +159,7 @@ export function hotspotReset(
     );
   }
   const guard = (body: string) =>
-    `:if ([:len [${find.build()}]]=1 and ${unused}) do={ ${body} } else={ :put "skipped" }`;
+    `:if ([:len [${find.build()}]]=1${unused ? ` and ${unused}` : ""}) do={ ${body} } else={ :put "skipped" }`;
   const get = new Cmd(`${path} get`).set("number", id);
   const read = guard(
     `:local state [${get.build()}]; :put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,

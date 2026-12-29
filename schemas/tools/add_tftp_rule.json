@@ -22,8 +22,8 @@
       "description": "Actual path on router storage"
     },
     "ip_addresses": {
-      "description": "Allowed client IP/CIDR",
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated IPv4 addresses, ranges or subnets and IPv6 addresses or prefixes. Empty matches every client."
     },
     "allow": {
       "type": "boolean"

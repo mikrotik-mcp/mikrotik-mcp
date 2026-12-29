@@ -65,6 +65,7 @@ import {
 import { createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
 import { hotspotOtpSecret } from "./hotspot-builder";
+import { mediaPath, mediaClientError, tftpClients } from "./ip-storage-services";
 import {
   hotspot,
   binding,
@@ -73,10 +74,14 @@ import {
   serverProfile,
   userProfile,
   hotspotUser,
-  hotspotWarnings,
-  hotspotReset,
+  accessWarnings,
+  accessReset,
+  smbShare,
+  smbUser,
+  tftp,
+  media,
   bindHotspotRow,
-} from "./_hotspot-reset";
+} from "./_access-reset";
 import {
   containerReset,
   containerCredentials,
@@ -448,7 +453,8 @@ const kidControl = "/ip/kid-control",
   kidDevice = "/ip/kid-control/device";
 const proxyRules = ["/ip/proxy/access", "/ip/proxy/cache", "/ip/proxy/direct"];
 const hotspotRows = [hotspot, binding, garden, gardenIp];
-const policyRows = new Set([kidControl, kidDevice, ...proxyRules, ...hotspotRows]);
+const fileRows = [smbShare, tftp, media];
+const policyRows = new Set([kidControl, kidDevice, ...proxyRules, ...hotspotRows, ...fileRows]);
 const verifiedIpRows = new Set([
   flowMenu,
   firewallHelper,
@@ -795,6 +801,12 @@ const hotspotPort = scalarText(
     ),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [media]: {
+    path: mediaPath,
+    "allowed-hostname": z.string().describe("Exact DHCP hostname or an empty string to clear."),
+    "allowed-ip": z.ipv4().describe("One client IPv4 address. Use 0.0.0.0 to clear."),
+  },
+  [tftp]: { "ip-addresses": tftpClients },
   [hotspot]: {
     "addresses-per-mac": z
       .union([z.literal("unlimited"), cliInteger(0, 2147483647)])
@@ -1493,6 +1505,42 @@ async function ipRowError(
   changes: NonNullable<z.infer<typeof properties>>,
   row?: string,
 ) {
+  if (menu === media) {
+    const problem = await mediaClientError(
+      ctx,
+      operation === "reset" ? undefined : (row ?? changes["copy-from"]),
+      changes["allowed-ip"],
+      changes["allowed-hostname"],
+    );
+    if (problem) return `Error: ${problem}`;
+    if (
+      operation === "reset" &&
+      (!changes.interface ||
+        !changes.path ||
+        !("allowed-ip" in changes || "allowed-hostname" in changes))
+    )
+      return "Error: Repeat the media interface and path. Specify allowed-ip or allowed-hostname.";
+  }
+  if (
+    operation === "reset" &&
+    menu === smbShare &&
+    (!changes.name ||
+      !changes.directory ||
+      ["valid-users", "invalid-users"].some((k) => typeof changes[k] !== "string") ||
+      ["read-only", "require-encryption"].some((k) => typeof changes[k] !== "boolean"))
+  )
+    return "Error: Repeat share name and directory. Specify valid-users, invalid-users, read-only and require-encryption.";
+  if (
+    operation === "reset" &&
+    menu === tftp &&
+    (["req-filename", "real-filename", "ip-addresses"].some(
+      (k) => typeof changes[k] !== "string",
+    ) ||
+      ["allow", "allow-overwrite", "allow-rollover", "read-only"].some(
+        (k) => typeof changes[k] !== "boolean",
+      ))
+  )
+    return "Error: Repeat req-filename and real-filename. Specify ip-addresses, allow, read-only, allow-overwrite and allow-rollover.";
   if (
     menu === binding &&
     operation !== "set" &&
@@ -1603,6 +1651,10 @@ async function ipRowError(
   }
 }
 
+/** RouterOS stores SMB directories with one leading slash and strips a trailing slash. */
+function smbDirectory(value: string | number | boolean) {
+  return `/${String(value).replace(/^\/+|\/+$/g, "")}`;
+}
 async function verifyRowSettings(
   ctx: ToolContext,
   path: string,
@@ -1629,6 +1681,21 @@ async function verifyRowSettings(
   }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (path === "/ip smb shares" && key === "directory" && value) {
+      check.raw("and").set(key, smbDirectory(value));
+      continue;
+    }
+    if (path === "/ip tftp" && key === "ip-addresses") {
+      // RouterOS returns IPv6 first, preserving order within each family.
+      const addresses = String(value).split(",");
+      check
+        .raw("and")
+        .set(
+          key,
+          addresses.sort((a, b) => Number(b.includes(":")) - Number(a.includes(":"))).join(","),
+        );
+      continue;
+    }
     if (path.startsWith("/ip hotspot")) {
       if (key === "on-login" || key === "on-logout") continue;
       if (
@@ -2760,7 +2827,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -3768,7 +3835,7 @@ export const routerConfigTools: ToolModule = [
       const warning =
         resetWarnings[menu] ??
         containerWarning[menu] ??
-        hotspotWarnings[menu] ??
+        accessWarnings[menu] ??
         (proxyRules.includes(menu)
           ? "Select a disabled rule and specify disabled=true and action. Repeat every condition you need. Omitted filters can leave an unrestricted match. Supply action-data explicitly for redirect or url-append."
           : menu === kidControl
@@ -3875,8 +3942,8 @@ export const routerConfigTools: ToolModule = [
           return "Error: Use ssl-verify only with a URL.";
       }
       if (dhcp) properties[dhcpHooks[dhcp]] ??= "";
-      const protectedHotspot =
-        menu === hotspotUser || menu === userProfile || menu === serverProfile;
+      const protectedAccess =
+        menu === smbUser || menu === hotspotUser || menu === userProfile || menu === serverProfile;
       if (menu === userProfile) {
         properties["on-login"] ??= "";
         properties["on-logout"] ??= "";
@@ -3913,8 +3980,8 @@ export const routerConfigTools: ToolModule = [
         if (problem) return problem;
       }
       const guarded =
-        protectedHotspot && id
-          ? hotspotReset(ctx, menu, path, id, cmd, properties, accounts)
+        protectedAccess && id
+          ? accessReset(ctx, menu, path, id, cmd, properties, accounts)
           : container && id
             ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
             : (profile || bgp || routing || manager) && id
@@ -4058,6 +4125,24 @@ export const routerConfigTools: ToolModule = [
         id && policyRows.has(menu)
           ? new Cmd("where").set(".id", id).raw("and disabled=yes")
           : undefined;
+      if (policy && menu === smbShare)
+        policy
+          .raw("and !default and !dynamic and")
+          .set("name", properties.name!)
+          .raw("and")
+          .set("directory", smbDirectory(properties.directory!));
+      if (policy && menu === media)
+        policy
+          .raw("and !dynamic and")
+          .set("interface", properties.interface!)
+          .raw("and")
+          .set("path", properties.path!);
+      if (policy && menu === tftp)
+        policy
+          .raw("and")
+          .set("req-filename", properties["req-filename"]!)
+          .raw("and")
+          .set("real-filename", properties["real-filename"]!);
       if (policy && hotspotRows.includes(menu)) bindHotspotRow(policy, menu, properties);
       if (policy && (menu === kidControl || menu === kidDevice))
         policy.raw("and").set("name", properties.name!);
@@ -4130,7 +4215,9 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
-      if (!before && protectedHotspot)
+      if (!before && (fileRows.includes(menu) || menu === smbUser))
+        return "Error: Check the disabled static row, current name, directory, interface or file mapping. Default SMB rows cannot be reset.";
+      if (!before && protectedAccess)
         return "Error: Check the unused non-default HotSpot profile or disabled static account, existing bindings, OTP replacement and active sessions.";
       if (!before && hotspotRows.includes(menu))
         return "Error: Verify the disabled HotSpot target, interface, server and binding before reset.";
@@ -4225,13 +4312,17 @@ export const routerConfigTools: ToolModule = [
         const reply = await executeMikrotikCommand(actual, ctx);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
-          if (protectedHotspot && id) {
+          if (protectedAccess && id) {
             if (!after || !guarded.verified(after))
-              return "Error: HotSpot reset unconfirmed. Verify state before retrying.";
+              return menu === smbUser
+                ? "Error: SMB user reset unconfirmed. Verify state before retrying."
+                : "Error: HotSpot reset unconfirmed. Verify state before retrying.";
             return (
               (await hotspotHooks?.(id)) ??
               (await verifyRowSettings(ctx, path, id, properties)) ??
-              "HotSpot reset verified. Check omitted settings and policy before activation."
+              (menu === smbUser
+                ? "SMB user reset verified. Check share access before enabling."
+                : "HotSpot reset verified. Check omitted settings and policy before activation.")
             );
           }
           if (container)
@@ -5072,7 +5163,11 @@ export const routerConfigTools: ToolModule = [
           path,
           id,
           ctx,
-          mappingMenus.has(menu) || menu === kidDevice || menu === garden
+          mappingMenus.has(menu) ||
+            menu === kidDevice ||
+            menu === garden ||
+            menu === media ||
+            menu === smbShare
             ? "and !dynamic"
             : undefined,
         ))
@@ -5300,6 +5395,10 @@ export const routerConfigTools: ToolModule = [
       if (menu === "/user-manager/user/group") {
         const error = normalizeGroupMethods(changes);
         if (error) return error;
+      }
+      if (menu === media && changes["copy-from"]) {
+        if (changes.disabled === false) return "Error: Stage media copies disabled.";
+        changes.disabled = true;
       }
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;

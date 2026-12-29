@@ -3,12 +3,74 @@ import { projectedText } from "./_projected-rows";
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import type { ToolContext } from "../core/context";
+import { addressInterval } from "../core/address-interval";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { exactServiceNames } from "./_service-reset";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
+
+export const tftpClients = z
+  .string()
+  .refine(
+    (value) =>
+      value === "" ||
+      value
+        .split(",")
+        .every(
+          (item) =>
+            !!addressInterval(item, 4) || (!/[-%]/.test(item) && !!addressInterval(item, 6)),
+        ),
+  )
+  .describe(
+    "Comma-separated IPv4 addresses, ranges or subnets and IPv6 addresses or prefixes. Empty matches every client.",
+  );
+
+export const mediaPath = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine((v) => !v.split("/").some((part) => !part || part === ".." || part === "."))
+  .describe("Use a nonempty relative directory. An omitted directory can expose all files.");
+
+/** Check the effective client restriction, including any inherited by an edit or copy. */
+export async function mediaClientError(
+  ctx: ToolContext,
+  source: unknown,
+  ip: unknown,
+  hostname: unknown,
+) {
+  const hasIp = ip !== undefined && ip !== "0.0.0.0";
+  if (hasIp && hostname) return "Choose allowed-ip or allowed-hostname, not both.";
+  if (typeof source !== "string") return;
+  const check = new Cmd("/ip media print count-only where").set(".id", source).raw("and !dynamic");
+  if (hasIp && hostname === undefined) check.raw("and").set("allowed-hostname", "");
+  else if (hostname && ip === undefined) check.raw("and").set("allowed-ip", "0.0.0.0");
+  else return;
+  if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+    return "Check the static share. Clear the inherited hostname with an empty string or the IP with 0.0.0.0.";
+}
+
+function validateMedia(a: Record<string, unknown>, op: string, ctx: ToolContext) {
+  if (op === "add" && a.copy_from) {
+    if (a.disabled === false) return "Stage media copies disabled.";
+    a.disabled = true;
+  }
+  // CHR has no media unset command and rejects !field on set.
+  if (Array.isArray(a.unset)) {
+    for (const field of a.unset) {
+      const key = String(field).replaceAll("-", "_");
+      if (a[key] !== undefined)
+        return "Cannot set and unset the same media field or clear it twice.";
+      a[key] = key === "allowed_ip" ? "0.0.0.0" : "";
+    }
+    delete a.unset;
+  }
+  return mediaClientError(ctx, a.id ?? a.copy_from, a.allowed_ip, a.allowed_hostname);
+}
 
 const stagedCopy = addSelectors.copy_from.describe(
   "Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling.",
@@ -163,7 +225,7 @@ export const ipStorageServicesTools: ToolModule = [
       place_before: addSelectors.place_before,
       req_filename: z.string().describe("Requested filename regex, e.g. '.*' or 'pxelinux.0'"),
       real_filename: z.string().describe("Actual path on router storage"),
-      ip_addresses: z.string().optional().describe("Allowed client IP/CIDR"),
+      ip_addresses: tftpClients.optional(),
       allow: z.boolean().optional(),
       read_only: z.boolean().optional(),
       allow_overwrite: z
@@ -257,24 +319,17 @@ export const ipStorageServicesTools: ToolModule = [
     title: "Add media share",
     path: "/ip media",
     operation: "add",
+    validate: validateMedia,
+    staticOnly: true,
     description:
-      "Add one DLNA share. Review the directory, local interface and permitted client before confirming",
+      "Add one DLNA share. Choose one client IP or DHCP host name. Copies start disabled. Review inherited access before enabling",
     fields: {
       copy_from: addSelectors.copy_from,
-      path: z
-        .string()
-        .trim()
-        .min(1)
-        .max(255)
-        .refine(
-          (v) =>
-            !v.startsWith("/") &&
-            !v.split("/").some((part) => !part || part === ".." || part === "."),
-        ),
+      path: mediaPath,
       interface: z.string().trim().min(1),
       friendly_name: z.string().trim().min(1).optional(),
       allowed_ip: z.ipv4().optional(),
-      allowed_hostname: z.string().trim().min(1).optional(),
+      allowed_hostname: z.string().trim().optional(),
       disabled: z.boolean().optional(),
     },
   }),
@@ -283,24 +338,17 @@ export const ipStorageServicesTools: ToolModule = [
     title: "Update media share",
     path: "/ip media",
     operation: "set",
+    staticOnly: true,
+    managedUnset: ["allowed-ip", "allowed-hostname", "friendly-name"],
+    validate: validateMedia,
     description:
-      "Update one DLNA share. Review the directory, local interface and permitted client before confirming",
+      "Update one static DLNA share. Use one client IP or DHCP host name. Clear the IP with 0.0.0.0 or the host name with an empty string. The unset list also clears these filters and friendly-name. Clearing both filters allows all clients",
     fields: {
-      path: z
-        .string()
-        .trim()
-        .min(1)
-        .max(255)
-        .refine(
-          (v) =>
-            !v.startsWith("/") &&
-            !v.split("/").some((part) => !part || part === ".." || part === "."),
-        )
-        .optional(),
+      path: mediaPath.optional(),
       interface: z.string().trim().min(1).optional(),
       friendly_name: z.string().trim().min(1).optional(),
       allowed_ip: z.ipv4().optional(),
-      allowed_hostname: z.string().trim().min(1).optional(),
+      allowed_hostname: z.string().trim().optional(),
       disabled: z.boolean().optional(),
     },
   }),
@@ -309,6 +357,7 @@ export const ipStorageServicesTools: ToolModule = [
     title: "Remove media share",
     path: "/ip media",
     operation: "remove",
+    staticOnly: true,
     description:
       "Remove one DLNA share. Review the directory, local interface and permitted client before confirming",
     fields: {},
