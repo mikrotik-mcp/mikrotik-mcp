@@ -10,17 +10,24 @@ const allowedList = z
   .string()
   .min(1)
   .describe("Exact interface-list name, including built-in lists such as 'all' and 'none'.");
+export function macAccessCommand(menu: string, name: string, operation: "set" | "reset") {
+  // RouterOS silently expands a unique prefix. Bind the write to an exact interface-list ID.
+  const find = new Cmd("/interface list find where").raw(`name=${quoted(name)}`).build();
+  const set = new Cmd(`${menu} ${operation}`).raw("allowed-interface-list=[:pick $ids 0]").build();
+  if (operation === "reset")
+    return new Cmd(
+      `:do { :local ids [${find}]; :if ([:len $ids]!=1) do={ :put "missing" } else={ ${set} } }`,
+    ).build();
+  return new Cmd(
+    `:do { :local ids [${find}]; :if ([:len $ids]!=1) do={ :put "missing" } else={ ${set}; :if ([${menu} get allowed-interface-list]=${quoted(name)}) do={ :put "verified" } } }`,
+  ).build();
+}
 async function setAllowedList(
   ctx: ToolContext,
   menu: "/tool mac-server" | "/tool mac-server mac-winbox",
   name: string,
 ) {
-  // RouterOS silently expands a unique prefix. Bind the write to an exact interface-list ID.
-  const find = new Cmd("/interface list find where").raw(`name=${quoted(name)}`).build();
-  const set = new Cmd(`${menu} set`).raw("allowed-interface-list=[:pick $ids 0]").build();
-  const script = new Cmd(
-    `:do { :local ids [${find}]; :if ([:len $ids]!=1) do={ :put "missing" } else={ ${set}; :if ([${menu} get allowed-interface-list]=${quoted(name)}) do={ :put "verified" } } }`,
-  ).build();
+  const script = macAccessCommand(menu, name, "set");
   const result = (await executeMikrotikCommand(script, ctx)).trim();
   if (result === "missing") return "Error: No unique exact interface-list match. No change made.";
   if (result !== "verified")

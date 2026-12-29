@@ -1,5 +1,5 @@
 /** PPP profiles, secrets, and active sessions — `/ppp`. The shared backend for L2TP/PPTP/SSTP/OpenVPN. */
-import { byteQuota, unsetProperties } from "../core/schema";
+import { accountingInterval, byteQuota, unsetProperties } from "../core/schema";
 import { readScriptField } from "./_script-source";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -645,10 +645,7 @@ export const pppTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Send RADIUS accounting start/stop/interim packets"),
-      interim_update: z
-        .string()
-        .optional()
-        .describe("RADIUS accounting interim-update interval, e.g. '5m' or '0s'"),
+      interim_update: accountingInterval.optional(),
       use_circuit_id_in_nas_port_id: z
         .boolean()
         .optional()

@@ -283,13 +283,13 @@ No tool-specific parameters.
 
 Updates router administrator AAA/RADIUS settings (`/user aaa set`) — toggle RADIUS authentication (`use_radius`), accounting, `default_group`, `exclude_groups`, and `interim_update`.
 
-| Parameter        | Required | Definition                                                                     |
-| ---------------- | -------- | ------------------------------------------------------------------------------ |
-| `use_radius`     | No       | Authenticate router admin logins via RADIUS `{"type":"boolean"}`               |
-| `accounting`     | No       | Send RADIUS accounting for admin logins `{"type":"boolean"}`                   |
-| `default_group`  | No       | Fallback user group for RADIUS users (e.g. 'read', 'full') `{"type":"string"}` |
-| `exclude_groups` | No       | Comma-separated local groups excluded from RADIUS `{"type":"string"}`          |
-| `interim_update` | No       | Accounting interim update interval, e.g. '5m' `{"type":"string"}`              |
+| Parameter        | Required | Definition                                                                                   |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `use_radius`     | No       | Authenticate router admin logins via RADIUS `{"type":"boolean"}`                             |
+| `accounting`     | No       | Send RADIUS accounting for admin logins `{"type":"boolean"}`                                 |
+| `default_group`  | No       | Fallback user group for RADIUS users (e.g. 'read', 'full') `{"type":"string","minLength":1}` |
+| `exclude_groups` | No       | Comma-separated local groups excluded from RADIUS `{"type":"string"}`                        |
+| `interim_update` | No       | Use 0s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`          |
 
 ## maintain_router_user
 

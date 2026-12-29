@@ -1367,7 +1367,39 @@ export const verifiedResetSettings: FieldMap = {
   "/ip/service/webserver": globalSetFields["/ip/service/webserver"]!,
 };
 
+// These singletons need structured reads for lists, units and access settings.
+export const serviceResetFields: FieldMap = {
+  "/ip/traffic-flow": {
+    values:
+      "active-flow-timeout cache-entries inactive-flow-timeout interfaces sampling-interval sampling-space",
+    switches: "enabled packet-sampling",
+  },
+  "/tool/bandwidth-server": {
+    values: "allocate-udp-ports-from allowed-addresses4 allowed-addresses6 max-sessions",
+    switches: "authenticate enabled",
+  },
+  "/ip/smb": { values: "comment domain enabled interfaces" },
+  "/radius/incoming": { values: "port vrf", switches: "accept" },
+  "/ip/socks": globalSetFields["/ip/socks"]!,
+  "/ip/proxy": {
+    values:
+      "cache-administrator cache-hit-dscp cache-path max-cache-object-size max-cache-size max-client-connections max-fresh-time max-server-connections parent-proxy parent-proxy-port port src-address",
+    switches: "always-from-cache anonymous cache-on-disk enabled serialize-connections",
+  },
+  "/user/aaa": {
+    values: "default-group exclude-groups interim-update",
+    switches: "accounting use-radius",
+  },
+  "/ppp/aaa": {
+    values: "interim-update",
+    switches: "accounting enable-ipv6-accounting use-circuit-id-in-nas-port-id use-radius",
+  },
+  "/tool/mac-server": { values: "allowed-interface-list" },
+  "/tool/mac-server/mac-winbox": { values: "allowed-interface-list" },
+  "/tool/mac-server/ping": { switches: "enabled" },
+};
 export const resetSettingsFields: FieldMap = {
+  ...serviceResetFields,
   ...verifiedResetSettings,
   "/system/package/update": globalSetFields["/system/package/update"]!,
   "/ip/cloud/back-to-home-file/settings": globalSetFields["/ip/cloud/back-to-home-file/settings"]!,

@@ -32,12 +32,12 @@ No tool-specific parameters.
 
 Configures global SMB server settings (`/ip smb set`) — enable/disable, domain, interfaces, comment.
 
-| Parameter    | Required | Definition                                          |
-| ------------ | -------- | --------------------------------------------------- |
-| `enabled`    | No       | `{"type":"string","enum":["yes","no","auto"]}`      |
-| `domain`     | No       | Workgroup / SMB domain name `{"type":"string"}`     |
-| `interfaces` | No       | Allowed interface list or 'all' `{"type":"string"}` |
-| `comment`    | No       | `{"type":"string"}`                                 |
+| Parameter    | Required | Definition                                                                 |
+| ------------ | -------- | -------------------------------------------------------------------------- |
+| `enabled`    | No       | `{"type":"string","enum":["yes","no","auto"]}`                             |
+| `domain`     | No       | Workgroup / SMB domain name `{"type":"string","minLength":1}`              |
+| `interfaces` | No       | Comma-separated interface names or 'all' `{"type":"string","minLength":1}` |
+| `comment`    | No       | `{"type":"string","minLength":1}`                                          |
 
 ## add_smb_share
 

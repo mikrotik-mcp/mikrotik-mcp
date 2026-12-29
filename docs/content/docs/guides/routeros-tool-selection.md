@@ -567,6 +567,33 @@ For traffic diagnostics, read existing stream statistics. For compliance reviews
 
 An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
 
+## Reset a service or accounting policy
+
+Use `reset_routeros_properties` for a full reset of Traffic Flow, SMB, Bandwidth Server, incoming RADIUS, SOCKS, Web Proxy, user or PPP AAA, MAC Telnet, MAC WinBox or MAC ping. Read the current settings first. Omitted values can revert to defaults. Use the dedicated update tool to change individual fields.
+
+For example, preview a Traffic Flow reset that keeps export disabled.
+
+```json
+{
+  "menu": "/ip/traffic-flow",
+  "properties": {
+    "enabled": false,
+    "interfaces": "all",
+    "active-flow-timeout": "5m",
+    "inactive-flow-timeout": "15s",
+    "sampling-interval": 0
+  }
+}
+```
+
+Check the command and repeat the same request with the returned `confirm_target`. A changed list entry invalidates the preview. Read the settings again if verification fails.
+
+- Specify `enabled` where available. To enable SMB or Traffic Flow, include exact interface names. For incoming RADIUS specify `accept` and include `port` and `vrf` when accepting requests.
+- Reset proxies with `enabled` set to `false`. Keep the SOCKS authentication method explicit if password authentication is configured. Review access controls before enabling a proxy separately.
+- Keep Bandwidth Server authentication enabled and supply any existing address restrictions. Use hosts or aligned network prefixes. An empty list permits every address in that family.
+- Supply the exact `allowed-interface-list` for MAC Telnet and MAC WinBox. For both AAA menus specify `use-radius` and `accounting`. For user AAA also specify `default-group` and `exclude-groups`. An empty string clears the exclusions.
+- Use whole seconds for Traffic Flow timeouts (at least one second), AAA interim updates and SOCKS idle timeouts. On CHR 7.26rc4 a SOCKS timeout above 42,949,672 seconds can wrap to zero.
+
 ## Reset a service helper, Layer7 pattern or interface assignment
 
 Use `reset_routeros_properties` with the stable row ID and review the preview before repeating it with `confirm_target`.

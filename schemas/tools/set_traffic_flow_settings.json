@@ -8,7 +8,7 @@
     },
     "sampling_interval": {
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "maximum": 4294967295
     },
     "sampling_space": {
@@ -22,7 +22,8 @@
     },
     "interfaces": {
       "description": "Interface list, or \"all\" (default). e.g. \"ether1,bridge\"",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "cache_entries": {
       "description": "Flow cache size, e.g. \"4k\", \"16k\" — bound on device memory",
@@ -47,12 +48,12 @@
       ]
     },
     "active_flow_timeout": {
-      "description": "e.g. \"30m\" — report long flows sooner",
-      "type": "string"
+      "type": "string",
+      "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
     },
     "inactive_flow_timeout": {
-      "description": "e.g. \"15s\"",
-      "type": "string"
+      "type": "string",
+      "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
     }
   }
 }

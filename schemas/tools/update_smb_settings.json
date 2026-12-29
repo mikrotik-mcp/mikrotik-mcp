@@ -9,14 +9,17 @@
     },
     "domain": {
       "description": "Workgroup / SMB domain name",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "interfaces": {
-      "description": "Allowed interface list or 'all'",
-      "type": "string"
+      "description": "Comma-separated interface names or 'all'",
+      "type": "string",
+      "minLength": 1
     },
     "comment": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     }
   }
 }

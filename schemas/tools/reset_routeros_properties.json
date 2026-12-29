@@ -10,6 +10,17 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/ip/traffic-flow",
+        "/tool/bandwidth-server",
+        "/ip/smb",
+        "/radius/incoming",
+        "/ip/socks",
+        "/ip/proxy",
+        "/user/aaa",
+        "/ppp/aaa",
+        "/tool/mac-server",
+        "/tool/mac-server/mac-winbox",
+        "/tool/mac-server/ping",
         "/ip/ipsec/settings",
         "/ip/tftp/settings",
         "/ip/traffic-flow/ipfix",

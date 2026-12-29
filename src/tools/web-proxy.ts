@@ -19,7 +19,15 @@ import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 
 const positiveLimit = z.number().int().min(1).max(4294967295);
 // RouterOS scales M/G/T by powers of 1000 KiB and silently drops partial KiB.
-function kibibytes(minimum: number) {
+export function proxyKiB(value: string) {
+  const match = /^(\d*)(?:\.(\d+))?(KiB|K|k|M|G|T)?$/.exec(value);
+  if (!match || (!match[1] && !match[2])) return undefined;
+  const exponent = match[3] === "T" ? 9 : match[3] === "G" ? 6 : match[3] === "M" ? 3 : 0;
+  const decimals = (match[2] ?? "").replace(/0+$/, "");
+  if (decimals.length > exponent) return undefined;
+  return Number(match[1] + decimals.padEnd(exponent, "0"));
+}
+export function kibibytes(minimum: number) {
   return z.union([
     z.number().int().min(minimum).max(4294967295),
     z
@@ -27,17 +35,13 @@ function kibibytes(minimum: number) {
       .trim()
       .max(64)
       .refine((value) => {
-        const match = /^(\d*)(?:\.(\d+))?(KiB|K|k|M|G|T)?$/.exec(value);
-        if (!match || (!match[1] && !match[2])) return false;
-        const exponent = match[3] === "T" ? 9 : match[3] === "G" ? 6 : match[3] === "M" ? 3 : 0;
-        const decimals = (match[2] ?? "").replace(/0+$/, "");
-        if (decimals.length > exponent) return false;
-        const kib = Number(match[1] + decimals.padEnd(exponent, "0"));
+        const kib = proxyKiB(value);
+        if (kib === undefined) return false;
         return kib >= minimum && kib <= 4294967295;
       }, "Use a whole number of KiB, optionally expressed with K, M, G or T."),
   ]);
 }
-const cacheSize = z
+export const cacheSize = z
   .union([z.enum(["none", "unlimited"]), kibibytes(0)])
   .describe("Cache limit in KiB. 0 means none and 4294967295 means unlimited.");
 const monitorFields = z.enum([

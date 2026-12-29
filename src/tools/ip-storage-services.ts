@@ -4,6 +4,7 @@ import { rowOperation } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
+import { exactServiceNames } from "./_service-reset";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -47,12 +48,14 @@ export const ipStorageServicesTools: ToolModule = [
       "Configures global SMB server settings (`/ip smb set`) — enable/disable, domain, interfaces, comment.",
     inputSchema: {
       enabled: z.enum(["yes", "no", "auto"]).optional(),
-      domain: z.string().optional().describe("Workgroup / SMB domain name"),
-      interfaces: z.string().optional().describe("Allowed interface list or 'all'"),
-      comment: z.string().optional(),
+      domain: z.string().min(1).optional().describe("Workgroup / SMB domain name"),
+      interfaces: z.string().min(1).optional().describe("Comma-separated interface names or 'all'"),
+      comment: z.string().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info("Updating /ip smb settings");
+      const error = await exactServiceNames(ctx, "/ip/smb", { interfaces: a.interfaces });
+      if (error) return error;
       const cmd = new Cmd("/ip smb set")
         .opt("enabled", a.enabled)
         .opt("domain", a.domain)

@@ -1,9 +1,21 @@
 /** Bandwidth-test server — `/tool bandwidth-server`. */
 import { z } from "zod";
+import { addressInterval, numeric } from "../core/address-interval";
+
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+
+export const bandwidthSessions = z.number().int().min(1).max(1000);
+export const bandwidthPort = z.number().int().min(1000).max(64000);
+export function bandwidthPrefix(family: 4 | 6) {
+  const value = family === 4 ? z.union([z.ipv4(), z.cidrv4()]) : z.union([z.ipv6(), z.cidrv6()]);
+  return value.refine((v) => {
+    const range = addressInterval(v, family);
+    return range && range.low === numeric(v.split("/")[0]!);
+  }, "Use a host address or a network prefix with zero host bits.");
+}
 
 export const bandwidthServerTools: ToolModule = [
   defineTool({
@@ -45,10 +57,10 @@ export const bandwidthServerTools: ToolModule = [
     inputSchema: {
       enabled: z.boolean().optional(),
       authenticate: z.boolean().optional(),
-      max_sessions: z.number().int().min(1).optional(),
-      allocate_udp_ports_from: z.number().int().min(1).max(65535).optional(),
-      allowed_addresses4: z.array(z.union([z.ipv4(), z.cidrv4()])).optional(),
-      allowed_addresses6: z.array(z.union([z.ipv6(), z.cidrv6()])).optional(),
+      max_sessions: bandwidthSessions.optional(),
+      allocate_udp_ports_from: bandwidthPort.optional(),
+      allowed_addresses4: z.array(bandwidthPrefix(4)).optional(),
+      allowed_addresses6: z.array(bandwidthPrefix(6)).optional(),
     },
     async handler(a, ctx) {
       ctx.info("Updating bandwidth-server settings");

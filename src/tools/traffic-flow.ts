@@ -12,8 +12,10 @@
  * privacy-preserving next to the packet sniffer — worth repeating in the
  * descriptions the model reads.
  */
+import { flowCache, flowTimeout } from "../core/schema";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
+import { exactServiceNames } from "./_service-reset";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -167,40 +169,25 @@ export const trafficFlowTools: ToolModule = [
       "Enabling export alone does nothing until a collector target exists (add_traffic_flow_target).",
     inputSchema: {
       packet_sampling: z.boolean().optional(),
-      sampling_interval: z.number().int().min(1).max(4294967295).optional(),
+      sampling_interval: z.number().int().min(0).max(4294967295).optional(),
       sampling_space: z.number().int().min(0).max(4294967295).optional(),
 
       enabled: z.boolean().optional().describe("Turn flow export on or off"),
       interfaces: z
         .string()
+        .min(1)
         .optional()
         .describe('Interface list, or "all" (default). e.g. "ether1,bridge"'),
-      cache_entries: z
-        .enum([
-          "1k",
-          "2k",
-          "4k",
-          "8k",
-          "16k",
-          "32k",
-          "64k",
-          "128k",
-          "256k",
-          "512k",
-          "1M",
-          "2M",
-          "4M",
-          "8M",
-          "16M",
-          "32M",
-        ])
+      cache_entries: flowCache
         .optional()
         .describe('Flow cache size, e.g. "4k", "16k" — bound on device memory'),
-      active_flow_timeout: z.string().optional().describe('e.g. "30m" — report long flows sooner'),
-      inactive_flow_timeout: z.string().optional().describe('e.g. "15s"'),
+      active_flow_timeout: flowTimeout.optional(),
+      inactive_flow_timeout: flowTimeout.optional(),
     },
     async handler(a, ctx) {
       ctx.info("Updating traffic-flow settings");
+      const error = await exactServiceNames(ctx, "/ip/traffic-flow", { interfaces: a.interfaces });
+      if (error) return error;
       const cmd = new Cmd("/ip traffic-flow set");
       if (a.enabled !== undefined) cmd.raw(`enabled=${yesno(a.enabled)}`);
       cmd

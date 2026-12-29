@@ -3,6 +3,7 @@ import { portNumber, radiusProtocol, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
+import { exactServiceNames } from "./_service-reset";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -351,6 +352,8 @@ export const radiusTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Setting RADIUS incoming (CoA) settings");
+      const error = await exactServiceNames(ctx, "/radius/incoming", { vrf: a.vrf });
+      if (error) return error;
       const cmd = new Cmd("/radius incoming set")
         .bool("accept", a.accept)
         .opt("vrf", a.vrf)

@@ -453,7 +453,10 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
       "use-radius",
     );
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("use-radius: yes");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("use-radius: yes");
     expect(
       await getTool(userTools, "update_user_aaa").handler(
         { use_radius: true, default_group: "read" } as never,

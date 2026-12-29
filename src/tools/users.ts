@@ -7,6 +7,7 @@ import {
   READ,
   DESTRUCTIVE,
 } from "../core/registry";
+import { accountingInterval } from "../core/schema";
 import { inspectPublicKey } from "../ssh/public-key";
 import { projectedRecords } from "./_projected-rows";
 import { addVerifiedRow } from "./_create-rule";
@@ -17,6 +18,7 @@ import { getDevice } from "../core/runtime";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { exactServiceNames } from "./_service-reset";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, quoteValue, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
@@ -1035,28 +1037,30 @@ export const userTools: ToolModule = [
       accounting: z.boolean().optional().describe("Send RADIUS accounting for admin logins"),
       default_group: z
         .string()
+        .min(1)
         .optional()
         .describe("Fallback user group for RADIUS users (e.g. 'read', 'full')"),
       exclude_groups: z
         .string()
         .optional()
         .describe("Comma-separated local groups excluded from RADIUS"),
-      interim_update: z
-        .string()
-        .optional()
-        .describe("Accounting interim update interval, e.g. '5m'"),
+      interim_update: accountingInterval.optional(),
     },
     async handler(a, ctx) {
       ctx.info("Updating /user aaa settings");
+      const error = await exactServiceNames(ctx, "/user/aaa", {
+        "default-group": a.default_group,
+        "exclude-groups": a.exclude_groups,
+      });
+      if (error) return error;
       const cmd = new Cmd("/user aaa set")
         .bool("use-radius", a.use_radius)
         .bool("accounting", a.accounting)
         .opt("default-group", a.default_group)
-        .opt("exclude-groups", a.exclude_groups)
-        .opt("interim-update", a.interim_update)
-        .build();
-      if (cmd === "/user aaa set") return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("interim-update", a.interim_update);
+      if (a.exclude_groups !== undefined) cmd.set("exclude-groups", a.exclude_groups);
+      if (cmd.build() === "/user aaa set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update user AAA settings: ${result}`;
       const details = await executeMikrotikCommand("/user aaa print", ctx);
       return `User AAA settings updated successfully:\n\n${details}`;

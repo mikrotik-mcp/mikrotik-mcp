@@ -68,6 +68,7 @@ test("settings and target reads distinguish empty, device errors, and values", a
 test("setting traffic-flow requires at least one option and confirms the applied state", async () => {
   expect(await call("set_traffic_flow_settings")).toContain("No settings specified");
   expect(mocks.command).not.toHaveBeenCalled();
+  mocks.command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
   const result = await call("set_traffic_flow_settings", {
     enabled: true,
     interfaces: "ether1",
@@ -75,8 +76,8 @@ test("setting traffic-flow requires at least one option and confirms the applied
     active_flow_timeout: "5m",
     inactive_flow_timeout: "15s",
   });
-  expect(mocks.command.mock.calls[0]?.[0]).toContain("enabled=yes");
-  expect(mocks.command.mock.calls[0]?.[0]).toContain("cache-entries=16k");
+  expect(mocks.command.mock.calls[2]?.[0]).toContain("enabled=yes");
+  expect(mocks.command.mock.calls[2]?.[0]).toContain("cache-entries=16k");
   expect(result).toContain("settings updated");
   mocks.command.mockResolvedValueOnce("failure: rejected");
   expect(await call("set_traffic_flow_settings", { enabled: false })).toContain("Failed to update");

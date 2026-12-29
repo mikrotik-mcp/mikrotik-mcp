@@ -2594,3 +2594,258 @@ test("IPsec group reset checks the saved interface by ID", async () => {
     "where .id=*B and name=vpn and interface=tunnel",
   );
 });
+
+const serviceCases: [string, Record<string, boolean | number | string>, string[]][] = [
+  [
+    "/ip/traffic-flow",
+    {
+      enabled: false,
+      interfaces: "ether2,ether3",
+      "cache-entries": "16k",
+      "active-flow-timeout": "120s",
+      "inactive-flow-timeout": "10s",
+      "packet-sampling": true,
+      "sampling-interval": 4,
+      "sampling-space": 6,
+    },
+    ["1", "0", "1", "0"],
+  ],
+  [
+    "/tool/bandwidth-server",
+    {
+      enabled: false,
+      authenticate: true,
+      "allocate-udp-ports-from": 4123,
+      "max-sessions": 3,
+      "allowed-addresses4": "192.0.2.0/24,198.51.100.1",
+      "allowed-addresses6": "2001:db8::/64,2001:db8:1::1",
+    },
+    [],
+  ],
+  [
+    "/ip/smb",
+    { enabled: "no", domain: "LAB", comment: "isolated", interfaces: "ether2,ether3" },
+    ["1", "1"],
+  ],
+  ["/radius/incoming", { accept: false, port: 3800, vrf: "main" }, ["1"]],
+  [
+    "/ip/socks",
+    {
+      enabled: false,
+      port: 1090,
+      version: "5",
+      "auth-method": "password",
+      vrf: "main",
+      "max-connections": 20,
+      "connection-idle-timeout": "120s",
+    },
+    ["1"],
+  ],
+  [
+    "/ip/proxy",
+    {
+      enabled: false,
+      "src-address": "192.0.2.1",
+      port: "8081,8082",
+      anonymous: false,
+      "parent-proxy": "192.0.2.2",
+      "parent-proxy-port": 3128,
+      "cache-administrator": "admin@example.invalid",
+      "max-cache-size": 65536,
+      "max-cache-object-size": 512,
+      "cache-on-disk": false,
+      "max-client-connections": 50,
+      "max-server-connections": 70,
+      "max-fresh-time": "24h",
+      "serialize-connections": false,
+      "always-from-cache": false,
+      "cache-hit-dscp": 8,
+      "cache-path": "web-proxy",
+    },
+    [],
+  ],
+  [
+    "/user/aaa",
+    {
+      "use-radius": false,
+      accounting: true,
+      "interim-update": "180s",
+      "default-group": "read",
+      "exclude-groups": "full,write",
+    },
+    ["1", "1", "1"],
+  ],
+  [
+    "/ppp/aaa",
+    {
+      "use-radius": false,
+      accounting: true,
+      "interim-update": "120s",
+      "enable-ipv6-accounting": false,
+      "use-circuit-id-in-nas-port-id": false,
+    },
+    [],
+  ],
+  ["/tool/mac-server", { "allowed-interface-list": "none" }, ["1"]],
+  ["/tool/mac-server/mac-winbox", { "allowed-interface-list": "none" }, ["1"]],
+  ["/tool/mac-server/ping", { enabled: false }, []],
+];
+
+test.each(serviceCases)(
+  "%s reset verifies every advertised service field",
+  async (menu, properties, names) => {
+    const keys = Object.keys(properties);
+    const inspect = ["self reset cmd", ...keys.map((k) => `child ${k} arg`)].join("\n");
+    const state: Record<string, unknown> = { ...properties };
+    if ("interfaces" in state) state.interfaces = ["ether2", "ether3"];
+    if ("allowed-addresses4" in state) {
+      state["allowed-addresses4"] = ["192.0.2.0/24", "198.51.100.1/32"];
+      state["allowed-addresses6"] = ["2001:db8::/64", "2001:db8:1::1/128"];
+    }
+    if (menu === "/ip/proxy")
+      Object.assign(state, {
+        "max-cache-size": "65536KiB",
+        "max-fresh-time": "1d",
+        port: [8081, 8082],
+      });
+    if (menu === "/ip/smb") state.status = "stopped";
+    if (menu === "/ip/traffic-flow") state["active-flow-timeout"] = "2m";
+    const read = () => {
+      command
+        .mockReset()
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce(JSON.stringify(state));
+      for (const count of names) command.mockResolvedValueOnce(count);
+    };
+    const request = { menu, properties };
+    read();
+    expect(cliToolForQuery(`${menu}/reset`)).toBe(resetTool);
+    const plan = JSON.parse((await run(resetTool, request)) as string);
+    for (const [key, value] of Object.entries(properties)) {
+      const expected =
+        key === "allowed-interface-list"
+          ? "[:pick $ids 0]"
+          : value === false
+            ? "no"
+            : value === true
+              ? "yes"
+              : String(value);
+      expect(plan.command.replaceAll('"', "")).toContain(` ${key}=${expected}`);
+    }
+    const changed = {
+      ...state,
+      [keys[0]]: typeof state[keys[0]] === "boolean" ? !state[keys[0]] : "other",
+    };
+    for (const [response, outcome] of [
+      [state, "verified"],
+      [changed, "unconfirmed"],
+    ] as const) {
+      read();
+      command.mockResolvedValueOnce("").mockResolvedValueOnce(JSON.stringify(response));
+      expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+        outcome,
+      );
+      expect(command.mock.calls[names.length + 2][0]).toBe(plan.command);
+    }
+  },
+);
+
+test("changing a second allowed host invalidates bandwidth server approval", async () => {
+  const [menu, properties] = serviceCases[1];
+  const inspect = ["self reset cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join(
+    "\n",
+  );
+  const request = { menu, properties };
+  for (const host of ["198.51.100.1/32", "198.51.100.2/32"])
+    command
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce(
+        JSON.stringify({ ...properties, "allowed-addresses4": ["192.0.2.0/24", host] }),
+      );
+  const plan = JSON.parse((await run(resetTool, request)) as string);
+  expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+    "target state changed",
+  );
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
+test.each([
+  [0, { enabled: true }, "Supply interfaces"],
+  [1, { enabled: false, authenticate: true }, "Specify allowed-addresses4"],
+  [1, { enabled: false, authenticate: false }, "authenticate=true"],
+  [2, { enabled: "auto" }, "Supply interfaces"],
+  [3, { accept: true }, "Specify accept"],
+  [4, { enabled: false }, "Specify auth-method"],
+  [5, { enabled: true }, "enabled=false"],
+  [6, { "use-radius": false, accounting: true }, "Supply default-group"],
+  [7, { "use-radius": false }, "Specify use-radius"],
+  [8, {}, "allowed-interface-list"],
+  [9, {}, "allowed-interface-list"],
+  [10, {}, "Specify enabled"],
+] as const)("service reset %i rejects unsafe omissions", async (i, properties, message) => {
+  const [menu, state] = serviceCases[i];
+  const inspect = ["self reset cmd", ...Object.keys(state).map((k) => `child ${k} arg`)].join("\n");
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(JSON.stringify(state));
+  expect(await run(resetTool, { menu, properties })).toContain(message);
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  ["update_user_aaa", { default_group: "rea" }],
+  ["update_smb_settings", { interfaces: "ethe" }],
+  ["set_radius_incoming", { vrf: "mai" }],
+  ["set_traffic_flow_settings", { interfaces: "Audit33" }],
+  [
+    "configure_routeros_settings",
+    { menu: "/ip/socks", confirm_menu: "/ip/socks", properties: { vrf: "mai" } },
+  ],
+] as const)("%s rejects abbreviated service names before writing", async (name, args) => {
+  command.mockResolvedValue("0");
+  expect(await run(name, args)).toContain("exact existing");
+  for (const [cmd] of command.mock.calls) expect(cmd).toContain("find where");
+});
+
+test.each([
+  ["set_traffic_flow_settings", { active_flow_timeout: "0s" }],
+  ["set_traffic_flow_settings", { inactive_flow_timeout: "1500ms" }],
+  ["update_ppp_aaa", { interim_update: "4294967296s" }],
+  ["update_user_aaa", { interim_update: "1500ms" }],
+  ["update_bandwidth_server", { allowed_addresses6: ["2001:db8::1/64"] }],
+  ["update_bandwidth_server", { allowed_addresses4: ["192.0.2.1/24"] }],
+  ["update_bandwidth_server", { max_sessions: 1001 }],
+  ["update_bandwidth_server", { allocate_udp_ports_from: 999 }],
+  ["update_smb_settings", { comment: "" }],
+] as const)("%s rejects values that cannot be stored exactly", async (name, args) => {
+  await expect(run(name, args)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("zero sampling intervals and explicit empty exclusions survive direct writes", async () => {
+  command.mockResolvedValue("");
+  await run("update_user_aaa", { exclude_groups: "" });
+  await run("set_traffic_flow_settings", { sampling_interval: 0 });
+  expect(command.mock.calls[0][0]).toContain('exclude-groups=""');
+  expect(command.mock.calls[2][0]).toContain("sampling-interval=0");
+});
+
+test.each([
+  ["/ip/socks", { "connection-idle-timeout": "42949673s" }],
+  ["/ip/proxy", { "max-fresh-time": "1500ms" }],
+  ["/ip/proxy", { "max-cache-size": "1.0001M" }],
+  ["/tool/bandwidth-server", { "allowed-addresses6": "2001:db8::1/64" }],
+  ["/ip/traffic-flow", { "sampling-space": 4294967296 }],
+] as const)(
+  "%s rejects out-of-range or lossy service overrides before inspection",
+  async (menu, properties) => {
+    expect(await run(resetTool, { menu, properties })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("reject a preview when the router returns incomplete or extra service settings", async () => {
+  const menu = "/tool/mac-server/ping";
+  for (const value of ["{}", '{"enabled":false,"new-control":true}', "failure: interrupted"]) {
+    command.mockResolvedValueOnce("self reset cmd\nchild enabled arg").mockResolvedValueOnce(value);
+    expect(await run(resetTool, { menu, properties: { enabled: false } })).toContain(
+      "Cannot verify",
+    );
+  }
+});

@@ -1,3 +1,12 @@
+import {
+  serviceResetError,
+  serviceMatches,
+  exactServiceNames,
+  readServiceState,
+} from "./_service-reset";
+import { bandwidthSessions, bandwidthPort, bandwidthPrefix } from "./tool-bandwidth-server";
+import { cacheSize, kibibytes } from "./web-proxy";
+import { macAccessCommand } from "./tool-mac-server";
 import { filterMismatch } from "./routing-filter";
 import { isPonChange, ponInputs, writePon } from "./_pon";
 import { cmrActions, cmrActionFields, writeCmrActions, describeCmrAction } from "./_cmr-actions";
@@ -46,6 +55,7 @@ import {
   resetFields,
   resetSettingsFields,
   verifiedResetSettings,
+  serviceResetFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
 import { addressInterval, numeric } from "../core/address-interval";
@@ -118,6 +128,9 @@ import {
   zerotierIdentitySecret,
   zerotierPort,
   wholeSecondTimer,
+  flowCache,
+  flowTimeout,
+  accountingInterval,
   ospfLinkTimer,
 } from "../core/schema";
 import {
@@ -592,7 +605,83 @@ const controllerAddress = z.union([z.ipv4(), z.ipv6()]);
 const datapathNumber = openflowNumber(0, 65535);
 const datapathMac =
   /^(?:[\da-f]{12}|[\da-f]{1,2}(?::[\da-f]{1,2}){5}|[\da-f]{1,2}(?:-[\da-f]{1,2}){5}|[\da-f]{4}(?:\.[\da-f]{4}){2})$/i;
+function allowedPrefixes(family: 4 | 6) {
+  const entry = bandwidthPrefix(family);
+  return z
+    .string()
+    .refine((v) => !v || v.split(",").every((item) => entry.safeParse(item).success))
+    .describe(
+      `Comma-separated IPv${family} hosts or network prefixes with zero host bits. Empty allows all.`,
+    );
+}
+const serviceName = z.string().trim().min(1).describe("Use an exact nonempty name.");
+const accessList = { "allowed-interface-list": serviceName };
+const aaaFields = { "interim-update": scalarText(accountingInterval) };
+const listenPort = numericField(portNumber()).describe("Use a port from 1 to 65535.");
+const serviceCount = integer(1, 4294967295).describe("Use an integer from 1 to 4294967295.");
+const serviceAddress = z.union([z.ipv4(), z.ipv6()]).describe("Use a single IPv4 or IPv6 address.");
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/tool/mac-server": accessList,
+  "/tool/mac-server/mac-winbox": accessList,
+  "/ip/traffic-flow": {
+    interfaces: serviceName,
+    "cache-entries": flowCache,
+    "active-flow-timeout": scalarText(flowTimeout),
+    "inactive-flow-timeout": scalarText(flowTimeout),
+    "sampling-interval": numericField(z.uint32()).describe("Use 0..4294967295 packets."),
+    "sampling-space": numericField(z.uint32()).describe("Use 0..4294967295 packets."),
+  },
+  "/tool/bandwidth-server": {
+    "allocate-udp-ports-from": numericField(bandwidthPort).describe(
+      "Use a starting UDP port from 1000 to 64000.",
+    ),
+    "max-sessions": numericField(bandwidthSessions).describe("Use a session limit from 1 to 1000."),
+    "allowed-addresses4": allowedPrefixes(4),
+    "allowed-addresses6": allowedPrefixes(6),
+  },
+  "/ip/smb": {
+    enabled: z.enum(["yes", "no", "auto"]).describe("Set yes, no or auto."),
+    domain: serviceName,
+    comment: z.string().min(1).describe("Supply a nonempty comment."),
+    interfaces: serviceName,
+  },
+  "/radius/incoming": { vrf: serviceName, port: listenPort },
+  "/ip/socks": {
+    port: listenPort,
+    vrf: serviceName,
+    "max-connections": integer(1, 500).describe("Use 1..500 connections."),
+    "connection-idle-timeout": scalarText(
+      wholeSecondTimer("2m")
+        .refine((v) => routerOSDurationNanos(v)! <= 42949672000000000n)
+        .describe("Use whole seconds from 0 to 42949672. Larger values wrap on CHR."),
+    ),
+  },
+  "/ip/proxy": {
+    "src-address": serviceAddress,
+    "parent-proxy": serviceAddress,
+    "parent-proxy-port": integer(0, 65535).describe("Use 0..65535."),
+    "cache-hit-dscp": integer(0, 63).describe("Use 0..63."),
+    "cache-path": serviceName,
+    "max-client-connections": serviceCount,
+    "max-server-connections": serviceCount,
+    "max-cache-size": cacheSize,
+    "max-cache-object-size": kibibytes(1).describe("Use 1..4294967295 whole KiB."),
+    "max-fresh-time": scalarText(wholeSecondTimer("3d")),
+    port: scalarText(
+      z
+        .string()
+        .refine((v) => v.split(",").every((p) => listenPort.safeParse(p).success))
+        .describe("Use comma-separated ports from 1 to 65535."),
+    ),
+  },
+  "/user/aaa": {
+    ...aaaFields,
+    "default-group": serviceName,
+    "exclude-groups": z
+      .string()
+      .describe("Comma-separated exact group names. Empty clears exclusions."),
+  },
+  "/ppp/aaa": aaaFields,
   [firewallHelper]: {
     ports: helperPorts(0),
     "sip-timeout": scalarText(wholeSecondTimer("0s")).describe(
@@ -3004,7 +3093,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target, confirm_scripts } = z
@@ -3185,7 +3274,9 @@ export const routerConfigTools: ToolModule = [
         resetInterfaces.has(menu) && properties.name !== undefined
           ? String(properties.name)
           : undefined;
+      const service = Object.hasOwn(serviceResetFields, menu);
       const snapshot = async () => {
+        if (service) return readServiceState(ctx, menu, path, args);
         if (id && !(await exists(path, id, ctx, guard, currentName))) return;
         if (id && (dhcp || list)) {
           // Bind only writable state. Keep script bodies and previous list URLs on the router.
@@ -3257,7 +3348,18 @@ export const routerConfigTools: ToolModule = [
         const problem = resetSettingsError(menu, parseKeyValues(before), properties, args);
         if (problem) return problem;
       }
-      const command = list && id ? guardAdlist(cmd, id, !!properties.url).build() : cmd.build();
+      if (service) {
+        const error =
+          serviceResetError(menu, JSON.parse(before), properties) ??
+          (await exactServiceNames(ctx, menu, properties));
+        if (error) return error;
+      }
+      const command =
+        menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
+          ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
+          : list && id
+            ? guardAdlist(cmd, id, !!properties.url).build()
+            : cmd.build();
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
       const approval = createHash("sha256")
@@ -3344,6 +3446,12 @@ export const routerConfigTools: ToolModule = [
             (await verifyRowSettings(ctx, path, id, properties)) ??
             "Reset accepted. Requested OpenFlow settings verified. Review omitted defaults."
           );
+        if (after && service) {
+          const saved = JSON.parse(after) as Record<string, string>;
+          if (keys.some((key) => !serviceMatches(key, saved[key], properties[key]!)))
+            return "Error: Service reset unconfirmed. Verify the effective configuration before retrying.";
+          return "Reset accepted. Requested service settings verified. Review omitted defaults.";
+        }
         if (after && verified) {
           const settings = parseKeyValues(after);
           const matches = keys.every((key) => {
@@ -3491,6 +3599,10 @@ export const routerConfigTools: ToolModule = [
       if (!trap_community_id || properties || unset) {
         const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
         if (problem) return problem;
+        if (menu === "/ip/socks") {
+          const error = await exactServiceNames(ctx, menu, changes);
+          if (error) return error;
+        }
       }
       if (trap_community_id) {
         const path = "/snmp community";

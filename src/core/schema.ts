@@ -27,6 +27,28 @@ export function wholeSecondTimer(keyword: string, minimum: 0 | 1 = 0) {
     .describe(hint);
 }
 
+export const flowCache = z
+  .enum([
+    "1k",
+    "2k",
+    "4k",
+    "8k",
+    "16k",
+    "32k",
+    "64k",
+    "128k",
+    "256k",
+    "512k",
+    "1M",
+    "2M",
+    "4M",
+    "8M",
+    "16M",
+    "32M",
+  ])
+  .describe("Flow cache size. Use a power of two from 1k through 32M.");
+export const flowTimeout = wholeSecondTimer("30m", 1);
+export const accountingInterval = wholeSecondTimer("0s");
 export const dhcpLeaseTime = wholeSecondTimer("30m", 1);
 export const dhcp6LeaseTime = wholeSecondTimer("3d");
 export const dhcpBootpTime = wholeSecondTimer("lease-time")

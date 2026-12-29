@@ -12061,7 +12061,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12073,6 +12073,17 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ip/traffic-flow",
+              "/tool/bandwidth-server",
+              "/ip/smb",
+              "/radius/incoming",
+              "/ip/socks",
+              "/ip/proxy",
+              "/user/aaa",
+              "/ppp/aaa",
+              "/tool/mac-server",
+              "/tool/mac-server/mac-winbox",
+              "/tool/mac-server/ping",
               "/ip/ipsec/settings",
               "/ip/tftp/settings",
               "/ip/traffic-flow/ipfix",
@@ -14913,6 +14924,17 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ip/traffic-flow",
+              "/tool/bandwidth-server",
+              "/ip/smb",
+              "/radius/incoming",
+              "/ip/socks",
+              "/ip/proxy",
+              "/user/aaa",
+              "/ppp/aaa",
+              "/tool/mac-server",
+              "/tool/mac-server/mac-winbox",
+              "/tool/mac-server/ping",
               "/ip/ipsec/settings",
               "/ip/tftp/settings",
               "/ip/traffic-flow/ipfix",
@@ -15129,7 +15151,6 @@
               "/iot/modbus",
               "/iot/wiliot",
               "/ip/dhcp-server/config",
-              "/ip/socks",
               "/snmp",
               "/system/health/settings",
               "/system/routerboard/settings",
@@ -15348,26 +15369,16 @@
               "/ip/cloud",
               "/ip/firewall/connection/tracking",
               "/ip/neighbor/discovery-settings",
-              "/ip/proxy",
               "/ip/settings",
-              "/ip/smb",
               "/ip/ssh",
-              "/ip/traffic-flow",
               "/ipv6/settings",
-              "/ppp/aaa",
-              "/radius/incoming",
               "/system/gps",
               "/system/watchdog",
-              "/tool/bandwidth-server",
               "/tool/e-mail",
-              "/tool/mac-server",
-              "/tool/mac-server/mac-winbox",
-              "/tool/mac-server/ping",
               "/tool/romon",
               "/tool/sms",
               "/tr069-client",
               "/user-manager",
-              "/user/aaa",
               "/task",
               "/user-manager/session",
               "/user-manager/user-profile",
@@ -28385,14 +28396,17 @@
           },
           "domain": {
             "description": "Workgroup / SMB domain name",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "interfaces": {
-            "description": "Allowed interface list or 'all'",
-            "type": "string"
+            "description": "Comma-separated interface names or 'all'",
+            "type": "string",
+            "minLength": 1
           },
           "comment": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -55804,8 +55818,8 @@
             "type": "boolean"
           },
           "interim_update": {
-            "description": "RADIUS accounting interim-update interval, e.g. '5m' or '0s'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "use_circuit_id_in_nas_port_id": {
             "description": "Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute",
@@ -68988,12 +69002,12 @@
           "max_sessions": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 1000
           },
           "allocate_udp_ports_from": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "minimum": 1000,
+            "maximum": 64000
           },
           "allowed_addresses4": {
             "type": "array",
@@ -71729,7 +71743,7 @@
           },
           "sampling_interval": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 4294967295
           },
           "sampling_space": {
@@ -71743,7 +71757,8 @@
           },
           "interfaces": {
             "description": "Interface list, or \"all\" (default). e.g. \"ether1,bridge\"",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "cache_entries": {
             "description": "Flow cache size, e.g. \"4k\", \"16k\" — bound on device memory",
@@ -71768,12 +71783,12 @@
             ]
           },
           "active_flow_timeout": {
-            "description": "e.g. \"30m\" — report long flows sooner",
-            "type": "string"
+            "type": "string",
+            "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "inactive_flow_timeout": {
-            "description": "e.g. \"15s\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 30m or a RouterOS duration in whole seconds (1..4294967295)."
           }
         }
       }
@@ -73490,15 +73505,16 @@
           },
           "default_group": {
             "description": "Fallback user group for RADIUS users (e.g. 'read', 'full')",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "exclude_groups": {
             "description": "Comma-separated local groups excluded from RADIUS",
             "type": "string"
           },
           "interim_update": {
-            "description": "Accounting interim update interval, e.g. '5m'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           }
         }
       }

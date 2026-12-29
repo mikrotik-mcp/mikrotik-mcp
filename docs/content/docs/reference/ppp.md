@@ -252,13 +252,13 @@ No tool-specific parameters.
 
 Update global PPP AAA / RADIUS settings (`/ppp aaa set`) — toggle RADIUS authentication (`use_radius`), accounting (`accounting`), `interim_update` interval, and `use_circuit_id_in_nas_port_id`. Read current state first with get_ppp_aaa.
 
-| Parameter                       | Required | Definition                                                                         |
-| ------------------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `enable_ipv6_accounting`        | No       | `{"type":"boolean"}`                                                               |
-| `use_radius`                    | No       | Authenticate PPP users against RADIUS / User Manager `{"type":"boolean"}`          |
-| `accounting`                    | No       | Send RADIUS accounting start/stop/interim packets `{"type":"boolean"}`             |
-| `interim_update`                | No       | RADIUS accounting interim-update interval, e.g. '5m' or '0s' `{"type":"string"}`   |
-| `use_circuit_id_in_nas_port_id` | No       | Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute `{"type":"boolean"}` |
+| Parameter                       | Required | Definition                                                                          |
+| ------------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `enable_ipv6_accounting`        | No       | `{"type":"boolean"}`                                                                |
+| `use_radius`                    | No       | Authenticate PPP users against RADIUS / User Manager `{"type":"boolean"}`           |
+| `accounting`                    | No       | Send RADIUS accounting start/stop/interim packets `{"type":"boolean"}`              |
+| `interim_update`                | No       | Use 0s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}` |
+| `use_circuit_id_in_nas_port_id` | No       | Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute `{"type":"boolean"}`  |
 
 ## disconnect_ppp_active
 
