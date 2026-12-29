@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "ipsec_secret": {
+      "description": "Replacement key for disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "sync_password": {
       "description": "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
       "type": "string",
@@ -166,6 +172,13 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/gre",
+        "/interface/ipip",
+        "/interface/eoip",
+        "/interface/gre6",
+        "/interface/ipipv6",
+        "/interface/eoipv6",
+        "/interface/6to4",
         "/file/sync",
         "/port/remote-access",
         "/tool/netinstall",

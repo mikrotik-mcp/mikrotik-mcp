@@ -741,6 +741,14 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset a disabled GRE, IPIP, EoIP or 6to4 interface
+
+Use `reset_routeros_properties` with the exact `/interface/gre`, `gre6`, `ipip`, `ipipv6`, `eoip`, `eoipv6` or `6to4` menu and the stable row `id`. Repeat `disabled=true`, `name` and both current unicast IP addresses in `local-address` and `remote-address`. Use IPv4 for 6to4. Repeat `mac-address` and `tunnel-id` for either EoIP variant. Include any settings you need to retain. A keepalive period without a retry count uses ten retries on reset.
+
+For IPv4 GRE, IPIP and EoIP with IPsec, set `allow-fast-path=false` and send a replacement `ipsec_secret` separately over a trusted connection. Omitting the key only works on a row without one. CHR 7.26rc4 rejects keys during reset on GRE6, IPIPv6, EoIPv6 and 6to4. The tool skips protected rows on those menus and excludes GRE6 `dscp` because the router accepts the value without confirming it.
+
+Review the masked preview and resubmit the same inputs with `confirm_target`. Check the IPsec peer, policy and other omitted settings before enabling separately. Verification checks the saved configuration only.
+
 ## Reset a file sync, remote serial or Netinstall rule
 
 Select a disabled row by its stable `id` and supply `disabled=true` in `properties`. Use `reset_routeros_properties` with the menu alone to see the fields. Repeat all fields except the optional comment and the Netinstall range exception below. Check the preview and resubmit identical inputs with `confirm_target`. An omitted comment can disappear.

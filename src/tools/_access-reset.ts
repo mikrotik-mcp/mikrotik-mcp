@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { resetCredentials } from "../core/routeros-config-fields";
+import { resetCredentials, tunnelResetFields } from "../core/routeros-config-fields";
 
 export const syncRule = "/file/sync";
 export const serialRule = "/port/remote-access";
@@ -111,6 +111,15 @@ export function accessReset(
   values: Values,
   inputs: Record<string, string | undefined>,
 ) {
+  if (Object.hasOwn(tunnelResetFields, menu)) {
+    const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
+    for (const key of ["name", "local-address", "remote-address", "tunnel-id", "mac-address"]) {
+      if (values[key] !== undefined) find.raw("and").set(key, values[key]);
+    }
+    // IPv6 and 6to4 reset reject keys on CHR 7.26rc4. Never clear a key as a workaround.
+    if (!resetCredentials[menu]) find.raw("and !ipsec-secret");
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find);
+  }
   if (menu === syncRule || menu === serialRule || menu === netinstallRule) {
     const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
     const keys =

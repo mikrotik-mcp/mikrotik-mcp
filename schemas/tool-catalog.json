@@ -12066,6 +12066,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "ipsec_secret": {
+            "description": "Replacement key for disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "sync_password": {
             "description": "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
             "type": "string",
@@ -12229,6 +12235,13 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/gre",
+              "/interface/ipip",
+              "/interface/eoip",
+              "/interface/gre6",
+              "/interface/ipipv6",
+              "/interface/eoipv6",
+              "/interface/6to4",
               "/file/sync",
               "/port/remote-access",
               "/tool/netinstall",
@@ -15184,6 +15197,13 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/gre",
+              "/interface/ipip",
+              "/interface/eoip",
+              "/interface/gre6",
+              "/interface/ipipv6",
+              "/interface/eoipv6",
+              "/interface/6to4",
               "/file/sync",
               "/port/remote-access",
               "/tool/netinstall",
@@ -15551,10 +15571,6 @@
               "/iot/bluetooth/whitelist",
               "/iot/lora/servers",
               "/interface/ethernet/switch/qos/port",
-              "/interface/6to4",
-              "/interface/gre6",
-              "/interface/eoipv6",
-              "/interface/ipipv6",
               "/special-login",
               "/zerotier/controller",
               "/zerotier/peer/hint",
@@ -15592,10 +15608,7 @@
               "/interface",
               "/interface/dot1x/client",
               "/interface/dot1x/server",
-              "/interface/eoip",
               "/interface/ethernet/switch/rule",
-              "/interface/gre",
-              "/interface/ipip",
               "/interface/ovpn-client",
               "/interface/ovpn-server/server",
               "/interface/pppoe-client",

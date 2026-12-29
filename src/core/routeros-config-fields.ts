@@ -1489,7 +1489,28 @@ export const resetSettingsFields: FieldMap = {
   "/ipv6/nd/prefix/default": globalSetFields["/ipv6/nd/prefix/default"]!,
   "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
 };
+const ipv4Tunnel = {
+  ...rowSetFields["/interface/ipipv6"]!,
+  switches: "allow-fast-path clamp-tcp-mss disabled",
+};
+export const tunnelResetFields: FieldMap = {
+  "/interface/gre": ipv4Tunnel,
+  "/interface/ipip": ipv4Tunnel,
+  "/interface/eoip": {
+    ...rowSetFields["/interface/eoipv6"]!,
+    switches: "allow-fast-path arp-accept clamp-tcp-mss disabled",
+  },
+  // CHR 7.26rc4 accepts GRE6 DSCP but does not store it.
+  "/interface/gre6": {
+    ...rowSetFields["/interface/gre6"]!,
+    values: rowSetFields["/interface/gre6"]!.values!.replace(" dscp ", " "),
+  },
+  "/interface/ipipv6": rowSetFields["/interface/ipipv6"]!,
+  "/interface/eoipv6": rowSetFields["/interface/eoipv6"]!,
+  "/interface/6to4": rowSetFields["/interface/6to4"]!,
+};
 const otherResetFields: FieldMap = {
+  ...tunnelResetFields,
   "/file/sync": rowSetFields["/file/sync"]!,
   "/port/remote-access": rowSetFields["/port/remote-access"]!,
   "/tool/netinstall": rowSetFields["/tool/netinstall"]!,
@@ -3603,6 +3624,10 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/interface/gre": { "ipsec-secret": "ipsec_secret" },
+  "/interface/ipip": { "ipsec-secret": "ipsec_secret" },
+  "/interface/eoip": { "ipsec-secret": "ipsec_secret" },
+
   "/file/sync": { password: "sync_password" },
   "/tool/e-mail": { password: "secret" },
   "/tool/romon": { secrets: "secret" },

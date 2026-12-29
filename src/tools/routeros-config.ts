@@ -126,6 +126,7 @@ import {
   alternateEditors,
   editorInputName,
   resetFields,
+  tunnelResetFields,
   resetSettingsFields,
   firewallResetFields,
   wifiListResetFields,
@@ -163,7 +164,7 @@ import {
   inspectArguments,
   pppQuotaWrite,
 } from "./_checked-write";
-import { TunnelDscp } from "./_interface-options";
+import { TunnelDscp, Arp, DontFragment, bridgePortFields } from "./_interface-options";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
@@ -219,6 +220,8 @@ import {
   zerotierIdentitySecret,
   zerotierPort,
   wholeSecondTimer,
+  mtuBytes,
+  interfaceName,
   byteQuota,
   flowCache,
   flowTimeout,
@@ -334,6 +337,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Object.keys(tunnelResetFields).map((menu) => [menu, "Tunnel"])),
   [romonPort]: "RoMON port",
   [ntpKey]: "NTP key",
   [packageSource]: "Package source",
@@ -1451,6 +1455,34 @@ const milliseconds = (min: number) =>
     z.int().min(min).max(10240),
   );
 const tunnelFields = z.object({ dscp: TunnelDscp.optional() });
+const tunnelReset = tunnelFields.extend({
+  name: interfaceName(),
+  disabled: z.literal(true),
+  "local-address": serviceHost,
+  "remote-address": serviceHost,
+  "dont-fragment": DontFragment.optional(),
+  mtu: z.union([z.literal("auto"), numericField(mtuBytes())]).optional(),
+  keepalive: z
+    .string()
+    .refine((value) => {
+      const [period, retries, ...extra] = value.split(",");
+      return (
+        !extra.length &&
+        wholeSecondTimer("10s", 1).safeParse(period).success &&
+        (retries === undefined || integer(1, 4294967295).safeParse(retries).success)
+      );
+    })
+    .optional(),
+});
+const eoipReset = z.object({
+  "tunnel-id": integer(0, 65535),
+  "mac-address": z.mac().refine(unicastMac),
+  arp: Arp.optional(),
+  "arp-timeout": wholeSecondTimer("auto").optional(),
+  "loop-protect": bridgePortFields["loop-protect"].optional(),
+  "loop-protect-disable-time": wholeSecondTimer("5m").optional(),
+  "loop-protect-send-interval": wholeSecondTimer("5s", 1).optional(),
+});
 const routeFields = z
   .object({
     distance: numericField(routeDistance()),
@@ -3052,7 +3084,11 @@ const syncReplacement = syncPassword
   .describe(
     "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
   );
+const ipsecReplacement = z.string().min(1).max(512).optional();
 const resetInput = {
+  ipsec_secret: ipsecReplacement.describe(
+    "Replacement key for disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
+  ),
   sync_password: syncReplacement,
   confirm_files: confirmFiles,
   sim_pin: ltePin
@@ -3157,14 +3193,9 @@ const rowCredentials = {
     .describe(
       "SIM PIN for serial PPP or for new LTE interfaces. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
     ),
-  ipsec_secret: z
-    .string()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe(
-      "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
-    ),
+  ipsec_secret: ipsecReplacement.describe(
+    "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+  ),
   ospf_auth_key: ospfCredential,
   scep_challenge_password: z
     .string()
@@ -4069,6 +4100,7 @@ export const routerConfigTools: ToolModule = [
         ...containerSecrets,
         sim_pin: parsed.sim_pin,
         sync_password: parsed.sync_password,
+        ipsec_secret: parsed.ipsec_secret,
         authentication_password: parsed.authentication_password,
         encryption_password: parsed.encryption_password,
         socks5_user: parsed.socks5_user,
@@ -4097,7 +4129,16 @@ export const routerConfigTools: ToolModule = [
       const cmr = cmrSettings(menu);
       if (cmr_identity_secret && (!cmr || properties?.enabled !== false))
         return "Error: Restore a CMR identity only on a disabled role with enabled=false.";
+      const tunnel = Object.hasOwn(tunnelResetFields, menu);
+      const tunnelWarning = tunnel
+        ? `Repeat the disabled tunnel's name, local-address, remote-address and disabled=true. Repeat MAC and tunnel ID on EoIP. ${
+            resetCredentials[menu]
+              ? "Supply allow-fast-path=false and a replacement ipsec_secret for IPsec."
+              : "Only tunnels without an IPsec secret. CHR 7.26rc4 rejects keys during reset. GRE6 DSCP is not verifiable."
+          }`
+        : undefined;
       const warning =
+        tunnelWarning ??
         resetWarnings[menu] ??
         containerWarning[menu] ??
         accessWarnings[menu] ??
@@ -4255,6 +4296,9 @@ export const routerConfigTools: ToolModule = [
         }
       }
       const guardedLabel = guardedRowLabels[menu];
+      // Reset fills in ten retries, while set retains the previous count.
+      if (tunnel && typeof properties.keepalive === "string" && !properties.keepalive.includes(","))
+        properties.keepalive = `${properties.keepalive},10`;
       if (menu === syncRule) {
         const error = prepareSyncChanges(properties, parsed.sync_password);
         if (error) return error;
@@ -4315,6 +4359,17 @@ export const routerConfigTools: ToolModule = [
           menu === flowMenu ? id : undefined,
         );
         if (problem) return problem;
+      }
+      if (tunnel) {
+        const checked = tunnelReset.safeParse(properties);
+        if (!checked.success || (parsed.ipsec_secret && properties["allow-fast-path"] !== false))
+          return `Error: ${warning}`;
+        const ipv6 = menu.endsWith("6");
+        for (const key of ["local-address", "remote-address"] as const)
+          if (checked.data[key].includes(":") !== ipv6)
+            return "Error: Use the tunnel's address family.";
+        if (menu.startsWith("/interface/eoip") && !eoipReset.safeParse(properties).success)
+          return "Error: Repeat the EoIP tunnel-id and unicast mac-address and check ARP and loop protection.";
       }
       if (menu === community) {
         const { authentication_password: auth, encryption_password: privacy } = parsed;

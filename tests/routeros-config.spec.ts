@@ -2093,6 +2093,74 @@ const eventCases: typeof hotspotCases = [
     { confirm_scripts: true },
   ],
 ];
+const tunnelBase = {
+  name: "lab357",
+  disabled: true,
+  "clamp-tcp-mss": true,
+  comment: "reviewed",
+  "dont-fragment": "inherit",
+  keepalive: "12s,5",
+  mtu: 1400,
+  "local-address": "192.0.2.1",
+  "remote-address": "192.0.2.2",
+};
+const ipv4Tunnel = { ...tunnelBase, dscp: 22, "allow-fast-path": false };
+const ipv6Tunnel = {
+  ...tunnelBase,
+  "local-address": "2001:db8::1",
+  "remote-address": "2001:db8::2",
+};
+const eoipFields = {
+  "tunnel-id": 357,
+  "mac-address": "02:00:00:00:03:57",
+  arp: "enabled",
+  "arp-accept": false,
+  "arp-timeout": "2m",
+  "loop-protect": "on",
+  "loop-protect-disable-time": "2m",
+  "loop-protect-send-interval": "7s",
+};
+const tunnelKey = { ipsec_secret: "tunnel-fixture" };
+const tunnelCases: typeof hotspotCases = [
+  ["/interface/gre", ipv4Tunnel, tunnelKey],
+  ["/interface/ipip", ipv4Tunnel, tunnelKey],
+  ["/interface/eoip", { ...ipv4Tunnel, ...eoipFields }, tunnelKey],
+  ["/interface/gre6", ipv6Tunnel, {}],
+  ["/interface/ipipv6", { ...ipv6Tunnel, dscp: "inherit" }, {}],
+  ["/interface/eoipv6", { ...ipv6Tunnel, ...eoipFields, dscp: 0 }, {}],
+  ["/interface/6to4", { ...tunnelBase, dscp: 63 }, {}],
+];
+test("Tunnel resets require disabled peers, verifiable fields and a compatible key", async () => {
+  for (const [index, patch, extra] of [
+    [0, { disabled: false }],
+    [0, { "allow-fast-path": true }],
+    [0, { "local-address": "::1" }],
+    [0, { "remote-address": "0.0.0.0" }],
+    [0, { mtu: 1 }],
+    [0, { keepalive: "5s,0" }],
+    [0, { dscp: 64 }],
+    [0, { "ipsec-secret": "inline" }],
+    [2, { "tunnel-id": 65536 }],
+    [2, { "mac-address": "01:00:00:00:00:01" }],
+    [3, { dscp: 1 }],
+    [3, {}, tunnelKey],
+    [4, { "remote-address": "192.0.2.2" }],
+    [5, { "loop-protect": "invalid" }],
+    [6, {}, tunnelKey],
+  ] as const) {
+    const [menu, base, credentials] = tunnelCases[index]!;
+    expect(
+      await run(resetTool, {
+        menu,
+        id: "*A",
+        properties: { ...base, ...patch },
+        ...credentials,
+        ...extra,
+      }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 const transferCases: typeof hotspotCases = [
   [
     "/file/sync",
@@ -2265,6 +2333,7 @@ test.each([
   ...eventCases,
   ...credentialCases,
   ...transferCases,
+  ...tunnelCases,
   [
     "/tool/romon/port",
     { interface: "ether2", cost: 355, forbid: true, disabled: true, comment: "reviewed" },
@@ -2338,6 +2407,15 @@ test.each([
       expect(plan.command).toContain("connected=no and auto-connect=no and ssl=yes");
     if (menu === "/iot/modbus/security-rules")
       expect(write).toContain("allowed-function-codes=3,4 ");
+    if (menu.startsWith("/interface/")) {
+      expect(plan.command).toContain("disabled=yes and name=lab357 and local-address=");
+      if (menu.startsWith("/interface/eoip"))
+        expect(plan.command).toContain("and tunnel-id=357 and mac-address=02:00:00:00:03:57");
+      const plain = { menu, id: "*A", properties: { ...properties, keepalive: "12s" } };
+      const preview = JSON.parse(z.string().parse(await run(resetTool, plain)));
+      expect(preview.command).toContain("and !ipsec-secret");
+      expect(preview.command).toContain("keepalive=12s,10");
+    }
     if (menu === "/file/sync") {
       expect(plan.command).toContain("!dynamic");
       expect(plan.command).toContain("192.0.2.1;2001:db8::1");
