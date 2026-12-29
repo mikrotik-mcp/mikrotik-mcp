@@ -40,7 +40,7 @@
       "type": "string"
     },
     "on_event": {
-      "description": "Updated script source or script name to run on event",
+      "description": "Updated script source or script name. An empty string clears the event.",
       "type": "string"
     },
     "policy": {

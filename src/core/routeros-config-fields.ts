@@ -2870,6 +2870,14 @@ const netwatchSwitches = new Set(
 );
 export const resetFields: FieldMap = {
   ...otherResetFields,
+  "/system/scheduler": {
+    values: "name comment days interval on-event policy start-date start-time",
+    switches: "disabled",
+  },
+  "/tool/traffic-monitor": {
+    values: `${dedicatedEditFields["/tool/traffic-monitor"]!.values} on-event`,
+    switches: "disabled",
+  },
   "/tool/netwatch": {
     values: dedicatedEditFields["/tool/netwatch"]!.values!.split(" ")
       .filter((k) => !netwatchSwitches.has(k))

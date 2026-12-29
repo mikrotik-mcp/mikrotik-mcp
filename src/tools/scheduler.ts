@@ -8,7 +8,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { copyEventRow, eventCopySource, eventScriptsMatch } from "./_checked-write";
 import { addVerifiedRow } from "./_create-rule";
@@ -130,14 +130,32 @@ const scheduleFields = {
       "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028. Omit for startup.",
     ),
 };
-const dayConflict =
-  "Error: Weekday scheduling requires an interval below 1d. Use 0s for one run per selected day or unset days for continuous intervals.";
+const dayConstraint =
+  "Weekday scheduling requires an interval below 1d. Use 0s for one run per selected day or unset days for continuous intervals.";
+const dayConflict = `Error: ${dayConstraint}`;
 function multiDay(interval?: string) {
   return interval !== undefined && routerOSDurationNanos(interval)! >= day;
 }
 
 const startupConflict =
   "Error: RouterOS ignores start_date at startup. Supply a wall-clock start_time or omit start_date.";
+/** A reset must specify the wall clock or startup explicitly. RouterOS can retain a previous date. */
+export const schedulerReset = z
+  .object({
+    days: scheduleFields.days,
+    interval: scheduleFields.interval.unwrap(),
+    "start-time": scheduleFields.start_time.unwrap(),
+    "start-date": scheduleFields.start_date,
+    policy: z
+      .string()
+      .regex(/^[a-z-]+(?:,[a-z-]+)*$/, "Use a nonempty comma-separated scheduler policy."),
+  })
+  .refine((a) => !a.days || !multiDay(a.interval), dayConstraint)
+  .refine(
+    (a) => (a["start-time"] === "startup" ? !a["start-date"] : !!a["start-date"]),
+    "Specify start-date for wall-clock times only.",
+  );
+
 async function inheritedScheduleError(
   ctx: ToolContext,
   a: {
@@ -193,6 +211,29 @@ async function scriptCount(menu: string, where: string, ctx: ToolContext) {
   const cmd = new Cmd(menu).raw("print count-only").raw(where.trim());
   const raw = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
   return /^\d+$/.test(raw) ? raw : "Error: Script count unavailable.";
+}
+
+/** Project metadata on the router so listings never transfer stored commands. */
+async function scriptMetadata(
+  ctx: ToolContext,
+  menu: "/system scheduler" | "/system script",
+  where: string,
+  fields: string,
+  ids?: boolean,
+) {
+  const legacy = await isRouterOS6(ctx);
+  const cmd = new Cmd(`${menu} print`);
+  if (legacy) cmd.raw("as-value");
+  else
+    cmd
+      .raw(menu === "/system scheduler" ? "detail" : undefined)
+      .raw(ids ? "show-ids" : undefined)
+      .set("proplist", fields);
+  cmd.raw(where.trim());
+  return executeMikrotikCommand(
+    legacy ? legacyPrint(cmd.build(), ids ? `.id,${fields}` : fields) : cmd.build(),
+    ctx,
+  );
 }
 
 async function typedVariable(name: string, ctx: ToolContext) {
@@ -308,16 +349,23 @@ export const schedulerTools: ToolModule = [
       "To list stored scripts (not schedulers) use list_scripts.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
+      ...scriptSelection,
+      show_ids: z.boolean().optional().describe("Include stable IDs for reset, copy or disable."),
     },
     async handler(a, ctx) {
       ctx.info("Listing schedulers");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/system scheduler print${whereClause(filters)}`,
+      if (a.exact_name && a.name_filter !== undefined)
+        return "Error: Choose exact_name or name_filter.";
+      const where = scriptWhere(a);
+      if (a.count_only) return scriptCount("/system scheduler", where, ctx);
+      const result = await scriptMetadata(
         ctx,
+        "/system scheduler",
+        where,
+        "name,disabled,start-date,start-time,days,interval,next-run,run-count,policy,owner,comment",
+        a.show_ids,
       );
+      if (looksLikeError(result)) return "Error: Scheduler list unavailable.";
       return isEmpty(result)
         ? "No schedulers found matching the criteria."
         : `SCHEDULERS:\n\n${result}`;
@@ -366,7 +414,7 @@ export const schedulerTools: ToolModule = [
       on_event: z
         .string()
         .optional()
-        .describe("Updated script source or script name to run on event"),
+        .describe("Updated script source or script name. An empty string clears the event."),
       policy: z
         .string()
         .optional()
@@ -390,9 +438,12 @@ export const schedulerTools: ToolModule = [
       const problem = await inheritedScheduleError(ctx, a);
       if (problem) return problem;
 
-      const cmd = new Cmd(`/system scheduler set [find name=${quoted(a.name)}]`)
-        .opt("name", a.new_name)
-        .opt("on-event", a.on_event)
+      const update = new Cmd(`/system scheduler set [find name=${quoted(a.name)}]`).opt(
+        "name",
+        a.new_name,
+      );
+      if (a.on_event !== undefined) update.set("on-event", a.on_event);
+      const cmd = update
         .opt("interval", a.interval)
         .opt("start-time", a.start_time)
         .opt("start-date", a.start_date)
@@ -409,6 +460,13 @@ export const schedulerTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update scheduler: ${result}`;
 
       const target = a.new_name ?? a.name;
+      if (a.on_event === "") {
+        const check = new Cmd("/system scheduler print count-only where")
+          .set("name", target)
+          .raw('and on-event=""');
+        if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+          return "Error: Scheduler event clear unconfirmed. Verify the row before retrying.";
+      }
       const details = await executeMikrotikCommand(
         `/system scheduler print detail where name=${quoted(target)}`,
         ctx,
@@ -610,16 +668,8 @@ export const schedulerTools: ToolModule = [
         return "Error: Choose exact_name or name_filter.";
       const where = scriptWhere(a);
       if (a.count_only) return scriptCount("/system script", where, ctx);
-      const legacy = await isRouterOS6(ctx);
       const fields = a.show_ids ? scriptColumns : "name,owner,policy,last-started,run-count";
-      const cmd = new Cmd("/system script print");
-      if (legacy) cmd.raw("as-value");
-      else cmd.raw(a.show_ids ? "show-ids" : undefined).set("proplist", fields);
-      cmd.raw(where.trim());
-      const result = await executeMikrotikCommand(
-        legacy ? legacyPrint(cmd.build(), a.show_ids ? `.id,${fields}` : fields) : cmd.build(),
-        ctx,
-      );
+      const result = await scriptMetadata(ctx, "/system script", where, fields, a.show_ids);
       if (looksLikeError(result)) return "Error: Script list unavailable.";
       return isEmpty(result) ? "No scripts found matching the criteria." : `SCRIPTS:\n\n${result}`;
     },

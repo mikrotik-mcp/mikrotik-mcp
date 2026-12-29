@@ -71,6 +71,7 @@ test("disable one matching scheduler by name and ID and verify it", async () => 
 });
 
 test.each([
+  ["list_schedulers", "/system scheduler"],
   ["list_scripts", "/system script"],
   ["list_script_environment", "/system script environment"],
 ])("%s counts exact names without reading any value", async (tool, menu) => {
@@ -81,6 +82,48 @@ test.each([
   expect(await run(tool, { exact_name: "cache", name_filter: "cache" })).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(2);
 });
+test("scheduler metadata can include IDs without transferring event bodies", async () => {
+  command.mockResolvedValueOnce("*0 name=job").mockResolvedValueOnce("failure: no permission");
+  expect(await run("list_schedulers", { show_ids: true, exact_name: "job" })).toContain("*0");
+  const read = command.mock.lastCall![0];
+  expect(read).toContain(
+    "print detail show-ids proplist=name,disabled,start-date,start-time,days,interval",
+  );
+  expect(read).toContain('where name="job"');
+  expect(read).not.toContain("on-event");
+  expect(await run("list_schedulers", { name_filter: "job" })).toContain("Error:");
+  expect(command.mock.lastCall![0]).toContain('where name~"job"');
+});
+test("clear event commands with explicit empty strings", async () => {
+  const monitor = "update_traffic_monitor",
+    name = "job";
+  await expect(run(monitor, { name, unset: ["threshold"] })).rejects.toThrow();
+  expect(await run(monitor, { name, on_event: "notify", unset: ["on-event"] })).toContain("Cannot");
+  expect(await run(monitor, { name, unset: ["on_event", "on-event"] })).toContain("Cannot");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("1");
+  await run("update_scheduler", { name, on_event: "" });
+  await run(monitor, { name, on_event: "" });
+  await run(monitor, { name, unset: ["on-event", "comment"] });
+  expect(
+    command.mock.calls.filter(([line]) => line.includes(" set ")).map(([line]) => line),
+  ).toEqual([
+    '/system scheduler set [find name="job"] on-event=""',
+    '/tool traffic-monitor set [find name="job"] on-event=""',
+    '/tool traffic-monitor set [find name="job"] on-event="" comment=""',
+  ]);
+});
+test("event clears only succeed when the row confirms the empty value", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("update_scheduler", { name: "job", on_event: "" })).toContain("unconfirmed");
+  expect(command.mock.lastCall?.[0]).toContain('and on-event=""');
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await run("update_traffic_monitor", { name: "watch", unset: ["on_event", "comment"] }),
+  ).toContain("unconfirmed");
+  expect(command.mock.lastCall?.[0]).toContain('and on-event="" and !comment');
+});
+
 test("script repository exact reads exclude source and partial matches", async () => {
   command.mockResolvedValueOnce("name=cache");
   expect(await run("list_scripts", { exact_name: "cache" })).toContain("name=cache");

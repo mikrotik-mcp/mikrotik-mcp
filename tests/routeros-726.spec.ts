@@ -2835,6 +2835,19 @@ test("script edits bind the original ID, accept explicit empties and omit source
   );
   expect(command.mock.calls.at(-2)![0]).toContain('source="" owner=""');
 });
+test("RouterOS 6 projects scheduler IDs and metadata on-device", async () => {
+  version.major = 6;
+  try {
+    command.mockResolvedValueOnce(".id=*1;name=job");
+    expect(await run("list_schedulers", { show_ids: true, exact_name: "job" })).toContain("*1");
+    const read = command.mock.lastCall![0];
+    expect(read).toContain('/system scheduler print as-value where name="job"');
+    expect(read).toContain('".id="');
+    expect(read).not.toMatch(/on-event|proplist|show-ids/);
+  } finally {
+    version.major = 7;
+  }
+});
 test("script IDs can be listed without reading source", async () => {
   command.mockResolvedValueOnce('*1 name="lab" owner="ops"');
   expect(await run("list_scripts", { show_ids: true, name_filter: "lab" })).toContain("*1");

@@ -51,9 +51,12 @@ Creates a scheduler entry (`/system scheduler add`) — time-driven automation t
 
 Lists all scheduler entries (`/system scheduler print`) — every time-driven task configured on the device. Filter by exact_name or partial name_filter. Returns metadata without source, or just a count with count_only. To retrieve full detail for a single entry use get_scheduler. To list stored scripts (not schedulers) use list_scripts.
 
-| Parameter     | Required | Definition                             |
-| ------------- | -------- | -------------------------------------- |
-| `name_filter` | No       | Partial name match `{"type":"string"}` |
+| Parameter     | Required | Definition                                                           |
+| ------------- | -------- | -------------------------------------------------------------------- |
+| `name_filter` | No       | Partial name match `{"type":"string"}`                               |
+| `exact_name`  | No       | Exact name instead of name_filter. `{"type":"string","minLength":1}` |
+| `count_only`  | No       | Return just the number of matches. `{"type":"boolean"}`              |
+| `show_ids`    | No       | Include stable IDs for reset, copy or disable. `{"type":"boolean"}`  |
 
 ## get_scheduler
 
@@ -80,7 +83,7 @@ Modifies an existing scheduler entry (`/system scheduler set [find name=...]`) i
 | `unset`      | No       | Unset days to resume continuous scheduling. `{"maxItems":1,"type":"array","items":{"type":"string","const":"days"}}`                                                                                                                                                    |
 | `name`       | Yes      | Current name of the scheduler entry to update `{"type":"string"}`                                                                                                                                                                                                       |
 | `new_name`   | No       | New name if renaming the scheduler entry `{"type":"string"}`                                                                                                                                                                                                            |
-| `on_event`   | No       | Updated script source or script name to run on event `{"type":"string"}`                                                                                                                                                                                                |
+| `on_event`   | No       | Updated script source or script name. An empty string clears the event. `{"type":"string"}`                                                                                                                                                                             |
 | `policy`     | No       | Updated permission policy list, e.g. 'read,write,test,policy' `{"type":"string"}`                                                                                                                                                                                       |
 | `comment`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                                     |
 | `disabled`   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                    |

@@ -741,6 +741,17 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset a schedule or traffic monitor
+
+Use `list_schedulers` with `exact_name` or `name_filter`. Set `count_only=true` to count matches or `show_ids=true` for stable IDs. The listing omits event scripts. Use `read_routeros_table` for traffic monitor IDs.
+
+For `reset_routeros_properties`, disable the row first. Supply the menu, stable ID and replacement properties including the current `name` and `disabled=true`. Inspect the preview and repeat with `confirm_target`. An omitted `on-event` clears the binding. To replace it, supply a reviewed saved script name and top-level `confirm_scripts=true`. The script must have permission checks enabled and fit within the event's policies.
+
+- For [Scheduler](https://manual.mikrotik.com/docs/system-information-and-utilities/scheduler/), specify `policy`, `interval` and `start-time`. Include `start-date` for a wall-clock time and omit it for `startup`. Omit `days` to run continuously across midnight. Setting weekdays requires an interval below one day. Reset can retain the comment and does not clear the run counter.
+- For `/tool/traffic-monitor`, repeat the current interface and specify `traffic`, `trigger` and `threshold` in bits per second. Review `trigger=always` carefully before enabling. It runs the event on every poll.
+
+For a single change, `update_scheduler` and `update_traffic_monitor` accept `on_event=""` to clear the event. The traffic monitor also accepts `unset=["on-event","comment"]`.
+
 ## Reset MQTT and Modbus rows
 
 Use `reset_routeros_properties` with the menu and stable row ID. Preview the replacement properties, then repeat with the returned `confirm_target`. Recheck settings before connecting or enabling.

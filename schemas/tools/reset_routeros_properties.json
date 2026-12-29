@@ -390,6 +390,8 @@
         "/routing/filter/community-large-list",
         "/routing/filter/community-list",
         "/routing/filter/num-list",
+        "/system/scheduler",
+        "/tool/traffic-monitor",
         "/tool/netwatch",
         "/ip/hotspot/user",
         "/interface/bridge/filter",

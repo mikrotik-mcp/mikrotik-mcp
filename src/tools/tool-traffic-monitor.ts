@@ -1,19 +1,11 @@
 /** Traffic monitor — `/tool traffic-monitor` (threshold-triggered scripts). */
 import { copyEventRow, eventCopySource, prepareRename, replacementName } from "./_checked-write";
-import { confirmScripts, unsetProperties } from "../core/schema";
+import { confirmScripts } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import {
-  yesno,
-  whereClause,
-  quoteValue,
-  looksLikeError,
-  isEmpty,
-  Cmd,
-  quoted,
-} from "../core/routeros";
+import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 const Traffic = z.enum(["received", "transmitted"]);
 const Trigger = z.enum(["above", "below", "always"]);
@@ -39,6 +31,13 @@ const threshold = z
   .describe(
     "Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M.",
   );
+
+export const trafficMonitorReset = z.object({
+  interface: z.string().min(1),
+  traffic: Traffic,
+  trigger: Trigger,
+  threshold,
+});
 
 export const trafficMonitorTools: ToolModule = [
   defineTool({
@@ -170,18 +169,29 @@ export const trafficMonitorTools: ToolModule = [
       "To create a new entry use `add_traffic_monitor`.",
     inputSchema: {
       new_name: replacementName,
-      unset: unsetProperties,
+      unset: z
+        .array(z.enum(["comment", "on-event", "on_event"]))
+        .max(2)
+        .optional()
+        .describe("Clear comment or on-event. Other monitor settings need an explicit value."),
       name: z.string(),
       interface: z.string().optional(),
       traffic: Traffic.optional(),
       trigger: Trigger.optional(),
       threshold: threshold.optional(),
-      on_event: z.string().optional(),
+      on_event: z.string().optional().describe("An empty string clears the event."),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating traffic-monitor: name=${a.name}`);
+      const clear = a.unset?.map((key: string) => key.replaceAll("_", "-")) ?? [];
+      if (
+        new Set(clear).size !== clear.length ||
+        (clear.includes("on-event") && a.on_event !== undefined) ||
+        (clear.includes("comment") && a.comment !== undefined)
+      )
+        return "Error: Cannot clear an event or comment twice or set and clear it together.";
       const rename = await prepareRename("/tool traffic-monitor", a, ctx);
       if (typeof rename === "string") return rename;
       const base = rename?.base ?? `/tool traffic-monitor set [find name=${quoted(a.name)}]`;
@@ -190,21 +200,43 @@ export const trafficMonitorTools: ToolModule = [
         .opt("interface", a.interface)
         .opt("traffic", a.traffic)
         .opt("trigger", a.trigger)
-        .opt("threshold", a.threshold)
-        .opt("on-event", a.on_event);
-      if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
-      if (a.disabled !== undefined) cmd.raw(`disabled=${yesno(a.disabled)}`);
+        .opt("threshold", a.threshold);
+      if (a.on_event !== undefined) cmd.set("on-event", a.on_event);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      for (const field of clear) cmd.set(field, "");
+      cmd.bool("disabled", a.disabled);
 
-      const built = cmd.unset(a.unset).build();
+      const built = cmd.build();
       if (built === base) return "No updates specified.";
-      if (rename) return rename.write(built);
+      const clearHook = a.on_event === "" || clear.includes("on-event");
+      const clearComment = a.comment === "" || clear.includes("comment");
+      const verifyClear =
+        clearHook || clearComment
+          ? async (id?: string) => {
+              const check = new Cmd("/tool traffic-monitor print count-only where").set(
+                "name",
+                a.new_name ?? a.name,
+              );
+              if (id) check.raw("and").set(".id", id);
+              if (clearHook) check.raw('and on-event=""');
+              if (clearComment) check.raw("and !comment");
+              return (
+                (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() === "1"
+              );
+            }
+          : undefined;
+      if (rename) return rename.write(built, verifyClear, "Traffic monitor clear");
 
       const result = await executeMikrotikCommand(built, ctx);
       if (looksLikeError(result)) return `Failed to update traffic-monitor: ${result}`;
+      if (verifyClear && !(await verifyClear()))
+        return "Error: Traffic monitor clear unconfirmed. Verify the row before retrying.";
       const details = await executeMikrotikCommand(
         `/tool traffic-monitor print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Traffic monitor update unconfirmed. Check the name and current settings.";
       return `Traffic monitor updated successfully:\n\n${details}`;
     },
   }),

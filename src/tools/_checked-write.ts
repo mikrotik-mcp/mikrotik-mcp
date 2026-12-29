@@ -297,7 +297,9 @@ export function dhcpPath(menu: string) {
   return Object.hasOwn(dhcpHooks, path) ? (path as keyof typeof dhcpHooks) : undefined;
 }
 
-// DHCP supports saved script names directly. MQTT and HotSpot require command text.
+const monitorPolicies = ["ftp", "reboot", "read", "write", "test", "romon"];
+
+// DHCP, scheduler and traffic monitor accept saved names. MQTT and HotSpot require command text.
 export async function prepareRowScripts(
   ctx: ToolContext,
   menu: string,
@@ -306,20 +308,33 @@ export async function prepareRowScripts(
   id?: string,
 ) {
   const dhcp = dhcpPath(menu);
-  if (id && dhcp) {
-    const path = dhcp;
-    const field = dhcpHooks[path];
+  const pathWithHook =
+    dhcp ??
+    (menu === "/system/scheduler"
+      ? "/system scheduler"
+      : menu === "/tool/traffic-monitor"
+        ? "/tool traffic-monitor"
+        : undefined);
+  if (id && pathWithHook) {
+    const field = dhcp ? dhcpHooks[dhcp] : "on-event";
     const value = changes[field];
     if (value === undefined) return;
     if (typeof value !== "string" || (value !== "" && !eventScriptName.safeParse(value).success))
       return `Error: Use a saved script name or an empty string for ${field}.`;
     if (value) {
-      const error = await eventScriptError(ctx, [value], confirmed);
+      const policy = dhcp
+        ? false
+        : pathWithHook === "/tool traffic-monitor"
+          ? monitorPolicies
+          : String(changes.policy).split(",");
+      const error = await eventScriptError(ctx, [value], confirmed, policy);
       if (error) return error;
     }
     return async (target: string) => {
-      if (!(await eventScriptsMatch(ctx, path, target, { [field]: value })))
-        return "Error: DHCP script unconfirmed. Verify the row before retrying.";
+      if (!(await eventScriptsMatch(ctx, pathWithHook, target, { [field]: value })))
+        return dhcp
+          ? "Error: DHCP script unconfirmed. Verify the row before retrying."
+          : "Error: Event script unconfirmed. Verify the row before enabling.";
     };
   }
   if (menu !== "/iot/mqtt/subscriptions" && menu !== "/ip/hotspot/user/profile") return;
@@ -443,7 +458,7 @@ export async function copyEventRow(
     path === "/tool netwatch"
       ? true
       : path === "/tool traffic-monitor"
-        ? ["ftp", "reboot", "read", "write", "test", "romon"]
+        ? monitorPolicies
         : (input.policy ?? "read").split(",");
   const invalid = await eventScriptError(ctx, names, confirm_scripts, policy);
   if (invalid) return invalid;

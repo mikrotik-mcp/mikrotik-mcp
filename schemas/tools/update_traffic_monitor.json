@@ -10,11 +10,12 @@
       "pattern": "^\\P{Cc}+$"
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Clear comment or on-event. Other monitor settings need an explicit value.",
+      "maxItems": 2,
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["comment", "on-event", "on_event"]
       }
     },
     "name": {
@@ -46,6 +47,7 @@
       "description": "Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M."
     },
     "on_event": {
+      "description": "An empty string clears the event.",
       "type": "string"
     },
     "comment": {

@@ -2062,7 +2062,38 @@ const proxyCases: typeof hotspotCases = [
     {},
   ],
 ];
-test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases])(
+const eventCases: typeof hotspotCases = [
+  [
+    "/system/scheduler",
+    {
+      name: "lab353",
+      disabled: true,
+      policy: "read,test",
+      "on-event": "audit353",
+      "start-date": "2028-02-29",
+      "start-time": "12:45:00",
+      interval: "3h",
+      days: "mon,wed,fri",
+      comment: "reviewed",
+    },
+    { confirm_scripts: true },
+  ],
+  [
+    "/tool/traffic-monitor",
+    {
+      name: "m353",
+      disabled: true,
+      interface: "ether2",
+      traffic: "transmitted",
+      trigger: "below",
+      threshold: "4.294967295G",
+      "on-event": "audit353",
+      comment: "reviewed",
+    },
+    { confirm_scripts: true },
+  ],
+];
+test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases, ...eventCases])(
   "Access reset verifies %s and keeps credentials off the preview",
   async (menu, properties, credentials) => {
     const spec = resetFields[menu]!;
@@ -2085,6 +2116,7 @@ test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases])(
         return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
       if (text.startsWith(":put [/system script find")) return "*5";
       if (text.startsWith("/iot mqtt brokers print count-only where name=")) return "1";
+      if (text.startsWith(":put [/system script get")) return "read;test";
       if (text.includes(" reset numbers=")) {
         wrote = true;
         return "";
@@ -2127,7 +2159,14 @@ test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases])(
       expect(plan.command).toContain("connected=no and auto-connect=no and ssl=yes");
     if (menu === "/iot/modbus/security-rules")
       expect(write).toContain("allowed-function-codes=3,4 ");
-    if (credentials.confirm_scripts) expect(write).toContain("dont-require-permissions=no");
+    if (properties["on-event"]) {
+      expect(write).toContain("on-event=audit353");
+      expect(plan.command).toContain(
+        menu === "/system/scheduler"
+          ? "disabled=yes and name=lab353"
+          : "disabled=yes and name=m353 and interface=ether2",
+      );
+    } else if (credentials.confirm_scripts) expect(write).toContain("dont-require-permissions=no");
     if (properties.disabled) expect(plan.command).toContain("disabled=yes");
     for (const input of Object.values(resetCredentials[menu] ?? {})) {
       expect(write).toContain(`<${input}>`);
@@ -2163,6 +2202,68 @@ test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases])(
     }
   },
 );
+test("Event resets reject incompatible timing, unsafe scripts and incomplete triggers", async () => {
+  for (const [index, patch] of [
+    [0, { disabled: false }],
+    [0, { "start-time": "startup" }],
+    [0, { "start-date": "2027-02-29" }],
+    [0, { interval: "1d" }],
+    [0, { interval: "100ms" }],
+    [0, { "on-event": ":delay 1s" }],
+    [0, { policy: "" }],
+    [1, { interface: "" }],
+    [1, { trigger: "sometimes" }],
+    [1, { threshold: "4.294967296G" }],
+    [1, { traffic: "sent" }],
+  ] as const) {
+    const [menu, base] = eventCases[index]!;
+    expect(
+      await run(resetTool, { menu, id: "*A", properties: { ...base, "on-event": "", ...patch } }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  for (const [menu, properties] of eventCases) {
+    const input = { menu, id: "*A", properties };
+    expect(await run(resetTool, input)).toContain("confirm_scripts");
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("read;policy");
+    expect(await run(resetTool, { ...input, confirm_scripts: true })).toContain("permissions");
+  }
+  expect(command.mock.calls.every(([c]) => c.startsWith(":put [/system script"))).toBe(true);
+});
+
+test("Startup reset clears an omitted hook and verifies continuous scheduling without a stale date", async () => {
+  const menu = "/system/scheduler",
+    id = "*A",
+    properties = {
+      name: "boot",
+      disabled: true,
+      policy: "read",
+      "start-time": "startup",
+      interval: "1d",
+    };
+  const spec = resetFields[menu]!;
+  let matched = "false";
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return [
+        "self reset cmd",
+        ...["numbers", ...spec.values!.split(" "), "disabled"].map((k) => `child ${k} arg`),
+      ].join("\n");
+    if (text.startsWith(":local rows")) return "f".repeat(128);
+    if (text.includes(" reset numbers=")) return "";
+    if (text.startsWith(":put ((")) return matched;
+    if (text.includes("print count-only")) return "1";
+    throw new Error("Unexpected command");
+  });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, { menu, id, properties })));
+  expect(plan.command).toContain('on-event=""');
+  const input = { menu, id, properties, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, input)).toContain("unconfirmed");
+  matched = "true";
+  expect(await run(resetTool, input)).toContain("verified");
+  expect(command.mock.lastCall?.[0]).toContain("and !days and !start-date");
+});
+
 test("IoT resets reject incomplete or incompatible settings before writing", async () => {
   for (const [menu, properties] of [
     ["/iot/mqtt/brokers", { ...iotCases[0]![1], ssl: false }],
