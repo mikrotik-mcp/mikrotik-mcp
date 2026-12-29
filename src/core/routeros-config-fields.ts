@@ -352,7 +352,8 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/system/keymat-provider": {
-    values: "name qkd-cache-size",
+    values:
+      "name type key-size hkdf-hash qkd-address qkd-certificate qkd-kme-id qkd-peer-sae-id qkd-cache-size",
     switches: "disabled",
   },
   "/tool/traffic-generator/port": {
@@ -3165,6 +3166,7 @@ function copyable(fields: FieldList): FieldList {
 }
 
 const sharedCredentials = {
+  "/system/keymat-provider": { "hkdf-secret": "hkdf_secret" },
   "/ip/socksify": { "socks5-password": "socks5_password" },
   "/routing/ospf/interface": { "auth-key": "ospf_auth_key" },
   "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
@@ -3434,11 +3436,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/interface/macsec/profile": copyable(rowSetFields["/interface/macsec/profile"]!),
-  "/system/keymat-provider": {
-    values:
-      "name type key-size qkd-address qkd-certificate qkd-kme-id qkd-peer-sae-id qkd-cache-size",
-    switches: "disabled",
-  },
+  "/system/keymat-provider": copyable(rowSetFields["/system/keymat-provider"]!),
   "/user-manager/payment": {
     values: "currency method price profile user user-message",
   },

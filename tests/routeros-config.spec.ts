@@ -33,7 +33,23 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 };
 beforeEach(() => command.mockReset());
 
+const provider = "/system/keymat-provider";
+const qkd = {
+  name: "lab",
+  type: "qkd",
+  disabled: true,
+  "qkd-address": "192.0.2.1:8020",
+  "qkd-certificate": "lab-cert",
+  "qkd-kme-id": "kme",
+  "qkd-peer-sae-id": "peer",
+};
 function sample(menu: string, spec: FieldList) {
+  if (menu === provider && spec.values?.includes("copy-from"))
+    return {
+      properties: qkd,
+      expected:
+        "name=lab type=qkd disabled=yes qkd-address=192.0.2.1:8020 qkd-certificate=lab-cert qkd-kme-id=kme qkd-peer-sae-id=peer",
+    };
   if (menu === "/ip/socksify" && spec.values?.includes("copy-from"))
     return { properties: { name: "lab" }, expected: "name=lab" };
   if (menu === "/interface/macsec/profile")
@@ -713,9 +729,10 @@ test("all creation menus discover their own fields and check the returned stable
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
     if (transfer) command.mockResolvedValueOnce("0");
+    if (menu === provider) command.mockResolvedValueOnce("1");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
-    if (menu === "/ip/socksify" || menu.startsWith("/interface/macsec"))
+    if (menu === provider || menu === "/ip/socksify" || menu.startsWith("/interface/macsec"))
       command.mockResolvedValueOnce("1");
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
@@ -724,6 +741,9 @@ test("all creation menus discover their own fields and check the returned stable
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       ...(transfer ? ["/file print count-only where name=disk1/out.send"] : []),
+      ...(menu === provider
+        ? ["/certificate print count-only where name=lab-cert and private-key=yes"]
+        : []),
       ...(menu === "/interface/macsec"
         ? [
             '/interface ethernet print count-only where name="ether3" and !slave',
@@ -736,6 +756,9 @@ test("all creation menus discover their own fields and check the returned stable
       `${path} print count-only where .id=*F`,
       ...(menu === "/ip/socksify"
         ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
+        : []),
+      ...(menu === provider
+        ? [`${path} print count-only where .id=*F and ${expected.replaceAll(" ", " and ")}`]
         : []),
       ...(menu.startsWith("/interface/macsec")
         ? [`${path} print count-only where .id=*F and ${expected.replace(" ", " and ")}`]
@@ -2246,4 +2269,91 @@ test("thermal writes verify normalized durations, temperatures and enabled prote
     .mockResolvedValueOnce("")
     .mockRejectedValueOnce(new Error("lost reply"));
   expect(await apply()).toContain("unconfirmed");
+});
+
+test("key material uses a separate sensitive input and requires an explicit secret for HKDF copies", async () => {
+  const menu = provider;
+  const properties = { name: "duplicate", type: "hkdf", disabled: true, "copy-from": "*A" };
+  const input = { menu, confirm_menu: menu, properties };
+  for (const operation of ["add", "set"]) {
+    const info = JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation, field: "hkdf-secret" })),
+    );
+    expect(info.fields[0]).toMatchObject({ sensitive: true, input_key: "hkdf_secret" });
+  }
+  expect(await run("add_routeros_item", input)).toContain("hkdf_secret");
+  const hkdf_secret = "ab".repeat(32);
+  for (const patch of [
+    { "hkdf-hash": "sha1" },
+    { "key-size": 257 },
+    { "qkd-cache-size": 0 },
+    { disabled: false },
+  ])
+    expect(
+      await run("add_routeros_item", {
+        ...input,
+        hkdf_secret,
+        properties: { ...properties, ...patch },
+      }),
+    ).toMatch(/^Error:/);
+  expect(
+    await run("add_routeros_item", {
+      menu: "/ip/socksify",
+      properties: { name: "lab" },
+      confirm_menu: "/ip/socksify",
+      hkdf_secret,
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  for (const v of ["1", "1", "*F", "1", "0"]) command.mockResolvedValueOnce(v);
+  expect(await run("add_routeros_item", { ...input, hkdf_secret })).toMatch(
+    /^Error: Provider settings unconfirmed/,
+  );
+  expect(command.mock.calls[2]![0]).toContain(`hkdf-secret=${hkdf_secret} copy-from=*A`);
+  expect(command.mock.calls[4]![0]).toContain(
+    "hkdf-secret!=[/system keymat-provider get number=*A value-name=hkdf-secret]",
+  );
+  expect(command.mock.calls[4]![0]).not.toContain(hkdf_secret);
+});
+test("provider conversion requires a disabled row and clears the previous configuration", async () => {
+  const edit = { menu: provider, id: "*A", confirm_target: `${provider} *A` };
+  const input = { ...edit, properties: qkd };
+  command.mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", input)).toContain("Disable");
+  for (const v of ["1", "hkdf", "0"]) command.mockResolvedValueOnce(v);
+  expect(await run("edit_routeros_item", input)).toContain("certificate");
+  expect(command.mock.calls.some(([s]) => s.includes(" set "))).toBe(false);
+  for (const v of ["1", "hkdf", "1", "", "1"]) command.mockResolvedValueOnce(v);
+  expect(await run("edit_routeros_item", input)).toContain("verified");
+  expect(command.mock.calls.at(-2)![0]).toContain('hkdf-secret=""');
+  expect(command.mock.calls.at(-1)![0]).toContain('and hkdf-secret=""');
+  for (const v of ["1", "qkd", "", "1"]) command.mockResolvedValueOnce(v);
+  expect(
+    await run("edit_routeros_item", {
+      ...edit,
+      properties: { type: "hkdf" },
+      hkdf_secret: "af".repeat(32),
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls.at(-2)![0]).toContain(
+    'qkd-address="" qkd-kme-id="" qkd-peer-sae-id="" qkd-certificate=none',
+  );
+});
+test("provider rotation never returns device diagnostics with key material", async () => {
+  const hkdf_secret = "ab".repeat(32);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("hkdf")
+    .mockRejectedValueOnce(new Error(hkdf_secret));
+  const result = await run("edit_routeros_item", {
+    menu: provider,
+    id: "*A",
+    confirm_target: `${provider} *A`,
+    hkdf_secret,
+  });
+  expect(result).toMatch(/^Error: Provider change unconfirmed/);
+  expect(result).not.toContain(hkdf_secret);
+  expect(command).toHaveBeenCalledTimes(3);
 });

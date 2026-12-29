@@ -154,6 +154,7 @@ function fieldsOf(spec: FieldList, creating = false) {
 const socksify = "/ip/socksify";
 const socksifyHint =
   "Use a unique name and local port. Copies require disabled=true and clear omitted SOCKS5 credentials. Changes to a running service apply after you disable and re-enable it.";
+const keymat = "/system/keymat-provider";
 const macsec = "/interface/macsec";
 const macsecHint =
   "Treat cak and ckn as secrets. A copy needs a new name, an unused Ethernet parent and disabled=true. Omitted key fields get fresh values.";
@@ -169,6 +170,10 @@ function preview(menu: string, spec: FieldList, creating = false) {
           "Use a new name and disabled=true for copies and identity restores. Copies clear inherited identities and select an available port by default.",
       }),
     ...(menu === socksify && { socksify: socksifyHint }),
+    ...(menu === keymat && {
+      keymat:
+        "Stage changes on disabled providers. Create with name, type, disabled=true and either a separate hkdf_secret (also on copies) or QKD endpoint, certificate and both IDs. Use a matching type for copy-from.",
+    }),
     ...(menu === macsec && {
       macsec: macsecHint,
     }),
@@ -332,6 +337,14 @@ const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>
       .describe(
         "Upstream username, at most 255 bytes without NUL. RouterOS detail output may expose it.",
       ),
+  },
+  [keymat]: {
+    "key-size": numericField(z.uint32().positive()).describe(
+      "Positive bit count. Use a multiple of 8 for HKDF.",
+    ),
+    "qkd-cache-size": numericField(z.uint32()).describe(
+      "Nonnegative number of unused keys to cache.",
+    ),
   },
   [macsec]: macsecFields,
   [macsecProfile]: {
@@ -498,6 +511,101 @@ async function verifySocksify(
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
     return "Error: SOCKSify settings unconfirmed. Verify the record before retrying.";
+}
+
+async function writeKeymat(
+  ctx: ToolContext,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  secret?: string,
+  id?: string,
+) {
+  const path = cli(keymat);
+  const { "copy-from": source, ...settings } = changes;
+  const copy = typeof source === "string" ? source : undefined;
+  if (!id && (!label.safeParse(settings.name).success || !settings.type))
+    return "Error: Supply a provider name and type.";
+  if (id ? settings.disabled === false : settings.disabled !== true)
+    return "Error: Stage key material on disabled providers. Enable separately.";
+  const rowCheck = (row: string) => new Cmd(`${path} print count-only where`).set(".id", row);
+  const one = async (check: Cmd) =>
+    (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
+  try {
+    let current: string | undefined;
+    if (id) {
+      if (!(await one(rowCheck(id).raw("and disabled=yes"))))
+        return "Error: Disable the provider before changing key material.";
+      const get = new Cmd(`${path} get`).set("number", id).set("value-name", "type");
+      current = (await executeMikrotikCommand(`:put [${get.build()}]`, ctx)).trim();
+      if (current !== "hkdf" && current !== "qkd") return "Error: Cannot verify provider type.";
+    }
+    const type = String(settings.type ?? current);
+    const converting = !!current && current !== type;
+    const cleared: Record<string, string> = {};
+    if (type === "hkdf") {
+      if (Object.keys(settings).some((k) => k.startsWith("qkd-")))
+        return "Error: QKD fields require type=qkd.";
+      if (Number(settings["key-size"] ?? 0) % 8)
+        return "Error: HKDF key-size must be a multiple of 8 bits.";
+      if ((!id || converting) && !secret)
+        return "Error: Supply a separate hkdf_secret, including on copies.";
+      cmd.opt("hkdf-secret", secret);
+      if (converting)
+        Object.assign(cleared, {
+          "qkd-address": "",
+          "qkd-kme-id": "",
+          "qkd-peer-sae-id": "",
+          "qkd-certificate": "none",
+        });
+    } else {
+      if (secret || settings["hkdf-hash"] !== undefined)
+        return "Error: HKDF fields require type=hkdf.";
+      for (const key of ["qkd-address", "qkd-certificate", "qkd-kme-id", "qkd-peer-sae-id"]) {
+        const value = settings[key];
+        if (value === undefined && (copy || (id && !converting))) continue;
+        if (
+          typeof value !== "string" ||
+          !value.trim() ||
+          (key === "qkd-certificate" && value === "none")
+        )
+          return `Error: Supply a nonempty ${key} for QKD.`;
+      }
+      const cert = settings["qkd-certificate"];
+      if (
+        typeof cert === "string" &&
+        !(await one(
+          new Cmd("/certificate print count-only where")
+            .set("name", cert)
+            .raw("and private-key=yes"),
+        ))
+      )
+        return "Error: Supply the exact name of a client certificate with its private key.";
+      // RouterOS keeps the old secret on a type change or copy.
+      if (converting || copy) cleared["hkdf-secret"] = "";
+    }
+    if (copy && !(await one(rowCheck(copy).raw("and").set("type", type))))
+      return "Error: Source missing or provider type differs.";
+    for (const [k, v] of Object.entries(cleared)) cmd.set(k, v);
+    const verify = async (row: string) => {
+      const check = rowCheck(row);
+      matchSettings(check, { ...settings, type, disabled: true, ...cleared });
+      if (type === "hkdf") {
+        check.raw('and hkdf-secret~"."');
+        if (copy) {
+          const get = new Cmd(`${path} get`).set("number", copy).set("value-name", "hkdf-secret");
+          check.raw(`and hkdf-secret!=[${get.build()}]`);
+        }
+      }
+      if (!(await one(check)))
+        return "Error: Provider settings unconfirmed. Inspect the disabled row before retrying.";
+    };
+    if (!id) return await addVerifiedRow(path, cmd, ctx, { copy_from: copy }, verify);
+    if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+      return "Error: RouterOS rejected the provider edit.";
+    return (await verify(id)) ?? "Edit accepted. Disabled provider settings verified.";
+  } catch {
+    return "Error: Provider change unconfirmed. Inspect the table before retrying.";
+  }
 }
 
 async function writeMacsec(
@@ -1367,6 +1475,14 @@ const resetInput = {
     .describe("Copy from the preview after reviewing all defaults and overrides."),
 };
 const rowCredentials = {
+  hkdf_secret: z
+    .string()
+    .max(4096)
+    .regex(/^(?:[0-9a-fA-F]{2})+$/)
+    .optional()
+    .describe(
+      "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
+    ),
   socks5_password: z
     .string()
     .min(1)
@@ -2844,6 +2960,11 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (
+        menu === keymat &&
+        (args.hkdf_secret || Object.keys(changes).some((k) => k !== "disabled" && k !== "name"))
+      )
+        return writeKeymat(ctx, cmd, changes, args.hkdf_secret, id);
       if (menu === macsec || menu === macsecProfile)
         return writeMacsec(ctx, menu, cmd, changes, id);
       if (menu === isisTemplate) return editIsisTemplate(ctx, id, cmd, changes, unset);
@@ -3152,6 +3273,8 @@ export const routerConfigTools: ToolModule = [
         lora_auth_key,
       } = args;
       const spec = rowAddFields[menu]!;
+      if (args.hkdf_secret && (menu !== keymat || !changes))
+        return "Error: Supply hkdf_secret only with /system/keymat-provider properties.";
       const ztIdentity = args.zerotier_identity_secret;
       if (ztIdentity && (menu !== "/zerotier" || !changes))
         return "Error: Supply a ZeroTier identity only with /zerotier properties.";
@@ -3238,6 +3361,7 @@ export const routerConfigTools: ToolModule = [
       if (typeof verifyScripts === "string") return verifyScripts;
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      if (menu === keymat) return writeKeymat(ctx, cmd, changes, args.hkdf_secret);
       if (menu === macsec || menu === macsecProfile) return writeMacsec(ctx, menu, cmd, changes);
       if (menu === "/user-manager/payment") {
         const caps = await getCapabilities(ctx.device);

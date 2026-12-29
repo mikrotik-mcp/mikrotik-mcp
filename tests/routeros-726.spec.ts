@@ -633,10 +633,11 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
     "/interface/macsec": { name: "new-entry", interface: "ether3", disabled: true },
     "/ip/socksify": { name: "new-entry", port: 1052, disabled: true },
+    "/system/keymat-provider": { name: "new-entry", type: "qkd", disabled: true },
     "/zerotier": { name: "new-entry", disabled: true },
   };
   for (const [field, total] of [
-    ["copy-from", 138],
+    ["copy-from", 139],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -676,15 +677,17 @@ test("generic add validates selectors and verifies the inserted position in each
         "/system/console",
       ].includes(menu);
       const checks =
-        menu === "/iot/lora/servers" || menu === "/interface/macsec"
-          ? ["1", "0"]
-          : menu === "/interface/l2tp-ether"
-            ? ["0", "0"]
-            : uniqueCheck
-              ? ["0"]
-              : menu === "/ip/hotspot/profile"
-                ? ["true"]
-                : [];
+        menu === "/system/keymat-provider"
+          ? ["1"]
+          : menu === "/iot/lora/servers" || menu === "/interface/macsec"
+            ? ["1", "0"]
+            : menu === "/interface/l2tp-ether"
+              ? ["0", "0"]
+              : uniqueCheck
+                ? ["0"]
+                : menu === "/ip/hotspot/profile"
+                  ? ["true"]
+                  : [];
       for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
@@ -707,6 +710,7 @@ test("generic add validates selectors and verifies the inserted position in each
               : menu === "/interface/lte" ||
                   menu.startsWith("/interface/macsec") ||
                   menu === "/ip/socksify" ||
+                  menu === "/system/keymat-provider" ||
                   menu === "/zerotier" ||
                   menu === "/iot/lora/servers" ||
                   menu === "/certificate/scep-server/ra"

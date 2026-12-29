@@ -356,6 +356,15 @@ Both endpoints need matching `cak` and `ckn` values. For a static pair, supply t
 
 Use `reset_routeros_counters` with scope `item` for one switch port or rule. Capture the old counters first. Read the device-specific [switch port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/reset-counters/) and [rule](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/reset-counters/) requirements. The tool does not fall back to a switch-wide reset if the chip rejects the selected ID.
 
+## Key material providers
+
+Use `add_routeros_item` or `edit_routeros_item` with `/system/keymat-provider`. Create a disabled row with a name and explicit type. Disable an existing provider before changing its key settings. Review dependent peers before enabling it separately.
+
+- For `hkdf`, pass `hkdf_secret` separately as random hexadecimal byte pairs. Use `sha256` or `sha512` for `hkdf-hash` and specify `key-size` in whole bytes expressed as bits. A copy requires a replacement secret. RouterOS otherwise inherits the original.
+- For `qkd`, supply `qkd-address`, the exact local client certificate name in `qkd-certificate`, `qkd-kme-id` and `qkd-peer-sae-id`. Match the KME ID to the remote TLS certificate. A same-type copy may inherit these settings. Verify the endpoint and identities before enabling.
+
+Changing type clears the previous secret or QKD endpoint, certificate and identifiers. The tools verify saved settings and secret presence on the router. They do not retrieve the secret or test the remote KME.
+
 ## ZeroTier instances
 
 Use `list_zerotier` for the stable ID and public identity. RouterOS accepts

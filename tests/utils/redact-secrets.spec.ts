@@ -2,6 +2,11 @@ import { describe, expect, test } from "vite-plus/test";
 import { redactSecrets } from "../../src/utils/redact-secrets";
 
 describe("redactSecrets", () => {
+  test("masks HKDF in commands, inputs and detail output", () => {
+    expect(
+      redactSecrets('hkdf-secret=abcdef hkdf_secret="aabb"\nhkdf-secret: 1234\nhkdf-hash: sha512'),
+    ).toBe('hkdf-secret="***" hkdf_secret="***"\nhkdf-secret: ***\nhkdf-hash: sha512');
+  });
   test("hides SOCKSify credentials in property and detail output", () => {
     expect(
       redactSecrets(

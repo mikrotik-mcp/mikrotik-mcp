@@ -650,7 +650,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "blank-interval": ["10min", "1min", "60min", "never"],
       "line-count": ["25", "40", "50"],
     },
-    "/system/keymat-provider": { type: ["hkdf", "qkd"] },
+    "/system/keymat-provider": { type: ["hkdf", "qkd"], "hkdf-hash": ["sha256", "sha512"] },
     "/system/logging/action": {
       target: logTarget.options,
       "remote-log-format": logFormat.options,

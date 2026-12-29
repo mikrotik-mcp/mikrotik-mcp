@@ -12936,6 +12936,12 @@
             "minLength": 1,
             "maxLength": 256
           },
+          "hkdf_secret": {
+            "description": "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
+            "type": "string",
+            "maxLength": 4096,
+            "pattern": "^(?:[0-9a-fA-F]{2})+$"
+          },
           "socks5_password": {
             "description": "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
             "type": "string",
@@ -13491,6 +13497,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512
+          },
+          "hkdf_secret": {
+            "description": "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
+            "type": "string",
+            "maxLength": 4096,
+            "pattern": "^(?:[0-9a-fA-F]{2})+$"
           },
           "socks5_password": {
             "description": "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
