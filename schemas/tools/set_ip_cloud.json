@@ -20,11 +20,11 @@
       "type": "string"
     },
     "update_time": {
-      "description": "Also sync the router clock from the cloud",
+      "description": "Allow cloud time synchronization at startup when the NTP client is disabled",
       "type": "boolean"
     },
     "ddns_update_interval": {
-      "description": "How often to push DDNS updates (e.g. '1m', '1h') or 'none' for the default",
+      "description": "Use none or a RouterOS duration in whole seconds (60..4294967295).",
       "type": "string"
     }
   }

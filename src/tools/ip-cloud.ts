@@ -5,6 +5,8 @@
  * address` toggle and a force-update action.
  */
 import { z } from "zod";
+import { wholeSecondTimer } from "../core/schema";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { projectedRecords } from "./_projected-rows";
 import { routerOSVersion } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
@@ -13,40 +15,82 @@ import { WRITE, WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
 
+export const cloudInterval = wholeSecondTimer("none", 60);
+
+/** Verify the configured interval, including RouterOS normalization of whole seconds. */
+export function cloudIntervalMatches(actual: string, expected: string) {
+  if (expected === "none") return actual === "none";
+  const nanos = routerOSDurationNanos(expected);
+  return nanos !== null && routerOSDurationNanos(actual) === nanos;
+}
+
 // Cloud also contains WireGuard private keys, a complete client configuration and a QR code.
-export async function publicCloudStatus(ctx: ToolContext) {
+const cloudFields = [
+  "ddns-enabled",
+  "ddns-update-interval",
+  "update-time",
+  "back-to-home-vpn",
+  "vpn-prefer-relay-code",
+];
+async function cloudValues(ctx: ToolContext, settingsOnly = false) {
   const rows = await projectedRecords(
     new Cmd("/ip cloud print as-value"),
-    [
-      "ddns-enabled",
-      "ddns-update-interval",
-      "update-time",
-      "dns-name",
-      "public-address",
-      "public-address-ipv6",
-      "status",
-      "warning",
-      "back-to-home-vpn",
-      "vpn-status",
-      "vpn-interface",
-      "vpn-port",
-      "vpn-dns-name",
-      "vpn-prefer-relay-code",
-      "vpn-relay-regions",
-      "vpn-relay-rtts",
-      "vpn-relay-ipv4-status",
-      "vpn-relay-ipv6-status",
-      "vpn-relay-addresses",
-      "vpn-relay-addresses-ipv6",
-    ],
+    settingsOnly
+      ? cloudFields
+      : [
+          ...cloudFields,
+          "dns-name",
+          "public-address",
+          "public-address-ipv6",
+          "status",
+          "warning",
+          "vpn-status",
+          "vpn-interface",
+          "vpn-port",
+          "vpn-dns-name",
+          "vpn-relay-regions",
+          "vpn-relay-rtts",
+          "vpn-relay-ipv4-status",
+          "vpn-relay-ipv6-status",
+          "vpn-relay-addresses",
+          "vpn-relay-addresses-ipv6",
+        ],
     ctx,
     true,
   );
-  if (!rows || rows.length > 1) return "Error: Could not read IP Cloud status.";
-  return Object.entries(rows[0] ?? {})
+  return rows && rows.length <= 1 ? (rows[0] ?? {}) : undefined;
+}
+
+/** Never include live relay metrics, private keys or client configuration in a reset approval. */
+export async function cloudResetState(ctx: ToolContext, args: ReadonlySet<string>) {
+  if ([...args].some((key) => !cloudFields.includes(key))) return;
+  const row = await cloudValues(ctx, true);
+  if (
+    !row ||
+    !["auto", "yes", "no"].includes(row["ddns-enabled"]) ||
+    !cloudInterval.safeParse(row["ddns-update-interval"]).success ||
+    !["true", "false"].includes(row["update-time"]) ||
+    !["ddns-enabled", "ddns-update-interval", "update-time"].every((key) => args.has(key))
+  )
+    return;
+  const mode = row["back-to-home-vpn"];
+  if (args.has("back-to-home-vpn") ? !["enabled", "revoked-and-disabled"].includes(mode) : !!mode)
+    return;
+  if (!args.has("vpn-prefer-relay-code") && row["vpn-prefer-relay-code"]) return;
+  row["update-time"] = row["update-time"] === "true" ? "yes" : "no";
+  return JSON.stringify(row);
+}
+
+function cloudStatusText(row: Record<string, string> | undefined) {
+  if (!row) return "Error: Could not read IP Cloud status.";
+  return Object.entries(row)
     .filter(([, v]) => v !== "")
     .map(([k, v]) => `${k}: ${v === "true" ? "yes" : v === "false" ? "no" : v}`)
     .join("\n");
+}
+
+export async function publicCloudStatus(ctx: ToolContext) {
+  return cloudStatusText(await cloudValues(ctx));
 }
 
 export const ipCloudTools: ToolModule = [
@@ -57,7 +101,7 @@ export const ipCloudTools: ToolModule = [
     description:
       "Reads the RouterOS cloud DDNS status (`/ip cloud print`) — whether `ddns-enabled` is on, the " +
       "assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the " +
-      "last `update-time`, and the service `status`/warnings. Use this to find the router's stable cloud " +
+      "clock synchronization setting (`update-time`), and the service `status`/warnings. Use this to find the router's stable cloud " +
       "hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now " +
       "use force_cloud_update. Omits client configurations and keys.",
     async handler(_a, ctx) {
@@ -89,11 +133,11 @@ export const ipCloudTools: ToolModule = [
         .trim()
         .optional()
         .describe("Relay region code from vpn-relay-regions. Empty selects the fastest relay."),
-      update_time: z.boolean().optional().describe("Also sync the router clock from the cloud"),
-      ddns_update_interval: z
-        .string()
+      update_time: z
+        .boolean()
         .optional()
-        .describe("How often to push DDNS updates (e.g. '1m', '1h') or 'none' for the default"),
+        .describe("Allow cloud time synchronization at startup when the NTP client is disabled"),
+      ddns_update_interval: cloudInterval.optional().describe(cloudInterval.description!),
     },
     async handler(a, ctx) {
       ctx.info("Configuring IP cloud");
@@ -117,8 +161,18 @@ export const ipCloudTools: ToolModule = [
       if (cmd === "/ip cloud set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to configure IP cloud: ${result}`;
-      const status = await publicCloudStatus(ctx);
-      if (!status || status.startsWith("Error:"))
+      const row = await cloudValues(ctx);
+      const status = cloudStatusText(row);
+      if (
+        !row ||
+        !status ||
+        (mode !== undefined && row["ddns-enabled"] !== (mode === true ? "yes" : mode)) ||
+        (a.update_time !== undefined && row["update-time"] !== String(a.update_time)) ||
+        (a.ddns_update_interval !== undefined &&
+          !cloudIntervalMatches(row["ddns-update-interval"] ?? "", a.ddns_update_interval)) ||
+        (a.vpn_prefer_relay_code !== undefined &&
+          (!row["back-to-home-vpn"] || row["vpn-prefer-relay-code"] !== a.vpn_prefer_relay_code))
+      )
         return "Error: IP Cloud change unconfirmed. Verify settings before retrying.";
       return `IP cloud updated:\n\n${status}`;
     },
@@ -165,9 +219,15 @@ export const ipCloudTools: ToolModule = [
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set IP cloud advanced: ${result}`;
+      const saved = await executeMikrotikCommand(
+        ":put [/ip cloud advanced get use-local-address]",
+        ctx,
+      ).catch(() => "");
+      if (saved.trim() !== String(a.use_local_address))
+        return "Error: Advanced setting write unconfirmed. Verify before retrying.";
       const status = await publicCloudStatus(ctx);
       if (!status || status.startsWith("Error:"))
-        return "Error: Advanced setting write unconfirmed. Verify before retrying.";
+        return "Advanced setting verified. IP Cloud status unavailable.";
       return `IP cloud advanced updated:\n\n${status}`;
     },
   }),

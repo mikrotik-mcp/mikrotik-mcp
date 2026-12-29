@@ -1369,6 +1369,15 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/certificate/settings": {
+    values: "builtin-trust-store crl-store",
+    switches: "crl-download crl-use",
+  },
+  "/ip/cloud": {
+    values: "ddns-enabled ddns-update-interval back-to-home-vpn vpn-prefer-relay-code",
+    switches: "update-time",
+  },
+  "/ip/cloud/advanced": { switches: "use-local-address" },
   "/snmp": globalSetFields["/snmp"]!,
   "/interface/wifi/cap": globalSetFields["/interface/wifi/cap"]!,
   "/interface/wifi/capsman": globalSetFields["/interface/wifi/capsman"]!,
@@ -1418,7 +1427,6 @@ export const resetSettingsFields: FieldMap = {
       "detect-interface-list internet-interface-list lan-interface-list request-interval wan-interface-list",
   },
   "/interface/lte/settings": globalSetFields["/interface/lte/settings"]!,
-  "/ip/cloud/advanced": { switches: "use-local-address" },
   "/ip/dns": {
     values:
       "address-list-extra-time cache-max-ttl cache-size doh-max-concurrent-queries doh-max-server-connections doh-timeout max-concurrent-queries max-concurrent-tcp-sessions max-udp-packet-size mdns-repeat-ifaces query-server-timeout query-total-timeout servers use-doh-server vrf",

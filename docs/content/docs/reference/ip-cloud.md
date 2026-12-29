@@ -14,7 +14,7 @@ description: "RouterOS cloud DDNS — stable <serial>.sn.mynetname.net name that
 
 **Get IP Cloud (DDNS) Status** · Risk: **read**
 
-Reads the RouterOS cloud DDNS status (`/ip cloud print`) — whether `ddns-enabled` is on, the assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the last `update-time`, and the service `status`/warnings. Use this to find the router's stable cloud hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now use force_cloud_update. Omits client configurations and keys.
+Reads the RouterOS cloud DDNS status (`/ip cloud print`) — whether `ddns-enabled` is on, the assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the clock synchronization setting (`update-time`), and the service `status`/warnings. Use this to find the router's stable cloud hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now use force_cloud_update. Omits client configurations and keys.
 
 No tool-specific parameters.
 
@@ -28,8 +28,8 @@ Configures RouterOS cloud DDNS (`/ip cloud set`). On 7.17+ false means auto, whi
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ddns_enabled`          | No       | yes enables DDNS, auto follows Back To Home on 7.17+, no is for older releases `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","auto","no"]}]}` |
 | `vpn_prefer_relay_code` | No       | Relay region code from vpn-relay-regions. Empty selects the fastest relay. `{"type":"string"}`                                                               |
-| `update_time`           | No       | Also sync the router clock from the cloud `{"type":"boolean"}`                                                                                               |
-| `ddns_update_interval`  | No       | How often to push DDNS updates (e.g. '1m', '1h') or 'none' for the default `{"type":"string"}`                                                               |
+| `update_time`           | No       | Allow cloud time synchronization at startup when the NTP client is disabled `{"type":"boolean"}`                                                             |
+| `ddns_update_interval`  | No       | Use none or a RouterOS duration in whole seconds (60..4294967295). `{"type":"string"}`                                                                       |
 
 ## force_cloud_update
 

@@ -6,6 +6,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/certificate/settings",
+        "/ip/cloud",
+        "/ip/cloud/advanced",
         "/snmp",
         "/interface/wifi/cap",
         "/interface/wifi/capsman",
@@ -36,7 +39,6 @@
         "/ip/cloud/back-to-home-file/settings",
         "/interface/detect-internet",
         "/interface/lte/settings",
-        "/ip/cloud/advanced",
         "/ip/dns",
         "/ip/media/settings",
         "/caps-man/aaa",
@@ -221,7 +223,6 @@
         "/routing/filter/community-large-list",
         "/routing/filter/community-list",
         "/routing/filter/num-list",
-        "/certificate/settings",
         "/interface/ethernet/switch/l3hw-settings",
         "/interface/ethernet/switch/l3hw-settings/advanced",
         "/interface/ethernet/switch/qos/settings",
@@ -449,7 +450,6 @@
         "/interface/l2tp-server/server",
         "/interface/pptp-server/server",
         "/interface/sstp-server/server",
-        "/ip/cloud",
         "/ip/firewall/connection/tracking",
         "/ip/neighbor/discovery-settings",
         "/ip/settings",

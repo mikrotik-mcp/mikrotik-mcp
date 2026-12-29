@@ -12078,6 +12078,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/certificate/settings",
+              "/ip/cloud",
+              "/ip/cloud/advanced",
               "/snmp",
               "/interface/wifi/cap",
               "/interface/wifi/capsman",
@@ -12108,7 +12111,6 @@
               "/ip/cloud/back-to-home-file/settings",
               "/interface/detect-internet",
               "/interface/lte/settings",
-              "/ip/cloud/advanced",
               "/ip/dns",
               "/ip/media/settings",
               "/caps-man/aaa",
@@ -14936,6 +14938,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/certificate/settings",
+              "/ip/cloud",
+              "/ip/cloud/advanced",
               "/snmp",
               "/interface/wifi/cap",
               "/interface/wifi/capsman",
@@ -14966,7 +14971,6 @@
               "/ip/cloud/back-to-home-file/settings",
               "/interface/detect-internet",
               "/interface/lte/settings",
-              "/ip/cloud/advanced",
               "/ip/dns",
               "/ip/media/settings",
               "/caps-man/aaa",
@@ -15151,7 +15155,6 @@
               "/routing/filter/community-large-list",
               "/routing/filter/community-list",
               "/routing/filter/num-list",
-              "/certificate/settings",
               "/interface/ethernet/switch/l3hw-settings",
               "/interface/ethernet/switch/l3hw-settings/advanced",
               "/interface/ethernet/switch/qos/settings",
@@ -15379,7 +15382,6 @@
               "/interface/l2tp-server/server",
               "/interface/pptp-server/server",
               "/interface/sstp-server/server",
-              "/ip/cloud",
               "/ip/firewall/connection/tracking",
               "/ip/neighbor/discovery-settings",
               "/ip/settings",
@@ -51977,7 +51979,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads the RouterOS cloud DDNS status (`/ip cloud print`) — whether `ddns-enabled` is on, the assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the last `update-time`, and the service `status`/warnings. Use this to find the router's stable cloud hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now use force_cloud_update. Omits client configurations and keys.",
+      "description": "Reads the RouterOS cloud DDNS status (`/ip cloud print`) — whether `ddns-enabled` is on, the assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the clock synchronization setting (`update-time`), and the service `status`/warnings. Use this to find the router's stable cloud hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now use force_cloud_update. Omits client configurations and keys.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -52015,11 +52017,11 @@
             "type": "string"
           },
           "update_time": {
-            "description": "Also sync the router clock from the cloud",
+            "description": "Allow cloud time synchronization at startup when the NTP client is disabled",
             "type": "boolean"
           },
           "ddns_update_interval": {
-            "description": "How often to push DDNS updates (e.g. '1m', '1h') or 'none' for the default",
+            "description": "Use none or a RouterOS duration in whole seconds (60..4294967295).",
             "type": "string"
           }
         }

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { routerOSDurationNanos } from "./routeros-time";
 
 // Subsecond values can silently turn into "disabled", "always" or "none" on RouterOS.
-export function wholeSecondTimer(keyword: string, minimum: 0 | 1 = 0) {
+export function wholeSecondTimer(keyword: string, minimum: 0 | 1 | 60 = 0) {
   const hint = `Use ${keyword} or a RouterOS duration in whole seconds (${minimum}..4294967295).`;
   return z
     .string()

@@ -5,6 +5,8 @@ import {
   exactServiceNames,
   readServiceState,
 } from "./_service-reset";
+import { cloudInterval } from "./ip-cloud";
+import { trustScope } from "./certificate";
 import { bandwidthSessions, bandwidthPort, bandwidthPrefix } from "./tool-bandwidth-server";
 import { cacheSize, kibibytes } from "./web-proxy";
 import {
@@ -641,6 +643,24 @@ const snmpList = z.string().refine((value) => {
   return new Set(entries).size === entries.length;
 });
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/certificate/settings": {
+    "builtin-trust-store": z
+      .string()
+      .refine((v) => !!trustScope(v))
+      .describe("Use default, all, untrusted or comma-separated unique trust services."),
+  },
+  "/ip/cloud": {
+    "ddns-enabled": z
+      .enum(["yes", "auto"])
+      .describe("Use yes to register a name or auto to follow Back To Home."),
+    "ddns-update-interval": cloudInterval,
+    "back-to-home-vpn": z
+      .enum(["enabled", "revoked-and-disabled"])
+      .describe("On supported devices only. Reset requires an inactive VPN."),
+    "vpn-prefer-relay-code": z
+      .string()
+      .describe("Relay region code or empty for automatic selection."),
+  },
   "/snmp": {
     "src-address": serviceAddress,
     vrf: serviceName,
@@ -3185,23 +3205,27 @@ export const routerConfigTools: ToolModule = [
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-        menu === "/snmp"
-          ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
-          : wifiControl(menu)
-            ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
-            : menu === logActionMenu
-              ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
-                  logEmailNote
-                }`
-              : dhcp
-                ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
-                : menu === ipsecMode
-                  ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-                  : menu.startsWith("/tool/graphing/")
-                    ? " Omitted allow-address can expose graphs to all clients."
-                    : menu === "/system/clock"
-                      ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                      : ""
+        menu === "/ip/cloud"
+          ? " Supply ddns-enabled and update-time. Reset can delete the DNS name. On VPN-capable routers supply back-to-home-vpn explicitly. Enabling creates VPN access and firewall rules. Reset is blocked while Back To Home runs."
+          : menu === "/certificate/settings"
+            ? " Specify builtin-trust-store, crl-use and crl-download. Changing trusted authorities or revocation policy can break TLS connections."
+            : menu === "/snmp"
+              ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
+              : wifiControl(menu)
+                ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
+                : menu === logActionMenu
+                  ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
+                      logEmailNote
+                    }`
+                  : dhcp
+                    ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+                    : menu === ipsecMode
+                      ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+                      : menu.startsWith("/tool/graphing/")
+                        ? " Omitted allow-address can expose graphs to all clients."
+                        : menu === "/system/clock"
+                          ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                          : ""
       }`;
       if (trap_community_id && (menu !== "/snmp" || !properties))
         return "Error: Supply trap_community_id with /snmp reset properties only.";
@@ -3481,11 +3505,13 @@ export const routerConfigTools: ToolModule = [
         if (error) return error;
       }
       const command =
-        menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
-          ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
-          : list && id
-            ? guardAdlist(cmd, id, !!properties.url).build()
-            : cmd.build();
+        menu === "/ip/cloud" && args.has("back-to-home-vpn")
+          ? `:if ([/ip cloud get back-to-home-vpn]="revoked-and-disabled") do={ ${cmd.build()} } else={ :put "changed" }`
+          : menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
+            ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
+            : list && id
+              ? guardAdlist(cmd, id, !!properties.url).build()
+              : cmd.build();
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
       const approval = createHash("sha256")
@@ -3791,9 +3817,11 @@ export const routerConfigTools: ToolModule = [
         : await executeMikrotikCommand(cmd.build(), ctx);
       if (verifySnmp && result.trim())
         return "Error: SNMP settings unconfirmed. Read the settings before retrying.";
-      if (verifySnmp || (wifiControl(menu) && !looksLikeError(result))) {
-        const label = verifySnmp ? "SNMP" : "WiFi";
-        const { values, switches } = fieldsOf(spec);
+      const verifyCrl = menu === "/certificate/settings" && (await isRouterOS725OrLater(ctx));
+      if (verifySnmp || ((verifyCrl || wifiControl(menu)) && !looksLikeError(result))) {
+        const label = verifySnmp ? "SNMP" : verifyCrl ? "Certificate" : "WiFi";
+        const { values, switches } = fieldsOf(serviceResetFields[menu]!);
+        if (verifyCrl) values.push("current-defaults");
         const state = await readServiceState(
           ctx,
           menu,

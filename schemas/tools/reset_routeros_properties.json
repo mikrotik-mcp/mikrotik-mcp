@@ -15,6 +15,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/certificate/settings",
+        "/ip/cloud",
+        "/ip/cloud/advanced",
         "/snmp",
         "/interface/wifi/cap",
         "/interface/wifi/capsman",
@@ -45,7 +48,6 @@
         "/ip/cloud/back-to-home-file/settings",
         "/interface/detect-internet",
         "/interface/lte/settings",
-        "/ip/cloud/advanced",
         "/ip/dns",
         "/ip/media/settings",
         "/caps-man/aaa",

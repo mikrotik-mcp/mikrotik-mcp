@@ -6,6 +6,8 @@ import { routerOSDurationNanos } from "../core/routeros-time";
 import { executeMikrotikCommand } from "../core/connector";
 import { serviceResetFields, resetCredentials } from "../core/routeros-config-fields";
 import { proxyKiB } from "./web-proxy";
+import { trustScope } from "./certificate";
+import { cloudIntervalMatches, cloudResetState } from "./ip-cloud";
 
 type Values = Record<string, string | number | boolean>;
 const scalar = z.union([z.number(), z.string(), z.boolean()]);
@@ -23,6 +25,7 @@ export async function readServiceState(
   path: string,
   args: ReadonlySet<string>,
 ) {
+  if (menu === "/ip/cloud") return cloudResetState(ctx, args);
   const read = new Cmd(`${path} print as-value`);
   // Only the stable ID may leave the router. A community name can grant access.
   const project =
@@ -47,6 +50,22 @@ export async function readServiceState(
       const id = parts["trap-community"];
       if (typeof id !== "string" || !/^\*[0-9A-F]+$/i.test(id)) return;
       if (args.has("trap-interfaces")) parts["trap-interfaces"] ??= [];
+    }
+    if (menu === "/certificate/settings") {
+      // current-defaults is advertised on reset but read-only. Only default mode reports it.
+      const current = trustScope(parts["builtin-trust-store"]);
+      const defaults = trustScope(parts["current-defaults"]);
+      if (
+        !current ||
+        (current === "default" && !defaults) ||
+        (parts["current-defaults"] !== undefined && !defaults)
+      )
+        return;
+      parts["builtin-trust-store"] = current;
+      if (args.has("current-defaults")) {
+        allowed.push("current-defaults");
+        parts["current-defaults"] = defaults ?? "";
+      }
     }
     const wifi = wifiControl(menu);
     if (wifi) {
@@ -138,6 +157,21 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
 }
 
 export function serviceResetError(menu: string, current: Record<string, string>, values: Values) {
+  if (
+    menu === "/certificate/settings" &&
+    (!values["builtin-trust-store"] ||
+      values["crl-use"] === undefined ||
+      values["crl-download"] === undefined)
+  )
+    return "Error: Supply builtin-trust-store, crl-use and crl-download explicitly. Omission can change trusted authorities or disable revocation checks.";
+  if (menu === "/ip/cloud") {
+    if (current["back-to-home-vpn"] === "enabled")
+      return "Error: Back To Home is active. Reset can revoke users. Use set_ip_cloud for individual settings.";
+    if (current["back-to-home-vpn"] && !values["back-to-home-vpn"])
+      return "Error: Specify back-to-home-vpn explicitly on this router.";
+    if (values["ddns-enabled"] === undefined || values["update-time"] === undefined)
+      return "Error: Specify ddns-enabled and update-time explicitly. Reset can delete the DNS name or change time synchronization.";
+  }
   if (menu === "/system/resource/hardware/usb-settings" && values.authorization === undefined)
     return "Error: Specify authorization explicitly. Reset can remove the USB authorization requirement.";
   if (menu === "/snmp") {
@@ -271,6 +305,8 @@ export function serviceMatches(
     const family = key === "allowed-addresses4" ? 4 : 6;
     return prefixList(actual, family) === prefixList(requested, family);
   }
+  if (key === "builtin-trust-store") return actual === trustScope(requested);
+  if (key === "ddns-update-interval") return cloudIntervalMatches(actual, requested);
   if (key === "trap-community") return actual.toUpperCase() === requested.toUpperCase();
   if (key === "trap-interfaces")
     return actual.split(",").sort().join(",") === requested.split(",").sort().join(",");

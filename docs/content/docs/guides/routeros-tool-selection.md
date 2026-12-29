@@ -295,6 +295,32 @@ Use `manage_ipsec_key_material` with a trusted local file or an existing peer. C
 - Use `export-public` with the source private key name and a new `.pub` file. To import the public PEM on the other router, select `import-public` with a new key name and the local filename. For example, confirm with `import-public edge edge.pub`.
 - For a private `.pem` or `.key` file, `import` requires a passphrase. CHR 7.26rc4 rejected the encrypted PKCS#1 and PKCS#8 samples used in testing. The tool never retries without the passphrase. Use `import-unencrypted` only for an existing trusted unencrypted file on the router. Protect the file and remove it when no longer needed.
 
+## Reset trust and revocation settings
+
+Read `get_certificate_settings` before changing [certificate settings](https://manual.mikrotik.com/docs/cli-reference/certificate/settings/). Use `configure_builtin_trust_store` for a trust change alone or `configure_routeros_settings` for a CRL change. The router reports `current-defaults` only in default mode. CHR 7.26rc4 accepts that argument but ignores it.
+
+For a reset, supply `builtin-trust-store`, `crl-download` and `crl-use` explicitly. Review the services that depend on the built-in authorities before confirming. Replacing the list can interrupt TLS connections. This example keeps the RouterOS default trust policy and requests revocation checks.
+
+```json
+{
+  "menu": "/certificate/settings",
+  "properties": {
+    "builtin-trust-store": "default",
+    "crl-use": true,
+    "crl-download": true,
+    "crl-store": "ram"
+  }
+}
+```
+
+## Reset IP Cloud settings
+
+Use `set_ip_cloud` to change individual [IP Cloud settings](https://manual.mikrotik.com/docs/cli-reference/ip/cloud/). Set `ddns_update_interval` to `none` for automatic updates or use whole seconds from 60 through 4294967295. A value such as `1h` works. CHR truncates fractional seconds. Use `set_ip_cloud_advanced` to choose whether DDNS publishes the local address.
+
+Use `reset_routeros_properties` with `menu="/ip/cloud"` and explicit `ddns-enabled` and `update-time` in `properties`. Switching to `auto` can remove the DNS name when Back To Home is off. Check the preview and repeat the request with its `confirm_target` only after reviewing the impact.
+
+On a router with Back To Home, specify `back-to-home-vpn` explicitly. Reset is blocked while the VPN is active. Enabling the VPN creates remote access and firewall rules. Use `set_back_to_home_vpn` separately for deliberate revocation. A revoked VPN loses users and peers.
+
 ## Certificate import and public export
 
 RouterOS 7.26rc4 accepts `/certificate set pem` but left the original fingerprint and template unchanged in CHR tests. Use `create_certificate` to add one new public certificate, or `import_certificate` to import a certificate and its private key. See the [RouterOS certificate guide](https://manual.mikrotik.com/docs/authentication-authorization-accounting/certificates/).

@@ -2816,6 +2816,136 @@ test.each(serviceCases)(
   },
 );
 
+test("certificate reset verifies unordered trust services, explicit CRL checks and read-only defaults", async () => {
+  const menu = "/certificate/settings",
+    properties = {
+      "builtin-trust-store": "logging,dns,reverse-proxy",
+      "crl-download": true,
+      "crl-use": true,
+      "crl-store": "system",
+    };
+  const inspect = [
+    "self reset cmd",
+    ...[...Object.keys(properties), "current-defaults"].map((k) => `child ${k} arg`),
+  ].join("\n");
+  const read = (scope = "default") =>
+    command
+      .mockReset()
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          ...properties,
+          "builtin-trust-store": scope,
+          "current-defaults": scope === "default" ? ["dns", "www"] : undefined,
+        }),
+      );
+  const request = { menu, properties };
+  for (const [k, v] of [
+    ["current-defaults", "dns"],
+    ["builtin-trust-store", "dns,dns"],
+    ["builtin-trust-store", "all,logging"],
+  ] as const)
+    expect(await run(resetTool, { menu, properties: { ...properties, [k]: v } })).toMatch(
+      /^Error:/,
+    );
+  expect(command).not.toHaveBeenCalled();
+  for (const name of ["builtin-trust-store", "crl-download", "crl-use"]) {
+    read();
+    expect(
+      await run(resetTool, {
+        menu,
+        properties: Object.fromEntries(Object.entries(properties).filter(([k]) => k !== name)),
+      }),
+    ).toContain(name);
+  }
+  read();
+  const plan = JSON.parse((await run(resetTool, request)) as string);
+  expect(plan.command.replaceAll('"', "")).toBe(
+    "/certificate settings reset builtin-trust-store=logging,dns,reverse-proxy crl-download=yes crl-use=yes crl-store=system",
+  );
+  const approved = { ...request, confirm_target: plan.confirm_target };
+  read("untrusted");
+  expect(await run(resetTool, approved)).toContain("state changed");
+  for (const [overrides, check] of [
+    [{ "builtin-trust-store": "dns,reverse-proxy,logging" }, "verified"],
+    [{ "builtin-trust-store": "dns,logging" }, "unconfirmed"],
+    [{ "crl-use": false }, "unconfirmed"],
+    [{ "crl-store": "ram" }, "unconfirmed"],
+  ] as const) {
+    read()
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify({ ...properties, ...overrides }));
+    expect(await run(resetTool, approved)).toContain(check);
+  }
+});
+test("cloud reset excludes VPN secrets, rejects active sessions and verifies all selected fields", async () => {
+  const menu = "/ip/cloud",
+    properties = {
+      "ddns-enabled": "auto",
+      "ddns-update-interval": "120s",
+      "update-time": false,
+      "back-to-home-vpn": "revoked-and-disabled",
+      "vpn-prefer-relay-code": "EUR1",
+    };
+  const inspect = ["self reset cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join(
+    "\n",
+  );
+  const state = (mode: string, interval = "2m", relay = "EUR1") =>
+    ["auto", interval, "false", mode, relay].map((v) => `${v.length}:${v},`).join("\n");
+  const read = (mode = "revoked-and-disabled") =>
+    command.mockReset().mockResolvedValueOnce(inspect).mockResolvedValueOnce(state(mode));
+  const request = { menu, properties };
+  read("enabled");
+  expect(await run(resetTool, request)).toContain("Back To Home is active");
+  expect(command).toHaveBeenCalledTimes(2);
+  read();
+  expect(
+    await run(resetTool, {
+      menu,
+      properties: { "ddns-enabled": "auto", "ddns-update-interval": "120s", "update-time": false },
+    }),
+  ).toContain("back-to-home-vpn");
+  read();
+  const plan = JSON.parse((await run(resetTool, request)) as string);
+  expect(plan.command).toContain('[/ip cloud get back-to-home-vpn]="revoked-and-disabled"');
+  expect(plan.command.replaceAll('"', "")).toContain(
+    "/ip cloud reset ddns-enabled=auto ddns-update-interval=120s update-time=no back-to-home-vpn=revoked-and-disabled vpn-prefer-relay-code=EUR1",
+  );
+  expect(command.mock.calls[1][0]).not.toMatch(/private-key|client-config|relay-rtts/);
+  const approved = { ...request, confirm_target: plan.confirm_target };
+  read("enabled");
+  expect(await run(resetTool, approved)).toContain("active");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const [saved, result] of [
+    [state("revoked-and-disabled"), "verified"],
+    [state("enabled"), "unconfirmed"],
+    [state("revoked-and-disabled", "none"), "unconfirmed"],
+    [state("revoked-and-disabled", "2m", ""), "unconfirmed"],
+  ] as const) {
+    read().mockResolvedValueOnce("").mockResolvedValueOnce(saved);
+    expect(await run(resetTool, approved)).toContain(result);
+  }
+});
+test("advanced cloud reset verifies the published address policy", async () => {
+  const menu = "/ip/cloud/advanced",
+    properties = { "use-local-address": false };
+  const read = () =>
+    command
+      .mockReset()
+      .mockResolvedValueOnce("self reset cmd\nchild use-local-address arg")
+      .mockResolvedValueOnce('{"use-local-address":true}');
+  read();
+  const plan = JSON.parse((await run(resetTool, { menu, properties })) as string);
+  expect(plan.command).toBe("/ip cloud advanced reset use-local-address=no");
+  for (const stored of [false, true]) {
+    read()
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify({ "use-local-address": stored }));
+    expect(
+      await run(resetTool, { menu, properties, confirm_target: plan.confirm_target }),
+    ).toContain(stored ? "unconfirmed" : "verified");
+  }
+});
 test("WiFi reset verifies sparse overrides and binds the preview to the full manager list", async () => {
   const menu = "/interface/wifi/cap";
   const request = { menu, properties: { enabled: false } };

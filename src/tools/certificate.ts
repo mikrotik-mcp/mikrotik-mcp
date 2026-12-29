@@ -57,7 +57,8 @@ function storeList(value: z.infer<typeof trustStore>) {
 const builtinTrust = z.union([z.enum(["default", "untrusted"]), trustStore.unwrap()]);
 const readSettings = (ctx: ToolContext) =>
   executeMikrotikCommand(new Cmd("/certificate settings print as-value").jsonResult(true), ctx);
-function trustScope(value: unknown) {
+/** Compare complete trust scopes independently of the order RouterOS uses for services. */
+export function trustScope(value: unknown) {
   const parsed = builtinTrust.safeParse(
     typeof value === "string" && value.includes(",") ? value.split(",") : value,
   );
