@@ -14,7 +14,7 @@ import {
 } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
-import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { addSelectors, executeRuleCreate, readCreatedRule } from "./_create-rule";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 
 const positiveLimit = z.number().int().min(1).max(4294967295);
@@ -57,6 +57,37 @@ const monitorFields = z.enum([
   "sent-to-clients",
   "hits-sent-to-clients",
 ]);
+// A zero port silently removes the condition. Keep an explicit range starting at zero.
+const portPattern = (multiple: boolean) =>
+  z
+    .union([
+      z.int().min(1).max(65535),
+      z.string().refine((value) => {
+        const parts = value.replace(/^!/, "").split(",");
+        return (
+          (multiple || parts.length === 1) &&
+          parts.every((part) => {
+            if (/^\d+$/.test(part)) return +part > 0 && +part <= 65535;
+            const range = multiple && /^(\d+)-(\d+)$/.exec(part);
+            return !!range && +range[1] < +range[2] && +range[2] <= 65535;
+          })
+        );
+      }),
+    ])
+    .describe(
+      multiple
+        ? "Use ports or ranges such as 80,8000-8100. Prefix the whole list with ! to invert. Zero alone clears the match, use unset instead."
+        : "Use 1..65535 with optional ! inversion. To remove this condition use unset.",
+    );
+export const proxyFilters = {
+  "dst-port": portPattern(true),
+  "local-port": portPattern(false),
+  method: z
+    .string()
+    .regex(/^!?(GET|HEAD|POST|PUT|CONNECT|OPTIONS|DELETE|TRACE)$/i)
+    .describe("Use a documented HTTP method such as GET or !CONNECT."),
+};
+
 const scope = "/ip proxy access";
 const resolveAccessId = ruleResolver(scope);
 
@@ -206,17 +237,37 @@ export const webProxyTools: ToolModule = [
     title: "Add Web Proxy Access Rule",
     annotations: WRITE,
     description:
-      "Add an allow/deny rule to `/ip proxy access`. Order matters; place_before is an existing `.id` or zero-based row. Use dst_address to block private targets; the proxy firewall controls client sources.",
+      "Add an ordered `/ip proxy access` rule. Supply action_data for redirect and url-append. Use disabled=true to stage a rule. For place_before, supply an existing `.id` or zero-based row. Use dst_address to block private targets and review client sources in the firewall.",
     inputSchema: {
-      action: z.enum(["allow", "deny"]),
+      action: z.enum(["allow", "deny", "redirect", "url-append"]),
+      action_data: z.string().min(1).optional(),
+      dst_host: z.string().min(1).optional(),
+      path: z.string().min(1).optional(),
+      method: proxyFilters.method.optional(),
+      dst_port: proxyFilters["dst-port"].optional(),
+      local_port: proxyFilters["local-port"].optional(),
+      disabled: z.boolean().optional(),
+      copy_from: addSelectors.copy_from,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       comment: z.string().optional(),
       place_before: z.string().optional(),
     },
     async handler(a, ctx) {
+      if ((a.action === "redirect" || a.action === "url-append") !== (a.action_data !== undefined))
+        return "Error: Redirect and url-append require action_data. Omit it for allow and deny.";
+      if (a.copy_from && !(await resolveAccessId(a.copy_from, ctx)))
+        return "Error: Missing source rule.";
       const cmd = new Cmd(`${scope} add`)
         .set("action", a.action)
+        .opt("action-data", a.action_data)
+        .opt("dst-host", a.dst_host)
+        .opt("path", a.path)
+        .opt("method", a.method)
+        .opt("dst-port", a.dst_port)
+        .opt("local-port", a.local_port)
+        .bool("disabled", a.disabled)
+        .opt("copy-from", a.copy_from)
         .opt("src-address", a.src_address)
         .opt("dst-address", a.dst_address)
         .opt("comment", a.comment);

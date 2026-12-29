@@ -12251,6 +12251,11 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/kid-control",
+              "/ip/kid-control/device",
+              "/ip/proxy/access",
+              "/ip/proxy/cache",
+              "/ip/proxy/direct",
               "/ip/traffic-flow/target",
               "/ip/firewall/service-port",
               "/ip/hotspot/service-port",
@@ -15172,6 +15177,11 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/kid-control",
+              "/ip/kid-control/device",
+              "/ip/proxy/access",
+              "/ip/proxy/cache",
+              "/ip/proxy/direct",
               "/ip/traffic-flow/target",
               "/ip/firewall/service-port",
               "/ip/hotspot/service-port",
@@ -15407,7 +15417,6 @@
               "/ip/hotspot/walled-garden",
               "/ip/media",
               "/interface/lte",
-              "/ip/proxy/access",
               "/interface/macsec/profile",
               "/system/keymat-provider",
               "/user-manager/payment",
@@ -15439,10 +15448,6 @@
               "/ip/hotspot/ip-binding",
               "/ip/hotspot/user/profile",
               "/ip/hotspot/walled-garden/ip",
-              "/ip/kid-control",
-              "/ip/kid-control/device",
-              "/ip/proxy/cache",
-              "/ip/proxy/direct",
               "/ip/reverse-proxy",
               "/ip/socks/access",
               "/ip/socksify",
@@ -46360,14 +46365,65 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Add an allow/deny rule to `/ip proxy access`. Order matters; place_before is an existing `.id` or zero-based row. Use dst_address to block private targets; the proxy firewall controls client sources.",
+      "description": "Add an ordered `/ip proxy access` rule. Supply action_data for redirect and url-append. Use disabled=true to stage a rule. For place_before, supply an existing `.id` or zero-based row. Use dst_address to block private targets and review client sources in the firewall.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["allow", "deny"]
+            "enum": ["allow", "deny", "redirect", "url-append"]
+          },
+          "action_data": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dst_host": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^!?(GET|HEAD|POST|PUT|CONNECT|OPTIONS|DELETE|TRACE)$",
+            "description": "Use a documented HTTP method such as GET or !CONNECT."
+          },
+          "dst_port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Use ports or ranges such as 80,8000-8100. Prefix the whole list with ! to invert. Zero alone clears the match, use unset instead."
+          },
+          "local_port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Use 1..65535 with optional ! inversion. To remove this condition use unset."
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "src_address": {
             "type": "string"

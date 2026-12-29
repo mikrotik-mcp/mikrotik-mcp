@@ -741,6 +741,35 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset Kid Control and Web Proxy rules
+
+Use `reset_routeros_properties` with a disabled row. Preview the exact `menu`, `id` and `properties` first. Review the omissions and repeat the same request with the returned `confirm_target`. Changes to the saved policy invalidate the preview. The write checks the row and its disabled state again. Verify the effect on clients separately before enabling it.
+
+For `/ip/kid-control`, keep the current `name` and set `disabled=true`. On CHR 7.26rc4 omitted weekdays restored default access hours, an explicit empty day removed access for that day and a pause survived reset. The following example changes only Monday and Sunday access explicitly. Other days revert to their defaults.
+
+```json
+{
+  "menu": "/ip/kid-control",
+  "id": "*A",
+  "properties": {
+    "name": "Study",
+    "disabled": true,
+    "mon": "07:30-09:00,15h-18h",
+    "tur-mon": "16h-17h",
+    "sun": "",
+    "rate-limit": "5M/2M"
+  }
+}
+```
+
+Use whole minutes and split overnight periods at midnight. A `tur-` interval removes the rate limit during allowed time. It cannot grant access. To clear a limit, use an empty `rate-limit`. For a single adjustment use `edit_routeros_item`.
+
+For `/ip/kid-control/device`, add a new device with a unicast `mac-address` and the exact profile name in `user`. A reset requires a static disabled device, its existing name, MAC and user, and `disabled=true`. Omitting the assignment in a direct CLI reset can leave an all-zero MAC and an empty profile.
+
+For `/ip/proxy/access`, `/ip/proxy/cache` and `/ip/proxy/direct`, specify `disabled=true`, `action` and every condition to retain. Omitted conditions can turn a narrow match into a catch-all. Use `unset` on an edit to remove filters. A standalone zero in a port list can disappear silently. Prefix a method or port list with `!` to invert the match.
+
+For access rules, explicitly supply `action-data` when selecting `redirect` or `url-append`. A previous URL can resurface when changing back from `deny`. The dedicated `add_web_proxy_access_rule` uses `action_data`, `dst_host`, `dst_port`, `local_port`, `path`, `method` and `disabled`. Use `copy_from` with a stable source ID and `place_before` to control rule order.
+
 ## Reset stopped containers and disabled list entries
 
 Use `update_container` for ordinary changes. On CHR 7.26rc4 even a comment or an unset operation could switch the restart policy to `always` when `restart-interval` was positive. The update, comment and unset tools now preserve the existing policy unless you explicitly change it. Use whole seconds for `stop_time` and `restart_interval`. Healthcheck timers accept whole milliseconds with a one-second minimum except for `healthcheck_start_period`, which can be zero. Nonzero memory limits start at 1 MiB. The tools send `1.5M` as 1572864 bytes to avoid truncation.

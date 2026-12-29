@@ -1485,6 +1485,11 @@ export const resetSettingsFields: FieldMap = {
 };
 const otherResetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/kid-control": rowSetFields["/ip/kid-control"]!,
+  "/ip/kid-control/device": rowSetFields["/ip/kid-control/device"]!,
+  "/ip/proxy/access": rowSetFields["/ip/proxy/access"]!,
+  "/ip/proxy/cache": rowSetFields["/ip/proxy/cache"]!,
+  "/ip/proxy/direct": rowSetFields["/ip/proxy/direct"]!,
   "/ip/traffic-flow/target": rowSetFields["/ip/traffic-flow/target"]!,
   "/ip/firewall/service-port": rowSetFields["/ip/firewall/service-port"]!,
   "/ip/hotspot/service-port": rowSetFields["/ip/hotspot/service-port"]!,

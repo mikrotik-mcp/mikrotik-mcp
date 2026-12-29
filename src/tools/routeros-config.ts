@@ -17,7 +17,7 @@ import {
 import { cloudInterval } from "./ip-cloud";
 import { trustScope } from "./certificate";
 import { bandwidthSessions, bandwidthPort, bandwidthPrefix } from "./tool-bandwidth-server";
-import { cacheSize, kibibytes } from "./web-proxy";
+import { cacheSize, kibibytes, proxyFilters } from "./web-proxy";
 import {
   logActionMenu,
   logActionError,
@@ -430,7 +430,18 @@ const firewallHelper = "/ip/firewall/service-port";
 const hotspotHelper = "/ip/hotspot/service-port";
 const layer7 = "/ip/firewall/layer7-protocol";
 const mappingMenus = new Set(["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"]);
-const verifiedIpRows = new Set([flowMenu, firewallHelper, hotspotHelper, layer7, ...mappingMenus]);
+const kidControl = "/ip/kid-control",
+  kidDevice = "/ip/kid-control/device";
+const proxyRules = ["/ip/proxy/access", "/ip/proxy/cache", "/ip/proxy/direct"];
+const policyRows = new Set([kidControl, kidDevice, ...proxyRules]);
+const verifiedIpRows = new Set([
+  flowMenu,
+  firewallHelper,
+  hotspotHelper,
+  layer7,
+  ...mappingMenus,
+  ...policyRows,
+]);
 
 function helperPorts(minimum: 0 | 1) {
   return scalarText(
@@ -692,7 +703,77 @@ const memoryLimit = scalarText(
       "Use unlimited, zero or a binary size of at least 1MiB. Fractional sizes must resolve to whole bytes.",
     ),
 );
+/** A blank day blocks access. Unlimited-rate windows never grant access by themselves. */
+const kidWindow = z
+  .string()
+  .refine(
+    (value) =>
+      value === "" ||
+      value.split(",").every((range) => {
+        const parts = range.split("-");
+        if (parts.length !== 2) return false;
+        const [start, end] = parts.map((part) => {
+          if (part.includes(":") && !/^\d{1,2}:[0-5]\d(?::00)?$/.test(part)) return null;
+          return routerOSDurationNanos(part);
+        });
+        const minute = 60000000000n;
+        return (
+          start != null &&
+          end != null &&
+          start < end &&
+          end <= 1440n * minute &&
+          start % minute === 0n &&
+          end % minute === 0n
+        );
+      }),
+  )
+  .describe(
+    "Use ordered endpoints in whole minutes within one day, e.g. 07:30-09:00,15h-18h. Empty clears that day's windows. Split overnight ranges at midnight.",
+  );
+const kidRate = scalarText(
+  z
+    .string()
+    .refine((value) => {
+      if (value === "") return true;
+      const parts = value.split(/ +/);
+      return (
+        parts.length <= 6 &&
+        parts.every((part, index) => {
+          if (index === 4) return /^[0-8]$/.test(part);
+          const pair = part.split("/");
+          return (
+            pair.length <= 2 &&
+            pair.some(Boolean) &&
+            pair.every((v) => !v || (index === 3 ? /^\d+$/ : /^\d+[kKmM]?$/).test(v))
+          );
+        })
+      );
+    })
+    .describe(
+      "Use whole rates such as 3M or 2M/1M, optionally followed by burst rate, threshold, seconds, priority and minimum rate. Empty clears the limit.",
+    ),
+);
+const kidName = z
+  .string()
+  .refine((v) => !!v.trim())
+  .describe("Use a nonempty exact name.");
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [kidControl]: {
+    name: kidName,
+    "rate-limit": kidRate,
+    ...Object.fromEntries(
+      ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].flatMap((day) => [
+        [day, kidWindow],
+        [`tur-${day}`, kidWindow],
+      ]),
+    ),
+  },
+  [kidDevice]: {
+    name: kidName,
+    user: kidName,
+    "mac-address": z.mac().refine(unicastMac).describe("Use a nonzero unicast MAC address."),
+  },
+  ...Object.fromEntries(proxyRules.map((menu) => [menu, proxyFilters])),
   "/container/config": {
     "memory-high": memoryLimit,
     "memory-max": memoryLimit,
@@ -1317,6 +1398,23 @@ async function ipRowError(
   changes: NonNullable<z.infer<typeof properties>>,
   row?: string,
 ) {
+  if (policyRows.has(menu) && operation === "reset") {
+    if (changes.disabled !== true)
+      return "Error: Select a disabled policy row and specify disabled=true.";
+    if (proxyRules.includes(menu) && !changes.action)
+      return "Error: Supply the action explicitly. A reset can remove all match conditions.";
+    if ((menu === kidControl || menu === kidDevice) && !changes.name)
+      return "Error: Repeat the current Kid Control name.";
+  }
+  if (menu === kidDevice) {
+    if (operation !== "set" && !changes["copy-from"] && (!changes.user || !changes["mac-address"]))
+      return "Error: Supply the MAC address and exact Kid Control profile in user.";
+    if (changes.user !== undefined) {
+      const profile = new Cmd("/ip kid-control print count-only where").set("name", changes.user);
+      if ((await executeMikrotikCommand(profile.build(), ctx)).trim() !== "1")
+        return "Error: Use the exact name of one existing Kid Control profile.";
+    }
+  }
   if (operation === "reset") {
     if (
       (menu === firewallHelper || menu === hotspotHelper) &&
@@ -1394,11 +1492,11 @@ async function verifyRowSettings(
     "isolate-controllers": false,
   };
   for (const key of unset) {
-    if (key === "forced-ip") check.raw("and !forced-ip");
+    if (key === "forced-ip" || path.startsWith("/ip proxy ")) check.raw("and").switch(key, false);
     else matchSettings(check, { [key]: defaults[key] });
   }
   for (const [key, value] of Object.entries(changes)) {
-    if (key === "copy-from") continue;
+    if (key === "copy-from" || key === "place-before") continue;
     if ((key === "controllers" || key === "comment" || key === "ports") && value === "")
       check.raw("and").switch(key, false);
     else matchSettings(check, { [key]: value });
@@ -2238,6 +2336,13 @@ async function applyFields(
         return "Error: interval requires CUPS.";
     }
   }
+  // Switching away from a redirect hides its data. Switching back can reactivate an old URL.
+  if (
+    menu === "/ip/proxy/access" &&
+    (changes.action === "redirect" || changes.action === "url-append") &&
+    !changes["action-data"]
+  )
+    return "Error: Specify action-data explicitly for redirect or url-append.";
   if (menu === "/ip/proxy/access" && changes["action-data"] !== undefined) {
     const source = row ?? changes["copy-from"];
     if (changes.action === undefined && typeof source === "string") {
@@ -3487,6 +3592,13 @@ export const routerConfigTools: ToolModule = [
       const warning =
         resetWarnings[menu] ??
         containerWarning[menu] ??
+        (proxyRules.includes(menu)
+          ? "Select a disabled rule and specify disabled=true and action. Repeat every condition you need. Omitted filters can leave an unrestricted match. Supply action-data explicitly for redirect or url-append."
+          : menu === kidControl
+            ? "Repeat name and disabled=true on a disabled profile. Omitted days restore factory hours. A blank day grants no access. tur-* removes rate limits only during allowed time. Pauses can survive reset."
+            : menu === kidDevice
+              ? "Repeat the name, mac-address and exact profile in user on a disabled static device. Specify disabled=true. Omission can erase the assignment."
+              : undefined) ??
         (manager
           ? "Keep User Manager off and repeat the existing name or profile and limitation pair. Include profile display name and price, limit schedule, group methods or attribute IDs. For users and routers supply disabled=true and replacement secret. Repeat the group and any OTP key via otp_secret for users, address and protocol for routers. Omitted overrides may clear quotas, schedules or attributes. Check all dependent subscribers before enabling."
           : undefined) ??
@@ -3751,22 +3863,33 @@ export const routerConfigTools: ToolModule = [
           ? String(properties.name)
           : undefined;
       const service = Object.hasOwn(serviceResetFields, menu);
+      // Recheck identity at write time. Reset otherwise accepts a blank user and all-zero MAC.
+      const policy =
+        id && policyRows.has(menu)
+          ? new Cmd("where").set(".id", id).raw("and disabled=yes")
+          : undefined;
+      if (policy && (menu === kidControl || menu === kidDevice))
+        policy.raw("and").set("name", properties.name!);
+      if (policy && menu === kidDevice)
+        policy
+          .raw("and !dynamic and")
+          .set("mac-address", properties["mac-address"]!)
+          .raw("and")
+          .set("user", properties.user!);
       const snapshot = async () => {
         if (guarded) return guarded.snapshot();
         if (firewall && id) return firewallSnapshot(ctx, path, id);
         if (menu === logActionMenu && id) return logResetState(ctx, id);
         if (service) return readServiceState(ctx, menu, path, args);
-        if (id && !(await exists(path, id, ctx, guard, currentName))) return;
-        if (id && (dhcp || list)) {
-          // Bind only writable state. Keep script bodies and previous list URLs on the router.
+        if (id && !policy && !(await exists(path, id, ctx, guard, currentName))) return;
+        if (id && (dhcp || list || policy)) {
+          // Bind the policy, including pauses but excluding counters. Keep URLs and scripts on the router.
           const fields = fieldsOf(spec, true);
+          const keysToRead = [...fields.values, ...fields.switches].filter((k) => args.has(k));
+          if (menu === kidControl) keysToRead.push("paused");
           const query = new Cmd(`${path} print as-value`)
-            .set(
-              "proplist",
-              [...fields.values, ...fields.switches].filter((k) => args.has(k)).join(","),
-            )
-            .raw("where")
-            .set(".id", id);
+            .set("proplist", keysToRead.join(","))
+            .raw(policy?.build() ?? new Cmd("where").set(".id", id).build());
           if (list) query.raw("and disabled=yes").raw(adlistGuard(!!properties.url));
           const digest = await executeMikrotikCommand(
             `:local rows [${query.build()}]; :if ([:len $rows]=1) do={ :put [:convert [:serialize to=json options=json.no-string-conversion value=$rows] from=raw to=hex transform=sha512] }`,
@@ -3816,6 +3939,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && policy)
+        return "Error: Verify the disabled rule or exact Kid Control assignment and refresh the table.";
       if (!before && container)
         return "Error: Check the exact disabled list entry or stopped container, current storage, image, interface and protected overrides.";
       if (!before && manager)
@@ -3869,17 +3994,19 @@ export const routerConfigTools: ToolModule = [
         account?.preview ??
         (cmr_identity_secret
           ? disabledCmr(path, new Cmd(cmd.build()).set("local-id", "<cmr_identity_secret>").build())
-          : guarded
-            ? guarded.preview
-            : firewall && id
-              ? guardedFirewallReset(cmd, path, id)
-              : menu === "/ip/cloud" && args.has("back-to-home-vpn")
-                ? `:if ([/ip cloud get back-to-home-vpn]="revoked-and-disabled") do={ ${cmd.build()} } else={ :put "changed" }`
-                : menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
-                  ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
-                  : list && id
-                    ? guardAdlist(cmd, id, !!properties.url).build()
-                    : cmd.build());
+          : policy
+            ? `:if ([:len [${path} find ${policy.build()}]]=1) do={ ${cmd.build()} } else={ :put "skipped" }`
+            : guarded
+              ? guarded.preview
+              : firewall && id
+                ? guardedFirewallReset(cmd, path, id)
+                : menu === "/ip/cloud" && args.has("back-to-home-vpn")
+                  ? `:if ([/ip cloud get back-to-home-vpn]="revoked-and-disabled") do={ ${cmd.build()} } else={ :put "changed" }`
+                  : menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
+                    ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
+                    : list && id
+                      ? guardAdlist(cmd, id, !!properties.url).build()
+                      : cmd.build());
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
       const approval = fingerprintOf("reset_routeros_properties", ctx.device, [
@@ -4737,7 +4864,12 @@ export const routerConfigTools: ToolModule = [
             return "Error: Duplicate or inaccessible Netinstall target.";
         }
       } else if (
-        !(await exists(path, id, ctx, mappingMenus.has(menu) ? "and !dynamic" : undefined))
+        !(await exists(
+          path,
+          id,
+          ctx,
+          mappingMenus.has(menu) || menu === kidDevice ? "and !dynamic" : undefined,
+        ))
       )
         return "Error: Expected a single accessible row.";
       if (

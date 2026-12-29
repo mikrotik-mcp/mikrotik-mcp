@@ -72,15 +72,23 @@ No tool-specific parameters.
 
 **Add Web Proxy Access Rule** · Risk: **write**
 
-Add an allow/deny rule to `/ip proxy access`. Order matters; place_before is an existing `.id` or zero-based row. Use dst_address to block private targets; the proxy firewall controls client sources.
+Add an ordered `/ip proxy access` rule. Supply action_data for redirect and url-append. Use disabled=true to stage a rule. For place_before, supply an existing `.id` or zero-based row. Use dst_address to block private targets and review client sources in the firewall.
 
-| Parameter      | Required | Definition                                  |
-| -------------- | -------- | ------------------------------------------- |
-| `action`       | Yes      | `{"type":"string","enum":["allow","deny"]}` |
-| `src_address`  | No       | `{"type":"string"}`                         |
-| `dst_address`  | No       | `{"type":"string"}`                         |
-| `comment`      | No       | `{"type":"string"}`                         |
-| `place_before` | No       | `{"type":"string"}`                         |
+| Parameter      | Required | Definition                                                                                                                                                                                                       |
+| -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`       | Yes      | `{"type":"string","enum":["allow","deny","redirect","url-append"]}`                                                                                                                                              |
+| `action_data`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                |
+| `dst_host`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                |
+| `path`         | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                |
+| `method`       | No       | Use a documented HTTP method such as GET or !CONNECT. `{"type":"string","pattern":"^!?(GET\|HEAD\|POST\|PUT\|CONNECT\|OPTIONS\|DELETE\|TRACE)$"}`                                                                |
+| `dst_port`     | No       | Use ports or ranges such as 80,8000-8100. Prefix the whole list with ! to invert. Zero alone clears the match, use unset instead. `{"anyOf":[{"type":"integer","minimum":1,"maximum":65535},{"type":"string"}]}` |
+| `local_port`   | No       | Use 1..65535 with optional ! inversion. To remove this condition use unset. `{"anyOf":[{"type":"integer","minimum":1,"maximum":65535},{"type":"string"}]}`                                                       |
+| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                                                             |
+| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                             |
+| `src_address`  | No       | `{"type":"string"}`                                                                                                                                                                                              |
+| `dst_address`  | No       | `{"type":"string"}`                                                                                                                                                                                              |
+| `comment`      | No       | `{"type":"string"}`                                                                                                                                                                                              |
+| `place_before` | No       | `{"type":"string"}`                                                                                                                                                                                              |
 
 ## remove_web_proxy_access_rule
 

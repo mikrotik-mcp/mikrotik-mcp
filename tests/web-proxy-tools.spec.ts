@@ -53,6 +53,44 @@ test("proxy access insertion resolves an ordinal before writing and reads its as
   expect(result).toContain("created successfully (id *C)");
 });
 
+test("stage a proxy rule with inverted selectors and an explicit destination", async () => {
+  const name = "add_web_proxy_access_rule";
+  const schema = z.object(webProxyTools.find((t) => t.name === name)!.inputSchema!);
+  for (const bad of [
+    { dst_port: "80,0" },
+    { local_port: 65536 },
+    { dst_port: "1-0" },
+    { method: "unknown" },
+    { copy_from: "all" },
+  ])
+    expect(schema.safeParse({ action: "deny", ...bad }).success).toBe(false);
+  for (const bad of [
+    { action: "redirect" },
+    { action: "url-append" },
+    { action: "deny", action_data: "x" },
+  ])
+    expect(await run(webProxyTools, name, bad)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("0 X action=url-append disabled=yes");
+  const args = schema.parse({
+    copy_from: "*A",
+    action: "url-append",
+    action_data: "lab=1",
+    method: "!POST",
+    dst_host: "*.example.invalid",
+    path: "/lab/*",
+    dst_port: "!443,8000-8100",
+    local_port: "!8080",
+    disabled: true,
+  });
+  await run(webProxyTools, name, args);
+  const sent = command.mock.calls[1]![0].replaceAll('"', "");
+  for (const [key, value] of Object.entries(args))
+    expect(sent).toContain(`${key.replaceAll("_", "-")}=${value === true ? "yes" : String(value)}`);
+});
 test("proxy access move uses a stable ID instead of an ordinal", async () => {
   let moved = false;
   command.mockImplementation(async (text) => {

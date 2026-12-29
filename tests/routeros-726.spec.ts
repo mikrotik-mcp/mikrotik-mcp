@@ -1564,6 +1564,8 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu.startsWith("/openflow") ||
                   menu === "/ip/nat-pmp/interfaces" ||
                   menu === "/ip/upnp/interfaces" ||
+                  menu.startsWith("/ip/kid-control") ||
+                  menu.startsWith("/ip/proxy/") ||
                   menu === "/ip/firewall/layer7-protocol" ||
                   menu === "/ip/ipsec/mode-config" ||
                   menu === "/ip/ipsec/policy/group" ||
@@ -1573,6 +1575,8 @@ test("generic add validates selectors and verifies the inserted position in each
                 ? "1"
                 : "*F\n*A",
         );
+      if (menu.startsWith("/ip/proxy/") && field === "place-before")
+        command.mockResolvedValueOnce("*F\n*A");
       const result = await create("*A");
       expect(
         command.mock.calls.find(([cmd]) => cmd.startsWith(":put [") && cmd.includes(" add "))?.[0],
@@ -1742,6 +1746,7 @@ test("proxy action data is only applied to redirects and URL appends, including 
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1");
   expect(await create({ "copy-from": "*A" })).toContain("verified *F");
   expect(command.mock.calls[2]?.[0]).toContain(

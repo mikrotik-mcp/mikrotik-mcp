@@ -5,7 +5,58 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["allow", "deny"]
+      "enum": ["allow", "deny", "redirect", "url-append"]
+    },
+    "action_data": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "type": "string",
+      "pattern": "^!?(GET|HEAD|POST|PUT|CONNECT|OPTIONS|DELETE|TRACE)$",
+      "description": "Use a documented HTTP method such as GET or !CONNECT."
+    },
+    "dst_port": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Use ports or ranges such as 80,8000-8100. Prefix the whole list with ! to invert. Zero alone clears the match, use unset instead."
+    },
+    "local_port": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Use 1..65535 with optional ! inversion. To remove this condition use unset."
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "src_address": {
       "type": "string"

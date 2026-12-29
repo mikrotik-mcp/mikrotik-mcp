@@ -45,6 +45,11 @@ beforeEach(() => {
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const checkedIpRows = [
+  "/ip/kid-control",
+  "/ip/kid-control/device",
+  "/ip/proxy/access",
+  "/ip/proxy/cache",
+  "/ip/proxy/direct",
   "/ip/traffic-flow/target",
   "/system/logging/action",
   ...mappingRows,
@@ -72,6 +77,11 @@ function sample(menu: string, spec: FieldList) {
     return {
       properties: { "packet-types": "access-accept" },
       expected: "packet-types=access-accept",
+    };
+  if (menu === "/ip/kid-control/device" && spec.values?.includes("copy-from"))
+    return {
+      properties: { "mac-address": "02:00:00:00:00:AB", user: "lab" },
+      expected: "mac-address=02:00:00:00:00:AB user=lab",
     };
   if (mappingRows.includes(menu) && spec.values?.includes("copy-from"))
     return {
@@ -263,7 +273,9 @@ test("every supported table edit binds exactly one present row and one selected 
       ? `:put [:serialize to=json options=json.no-string-conversion value=[${path} print as-value where .id=*A]]`
       : `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
-      mappingRows.includes(menu) ? `${check} and !dynamic` : check,
+      mappingRows.includes(menu) || menu === "/ip/kid-control/device"
+        ? `${check} and !dynamic`
+        : check,
       `${path} set numbers=*A ${expected}`,
       menu === "/ip/socksify"
         ? `${check} and !dynamic and ${expected}`
@@ -818,7 +830,7 @@ test("all creation menus discover their own fields and check the returned stable
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
     if (transfer || mappingRows.includes(menu)) command.mockResolvedValueOnce("0");
-    if (menu === provider) command.mockResolvedValueOnce("1");
+    if (menu === provider || menu === "/ip/kid-control/device") command.mockResolvedValueOnce("1");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
@@ -845,6 +857,9 @@ test("all creation menus discover their own fields and check the returned stable
             '/interface ethernet print count-only where name="ether3" and !slave',
             '/interface macsec print count-only where interface="ether3"',
           ]
+        : []),
+      ...(menu === "/ip/kid-control/device"
+        ? ["/ip kid-control print count-only where name=lab"]
         : []),
       ...(mappingRows.includes(menu) ? [`${path} print count-only where interface=ether2`] : []),
       ...(subvolume ? [`:put [:len [${find}]]`] : []),
@@ -1581,6 +1596,170 @@ test("numeric versions work as strings or numbers and dotted names use the right
   expect(command.mock.calls.at(-2)?.[0]).toContain("channel.band=6ghz-be");
 });
 const resetTool = "reset_routeros_properties";
+
+const proxyRule = {
+  "src-address": "192.0.2.0/24",
+  "dst-address": "198.51.100.10",
+  "dst-port": "80,8000-8100",
+  "local-port": 8080,
+  "dst-host": "*.example.invalid",
+  path: "/test/*",
+  method: "GET",
+  action: "deny",
+  disabled: true,
+  comment: "reviewed",
+};
+const policies: [string, Record<string, unknown>][] = [
+  [
+    "/ip/kid-control",
+    {
+      name: "Study",
+      disabled: true,
+      "rate-limit": "5M/2M",
+      sun: "",
+      "tur-sun": "",
+      mon: "07:30-09:00,15h-18h",
+      "tur-mon": "2h-2h30m",
+      tue: "0s-1d",
+      "tur-tue": "2h-2h30m",
+      wed: "1.5h-3.5h",
+      "tur-wed": "2h-2h30m",
+      thu: "8h-18h",
+      "tur-thu": "2h-2h30m",
+      fri: "8h-18h",
+      "tur-fri": "2h-2h30m",
+      sat: "0-24h",
+      "tur-sat": "2h-2h30m",
+    },
+  ],
+  [
+    "/ip/kid-control/device",
+    { name: "Tablet", disabled: true, "mac-address": "02:00:00:00:03:47", user: "Study" },
+  ],
+  [
+    "/ip/proxy/access",
+    { ...proxyRule, action: "redirect", "action-data": "https://lab.invalid/blocked" },
+  ],
+  [
+    "/ip/proxy/cache",
+    {
+      ...proxyRule,
+      method: "!POST",
+      "local-port": "!8080",
+      "dst-port": "!443,8000-8100",
+      "src-address": "!192.0.2.0/24",
+    },
+  ],
+  ["/ip/proxy/direct", proxyRule],
+];
+test.each(policies)(
+  "reset %s binds disabled state and checks each requested setting",
+  async (menu, properties) => {
+    const spec = resetFields[menu]!;
+    const fields = `${spec.values} ${spec.switches}`.split(" ");
+    expect(Object.keys(properties).sort()).toEqual([...fields].sort());
+    const request = { menu, properties, id: "*A" };
+    let saved = "a".repeat(128),
+      result = "1";
+    command.mockImplementation(async (text) => {
+      if (text.includes("/console inspect"))
+        return ["self reset cmd", "child numbers arg", ...fields.map((k) => `child ${k} arg`)].join(
+          "\n",
+        );
+      if (text.includes("print count-only where name=")) return "1";
+      if (text.includes("print as-value")) return saved;
+      if (text.includes(" reset numbers=")) return "";
+      if (text.includes("print count-only")) return result;
+      throw new Error("Unexpected policy command");
+    });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    expect(plan.command).toContain("find where .id=*A and disabled=yes");
+    if (menu.startsWith("/ip/kid-control"))
+      expect(plan.command).toContain(`and name=${String(properties.name)}`);
+    if (menu.endsWith("/device"))
+      expect(plan.command).toContain(
+        "and !dynamic and mac-address=02:00:00:00:03:47 and user=Study",
+      );
+    const write = plan.command.split(" reset numbers=*A ")[1]!.replaceAll('"', "");
+    for (const [k, v] of Object.entries(properties))
+      expect(write).toContain(`${k}=${v === true ? "yes" : String(v)}`);
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    saved = "";
+    expect(await run(resetTool, apply)).toContain("disabled rule");
+    saved = "b".repeat(128);
+    expect(await run(resetTool, apply)).toContain("changed");
+    expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+    saved = "a".repeat(128);
+    expect(await run(resetTool, apply)).toContain("verified");
+    expect(command.mock.calls.at(-3)?.[0]).toBe(plan.command);
+    for (const field of fields) expect(command.mock.calls.at(-1)?.[0]).toContain(`and ${field}=`);
+    result = "0";
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+  },
+);
+test("reject ambiguous policy resets and rounded schedules before mutation", async () => {
+  for (const [menu, properties] of policies) {
+    expect(
+      await run(resetTool, { menu, id: "*A", properties: { ...properties, disabled: false } }),
+    ).toContain("disabled");
+    expect(await run(resetTool, { menu, id: "*A", properties: { disabled: true } })).toMatch(
+      /^Error:/,
+    );
+  }
+  const add = (menu: string, properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  for (const mon of [
+    "1h-1h",
+    "23h-5h",
+    "00:00-24:01",
+    "7:60-10:00",
+    "0.1s-1h",
+    "1s-2h",
+    "7h-8h,",
+    "0-1h-2h",
+  ]) {
+    for (const key of ["mon", "tur-wed"])
+      expect(await add("/ip/kid-control", { [key]: mon })).toContain("whole minutes");
+  }
+  for (const rate of ["3G", "1.5M", "1M/2M/3M", "3M 4M 2M 5s", "3M 4M 2M 5 9"])
+    expect(await add("/ip/kid-control", { "rate-limit": rate })).toContain("whole rates");
+  const device = "/ip/kid-control/device";
+  for (const properties of [
+    { user: "Study" },
+    { "mac-address": "02:00:00:00:00:AB" },
+    { "mac-address": "00:00:00:00:00:00", user: "Study" },
+  ])
+    expect(await add(device, properties)).toMatch(/^Error:/);
+  for (const properties of [
+    { "dst-port": 0 },
+    { "dst-port": "!0,443" },
+    { "dst-port": "81-80" },
+    { "local-port": "!65536" },
+    { method: "wrong" },
+    { action: "redirect" },
+    { action: "url-append" },
+  ])
+    expect(await add("/ip/proxy/access", properties)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await add(device, policies[1]![1])).toContain("exact name");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test("proxy unset checks that the original row no longer has the selected matches", async () => {
+  const menu = "/ip/proxy/cache";
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      confirm_target: `${menu} *A`,
+      id: "*A",
+      unset: ["method", "dst-port"],
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/ip proxy cache print count-only where .id=*A and !method and !dst-port",
+  );
+});
 const poolReset = { menu: "/ip/pool", id: "*A", properties: { ranges: "192.0.2.5-192.0.2.10" } };
 const inspectReset = "self reset cmd\nchild numbers arg\nchild ranges arg\nchild comment arg";
 function readPool(state = "*A name=old") {
