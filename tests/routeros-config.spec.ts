@@ -310,7 +310,9 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/ip/reverse-proxy"
         ? `${check} and !dynamic`
         : check,
-      `${path} set numbers=*A ${expected}`,
+      menu === "/zerotier/peer/hint"
+        ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
+        : `${path} set numbers=*A ${expected}`,
       menu === "/ip/socksify"
         ? `${check} and !dynamic and ${expected}`
         : staged ||
@@ -2120,6 +2122,82 @@ test("L2TPv3 cookies stay out of RouterOS logs", () => {
 });
 const linkCases: typeof hotspotCases = [
   [
+    "/zerotier",
+    {
+      name: "zt363",
+      port: 10363,
+      disabled: true,
+      interfaces: "none",
+      "route-distance": 17,
+      "backup-priorities": "ether1:1",
+      comment: "audit363",
+    },
+    { zerotier_identity_secret: `1234abc363:0:${"a".repeat(128)}:${"b".repeat(128)}` },
+  ],
+  [
+    "/zerotier/controller",
+    {
+      disabled: true,
+      name: "net363",
+      instance: "zt363",
+      private: true,
+      broadcast: false,
+      "ip-range": "192.0.2.20-192.0.2.30",
+      "ip6-range": "fd00:363::10-fd00:363::20",
+      "ip6-6plane": true,
+      "ip6-rfc4193": true,
+      routes: "192.0.2.0/24,198.51.100.0/24@192.0.2.1,fd00:363::/64",
+      mtu: 1400,
+      "multicast-limit": 41,
+      comment: "audit363",
+      network: "0123456789012363",
+    },
+    {},
+  ],
+  [
+    "/zerotier/controller/member",
+    {
+      disabled: true,
+      name: "member363",
+      network: "net363",
+      "zt-address": "aa36300001",
+      authorized: false,
+      bridge: false,
+      "ip-address": "192.0.2.6,fd00:363::6",
+      comment: "audit363",
+    },
+    {},
+  ],
+  [
+    "/zerotier/interface",
+    {
+      disabled: true,
+      name: "if363",
+      instance: "zt363",
+      "allow-default": false,
+      "allow-managed": true,
+      "allow-global": false,
+      "disable-running-check": true,
+      "arp-timeout": "1m",
+      comment: "audit363",
+      network: "0123456789012363",
+    },
+    {},
+  ],
+  [
+    "/zerotier/peer/hint",
+    {
+      disabled: true,
+      instance: "zt363",
+      addresses: "192.0.2.4/10364,2001:db8::4/10364",
+      comment: "audit363",
+      identity:
+        "abcdef3630:0:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    },
+    {},
+  ],
+
+  [
     "/interface/wireguard",
     {
       disabled: true,
@@ -3324,6 +3402,42 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu.startsWith("/zerotier")) {
+      const wrong = (changes: Record<string, unknown>) =>
+        run(resetTool, { ...request, properties: { ...properties, ...changes } });
+      expect(await wrong({ disabled: false })).toContain("Error:");
+      if (menu === "/zerotier") {
+        expect(plan.command).toContain("/zerotier controller find where instance=zt363");
+        expect(plan.command).toContain("/zerotier interface find where instance=zt363");
+        expect(plan.command).toContain("identity.public~");
+        expect(await wrong({ port: 0 })).toContain("Error:");
+        const kept = JSON.parse(
+          z.string().parse(await run(resetTool, { menu, id: "*A", properties })),
+        );
+        expect(kept.command).toContain('identity=($original->"identity")');
+        expect(kept.command).toContain('[:len ($original->"identity")]=270');
+      } else if (menu === "/zerotier/controller/member") {
+        expect(plan.command).toContain("name=net363 and disabled=yes and private=yes");
+        expect(await wrong({ authorized: true })).toContain("Error:");
+      } else {
+        expect(plan.command).toContain("name=zt363 and disabled=yes and state=disabled");
+        if (menu === "/zerotier/controller") {
+          expect(await wrong({ private: false })).toContain("Error:");
+          expect(await wrong({ routes: "192.0.2.0/24@2001:db8::1" })).toContain("Error:");
+          const minimal = { ...properties };
+          delete minimal.routes;
+          delete minimal["ip-range"];
+          const preview = JSON.parse(
+            z.string().parse(await run(resetTool, { ...request, properties: minimal })),
+          );
+          expect(preview.command).toContain("and !routes");
+          expect(preview.command).toContain("and !ip-range");
+        } else if (menu === "/zerotier/interface") {
+          expect(plan.command).toContain("!dynamic and !running");
+          expect(await wrong({ "arp-timeout": "1500ms" })).toContain("Error:");
+        } else expect(await wrong({ identity: "abcd:private" })).toContain("Error:");
+      }
+    }
     if (menu === "/interface/wireguard") {
       expect(plan.command).toContain("/interface wireguard peers find where interface=wg362");
       const kept = JSON.parse(
@@ -3505,11 +3619,13 @@ test.each([
                 ? "fe12fe12"
                 : input === "hotspot_otp_secret"
                   ? "MY======"
-                  : input.startsWith("wireguard_")
-                    ? `${"M".repeat(43)}=`
-                    : input === "cak" || input === "ckn"
-                      ? "fa".repeat(16)
-                      : "other-fixture",
+                  : input === "zerotier_identity_secret"
+                    ? `1234abc364:0:${"a".repeat(128)}:${"d".repeat(128)}`
+                    : input.startsWith("wireguard_")
+                      ? `${"M".repeat(43)}=`
+                      : input === "cak" || input === "ckn"
+                        ? "fa".repeat(16)
+                        : "other-fixture",
         }),
       ).toContain("changed");
     saved = "b".repeat(128);

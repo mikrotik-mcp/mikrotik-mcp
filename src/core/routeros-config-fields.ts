@@ -2993,6 +2993,17 @@ export const accessPolicyResetFields: FieldMap = {
   "/interface/ppp-server": rowSetFields["/interface/ppp-server"]!,
 };
 export const linkResetFields: FieldMap = {
+  "/zerotier": { values: dedicatedEditFields["/zerotier"]!.values, switches: "disabled" },
+  "/zerotier/controller": rowSetFields["/zerotier/controller"]!,
+  "/zerotier/controller/member": {
+    values: "comment ip-address name network zt-address",
+    switches: "authorized bridge disabled",
+  },
+  "/zerotier/interface": {
+    values: "arp-timeout comment instance name network",
+    switches: "allow-default allow-global allow-managed disable-running-check disabled",
+  },
+  "/zerotier/peer/hint": rowSetFields["/zerotier/peer/hint"]!,
   "/interface/wireguard": {
     values: dedicatedEditFields["/interface/wireguard"]!.values,
     switches: "disabled",
@@ -3741,6 +3752,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/zerotier": { identity: "zerotier_identity_secret" },
   "/interface/wireguard": { "private-key": "wireguard_private_key" },
   "/interface/wireguard/peers": {
     "private-key": "wireguard_private_key",

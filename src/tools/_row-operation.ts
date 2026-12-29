@@ -10,6 +10,16 @@ export const rowId = z
   .regex(/^\*[0-9a-fA-F]+$/)
   .describe("Stable .id from a fresh listing");
 
+/** CHR 7.26rc4 drops omitted hint addresses even for a comment-only edit. */
+export function peerHintWrite(cmd: Cmd, id: string) {
+  const get = new Cmd("/zerotier peer hint get")
+    .set("number", id)
+    .set("value-name", "addresses")
+    .build();
+  const write = cmd.build();
+  return `:local hints [${get}]; :if ([:len $hints]>0) do={ ${write} addresses=$hints } else={ ${write} }; :if ($hints!=[${get}]) do={ :put "failure: ZeroTier addresses changed" }`;
+}
+
 // Shared leases can omit the server property entirely on RouterOS 7.25.3.
 export function matchLeaseServer(cmd: Cmd, server?: string) {
   return server === "all" ? cmd.raw("(!server or server=all)") : cmd.opt("server", server);
@@ -207,7 +217,14 @@ export function rowOperation({
       }
       const output = (
         await executeMikrotikCommand(
-          operation === "add" ? new Cmd(":put").raw(`[${cmd.build()}]`).build() : cmd.build(),
+          operation === "add"
+            ? new Cmd(":put").raw(`[${cmd.build()}]`).build()
+            : operation === "set" &&
+                id &&
+                path === "/zerotier peer hint" &&
+                a.addresses === undefined
+              ? peerHintWrite(cmd, id)
+              : cmd.build(),
           ctx,
         ).catch((error: unknown) => {
           if (a.password !== undefined || a.otp_secret !== undefined || a.tcp_md5_key !== undefined)

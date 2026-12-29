@@ -243,6 +243,9 @@ import {
   zerotierHintFields,
   zerotierIdentitySecret,
   zerotierPort,
+  zerotierPriorities,
+  zerotierControllerFields,
+  zerotierNetwork,
   wholeSecondTimer,
   mtuBytes,
   interfaceName,
@@ -281,6 +284,7 @@ import {
 } from "./_wifi-options";
 import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
 import { listEntryError, listResetCheck } from "./_address-list";
+import { peerHintWrite } from "./_row-operation";
 import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues, scaledValue } from "../core/routeros-parse";
@@ -1354,6 +1358,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/zerotier": {
     port: numericField(zerotierPort).describe(zerotierPort.description!),
+    "backup-priorities": zerotierPriorities,
     "route-distance": numericField(routeDistance()).describe("Route distance, 1..255."),
   },
   [socksify]: {
@@ -2508,6 +2513,17 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     })
     .partial(),
   "/system/ntp/key": z.object({ "key-id": numericField(keyId) }).partial(),
+  "/zerotier/interface": z
+    .object({ "arp-timeout": scalarText(wholeSecondTimer("auto")), network: zerotierNetwork })
+    .partial(),
+  "/zerotier/controller": z
+    .object({
+      ...zerotierControllerFields,
+      mtu: numericField(zerotierControllerFields.mtu),
+      "multicast-limit": numericField(zerotierControllerFields["multicast-limit"]),
+      network: z.union([zerotierNetwork, z.literal("")]),
+    })
+    .partial(),
   "/zerotier/peer/hint": z.object(zerotierHintFields),
   "/tool/netinstall": z
     .object({
@@ -3261,6 +3277,9 @@ const syncReplacement = syncPassword
   );
 const ipsecReplacement = z.string().min(1).max(512).optional();
 const resetInput = {
+  zerotier_identity_secret: zerotierIdentitySecret.describe(
+    "Optional identity replacement for an unused disabled instance only. Keep the original node offline. Omit to preserve the identity on the router.",
+  ),
   wireguard_private_key: wireguardKey
     .optional()
     .describe(
@@ -4325,6 +4344,7 @@ export const routerConfigTools: ToolModule = [
       );
       const accounts = {
         ...containerSecrets,
+        zerotier_identity_secret: parsed.zerotier_identity_secret,
         wireguard_private_key: parsed.wireguard_private_key,
         wireguard_preshared_key: parsed.wireguard_preshared_key,
         cak: parsed.cak,
@@ -5958,7 +5978,12 @@ export const routerConfigTools: ToolModule = [
       const circuitError = "Error: Supply circuit-id for this L2TPv3 interface.";
       let raw: string;
       try {
-        raw = await executeMikrotikCommand(cmd.build(), ctx);
+        raw = await executeMikrotikCommand(
+          menu === "/zerotier/peer/hint" && changes.addresses === undefined
+            ? peerHintWrite(cmd, id)
+            : cmd.build(),
+          ctx,
+        );
       } catch (error) {
         if (missingCircuit(error)) return circuitError;
         if (rotating) return "Error: Credential change unconfirmed. Verify state before retrying.";

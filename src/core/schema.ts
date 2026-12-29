@@ -128,6 +128,76 @@ export const ospfLinkTimer = z
   .describe("OSPF interval from 1 to 65535 whole seconds, e.g. 10s.");
 
 const peerAddress = z.union([z.ipv4(), z.ipv6()]);
+export const zerotierNetwork = z.string().regex(/^[a-fA-F0-9]{16}$/);
+export const zerotierPriorities = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      value === "" ||
+      value.split(",").every((item) => {
+        const i = item.lastIndexOf(":");
+        const priority = item.slice(i + 1);
+        return (
+          i > 0 &&
+          !!item.slice(0, i).trim() &&
+          /^\d+$/.test(priority) &&
+          Number(priority) <= 4294967295
+        );
+      }),
+    "Use interface:priority pairs with priorities from 0 to 4294967295.",
+  )
+  .describe(
+    "Comma-separated interface:priority pairs, e.g. ether1:1,ether2:2. An empty string clears the list.",
+  );
+function zerotierRange(address: z.ZodType<string>) {
+  return z
+    .string()
+    .trim()
+    .refine((v) => {
+      const parts = v.split("-");
+      return !v || (parts.length <= 2 && parts.every((p) => address.safeParse(p).success));
+    }, "Use one address or first-last, or an empty string to clear.");
+}
+const route4 = { address: z.ipv4(), prefix: z.cidrv4() };
+const route6 = { address: z.ipv6(), prefix: z.cidrv6() };
+export const zerotierControllerFields = {
+  "ip-range": zerotierRange(z.ipv4()).describe("IPv4 address or range. Empty clears the pool."),
+  "ip6-range": zerotierRange(z.ipv6()).describe("IPv6 address or range. Empty clears the pool."),
+  routes: z
+    .string()
+    .trim()
+    .refine(
+      (v) =>
+        !v ||
+        v.split(",").every((item) => {
+          const [dst = "", gw, ...extra] = item.trim().split("@");
+          const v6 = dst.includes(":");
+          const route = v6 ? route6 : route4;
+          return (
+            !extra.length &&
+            (route.address.safeParse(dst).success || route.prefix.safeParse(dst).success) &&
+            (gw === undefined || route.address.safeParse(gw).success)
+          );
+        }),
+      "Use destinations with optional same-family gateways.",
+    )
+    .describe(
+      "Comma-separated destinations, optionally followed by @gateway. Use an empty string to clear all routes.",
+    ),
+  mtu: z
+    .int()
+    .min(0)
+    .max(4294967295)
+    .describe(
+      "RouterOS stores an unsigned 32-bit MTU. Choose a size supported by all network members.",
+    ),
+  "multicast-limit": z
+    .int()
+    .min(0)
+    .max(4294967295)
+    .describe("Maximum multicast recipients, 0 to 4294967295."),
+};
 export const zerotierPort = z
   .int()
   .min(0)

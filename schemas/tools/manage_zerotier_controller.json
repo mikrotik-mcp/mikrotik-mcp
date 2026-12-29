@@ -22,11 +22,11 @@
     },
     "ip_range": {
       "type": "string",
-      "minLength": 1
+      "description": "IPv4 address or range. Empty clears the pool."
     },
     "ip6_range": {
       "type": "string",
-      "minLength": 1
+      "description": "IPv6 address or range. Empty clears the pool."
     },
     "ip6_rfc4193": {
       "type": "boolean"
@@ -36,12 +36,13 @@
     },
     "routes": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated destinations, optionally followed by @gateway. Use an empty string to clear all routes."
     },
     "mtu": {
       "type": "integer",
-      "minimum": 1280,
-      "maximum": 10000
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "RouterOS stores an unsigned 32-bit MTU. Choose a size supported by all network members."
     },
     "broadcast": {
       "type": "boolean"
@@ -49,7 +50,8 @@
     "multicast_limit": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 65535
+      "maximum": 4294967295,
+      "description": "Maximum multicast recipients, 0 to 4294967295."
     },
     "private": {
       "type": "boolean"

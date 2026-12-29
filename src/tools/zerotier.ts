@@ -24,6 +24,10 @@ import {
   interfaceName,
   zerotierIdentitySecret,
   zerotierPort,
+  zerotierNetwork as networkId,
+  zerotierPriorities,
+  zerotierControllerFields,
+  wholeSecondTimer,
   routeDistance,
   unsetProperties,
   zerotierHintFields,
@@ -33,8 +37,6 @@ import type { ToolContext } from "../core/context";
 const copySource = addSelectors.copy_from.describe(
   "Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling.",
 );
-
-const networkId = z.string().regex(/^[a-fA-F0-9]{16}$/);
 
 // The instance identity includes the private key. Only request its public component.
 async function publicInstances(ctx: ToolContext, name?: string, id?: string) {
@@ -118,12 +120,7 @@ export const zerotierTools: ToolModule = [
           "For identity restoration only. Repeat the disabled instance .id from list_zerotier.",
         ),
       interfaces: z.string().optional().describe("Interface list or 'all'"),
-      backup_priorities: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe("RouterOS backup interface priorities for failover"),
+      backup_priorities: zerotierPriorities.optional(),
       route_distance: routeDistance().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -187,8 +184,9 @@ export const zerotierTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
         .opt("port", a.port)
-        .opt("interfaces", a.interfaces)
-        .opt("backup-priorities", a.backup_priorities)
+        .opt("interfaces", a.interfaces);
+      if (a.backup_priorities !== undefined) cmd.set("backup-priorities", a.backup_priorities);
+      cmd
         .opt("route-distance", a.route_distance)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
@@ -213,7 +211,7 @@ export const zerotierTools: ToolModule = [
       "Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing ZeroTier instance.",
     inputSchema: {
       copy_from: copySource,
-      arp_timeout: z.string().trim().min(1).optional(),
+      arp_timeout: wholeSecondTimer("auto").optional(),
       disable_running_check: z.boolean().optional(),
 
       name: interfaceName("Interface name, e.g. 'zerotier1'"),
@@ -265,7 +263,7 @@ export const zerotierTools: ToolModule = [
       instance: z.string().trim().min(1).optional(),
       network: networkId.optional(),
 
-      arp_timeout: z.string().trim().min(1).optional(),
+      arp_timeout: wholeSecondTimer("auto").optional(),
       disable_running_check: z.boolean().optional(),
 
       name: z.string(),
@@ -427,14 +425,14 @@ export const zerotierTools: ToolModule = [
       instance: z.string().trim().min(1).optional(),
       name: z.string().trim().min(1).optional(),
       network: networkId.optional(),
-      ip_range: z.string().trim().min(1).optional(),
-      ip6_range: z.string().trim().min(1).optional(),
+      ip_range: zerotierControllerFields["ip-range"].optional(),
+      ip6_range: zerotierControllerFields["ip6-range"].optional(),
       ip6_rfc4193: z.boolean().optional(),
       ip6_6plane: z.boolean().optional(),
-      routes: z.string().trim().min(1).optional(),
-      mtu: z.number().int().min(1280).max(10000).optional(),
+      routes: zerotierControllerFields.routes.optional(),
+      mtu: zerotierControllerFields.mtu.optional(),
       broadcast: z.boolean().optional(),
-      multicast_limit: z.number().int().min(0).max(65535).optional(),
+      multicast_limit: zerotierControllerFields["multicast-limit"].optional(),
       private: z.boolean().optional(),
       disabled: z.boolean().optional(),
       comment: z.string().optional(),

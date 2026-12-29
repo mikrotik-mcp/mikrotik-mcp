@@ -35,9 +35,8 @@
       "type": "string"
     },
     "backup_priorities": {
-      "description": "RouterOS backup interface priorities for failover",
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated interface:priority pairs, e.g. ether1:1,ether2:2. An empty string clears the list."
     },
     "route_distance": {
       "type": "integer",

@@ -12076,6 +12076,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "zerotier_identity_secret": {
+            "description": "Optional identity replacement for an unused disabled instance only. Keep the original node offline. Omit to preserve the identity on the router.",
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]{128}:[a-fA-F0-9]{128}$"
+          },
           "wireguard_private_key": {
             "description": "Leave out to preserve the key. Replace only on a disabled interface without peers. For a managed peer repeat the current key.",
             "type": "string",
@@ -12293,6 +12298,11 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/zerotier",
+              "/zerotier/controller",
+              "/zerotier/controller/member",
+              "/zerotier/interface",
+              "/zerotier/peer/hint",
               "/interface/wireguard",
               "/interface/wireguard/peers",
               "/interface/macsec/profile",
@@ -15286,6 +15296,11 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/zerotier",
+              "/zerotier/controller",
+              "/zerotier/controller/member",
+              "/zerotier/interface",
+              "/zerotier/peer/hint",
               "/interface/wireguard",
               "/interface/wireguard/peers",
               "/interface/macsec/profile",
@@ -15648,7 +15663,6 @@
               "/system/routerboard/wps-button",
               "/tool/traffic-generator",
               "/user-manager/database",
-              "/zerotier",
               "/interface/ethernet/switch/acl/policer",
               "/interface/ethernet/switch/egress-vlan-tag",
               "/interface/ethernet/switch/ingress-port-policer",
@@ -15686,8 +15700,6 @@
               "/iot/lora/servers",
               "/interface/ethernet/switch/qos/port",
               "/special-login",
-              "/zerotier/controller",
-              "/zerotier/peer/hint",
               "/app",
               "/tool/traffic-generator/port",
               "/tool/traffic-generator/packet-template",
@@ -15727,8 +15739,6 @@
               "/user/group",
               "/user/ssh-keys",
               "/user/ssh-keys/private",
-              "/zerotier/controller/member",
-              "/zerotier/interface",
               "/interface/ethernet/switch",
               "/file",
               "/interface/ethernet/switch/host",
@@ -26359,9 +26369,8 @@
             "type": "string"
           },
           "backup_priorities": {
-            "description": "RouterOS backup interface priorities for failover",
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated interface:priority pairs, e.g. ether1:1,ether2:2. An empty string clears the list."
           },
           "route_distance": {
             "type": "integer",
@@ -26405,7 +26414,7 @@
           },
           "arp_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "disable_running_check": {
             "type": "boolean"
@@ -26472,7 +26481,7 @@
           },
           "arp_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "disable_running_check": {
             "type": "boolean"
@@ -26621,11 +26630,11 @@
           },
           "ip_range": {
             "type": "string",
-            "minLength": 1
+            "description": "IPv4 address or range. Empty clears the pool."
           },
           "ip6_range": {
             "type": "string",
-            "minLength": 1
+            "description": "IPv6 address or range. Empty clears the pool."
           },
           "ip6_rfc4193": {
             "type": "boolean"
@@ -26635,12 +26644,13 @@
           },
           "routes": {
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated destinations, optionally followed by @gateway. Use an empty string to clear all routes."
           },
           "mtu": {
             "type": "integer",
-            "minimum": 1280,
-            "maximum": 10000
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "RouterOS stores an unsigned 32-bit MTU. Choose a size supported by all network members."
           },
           "broadcast": {
             "type": "boolean"
@@ -26648,7 +26658,8 @@
           "multicast_limit": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 65535
+            "maximum": 4294967295,
+            "description": "Maximum multicast recipients, 0 to 4294967295."
           },
           "private": {
             "type": "boolean"

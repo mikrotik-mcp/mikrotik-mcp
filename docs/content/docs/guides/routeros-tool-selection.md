@@ -741,6 +741,16 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset disabled ZeroTier rows
+
+Start with `reset_routeros_properties` and the menu. Use the stable `id` and repeat `disabled=true` and the settings below in `properties`. Repeat the reviewed request with its `confirm_target`. A stale preview, an enabled target or an ambiguous parent stops the reset. Include the comment if you want to keep it.
+
+- For [an instance](https://manual.mikrotik.com/docs/cli-reference/zerotier/), repeat its unique name, current port, interfaces, route distance and any backup priorities. Leave `zerotier_identity_secret` out to retain the identity on the router. For a replacement, use an unreferenced instance, keep the original node offline and send the full identity separately over a trusted connection. RouterOS can store an invalid identity. Confirm that the node operates correctly before relying on it.
+- For [a controller](https://manual.mikrotik.com/docs/cli-reference/zerotier/controller/), repeat its name, disabled instance, `private=true`, network ID (empty if unassigned), MTU, multicast limit, broadcast, both IPv6 modes and all configured ranges and routes. Omitted pools and routes can survive a native reset. Use `manage_zerotier_controller` with `action=set` and empty `ip_range`, `ip6_range` or `routes` to clear them. Route gateways must match the destination address family.
+- For [a member](https://manual.mikrotik.com/docs/cli-reference/zerotier/controller/member/), repeat the disabled private controller name in `network`, node address in `zt-address`, name (empty if unnamed), bridge flag, `authorized=false` and all assigned addresses. Review authorization separately with `manage_zerotier_member`.
+- For [an interface](https://manual.mikrotik.com/docs/cli-reference/zerotier/interface/), repeat the name, disabled instance, network ID, ARP timeout in whole seconds or `auto`, running check and all three `allow-*` flags. Review route permissions before enabling it.
+- For [a peer hint](https://manual.mikrotik.com/docs/cli-reference/zerotier/peer/hint/), repeat the disabled instance, public identity and all `IP/port` pairs. On CHR 7.26rc4 even a native comment edit drops omitted addresses. Both `edit_routeros_item` and `manage_zerotier_peer_hint` preserve the list during partial edits.
+
 ## Reset disabled WireGuard, MACsec and VRRP interfaces
 
 Preview `reset_routeros_properties` with `menu` alone. Send the stable `id`, `disabled=true` and the current settings in `properties`. Check the preview and repeat the request with its `confirm_target`. Omitted comments and interface MTUs revert to defaults. Existing keys and VRRP passwords stay on the device unless you supply separate credential inputs over a trusted connection.

@@ -10,7 +10,7 @@
     },
     "arp_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "disable_running_check": {
       "type": "boolean"

@@ -3,6 +3,11 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "zerotier_identity_secret": {
+      "description": "Optional identity replacement for an unused disabled instance only. Keep the original node offline. Omit to preserve the identity on the router.",
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]{128}:[a-fA-F0-9]{128}$"
+    },
     "wireguard_private_key": {
       "description": "Leave out to preserve the key. Replace only on a disabled interface without peers. For a managed peer repeat the current key.",
       "type": "string",
@@ -220,6 +225,11 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/zerotier",
+        "/zerotier/controller",
+        "/zerotier/controller/member",
+        "/zerotier/interface",
+        "/zerotier/peer/hint",
         "/interface/wireguard",
         "/interface/wireguard/peers",
         "/interface/macsec/profile",

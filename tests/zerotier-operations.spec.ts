@@ -12,6 +12,33 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test("Both peer hint editors retain addresses on the device unless replaced", async () => {
+  const menu = "/zerotier/peer/hint";
+  const id = "*A";
+  for (const fields of [{ comment: "keep" }, { disabled: true }, { addresses: "192.0.2.1/9993" }]) {
+    for (const [name, args] of [
+      ["manage_zerotier_peer_hint", { action: "set", confirm: true, id, ...fields }],
+      ["edit_routeros_item", { menu, id, confirm_target: `${menu} ${id}`, properties: fields }],
+    ] as const) {
+      command
+        .mockClear()
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("1");
+      expect(await run(name, args)).toContain("verified");
+      const write = command.mock.calls[1]![0];
+      if (fields.addresses) {
+        expect(write).toContain("addresses=192.0.2.1/9993");
+        expect(write).not.toContain("$hints");
+      } else {
+        expect(write).toContain("get number=*A value-name=addresses");
+        expect(write).toContain("addresses=$hints");
+        expect(write).toContain("$hints!=[");
+      }
+    }
+  }
+});
+
 test("ZeroTier public reads and update checks exclude the instance secret", async () => {
   const row = JSON.stringify([
     { ".id": "*1", name: "zt1", "identity.public": "public", identity: "secret" },
@@ -141,6 +168,43 @@ test("ZeroTier restore credentials stay out of public hints, preview, memory and
     /^Error: ZeroTier creation unconfirmed/,
   );
 });
+test("Controller settings accept RouterOS uint32 limits and clear existing ranges and routes explicitly", async () => {
+  const manage = (fields: Record<string, unknown>) =>
+    run("manage_zerotier_controller", { action: "set", confirm: true, id: "*1", ...fields });
+  for (const invalid of [
+    { mtu: 4294967296 },
+    { multicast_limit: 4294967296 },
+    { routes: "192.0.2.0/24@fd00::1" },
+    { ip_range: "fd00::1" },
+    { ip6_range: "192.0.2.1" },
+  ])
+    await expect(manage(invalid)).rejects.toThrow();
+  await expect(
+    run("update_zerotier_instance", { backup_priorities: "ether1:4294967296" }),
+  ).rejects.toThrow();
+  await expect(
+    run("update_zerotier_interface", { name: "overlay", arp_timeout: "123ms" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  await manage({
+    mtu: 65536,
+    multicast_limit: 4294967295,
+    ip_range: "",
+    ip6_range: "",
+    routes: "",
+  });
+  const write = command.mock.calls[1]?.[0];
+  for (const field of [
+    "mtu=65536",
+    "multicast-limit=4294967295",
+    'ip-range=""',
+    'ip6-range=""',
+    'routes=""',
+  ])
+    expect(write).toContain(field);
+});
+
 test("ZeroTier controller creation accepts both IPv6 modes, routes and an explicit ID", async () => {
   command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   await run("manage_zerotier_controller", {

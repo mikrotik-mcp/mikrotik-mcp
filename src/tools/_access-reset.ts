@@ -5,6 +5,7 @@ import { vrrpPassword } from "./vrrp";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
+import { instanceAddressFilter, nodeAddress } from "./operations/manage-zerotier-membership";
 import { z } from "zod";
 import { byteQuota, tlsVersion } from "../core/schema";
 import { AllowedMethods, HostUniq, VlanRanges } from "./pppoe";
@@ -51,6 +52,16 @@ const gardenNote =
 const pppClientNote =
   "Repeat the disabled client's name, user, profile, endpoint, authentication, routing, DNS and dialing choices with disabled=true. Supply ppp_password separately. Include default-route-distance only when adding a route. ";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/zerotier":
+    "Repeat disabled=true, name, actual port, interfaces, route-distance and any backup-priorities. Omit zerotier_identity_secret to preserve the identity. Only replace on an unused instance with the original node offline.",
+  "/zerotier/controller":
+    "Repeat disabled=true, private=true, name, disabled instance, network (empty if unassigned), MTU, multicast limit, broadcast, IPv6 modes and all assigned address ranges and routes. Omitted ranges and routes may persist.",
+  "/zerotier/controller/member":
+    "Repeat disabled=true, authorized=false, name (empty if unnamed), bridge flag, disabled private controller name in network, zt-address and any IP assignments. Authorize separately.",
+  "/zerotier/interface":
+    "Repeat disabled=true, name, disabled instance, network ID, ARP timeout, running check and all three address and route permissions.",
+  "/zerotier/peer/hint":
+    "Repeat disabled=true, disabled instance, public peer identity and all address/port pairs.",
   "/interface/wireguard":
     "Repeat disabled=true, name, listen-port and VRF (main for default). Omit wireguard_private_key to keep the current key. Replacing it changes the public identity and requires an interface without peers.",
   "/interface/wireguard/peers":
@@ -416,6 +427,30 @@ export function absentWireguardValue(path: string, key: string, value: Values[st
   return ["client-listen-port", "endpoint-port", "client-mtu"].includes(key) && Number(value) === 0;
 }
 
+/** A name can resolve to multiple instances. Check the named parent again at write time. */
+function zerotierGuard(menu: string, id: string, v: Values, identity: string | undefined) {
+  const instance = menu === "/zerotier";
+  const member = menu === "/zerotier/controller/member";
+  const parent = instance ? v.name : member ? v.network : v.instance;
+  if (typeof parent !== "string" || !parent.trim()) return;
+  const match = new Cmd(member ? "/zerotier controller find where" : "/zerotier find where")
+    .set("name", parent)
+    .build();
+  const state = member ? "private=yes" : "state=disabled";
+  let guard = `[:len [${match}]]=1 and [:len [${match} and disabled=yes and ${state}]]=1`;
+  if (instance && identity) {
+    const other = new Cmd("/zerotier find where")
+      .raw(`.id!=${quoted(id)} and`)
+      .raw(instanceAddressFilter(identity));
+    guard += ` and [:len [${other.build()}]]=0`;
+    for (const path of ["/zerotier controller", "/zerotier interface", "/zerotier peer hint"]) {
+      const refs = new Cmd(`${path} find where`).set("instance", parent);
+      guard += ` and [:len [${refs.build()}]]=0`;
+    }
+  }
+  return guard;
+}
+
 /** Bind a reset to the same disabled link, peer trust settings or unused profile. */
 function linkTarget(
   menu: string,
@@ -425,13 +460,35 @@ function linkTarget(
   inputs: Record<string, string | undefined>,
 ) {
   const error = `Error: ${accessWarnings[menu]}`;
-  if (typeof v.name !== "string" || !v.name.trim()) return error;
+  if (
+    menu !== "/zerotier/peer/hint" &&
+    menu !== "/zerotier/controller/member" &&
+    (typeof v.name !== "string" || !v.name.trim())
+  )
+    return error;
   const find = new Cmd(`${path} find where`).set(".id", id);
   const spec = linkResetFields[menu]!;
-  const skip = new Set(["comment", "disabled", "mtu", "group-master"]);
+  const skip = new Set(["comment", "disabled", "group-master"]);
+  if (menu !== "/zerotier/controller") skip.add("mtu");
   const optional = new Set<string>();
   let guard = "";
-  if (menu === "/interface/macsec/profile") {
+  if (menu.startsWith("/zerotier")) {
+    const parent = zerotierGuard(menu, id, v, inputs.zerotier_identity_secret);
+    if (v.disabled !== true || !parent) return error;
+    guard = parent;
+    find.raw("and disabled=yes");
+    if (menu === "/zerotier") {
+      if (!Number(v.port) || !v.interfaces) return error;
+      find.raw("and state=disabled");
+      optional.add("backup-priorities");
+    } else if (menu === "/zerotier/controller") {
+      if (v.private !== true) return error;
+      optional.add("ip-range").add("ip6-range").add("routes");
+    } else if (menu === "/zerotier/controller/member") {
+      if (v.authorized !== false || !nodeAddress.safeParse(v["zt-address"]).success) return error;
+      optional.add("ip-address");
+    } else if (menu === "/zerotier/interface") find.raw("and !dynamic and !running");
+  } else if (menu === "/interface/macsec/profile") {
     find.raw("and !default");
     guard = `[:len [${new Cmd("/interface macsec find where").set("profile", v.name).build()}]]=0`;
   } else {
@@ -899,6 +956,10 @@ function protectedReset(
     const matches = (expression: string) =>
       `([:convert ("${salt}" . ${expression}) from=raw to=hex transform=sha512]="${hash}")`;
     const saved = `($state->"${field}")`;
+    if (menu === "/zerotier")
+      proofs.push(
+        `(($state->"identity.public")=${quoted(value.slice(0, value.lastIndexOf(":")))})`,
+      );
     proofs.push(
       matches(
         menu === romonPort
@@ -924,7 +985,11 @@ function protectedReset(
   }
   const write = (command: string) => {
     if (!keep.length) return command;
-    const readable = keep.map((k) => `([:typeof ($original->"${k}")]="str")`).join(" and ");
+    let readable = keep.map((k) => `([:typeof ($original->"${k}")]="str")`).join(" and ");
+    // Never replay an empty, masked or truncated secret over an existing public identity.
+    if (menu === "/zerotier")
+      readable +=
+        ' and (([:len ($original->"identity")]=270) or (([:len ($original->"identity")]=0) and ([:len ($original->"identity.public")]=0)))';
     const changed = keep.map((k) => `(($original->"${k}")!=($stored->"${k}"))`).join(" or ");
     return `:local original [${get.build()}]; :if (${readable}) do={ ${command}; :local stored [${get.build()}]; :if (${changed}) do={ :put "mismatch" } } else={ :put "skipped" }`;
   };
