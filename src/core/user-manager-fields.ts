@@ -1,5 +1,110 @@
 import { z } from "zod";
+import { scaledValue } from "./routeros-parse";
+import { wholeSecondTimer, routerDateTime } from "./schema";
 import { routerOSDurationNanos } from "./routeros-time";
+
+const quantity = (max: bigint) => {
+  const hint = `Use 0..${max} whole units, optionally scaled (1.5M = 1500000).`;
+  return z
+    .union([z.string(), z.int().min(0).max(Number.MAX_SAFE_INTEGER)])
+    .refine((v) => {
+      const n = scaledValue(String(v));
+      return n !== undefined && n <= max;
+    }, hint)
+    .describe(hint);
+};
+export const managerRate = quantity(4294967295n);
+export const managerQuota = quantity(9223372036854775807n);
+export const managerTime = wholeSecondTimer("0s");
+export const counterInterval = z
+  .enum(["disabled", "hourly", "daily", "weekly", "monthly"])
+  .or(managerTime)
+  .describe("Use disabled, hourly, daily, weekly, monthly or a duration in whole seconds.");
+
+const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+/** Compare a local counter schedule without applying the MCP host's time zone. */
+export function counterStartText(raw: string) {
+  const date = raw.replace(
+    /^([a-z]{3})\/(\d\d?)\/(\d{4})/i,
+    (_, m: string, d: string, y: string) =>
+      `${y}-${String(months.indexOf(m.toLowerCase()) + 1).padStart(2, "0")}-${d.padStart(2, "0")}`,
+  );
+  return date.length === 10 ? `${date} 00:00:00` : date.length === 16 ? `${date}:00` : date;
+}
+export const counterStart = z
+  .string()
+  .refine((v) => routerDateTime.safeParse(counterStartText(v)).success)
+  .describe("Use YYYY-MM-DD or mmm/DD/YYYY, optionally followed by HH:MM or HH:MM:SS.");
+export const limitationFields = {
+  "rate-limit-rx": managerRate,
+  "rate-limit-tx": managerRate,
+  "rate-limit-min-rx": managerRate,
+  "rate-limit-min-tx": managerRate,
+  "rate-limit-burst-rx": managerRate,
+  "rate-limit-burst-tx": managerRate,
+  "rate-limit-burst-threshold-rx": managerRate,
+  "rate-limit-burst-threshold-tx": managerRate,
+  "rate-limit-burst-time-rx": managerTime,
+  "rate-limit-burst-time-tx": managerTime,
+  "download-limit": managerQuota,
+  "upload-limit": managerQuota,
+  "transfer-limit": managerQuota,
+  "uptime-limit": managerTime,
+  "reset-counters-interval": counterInterval,
+  "reset-counters-start-time": counterStart,
+};
+
+const direct = ["pap", "chap", "mschap1", "mschap2", "eap-tls", "eap-mschap2"];
+const inner = ["ttls-pap", "ttls-chap", "ttls-mschap1", "ttls-mschap2", "peap-mschap2"];
+function choices(options: string[]) {
+  const hint = `Use a comma-separated list from ${options.join(", ")}.`;
+  return z
+    .string()
+    .refine((v) => !v || v.split(",").every((x) => options.includes(x)), hint)
+    .describe(hint);
+}
+export const groupMethods = {
+  "allowed-auth-methods": choices([...direct, ...inner.map((v) => `eap-${v}`)]),
+  "offered-eap-methods": choices(["tls", "ttls", "peap", "mschap2"]),
+  "outer-auths": choices([...direct, "eap-ttls", "eap-peap"]),
+  "inner-auths": choices(inner),
+};
+export const managerDays = choices([
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+]);
+export const packetTypes = choices(["access-accept", "access-challenge"]);
+
+/** RouterOS accepts legacy group flags on add/reset but silently drops both. */
+export function normalizeGroupMethods(values: Record<string, string | number | boolean>) {
+  if (values["outer-auths"] === undefined && values["inner-auths"] === undefined) return;
+  if (
+    values["allowed-auth-methods"] !== undefined ||
+    values["offered-eap-methods"] !== undefined ||
+    values["copy-from"] !== undefined
+  )
+    return "Error: Use the modern group methods for copies or omit the old inner-auths and outer-auths.";
+  const outer = groupMethods["outer-auths"].safeParse(values["outer-auths"] ?? "");
+  const inside = groupMethods["inner-auths"].safeParse(values["inner-auths"] ?? "");
+  if (!outer.success || !inside.success) return "Error: Invalid outer-auths or inner-auths.";
+  const methods = outer.data.split(",").filter(Boolean);
+  const tunnels = inside.data.split(",").filter(Boolean);
+  values["allowed-auth-methods"] = [
+    ...methods.filter((x) => direct.includes(x)),
+    ...tunnels.map((x) => `eap-${x}`),
+  ].join(",");
+  values["offered-eap-methods"] = methods
+    .filter((x) => x.startsWith("eap-"))
+    .map((x) => x.slice(4))
+    .join(",");
+  delete values["outer-auths"];
+  delete values["inner-auths"];
+}
 
 export const sessionLimit = z
   .union([

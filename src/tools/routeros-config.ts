@@ -91,6 +91,7 @@ import {
   wifiResetFields,
   bgpResetFields,
   routingResetFields,
+  managerResetFields,
   resetCredentials,
   verifiedResetSettings,
   serviceResetFields,
@@ -101,7 +102,16 @@ import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/ro
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, vlanRanges } from "./bridge";
 import { getCapabilities } from "../core/capability-cache";
-import { profileFields, userFields } from "../core/user-manager-fields";
+import {
+  limitationFields,
+  managerTime,
+  profileFields,
+  userFields,
+  groupMethods,
+  managerDays,
+  packetTypes,
+  normalizeGroupMethods,
+} from "../core/user-manager-fields";
 import { verifyTunnelDscp, tunnelMacError } from "./ipv6-tunnels";
 import {
   eventScriptError,
@@ -1034,6 +1044,25 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "server-priority": integer(0, 255).describe("0..255. Lower priority values take precedence."),
   },
   "/user-manager/profile": profileFields,
+  "/user-manager/user/group": groupMethods,
+  "/user-manager/limitation": {
+    ...limitationFields,
+    "rate-limit-priority": integer(0, 8).describe("Use 0 for default or priority 1..8."),
+  },
+  "/user-manager/profile-limitation": {
+    "from-time": managerTime,
+    "till-time": managerTime,
+    weekdays: managerDays,
+  },
+  "/user-manager/router": { "coa-port": integer(1, 65535).describe("Use port 1..65535.") },
+  "/user-manager/attribute": {
+    "type-id": integer(1, 255).describe("Use a RADIUS type ID from 1 to 255."),
+    "vendor-id": z
+      .enum(["standard", "Cisco", "Microsoft", "Mikrotik"])
+      .or(integer(0, 2147483647))
+      .describe("Use standard, Cisco, Microsoft, Mikrotik or a vendor ID through 2147483647."),
+    "packet-types": packetTypes,
+  },
   "/ip/hotspot/user/profile": {
     "shared-users": z
       .union([z.literal("unlimited"), integer(0, 2147483647)])
@@ -2411,6 +2440,14 @@ const ospfCredential = z
     "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
   );
 const resetInput = {
+  otp_secret: z
+    .string()
+    .regex(/^[A-Z2-7]+$/)
+    .max(512)
+    .optional()
+    .describe(
+      "Replacement User Manager OTP key in unpadded uppercase Base32. Only for a disabled user, together with secret.",
+    ),
   ospf_auth_key: ospfCredential,
   management_protection_key: managementKey,
   wireless_private_key: z
@@ -2429,7 +2466,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "Disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -3354,6 +3391,7 @@ export const routerConfigTools: ToolModule = [
         trap_community_id,
         cmr_identity_secret,
         secret,
+        otp_secret,
         paypal_password,
         paypal_signature,
         web_private_password,
@@ -3372,6 +3410,7 @@ export const routerConfigTools: ToolModule = [
       const profile = wifiList || Object.hasOwn(wifiResetFields, menu);
       const bgp = Object.hasOwn(bgpResetFields, menu);
       const routing = Object.hasOwn(routingResetFields, menu);
+      const manager = Object.hasOwn(managerResetFields, menu);
       if (tcp_md5_key && (!properties || !resetCredentials[menu]?.["tcp-md5-key"]))
         return "Error: Supply tcp_md5_key only with BGP connection or LDP reset properties.";
       if (ospf_auth_key && (!properties || !resetCredentials[menu]?.["auth-key"]))
@@ -3383,7 +3422,13 @@ export const routerConfigTools: ToolModule = [
         wireless_private_key,
       };
       const allowed = Object.values(resetCredentials[menu] ?? {});
-      const accounts = { secret, paypal_password, paypal_signature, web_private_password };
+      const accounts = {
+        secret,
+        otp_secret,
+        paypal_password,
+        paypal_signature,
+        web_private_password,
+      };
       if (
         Object.entries(accounts).some(
           ([k, v]) => v !== undefined && (!properties || !allowed.includes(k) || v.includes("\0")),
@@ -3402,6 +3447,9 @@ export const routerConfigTools: ToolModule = [
         return "Error: Restore a CMR identity only on a disabled role with enabled=false.";
       const warning =
         resetWarnings[menu] ??
+        (manager
+          ? "Keep User Manager off and repeat the existing name or profile and limitation pair. Include profile display name and price, limit schedule, group methods or attribute IDs. For users and routers supply disabled=true and replacement secret. Repeat the group and any OTP key via otp_secret for users, address and protocol for routers. Omitted overrides may clear quotas, schedules or attributes. Check all dependent subscribers before enabling."
+          : undefined) ??
         (routing
           ? "Supply disabled=true and repeat the existing area, instance, chain and key ID, LSR ID or neighbor transport. Include all routing selectors and explicit replacements for stored credentials. Reset may remove filters or retain comments, timers and key validity dates. Verify routing scope before enabling."
           : undefined) ??
@@ -3498,6 +3546,10 @@ export const routerConfigTools: ToolModule = [
           return "Error: Use ssl-verify only with a URL.";
       }
       if (dhcp) properties[dhcpHooks[dhcp]] ??= "";
+      if (menu === "/user-manager/user/group") {
+        const error = normalizeGroupMethods(properties);
+        if (error) return error;
+      }
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
       if (queue) {
@@ -3517,11 +3569,12 @@ export const routerConfigTools: ToolModule = [
         if (problem) return problem;
       }
       const guarded =
-        (profile || bgp || routing) && id
+        (profile || bgp || routing || manager) && id
           ? await profileReset(ctx, menu, path, id, cmd, properties, {
               ...wifiSecrets,
               tcp_md5_key,
               ospf_auth_key,
+              otp_secret,
               secret,
             })
           : undefined;
@@ -3717,6 +3770,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && manager)
+        return "Error: Verify that User Manager is disabled and the same non-default row, required identity fields and credential replacements are present.";
       if (!before && routing)
         return "Error: Check the disabled static routing row, current selectors, unique RIP key ID and explicit replacement for any stored key.";
       if (!before && bgp)
@@ -3800,6 +3855,10 @@ export const routerConfigTools: ToolModule = [
         const reply = await executeMikrotikCommand(actual, ctx);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
+          if (manager)
+            return after && guarded.verified(after)
+              ? "User Manager row and requested settings verified. Review subscriber policies before enabling."
+              : "Error: User Manager reset unconfirmed. Verify the row before retrying.";
           if (routing)
             return after && guarded.verified(after)
               ? "Disabled routing row and requested settings verified. Review retained defaults and scope before enabling."
@@ -4846,6 +4905,10 @@ export const routerConfigTools: ToolModule = [
         return "Error: ospf_auth_key requires /routing/ospf/interface.";
       const verifyScripts = await prepareRowScripts(ctx, menu, changes, args.confirm_scripts);
       if (typeof verifyScripts === "string") return verifyScripts;
+      if (menu === "/user-manager/user/group") {
+        const error = normalizeGroupMethods(changes);
+        if (error) return error;
+      }
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
       if (verifiedIpRows.has(menu)) {

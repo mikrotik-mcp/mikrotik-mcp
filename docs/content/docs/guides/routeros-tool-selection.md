@@ -741,6 +741,39 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset User Manager entries
+
+Use `reset_routeros_properties` in a maintenance window with User Manager disabled. The tool checks the service state at preview, execution and readback. It never stops the service itself. Disabling User Manager can interrupt authentication. Check all dependent subscribers before enabling it again.
+
+Preview a [profile](https://manual.mikrotik.com/docs/cli-reference/user-manager/profile/) by substituting the actual stable row ID, profile name and customer-facing name. Enter the displayed price. RouterOS reports it in hundredths when the tool verifies the stored value.
+
+```json
+{
+  "menu": "/user-manager/profile",
+  "id": "*A",
+  "properties": {
+    "name": "weekly",
+    "name-for-users": "Weekly plan",
+    "price": "12.30",
+    "validity": "7d",
+    "starts-when": "first-auth",
+    "override-shared-users": "off"
+  },
+  "reason": "Restore the reviewed weekly plan before reopening the service"
+}
+```
+
+Inspect the command, then repeat the same request with the returned `confirm_target`. Omitted settings can return to defaults, including unlimited quotas.
+
+- [Limitations](https://manual.mikrotik.com/docs/cli-reference/user-manager/limitation/) require the current name. RX is the user's upload rate and TX is the download rate. `1.5M` means 1,500,000 bits per second for rates or 1,500,000 bytes for quotas. Quote byte counts above the JavaScript safe integer range. Use whole seconds for uptime, burst timers and custom counter intervals.
+- [Schedules](https://manual.mikrotik.com/docs/cli-reference/user-manager/profile-limitation/) require the current `profile` and `limitation` plus `from-time`, `till-time` and `weekdays`. The router can reorder days.
+- [Custom attributes](https://manual.mikrotik.com/docs/cli-reference/user-manager/attribute/) require the current name, vendor ID and type ID plus `value-type` and `packet-types`. Built-in attributes and groups are excluded.
+- [Groups](https://manual.mikrotik.com/docs/cli-reference/user-manager/user/group/) require the current name, `allowed-auth-methods` and `offered-eap-methods`. Repeat existing attributes. On creation and reset, legacy `outer-auths` and `inner-auths` are translated to the current pair. Do not mix the two forms.
+- [RADIUS clients](https://manual.mikrotik.com/docs/cli-reference/user-manager/router/) require `disabled=true`, the current name, address and protocol, and a replacement shared key through the top-level `secret` input.
+- [Users](https://manual.mikrotik.com/docs/cli-reference/user-manager/user/) require `disabled=true`, the current name and group, `shared-users` and a replacement password through `secret`. Include configured `caller-id` and `attributes`. Replace any existing OTP key through `otp_secret` in uppercase unpadded Base32.
+
+Use a trusted MCP client for credentials. Keep them out of `properties`, comments and reasons. A successful reset verifies saved values. Test subscriber access separately after maintenance.
+
 ## Reset OSPF, RIP or LDP entries
 
 Use `reset_routeros_properties` on a disabled static entry. Read the row first and repeat the identity and selectors. Omitted settings can return to defaults. RouterOS can retain a previous comment or key validity boundary. To preview a [targeted LDP neighbor](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/neighbor/) without authentication, substitute the actual row ID and transport address.

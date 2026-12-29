@@ -2757,6 +2757,18 @@ export const firewallResetFields: FieldMap = Object.fromEntries(
     }),
 );
 const template = rowSetFields["/routing/bgp/template"]!;
+export const managerResetFields: FieldMap = {
+  "/user-manager/profile": rowSetFields["/user-manager/profile"]!,
+  "/user-manager/limitation": rowSetFields["/user-manager/limitation"]!,
+  "/user-manager/profile-limitation": rowSetFields["/user-manager/profile-limitation"]!,
+  "/user-manager/router": rowSetFields["/user-manager/router"]!,
+  "/user-manager/user/group": rowSetFields["/user-manager/user/group"]!,
+  "/user-manager/attribute": rowSetFields["/user-manager/attribute"]!,
+  "/user-manager/user": {
+    values: "attributes caller-id comment group name shared-users",
+    switches: "disabled",
+  },
+};
 export const routingResetFields: FieldMap = {
   "/routing/ospf/interface": rowSetFields["/routing/ospf/interface"]!,
   "/routing/ospf/interface-template": rowSetFields["/routing/ospf/interface-template"]!,
@@ -2817,6 +2829,7 @@ export const resetFields: FieldMap = {
   ...wifiListResetFields,
   ...wifiResetFields,
   ...bgpResetFields,
+  ...managerResetFields,
   ...routingResetFields,
 };
 
@@ -3507,6 +3520,8 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/user-manager/router": { "shared-secret": "secret" },
+  "/user-manager/user": { password: "secret", "otp-secret": "otp_secret" },
   "/container/config": { password: "secret" },
   "/cmr/wifi": stationCredentials,
   ...editableResetCredentials,

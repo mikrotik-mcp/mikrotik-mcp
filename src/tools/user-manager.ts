@@ -1,5 +1,10 @@
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import {
+  managerRate,
+  managerQuota,
+  managerTime,
+  counterInterval,
+  counterStart,
   sessionLimit,
   profileLimit,
   profilePrice,
@@ -77,6 +82,31 @@ const reportColumns = z
   .max(14)
   .refine((v) => new Set(v).size === v.length);
 // RouterOS does not accept .id in the User Manager proplist.
+const limitationInputs = {
+  rate_limit_rx: managerRate.optional().describe("User upload in bits per second, e.g. 10M"),
+  rate_limit_tx: managerRate.optional().describe("User download in bits per second, e.g. 10M"),
+  rate_limit_min_rx: managerRate.optional().describe("Guaranteed upload rate"),
+  rate_limit_min_tx: managerRate.optional().describe("Guaranteed download rate"),
+  rate_limit_burst_rx: managerRate.optional().describe("Upload burst rate"),
+  rate_limit_burst_tx: managerRate.optional().describe("Download burst rate"),
+  rate_limit_burst_threshold_rx: managerRate.optional().describe("Upload burst threshold"),
+  rate_limit_burst_threshold_tx: managerRate.optional().describe("Download burst threshold"),
+  rate_limit_burst_time_rx: managerTime.optional().describe("Upload burst time in whole seconds"),
+  rate_limit_burst_time_tx: managerTime.optional().describe("Download burst time in whole seconds"),
+  rate_limit_priority: z
+    .int()
+    .min(0)
+    .max(8)
+    .optional()
+    .describe("Queue priority 1..8 or 0 for the default"),
+  download_limit: managerQuota.optional().describe("Download cap in bytes, e.g. 5G"),
+  upload_limit: managerQuota.optional().describe("Upload cap in bytes, e.g. 5G"),
+  transfer_limit: managerQuota.optional().describe("Total transfer cap in bytes, e.g. 10G"),
+  uptime_limit: managerTime.optional().describe("Uptime cap in whole seconds, e.g. 1d"),
+  reset_counters_interval: counterInterval.optional(),
+  reset_counters_start_time: counterStart.optional(),
+};
+
 const userManagerToolsDefs: ToolModule = [
   // ── SETTINGS `/user-manager` ──────────────────────────────────────────────
   defineTool({
@@ -150,10 +180,12 @@ const userManagerToolsDefs: ToolModule = [
     title: "List User Manager Authentication Groups",
     annotations: READ,
     description:
-      "Read User Manager group names and the permitted outer and inner RADIUS authentication methods (such as PAP, CHAP and EAP) from /user-manager user group. Optionally select one exact group name.",
+      "Read User Manager group names and the allowed RADIUS authentication methods and offered EAP methods (such as PAP, CHAP and EAP) from /user-manager user group. Optionally select one exact group name.",
     inputSchema: { name: z.string().min(1).optional() },
     async handler(a, ctx) {
-      const cmd = new Cmd("/user-manager user group print proplist=name,outer-auths,inner-auths");
+      const cmd = new Cmd(
+        "/user-manager user group print proplist=name,allowed-auth-methods,offered-eap-methods,outer-auths,inner-auths",
+      );
       if (a.name) cmd.raw("where").set("name", a.name);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return { isError: true, text: NOT_AVAILABLE };
@@ -748,49 +780,15 @@ const userManagerToolsDefs: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a new User Manager limitation template (`/user-manager limitation add`) — a reusable" +
-      " named set of rate and quota constraints: download rate (`rate_limit_rx`, e.g. '10M')," +
-      " upload rate (`rate_limit_tx`), total transfer cap (`transfer_limit`, e.g. '10G'), and" +
+      " named set of rate and quota constraints: upload rate (`rate_limit_rx`, e.g. '10M')," +
+      " download rate (`rate_limit_tx`), total transfer cap (`transfer_limit`, e.g. '10G'), and" +
       " uptime cap (`uptime_limit`, e.g. '1d'). Limitations are templates attached to profiles, not" +
       " users directly; for service plan templates use add_user_manager_profile. Returns the created" +
       " limitation's detail.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       name: z.string().describe("Limitation name"),
-      rate_limit_rx: z.string().optional().describe("Download rate limit, e.g. '10M'"),
-      rate_limit_tx: z.string().optional().describe("Upload rate limit, e.g. '10M'"),
-      rate_limit_min_rx: z
-        .string()
-        .optional()
-        .describe("Guaranteed (CIR) download rate, e.g. '2M'"),
-      rate_limit_min_tx: z.string().optional().describe("Guaranteed (CIR) upload rate, e.g. '2M'"),
-      rate_limit_burst_rx: z.string().optional().describe("Download burst rate, e.g. '20M'"),
-      rate_limit_burst_tx: z.string().optional().describe("Upload burst rate, e.g. '20M'"),
-      rate_limit_burst_threshold_rx: z
-        .string()
-        .optional()
-        .describe("Download burst threshold rate"),
-      rate_limit_burst_threshold_tx: z.string().optional().describe("Upload burst threshold rate"),
-      rate_limit_burst_time_rx: z.string().optional().describe("Download burst time, e.g. '10s'"),
-      rate_limit_burst_time_tx: z.string().optional().describe("Upload burst time, e.g. '10s'"),
-      rate_limit_priority: z
-        .number()
-        .int()
-        .min(1)
-        .max(8)
-        .optional()
-        .describe("Queue priority (1-8)"),
-      download_limit: z.string().optional().describe("Download transfer cap in bytes, e.g. '5G'"),
-      upload_limit: z.string().optional().describe("Upload transfer cap in bytes, e.g. '5G'"),
-      transfer_limit: z.string().optional().describe("Total transfer cap, e.g. '10G'"),
-      uptime_limit: z.string().optional().describe("Uptime cap, e.g. '1d'"),
-      reset_counters_interval: z
-        .string()
-        .optional()
-        .describe("Interval to auto-reset usage counters"),
-      reset_counters_start_time: z
-        .string()
-        .optional()
-        .describe("Start time for counter reset interval"),
+      ...limitationInputs,
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -1019,8 +1017,8 @@ const userManagerToolsDefs: ToolModule = [
       "Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule on new links or to inherit the source schedule on copies. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      from_time: z.string().trim().min(1).optional(),
-      till_time: z.string().trim().min(1).optional(),
+      from_time: managerTime.optional(),
+      till_time: managerTime.optional(),
       weekdays: z
         .string()
         .regex(
@@ -1261,23 +1259,7 @@ const userManagerToolsDefs: ToolModule = [
       "Edit one User Manager limitation without deleting the row or replacing credentials",
     fields: {
       name: z.string().trim().min(1).optional(),
-      rate_limit_rx: z.string().trim().min(1).optional(),
-      rate_limit_tx: z.string().trim().min(1).optional(),
-      rate_limit_min_rx: z.string().trim().min(1).optional(),
-      rate_limit_min_tx: z.string().trim().min(1).optional(),
-      rate_limit_burst_rx: z.string().trim().min(1).optional(),
-      rate_limit_burst_tx: z.string().trim().min(1).optional(),
-      rate_limit_burst_threshold_rx: z.string().trim().min(1).optional(),
-      rate_limit_burst_threshold_tx: z.string().trim().min(1).optional(),
-      rate_limit_burst_time_rx: z.string().trim().min(1).optional(),
-      rate_limit_burst_time_tx: z.string().trim().min(1).optional(),
-      rate_limit_priority: z.number().int().min(1).max(8).optional(),
-      transfer_limit: z.string().trim().min(1).optional(),
-      upload_limit: z.string().trim().min(1).optional(),
-      download_limit: z.string().trim().min(1).optional(),
-      uptime_limit: z.string().trim().min(1).optional(),
-      reset_counters_interval: z.string().trim().min(1).optional(),
-      reset_counters_start_time: z.string().trim().min(1).optional(),
+      ...limitationInputs,
       comment: z.string().optional(),
     },
   }),

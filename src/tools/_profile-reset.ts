@@ -5,7 +5,13 @@ import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { ripTemplatePassword } from "../core/schema";
 import { z } from "zod";
-import { resetCredentials, routingResetFields } from "../core/routeros-config-fields";
+import { counterStartText } from "../core/user-manager-fields";
+import { scaledValue } from "../core/routeros-parse";
+import {
+  resetCredentials,
+  routingResetFields,
+  managerResetFields,
+} from "../core/routeros-config-fields";
 import { bgpResetError, bgpAddressText, bgpAsText } from "./_bgp-reset";
 import { appendWifiCredentials, mac, singleWifiClient, wifiInterfaceReset } from "./_wifi-options";
 
@@ -70,6 +76,9 @@ function matches(key: string, value: unknown, want: Values[string]) {
     !/(?:interval|interim-update|mac-caching|lifetime|deadline|key-update|period|time)$/.test(key)
   )
     return false;
+  return sameDuration(value, want);
+}
+function sameDuration(value: unknown, want: Values[string]) {
   const duration = routerOSDurationNanos(String(want));
   return duration !== null && routerOSDurationNanos(String(value)) === duration;
 }
@@ -206,6 +215,100 @@ async function routingGuard(
   return "";
 }
 
+/** Keep RADIUS identities fixed while the service is offline and protect account credentials. */
+function managerGuard(
+  menu: string,
+  find: Cmd,
+  values: Values,
+  expected: Values,
+  secrets: Record<string, string | undefined>,
+) {
+  const same = (field: string) => find.raw("and").set(field, values[field]!);
+  switch (menu) {
+    case "/user-manager/profile":
+      if (
+        !values["name-for-users"] ||
+        values.price === undefined ||
+        !values.validity ||
+        !values["starts-when"] ||
+        values["override-shared-users"] === undefined
+      )
+        return "Error: Repeat name-for-users and supply price, validity, starts-when and override-shared-users.";
+      same("name-for-users");
+      expected.price = Math.round(Number(values.price) * 100);
+      break;
+    case "/user-manager/limitation":
+      if (values["reset-counters-start-time"] !== undefined)
+        expected["reset-counters-start-time"] = counterStartText(
+          String(values["reset-counters-start-time"]),
+        );
+      for (const [k, v] of Object.entries(values)) {
+        if (
+          /^(?:download|transfer|upload)-limit$/.test(k) ||
+          (/^rate-limit-.*(?:rx|tx)$/.test(k) && !k.includes("-time-"))
+        )
+          expected[k] = scaledValue(String(v))!.toString();
+      }
+      for (const side of ["rx", "tx"]) {
+        if (
+          Number(expected[`rate-limit-min-${side}`] ?? 0) >
+          Number(expected[`rate-limit-${side}`] ?? 0)
+        )
+          return "Error: Supply a rate at least as large as the minimum rate.";
+      }
+      if (
+        values["reset-counters-interval"] !== undefined &&
+        routerOSDurationNanos(String(values["reset-counters-interval"])) === 0n
+      )
+        expected["reset-counters-interval"] = "disabled";
+      break;
+    case "/user-manager/profile-limitation":
+      if (!values.limitation || !values.weekdays || !values["from-time"] || !values["till-time"])
+        return "Error: Repeat limitation and supply weekdays, from-time and till-time.";
+      same("limitation");
+      break;
+    case "/user-manager/attribute":
+      if (
+        values["vendor-id"] === undefined ||
+        !values["type-id"] ||
+        !values["value-type"] ||
+        !values["packet-types"]
+      )
+        return "Error: Repeat vendor-id and type-id and specify value-type and packet-types.";
+      find.raw("and default=no");
+      same("type-id");
+      same("vendor-id");
+      expected["vendor-id"] =
+        new Map([
+          [0, "standard"],
+          [9, "Cisco"],
+          [311, "Microsoft"],
+          [14988, "Mikrotik"],
+        ]).get(Number(values["vendor-id"])) ?? values["vendor-id"];
+      break;
+    case "/user-manager/user/group":
+      if (!values["allowed-auth-methods"] || values["offered-eap-methods"] === undefined)
+        return "Error: Supply allowed-auth-methods and offered-eap-methods.";
+      find.raw("and default=no");
+      if (values.attributes === undefined) find.raw("and !attributes");
+      break;
+    case "/user-manager/router":
+      if (!secrets.secret || !values.address || !values.protocol)
+        return "Error: Repeat the address and protocol and supply a replacement shared secret via secret.";
+      same("address");
+      same("protocol");
+      break;
+    case "/user-manager/user":
+      if (!secrets.secret || !values.group || values["shared-users"] === undefined)
+        return "Error: Repeat group and supply shared-users and a replacement password via secret.";
+      same("group");
+      if (values.attributes === undefined) find.raw("and !attributes");
+      if (values["caller-id"] === undefined) find.raw("and !caller-id");
+      break;
+  }
+  return " and [/user-manager get enabled]=false";
+}
+
 /** Replace local overrides without silently erasing an existing credential or changing scope. */
 export async function profileReset(
   ctx: ToolContext,
@@ -227,6 +330,9 @@ export async function profileReset(
   const source = menu === "/caps-man/actual-interface-configuration" ? "/caps-man interface" : path;
   const bgp = menu.startsWith("/routing/bgp/");
   const routing = Object.hasOwn(routingResetFields, menu);
+  const manager = Object.hasOwn(managerResetFields, menu);
+  const disabledRequired =
+    !shared && (!manager || menu === "/user-manager/user" || menu === "/user-manager/router");
   const routeKey = menu.startsWith("/routing/ospf/")
     ? "area"
     : menu === "/routing/rip/keys"
@@ -241,28 +347,33 @@ export async function profileReset(
   const cmr = menu === "/cmr/wifi";
   const network = menu.endsWith("/network");
   const radio = menu.endsWith("/radio");
-  const key = routing
-    ? routeKey
-    : access
-      ? "mac-address"
-      : connect
-        ? "interface"
-        : group
-          ? "group"
-          : radio
-            ? "labels"
-            : network || cmr
-              ? "ssid"
-              : "name";
+  const key =
+    menu === "/user-manager/profile-limitation"
+      ? "profile"
+      : routing
+        ? routeKey
+        : access
+          ? "mac-address"
+          : connect
+            ? "interface"
+            : group
+              ? "group"
+              : radio
+                ? "labels"
+                : network || cmr
+                  ? "ssid"
+                  : "name";
   const identity = values[key];
   if (shared && (typeof identity !== "string" || !identity.trim()))
     return "Error: Supply the current CAPsMAN profile name.";
   const wildcard = access && identity === undefined;
   if (
-    (!shared && values.disabled !== true) ||
+    (disabledRequired && values.disabled !== true) ||
     (!wildcard && (typeof identity !== "string" || !identity.trim()))
   )
-    return `Error: Supply the current ${key} and disabled=true for a ${routing ? "routing" : bgp ? "BGP" : "WiFi"} reset.`;
+    return manager
+      ? `Error: Repeat the current ${key}${disabledRequired ? " and supply disabled=true" : ""}.`
+      : `Error: Supply the current ${key} and disabled=true for a ${routing ? "routing" : bgp ? "BGP" : "WiFi"} reset.`;
   if (connect && typeof values.connect !== "boolean")
     return "Error: Supply connect for the disabled connection rule.";
   if (group && !psk)
@@ -271,7 +382,7 @@ export async function profileReset(
     return "Error: Use at least eight characters for a client key.";
   if (password?.includes("\0")) return "Error: NUL is unsupported in a WiFi password.";
   const find = new Cmd(`${source} find where`).set(".id", id);
-  if (!shared) find.raw("and disabled=yes");
+  if (disabledRequired) find.raw("and disabled=yes");
   if (iface) {
     find.raw("and !dynamic and !running");
     for (const field of ["radio-mac", "mac-address"]) {
@@ -327,13 +438,16 @@ export async function profileReset(
   for (const [field, input] of Object.entries(credentials)) {
     const secret = field === "private-key" ? secrets[input]?.toLowerCase() : secrets[input];
     if (secret) {
-      if (access || group || routing) cmd.set(field, secret);
+      if (access || group || routing || manager) cmd.set(field, secret);
       preview.set(field, `<${input}>`);
       expected[field] = createHash("sha512").update(salt).update(secret).digest("hex");
-    } else find.raw(legacy ? `and ${field}=""` : `and !${field}`);
+    } else find.raw(legacy || manager ? `and ${field}=""` : `and !${field}`);
   }
   let extra = "";
-  if (routing) {
+  if (manager) {
+    extra = managerGuard(menu, find, values, expected, secrets);
+    if (extra.startsWith("Error:")) return extra;
+  } else if (routing) {
     extra = await routingGuard(ctx, menu, find, values, secrets);
     if (extra.startsWith("Error:")) return extra;
   } else if (bgp) {
@@ -388,13 +502,16 @@ export async function profileReset(
     )
     .join("; ");
   // Legacy client rows include empty strings for absent keys. Remove only those before hashing.
-  const strip = legacy
-    ? `${Object.keys(credentials)
-        .map((field) => `:if (($state->"${field}")="") do={ :set ($state->"${field}") }`)
-        .join("; ")}; `
-    : "";
+  const strip =
+    legacy || manager
+      ? `${Object.keys(credentials)
+          .map((field) => `:if (($state->"${field}")="") do={ :set ($state->"${field}") }`)
+          .join("; ")}; `
+      : "";
+  // User Manager quotas can exceed the exact integer range of JSON consumers.
+  const numbers = menu === "/user-manager/limitation" ? ' or [:typeof $v]="num"' : "";
   const read = guard(
-    `:local state [${get.build()}]; ${strip}:foreach k,v in=$state do={ :if ([:typeof $v]="time" or $k="remote.address") do={ :set ($state->$k) [:tostr $v] }${protect ? `; ${protect}` : ""} }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
+    `:local state [${get.build()}]; ${strip}:foreach k,v in=$state do={ :if ([:typeof $v]="time" or $k="remote.address"${numbers}) do={ :set ($state->$k) [:tostr $v] }${protect ? `; ${protect}` : ""} }; :put [:serialize to=json options=json.no-string-conversion value=$state]`,
   );
   const redacted = guard(preview.build());
   return {
@@ -406,7 +523,8 @@ export async function profileReset(
         const state = JSON.parse(await executeMikrotikCommand(read, ctx));
         if (
           state?.[".id"] !== id.toUpperCase() ||
-          (!shared && state.disabled !== true) ||
+          (disabledRequired && state.disabled !== true) ||
+          (manager && state.default === true) ||
           (iface && (state.running !== false || state.dynamic === true)) ||
           (template && state.default === true) ||
           (routing &&
@@ -439,7 +557,32 @@ export async function profileReset(
         "remote.address" in row
       )
         return false;
-      return Object.entries(expected).every(([k, v]) => matches(k, row[k], v));
+      return Object.entries(expected).every(([k, v]) => {
+        if (manager) {
+          if (
+            ["allowed-auth-methods", "offered-eap-methods", "weekdays", "packet-types"].includes(k)
+          ) {
+            return (
+              Array.isArray(row[k]) &&
+              row[k].map(String).sort().join(",") === String(v).split(",").sort().join(",")
+            );
+          }
+          if (k === "address")
+            return (
+              typeof row[k] === "string" && bgpAddressText(row[k]) === bgpAddressText(String(v))
+            );
+          if (
+            [
+              "validity",
+              "uptime-limit",
+              "rate-limit-burst-time-rx",
+              "rate-limit-burst-time-tx",
+            ].includes(k)
+          )
+            return sameDuration(row[k], v);
+        }
+        return matches(k, row[k], v);
+      });
     },
   };
 }

@@ -63,6 +63,16 @@ const qkd = {
   "qkd-peer-sae-id": "peer",
 };
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/user-manager/user/group")
+    return {
+      properties: { "allowed-auth-methods": "eap-tls" },
+      expected: "allowed-auth-methods=eap-tls",
+    };
+  if (menu === "/user-manager/attribute")
+    return {
+      properties: { "packet-types": "access-accept" },
+      expected: "packet-types=access-accept",
+    };
   if (mappingRows.includes(menu) && spec.values?.includes("copy-from"))
     return {
       properties: { interface: "ether2", type: "internal" },
@@ -1608,7 +1618,13 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
   expect(command).not.toHaveBeenCalled();
 });
 
-function profileRead(menu: string, row: Record<string, unknown>, saved = row, secret?: string) {
+function profileRead(
+  menu: string,
+  row: Record<string, unknown>,
+  saved = row,
+  secret?: string,
+  otp?: string,
+) {
   const spec = resetFields[menu]!;
   const fields = [
     "numbers",
@@ -1622,11 +1638,16 @@ function profileRead(menu: string, row: Record<string, unknown>, saved = row, se
     if (cmd.includes(" get number=")) {
       if (!wrote || !secret) return JSON.stringify(wrote ? saved : row);
       const field = Object.keys(resetCredentials[menu]!)[0]!;
-      const digest = createHash("sha512")
-        .update(cmd.match(/:convert \("([a-f0-9]+)"/)![1]!)
-        .update(secret)
-        .digest("hex");
-      return JSON.stringify({ ...saved, [field]: digest });
+      const digest = (value: string) =>
+        createHash("sha512")
+          .update(cmd.match(/:convert \("([a-f0-9]+)"/)![1]!)
+          .update(value)
+          .digest("hex");
+      return JSON.stringify({
+        ...saved,
+        [field]: digest(secret),
+        "otp-secret": otp ? digest(otp) : undefined,
+      });
     }
     if (cmd.includes("/interface list find where")) return "0";
     if (cmd.startsWith(":put [:len [/routing rip keys find where chain=")) return "1";
@@ -1641,6 +1662,209 @@ function profileRead(menu: string, row: Record<string, unknown>, saved = row, se
   });
 }
 
+const managerRows: [string, Record<string, unknown>][] = [
+  [
+    "/user-manager/profile",
+    {
+      name: "p345",
+      "name-for-users": "Plan345",
+      price: "12.30",
+      validity: "3d",
+      "starts-when": "first-auth",
+      "override-shared-users": 3,
+      comment: "check345",
+    },
+  ],
+  [
+    "/user-manager/limitation",
+    {
+      name: "cap345",
+      "rate-limit-rx": "10M",
+      "rate-limit-tx": "5M",
+      "rate-limit-min-rx": "1024k",
+      "rate-limit-min-tx": "500k",
+      "rate-limit-burst-rx": "15M",
+      "rate-limit-burst-tx": "7M",
+      "rate-limit-burst-threshold-rx": "6M",
+      "rate-limit-burst-threshold-tx": "4M",
+      "rate-limit-burst-time-rx": "7s",
+      "rate-limit-burst-time-tx": "9s",
+      "rate-limit-priority": 4,
+      "download-limit": "9223372036854775807",
+      "upload-limit": "2G",
+      "transfer-limit": "10G",
+      "uptime-limit": "1d",
+      "reset-counters-interval": "monthly",
+      "reset-counters-start-time": "jan/01/2026 09:00",
+      comment: "check345",
+    },
+  ],
+  [
+    "/user-manager/profile-limitation",
+    {
+      profile: "p345",
+      limitation: "cap345",
+      "from-time": "09:00:00",
+      "till-time": "21:00:00",
+      weekdays: "friday,sunday,monday",
+      comment: "check345",
+    },
+  ],
+  [
+    "/user-manager/router",
+    {
+      name: "r345",
+      address: "192.0.2.89",
+      disabled: true,
+      protocol: "udp",
+      "coa-port": 3798,
+      comment: "check345",
+    },
+  ],
+  [
+    "/user-manager/user/group",
+    {
+      name: "g345",
+      "offered-eap-methods": "tls",
+      attributes: "Mikrotik-Group:lab",
+      comment: "check345",
+      "allowed-auth-methods": "eap-tls",
+    },
+  ],
+  [
+    "/user-manager/attribute",
+    {
+      name: "attr345",
+      "type-id": 238,
+      "vendor-id": 0,
+      "value-type": "string",
+      "packet-types": "access-accept",
+    },
+  ],
+  [
+    "/user-manager/user",
+    {
+      name: "u345",
+      disabled: true,
+      group: "g345",
+      "shared-users": 3,
+      comment: "check345",
+      "caller-id": "bind",
+      attributes: "Mikrotik-Group:lab",
+    },
+  ],
+];
+test.each(managerRows)(
+  "reset %s binds the offline row and checks stored values",
+  async (menu, properties) => {
+    const user = menu === "/user-manager/user",
+      router = menu === "/user-manager/router";
+    const secret = user || router ? "fixture-value" : undefined;
+    const otp = user ? "JBSWY3DPEHPK3PXP" : undefined;
+    const request = { menu, id: "*A", properties, secret, otp_secret: otp };
+    const row: Record<string, unknown> = { ".id": "*A", ...properties };
+    const saved = { ...row };
+    if (row.price) saved.price = 1230;
+    if (row.weekdays) saved.weekdays = ["sunday", "monday", "friday"];
+    if (row["type-id"])
+      Object.assign(saved, { "vendor-id": "standard", "packet-types": ["access-accept"] });
+    if (row["allowed-auth-methods"])
+      Object.assign(saved, { "allowed-auth-methods": ["eap-tls"], "offered-eap-methods": ["tls"] });
+    if (row.attributes) saved.attributes = ["Mikrotik-Group:lab"];
+    if (row["rate-limit-rx"]) {
+      for (const [k, v] of Object.entries(row)) {
+        if (typeof v === "string" && /^\d+[kMG]$/.test(v))
+          saved[k] = String(Number(v.slice(0, -1)) * 10 ** (3 * ("kMG".indexOf(v.slice(-1)) + 1)));
+      }
+      Object.assign(saved, {
+        "reset-counters-start-time": "2026-01-01 09:00:00",
+        "rate-limit-burst-time-rx": "00:00:07",
+        "uptime-limit": "1d00:00:00",
+      });
+    }
+    profileRead(menu, row, saved, secret, otp);
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    expect(plan.command).toContain("[/user-manager get enabled]=false");
+    const reset = plan.command.split(" reset numbers=*A ")[1]!.replaceAll('"', "");
+    for (const [k, v] of Object.entries(properties))
+      expect(reset).toContain(`${k}=${v === true ? "yes" : String(v)}`);
+    for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
+      expect(reset).toContain(`${field}=<${input}>`);
+      expect(JSON.stringify(plan)).not.toContain(input === "otp_secret" ? otp! : secret!);
+    }
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    if (user) {
+      expect(await run(resetTool, { ...apply, otp_secret: otp! + otp! })).toContain("changed");
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+    }
+    expect(await run(resetTool, apply)).toContain("verified");
+    const bad = { ...saved, [Object.keys(properties).at(-1)!]: "wrong" };
+    if (row.price) bad.price = 12.3;
+    if (row["download-limit"]) bad["download-limit"] = "9223372036854775806";
+    profileRead(menu, row, bad, secret, user ? "wrong" : otp);
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+  },
+);
+test("old group methods become modern flags and never override an explicit policy", async () => {
+  const menu = "/user-manager/user/group",
+    properties = { name: "g", "outer-auths": "eap-peap,eap-tls", "inner-auths": "peap-mschap2" };
+  const input = { menu, id: "*A", properties };
+  const row = { ".id": "*A", name: "g", default: false };
+  profileRead(menu, row, {
+    ...row,
+    "allowed-auth-methods": ["eap-tls", "eap-peap-mschap2"],
+    "offered-eap-methods": ["tls", "peap"],
+  });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  expect(plan.command).toContain("allowed-auth-methods=eap-tls,eap-peap-mschap2");
+  expect(plan.command).toContain("offered-eap-methods=peap,tls");
+  expect(plan.command).toContain("and default=no");
+  expect(plan.command).not.toContain("outer-auths");
+  expect(await run(resetTool, { ...input, confirm_target: plan.confirm_target })).toContain(
+    "verified",
+  );
+  profileRead(menu, { ...row, default: true });
+  expect(await run(resetTool, input)).toContain("Error:");
+  expect(
+    await run(resetTool, {
+      ...input,
+      properties: { ...properties, "allowed-auth-methods": "pap" },
+    }),
+  ).toContain("Error:");
+});
+test("User Manager rejects truncated timers, oversized rates, missing identity and misplaced credentials", async () => {
+  const menu = "/user-manager/limitation";
+  for (const fields of [
+    { "rate-limit-tx": "4294967296" },
+    { "transfer-limit": "9223372036854775808" },
+    { "rate-limit-burst-time-rx": "1500ms" },
+    { "uptime-limit": "500ms" },
+    { "reset-counters-interval": "0.5s" },
+    { "rate-limit-priority": 9 },
+    { "download-limit": "0.0001k" },
+  ]) {
+    const properties = { name: "cap", ...fields };
+    expect(await run(resetTool, { menu, id: "*A", properties })).toContain("Error:");
+    const args = Object.fromEntries(
+      Object.entries(fields).map(([k, v]) => [k.replaceAll("-", "_"), v]),
+    );
+    await expect(run("add_user_manager_limitation", { name: "cap", ...args })).rejects.toThrow();
+    await expect(
+      run("update_user_manager_limitation", { id: "*A", confirm: true, ...args }),
+    ).rejects.toThrow();
+  }
+  expect(
+    await run(resetTool, { menu, id: "*A", properties: { name: "cap" }, otp_secret: "ABCDEFGH" }),
+  ).toContain("Error:");
+  expect(
+    await run(resetTool, {
+      menu: "/user-manager/router",
+      id: "*A",
+      properties: { name: "nas", disabled: true },
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
 const ospfLink = {
   area: "area",
   type: "ptp",

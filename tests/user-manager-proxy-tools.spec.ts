@@ -22,7 +22,7 @@ test("SOCKS settings and RADIUS authentication groups use distinct read-only men
   expect(await run("list_user_manager_user_groups", { name: "guest users" })).toContain("pap");
   expect(execute.mock.calls.map(([cmd]) => cmd)).toEqual([
     "/ip socks print",
-    '/user-manager user group print proplist=name,outer-auths,inner-auths where name="guest users"',
+    '/user-manager user group print proplist=name,allowed-auth-methods,offered-eap-methods,outer-auths,inner-auths where name="guest users"',
   ]);
 });
 

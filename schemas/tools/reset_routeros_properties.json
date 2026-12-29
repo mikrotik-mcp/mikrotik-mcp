@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "otp_secret": {
+      "description": "Replacement User Manager OTP key in unpadded uppercase Base32. Only for a disabled user, together with secret.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^[A-Z2-7]+$"
+    },
     "ospf_auth_key": {
       "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
       "type": "string",
@@ -50,7 +56,7 @@
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "secret": {
-      "description": "RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+      "description": "Disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -337,6 +343,13 @@
         "/interface/wifi/security",
         "/routing/bgp/template",
         "/routing/bgp/connection",
+        "/user-manager/profile",
+        "/user-manager/limitation",
+        "/user-manager/profile-limitation",
+        "/user-manager/router",
+        "/user-manager/user/group",
+        "/user-manager/attribute",
+        "/user-manager/user",
         "/routing/ospf/interface",
         "/routing/ospf/interface-template",
         "/routing/rip/interface-template",

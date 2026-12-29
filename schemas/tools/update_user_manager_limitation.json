@@ -8,73 +8,182 @@
       "minLength": 1
     },
     "rate_limit_rx": {
-      "type": "string",
-      "minLength": 1
+      "description": "User upload in bits per second, e.g. 10M",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_tx": {
-      "type": "string",
-      "minLength": 1
+      "description": "User download in bits per second, e.g. 10M",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_min_rx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Guaranteed upload rate",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_min_tx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Guaranteed download rate",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_burst_rx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Upload burst rate",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_burst_tx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Download burst rate",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_burst_threshold_rx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Upload burst threshold",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_burst_threshold_tx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Download burst threshold",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "rate_limit_burst_time_rx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Upload burst time in whole seconds",
+      "type": "string"
     },
     "rate_limit_burst_time_tx": {
-      "type": "string",
-      "minLength": 1
+      "description": "Download burst time in whole seconds",
+      "type": "string"
     },
     "rate_limit_priority": {
+      "description": "Queue priority 1..8 or 0 for the default",
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "maximum": 8
     },
-    "transfer_limit": {
-      "type": "string",
-      "minLength": 1
+    "download_limit": {
+      "description": "Download cap in bytes, e.g. 5G",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "upload_limit": {
-      "type": "string",
-      "minLength": 1
+      "description": "Upload cap in bytes, e.g. 5G",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
-    "download_limit": {
-      "type": "string",
-      "minLength": 1
+    "transfer_limit": {
+      "description": "Total transfer cap in bytes, e.g. 10G",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
     },
     "uptime_limit": {
-      "type": "string",
-      "minLength": 1
+      "description": "Uptime cap in whole seconds, e.g. 1d",
+      "type": "string"
     },
     "reset_counters_interval": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["disabled", "hourly", "daily", "weekly", "monthly"]
+        },
+        {
+          "type": "string",
+          "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
+        }
+      ],
+      "description": "Use disabled, hourly, daily, weekly, monthly or a duration in whole seconds."
     },
     "reset_counters_start_time": {
       "type": "string",
-      "minLength": 1
+      "description": "Use YYYY-MM-DD or mmm/DD/YYYY, optionally followed by HH:MM or HH:MM:SS."
     },
     "comment": {
       "type": "string"
