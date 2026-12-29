@@ -1579,6 +1579,7 @@ test("generic add validates selectors and verifies the inserted position in each
                   menu === "/ip/ipsec/policy/group" ||
                   menu === "/zerotier" ||
                   menu === "/iot/lora/servers" ||
+                  menu === "/iot/modbus/security-rules" ||
                   menu === "/certificate/scep-server/ra"
                 ? "1"
                 : "*F\n*A",
@@ -6289,6 +6290,30 @@ test("MQTT last will text does not escape through transport errors", async () =>
       will_message: message,
     }),
   ).toMatch(/^Error: MQTT broker creation unconfirmed\./);
+});
+
+test("7.26rc4 ignores Modbus comments even on a successful write", async () => {
+  Object.assign(version, { raw: "7.26rc4" });
+  try {
+    const menu = "/iot/modbus/security-rules",
+      id = "*1";
+    const properties = {
+      "ip-range": "192.0.2.0/24",
+      "allowed-function-codes": "3,4",
+      disabled: true,
+      comment: "ignored",
+    };
+    expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+      "ignores",
+    );
+    expect(
+      await run("edit_routeros_item", { menu, id, confirm_target: `${menu} ${id}`, properties }),
+    ).toContain("ignores");
+    expect(await run("reset_routeros_properties", { menu, id, properties })).toContain("ignores");
+    expect(command).not.toHaveBeenCalled();
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+  }
 });
 
 test("MQTT and Wiliot reject values that RouterOS truncates or rejects", async () => {

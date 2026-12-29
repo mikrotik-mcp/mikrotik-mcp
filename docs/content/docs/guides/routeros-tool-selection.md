@@ -741,6 +741,14 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset MQTT and Modbus rows
+
+Use `reset_routeros_properties` with the menu and stable row ID. Preview the replacement properties, then repeat with the returned `confirm_target`. Recheck settings before connecting or enabling.
+
+- For [MQTT brokers](https://manual.mikrotik.com/docs/cli-reference/iot/mqtt/brokers/), disconnect and disable auto-connect first. Repeat the name, address, port and existing client ID. Include `auto-connect=false`, `ssl=true` and the client certificate or `none`. Use a TLS port configured on the broker. Enabling TLS does not change the port. Supply the username and replace any password using top-level `secret`. Repeat the will topic with the payload in top-level `will_message`. CHR 7.26rc4 kept omitted credentials but cleared the last will. Include keep-alive, script concurrency, will QoS and retain settings if needed.
+- For [MQTT subscriptions](https://manual.mikrotik.com/docs/internet-of-things/mqtt/), repeat the broker and exact topic with explicit `qos` while disconnected with auto-connect off. Omission clears `on-message`. To bind a reviewed saved script, enable TLS, provide the script name and set `confirm_scripts=true`. The stored command runs the named script without forwarding the inline message variables. Reconnecting can activate all saved subscriptions.
+- For [Modbus security rules](https://manual.mikrotik.com/docs/internet-of-things/modbus/), select a disabled rule and supply `disabled=true`, its existing `ip-range` and comma-separated `allowed-function-codes` from 1 to 127. Use a single IPv4 address, an ordered range or a CIDR with its network address. RouterOS sorts and deduplicates codes. CHR 7.26rc4 ignored nonempty comments, so the tools refuse those writes on that version.
+
 ## Reset a Netwatch probe
 
 Use `update_netwatch` for individual changes. A failure threshold is an integer from 1 to 4294967295. To remove an explicit threshold, pass `thr-fail-count` in `unset`. DNS resolution thresholds accept whole microseconds from 0 to 4294967295. CHR 7.26rc4 stores `100ns` as zero, so the tools reject that input.

@@ -1485,6 +1485,14 @@ export const resetSettingsFields: FieldMap = {
 };
 const otherResetFields: FieldMap = {
   ...resetSettingsFields,
+  "/iot/modbus/security-rules": rowSetFields["/iot/modbus/security-rules"]!,
+  "/iot/mqtt/subscriptions": rowSetFields["/iot/mqtt/subscriptions"]!,
+  "/iot/mqtt/brokers": {
+    ...rowSetFields["/iot/mqtt/brokers"]!,
+    values: rowSetFields["/iot/mqtt/brokers"]!.values!.split(" ")
+      .filter((k) => k !== "will-message")
+      .join(" "),
+  },
   "/ip/socks/access": rowSetFields["/ip/socks/access"]!,
   "/ip/socks/users": rowSetFields["/ip/socks/users"]!,
   "/ip/socksify": {
@@ -3568,6 +3576,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/iot/mqtt/brokers": { password: "secret", "will-message": "will_message" },
   "/ip/socks/users": { password: "secret" },
   "/ip/socksify": { "socks5-user": "socks5_user", "socks5-password": "socks5_password" },
   "/ip/smb/users": { password: "secret" },

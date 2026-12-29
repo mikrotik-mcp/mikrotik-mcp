@@ -4,6 +4,9 @@ import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { resetCredentials } from "../core/routeros-config-fields";
 
+export const mqttBroker = "/iot/mqtt/brokers";
+export const mqttSubscription = "/iot/mqtt/subscriptions";
+export const modbusRule = "/iot/modbus/security-rules";
 export const socksUser = "/ip/socks/users";
 export const socksAccess = "/ip/socks/access";
 export const socksify = "/ip/socksify";
@@ -25,6 +28,12 @@ type Values = Record<string, string | number | boolean>;
 const gardenNote =
   "Reset a disabled rule only. Repeat server if set, disabled=true, action and all conditions to retain. Omitted conditions can broaden access. Review before enabling.";
 export const accessWarnings: Readonly<Record<string, string>> = {
+  [mqttBroker]:
+    "Repeat name, address, port and any client-id on a disconnected broker with auto-connect=false. Specify ssl=true and certificate. Replace existing credentials via username and secret, and the last will via will-topic and will_message. Repeat keep-alive and parallel-scripts-limit to retain them.",
+  [mqttSubscription]:
+    "Repeat the broker and topic with explicit qos. Disconnect the broker and turn off auto-connect first. Omitted on-message is cleared. For a reviewed saved script use TLS and confirm_scripts=true.",
+  [modbusRule]:
+    "Repeat the disabled rule's ip-range and disabled=true. Supply allowed-function-codes (1..127). CHR 7.26rc4 ignores nonempty comments.",
   [socksUser]:
     "Repeat the disabled account name. Specify disabled=true, only-one, rate-limit and a replacement password in secret. Check active sessions. An omitted rate can survive reset. Zero removes the limit.",
   [socksAccess]:
@@ -87,10 +96,34 @@ export function accessReset(
   const name = quoted(values.name);
   const find = new Cmd(`${path} find where`)
     .set(".id", id)
-    .raw(menu === socksUser || menu === socksify ? "and" : "and !default and")
+    .raw(
+      menu === socksUser || menu === socksify || menu === mqttBroker ? "and" : "and !default and",
+    )
     .set("name", values.name);
   let unused = "";
-  if (menu === socksUser) {
+  if (menu === mqttBroker) {
+    if (
+      values["auto-connect"] !== false ||
+      values.ssl !== true ||
+      !values.address ||
+      !values.port ||
+      !values.certificate
+    )
+      return "Error: Repeat address and port with auto-connect=false, ssl=true and certificate (or none).";
+    if (inputs.secret && !values.username)
+      return "Error: Supply username with the broker password in secret.";
+    if (Boolean(inputs.will_message) !== Boolean(values["will-topic"]))
+      return "Error: Supply will-topic and will_message together.";
+    find
+      .raw("and connected=no and auto-connect=no and")
+      .set("address", values.address)
+      .raw("and")
+      .set("port", values.port);
+    if (values["client-id"]) find.raw("and").set("client-id", values["client-id"]);
+    else find.raw("and !client-id");
+    if (!values.username) find.raw("and !username");
+    if (!inputs.will_message) find.raw('and will-topic=""');
+  } else if (menu === socksUser) {
     if (
       values.disabled !== true ||
       typeof values["only-one"] !== "boolean" ||
@@ -178,14 +211,14 @@ export function accessReset(
       return "Error: Supply secret only for login-by=mac and mac-auth-mode=mac-as-username.";
     unused = `[:len [/ip hotspot find where profile=${name}]]=0`;
   }
-  if (menu !== smbUser && inputs.secret && inputs.secret.length > 255)
+  if (menu !== smbUser && menu !== mqttBroker && inputs.secret && inputs.secret.length > 255)
     return "Error: HotSpot passwords cannot exceed 255 characters.";
   const preview = new Cmd(cmd.build());
   const proofs: string[] = [];
   for (const [field, input] of Object.entries(resetCredentials[menu] ?? {})) {
     const value = inputs[input];
     if (!value) {
-      if (menu === socksify) find.raw("and").set(field, "");
+      if (menu === socksify || field === "will-message") find.raw("and").set(field, "");
       else find.raw(`and !${field}`);
       continue;
     }

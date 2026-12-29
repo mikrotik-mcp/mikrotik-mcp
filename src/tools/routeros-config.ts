@@ -77,6 +77,9 @@ import {
   hotspotUser,
   accessWarnings,
   accessReset,
+  mqttBroker,
+  mqttSubscription,
+  modbusRule,
   socksUser,
   socksAccess,
   socksify,
@@ -459,6 +462,7 @@ const proxyRules = ["/ip/proxy/access", "/ip/proxy/cache", "/ip/proxy/direct"];
 const hotspotRows = [hotspot, binding, garden, gardenIp];
 const fileRows = [smbShare, tftp, media];
 const policyRows = new Set([
+  modbusRule,
   kidControl,
   kidDevice,
   socksAccess,
@@ -1675,6 +1679,13 @@ async function ipRowError(
     )
       return "Error: A destination port requires tcp, udp, udp-lite, dccp or sctp.";
   }
+  if (
+    menu === modbusRule &&
+    operation !== "set" &&
+    !changes["copy-from"] &&
+    (!changes["ip-range"] || !changes["allowed-function-codes"])
+  )
+    return "Error: Supply ip-range and allowed-function-codes.";
   if (policyRows.has(menu) && operation === "reset") {
     if (menu === hotspot && (!changes.interface || !changes.name || !changes.profile))
       return "Error: Repeat the HotSpot name, interface and profile.";
@@ -1791,6 +1802,7 @@ async function verifyRowSettings(
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
     if (path === "/tool netwatch" && key.endsWith("-script")) continue;
+    if (path === "/iot mqtt subscriptions" && key === "on-message") continue;
     if (path === "/ip socks users" && key === "rate-limit") {
       const rate = socksRateText(String(value));
       if (rate === undefined) return "Error: Cannot verify SOCKS rate.";
@@ -1832,11 +1844,13 @@ async function verifyRowSettings(
     else matchSettings(check, { [key]: value });
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return path === "/tool netwatch"
-      ? "Error: Netwatch settings unconfirmed. Verify the probe before retrying."
-      : path.startsWith("/ip ")
-        ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
-        : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
+    return path.startsWith("/iot ")
+      ? "Error: IoT settings unconfirmed. Verify the selected row before retrying."
+      : path === "/tool netwatch"
+        ? "Error: Netwatch settings unconfirmed. Verify the probe before retrying."
+        : path.startsWith("/ip ")
+          ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
+          : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
 }
 async function verifySocksify(
   ctx: ToolContext,
@@ -2438,7 +2452,8 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "remote-port": numericField(logPort),
     })
     .partial(),
-  "/iot/mqtt/brokers": z
+  [modbusRule]: z.object({ "ip-range": netinstallRange, comment: z.string() }).partial(),
+  [mqttBroker]: z
     .object({
       port: numericField(portNumber()),
       "keep-alive": numericField(mqttKeepAlive),
@@ -2447,7 +2462,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "will-message": z.string(),
     })
     .partial(),
-  "/iot/mqtt/subscriptions": z.object({ qos: numericField(mqttQos) }).partial(),
+  [mqttSubscription]: z.object({ qos: numericField(mqttQos) }).partial(),
   "/iot/wiliot/options": z
     .object({
       "token-refresh-handicap": numericField(z.int().min(0).max(4294967295)),
@@ -2585,6 +2600,20 @@ async function applyFields(
   // Multi-passphrase get returns 0 for none, but even 7.26rc4 refuses vlan-id=0.
   if (menu === "/interface/wifi/security/multi-passphrase" && String(changes["vlan-id"]) === "0")
     changes["vlan-id"] = "none";
+  if (menu === modbusRule) {
+    if (changes.comment && (await routerOSVersion(ctx.device))?.raw === "7.26rc4")
+      return "Error: RouterOS 7.26rc4 ignores Modbus security rule comments.";
+    const codes = changes["allowed-function-codes"];
+    if (codes !== undefined) {
+      const parts = String(codes).split(",");
+      if (parts.some((k) => !/^[1-9]\d{0,2}$/.test(k) || Number(k) > 127))
+        return "Error: Supply comma-separated Modbus function codes from 1 to 127.";
+      // RouterOS stores these as a set in ascending order.
+      changes["allowed-function-codes"] = [...new Set(parts.map(Number))]
+        .sort((a, b) => a - b)
+        .join(",");
+    }
+  }
   const checked = fieldChecks[menu]?.safeParse(changes);
   if (checked && !checked.success) {
     const issue = checked.error.issues[0]!;
@@ -2916,6 +2945,14 @@ const socks5Credential = z
   )
   .optional();
 const resetInput = {
+  will_message: z
+    .string()
+    .min(1)
+    .max(4096)
+    .optional()
+    .describe(
+      "Replacement MQTT last will payload. Pair with will-topic. Omit only on a broker without a last will.",
+    ),
   socks5_user: socks5Credential.describe(
     "Replacement upstream username for a disabled SOCKSify service. Pair with socks5_password.",
   ),
@@ -2960,7 +2997,7 @@ const resetInput = {
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "MQTT broker, SOCKS or SMB account password, HotSpot user or profile MAC password, disabled User Manager account password or RADIUS client shared secret, RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -3879,7 +3916,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Netwatch resets require a disabled probe, disabled=true, current host, type and any existing name. For HTTPS include check-certificate=true and certificate. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify instance, local.role and remote.address or an exact local.address interface for unnumbered BGP. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. DHCP resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. For Modbus rules repeat ip-range, disabled=true and allowed-function-codes. Disconnect MQTT and disable auto-connect before reset. For brokers keep TLS on and replace stored passwords and will payloads separately. Repeat broker, topic and qos for subscriptions. Netwatch resets require a disabled probe, disabled=true, current host, type and any existing name. For HTTPS include check-certificate=true and certificate. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const parsed = z.object(resetInput).parse(input);
@@ -3937,6 +3974,7 @@ export const routerConfigTools: ToolModule = [
         ...containerSecrets,
         socks5_user: parsed.socks5_user,
         socks5_password: parsed.socks5_password,
+        will_message: parsed.will_message,
         hotspot_otp_secret: parsed.hotspot_otp_secret,
         secret,
         otp_secret,
@@ -4076,7 +4114,27 @@ export const routerConfigTools: ToolModule = [
         ? await prepareNetwatchReset(ctx, properties, confirm_scripts)
         : undefined;
       if (typeof verifyNetwatch === "string") return verifyNetwatch;
+      const subscription = menu === mqttSubscription;
+      if (subscription) {
+        if (
+          typeof properties.broker !== "string" ||
+          !properties.broker.trim() ||
+          typeof properties.topic !== "string" ||
+          !properties.topic.trim() ||
+          properties.qos === undefined
+        )
+          return "Error: Repeat the subscription broker and topic with explicit qos.";
+        properties["on-message"] ??= "";
+      }
+      if (menu === mqttBroker) {
+        for (const key of ["address", "certificate", "client-id", "username", "will-topic"]) {
+          const value = properties[key];
+          if (value !== undefined && (typeof value !== "string" || !value.trim()))
+            return `Error: Supply a nonempty string for ${key}.`;
+        }
+      }
       const protectedAccess =
+        menu === mqttBroker ||
         menu === socksUser ||
         menu === socksify ||
         menu === smbUser ||
@@ -4087,11 +4145,12 @@ export const routerConfigTools: ToolModule = [
         properties["on-login"] ??= "";
         properties["on-logout"] ??= "";
       }
-      const hotspotHooks =
-        menu === userProfile
+      // MQTT and HotSpot must expand reviewed script names into command text before applyFields.
+      const verifyHook =
+        menu === userProfile || subscription || dhcp
           ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
           : undefined;
-      if (typeof hotspotHooks === "string") return hotspotHooks;
+      if (typeof verifyHook === "string") return verifyHook;
       if (menu === "/user-manager/user/group") {
         const error = normalizeGroupMethods(properties);
         if (error) return error;
@@ -4236,10 +4295,6 @@ export const routerConfigTools: ToolModule = [
         const problem = await checkListSource(ctx, source, list.data.file, id);
         if (problem) return problem;
       }
-      const verifyHook = dhcp
-        ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
-        : undefined;
-      if (typeof verifyHook === "string") return verifyHook;
       const args = await inspectArguments(`${menu}/reset`, ctx, true);
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -4261,9 +4316,22 @@ export const routerConfigTools: ToolModule = [
       const service = Object.hasOwn(serviceResetFields, menu);
       // Recheck identity at write time. Reset otherwise accepts a blank user and all-zero MAC.
       const policy =
-        id && (policyRows.has(menu) || netwatch)
-          ? new Cmd("where").set(".id", id).raw("and disabled=yes")
+        id && (policyRows.has(menu) || netwatch || subscription)
+          ? new Cmd("where").set(".id", id).raw(subscription ? undefined : "and disabled=yes")
           : undefined;
+      if (policy && menu === modbusRule) policy.raw("and").set("ip-range", properties["ip-range"]!);
+      if (policy && subscription) {
+        const broker = new Cmd("/iot mqtt brokers find where")
+          .set("name", properties.broker!)
+          .raw("and connected=no and auto-connect=no");
+        if (properties["on-message"]) broker.raw("and ssl=yes");
+        policy
+          .raw("and")
+          .set("broker", properties.broker!)
+          .raw("and")
+          .set("topic", properties.topic!)
+          .raw(`and ([:len [${broker.build()}]]=1)`);
+      }
       if (policy && netwatch) {
         policy.raw("and").set("host", properties.host!).raw("and").set("type", properties.type!);
         if (properties.name === undefined) policy.raw("and !name");
@@ -4364,6 +4432,12 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && subscription)
+        return "Error: Check the subscription topic and disconnected broker with auto-connect off.";
+      if (!before && menu === mqttBroker)
+        return "Error: Check broker identity and port, disconnect and disable auto-connect. Replace any configured credentials and last will.";
+      if (!before && menu === modbusRule)
+        return "Error: Expected a disabled Modbus rule with the same IP range.";
       if (!before && netwatch)
         return "Error: Expected a disabled probe with the same host, type and name.";
       if (!before && [socksUser, socksAccess, socksify, reverseProxy].includes(menu))
@@ -4467,17 +4541,19 @@ export const routerConfigTools: ToolModule = [
           const after = reply.trim() ? undefined : await guarded.snapshot();
           if (protectedAccess && id) {
             const label =
-              menu === socksUser
-                ? "SOCKS user"
-                : menu === socksify
-                  ? "SOCKSify"
-                  : menu === smbUser
-                    ? "SMB user"
-                    : "HotSpot";
+              menu === mqttBroker
+                ? "MQTT broker"
+                : menu === socksUser
+                  ? "SOCKS user"
+                  : menu === socksify
+                    ? "SOCKSify"
+                    : menu === smbUser
+                      ? "SMB user"
+                      : "HotSpot";
             if (!after || !guarded.verified(after))
               return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
             return (
-              (await hotspotHooks?.(id)) ??
+              (await verifyHook?.(id)) ??
               (await verifyRowSettings(ctx, path, id, properties)) ??
               `${label} reset verified. Check omitted settings and access policy before enabling.`
             );
@@ -4568,6 +4644,14 @@ export const routerConfigTools: ToolModule = [
           )
         )
           return "Error: Clock reset did not match the requested local settings. Check get_system_clock before retrying.";
+        if (after && id && subscription) {
+          if (!verifyHook) return "Error: Cannot verify the MQTT event binding.";
+          return (
+            (await verifyHook(id)) ??
+            (await verifyRowSettings(ctx, path, id, properties)) ??
+            "MQTT subscription and event binding verified. Review before connecting."
+          );
+        }
         if (after && id && dhcp) {
           if (!verifyHook) return "Error: Cannot verify the DHCP event binding.";
           return (await verifyHook(id)) ?? (await verifyDhcpReset(ctx, dhcp, id, properties));

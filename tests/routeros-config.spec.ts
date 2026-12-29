@@ -45,6 +45,7 @@ beforeEach(() => {
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const checkedIpRows = [
+  "/iot/modbus/security-rules",
   "/ip/socks/access",
   "/ip/socks/users",
   "/ip/reverse-proxy",
@@ -155,6 +156,11 @@ function sample(menu: string, spec: FieldList) {
     };
   if (menu === "/system/logging/action")
     return { properties: { comment: "audit" }, expected: "comment=audit" };
+  if (menu === "/iot/modbus/security-rules")
+    return {
+      properties: { "ip-range": "192.0.2.0/24", "allowed-function-codes": "3,4", disabled: true },
+      expected: "ip-range=192.0.2.0/24 allowed-function-codes=3,4 disabled=yes",
+    };
   if (menu === "/iot/mqtt/subscriptions") return { properties: { qos: 1 }, expected: "qos=1" };
   const flag = spec.switches?.split(" ")[0];
   if (flag) return { properties: { [flag]: false }, expected: `${flag}=no` };
@@ -312,7 +318,7 @@ test("every supported table edit binds exactly one present row and one selected 
             menu.startsWith("/openflow") ||
             menu === "/zerotier/peer/hint" ||
             menu.startsWith("/interface/macsec")
-          ? `${check} and ${expected}`
+          ? `${check} and ${expected.replaceAll(" ", " and ")}`
           : check,
     ]);
   }
@@ -1979,6 +1985,37 @@ const fileCases: typeof hotspotCases = [
     {},
   ],
 ];
+const iotCases: typeof hotspotCases = [
+  [
+    "/iot/mqtt/brokers",
+    {
+      name: "lab352",
+      address: "broker.invalid",
+      port: 8883,
+      ssl: true,
+      "auto-connect": false,
+      "client-id": "lab352",
+      username: "lab",
+      certificate: "none",
+      "keep-alive": 300,
+      "parallel-scripts-limit": "off",
+      "will-topic": "lab/status",
+      "will-retain": true,
+      "will-qos": 2,
+    },
+    { secret: "fixture-password-mqtt", will_message: "fixture-payload-mqtt" },
+  ],
+  [
+    "/iot/mqtt/subscriptions",
+    { broker: "lab352", topic: "lab/+/data", qos: 1, "on-message": "audit352" },
+    { confirm_scripts: true },
+  ],
+  [
+    "/iot/modbus/security-rules",
+    { "allowed-function-codes": "4,3,4", "ip-range": "192.0.2.0/24", disabled: true, comment: "" },
+    {},
+  ],
+];
 const proxyCases: typeof hotspotCases = [
   [
     "/ip/socks/access",
@@ -2025,7 +2062,7 @@ const proxyCases: typeof hotspotCases = [
     {},
   ],
 ];
-test.each([...hotspotCases, ...fileCases, ...proxyCases])(
+test.each([...hotspotCases, ...fileCases, ...proxyCases, ...iotCases])(
   "Access reset verifies %s and keeps credentials off the preview",
   async (menu, properties, credentials) => {
     const spec = resetFields[menu]!;
@@ -2047,6 +2084,7 @@ test.each([...hotspotCases, ...fileCases, ...proxyCases])(
       if (text.includes("/console inspect"))
         return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
       if (text.startsWith(":put [/system script find")) return "*5";
+      if (text.startsWith("/iot mqtt brokers print count-only where name=")) return "1";
       if (text.includes(" reset numbers=")) {
         wrote = true;
         return "";
@@ -2081,6 +2119,14 @@ test.each([...hotspotCases, ...fileCases, ...proxyCases])(
       expect(plan.command).toContain(
         "!dynamic and sni=lab.invalid and ip-address=2001:db8::1 and port=8080 and vrf=main",
       );
+    if (menu === "/iot/mqtt/brokers")
+      expect(plan.command).toContain(
+        "connected=no and auto-connect=no and address=broker.invalid and port=8883 and client-id=lab352",
+      );
+    if (menu === "/iot/mqtt/subscriptions")
+      expect(plan.command).toContain("connected=no and auto-connect=no and ssl=yes");
+    if (menu === "/iot/modbus/security-rules")
+      expect(write).toContain("allowed-function-codes=3,4 ");
     if (credentials.confirm_scripts) expect(write).toContain("dont-require-permissions=no");
     if (properties.disabled) expect(plan.command).toContain("disabled=yes");
     for (const input of Object.values(resetCredentials[menu] ?? {})) {
@@ -2117,6 +2163,42 @@ test.each([...hotspotCases, ...fileCases, ...proxyCases])(
     }
   },
 );
+test("IoT resets reject incomplete or incompatible settings before writing", async () => {
+  for (const [menu, properties] of [
+    ["/iot/mqtt/brokers", { ...iotCases[0]![1], ssl: false }],
+    ["/iot/mqtt/brokers", { ...iotCases[0]![1], "auto-connect": true }],
+    ["/iot/mqtt/brokers", { ...iotCases[0]![1], password: "unsafe" }],
+    ["/iot/mqtt/brokers", iotCases[0]![1]],
+    ["/iot/mqtt/subscriptions", { broker: "lab", topic: "test" }],
+    [
+      "/iot/mqtt/subscriptions",
+      { broker: "lab", topic: "test", qos: 1, "on-message": ":delay 1s" },
+    ],
+    ["/iot/mqtt/subscriptions", iotCases[1]![1]],
+    ["/iot/modbus/security-rules", { ...iotCases[2]![1], disabled: false }],
+    ["/iot/modbus/security-rules", { disabled: true, "ip-range": "192.0.2.3" }],
+  ])
+    expect(await run(resetTool, { menu, id: "*A", properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("Modbus never widens a host CIDR or drops an invalid function code", async () => {
+  const menu = "/iot/modbus/security-rules";
+  for (const changes of [
+    { "ip-range": "192.0.2.3/24" },
+    ...["0", "128", "1,0", "3-6", "3,"].map((v) => ({ "allowed-function-codes": v })),
+  ]) {
+    const properties = { ...iotCases[2]![1], ...changes };
+    expect(await run(resetTool, { menu, id: "*A", properties })).toMatch(/^Error:/);
+    expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toMatch(
+      /^Error:/,
+    );
+    expect(
+      await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("reject unsafe HotSpot resets before writing", async () => {
   const server = {
     name: "test",
