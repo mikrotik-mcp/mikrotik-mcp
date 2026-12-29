@@ -3535,10 +3535,7 @@ export const rowAddFields: FieldMap = {
     values: "comment interface list copy-from",
     switches: "disabled",
   },
-  "/interface/macsec": {
-    values: "cak ckn comment interface mtu name profile",
-    switches: "disabled",
-  },
+  "/interface/macsec": copyable(rowSetFields["/interface/macsec"]!),
   "/interface/mesh": {
     values:
       "admin-mac arp arp-timeout comment hwmp-default-hoplimit hwmp-prep-lifetime hwmp-preq-retries hwmp-preq-waiting-time hwmp-rann-interval hwmp-rann-lifetime hwmp-rann-propagation-delay mtu name copy-from",

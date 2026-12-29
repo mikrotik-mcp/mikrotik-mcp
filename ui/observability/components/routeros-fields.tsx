@@ -62,7 +62,7 @@ function Control({
   }
   if (
     field.type === "string" &&
-    /password|secret|passphrase|^paypal_signature$|^value$|^data_hex$|^url$/i.test(name)
+    /password|secret|passphrase|^cak$|^ckn$|^paypal_signature$|^value$|^data_hex$|^url$/i.test(name)
   )
     return (
       <SecretInput

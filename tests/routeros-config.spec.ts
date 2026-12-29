@@ -34,6 +34,18 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 beforeEach(() => command.mockReset());
 
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/interface/macsec/profile")
+    return spec.values?.includes("copy-from")
+      ? {
+          properties: { name: "lab", ciphers: "aes-gcm-128" },
+          expected: "name=lab ciphers=aes-gcm-128",
+        }
+      : { properties: { name: "lab" }, expected: "name=lab" };
+  if (menu === "/interface/macsec" && spec.values?.includes("copy-from"))
+    return {
+      properties: { interface: "ether3", disabled: true },
+      expected: "interface=ether3 disabled=yes",
+    };
   if (menu === "/ip/tftp/settings")
     return { properties: { "max-block-size": 1024 }, expected: "max-block-size=1024" };
   if (menu === "/system/health/settings")
@@ -155,7 +167,9 @@ test("every supported table edit binds exactly one present row and one selected 
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       check,
       `${path} set numbers=*A ${expected}`,
-      staged || menu === "/zerotier/peer/hint" ? `${check} and ${expected}` : check,
+      staged || menu === "/zerotier/peer/hint" || menu.startsWith("/interface/macsec")
+        ? `${check} and ${expected}`
+        : check,
     ]);
   }
 });
@@ -695,7 +709,9 @@ test("all creation menus discover their own fields and check the returned stable
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
     if (transfer) command.mockResolvedValueOnce("0");
+    if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    if (menu.startsWith("/interface/macsec")) command.mockResolvedValueOnce("1");
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
@@ -703,10 +719,19 @@ test("all creation menus discover their own fields and check the returned stable
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       ...(transfer ? ["/file print count-only where name=disk1/out.send"] : []),
+      ...(menu === "/interface/macsec"
+        ? [
+            '/interface ethernet print count-only where name="ether3" and !slave',
+            '/interface macsec print count-only where interface="ether3"',
+          ]
+        : []),
       ...(subvolume ? [`:put [:len [${find}]]`] : []),
       `:put [${path} add ${expected}]`,
       ...(subvolume ? [`:put [${find}]`] : []),
       `${path} print count-only where .id=*F`,
+      ...(menu.startsWith("/interface/macsec")
+        ? [`${path} print count-only where .id=*F and ${expected.replace(" ", " and ")}`]
+        : []),
       ...(transfer ? [":put [/disk btrfs transfer get number=*F value-name=status]"] : []),
     ]);
   }

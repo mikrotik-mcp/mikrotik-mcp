@@ -351,3 +351,25 @@ test("unknown schemas, malformed forms and unnecessary review are rejected befor
   expect((await review(read)).status).toBe(400);
   expect(command).not.toHaveBeenCalled();
 });
+
+test("MACsec reviews bind hidden CAK and CKN to the approved change", async () => {
+  const menu = "/interface/macsec";
+  const properties = { interface: "ether3", cak: "ab".repeat(16), ckn: "cd".repeat(32) };
+  const args = { menu, confirm_menu: menu, properties, reason: "Configure lab link" };
+  const request = { device: "lab", tool: "add_routeros_item", args };
+  for (const field of ["cak", "ckn"] as const) {
+    const result = await review(request);
+    expect(result.confirmation).toBeTruthy();
+    expect(JSON.stringify(result)).not.toContain(properties[field]);
+    expect(
+      (
+        await call({
+          ...request,
+          confirmation: result.confirmation,
+          args: { ...args, properties: { ...properties, [field]: "45".repeat(32) } },
+        })
+      ).status,
+    ).toBe(409);
+  }
+  expect(command).not.toHaveBeenCalled();
+});

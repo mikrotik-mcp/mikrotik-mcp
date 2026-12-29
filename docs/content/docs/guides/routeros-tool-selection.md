@@ -295,9 +295,19 @@ When editing a User Manager account, the dashboard activates a selected service 
 
 Use `read_routeros_table` for `/user-manager/payment`. CHR 7.26rc4 rejected manual creation with internal error 3 and left the table empty, even with User Manager and profiles enabled. The payment gateway stayed disabled. On this build the tool stops before adding a payment row. For an existing transaction, `edit_routeros_item` checks the ID and verifies the new `user-message` on the router without returning its text.
 
+## MACsec links
+
+Use `add_routeros_item` with `/interface/macsec/profile` and supply `name` and an ordered comma-separated `ciphers` list. Lower `server-priority` values win the key server election. The range is 0 to 255.
+
+The [MACsec guide](https://manual.mikrotik.com/docs/bridging-and-switching/macsec/) and the [profile reference](https://manual.mikrotik.com/docs/cli-reference/interface/macsec/profile/) differ on 256-bit support. Two CHR 7.26rc4 peers reached `open-encrypted` with each of `aes-gcm-128`, `aes-gcm-256`, `aes-gcm-xpn-128` and `aes-gcm-xpn-256`. Verify the negotiated suite with `monitor_routeros_item` on both endpoints. Hardware support varies.
+
+For `/interface/macsec`, select an unused Ethernet port outside a bridge or bond by exact name. Allow 32 bytes of parent L2MTU for overhead. Use the exact profile name. Stage a copy with `copy-from` set to the source ID, a new `name`, a different `interface` and `disabled=true`. Native copies reuse key material. The tool asks RouterOS to generate each omitted key field and checks that it differs from the source without returning its value.
+
+Both endpoints need matching `cak` and `ckn` values. For a static pair, supply the CAK as 32 hex characters (64 on supported devices) and the CKN as 1 to 32 hex byte pairs. The guide uses 64 hex characters for CKN. Configure both peers before enabling the link. Independently generated values will differ. Use `read_routeros_table` to check `status` and `running` after enabling.
+
 ## Additional record types
 
-`add_routeros_item` supports MACsec profiles, QKD provider settings, Modbus security rules and, on supported releases, User Manager payment records. Use a named MACsec profile and check cipher support on both peers. Keep Modbus access limited to required clients and function codes. Do not supply credentials in comments or user messages. The payment record tool does not process a charge or set an approval status. Verify the new row by its returned ID.
+`add_routeros_item` supports QKD provider settings, Modbus security rules and, on supported releases, User Manager payment records. Keep Modbus access limited to required clients and function codes. Do not supply credentials in comments or user messages. The payment record tool does not process a charge or set an approval status. Verify the new row by its returned ID.
 
 ## File previews
 

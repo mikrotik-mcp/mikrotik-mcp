@@ -631,9 +631,10 @@ test("generic add validates selectors and verifies the inserted position in each
     "/dude/ros/queue": { device: "lab", name: "new-entry" },
     "/dude/ros/route": { device: "lab" },
     "/system/ntp/client/servers": { address: "192.0.2.156" },
+    "/interface/macsec": { name: "new-entry", interface: "ether3", disabled: true },
   };
   for (const [field, total] of [
-    ["copy-from", 135],
+    ["copy-from", 136],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -672,7 +673,7 @@ test("generic add validates selectors and verifies the inserted position in each
         "/system/console",
       ].includes(menu);
       const checks =
-        menu === "/iot/lora/servers"
+        menu === "/iot/lora/servers" || menu === "/interface/macsec"
           ? ["1", "0"]
           : menu === "/interface/l2tp-ether"
             ? ["0", "0"]
@@ -701,6 +702,7 @@ test("generic add validates selectors and verifies the inserted position in each
             : menu === "/disk/btrfs/transfer"
               ? "done"
               : menu === "/interface/lte" ||
+                  menu.startsWith("/interface/macsec") ||
                   menu === "/iot/lora/servers" ||
                   menu === "/certificate/scep-server/ra"
                 ? "1"
@@ -5830,6 +5832,7 @@ test("get and find never accept private keys, free text bodies or credential fie
     ["/caps-man/interface", "security.passphrase"],
     ["/interface/wireless/security-profiles", "static-key-0"],
     ["/interface/macsec", "cak"],
+    ["/interface/macsec", "ckn"],
     ["/interface/lte", "pin"],
     ["/interface/vrrp", "on-master"],
     ["/interface/l2tp-ether", "send-cookie"],
@@ -7606,4 +7609,103 @@ test.each([
   expect(command).toHaveBeenCalledTimes(1);
   expect(command.mock.calls[0][0]).toContain(`,${field}`);
   expect(command.mock.calls[0][0]).not.toMatch(/healthcheck-(cmd|status)/);
+});
+
+test("MACsec copies use an unused exact parent and regenerate omitted secrets on the router", async () => {
+  const menu = "/interface/macsec";
+  const create = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  const copy = { "copy-from": "*A", name: "secure", interface: "ether3", disabled: true };
+  for (const invalid of [
+    {},
+    { ...copy, disabled: false },
+    { ...copy, name: " " },
+    { ...copy, mtu: 63 },
+    { ...copy, mtu: 65537 },
+    { ...copy, cak: "AB".repeat(15) },
+    { ...copy, cak: "Z".repeat(32) },
+    { ...copy, ckn: "abc" },
+    { ...copy, ckn: "ff".repeat(33) },
+  ]) {
+    expect(await create(invalid)).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await create(copy)).toContain("Ethernet");
+  expect(await create(copy)).toContain("already in use");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await create({ ...copy, profile: "la" })).toContain("exact name");
+  expect(command.mock.calls.some(([s]) => s.includes(" add "))).toBe(false);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(await create(copy)).toContain("unconfirmed");
+  expect(command.mock.calls.at(-3)?.[0]).toContain('cak="" ckn="" copy-from=*A');
+  for (const field of ["cak", "ckn"])
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `and ${field}!=[/interface macsec get number=*A value-name=${field}]`,
+    );
+});
+
+test("MACsec verifies ordered profile ciphers without accepting abbreviations", async () => {
+  const menu = "/interface/macsec/profile";
+  const edit = (ciphers: string) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { ciphers },
+    });
+  for (const ciphers of ["", "aes-gcm", "aes-gcm-128,", "aes-gcm-128,none"])
+    expect(await edit(ciphers)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const ordered = "aes-gcm-xpn-256,aes-gcm-128";
+  expect(await edit(ordered)).toContain("verified");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(`where .id=*A and ciphers=${ordered}`);
+});
+
+test("MACsec verification, failure, history and audit keep both key fields private", async () => {
+  const menu = "/interface/macsec";
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const { assertMemorySafe } = await import("../src/memory/knowledge");
+  const properties = { cak: "AB".repeat(32), ckn: "fd".repeat(32) };
+  const args = { menu, confirm_target: `${menu} *A`, id: "*A", properties };
+  const edit = () => run("edit_routeros_item", args);
+  const reply = await edit();
+  expect(reply).toContain("verified");
+  const check = command.mock.calls.at(-1)![0];
+  const lines = `cak: ${properties.cak}\nckn: ${properties.ckn}`;
+  command.mockRejectedValueOnce(new Error(check));
+  const failure = await edit();
+  expect(failure).toContain("unconfirmed");
+  for (const [field, value] of Object.entries(properties)) {
+    for (const operation of ["add", "set"]) {
+      const info = JSON.parse(
+        z.string().parse(await run("describe_routeros_fields", { menu, operation, field })),
+      );
+      expect(info.fields[0]).toMatchObject({
+        name: field,
+        type: "string",
+        sensitive: true,
+        input_hint: expect.stringContaining("hex"),
+      });
+    }
+    expect(check).toContain(`and ${field}=${value}`);
+    expect(() => assertMemorySafe(JSON.stringify({ [field]: value }))).toThrow("credential vault");
+    for (const output of [
+      reply,
+      failure,
+      redactSecrets(lines),
+      redactSecrets(check),
+      redactAuditText(check),
+      redact(args),
+      auditArguments("edit_routeros_item", args, false),
+    ])
+      expect(JSON.stringify(output)).not.toContain(value);
+  }
+  expect(redactSecrets("cake=lab")).toBe("cake=lab");
 });

@@ -140,11 +140,18 @@ function fieldsOf(spec: FieldList, creating = false) {
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
+const macsec = "/interface/macsec";
+const macsecHint =
+  "Treat cak and ckn as secrets. A copy needs a new name, an unused Ethernet parent and disabled=true. Omitted key fields get fresh values.";
+const macsecProfile = "/interface/macsec/profile";
 function preview(menu: string, spec: FieldList, creating = false) {
   const inputs = (creating ? creationCredentials : editableCredentials)[menu];
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    ...(menu === macsec && {
+      macsec: macsecHint,
+    }),
     ...(menu === "/user-manager/payment" &&
       creating && {
         warning:
@@ -242,7 +249,54 @@ const ospfLinkFields = {
   "retransmit-interval": ospfTimer,
   "transmit-delay": ospfTimer,
 };
+const macsecParent = z
+  .string()
+  .trim()
+  .min(1)
+  .describe(
+    "Exact name of an unused Ethernet port outside a bridge. Copies require a different parent, a new name and disabled=true.",
+  );
+const macsecFields = {
+  interface: macsecParent,
+  profile: z
+    .string()
+    .trim()
+    .min(1)
+    .describe("Exact MACsec profile name. Check the selected suite on both peers."),
+  mtu: integer(64, 65536).describe(
+    "64..65536 bytes. Allow 32 bytes of parent L2MTU for MACsec overhead.",
+  ),
+  cak: z
+    .string()
+    .regex(/^(?:[0-9a-fA-F]{32}){1,2}$/)
+    .describe(
+      "Static secret, 32 hex characters or 64 on supported devices. Omit on create or copy to generate a new CAK.",
+    ),
+  ckn: z
+    .string()
+    .regex(/^(?:[0-9a-fA-F]{2}){1,32}$/)
+    .describe(
+      "1 to 32 bytes as hex pairs. Use 64 hex characters for the documented CKN. Omit on create or copy to generate a new CKN.",
+    ),
+};
+const macsecCiphers = z
+  .string()
+  .refine((value) =>
+    value
+      .split(",")
+      .every((c) =>
+        ["aes-gcm-128", "aes-gcm-256", "aes-gcm-xpn-128", "aes-gcm-xpn-256"].includes(c),
+      ),
+  )
+  .describe(
+    "Ordered comma-separated list of aes-gcm-128, aes-gcm-256, aes-gcm-xpn-128 or aes-gcm-xpn-256. Verify support on both peers.",
+  );
 const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [macsec]: macsecFields,
+  [macsecProfile]: {
+    ciphers: macsecCiphers,
+    "server-priority": integer(0, 255).describe("0..255. Lower priority values take precedence."),
+  },
   "/user-manager/profile": profileFields,
   "/user-manager/user": userFields,
   "/routing/ospf/area": { "default-cost": ospfAreaCost },
@@ -382,6 +436,86 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else check.set(field, value);
   }
 }
+async function writeMacsec(
+  ctx: ToolContext,
+  menu: string,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  id?: string,
+) {
+  const path = cli(menu);
+  const { "copy-from": source, ...settings } = changes;
+  const profile = menu === macsecProfile;
+  if (
+    ((!id && (profile || source)) || changes.name !== undefined) &&
+    (typeof changes.name !== "string" || !changes.name.trim())
+  )
+    return "Error: Supply a non-empty MACsec name.";
+  if (!id && profile && !source && !changes.ciphers)
+    return "Error: Supply the ordered MACsec ciphers.";
+  if (!id && !profile && !changes.interface) return "Error: Supply the parent Ethernet interface.";
+  if (!profile && source && changes.disabled !== true)
+    return "Error: Copy MACsec interfaces with disabled=true. Verify both peers before enabling.";
+  const count = async (check: Cmd) => (await executeMikrotikCommand(check.build(), ctx)).trim();
+  try {
+    if (typeof changes.interface === "string") {
+      const parent = quoted(changes.interface);
+      if (
+        (await count(
+          new Cmd("/interface ethernet print count-only where").raw(`name=${parent} and !slave`),
+        )) !== "1"
+      )
+        return "Error: Select an exact Ethernet name outside a bridge or bond.";
+      const occupied = new Cmd("/interface macsec print count-only where").raw(
+        `interface=${parent}`,
+      );
+      if (id) occupied.raw(`and .id!=${quoted(id)}`);
+      if ((await count(occupied)) !== "0")
+        return "Error: MACsec parent is already in use or unavailable.";
+    }
+    if (
+      typeof changes.profile === "string" &&
+      (await count(
+        new Cmd("/interface macsec profile print count-only where").raw(
+          `name=${quoted(changes.profile)}`,
+        ),
+      )) !== "1"
+    )
+      return "Error: Select an existing MACsec profile by its exact name.";
+    // Native copy-from silently reuses both values. Empty assignments generate fresh material on CHR.
+    const generated =
+      source && !profile ? ["cak", "ckn"].filter((key) => changes[key] === undefined) : [];
+    for (const key of generated) cmd.set(key, "");
+    const verify = async (row: string) => {
+      const check = new Cmd(`${path} print count-only where`).set(".id", row);
+      const { comment, ...fields } = settings;
+      matchSettings(check, fields);
+      if (comment === "") check.raw("and !comment");
+      else if (comment !== undefined) check.raw("and").set("comment", String(comment));
+      for (const key of generated) {
+        const read = new Cmd(`${path} get`).set("number", String(source)).set("value-name", key);
+        check.raw(`and ${key}!=[${read.build()}]`);
+      }
+      if ((await count(check)) !== "1")
+        return "Error: MACsec settings unconfirmed. Verify the row before retrying.";
+    };
+    if (!id)
+      return await addVerifiedRow(
+        path,
+        cmd,
+        ctx,
+        { copy_from: typeof source === "string" ? source : undefined },
+        verify,
+      );
+    if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
+    if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+      return "Error: RouterOS rejected the MACsec edit.";
+    return (await verify(id)) ?? "Edit accepted. MACsec settings verified.";
+  } catch {
+    return "Error: MACsec change unconfirmed. Inspect the row before retrying.";
+  }
+}
+
 const appSources = ["app-store-urls", "registry-mirrors"] as const;
 function validAppStores(value: string) {
   if (value === "") return true;
@@ -692,7 +826,6 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/cmr/wifi": z.object({ ...wifiNetwork, "vlan-id": wifiVlan }).partial(),
   "/cmr/wifi/radio": wifiRadio,
   "/interface/bridge/msti": z.object({ identifier: integer(1, 31) }).partial(),
-  "/interface/macsec/profile": z.object({ "server-priority": integer(0, 255) }).partial(),
   "/interface/wifi/access-list": z.object({ "vlan-id": wifiVlan }).partial(),
   "/interface/wifi/configuration": z
     .object({ ...wifiNetwork, "antenna-gain": integer(0, 30), "tx-power": integer(0, 40) })
@@ -2622,6 +2755,8 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (menu === macsec || menu === macsecProfile)
+        return writeMacsec(ctx, menu, cmd, changes, id);
       if (menu === isisTemplate) return editIsisTemplate(ctx, id, cmd, changes, unset);
       if (menu === "/user-manager/payment") {
         const message = changes["user-message"];
@@ -3002,6 +3137,7 @@ export const routerConfigTools: ToolModule = [
       if (typeof verifyScripts === "string") return verifyScripts;
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      if (menu === macsec || menu === macsecProfile) return writeMacsec(ctx, menu, cmd, changes);
       if (menu === "/user-manager/payment") {
         const caps = await getCapabilities(ctx.device);
         if (caps.version?.raw === "7.26rc4" && /^CHR(?: |$)/.test(caps.board))
@@ -4185,11 +4321,16 @@ export const routerConfigTools: ToolModule = [
                                             : name === "ip-port"
                                               ? "Supply request.ip_port or its legacy alias request.tcp_port."
                                               : undefined
-                                          : (bgpHint?.description ?? numeric?.description),
+                                          : a.menu === macsec && name === "copy-from"
+                                            ? macsecHint
+                                            : (bgpHint?.description ?? numeric?.description),
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
               credential ||
+              (a.menu === macsec &&
+                ["cak", "ckn", "interface", "name", "profile"].includes(name)) ||
+              (a.menu === macsecProfile && ["name", "ciphers"].includes(name)) ||
               (bgpHint && ["save-to", "afi", "output.redistribute"].includes(name)) ||
               isPonChange(a.menu, { [name]: true }, false) ||
               name === "copy-from" ||
@@ -4239,6 +4380,7 @@ export const routerConfigTools: ToolModule = [
               inputKey === "secret" ||
               (a.menu === "/app" && (name === "environment" || name === "extra-mounts")) ||
               name === "pin" ||
+              (a.menu === macsec && (name === "cak" || name === "ckn")) ||
               name === "tcp-md5-key" ||
               name === "encryption-key" ||
               name === "sim-pin" ||
