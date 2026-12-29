@@ -2,5 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "get_dns_cache_statistics",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "all_records": {
+      "description": "Read /ip dns cache all, including answer data.",
+      "type": "boolean"
+    },
+    "answer": {
+      "description": "Exact answer data. Implies all_records.",
+      "type": "string",
+      "minLength": 1
+    },
+    "answer_prefix": {
+      "description": "Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
 }

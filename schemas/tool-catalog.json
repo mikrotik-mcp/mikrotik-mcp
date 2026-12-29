@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1507,
+  "toolCount": 1510,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -32369,6 +32369,151 @@
       }
     },
     {
+      "name": "update_dns_forwarder",
+      "title": "Update DNS Forwarder",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Update one /ip dns forwarders group by exact name and verify its stable ID and requested settings. Omitted lists are preserved. Use [] to clear a list while retaining at least one resolver. Affects all static records referencing the group.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "dns_servers": {
+            "description": "Ordered resolver IPs or DNS names.",
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "ipv4",
+                  "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                },
+                {
+                  "type": "string",
+                  "format": "ipv6",
+                  "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                },
+                {
+                  "type": "string",
+                  "format": "hostname",
+                  "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+                }
+              ]
+            }
+          },
+          "doh_servers": {
+            "description": "Public HTTPS resolver URLs only. Do not include tokens.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "verify_doh_cert": {
+            "description": "Verify DoH certificates. Defaults to true for new groups.",
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Clear a resolver list. At least one server must remain.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["dns_servers", "doh_servers", "dns-servers", "doh-servers"]
+            }
+          }
+        },
+        "required": ["name"]
+      }
+    },
+    {
+      "name": "add_dns_forwarder",
+      "title": "Add DNS Forwarder",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Create and verify a new named /ip dns forwarders group. Supply DNS or HTTPS servers. Reference the name in add_dns_static using type FWD and forward_to.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "dns_servers": {
+            "description": "Ordered resolver IPs or DNS names.",
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "ipv4",
+                  "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                },
+                {
+                  "type": "string",
+                  "format": "ipv6",
+                  "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                },
+                {
+                  "type": "string",
+                  "format": "hostname",
+                  "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+                }
+              ]
+            }
+          },
+          "doh_servers": {
+            "description": "Public HTTPS resolver URLs only. Do not include tokens.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "verify_doh_cert": {
+            "description": "Verify DoH certificates. Defaults to true for new groups.",
+            "type": "boolean"
+          }
+        },
+        "required": ["name"]
+      }
+    },
+    {
+      "name": "list_dns_forwarders",
+      "title": "List DNS Forwarders",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "List named /ip dns forwarders groups referenced by FWD static records. Shows DNS servers, DoH origins only and certificate verification. Optionally select an exact name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
+          }
+        }
+      }
+    },
+    {
       "name": "set_dns_servers",
       "title": "Configure DNS Resolver Settings",
       "risk": "write",
@@ -32606,7 +32751,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. \"A\", \"CNAME\", \"MX\"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.",
+      "description": "Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. \"A\", \"CNAME\", \"MX\"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). Use forwarding_fields or forward_to to see explicit forward-to and match-subdomain values. Inspect named groups with list_dns_forwarders. Use count_only with the same filters to return just the number of matches. To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -32620,6 +32765,24 @@
           "type_filter": {
             "type": "string",
             "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
+          },
+          "exact_name": {
+            "description": "Exact hostname, without regex interpretation.",
+            "type": "string",
+            "minLength": 1
+          },
+          "count_only": {
+            "description": "Return just the filtered record count, including zero.",
+            "type": "boolean"
+          },
+          "forward_to": {
+            "description": "Exact FWD target IP or named resolver group. Implies forwarding_fields.",
+            "type": "string",
+            "minLength": 1
+          },
+          "forwarding_fields": {
+            "description": "Project ID, name, regexp, type, forward-to, match-subdomain and disabled.",
+            "type": "boolean"
           },
           "disabled_only": {
             "default": false,
@@ -32641,7 +32804,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieves full detail of a single static DNS record (`/ip dns static print detail where .id=…`). Use when you need all field values for one known entry rather than a table of all records. The `entry_id` is the `.id` returned by list_dns_static. For a table of all records (or to search by name/address/type) use list_dns_static. Returns the full detail output for the specified entry, or a not-found message.",
+      "description": "Retrieves full detail of a single static DNS record (`/ip dns static print detail where .id=…`). Use when you need all field values for one known entry rather than a table of all records. The `entry_id` is the `.id` returned by list_dns_static. For a table of all records (or to search by name/address/type) use list_dns_static. Returns full detail by default. Supply fields for selected RouterOS properties, including forward-to. An empty value is distinct from a missing record.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -32650,6 +32813,36 @@
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$",
             "description": "Stable .id from a fresh listing"
+          },
+          "fields": {
+            "description": "Explicit property names, e.g. forward-to and match-subdomain. The ID is always included.",
+            "minItems": 1,
+            "maxItems": 19,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "regexp",
+                "type",
+                "address",
+                "cname",
+                "ns",
+                "forward-to",
+                "match-subdomain",
+                "address-list",
+                "mx-preference",
+                "mx-exchange",
+                "text",
+                "srv-priority",
+                "srv-weight",
+                "srv-port",
+                "srv-target",
+                "ttl",
+                "comment",
+                "disabled"
+              ]
+            }
           }
         },
         "required": ["entry_id"]
@@ -32859,11 +33052,26 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all hostnames currently held in the router's DNS resolver cache (`/ip dns cache print`). Use to inspect what the router has already resolved and what is available without re-querying upstream servers. For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use get_dns_cache_statistics. To clear the cache use flush_dns_cache. Returns the full cache table, or a message if the cache is empty.",
+      "description": "Lists all hostnames currently held in the router's DNS resolver cache (`/ip dns cache print`). Use to inspect what the router has already resolved and what is available without re-querying upstream servers. For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use get_dns_cache_statistics. To clear the cache use flush_dns_cache. Use all_records for answers, answer for an exact match or answer_prefix for a literal prefix.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "all_records": {
+            "description": "Read /ip dns cache all, including answer data.",
+            "type": "boolean"
+          },
+          "answer": {
+            "description": "Exact answer data. Implies all_records.",
+            "type": "string",
+            "minLength": 1
+          },
+          "answer_prefix": {
+            "description": "Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
       }
     },
     {
@@ -32891,11 +33099,26 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reports DNS cache utilization metrics — extracts cache-size, cache-used, and cache-max-ttl from `/ip dns print`, then appends the live count of cached entries from `/ip dns cache print count-only`. Use to assess cache utilization without listing every entry. Works on RouterOS v6 and v7 (there is no `/ip dns cache print stats` command). To see all cached entries use get_dns_cache. To change cache-size or cache-max-ttl use set_dns_servers. Returns cache-related fields and the total entry count.",
+      "description": "Reports DNS cache utilization metrics — extracts cache-size, cache-used, and cache-max-ttl from `/ip dns print`, then appends the live count of cached entries from `/ip dns cache print count-only`. Use to assess cache utilization without listing every entry. Works on RouterOS v6 and v7 (there is no `/ip dns cache print stats` command). To see all cached entries use get_dns_cache. To change cache-size or cache-max-ttl use set_dns_servers. Cache settings are global. Filter the count by answer or answer_prefix, as in get_dns_cache.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "all_records": {
+            "description": "Read /ip dns cache all, including answer data.",
+            "type": "boolean"
+          },
+          "answer": {
+            "description": "Exact answer data. Implies all_records.",
+            "type": "string",
+            "minLength": 1
+          },
+          "answer_prefix": {
+            "description": "Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
       }
     },
     {
@@ -67831,11 +68054,21 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
+      "description": "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts by default. For public HTTPS GET endpoints use json_fields for selected diagnostic values. No file, full body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "json_fields": {
+            "description": "For an authorized public HTTPS GET only, select top-level diagnostic fields from JSON up to 32 KiB. No response body or scripts are returned.",
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["ip", "country", "country_code", "status", "success", "ok", "count", "code"]
+            }
+          },
           "url": {
             "description": "HTTP or HTTPS endpoint without embedded credentials, query or fragment",
             "type": "string",
@@ -78084,11 +78317,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
+      "description": "Discover container .ids, exact names/tags and lifecycle status/flags. Use memory_only for live memory counters without executing inside images. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "memory_only": {
+            "description": "Return ID, name and memory-current in bytes if available. Cannot combine with detail or terse.",
+            "type": "boolean"
+          },
           "terse": {
             "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
             "type": "boolean"
@@ -78185,7 +78422,7 @@
           },
           "runtime_fields": {
             "default": false,
-            "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. dns lists explicit servers. default-dns lists the router defaults. Unavailable properties are marked explicitly.",
+            "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
             "type": "boolean"
           }
         }
@@ -78405,12 +78642,14 @@
             "type": "string"
           },
           "memory_high": {
-            "description": "Soft memory pressure threshold, not a hard cap",
-            "type": "string"
+            "description": "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
+            "type": "string",
+            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
           },
           "memory_max": {
-            "description": "Hard memory limit only where supported; can terminate processes",
-            "type": "string"
+            "description": "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
+            "type": "string",
+            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
           },
           "logging": {
             "type": "boolean"
@@ -78696,12 +78935,14 @@
             "type": "string"
           },
           "memory_high": {
-            "description": "Soft memory pressure threshold, not a hard cap",
-            "type": "string"
+            "description": "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
+            "type": "string",
+            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
           },
           "memory_max": {
-            "description": "Hard memory limit only where supported; can terminate processes",
-            "type": "string"
+            "description": "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
+            "type": "string",
+            "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
           },
           "logging": {
             "type": "boolean"

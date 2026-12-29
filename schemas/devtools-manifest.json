@@ -971,6 +971,9 @@
       "description": "DNS settings, static records, cache and regexp (`/ip dns`).",
       "alwaysOn": false,
       "tools": [
+        "update_dns_forwarder",
+        "add_dns_forwarder",
+        "list_dns_forwarders",
         "set_dns_servers",
         "get_dns_settings",
         "add_dns_static",
@@ -7395,6 +7398,34 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "update_dns_forwarder",
+      "module": "dns",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_dns_forwarder",
+      "module": "dns",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_dns_forwarders",
+      "module": "dns",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "set_dns_servers",

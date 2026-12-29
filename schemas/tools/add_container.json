@@ -204,12 +204,14 @@
       "type": "string"
     },
     "memory_high": {
-      "description": "Soft memory pressure threshold, not a hard cap",
-      "type": "string"
+      "description": "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
+      "type": "string",
+      "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
     },
     "memory_max": {
-      "description": "Hard memory limit only where supported; can terminate processes",
-      "type": "string"
+      "description": "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
+      "type": "string",
+      "pattern": "^(?:unlimited|\\d+(?:[KMGT](?:i?B)?|B)?)$"
     },
     "logging": {
       "type": "boolean"

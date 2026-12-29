@@ -429,7 +429,27 @@ const bandwidthInput = z.object({
   password: z.string().max(32).optional().describe("Password for the server user."),
 });
 
+const publicFields = {
+  ip: z.union([z.ipv4(), z.ipv6()]),
+  country: z.string().regex(/^[A-Za-z]{2}$/),
+  country_code: z.string().regex(/^[A-Za-z]{2}$/),
+  status: z.union([
+    z.enum(["ok", "success", "fail", "error", "healthy", "up", "down"]),
+    z.number().int().min(100).max(599),
+  ]),
+  success: z.boolean(),
+  ok: z.boolean(),
+  count: z.number().int().nonnegative(),
+  code: z.number().int().min(100).max(599),
+};
+const jsonFields = z.array(z.object(publicFields).keyof()).min(1).max(8);
+
 const fetchInput = z.object({
+  json_fields: jsonFields
+    .optional()
+    .describe(
+      "For an authorized public HTTPS GET only, select top-level diagnostic fields from JSON up to 32 KiB. No response body or scripts are returned.",
+    ),
   url: z
     .url()
     .max(2048)
@@ -736,6 +756,33 @@ async function fetchResult(cmd: Cmd, ctx: ToolContext, path?: string, structured
   }
 }
 
+async function fetchFields(cmd: Cmd, fields: z.infer<typeof jsonFields>, ctx: ToolContext) {
+  const keys = fields.map((key) => quoted(key)).join(";");
+  const script = new Cmd(":do { :local reply")
+    .raw(`[${cmd.raw("as-value").build()}];`)
+    .raw(
+      ':if ((($reply->"status")!="finished") || ([:tonum ($reply->"code")]<200) || ([:tonum ($reply->"code")]>=300) || ([:len ($reply->"data")]>32768)) do={ :error "invalid" };',
+    )
+    .raw(
+      ':local obj [:deserialize from=json options=json.no-string-conversion value=($reply->"data")]; :local selected [:toarray ""];',
+    )
+    .raw(
+      `:foreach k in={${keys}} do={ :local v ($obj->$k); :if (([:typeof $v]="array") || ([:len [:tostr $v]]>64)) do={ :error "invalid" }; :set ($selected->$k) $v };`,
+    )
+    .raw(
+      ':put [:serialize to=json options=json.no-string-conversion value=$selected] } on-error={ :put "failed" }',
+    );
+  try {
+    const raw = await executeMikrotikCommand(script.build(), ctx, { maxMs: 15000 });
+    const data = z.record(z.string(), z.unknown()).parse(JSON.parse(raw));
+    return JSON.stringify(
+      Object.fromEntries(fields.map((key) => [key, publicFields[key].parse(data[key])])),
+    );
+  } catch {
+    return "Error: Could not verify requested public JSON fields. Check HTTPS, HTTP status, response size, field types and RouterOS JSON support.";
+  }
+}
+
 async function fetchFromRouter(
   a: z.infer<typeof fetchInput> | z.infer<typeof httpsRequest>,
   ctx: ToolContext,
@@ -773,6 +820,8 @@ async function fetchFromRouter(
     return "Error: Provide a URL or mode and destination address.";
   }
   const https = url ? url.protocol === "https:" : probe?.mode === "https";
+  if (probe?.json_fields && (!https || a.method !== "get" || !url))
+    return "Error: json_fields requires an HTTPS URL and GET.";
   if (a.tls_version && !https) return "Error: tls_version requires HTTPS.";
   // CHR 7.25 resolves hostname@vrf as one DNS name. Keep the DNS name in url.
   const dnsVrf = !url && !ip && vrf;
@@ -805,13 +854,16 @@ async function fetchFromRouter(
         ? undefined
         : advanced && a.dst_path
           ? "file"
-          : "none",
+          : probe?.json_fields
+            ? "user"
+            : "none",
     )
     .bool("keep-result", advanced ? a.keep_result : undefined)
     .opt("src-address", a.src_address)
     .opt("ip-type", a.ip_type)
     .opt("http-version", a.http_version);
   if (https) cmd.set("check-certificate", "yes").opt("tls-version", a.tls_version);
+  if (probe?.json_fields) return fetchFields(cmd, probe.json_fields, ctx);
   let result: string;
   try {
     if (advanced) {
@@ -1340,7 +1392,7 @@ export const networkToolTools: ToolModule = [
     title: "Check an HTTP Endpoint From the Router",
     annotations: WRITE,
     description:
-      "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
+      "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts by default. For public HTTPS GET endpoints use json_fields for selected diagnostic values. No file, full body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
     inputSchema: fetchInput.shape,
     handler: (input, ctx) => fetchFromRouter(fetchInput.parse(input), ctx),
   }),

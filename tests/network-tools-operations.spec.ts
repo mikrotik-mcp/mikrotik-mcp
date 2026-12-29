@@ -12,6 +12,35 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test("fetch projects only allowlisted public JSON fields on the router", async () => {
+  const args = { url: "https://example.org/status", json_fields: ["ok", "count"] };
+  command.mockResolvedValueOnce('{"ok":false,"count":0,"other":"secret"}');
+  expect(await run("fetch_from_router", args)).toBe('{"ok":false,"count":0}');
+  const text = command.mock.calls[0][0];
+  for (const fragment of [
+    "output=user",
+    "http-max-redirect-count=0",
+    "check-certificate=yes",
+    "32768",
+    ":deserialize",
+    "value=$selected",
+  ])
+    expect(text).toContain(fragment);
+  for (const bad of ["secret", '{"ok":true}', '{"ok":true,"count":{"key":"secret"}}']) {
+    command.mockResolvedValueOnce(bad);
+    expect(await run("fetch_from_router", args)).toMatch(/^Error: Could not verify/);
+  }
+  command.mockClear();
+  for (const invalid of [
+    { method: "head" },
+    { url: "http://example.org" },
+    { url: "https://example.org?q=x" },
+  ])
+    expect(await run("fetch_from_router", { ...args, ...invalid })).toMatch(/^Error:/);
+  await expect(run("fetch_from_router", { ...args, json_fields: ["token"] })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("fetch verifies HTTPS and avoids body output and disk writes", async () => {
   command.mockResolvedValueOnce("status: finished\ndownloaded: 32KiB\ndata: private");
   const result = await run("fetch_from_router", {

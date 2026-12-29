@@ -882,6 +882,49 @@ test.each(["1", "0"])(
   },
 );
 
+test("per-container memory settings require positive stopped evidence and matching read-back", async () => {
+  const args = { id: "*A", memory_high: "134217728", memory_max: "268435456" };
+  await expect(run("update_container", { ...args, memory_max: "-1" })).rejects.toThrow();
+  await expect(run("update_container", { ...args, memory_max: "512" })).rejects.toThrow();
+  await expect(run("update_container", { ...args, memory_max: "512KiB" })).rejects.toThrow();
+  expect(exec).not.toHaveBeenCalled();
+  for (const count of ["0", "1"]) {
+    exec.mockClear();
+    exec
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce("confirmed-stopped")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count)
+      .mockResolvedValue("memory-high=134217728 memory-max=268435456");
+    const result = await run("update_container", args);
+    expect(result).toContain(count === "1" ? "update accepted" : "unverified");
+    expect(calls()[1]).toContain('"stopped"');
+    expect(calls()[2]).toBe("/container set numbers=*A memory-high=134217728 memory-max=268435456");
+    expect(calls()[3]).toBe(
+      "/container print count-only where .id=*A and memory-high=134217728 and memory-max=268435456",
+    );
+    expect(calls().join(" ")).not.toContain("/container config");
+  }
+});
+
+test("container memory reads keep zero distinct from unavailable without entering the image", async () => {
+  exec.mockResolvedValueOnce(
+    "*1 name=web memory-current=0\n*2 name=db memory-current=<unavailable>",
+  );
+  const rows = await run("list_containers", { memory_only: true, flag_filter: "running" });
+  expect(rows).toContain("memory-current=0");
+  expect(rows).toContain("memory-current=<unavailable>");
+  expect(calls()[0]).toContain("[/container find where running=yes]");
+  expect(calls()[0]).toContain('->"memory-current"');
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("memory-current=1024");
+  expect(await run("get_container", { id: "*A", runtime_fields: true })).toContain(
+    "memory-current=1024",
+  );
+  expect(calls().at(-1)).toContain('"memory-current"');
+  expect(calls().join(" ")).not.toContain("/container shell");
+  expect(await run("list_containers", { memory_only: true, terse: true })).toContain("Error:");
+});
+
 test("matches container names literally without accepting a second regex", async () => {
   expect(await run("list_containers", { exact_name: "web", name_filter: "web" })).toContain(
     "Error:",

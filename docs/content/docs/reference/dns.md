@@ -5,6 +5,9 @@ description: "DNS settings, static records, cache and regexp (`/ip dns`)."
 
 ## Tools
 
+- [Update DNS Forwarder](#update_dns_forwarder)
+- [Add DNS Forwarder](#add_dns_forwarder)
+- [List DNS Forwarders](#list_dns_forwarders)
 - [Configure DNS Resolver Settings](#set_dns_servers)
 - [Get DNS Resolver Settings](#get_dns_settings)
 - [Add DNS Static Record](#add_dns_static)
@@ -21,6 +24,43 @@ description: "DNS settings, static records, cache and regexp (`/ip dns`)."
 - [Test a DNS-over-HTTPS Resolver From the Router](#test_doh_endpoint)
 - [Test DNS Resolution From Router](#test_dns_query)
 - [Export DNS Configuration to File](#export_dns_config)
+
+## update_dns_forwarder
+
+**Update DNS Forwarder** · Risk: **write-idempotent**
+
+Update one /ip dns forwarders group by exact name and verify its stable ID and requested settings. Omitted lists are preserved. Use [] to clear a list while retaining at least one resolver. Affects all static records referencing the group.
+
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`            | Yes      | `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `dns_servers`     | No       | Ordered resolver IPs or DNS names. `{"type":"array","items":{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"},{"type":"string","format":"hostname","pattern":"^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"}]}}` |
+| `doh_servers`     | No       | Public HTTPS resolver URLs only. Do not include tokens. `{"type":"array","items":{"type":"string","format":"uri"}}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `verify_doh_cert` | No       | Verify DoH certificates. Defaults to true for new groups. `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `unset`           | No       | Clear a resolver list. At least one server must remain. `{"type":"array","items":{"type":"string","enum":["dns_servers","doh_servers","dns-servers","doh-servers"]}}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+
+## add_dns_forwarder
+
+**Add DNS Forwarder** · Risk: **write**
+
+Create and verify a new named /ip dns forwarders group. Supply DNS or HTTPS servers. Reference the name in add_dns_static using type FWD and forward_to.
+
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`            | Yes      | `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `dns_servers`     | No       | Ordered resolver IPs or DNS names. `{"type":"array","items":{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"},{"type":"string","format":"hostname","pattern":"^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"}]}}` |
+| `doh_servers`     | No       | Public HTTPS resolver URLs only. Do not include tokens. `{"type":"array","items":{"type":"string","format":"uri"}}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `verify_doh_cert` | No       | Verify DoH certificates. Defaults to true for new groups. `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+## list_dns_forwarders
+
+**List DNS Forwarders** · Risk: **read**
+
+List named /ip dns forwarders groups referenced by FWD static records. Shows DNS servers, DoH origins only and certificate verification. Optionally select an exact name.
+
+| Parameter | Required | Definition                                                  |
+| --------- | -------- | ----------------------------------------------------------- |
+| `name`    | No       | `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}` |
 
 ## set_dns_servers
 
@@ -91,25 +131,30 @@ Creates a static DNS record in `/ip dns static` — the local override table tha
 
 **List DNS Static Records** · Risk: **read**
 
-Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. "A", "CNAME", "MX"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.
+Lists static DNS records from `/ip dns static print` — the local resolver override table. Supports optional filters: name_filter (substring match on hostname), address_filter (substring match on IP), type_filter (exact record type, e.g. "A", "CNAME", "MX"), disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). Use forwarding_fields or forward_to to see explicit forward-to and match-subdomain values. Inspect named groups with list_dns_forwarders. Use count_only with the same filters to return just the number of matches. To retrieve full field detail for one specific entry by `.id` use get_dns_static. Returns a table of all matching static DNS records with their `.id` values.
 
-| Parameter        | Required | Definition                                                                             |
-| ---------------- | -------- | -------------------------------------------------------------------------------------- |
-| `name_filter`    | No       | `{"type":"string"}`                                                                    |
-| `address_filter` | No       | `{"type":"string"}`                                                                    |
-| `type_filter`    | No       | `{"type":"string","enum":["A","AAAA","CNAME","NS","MX","TXT","SRV","FWD","NXDOMAIN"]}` |
-| `disabled_only`  | No       | `{"default":false,"type":"boolean"}`                                                   |
-| `regexp_only`    | No       | `{"default":false,"type":"boolean"}`                                                   |
+| Parameter           | Required | Definition                                                                                                |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `name_filter`       | No       | `{"type":"string"}`                                                                                       |
+| `address_filter`    | No       | `{"type":"string"}`                                                                                       |
+| `type_filter`       | No       | `{"type":"string","enum":["A","AAAA","CNAME","NS","MX","TXT","SRV","FWD","NXDOMAIN"]}`                    |
+| `exact_name`        | No       | Exact hostname, without regex interpretation. `{"type":"string","minLength":1}`                           |
+| `count_only`        | No       | Return just the filtered record count, including zero. `{"type":"boolean"}`                               |
+| `forward_to`        | No       | Exact FWD target IP or named resolver group. Implies forwarding_fields. `{"type":"string","minLength":1}` |
+| `forwarding_fields` | No       | Project ID, name, regexp, type, forward-to, match-subdomain and disabled. `{"type":"boolean"}`            |
+| `disabled_only`     | No       | `{"default":false,"type":"boolean"}`                                                                      |
+| `regexp_only`       | No       | `{"default":false,"type":"boolean"}`                                                                      |
 
 ## get_dns_static
 
 **Get DNS Static Record Detail** · Risk: **read**
 
-Retrieves full detail of a single static DNS record (`/ip dns static print detail where .id=…`). Use when you need all field values for one known entry rather than a table of all records. The `entry_id` is the `.id` returned by list_dns_static. For a table of all records (or to search by name/address/type) use list_dns_static. Returns the full detail output for the specified entry, or a not-found message.
+Retrieves full detail of a single static DNS record (`/ip dns static print detail where .id=…`). Use when you need all field values for one known entry rather than a table of all records. The `entry_id` is the `.id` returned by list_dns_static. For a table of all records (or to search by name/address/type) use list_dns_static. Returns full detail by default. Supply fields for selected RouterOS properties, including forward-to. An empty value is distinct from a missing record.
 
-| Parameter  | Required | Definition                                                                        |
-| ---------- | -------- | --------------------------------------------------------------------------------- |
-| `entry_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entry_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                                                                                                                                                         |
+| `fields`   | No       | Explicit property names, e.g. forward-to and match-subdomain. The ID is always included. `{"minItems":1,"maxItems":19,"type":"array","items":{"type":"string","enum":["name","regexp","type","address","cname","ns","forward-to","match-subdomain","address-list","mx-preference","mx-exchange","text","srv-priority","srv-weight","srv-port","srv-target","ttl","comment","disabled"]}}` |
 
 ## update_dns_static
 
@@ -175,9 +220,13 @@ Deactivates a static DNS record (`/ip dns static set disabled=yes`) without dele
 
 **Get DNS Cache Entries** · Risk: **read**
 
-Lists all hostnames currently held in the router's DNS resolver cache (`/ip dns cache print`). Use to inspect what the router has already resolved and what is available without re-querying upstream servers. For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use get_dns_cache_statistics. To clear the cache use flush_dns_cache. Returns the full cache table, or a message if the cache is empty.
+Lists all hostnames currently held in the router's DNS resolver cache (`/ip dns cache print`). Use to inspect what the router has already resolved and what is available without re-querying upstream servers. For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use get_dns_cache_statistics. To clear the cache use flush_dns_cache. Use all_records for answers, answer for an exact match or answer_prefix for a literal prefix.
 
-No tool-specific parameters.
+| Parameter       | Required | Definition                                                                                                |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `all_records`   | No       | Read /ip dns cache all, including answer data. `{"type":"boolean"}`                                       |
+| `answer`        | No       | Exact answer data. Implies all_records. `{"type":"string","minLength":1}`                                 |
+| `answer_prefix` | No       | Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records. `{"type":"string","minLength":1}` |
 
 ## flush_dns_cache
 
@@ -191,9 +240,13 @@ No tool-specific parameters.
 
 **Get DNS Cache Statistics** · Risk: **read**
 
-Reports DNS cache utilization metrics — extracts cache-size, cache-used, and cache-max-ttl from `/ip dns print`, then appends the live count of cached entries from `/ip dns cache print count-only`. Use to assess cache utilization without listing every entry. Works on RouterOS v6 and v7 (there is no `/ip dns cache print stats` command). To see all cached entries use get_dns_cache. To change cache-size or cache-max-ttl use set_dns_servers. Returns cache-related fields and the total entry count.
+Reports DNS cache utilization metrics — extracts cache-size, cache-used, and cache-max-ttl from `/ip dns print`, then appends the live count of cached entries from `/ip dns cache print count-only`. Use to assess cache utilization without listing every entry. Works on RouterOS v6 and v7 (there is no `/ip dns cache print stats` command). To see all cached entries use get_dns_cache. To change cache-size or cache-max-ttl use set_dns_servers. Cache settings are global. Filter the count by answer or answer_prefix, as in get_dns_cache.
 
-No tool-specific parameters.
+| Parameter       | Required | Definition                                                                                                |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `all_records`   | No       | Read /ip dns cache all, including answer data. `{"type":"boolean"}`                                       |
+| `answer`        | No       | Exact answer data. Implies all_records. `{"type":"string","minLength":1}`                                 |
+| `answer_prefix` | No       | Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records. `{"type":"string","minLength":1}` |
 
 ## add_dns_regexp
 

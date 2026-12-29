@@ -385,7 +385,9 @@ test("static DNS updates use RouterOS reset values and preserve zero", async () 
 
 test("static DNS listing requests stable IDs and matches only nonempty patterns", async () => {
   await run("list_dns_static", { regexp_only: true, disabled_only: true });
-  expect(issued()).toContain('/ip dns static print detail show-ids where disabled=yes regexp~"."');
+  expect(issued()).toContain(
+    '/ip dns static print detail show-ids where disabled=yes and regexp~"."',
+  );
 });
 
 test("static DNS never reads an ordinal and retains the created ID if verification fails", async () => {

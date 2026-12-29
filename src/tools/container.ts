@@ -8,6 +8,7 @@ import { diagnosticPath, fileProbe, fileReport } from "./_container-file";
 import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
+import { parseSizeToBytes } from "../core/routeros-parse";
 import { z } from "zod";
 import { addSelectors } from "./_create-rule";
 import { Cmd, quoted, quoteValue } from "../core/routeros";
@@ -230,6 +231,13 @@ const derivedFields = {
   default_dns: z.never({ error: defaultDnsHelp }).optional().describe(defaultDnsHelp),
   healthcheck_status: z.never({ error: healthStatusHelp }).optional().describe(healthStatusHelp),
 };
+const memoryLimit = z
+  .string()
+  .trim()
+  .regex(
+    /^(?:unlimited|\d+(?:[KMGT](?:i?B)?|B)?)$/i,
+    "Use a byte count, a size such as 256M, or unlimited",
+  );
 const SETTINGS = {
   interface: textValue
     .optional()
@@ -271,11 +279,22 @@ const SETTINGS = {
     .optional()
     .describe("Device passthrough; extra privilege requires explicit review"),
   cpu_list: z.string().optional(),
-  memory_high: z.string().optional().describe("Soft memory pressure threshold, not a hard cap"),
-  memory_max: z
-    .string()
+  memory_high: memoryLimit
     .optional()
-    .describe("Hard memory limit only where supported; can terminate processes"),
+    .describe(
+      "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
+    ),
+  memory_max: memoryLimit
+    .refine(
+      (v) =>
+        v.toLowerCase() === "unlimited" ||
+        (parseSizeToBytes(v.replace(/([KMGT])$/i, "$1iB")) ?? 0) >= 1_000_000,
+      "Hard memory limit must be at least 1 MB",
+    )
+    .optional()
+    .describe(
+      "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
+    ),
   logging: z.boolean().optional(),
   start_on_boot: z.boolean().optional(),
   comment: z.string().optional(),
@@ -334,11 +353,13 @@ async function verifyContainerSettings(
     dns?: string;
     hosts?: string;
     tmpfs?: string;
+    memory_high?: string;
+    memory_max?: string;
   },
   ctx: ToolContext,
   id?: string,
 ) {
-  const keys = ["dns", "hosts", "tmpfs"] as const;
+  const keys = ["dns", "hosts", "tmpfs", "memory_high", "memory_max"] as const;
   if (
     a.new_name === undefined &&
     a.privileged !== false &&
@@ -353,7 +374,7 @@ async function verifyContainerSettings(
   if (a.privileged === false) verify.raw("and privileged=no");
   for (const key of keys) {
     const value = a[key];
-    if (value !== undefined) verify.raw("and").set(key, value);
+    if (value !== undefined) verify.raw("and").set(key.replaceAll("_", "-"), value);
   }
   return (await containerReadBack(verify.build(), ctx)).trim() === "1";
 }
@@ -677,8 +698,14 @@ const deviceTools: ToolModule = [
     title: "List Containers",
     annotations: READ,
     description:
-      "Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
+      "Discover container .ids, exact names/tags and lifecycle status/flags. Use memory_only for live memory counters without executing inside images. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
     inputSchema: {
+      memory_only: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return ID, name and memory-current in bytes if available. Cannot combine with detail or terse.",
+        ),
       terse,
       exact_name: z.string().min(1).optional().describe("Exact container name. Omit name_filter."),
       name_filter: z
@@ -719,6 +746,16 @@ const deviceTools: ToolModule = [
       if (a.status_filter !== undefined) filters.push(`status~${quoteValue(a.status_filter)}`);
       if (a.flag_filter) filters.push(`${a.flag_filter}=yes`);
       const where = filters.length ? ` where ${filters.join(" and ")}` : "";
+      if (a.memory_only) {
+        if (a.terse || a.detail) return "Error: Choose memory_only, detail or terse.";
+        const find = new Cmd("/container find").raw(where.trim() || undefined);
+        const read = new Cmd(`:foreach id in=[${find.build()}] do={`)
+          .raw(':local row [/container get $id]; :local usage [:tostr ($row->"memory-current")];')
+          .raw(':if ([:len $usage]=0) do={ :set usage "<unavailable>" };')
+          .raw(':put ($id." name=".($row->"name")." memory-current=".$usage) }');
+        const rows = await containerRead(read.build(), ctx);
+        return rows.trim() ? redactContainerText(rows) : "No matching containers.";
+      }
       if (a.terse) return tersePrint("/container", where, ctx);
       const cmd = new Cmd("/container print")
         .raw(a.detail ? "detail" : undefined)
@@ -759,7 +796,7 @@ const deviceTools: ToolModule = [
         .boolean()
         .default(false)
         .describe(
-          "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. dns lists explicit servers. default-dns lists the router defaults. Unavailable properties are marked explicitly.",
+          "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
         ),
     },
     async handler(a, ctx) {
@@ -797,6 +834,7 @@ const deviceTools: ToolModule = [
           "check-certificate",
           "memory-high",
           "memory-max",
+          "memory-current",
           "shm-size",
           "cpu-list",
           "stop-on-unhealthy",
@@ -804,7 +842,7 @@ const deviceTools: ToolModule = [
           "hostname",
         ];
         const cmd = new Cmd(`:foreach k in={${fields.map(quoted).join(";")}} do={`).raw(
-          `:do { :put ($k."=".[:tostr [/container get ${id} $k]]) } on-error={ :put ($k."=<unavailable>") } }`,
+          `:do { :local v [:tostr [/container get ${id} $k]]; :if (($k="memory-current") && ([:len $v]=0)) do={ :set v "<unavailable>" }; :put ($k."=".$v) } on-error={ :put ($k."=<unavailable>") } }`,
         );
         return redactContainerText(await containerRead(cmd.build(), ctx));
       }
@@ -849,7 +887,7 @@ const deviceTools: ToolModule = [
         .opt("file", a.file);
       await containerWrite(settings(cmd, a), ctx);
       if (!(await verifyContainerSettings(a, ctx)))
-        return "Error: Container settings unconfirmed. Inspect DNS, hosts, tmpfs and privileges before retrying.";
+        return "Error: Container settings unconfirmed. Inspect DNS, hosts, tmpfs, memory limits and privileges before retrying.";
       const readback = await containerReadBack(
         new Cmd("/container print detail")
           .set("proplist", containerColumns(ctx))
@@ -909,7 +947,7 @@ const deviceTools: ToolModule = [
       const cmd = new Cmd("/container set").set("numbers", id).opt("name", a.new_name);
       await containerWrite(settings(cmd, a), ctx);
       if (!(await verifyContainerSettings(a, ctx, id)))
-        return "Error: Container settings unverified. Inspect DNS, hosts, tmpfs, name and privileges on the original ID before retrying.";
+        return "Error: Container settings unverified. Inspect DNS, hosts, tmpfs, memory limits, name and privileges on the original ID before retrying.";
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id, ctx), ctx)}`;
     },
   }),

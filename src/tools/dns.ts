@@ -10,7 +10,6 @@ import type { ToolModule } from "../core/registry";
 import {
   extractCreatedId,
   readBackUnavailable,
-  whereClause,
   quoteValue,
   looksLikeError,
   isEmpty,
@@ -18,10 +17,33 @@ import {
   quoted,
 } from "../core/routeros";
 
+import { projectedRecords } from "./_projected-rows";
 import { rowId } from "./_row-operation";
+import { dnsForwarderTools } from "./_dns-forwarders";
 
 const recordType = z.enum(["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]);
 const dnsNumber = z.number().int().min(0).max(65535).optional();
+const staticField = z.enum([
+  "name",
+  "regexp",
+  "type",
+  "address",
+  "cname",
+  "ns",
+  "forward-to",
+  "match-subdomain",
+  "address-list",
+  "mx-preference",
+  "mx-exchange",
+  "text",
+  "srv-priority",
+  "srv-weight",
+  "srv-port",
+  "srv-target",
+  "ttl",
+  "comment",
+  "disabled",
+]);
 const recordFields = {
   name: z.string().trim().optional(),
   regexp: z.string().optional(),
@@ -49,6 +71,32 @@ const recordFields = {
   comment: z.string().optional(),
   disabled: z.boolean().optional(),
 };
+const cacheFilters = {
+  all_records: z.boolean().optional().describe("Read /ip dns cache all, including answer data."),
+  answer: z.string().min(1).optional().describe("Exact answer data. Implies all_records."),
+  answer_prefix: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records."),
+};
+
+/** Match the same answer set for cache inspection and utilization counts. */
+function cacheRead(a: z.infer<z.ZodObject<typeof cacheFilters>>, count: boolean) {
+  if (a.answer !== undefined && a.answer_prefix !== undefined)
+    throw new Error("Choose answer or answer_prefix.");
+  const all = a.all_records || a.answer !== undefined || a.answer_prefix !== undefined;
+  const cmd = new Cmd(all ? "/ip dns cache all print" : "/ip dns cache print").raw(
+    count ? "count-only" : all ? "detail" : undefined,
+  );
+  if (a.answer !== undefined) cmd.raw("where").set("data", a.answer);
+  if (a.answer_prefix !== undefined) {
+    const literal = a.answer_prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    cmd.raw(`where data~${quoted(`^${literal}`)}`);
+  }
+  return cmd.build();
+}
+
 type StaticRecord = z.infer<z.ZodObject<typeof recordFields>>;
 const clearable = z.enum([
   "address_list",
@@ -160,6 +208,7 @@ async function updateDnsStatic(
 }
 
 export const dnsTools: ToolModule = [
+  ...dnsForwarderTools,
   defineTool({
     name: "set_dns_servers",
     title: "Configure DNS Resolver Settings",
@@ -331,12 +380,32 @@ export const dnsTools: ToolModule = [
       "Supports optional filters: name_filter (substring match on hostname), address_filter " +
       '(substring match on IP), type_filter (exact record type, e.g. "A", "CNAME", "MX"), ' +
       "disabled_only (only disabled entries), regexp_only (only regexp-pattern entries). " +
+      "Use forwarding_fields or forward_to to see explicit forward-to and match-subdomain values. Inspect named groups with list_dns_forwarders. " +
+      "Use count_only with the same filters to return just the number of matches. " +
       "To retrieve full field detail for one specific entry by `.id` use get_dns_static. " +
       "Returns a table of all matching static DNS records with their `.id` values.",
     inputSchema: {
       name_filter: z.string().optional(),
       address_filter: z.string().optional(),
       type_filter: recordType.optional(),
+      exact_name: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact hostname, without regex interpretation."),
+      count_only: z
+        .boolean()
+        .optional()
+        .describe("Return just the filtered record count, including zero."),
+      forward_to: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact FWD target IP or named resolver group. Implies forwarding_fields."),
+      forwarding_fields: z
+        .boolean()
+        .optional()
+        .describe("Project ID, name, regexp, type, forward-to, match-subdomain and disabled."),
       disabled_only: z.boolean().default(false),
       regexp_only: z.boolean().default(false),
     },
@@ -344,13 +413,36 @@ export const dnsTools: ToolModule = [
       ctx.info(`Listing static DNS entries with filters: name=${a.name_filter}`);
 
       const filters: string[] = [];
+      if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
       if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.regexp_only) filters.push('regexp~"."');
+      if (a.forward_to) filters.push(`forward-to=${quoted(a.forward_to)}`);
+      const where = filters.length ? `where ${filters.join(" and ")}` : undefined;
+      if (a.count_only) {
+        const count = await executeMikrotikCommand(
+          new Cmd("/ip dns static print count-only").raw(where).build(),
+          ctx,
+        );
+        return /^\d+$/.test(count.trim())
+          ? count.trim()
+          : "Error: Unable to count static DNS entries.";
+      }
+      if (a.forwarding_fields || a.forward_to) {
+        const rows = await projectedRecords(
+          new Cmd("/ip dns static print as-value").raw(where),
+          [".id", "name", "regexp", "type", "forward-to", "match-subdomain", "disabled"],
+          ctx,
+        );
+        if (!rows) return "Error: Could not read static DNS forwarding fields.";
+        return rows.length
+          ? JSON.stringify(rows)
+          : "No static DNS entries found matching the criteria.";
+      }
 
-      const read = `/ip dns static print detail show-ids${whereClause(filters)}`;
+      const read = new Cmd("/ip dns static print detail show-ids").raw(where).build();
       const result = await executeMikrotikCommand(
         (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
         ctx,
@@ -370,10 +462,31 @@ export const dnsTools: ToolModule = [
       "Use when you need all field values for one known entry rather than a table of all records. " +
       "The `entry_id` is the `.id` returned by list_dns_static. " +
       "For a table of all records (or to search by name/address/type) use list_dns_static. " +
-      "Returns the full detail output for the specified entry, or a not-found message.",
-    inputSchema: { entry_id: rowId },
+      "Returns full detail by default. Supply fields for selected RouterOS properties, including forward-to. An empty value is distinct from a missing record.",
+    inputSchema: {
+      entry_id: rowId,
+      fields: z
+        .array(staticField)
+        .min(1)
+        .max(staticField.options.length)
+        .optional()
+        .describe(
+          "Explicit property names, e.g. forward-to and match-subdomain. The ID is always included.",
+        ),
+    },
     async handler(a, ctx) {
       ctx.info(`Getting static DNS entry details: entry_id=${a.entry_id}`);
+      if (a.fields) {
+        const rows = await projectedRecords(
+          new Cmd("/ip dns static print as-value where").set(".id", a.entry_id),
+          [".id", ...new Set<string>(a.fields)],
+          ctx,
+        );
+        if (rows?.length === 0) return `Static DNS entry with ID '${a.entry_id}' not found.`;
+        if (rows?.length !== 1 || rows[0][".id"].toUpperCase() !== a.entry_id.toUpperCase())
+          return "Error: Could not verify selected static DNS properties.";
+        return JSON.stringify(rows[0]);
+      }
       const result = await executeMikrotikCommand(
         `/ip dns static print detail where .id=${quoteValue(a.entry_id)}`,
         ctx,
@@ -481,10 +594,12 @@ export const dnsTools: ToolModule = [
       "For summary statistics (cache-size, cache-used, cache-max-ttl, total entry count) use " +
       "get_dns_cache_statistics. " +
       "To clear the cache use flush_dns_cache. " +
-      "Returns the full cache table, or a message if the cache is empty.",
-    async handler(_a, ctx) {
+      "Use all_records for answers, answer for an exact match or answer_prefix for a literal prefix.",
+    inputSchema: cacheFilters,
+    async handler(a, ctx) {
       ctx.info("Getting DNS cache");
-      const result = await executeMikrotikCommand("/ip dns cache print", ctx);
+      const result = await executeMikrotikCommand(cacheRead(a, false), ctx);
+      if (looksLikeError(result)) return "Error: DNS cache read failed.";
       return isEmpty(result) ? "DNS cache is empty." : `DNS CACHE:\n\n${result}`;
     },
   }),
@@ -518,9 +633,11 @@ export const dnsTools: ToolModule = [
       "(there is no `/ip dns cache print stats` command). " +
       "To see all cached entries use get_dns_cache. " +
       "To change cache-size or cache-max-ttl use set_dns_servers. " +
-      "Returns cache-related fields and the total entry count.",
-    async handler(_a, ctx) {
+      "Cache settings are global. Filter the count by answer or answer_prefix, as in get_dns_cache.",
+    inputSchema: cacheFilters,
+    async handler(a, ctx) {
       ctx.info("Getting DNS cache statistics");
+      const read = cacheRead(a, true);
       // RouterOS exposes cache stats on the DNS settings, not as a cache sub-command.
       const settings = await executeMikrotikCommand("/ip dns print", ctx);
       if (looksLikeError(settings)) return `Failed to get DNS cache statistics: ${settings}`;
@@ -531,7 +648,9 @@ export const dnsTools: ToolModule = [
       const stats = cacheLines.length ? cacheLines.join("\n") : settings.trim();
 
       // Add the live count of cached entries.
-      const count = (await executeMikrotikCommand("/ip dns cache print count-only", ctx)).trim();
+      const count = (await executeMikrotikCommand(read, ctx)).trim();
+      if (looksLikeError(count) || (read.includes("cache all") && !/^\d+$/.test(count)))
+        return "Error: DNS cache count unavailable.";
       const entryLine = /^\d+$/.test(count) ? `cached-entries: ${count}\n` : "";
 
       return `DNS CACHE STATISTICS:\n\n${entryLine}${stats}`;
