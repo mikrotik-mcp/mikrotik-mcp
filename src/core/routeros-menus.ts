@@ -2317,6 +2317,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/zerotier/controller/member/set", "manage_zerotier_membership"],
   ["/file/add", "create_router_file"],
   ["/file/set", "manage_router_file"],
+  ["/file/reset", "manage_router_file"],
   ["/container/add", "add_container"],
   ["/container/set", "update_container"],
   ["/container/envs/set", "update_container_env"],

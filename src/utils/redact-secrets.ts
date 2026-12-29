@@ -175,7 +175,7 @@ export function redactSecrets(text: string): string {
   if (isAppMountCommand(text)) return "/app [mount paths omitted]";
   if (text.includes("/app get [") && text.includes(" environment]]"))
     return "/app [environment check omitted]";
-  if (text.includes("contents=") && (text.includes("/file add ") || text.includes("/file set ")))
+  if (text.includes("contents=") && /\/file (?:add|set|reset) /.test(text))
     return "/file [content write omitted]";
   if (
     text.includes(":local incoming [/file find where") &&

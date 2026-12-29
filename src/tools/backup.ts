@@ -6,6 +6,8 @@
  */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { createHash } from "node:crypto";
+import { fingerprintOf } from "../core/approvals";
+import { inspectArguments } from "./_checked-write";
 import { listItemIds } from "./_resolve-rule-id";
 import { projectedRecords } from "./_projected-rows";
 import { z } from "zod";
@@ -370,13 +372,15 @@ async function replaceFileText(ctx: ToolContext, name: string, contents: string,
   const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
   if (!validId("/file", id)) return "Error: Expected one existing data file.";
   const bytes = Buffer.byteLength(contents);
-  const target = `write ${name} ${id} ${bytes}`;
+  const approval = fingerprintOf("manage_router_file", ctx.device, ["write", name, id, contents]);
+  const target = `write ${name} ${id} ${bytes} ${approval}`;
   const cmd = new Cmd("/file set").set("numbers", id).set("contents", contents);
   if (consoleCommand(cmd.build()).length > 65535)
     return "Error: Encoded replacement exceeds one console line. Use upload_file after reviewing the target.";
   if (confirm === undefined)
     return `Preview only. Overwrite ${name} with ${bytes} bytes. Confirm ${target}`;
-  if (confirm !== target) return "Error: Confirmation does not match the file and byte count.";
+  if (confirm !== target)
+    return "Error: Confirmation does not match the file or replacement contents.";
   try {
     const result = await executeMikrotikCommand(cmd.build(), ctx);
     if (!looksLikeError(result) && (await verifyFileSize(ctx, name, bytes, id)))
@@ -385,6 +389,95 @@ async function replaceFileText(ctx: ToolContext, name: string, contents: string,
     return uncertainWrite;
   }
   return uncertainWrite;
+}
+
+const rootFilename = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/;
+
+/** Check the whole file on the router. A rename changes its path-derived ID. */
+function checkedFile(name: string, absent: string | undefined, body: string) {
+  const find = new Cmd("/file find where")
+    .set("name", name)
+    .raw("and !shared and type!=directory and type!=disk and size<61440");
+  const free = absent
+    ? ` and [:len [${new Cmd("/file find where").set("name", absent).build()}]]=0`
+    : "";
+  return `:local picked [${find.build()}]; :if ([:len $picked]=1${free}) do={ :local item [/file get number=[:pick $picked 0]]; :if ([:len ($item->"contents")]=($item->"size")) do={ :local digest [:convert ($item->"contents") from=raw to=hex transform=sha512]; ${body} } }`;
+}
+
+/** Reset text or rename an unshared file only while the reviewed contents still match. */
+async function resetRouterFile(
+  ctx: ToolContext,
+  source: string,
+  destination?: string,
+  contents?: string,
+  confirm?: string,
+) {
+  const name = destination ?? source;
+  if (
+    reservedFile.test(source) ||
+    reservedFile.test(name) ||
+    name.slice(0, name.lastIndexOf("/") + 1) !== source.slice(0, source.lastIndexOf("/") + 1)
+  )
+    return "Error: Select data files in the same directory.";
+  const rename = name !== source;
+  if (!rename && contents === undefined)
+    return "Error: Supply a new destination or explicit contents. Empty text truncates the file.";
+  const args = await inspectArguments("/file/reset", ctx, true);
+  if (
+    !["numbers", "name", ...(contents === undefined ? [] : ["contents"])].every((k) => args?.has(k))
+  )
+    return "Error: This device did not advertise the required /file reset arguments.";
+  const read = checkedFile(
+    source,
+    rename ? name : undefined,
+    ':put (($item->".id") . ":" . $digest)',
+  );
+  const state = (await executeMikrotikCommand(read, ctx).catch(() => "")).trim();
+  const [id, previous] = state.split(":");
+  if (
+    !id ||
+    !validId("/file", id) ||
+    !previous ||
+    !/^[a-f0-9]{128}$/.test(previous) ||
+    state !== `${id}:${previous}`
+  )
+    return "Error: Expected one unshared file up to 61439 bytes and a free destination. Check file access and on-device digest support.";
+  const reset = new Cmd("/file reset").set("numbers", id).set("name", name);
+  if (contents !== undefined) reset.set("contents", contents);
+  const write = checkedFile(
+    source,
+    rename ? name : undefined,
+    `:if (([:tostr ($item->".id")]=${quoted(id)}) and ($digest=${quoted(previous)})) do={ ${reset.build()}; :put "done" }`,
+  );
+  if (consoleCommand(write).length > 65535)
+    return "Error: Encoded reset exceeds one console line. Use upload_file after reviewing the target.";
+  const target = fingerprintOf("manage_router_file", ctx.device, [
+    "reset",
+    source,
+    name,
+    state,
+    contents,
+  ]);
+  if (confirm === undefined)
+    return `Preview only. Reset ${source} (${id})${rename ? ` to ${name}` : ""}. ${contents === undefined ? "Preserve contents" : `Replace with ${Buffer.byteLength(contents)} bytes`}. Confirm ${target}`;
+  if (confirm !== target) return "Error: File or request changed. Preview again.";
+  const uncertain =
+    "Error: File reset unconfirmed. Verify both paths and contents before retrying.";
+  try {
+    if ((await executeMikrotikCommand(write, ctx)).trim() !== "done") return uncertain;
+    const expected =
+      contents === undefined ? previous : createHash("sha512").update(contents).digest("hex");
+    const verify = checkedFile(
+      name,
+      rename ? source : undefined,
+      `:put (($digest=${quoted(expected)})${rename ? "" : ` and ([:tostr ($item->".id")]=${quoted(id)})`})`,
+    );
+    if ((await executeMikrotikCommand(verify, ctx)).trim() === "true")
+      return `Verified file reset at ${name} and exact contents.`;
+  } catch {
+    return uncertain;
+  }
+  return uncertain;
 }
 
 export const backupTools: ToolModule = [
@@ -959,12 +1052,12 @@ export const backupTools: ToolModule = [
   defineTool({
     name: "manage_router_file",
 
-    title: "Copy, rename or replace a file on the router",
+    title: "Copy, rename, replace or reset a router file",
     annotations: DANGEROUS,
     description:
-      "Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. An empty string truncates the file. Verify free space and back up the original first.",
+      "Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. Reset uses /file reset on one unshared file up to 61439 bytes. Set destination in the same directory, contents or both. Omit contents to preserve them. An empty string truncates the file. Reset verifies the exact bytes on the router. Verify free space and back up the original first.",
     inputSchema: {
-      action: z.enum(["copy", "rename", "write"]),
+      action: z.enum(["copy", "rename", "write", "reset"]),
       type: z
         .never({
           error:
@@ -974,17 +1067,19 @@ export const backupTools: ToolModule = [
         .describe("Creation only. RouterOS ignores type changes on existing files."),
       source: dataPath,
       contents: fileText.optional(),
-      destination: z
-        .string()
-        .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/)
+      destination: dataPath
         .optional()
-        .describe("Required for copy and rename only"),
+        .describe(
+          "Required root filename for copy and rename. Optional same-directory path for reset.",
+        ),
       confirm_target: z
         .string()
         .optional()
         .describe("Repeat the exact confirmation text from the preview."),
     },
     async handler(a, ctx) {
+      if (a.action === "reset")
+        return resetRouterFile(ctx, a.source, a.destination, a.contents, a.confirm_target);
       if (a.action === "write") {
         if (a.destination !== undefined || a.contents === undefined || reservedFile.test(a.source))
           return "Error: Supply a data file and contents without destination.";
@@ -993,7 +1088,8 @@ export const backupTools: ToolModule = [
       if (
         !a.destination ||
         a.contents !== undefined ||
-        !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/.test(a.source)
+        !rootFilename.test(a.source) ||
+        !rootFilename.test(a.destination)
       )
         return "Error: Copy and rename require two root filenames without contents.";
       const target = [a.action, a.source, a.destination].join(" ");

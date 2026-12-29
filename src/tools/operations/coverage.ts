@@ -141,6 +141,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/dude/export-db": "backup-file",
   "/dude/import-db": "backup-file",
   "/file/copy": "number name",
+  "/file/reset": "numbers name contents",
   "/file/head": "number n numbered",
   "/file/read": "file chunk-size offset",
   "/file/tail": "number n numbered",

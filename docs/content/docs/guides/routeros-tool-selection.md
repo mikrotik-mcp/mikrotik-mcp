@@ -237,6 +237,12 @@ On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand s
 
 Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
 
+## Reset a text file
+
+For [`/file reset`](https://manual.mikrotik.com/docs/cli-reference/file/) use `manage_router_file` with `action=reset`, the current relative path in `source`, and either `destination`, `contents` or both. The tool resolves `numbers` from the exact source name. A new name must be free and in the same directory. Omit `contents` to preserve the original bytes during a rename. An explicit empty string truncates the file. CHR 7.26rc4 ignores type changes. Use `create_router_file` to create a directory.
+
+Back up the original first. Preview without `confirm_target`, then repeat the exact request with the returned confirmation. A change to the original bytes or the proposed replacement invalidates the preview. The router must support on-device SHA-512 conversion. The tool checks the file at the resulting path because a rename can change its ID. It accepts unshared files up to 61,439 bytes and a single encoded console command. If verification fails, inspect both paths before retrying.
+
 ## Btrfs reset and transfer destinations
 
 Preview `reset_routeros_properties` by stable row ID and review the command before passing back `confirm_target`. Both [filesystem](https://manual.mikrotik.com/docs/cli-reference/disk/btrfs/filesystem/) and [subvolume](https://manual.mikrotik.com/docs/cli-reference/disk/btrfs/subvolume/) resets require a unique filesystem label, all devices present and no active scrub, balance or replacement.

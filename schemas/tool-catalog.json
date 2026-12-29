@@ -76371,20 +76371,20 @@
     },
     {
       "name": "manage_router_file",
-      "title": "Copy, rename or replace a file on the router",
+      "title": "Copy, rename, replace or reset a router file",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. An empty string truncates the file. Verify free space and back up the original first.",
+      "description": "Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. Reset uses /file reset on one unshared file up to 61439 bytes. Set destination in the same directory, contents or both. Omit contents to preserve them. An empty string truncates the file. Reset verifies the exact bytes on the router. Verify free space and back up the original first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["copy", "rename", "write"]
+            "enum": ["copy", "rename", "write", "reset"]
           },
           "type": {
             "description": "Creation only. RouterOS ignores type changes on existing files.",
@@ -76402,9 +76402,11 @@
             "description": "UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data."
           },
           "destination": {
-            "description": "Required for copy and rename only",
+            "description": "Required root filename for copy and rename. Optional same-directory path for reset.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
           },
           "confirm_target": {
             "description": "Repeat the exact confirmation text from the preview.",

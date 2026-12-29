@@ -17,7 +17,7 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Remove File from Device](#remove_file)
 - [Get Backup File Details](#backup_info)
 - [Create a file or directory](#create_router_file)
-- [Copy, rename or replace a file on the router](#manage_router_file)
+- [Copy, rename, replace or reset a router file](#manage_router_file)
 - [Preview public text files or a directory listing](#preview_router_file)
 - [Manage an encrypted MikroTik cloud backup](#manage_cloud_backup)
 - [Transfer a local Dude or User Manager database](#transfer_routeros_database)
@@ -182,19 +182,19 @@ Create a file or directory with /file add using a relative path under an existin
 
 ## manage_router_file
 
-**Copy, rename or replace a file on the router** · Risk: **dangerous**
+**Copy, rename, replace or reset a router file** · Risk: **dangerous**
 
-Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. An empty string truncates the file. Verify free space and back up the original first.
+Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. Reset uses /file reset on one unshared file up to 61439 bytes. Set destination in the same directory, contents or both. Omit contents to preserve them. An empty string truncates the file. Reset verifies the exact bytes on the router. Verify free space and back up the original first.
 
-| Parameter        | Required | Definition                                                                                                                                                                        |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`         | Yes      | `{"type":"string","enum":["copy","rename","write"]}`                                                                                                                              |
-| `type`           | No       | Creation only. RouterOS ignores type changes on existing files. `{"not":{}}`                                                                                                      |
-| `source`         | Yes      | `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}`                                                  |
-| `contents`       | No       | UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data. `{"type":"string","maxLength":61439}`                                                              |
-| `destination`    | No       | Required for copy and rename only `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`                                                                              |
-| `confirm_target` | No       | Repeat the exact confirmation text from the preview. `{"type":"string"}`                                                                                                          |
-| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                                                           |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`         | Yes      | `{"type":"string","enum":["copy","rename","write","reset"]}`                                                                                                                                                         |
+| `type`           | No       | Creation only. RouterOS ignores type changes on existing files. `{"not":{}}`                                                                                                                                         |
+| `source`         | Yes      | `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}`                                                                                     |
+| `contents`       | No       | UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data. `{"type":"string","maxLength":61439}`                                                                                                 |
+| `destination`    | No       | Required root filename for copy and rename. Optional same-directory path for reset. `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}` |
+| `confirm_target` | No       | Repeat the exact confirmation text from the preview. `{"type":"string"}`                                                                                                                                             |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                    |
 
 ## preview_router_file
 

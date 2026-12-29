@@ -7289,13 +7289,15 @@ export const routerConfigTools: ToolModule = [
         a.operation === "add" && (nested || Object.hasOwn(dedicatedAddFields, a.menu))
           ? dedicatedOperations.get(path)
           : undefined;
-      const tool = creator ?? setter;
+      const fileReset = path === "/file/reset" ? dedicatedOperations.get(path) : undefined;
+      const tool = creator ?? setter ?? fileReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
       if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
-      else if (a.operation === "reset") spec = resetFields[a.menu];
+      else if (a.operation === "reset")
+        spec = fileReset ? dedicatedEditFields[a.menu] : resetFields[a.menu];
       else if (a.operation === "comment") {
         if (setter || supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
       } else if (a.operation === "unset") spec = editor ?? rowEditFields[a.menu];
@@ -7417,8 +7419,16 @@ export const routerConfigTools: ToolModule = [
       return JSON.stringify({
         path,
         alternative: !setter ? alternate : undefined,
-        reset:
-          a.operation === "reset"
+        reset: fileReset
+          ? {
+              tool: fileReset,
+              selector_key: "source",
+              fixed_arguments: { action: "reset" },
+              id_required: false,
+              warning:
+                "Supply source and destination, contents or both. Omit contents to preserve them. Empty text truncates the file. Type changes are ignored by RouterOS. Preview before confirming.",
+            }
+          : a.operation === "reset"
             ? {
                 tool: "reset_routeros_properties",
                 id_required: !Object.hasOwn(resetSettingsFields, a.menu),
@@ -7523,7 +7533,7 @@ export const routerConfigTools: ToolModule = [
               : creator
                 ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
                   (name === "blackhole" ? "type" : key))
-                : setter
+                : setter || fileReset
                   ? a.operation === "unset"
                     ? "unset"
                     : editorInputName(a.menu, name)
@@ -7599,7 +7609,11 @@ export const routerConfigTools: ToolModule = [
                                                     ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
                                                     : (bgpHint?.description ??
                                                       validator?.description),
-            fixed_arguments: fileEdit ? fileAction(name) : undefined,
+            fixed_arguments: fileReset
+              ? { action: "reset" }
+              : fileEdit
+                ? fileAction(name)
+                : undefined,
             input_schema: inputSchema,
             type:
               credential ||

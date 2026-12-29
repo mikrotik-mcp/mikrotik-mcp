@@ -106,9 +106,13 @@ test("file replacement binds the preview to the selected ID, checks size and hid
   expect(preview).not.toContain("private");
   if (typeof preview !== "string") throw new TypeError("Missing file preview");
   const confirm = preview.split("Confirm ")[1];
-  expect(confirm).toBe("write sample.txt **v1 7");
+  expect(confirm).toMatch(/^write sample\.txt \*\*v1 7 [a-f0-9]{64}$/);
   expect(await edit(confirm)).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("**v1");
+  expect(
+    await run("manage_router_file", { ...input, contents: "changed", confirm_target: confirm }),
+  ).toContain("Error:");
   command.mockResolvedValueOnce("**v1").mockRejectedValueOnce(new Error("private"));
   expect(await edit(confirm)).toContain("unconfirmed");
   command.mockResolvedValueOnce("**v1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
@@ -117,6 +121,95 @@ test("file replacement binds the preview to the selected ID, checks size and hid
   expect(command.mock.calls.at(-1)?.[0]).toContain(".id=**v1 and size=7");
 });
 
+test("file reset discovery routes only effective fields to the dedicated file tool", async () => {
+  const path = "/file/reset";
+  expect(cliToolForQuery(path)).toBe("manage_router_file");
+  expect(bindings(path, [])).toContainEqual({
+    path,
+    source: "dedicated",
+    tool: "manage_router_file",
+    fields: ["numbers", "name", "contents"],
+  });
+  const input = { menu: "/file", operation: "reset" };
+  const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", input)));
+  expect(doc.reset).toMatchObject({
+    tool: "manage_router_file",
+    selector_key: "source",
+    fixed_arguments: { action: "reset" },
+  });
+  expect(doc.fields).toEqual([
+    expect.objectContaining({ name: "name", input_key: "destination" }),
+    expect.objectContaining({ name: "contents", input_key: "contents", sensitive: true }),
+  ]);
+  expect(await run("describe_routeros_fields", { ...input, field: "type" })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+
+const resetArgs =
+  "self reset cmd\nchild numbers arg\nchild name arg\nchild type arg\nchild contents arg";
+test("file reset rejects unsafe destinations, ambiguous writes and incomplete source data", async () => {
+  const request = { source: "flash/doc.txt", action: "reset" };
+  const reset = (extra: Record<string, unknown>) =>
+    run("manage_router_file", { ...request, ...extra });
+  for (const extra of [
+    {},
+    { destination: "no.txt" },
+    { destination: "flash/run.auto.rsc" },
+    { source: "firmware.npk", contents: "x" },
+  ])
+    expect(await reset(extra)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("self set cmd");
+  expect(await reset({ contents: "x" })).toContain("Error:");
+  for (const reply of ["", "**x:short", `**x;**y:${"a".repeat(128)}`]) {
+    command.mockResolvedValueOnce(resetArgs).mockResolvedValueOnce(reply);
+    expect(await reset({ contents: "x" })).toContain("Error:");
+  }
+  expect(command.mock.calls.every(([cmd]) => !cmd.includes("/file reset "))).toBe(true);
+});
+
+test.each([undefined, "", "private"])(
+  "file reset binds old and new bytes, rechecks paths and verifies the result (%s)",
+  async (contents) => {
+    const source = "flash/old.txt",
+      destination = "flash/new.txt";
+    const request = { action: "reset", source, destination, contents };
+    const reset = (confirm_target?: string, extra: Record<string, unknown> = {}) =>
+      run("manage_router_file", { ...request, ...extra, confirm_target });
+    const read = (hash = "a") =>
+      command.mockResolvedValueOnce(resetArgs).mockResolvedValueOnce(`**AbC:${hash.repeat(128)}`);
+    read();
+    const preview = z.string().parse(await reset());
+    expect(preview).not.toContain("private");
+    expect(preview).not.toContain("a".repeat(128));
+    const confirm = preview.split("Confirm ")[1];
+    expect(confirm).toMatch(/^[a-f0-9]{64}$/);
+    read("b");
+    expect(await reset(confirm)).toContain("changed");
+    read();
+    expect(await reset(confirm, { contents: "changed" })).toContain("changed");
+    read();
+    expect(await reset(confirm, { destination: "flash/other.txt" })).toContain("changed");
+    read().mockResolvedValueOnce("done").mockResolvedValueOnce("false");
+    expect(await reset(confirm)).toContain("unconfirmed");
+    read().mockRejectedValueOnce(new Error("private"));
+    expect(await reset(confirm)).toContain("unconfirmed");
+    read().mockResolvedValueOnce("done").mockResolvedValueOnce("true");
+    expect(await reset(confirm)).toContain("Verified");
+    const write = command.mock.calls.at(-2)![0],
+      after = command.mock.calls.at(-1)![0];
+    expect(write).toContain("name=flash/old.txt and !shared and type!=directory and type!=disk");
+    expect(write).toContain('[:tostr ($item->".id")]="**AbC"');
+    expect(write).toContain("[:len [/file find where name=flash/new.txt]]=0");
+    expect(write).toContain(
+      `/file reset numbers=**AbC name=flash/new.txt${contents === undefined ? "" : contents ? " contents=private" : ' contents=""'};`,
+    );
+    expect(redactSecrets(write)).not.toContain("private");
+    expect(after).toContain("[:len [/file find where name=flash/old.txt]]=0");
+    expect(after).toContain("transform=sha512");
+    expect(after.includes("a".repeat(128))).toBe(contents === undefined);
+  },
+);
 test("rejects traversal and refuses to replace an existing file", async () => {
   for (const name of ["../f", "/absolute", "flash/../x", "a;b"])
     await expect(run("create_router_file", { name, type: "file" })).rejects.toThrow();
