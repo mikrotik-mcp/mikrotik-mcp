@@ -58,6 +58,7 @@ import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { lteFields, ltePin, legacyLte } from "./lte";
 import { graphAddress, graphCommentError } from "./tool-graphing";
+import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
 import { pairedFields, queuePairValue, queuePair, queuePriority } from "./queue";
 import {
   vlanId,
@@ -70,6 +71,13 @@ import {
   bgpInputAffinity,
   bgpOutputAffinity,
   bgpRouteLimit,
+  bgpAs,
+  bgpConfederationAs,
+  bgpAllowAs,
+  bgpHoldTime,
+  bgpKeepaliveTime,
+  bgpFamilies,
+  bgpRedistribute,
   logCount,
   logPort,
   keyId,
@@ -522,6 +530,16 @@ async function writeButton(
     return unknown;
   }
 }
+const bgpHints: Readonly<Record<string, z.ZodType>> = {
+  as: bgpAs,
+  "remote.as": bgpConfederationAs,
+  afi: bgpFamilies,
+  "output.redistribute": bgpRedistribute,
+  "save-to": bgpOutputFile,
+  "hold-time": bgpHoldTime,
+  "keepalive-time": bgpKeepaliveTime,
+  "input.allow-as": bgpAllowAs,
+};
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/system/ntp/key": z.object({ "key-id": numericField(keyId) }).partial(),
   "/zerotier/peer/hint": z.object(zerotierHintFields),
@@ -721,8 +739,20 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "minimum-password-length": integer(0, 4294967295),
     })
     .partial(),
+  "/routing/bgp/instance": z.object({ as: bgpConfederationAs }).partial(),
   "/routing/bgp/template": z
     .object({
+      as: bgpAs,
+      "save-to": bgpOutputFile,
+      afi: bgpFamilies,
+      "output.redistribute": bgpRedistribute,
+      "input.allow-as": numericField(bgpAllowAs),
+      "output.default-prepend": integer(0, 255),
+      "hold-time": z.preprocess((v) => (typeof v === "number" ? String(v) : v), bgpHoldTime),
+      "keepalive-time": z.preprocess(
+        (v) => (typeof v === "number" ? String(v) : v),
+        bgpKeepaliveTime,
+      ),
       "input.affinity": numericField(bgpInputAffinity),
       "output.affinity": numericField(bgpOutputAffinity),
       "input.limit-process-routes-ipv4": numericField(bgpRouteLimit),
@@ -2584,6 +2614,14 @@ export const routerConfigTools: ToolModule = [
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
       if (menu === isisTemplate) return editIsisTemplate(ctx, id, cmd, changes, unset);
+      const bgpFile =
+        menu === "/routing/bgp/template" && typeof changes["save-to"] === "string"
+          ? changes["save-to"]
+          : undefined;
+      if (bgpFile) {
+        const issue = await bgpFileError(ctx, bgpFile);
+        if (issue) return issue;
+      }
       if (netinstallChange) {
         const problem = await netinstallFileError(ctx, args.confirm_files, changes);
         if (problem) return problem;
@@ -2778,6 +2816,11 @@ export const routerConfigTools: ToolModule = [
       }
       if (missingCircuit(raw)) return circuitError;
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
+      if (menu === "/routing/bgp/template" && (bgpFile || unset?.includes("save-to")))
+        return (
+          (await checkBgpOutput(ctx, "/routing bgp template", id, bgpFile)) ??
+          "Edit accepted. BGP save-to verified."
+        );
       if (verifyScripts)
         return (await verifyScripts(id)) ?? "Edit accepted. Event scripts verified.";
       if (rotationCheck) {
@@ -4063,6 +4106,14 @@ export const routerConfigTools: ToolModule = [
                 ? inputs?.[inputKey]
                 : undefined;
           const numeric = a.operation === "unset" ? undefined : numericChoices[a.menu]?.[name];
+          const bgpHint =
+            a.operation === "unset"
+              ? undefined
+              : a.menu === "/routing/bgp/instance" && name === "as"
+                ? bgpConfederationAs
+                : a.menu === "/routing/bgp/connection" || a.menu === "/routing/bgp/template"
+                  ? bgpHints[name]
+                  : undefined;
           const choice =
             creator || a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
           return {
@@ -4105,11 +4156,12 @@ export const routerConfigTools: ToolModule = [
                                             : name === "ip-port"
                                               ? "Supply request.ip_port or its legacy alias request.tcp_port."
                                               : undefined
-                                          : numeric?.description,
+                                          : (bgpHint?.description ?? numeric?.description),
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
               credential ||
+              (bgpHint && ["save-to", "afi", "output.redistribute"].includes(name)) ||
               isPonChange(a.menu, { [name]: true }, false) ||
               name === "copy-from" ||
               name === "place-before" ||

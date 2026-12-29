@@ -27,7 +27,8 @@
     },
     "save_to": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{1,56}\\.pcap$"
+      "pattern": "^[A-Za-z0-9_-]{1,56}\\.pcap$",
+      "description": "New local .pcap filename for BGP protocol diagnostics. May store sensitive routing data and consume disk space."
     },
     "confirm_target": {
       "description": "Repeat action, ID and argument separated by spaces.",

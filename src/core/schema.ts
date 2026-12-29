@@ -116,6 +116,87 @@ export const netinstallCachePackages = z
 export const packageUpdateChannel = z.enum(["stable", "long-term", "testing", "development"]);
 
 export const checkGateway = z.enum(["none", "arp", "ping", "bfd"]);
+// Leading zeros can make RouterOS parse a decimal ASN as octal.
+const asPlain = z.int().min(1).max(0xffffffff);
+const asText = z
+  .string()
+  .regex(/^(?:[1-9]\d{0,9}|(?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d{0,4}))$/)
+  .refine((value) => {
+    const [hi, lo] = value.split(".").map(Number);
+    return lo === undefined
+      ? asPlain.safeParse(hi).success
+      : hi! <= 65535 && lo <= 65535 && (hi !== 0 || lo !== 0);
+  }, "Expected AS-Plain or AS-Dot with two 16-bit components.");
+export const bgpAs = z
+  .union([asPlain, asText])
+  .describe(
+    "AS-Plain or AS-Dot, for example 65538 or 1.2. Configure a local confederation on the BGP instance.",
+  );
+export const bgpConfederationAs = z
+  .union([
+    bgpAs,
+    z
+      .string()
+      .max(23)
+      .regex(/^\d+(?:\.\d+)?\/\d+(?:\.\d+)?$/)
+      .refine((value) => {
+        const parts = value.split("/");
+        return parts.length === 2 && parts.every((part) => asText.safeParse(part).success);
+      }, "Expected confederation_as/as."),
+  ])
+  .describe("AS-Plain, AS-Dot or confederation_as/as, for example 1.2/64512.");
+export const bgpAllowAs = z
+  .int()
+  .min(0)
+  .max(10)
+  .describe("Allow 0 through 10 occurrences of the local AS in the AS path.");
+export const bgpHoldTime = z
+  .string()
+  .refine((value) => {
+    if (value === "infinity") return true;
+    const ns = routerOSDurationNanos(value);
+    return (
+      ns !== null && ns >= 3_000_000_000n && ns <= 65_535_000_000_000n && ns % 1_000_000_000n === 0n
+    );
+  }, "Expected infinity or 3 to 65535 whole seconds.")
+  .describe("Whole seconds from 3 to 65535, e.g. 3m, or infinity.");
+export const bgpKeepaliveTime = z
+  .string()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return (
+      ns !== null && ns >= 1_000_000_000n && ns <= 1_800_000_000_000n && ns % 10_000_000n === 0n
+    );
+  }, "Expected 1s through 30m in 10ms increments.")
+  .describe("1s through 30m in 10ms increments, e.g. 1.5s.");
+function bgpList(values: string[], label: string) {
+  const hint = `Comma-separated BGP ${label} from ${values.join(", ")}.`;
+  return z
+    .string()
+    .refine((value) => value.split(",").every((x) => values.includes(x)), hint)
+    .describe(hint);
+}
+export const bgpFamilies = bgpList(
+  ["ip", "ipv6", "l2vpn", "l2vpn-cisco", "vpnv4", "vpnv6", "evpn"],
+  "address families",
+);
+export const bgpRedistribute = bgpList(
+  [
+    "connected",
+    "static",
+    "rip",
+    "ospf",
+    "isis",
+    "bgp",
+    "vpn",
+    "dhcp",
+    "fantasy",
+    "modem",
+    "bgp-mpls-vpn",
+    "slaac",
+  ],
+  "route sources",
+);
 // CHR accepts intermediate values too. Larger literals are clamped, negatives wrap.
 export const bgpRouteLimit = z.int().min(0).max(2147483647);
 export const bgpInputAffinity = z.union([

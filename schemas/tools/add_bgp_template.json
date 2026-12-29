@@ -3,6 +3,11 @@
   "title": "add_bgp_template",
   "type": "object",
   "properties": {
+    "save_to": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,56}\\.pcap$",
+      "description": "New local .pcap filename for BGP protocol diagnostics. May store sensitive routing data and consume disk space."
+    },
     "cisco_vpls_nlri_len_fmt": {
       "type": "string",
       "enum": ["auto-bits", "auto-bytes", "bits", "bytes"]
@@ -107,7 +112,8 @@
     "input_allow_as": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 255
+      "maximum": 10,
+      "description": "Allow 0 through 10 occurrences of the local AS in the AS path."
     },
     "input_limit_process_routes_ipv4": {
       "type": "integer",
@@ -144,10 +150,18 @@
       "description": "Template name"
     },
     "as": {
-      "description": "Local AS number",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[1-9]\\d{0,9}|(?:0|[1-9]\\d{0,4})\\.(?:0|[1-9]\\d{0,4}))$"
+        }
+      ],
+      "description": "AS-Plain or AS-Dot, for example 65538 or 1.2. Configure a local confederation on the BGP instance."
     },
     "router_id": {
       "description": "Before 7.20 only. On 7.20+ set router-id on the instance.",
@@ -162,11 +176,12 @@
       "type": "string"
     },
     "hold_time": {
-      "description": "e.g. \"3m\" or \"180s\"",
-      "type": "string"
+      "type": "string",
+      "description": "Whole seconds from 3 to 65535, e.g. 3m, or infinity."
     },
     "keepalive_time": {
-      "type": "string"
+      "type": "string",
+      "description": "1s through 30m in 10ms increments, e.g. 1.5s."
     },
     "multihop": {
       "description": "Allow non-directly-connected peers",

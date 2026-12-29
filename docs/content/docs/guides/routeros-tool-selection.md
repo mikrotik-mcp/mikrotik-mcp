@@ -127,6 +127,14 @@ Use `list_mac_server_sessions` for MAC-Telnet clients. Select `interface_filter`
 
 For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
 
+## BGP connections and templates
+
+Use AS-Plain or AS-Dot for `as` and `remote_as`. The string `"1.2"` denotes AS 65538. Use `"1.2/1.3"` for a confederation on the BGP instance or for `remote_as`. CHR 7.26rc4 rejected the slash form on local connection and template overrides. For a local confederation, set the instance AS and omit the override.
+
+Use `input_allow_as` from 0 to 10. Set `hold_time` to `infinity` or 3 to 65535 whole seconds. Set `keepalive_time` from 1 second to 30 minutes in 10 ms increments. RouterOS truncates finer intervals.
+
+For authorized BGP troubleshooting, `save_to` on a connection or template names a new local `.pcap` file. This persistent setting can store sensitive routing information and consume disk space. Check template consumers first. The tool checks existing files and configured destinations, then verifies the setting by row ID. A disabled connection may have no file yet. Clear the setting with `unset: ["save_to"]` on `update_bgp_connection` or `unset: ["save-to"]` on `edit_routeros_item` for `/routing/bgp/template`. Clearing the setting leaves existing files intact.
+
 ## OSPF and IS-IS neighbors
 
 Use `diagnose_ospf_adjacency` with `instance` to select one OSPF process on both devices. Set `instance_a` and `instance_b` when their local names differ. The tool resolves the area name on each interface through the local area table and compares `area-id` and `instance-id`. It leaves ambiguous links unresolved. On a shared network, two routers that are neither DR nor BDR can stay in 2-Way.

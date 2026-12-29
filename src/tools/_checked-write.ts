@@ -67,7 +67,11 @@ export async function prepareSelectorChange(
   }
   return {
     base: new Cmd(`${path} set`).set("numbers", id).build(),
-    async write(command: string, verify?: (id: string) => Promise<boolean>) {
+    async write(
+      command: string,
+      verify?: (id: string) => Promise<boolean>,
+      label = "Event scripts",
+    ) {
       try {
         const raw = await executeMikrotikCommand(command, ctx);
         if (looksLikeError(raw)) return "Error: RouterOS rejected the row update.";
@@ -78,8 +82,8 @@ export async function prepareSelectorChange(
         if ((await executeMikrotikCommand(saved.build(), ctx)).trim() === "1") {
           if (verify)
             return (await verify(id))
-              ? `Event scripts verified on ${id}. Review any other settings separately.`
-              : "Error: Event scripts unconfirmed. Verify state before retrying.";
+              ? `${label} verified on ${id}. Review any other settings separately.`
+              : `Error: ${label} unconfirmed. Verify state before retrying.`;
           return `${field === "name" ? "Name" : field === "slot" ? "Slot" : "Interface"} verified on ${id}. Review any other settings separately.`;
         }
       } catch {

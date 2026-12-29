@@ -12,6 +12,11 @@
       "type": "string",
       "minLength": 1
     },
+    "save_to": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,56}\\.pcap$",
+      "description": "New local .pcap filename for BGP protocol diagnostics. May store sensitive routing data and consume disk space."
+    },
     "cisco_vpls_nlri_len_fmt": {
       "type": "string",
       "enum": ["auto-bits", "auto-bytes", "bits", "bytes"]
@@ -141,10 +146,28 @@
       "description": "Peer IP address (remote.address)"
     },
     "remote_as": {
-      "description": "Peer AS number (remote.as)",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[1-9]\\d{0,9}|(?:0|[1-9]\\d{0,4})\\.(?:0|[1-9]\\d{0,4}))$"
+            }
+          ],
+          "description": "AS-Plain or AS-Dot, for example 65538 or 1.2. Configure a local confederation on the BGP instance."
+        },
+        {
+          "type": "string",
+          "maxLength": 23,
+          "pattern": "^\\d+(?:\\.\\d+)?\\/\\d+(?:\\.\\d+)?$"
+        }
+      ],
+      "description": "AS-Plain, AS-Dot or confederation_as/as, for example 1.2/64512."
     },
     "remote_port": {
       "description": "Peer TCP port (remote.port)",
@@ -153,10 +176,18 @@
       "maximum": 65535
     },
     "as": {
-      "description": "Local AS number",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[1-9]\\d{0,9}|(?:0|[1-9]\\d{0,4})\\.(?:0|[1-9]\\d{0,4}))$"
+        }
+      ],
+      "description": "AS-Plain or AS-Dot, for example 65538 or 1.2. Configure a local confederation on the BGP instance."
     },
     "local_role": {
       "description": "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, …",
@@ -199,11 +230,12 @@
       "type": "string"
     },
     "hold_time": {
-      "description": "e.g. \"3m\" or \"180s\"",
-      "type": "string"
+      "type": "string",
+      "description": "Whole seconds from 3 to 65535, e.g. 3m, or infinity."
     },
     "keepalive_time": {
-      "type": "string"
+      "type": "string",
+      "description": "1s through 30m in 10ms increments, e.g. 1.5s."
     },
     "multihop": {
       "description": "Allow non-directly-connected peers",
@@ -220,7 +252,9 @@
     },
     "tcp_md5_key": {
       "description": "TCP MD5 authentication key (tcp-md5-key)",
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
     },
     "connect": {
       "description": "Actively initiate the TCP session (connect)",
@@ -242,7 +276,7 @@
       "description": "Number of times own AS may appear in AS-path (input.allow-as)",
       "type": "integer",
       "minimum": 0,
-      "maximum": 255
+      "maximum": 10
     },
     "input_ignore_as_path_len": {
       "description": "Ignore AS-path length in best-path selection (input.ignore-as-path-len)",

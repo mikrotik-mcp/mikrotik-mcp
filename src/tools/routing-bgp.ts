@@ -1,4 +1,5 @@
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
+import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
 import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { getCapabilities } from "../core/capability-cache";
@@ -13,6 +14,13 @@ import {
 } from "../core/registry";
 import {
   bgpRouteLimit,
+  bgpAs,
+  bgpConfederationAs,
+  bgpAllowAs,
+  bgpHoldTime,
+  bgpKeepaliveTime,
+  bgpFamilies,
+  bgpRedistribute,
   bgpInputAffinity,
   bgpOutputAffinity,
   nexthopChoice,
@@ -37,21 +45,33 @@ import {
   quoted,
 } from "../core/routeros";
 
-async function copyBgpRow(
+async function addBgpRow(
   path: "/routing bgp connection" | "/routing bgp template",
   cmd: Cmd,
   ctx: ToolContext,
-  source: string,
+  { copy_from: source, save_to: file }: { copy_from?: string; save_to?: string },
 ) {
   try {
-    const read = new Cmd(`${path} get`).set("number", source).set("value-name", "save-to");
-    if (
-      (await executeMikrotikCommand(`:put ([:len [${read.build()}]] = 0)`, ctx)).trim() !== "true"
-    )
-      return "Error: Cannot copy a BGP source with save-to configured.";
-    return await addVerifiedRow(path, cmd, ctx, { copy_from: source });
+    if (source) {
+      const read = new Cmd(`${path} get`).set("number", source).set("value-name", "save-to");
+      if (
+        (await executeMikrotikCommand(`:put ([:len [${read.build()}]] = 0)`, ctx)).trim() !== "true"
+      )
+        return "Error: Cannot copy a BGP source with save-to configured.";
+    }
+    if (file) {
+      const problem = await bgpFileError(ctx, file);
+      if (problem) return problem;
+    }
+    return await addVerifiedRow(
+      path,
+      cmd,
+      ctx,
+      { copy_from: source },
+      file ? (id) => checkBgpOutput(ctx, path, id, file) : undefined,
+    );
   } catch {
-    return "Error: Could not verify the BGP copy. Check the table before retrying.";
+    return "Error: Could not verify the BGP row. Check the table before retrying.";
   }
 }
 
@@ -68,6 +88,14 @@ async function explicitInstances(device?: string) {
 const UNSUPPORTED =
   "BGP is not available on this device (requires RouterOS v7 with the routing package).";
 
+const tcpKey = z
+  .string()
+  .min(1)
+  .max(80)
+  .refine(
+    (key) => !key.includes("\0") && Buffer.byteLength(key) <= 80,
+    "Expected a TCP MD5 key of at most 80 bytes without NUL.",
+  );
 const listName = z.string().trim().min(1);
 const addPath = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
 const role = z.enum([
@@ -81,6 +109,7 @@ const role = z.enum([
   "ebgp-peer",
 ]);
 const policyOptions = {
+  "save-to": bgpOutputFile,
   "cisco-vpls-nlri-len-fmt": z.enum(["auto-bits", "auto-bytes", "bits", "bytes"]),
   "input.accept-communities": listName,
   "input.accept-ext-communities": listName,
@@ -134,7 +163,7 @@ connectionNames.set("address_families", "afi").set("output_filter", "output.filt
 const templateOptions = cliOptions({
   ...policyOptions,
   "input.accept-nlri": listName,
-  "input.allow-as": z.number().int().min(0).max(255),
+  "input.allow-as": bgpAllowAs,
   "input.limit-process-routes-ipv4": bgpRouteLimit,
   "input.limit-process-routes-ipv6": bgpRouteLimit,
   "output.as-override": z.boolean(),
@@ -274,15 +303,9 @@ export const routingBgpTools: ToolModule = [
 
       name: z.string().describe("Unique connection name"),
       remote_address: z.string().describe("Peer IP address (remote.address)"),
-      remote_as: z
-        .number()
-        .int()
-        .min(1)
-        .max(4294967295)
-        .optional()
-        .describe("Peer AS number (remote.as)"),
+      remote_as: bgpConfederationAs.optional(),
       remote_port: portNumber().optional().describe("Peer TCP port (remote.port)"),
-      as: z.number().int().min(1).max(4294967295).optional().describe("Local AS number"),
+      as: bgpAs.optional(),
       local_role: role
         .optional()
         .describe("local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, …"),
@@ -291,13 +314,13 @@ export const routingBgpTools: ToolModule = [
       router_id: z.string().optional().describe("Override router-id for this connection"),
       cluster_id: z.string().optional().describe("Route-reflector cluster ID (cluster-id)"),
       templates: z.string().optional().describe("Template name(s) to inherit settings from"),
-      address_families: z.string().optional().describe('Comma list, e.g. "ip" or "ip,ipv6,l2vpn"'),
-      hold_time: z.string().optional().describe('e.g. "3m" or "180s"'),
-      keepalive_time: z.string().optional(),
+      address_families: bgpFamilies.optional().describe('Comma list, e.g. "ip" or "ip,ipv6,l2vpn"'),
+      hold_time: bgpHoldTime.optional(),
+      keepalive_time: bgpKeepaliveTime.optional(),
       multihop: z.boolean().optional().describe("Allow non-directly-connected peers"),
       nexthop_choice: nexthopChoice.optional().describe("default, force-self, or propagate"),
       use_bfd: z.boolean().optional().describe("Use BFD for fast failure detection (use-bfd)"),
-      tcp_md5_key: z.string().optional().describe("TCP MD5 authentication key (tcp-md5-key)"),
+      tcp_md5_key: tcpKey.optional().describe("TCP MD5 authentication key (tcp-md5-key)"),
       connect: z.boolean().optional().describe("Actively initiate the TCP session (connect)"),
       listen: z.boolean().optional().describe("Accept incoming TCP session (listen)"),
       input_filter: z
@@ -308,11 +331,7 @@ export const routingBgpTools: ToolModule = [
         .string()
         .optional()
         .describe("Address list of accepted NLRI prefixes (input.accept-nlri)"),
-      input_allow_as: z
-        .number()
-        .int()
-        .min(0)
-        .max(255)
+      input_allow_as: bgpAllowAs
         .optional()
         .describe("Number of times own AS may appear in AS-path (input.allow-as)"),
       input_ignore_as_path_len: z
@@ -332,8 +351,7 @@ export const routingBgpTools: ToolModule = [
         .describe(
           "Advertise a default route: never, if-installed, or always (output.default-originate)",
         ),
-      output_redistribute: z
-        .string()
+      output_redistribute: bgpRedistribute
         .optional()
         .describe(
           "Comma list of route sources to redistribute, e.g. connected,static (output.redistribute)",
@@ -426,7 +444,7 @@ export const routingBgpTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       const cmd = connectionOptions.append(builder, a);
-      if (a.copy_from) return copyBgpRow("/routing bgp connection", cmd, ctx, a.copy_from);
+      if (a.copy_from || a.save_to) return addBgpRow("/routing bgp connection", cmd, ctx, a);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -468,31 +486,31 @@ export const routingBgpTools: ToolModule = [
       unset: unsetProperties,
       name: z.string().describe("Existing BGP connection name"),
       remote_address: z.string().optional(),
-      remote_as: z.number().int().min(1).max(4294967295).optional(),
+      remote_as: bgpConfederationAs.optional(),
       remote_port: portNumber().optional(),
-      as: z.number().int().min(1).max(4294967295).optional(),
+      as: bgpAs.optional(),
       local_role: role.optional(),
       local_address: z.string().optional(),
       local_port: portNumber().optional(),
       router_id: z.string().optional(),
       cluster_id: z.string().optional(),
-      address_families: z.string().optional(),
-      hold_time: z.string().optional(),
-      keepalive_time: z.string().optional(),
+      address_families: bgpFamilies.optional(),
+      hold_time: bgpHoldTime.optional(),
+      keepalive_time: bgpKeepaliveTime.optional(),
       multihop: z.boolean().optional(),
       nexthop_choice: nexthopChoice.optional(),
       use_bfd: z.boolean().optional(),
-      tcp_md5_key: z.string().optional(),
+      tcp_md5_key: tcpKey.optional(),
       connect: z.boolean().optional(),
       listen: z.boolean().optional(),
       input_filter: z.string().optional(),
       input_accept_nlri: z.string().optional(),
-      input_allow_as: z.number().int().min(0).max(255).optional(),
+      input_allow_as: bgpAllowAs.optional(),
       input_ignore_as_path_len: z.boolean().optional(),
       output_filter: z.string().optional(),
       output_network: z.string().optional(),
       output_default_originate: originateDefault.optional(),
-      output_redistribute: z.string().optional(),
+      output_redistribute: bgpRedistribute.optional(),
       output_as_override: z.boolean().optional(),
       output_keep_sent_attributes: z.boolean().optional(),
       output_no_client_to_client_reflection: z.boolean().optional(),
@@ -523,9 +541,17 @@ export const routingBgpTools: ToolModule = [
           a.input_ignore_as_path_len !== undefined)
       )
         return "Error: Configure router ID, cluster ID and AS path selection on the BGP instance.";
+      const clearOutput = a.unset?.includes("save_to") || a.unset?.includes("save-to");
+      if (clearOutput && (legacy || a.save_to))
+        return "Error: Clear save-to separately on RouterOS v7.";
+      if (a.save_to) {
+        const issue = await bgpFileError(ctx, a.save_to);
+        if (issue) return issue;
+      }
+      const verifyOutput = !!a.save_to || clearOutput;
       const rename = await prepareRename(
         legacy ? "/routing bgp peer" : "/routing bgp connection",
-        a,
+        verifyOutput ? { ...a, new_name: a.new_name ?? a.name } : a,
         ctx,
       );
       if (typeof rename === "string") return rename;
@@ -582,7 +608,14 @@ export const routingBgpTools: ToolModule = [
         .unset(a.unset, legacy ? undefined : connectionNames)
         .build();
       if (built === base) return "No updates specified.";
-      if (rename) return rename.write(built);
+      if (rename)
+        return rename.write(
+          built,
+          verifyOutput
+            ? async (id) => !(await checkBgpOutput(ctx, "/routing bgp connection", id, a.save_to))
+            : undefined,
+          "BGP save-to",
+        );
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -676,7 +709,7 @@ export const routingBgpTools: ToolModule = [
     inputSchema: {
       ...templateOptions.schema,
       name: z.string().describe("Template name"),
-      as: z.number().int().min(1).max(4294967295).optional().describe("Local AS number"),
+      as: bgpAs.optional(),
       router_id: z
         .string()
         .optional()
@@ -685,9 +718,9 @@ export const routingBgpTools: ToolModule = [
         .string()
         .optional()
         .describe("Before 7.20 only. On 7.20+ set cluster-id on the instance."),
-      address_families: z.string().optional().describe('RouterOS afi, e.g. "ip,ipv6"'),
-      hold_time: z.string().optional().describe('e.g. "3m" or "180s"'),
-      keepalive_time: z.string().optional(),
+      address_families: bgpFamilies.optional().describe('RouterOS afi, e.g. "ip,ipv6"'),
+      hold_time: bgpHoldTime.optional(),
+      keepalive_time: bgpKeepaliveTime.optional(),
       multihop: z.boolean().optional().describe("Allow non-directly-connected peers"),
       nexthop_choice: nexthopChoice.optional().describe("default, force-self, or propagate"),
       use_bfd: z.boolean().optional().describe("Use BFD for fast failure detection (use-bfd)"),
@@ -702,8 +735,7 @@ export const routingBgpTools: ToolModule = [
         .describe(
           "Advertise a default route: never, if-installed, or always (output.default-originate)",
         ),
-      output_redistribute: z
-        .string()
+      output_redistribute: bgpRedistribute
         .optional()
         .describe(
           "Comma list of route sources to redistribute, e.g. connected,static (output.redistribute)",
@@ -739,7 +771,7 @@ export const routingBgpTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       const cmd = templateOptions.append(builder, a);
-      if (a.copy_from) return copyBgpRow("/routing bgp template", cmd, ctx, a.copy_from);
+      if (a.copy_from || a.save_to) return addBgpRow("/routing bgp template", cmd, ctx, a);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -842,10 +874,7 @@ export const routingBgpTools: ToolModule = [
           "stopped",
         ])
         .optional(),
-      save_to: z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,56}\.pcap$/)
-        .optional(),
+      save_to: bgpOutputFile.optional(),
       confirm_target: z
         .string()
         .optional()
@@ -867,9 +896,8 @@ export const routingBgpTools: ToolModule = [
         return "Error: Refresh BGP sessions.";
       if (!a.confirm_target) return `Preview only. Confirm ${target} after reviewing the session.`;
       if (a.save_to) {
-        const count = new Cmd("/file print count-only where").set("name", a.save_to);
-        if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
-          return "Error: Cannot confirm a new file name.";
+        const issue = await bgpFileError(ctx, a.save_to);
+        if (issue) return issue;
       }
       const cmd = new Cmd(`/routing bgp session ${action}`)
         .set("numbers", a.id)
