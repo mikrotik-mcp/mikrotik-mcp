@@ -19,6 +19,7 @@ import {
 } from "../core/routeros";
 
 import { rowId } from "./_row-operation";
+import { dnsForwarderTools } from "./_dns-forwarders";
 
 const recordType = z.enum(["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]);
 const dnsNumber = z.number().int().min(0).max(65535).optional();
@@ -186,6 +187,7 @@ async function updateDnsStatic(
 }
 
 export const dnsTools: ToolModule = [
+  ...dnsForwarderTools,
   defineTool({
     name: "set_dns_servers",
     title: "Configure DNS Resolver Settings",

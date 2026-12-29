@@ -5,6 +5,7 @@ description: "DNS settings, static records, cache and regexp (`/ip dns`)."
 
 ## Tools
 
+- [List DNS Forwarders](#list_dns_forwarders)
 - [Configure DNS Resolver Settings](#set_dns_servers)
 - [Get DNS Resolver Settings](#get_dns_settings)
 - [Add DNS Static Record](#add_dns_static)
@@ -21,6 +22,16 @@ description: "DNS settings, static records, cache and regexp (`/ip dns`)."
 - [Test a DNS-over-HTTPS Resolver From the Router](#test_doh_endpoint)
 - [Test DNS Resolution From Router](#test_dns_query)
 - [Export DNS Configuration to File](#export_dns_config)
+
+## list_dns_forwarders
+
+**List DNS Forwarders** · Risk: **read**
+
+List named /ip dns forwarders groups referenced by FWD static records. Shows DNS servers, DoH origins only and certificate verification. Optionally select an exact name.
+
+| Parameter | Required | Definition                                                  |
+| --------- | -------- | ----------------------------------------------------------- |
+| `name`    | No       | `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}` |
 
 ## set_dns_servers
 

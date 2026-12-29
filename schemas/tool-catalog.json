@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1507,
+  "toolCount": 1508,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -32321,6 +32321,28 @@
           }
         },
         "required": ["name", "password", "confirm", "reason"]
+      }
+    },
+    {
+      "name": "list_dns_forwarders",
+      "title": "List DNS Forwarders",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "List named /ip dns forwarders groups referenced by FWD static records. Shows DNS servers, DoH origins only and certificate verification. Optionally select an exact name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
+          }
+        }
       }
     },
     {
