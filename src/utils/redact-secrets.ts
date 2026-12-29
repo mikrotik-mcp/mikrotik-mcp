@@ -148,6 +148,8 @@ export function redactSecrets(text: string): string {
     / (?:loid(?:-password)?|ploam-password|registration-id|serial-number)=/.test(text)
   )
     return "/interface ethernet [PON registration omitted]";
+  if (text.includes("/iot bluetooth decode-ad "))
+    return "/iot bluetooth decode-ad [sample omitted]";
   if (text.includes("/disk set ") && text.includes("self-encryption-password="))
     return "/disk set [self-encryption request omitted]";
   if (text.includes("/snmp send-trap ")) return "/snmp send-trap [notification omitted]";

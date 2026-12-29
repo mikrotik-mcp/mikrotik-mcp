@@ -65154,11 +65154,16 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns numeric temperature, battery, battery-voltage and packet-count fields only. No radio scan, keys or device identifiers.",
+      "description": "Decode one supplied Bluetooth advertisement on the router. Returns only numeric metrics in °C, V, percent, seconds, g, dBm and packet counts. No radio scan or device identifiers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "mtik_key": {
+            "description": "Your encrypted MikroTik tag's 32 hexadecimal characters. RouterOS cannot confirm that this is the correct key.",
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{32}$"
+          },
           "data_hex": {
             "type": "string",
             "pattern": "^(?:[0-9a-fA-F]{2}){1,255}$",

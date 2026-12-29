@@ -490,7 +490,8 @@ An accepted maintenance request can still fail on the device. Wait for the expec
 
 ## Limit radio and sensor data
 
-- `decode_bluetooth_sensor_sample` uses one supplied advertisement. The dashboard omits the original bytes and the tool returns selected numerical metrics.
+- `decode_bluetooth_sensor_sample` reads [one supplied advertisement](https://manual.mikrotik.com/docs/internet-of-things/bluetooth/). For an encrypted MikroTik tag, supply its 32-digit hexadecimal `mtik_key` through a trusted client. Verify the key independently. RouterOS can return plausible values for a wrong key. The dashboard omits the sample and key.
+  - Temperature is in °C, battery level in percent, voltage in volts, acceleration in g, signal strength in dBm and uptime in seconds. Clients that previously scaled raw `as-value` readings should remove that conversion.
 - `read_modbus_holding_registers` reads one through eight registers. Match the instrument's register map, unit and transport before a read.
   - For TCP, supply `ip`, `unit`, `register` and `count`. Include a non-default port in `confirm_target`, for example `tcp 192.0.2.1:1502 1 8192 1`.
   - For [serial RTU](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/transceive/), `register=8192` and `count=1` can also be expressed as `data="20000001"` or `values=[32,0,0,1]`. The two words are big-endian. Confirm `rtu 1 8192 1` for unit 1. Only function 3 is accepted. Conflicting ranges are rejected before contacting the router.

@@ -434,14 +434,48 @@ test("Bluetooth decoding projects numeric values only and omits the original adv
   await expect(run(name, { data_hex: "00;:put" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
   command
-    .mockResolvedValueOnce("battery=80\r\nuuid=device\ntemperature=-3.5\npacket-count=private")
+    .mockResolvedValueOnce(
+      "type:eddystone-tlm\r\nbattery-voltage:3000\r\nuuid:device\ntemperature:-3500\npacket-count:private\nuptime:107",
+    )
     .mockResolvedValueOnce("failure: sample 020106");
-  expect(await run(name, input)).toBe("battery=80\ntemperature=-3.5");
+  expect(await run(name, input)).toBe("temperature=-3.5\nbattery-voltage=3\nuptime=10.7");
   expect(command.mock.calls[0]?.[0]).toContain("[/iot bluetooth decode-ad data=020106 as-value]");
   expect(await run(name, input)).not.toContain("020106");
   const { auditArguments, auditOutput } = await import("../src/observability/event");
   expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(input.data_hex);
   expect(auditOutput(name, input, input.data_hex, true)).not.toContain(input.data_hex);
+});
+
+test("MikroTik samples require a tag key for encrypted readings and keep the sample and key private", async () => {
+  const name = "decode_bluetooth_sensor_sample";
+  const data_hex = "02010615ff4f090101f147000000000000f0176b042a02405e";
+  const mtik_key = "aB".repeat(16);
+  for (const key of [mtik_key.slice(1), `${mtik_key}0`, "z".repeat(32)])
+    await expect(run(name, { data_hex, mtik_key: key })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("type:mikrotik\nencrypted:true\ntemperature:0\nbattery:0")
+    .mockResolvedValueOnce("type:mikrotik\nbattery:0")
+    .mockResolvedValueOnce(
+      "type:mikrotik\nencrypted:true\ntemperature:23937\nbattery:94\nacc-x:-101\nacc-z:0\nuptime:123",
+    )
+    .mockRejectedValueOnce(new Error(mtik_key));
+  expect(await run(name, { data_hex })).toMatch(/^Error: .*mtik_key/);
+  expect(await run(name, { data_hex })).toMatch(/^Error:/);
+  const input = { data_hex, mtik_key };
+  expect(await run(name, input)).toBe(
+    "temperature=23.937\nbattery=94\nacc-x=-0.101\nacc-z=0\nuptime=123",
+  );
+  const cmd = command.mock.calls.at(-1)![0];
+  expect(cmd).toContain(`decode-ad data=${data_hex} key=${mtik_key} as-value]`);
+  expect(cmd).toContain('($sample->"encrypted")');
+  expect(await run(name, input)).toBe("Error: Sample could not be decoded.");
+  const { auditArguments } = await import("../src/observability/event");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  for (const s of [JSON.stringify(auditArguments(name, input, false)), redactSecrets(cmd)]) {
+    expect(s).not.toContain(mtik_key);
+    expect(s).not.toContain(data_hex);
+  }
 });
 
 test("LoRa bench transmission uses a fixed marker and no retries", async () => {

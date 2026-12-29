@@ -79,7 +79,8 @@ const legacyChannelFields =
   "interface frequency-mode country band channel-width antenna-gain dfs-mode installation";
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
-  "/iot/bluetooth/decode-ad": "data",
+  "/iot/bluetooth/decode-ad": "data key as-value",
+  "/tool/sniffer/save": "file-name",
   "/interface/wifi/roam": "addr",
   "/interface/wireless/setup-repeater":
     "number address ssid passphrase country duration interval proplist",
@@ -355,6 +356,19 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       tool: "configure_routeros_list_source",
       fields: ["numbers", "file", "url", "comment"],
     });
+  if (path === "/ip/hotspot/active/login")
+    add("redeem_hotspot_voucher", ["ip", "mac-address", "user", "password"]);
+  if (path === "/system/keymat-provider/qkd-get-status")
+    add("check_qkd_provider", ["numbers", "sae-id"]);
+  if (path === "/tool/sniffer/quick")
+    add("quick_sniffer", [
+      "interface",
+      "direction",
+      "duration",
+      "rows",
+      "proplist",
+      "without-paging",
+    ]);
   if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
   if (path === "/snmp/send-trap") add("check_snmp_health", ["oid", "type", "value"]);
   if (path === "/tool/fetch")

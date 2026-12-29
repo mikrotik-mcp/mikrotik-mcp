@@ -220,11 +220,12 @@ Read 1 to 8 known holding registers on one authorized instrument. Use the instru
 
 **Decode metrics from one Bluetooth sensor sample** · Risk: **read**
 
-Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns numeric temperature, battery, battery-voltage and packet-count fields only. No radio scan, keys or device identifiers.
+Decode one supplied Bluetooth advertisement on the router. Returns only numeric metrics in °C, V, percent, seconds, g, dBm and packet counts. No radio scan or device identifiers.
 
-| Parameter  | Required | Definition                                                                                                                         |
-| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `data_hex` | Yes      | One advertisement from your sensor, in hexadecimal without separators. `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}){1,255}$"}` |
+| Parameter  | Required | Definition                                                                                                                                                       |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mtik_key` | No       | Your encrypted MikroTik tag's 32 hexadecimal characters. RouterOS cannot confirm that this is the correct key. `{"type":"string","pattern":"^[0-9a-fA-F]{32}$"}` |
+| `data_hex` | Yes      | One advertisement from your sensor, in hexadecimal without separators. `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}){1,255}$"}`                               |
 
 ## test_lora_lab_transmitter
 

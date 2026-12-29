@@ -194,7 +194,7 @@ function auditInputFor(tool: string, args: unknown): unknown {
     typeof args === "object"
   ) {
     const input = { ...args } as Record<string, unknown>;
-    for (const key of ["data_hex", "data_str", "data_bytes"])
+    for (const key of ["data_hex", "data_str", "data_bytes", "mtik_key"])
       if (Object.hasOwn(input, key)) input[key] = REDACTED;
     return input;
   }

@@ -3,6 +3,11 @@
   "title": "decode_bluetooth_sensor_sample",
   "type": "object",
   "properties": {
+    "mtik_key": {
+      "description": "Your encrypted MikroTik tag's 32 hexadecimal characters. RouterOS cannot confirm that this is the correct key.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{32}$"
+    },
     "data_hex": {
       "type": "string",
       "pattern": "^(?:[0-9a-fA-F]{2}){1,255}$",

@@ -2444,7 +2444,21 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
     "skip-cert-import",
   );
   expect(bindings("/tool/speed-test", [])[0]?.fields).toContain("test-duration");
-  expect(bindings("/iot/bluetooth/decode-ad", [])[0]?.fields).toEqual(["data"]);
+  for (const [path, fields] of Object.entries({
+    "/iot/bluetooth/decode-ad": ["data", "key", "as-value"],
+    "/ip/hotspot/active/login": ["ip", "mac-address", "user", "password"],
+    "/system/keymat-provider/qkd-get-status": ["numbers", "sae-id"],
+    "/tool/sniffer/quick": [
+      "interface",
+      "direction",
+      "duration",
+      "rows",
+      "proplist",
+      "without-paging",
+    ],
+    "/tool/sniffer/save": ["file-name"],
+  }))
+    expect(bindings(path, [])[0]).toMatchObject({ tool: cliToolForQuery(path), fields });
   expect(bindings("/disk/test", [])[0]?.fields).toEqual(
     expect.arrayContaining(["disk", "block-size", "thread-count", "pattern", "entries-to-show"]),
   );

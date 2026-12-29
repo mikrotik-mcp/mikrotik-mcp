@@ -838,8 +838,15 @@ export const iotTelemetryTools: ToolModule = [
     title: "Decode metrics from one Bluetooth sensor sample",
     annotations: READ,
     description:
-      "Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns numeric temperature, battery, battery-voltage and packet-count fields only. No radio scan, keys or device identifiers.",
+      "Decode one supplied Bluetooth advertisement on the router. Returns only numeric metrics in °C, V, percent, seconds, g, dBm and packet counts. No radio scan or device identifiers.",
     inputSchema: {
+      mtik_key: z
+        .string()
+        .regex(/^[0-9a-fA-F]{32}$/)
+        .optional()
+        .describe(
+          "Your encrypted MikroTik tag's 32 hexadecimal characters. RouterOS cannot confirm that this is the correct key.",
+        ),
       data_hex: z
         .string()
         .regex(/^(?:[0-9a-fA-F]{2}){1,255}$/)
@@ -848,19 +855,49 @@ export const iotTelemetryTools: ToolModule = [
     async handler(a, ctx) {
       const decode = new Cmd("/iot bluetooth decode-ad")
         .set("data", a.data_hex)
+        .opt("key", a.mtik_key)
         .raw("as-value")
         .build();
-      const fields = ["temperature", "battery", "battery-voltage", "packet-count"];
+      const fields = [
+        "temperature",
+        "battery",
+        "battery-voltage",
+        "packet-count",
+        "acc-x",
+        "acc-y",
+        "acc-z",
+        "uptime",
+        "rssi-at-1m",
+        "tx-power",
+      ];
       const cmd = new Cmd(":local sample")
         .raw(`[${decode}];`)
-        .raw(fields.map((k) => `:put ("${k}=" . ($sample->"${k}"))`).join("; "))
+        .raw(
+          ["type", "encrypted", ...fields]
+            .map((k) => `:put ("${k}:" . ($sample->"${k}"))`)
+            .join("; "),
+        )
         .build();
-      const raw = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(raw)) return "Error: Sample could not be decoded.";
-      const values = raw
-        .split(/\r?\n/)
-        .map((x) => x.trim())
-        .filter((x) => fields.includes(x.split("=")[0]!) && /^[a-z-]+=-?\d+(?:\.\d+)?$/.test(x));
+      const raw = await executeMikrotikCommand(cmd, ctx).catch(() => undefined);
+      if (!raw || looksLikeError(raw)) return "Error: Sample could not be decoded.";
+      const sample = parseKeyValues(raw);
+      if (/^(true|yes)$/.test(sample.encrypted ?? "") && !a.mtik_key)
+        return "Error: Encrypted sample requires the tag's mtik_key.";
+      if (sample.type === "mikrotik" && !/^(true|yes|false|no)$/.test(sample.encrypted ?? ""))
+        return "Error: Missing tag encryption status.";
+      // RouterOS as-value uses thousandths for physical measurements and tenths of a second for TLM uptime.
+      const values = [];
+      for (const field of fields) {
+        const value = sample[field];
+        if (!value || !/^-?\d+$/.test(value)) continue;
+        const scale =
+          field === "uptime" && sample.type === "eddystone-tlm"
+            ? 10
+            : ["temperature", "battery-voltage", "acc-x", "acc-y", "acc-z"].includes(field)
+              ? 1000
+              : 1;
+        values.push(`${field}=${Number(value) / scale}`);
+      }
       return values.join("\n") || "Error: No supported numeric sensor values found.";
     },
   }),
