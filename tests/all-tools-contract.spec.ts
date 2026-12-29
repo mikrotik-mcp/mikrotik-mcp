@@ -592,21 +592,23 @@ update_script update_wireguard_peer
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
   expect(command.mock.calls[0][0]).toContain(
-    name === "remove_ip_pool" || name === "remove_ipv6_pool"
-      ? `${name === "remove_ip_pool" ? "ip" : "ipv6"} pool find where name=`
-      : name === "remove_pppoe_server"
-        ? "pppoe-server server find where service-name="
-        : name === "remove_back_to_home_user"
-          ? "find where name=lab"
-          : name === "remove_netwatch"
-            ? "netwatch find where host="
-            : name === "remove_special_login"
-              ? "special-login find where user="
-              : name === "update_script"
-                ? "script find where name="
-                : name === "remove_script_environment"
-                  ? "script environment find where name="
-                  : "count-only",
+    name === "remove_dot1x_server"
+      ? "dot1x server find where "
+      : name === "remove_ip_pool" || name === "remove_ipv6_pool"
+        ? `${name === "remove_ip_pool" ? "ip" : "ipv6"} pool find where name=`
+        : name === "remove_pppoe_server"
+          ? "pppoe-server server find where service-name="
+          : name === "remove_back_to_home_user"
+            ? "find where name=lab"
+            : name === "remove_netwatch"
+              ? "netwatch find where host="
+              : name === "remove_special_login"
+                ? "special-login find where user="
+                : name === "update_script"
+                  ? "script find where name="
+                  : name === "remove_script_environment"
+                    ? "script environment find where name="
+                    : "count-only",
   );
 });
 

@@ -51824,18 +51824,18 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an 802.1X authenticator entry on an interface (`/interface dot1x server add`), enabling port-based network access control (IEEE 802.1X) enforced against a RADIUS server. Use this to require EAP supplicant authentication (`dot1x`), MAC-bypass authentication (`mac-auth`), or both on a physical port before granting network access. For viewing existing entries use `list_dot1x_servers`; for modifying use `update_dot1x_server`; for removal use `remove_dot1x_server`. Returns a verified ID for disabled copies and full detail for standard creation.\n\nNotes:\n    auth_types: 'dot1x' (EAP supplicant), 'mac-auth' (MAC bypass), or\n        'dot1x,mac-auth' (both).\n    guest_vlan_id / reject_vlan_id / server_fail_vlan_id: VLAN to assign\n        when there is no supplicant, on auth failure, or when RADIUS is\n        unreachable (number, or 'none').\n    interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.",
+      "description": "Creates an 802.1X authenticator entry on an interface (`/interface dot1x server add`), enabling port-based network access control (IEEE 802.1X) enforced against a RADIUS server. Use this to require EAP supplicant authentication (`dot1x`), MAC-bypass authentication (`mac-auth`), or both on a physical port before granting network access. For viewing existing entries use `list_dot1x_servers`; for modifying use `update_dot1x_server`; for removal use `remove_dot1x_server`. Returns a verified ID for disabled copies and full detail for standard creation.\n\nNotes:\n    auth_types: 'dot1x' (EAP supplicant), 'mac-auth' (MAC bypass), or\n        'dot1x,mac-auth' or 'mac-auth,dot1x' (both).\n    guest_vlan_id / reject_vlan_id / server_fail_vlan_id: VLAN to assign\n        when there is no supplicant, on auth failure, or when RADIUS is\n        unreachable (number, or 'none').\n    interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "auth_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "100ms through 42949672.95s in 10ms increments."
           },
           "retrans_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "100ms through 42949672.95s in 10ms increments."
           },
           "radius_mac_format": {
             "type": "string",
@@ -51848,6 +51848,102 @@
               "xxxxxxxxxxxx"
             ]
           },
+          "auth_types": {
+            "type": "string",
+            "enum": ["dot1x", "mac-auth", "dot1x,mac-auth", "mac-auth,dot1x"]
+          },
+          "accounting": {
+            "type": "boolean"
+          },
+          "interim_update": {
+            "description": "Whole seconds, e.g. 5m or 0s.",
+            "type": "string"
+          },
+          "mac_auth_mode": {
+            "type": "string",
+            "enum": ["mac-as-username", "mac-as-username-and-password"]
+          },
+          "guest_vlan_id": {
+            "description": "1..4094 or none to clear. Incompatible with mac-auth.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4094
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "reject_vlan_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4094
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ],
+            "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
+          },
+          "server_fail_vlan_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4094
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ],
+            "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
+          },
+          "reauth_timeout": {
+            "description": "Legacy name for reauth_period. Use none to clear.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "reauth_period": {
+            "description": "RouterOS 7.25+. Positive whole seconds or none to clear.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "comment": {
+            "type": "string"
+          },
           "copy_from": {
             "description": "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
             "type": "string",
@@ -51856,44 +51952,6 @@
           "interface": {
             "type": "string",
             "minLength": 1
-          },
-          "auth_types": {
-            "type": "string",
-            "enum": ["dot1x", "mac-auth", "dot1x,mac-auth"]
-          },
-          "accounting": {
-            "type": "boolean"
-          },
-          "interim_update": {
-            "description": "e.g. '5m' or '0s'",
-            "type": "string"
-          },
-          "mac_auth_mode": {
-            "type": "string",
-            "enum": ["mac-as-username", "mac-as-username-and-password"]
-          },
-          "guest_vlan_id": {
-            "description": "VLAN id or 'none'",
-            "type": "string"
-          },
-          "reject_vlan_id": {
-            "description": "VLAN id or 'none'",
-            "type": "string"
-          },
-          "server_fail_vlan_id": {
-            "description": "VLAN id or 'none'",
-            "type": "string"
-          },
-          "reauth_timeout": {
-            "description": "Re-auth period or 'none'",
-            "type": "string"
-          },
-          "reauth_period": {
-            "description": "RouterOS 7.25+ re-authentication period",
-            "type": "string"
-          },
-          "comment": {
-            "type": "string"
           },
           "disabled": {
             "default": false,
@@ -51936,14 +51994,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieves full detail of a single 802.1X authenticator entry (`/interface dot1x server print detail`). Accepts either the RouterOS `.id` (e.g. `*1`, from `list_dot1x_servers`) or the interface name (e.g. `ether2`) as `server_id`; tries `.id` lookup first, then falls back to interface-name lookup. For a summary list of all entries use `list_dot1x_servers`. Returns the detailed entry or a not-found message if no match exists.",
+      "description": "Retrieves full detail of a single 802.1X authenticator entry (`/interface dot1x server print detail`). Accepts either the RouterOS `.id` (e.g. `*1`, from `list_dot1x_servers`) or the interface name (e.g. `ether2`) as `server_id`; Use the exact interface name or the stable ID from the listing. For a summary list of all entries use `list_dot1x_servers`. Returns the detailed entry or a not-found message if no match exists.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "server_id": {
             "type": "string",
-            "description": "Interface name (e.g. 'ether2') or RouterOS '.id'"
+            "minLength": 1,
+            "description": "Exact interface name or stable RouterOS .id"
           }
         },
         "required": ["server_id"]
@@ -51969,11 +52028,11 @@
           },
           "auth_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "100ms through 42949672.95s in 10ms increments."
           },
           "retrans_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "100ms through 42949672.95s in 10ms increments."
           },
           "radius_mac_format": {
             "type": "string",
@@ -51986,26 +52045,15 @@
               "xxxxxxxxxxxx"
             ]
           },
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
-          "server_id": {
-            "type": "string",
-            "description": "Interface name or RouterOS '.id'"
-          },
           "auth_types": {
             "type": "string",
-            "enum": ["dot1x", "mac-auth", "dot1x,mac-auth"]
+            "enum": ["dot1x", "mac-auth", "dot1x,mac-auth", "mac-auth,dot1x"]
           },
           "accounting": {
             "type": "boolean"
           },
           "interim_update": {
+            "description": "Whole seconds, e.g. 5m or 0s.",
             "type": "string"
           },
           "mac_auth_mode": {
@@ -52013,23 +52061,97 @@
             "enum": ["mac-as-username", "mac-as-username-and-password"]
           },
           "guest_vlan_id": {
-            "type": "string"
+            "description": "1..4094 or none to clear. Incompatible with mac-auth.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4094
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
           },
           "reject_vlan_id": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4094
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ],
+            "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
           },
           "server_fail_vlan_id": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4094
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ],
+            "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
           },
           "reauth_timeout": {
-            "type": "string"
+            "description": "Legacy name for reauth_period. Use none to clear.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
           },
           "reauth_period": {
-            "description": "RouterOS 7.25+ re-authentication period",
-            "type": "string"
+            "description": "RouterOS 7.25+. Positive whole seconds or none to clear.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
           },
           "comment": {
             "type": "string"
+          },
+          "unset": {
+            "description": "Clear a guest, reject or server-fail VLAN or the reauthentication period.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "server_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact interface name or stable RouterOS .id"
           },
           "disabled": {
             "type": "boolean"
@@ -52047,14 +52169,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently removes an 802.1X authenticator entry (`/interface dot1x server remove`) identified by interface name or RouterOS `.id`. Pass `server_id` as a `.id` string (starts with `*`, e.g. `*1` — obtain from `list_dot1x_servers`) or as the interface name (e.g. `ether2`). Verifies the entry exists via a `count-only` check before deletion — returns a not-found message if absent. For creating an entry use `add_dot1x_server`; for non-destructive disabling use `update_dot1x_server` with `disabled=true`.",
+      "description": "Permanently removes an 802.1X authenticator entry (`/interface dot1x server remove`) identified by interface name or RouterOS `.id`. Pass `server_id` as a `.id` string (starts with `*`, e.g. `*1` — obtain from `list_dot1x_servers`) or as the interface name (e.g. `ether2`). Resolves exactly one stable ID before deletion and verifies its absence afterwards. For creating an entry use `add_dot1x_server`; for non-destructive disabling use `update_dot1x_server` with `disabled=true`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "server_id": {
             "type": "string",
-            "description": "Interface name or RouterOS '.id'"
+            "minLength": 1,
+            "description": "Exact interface name or stable RouterOS .id"
           }
         },
         "required": ["server_id"]

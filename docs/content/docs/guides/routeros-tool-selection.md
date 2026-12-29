@@ -125,6 +125,12 @@ For current router management sessions, use `get_active_users` with `detail=true
 
 Use `list_mac_server_sessions` for MAC-Telnet clients. Select `interface_filter`, `src_address` or inclusive `min_uptime_seconds` and `max_uptime_seconds`. The IDs from `show_ids=true` belong to this table only. MAC WinBox sessions are excluded. Both `update_mac_server` and `update_mac_winbox` require an exact interface-list name. Check management connectivity before changing either list.
 
+For [802.1X servers](https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/server/), use a stable `server_id` or an exact interface name. The tool resolves the ID once and checks it after a move or removal. Use `disabled=true` when staging a copy. Guest VLANs require `dot1x` without `mac-auth`. VLANs accept IDs 1 through 4094. Pass `none` to clear a VLAN or the reauthentication period, including on copies.
+
+Use `auth_timeout` and `retrans_timeout` in 10 ms increments starting at 100 ms. Use whole seconds for `reauth_period` and `interim_update`. The legacy `reauth_timeout` is an alias of `reauth_period`. Only one can be set or cleared per request. MAC-specific settings are visible for verification when MAC authentication is active.
+
+Check `radius-mac-format` for the selected menu using `describe_routeros_fields`. [HotSpot](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/profile/) supports seven uppercase formats. [Legacy wireless](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/security-profiles/) also supports lowercase. 802.1X supports only colon, hyphen or no separator in either case.
+
 For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
 
 ## BGP connections and templates

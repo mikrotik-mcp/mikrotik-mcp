@@ -1928,6 +1928,7 @@ test("PPPoE accepts mixed VLAN ranges, preserving zero delay and rejecting malfo
 });
 
 test("802.1X updates keep stable IDs and read back moved interfaces", async () => {
+  command.mockResolvedValueOnce("*F");
   await run("update_dot1x_server", {
     server_id: "ether1",
     interface: "ether2",
@@ -1935,8 +1936,10 @@ test("802.1X updates keep stable IDs and read back moved interfaces", async () =
     retrans_timeout: "10s",
     radius_mac_format: "xx-xx-xx-xx-xx-xx",
   });
-  expect(issued()).toContain('set [find interface="ether1"] interface=ether2');
-  expect(issued()).toContain('print detail where interface="ether2"');
+  expect(issued()).toContain(":put [/interface dot1x server find where interface=ether1]");
+  expect(issued()).toContain("set numbers=*F interface=ether2");
+  expect(issued()).toContain("count-only where .id=*F and interface=ether2");
+  expect(issued()).toContain("print detail where .id=*F");
   expect(issued()).toContain("radius-mac-format=xx-xx-xx-xx-xx-xx");
   await run("update_dot1x_client", { client_id: "*A", interface: "ether3" });
   expect(issued()).toContain('/interface dot1x client print detail show-ids where .id="*A"');
@@ -3093,4 +3096,94 @@ test("absolute share expiry rejects old dates, overflow and silent calendar drif
   expect(command.mock.calls.at(-2)![0]).toMatch(
     /expires=\$bthTTL.*expiry mismatch.*enable numbers=\*1/,
   );
+});
+
+test.each(["add_dot1x_server", "update_dot1x_server"])(
+  "%s validates VLANs and exact timer precision before writing",
+  async (name) => {
+    const base = name.startsWith("add") ? { interface: "ether2" } : { server_id: "*A" };
+    for (const invalid of [
+      { auth_timeout: "101ms" },
+      { retrans_timeout: "99ms" },
+      { auth_timeout: "42949673s" },
+      { reauth_period: "1500ms" },
+      { reauth_timeout: "0s" },
+      { interim_update: "4294967296s" },
+      { guest_vlan_id: 0 },
+      { reject_vlan_id: "4095" },
+      { server_fail_vlan_id: "0xfff" },
+    ])
+      expect(() => parse(name, { ...base, ...invalid })).toThrow();
+    for (const conflict of [
+      { auth_types: "dot1x,mac-auth", guest_vlan_id: 1 },
+      { reauth_period: "1h", reauth_timeout: "none" },
+    ])
+      expect(await run(name, { ...base, ...conflict })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
+test("802.1X validates normalized fields on the returned ID and clears inherited fields", async () => {
+  command.mockResolvedValueOnce("*F");
+  expect(
+    await run("add_dot1x_server", {
+      interface: "ether2",
+      auth_types: "mac-auth,dot1x",
+      reauth_timeout: "none",
+      guest_vlan_id: "none",
+      server_fail_vlan_id: 4094,
+      reject_vlan_id: "0x20",
+      auth_timeout: "110ms",
+      interim_update: "0s",
+      radius_mac_format: "xx-xx-xx-xx-xx-xx",
+      disabled: true,
+    }),
+  ).toContain("added successfully");
+  const [add, verify] = command.mock.calls.map(([text]) => text);
+  expect(add).toContain("auth-types=mac-auth,dot1x");
+  expect(add).toContain("!guest-vlan-id !reauth-timeout");
+  expect(add).toContain("reject-vlan-id=32");
+  expect(verify).toContain("count-only where .id=*F and interface=ether2");
+  expect(verify).toContain("and (auth-types=dot1x or radius-mac-format=xx-xx-xx-xx-xx-xx");
+  expect(verify).toContain("and !guest-vlan-id and !reauth-timeout");
+});
+
+test("802.1X rejects conflicting resets and ambiguous rows before set or remove", async () => {
+  const server_id = "ether2";
+  expect(() => parse("remove_dot1x_server", { server_id: "*F;*D" })).toThrow();
+  for (const conflict of [
+    { unset: ["reauth-timeout"], reauth_period: "1h" },
+    { unset: ["reauth_period", "reauth-timeout"] },
+    { unset: ["guest_vlan_id"], guest_vlan_id: 100 },
+  ])
+    expect(await run("update_dot1x_server", { server_id, ...conflict })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("*A;*B");
+  for (const name of ["update_dot1x_server", "remove_dot1x_server"])
+    expect(await run(name, { server_id, disabled: true })).toContain("ambiguous");
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(issued()).not.toMatch(/server (set|remove)/);
+});
+
+test("802.1X never retries unconfirmed writes and verifies removal by ID", async () => {
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await run("update_dot1x_server", { server_id: "*A", comment: "", unset: ["reject_vlan_id"] }),
+  ).toContain("unconfirmed");
+  expect(issued()).toContain("where .id=*A and !comment and !reject-vlan-id");
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const count of ["1", "0"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await run("remove_dot1x_server", { server_id: "ether2" })).toContain(
+      count === "0" ? "removed successfully" : "unconfirmed",
+    );
+    expect(issued()).toContain(
+      "remove numbers=*A\n/interface dot1x server print count-only where .id=*A",
+    );
+    expect(command).toHaveBeenCalledTimes(3);
+  }
 });

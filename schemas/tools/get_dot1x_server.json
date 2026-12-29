@@ -5,7 +5,8 @@
   "properties": {
     "server_id": {
       "type": "string",
-      "description": "Interface name (e.g. 'ether2') or RouterOS '.id'"
+      "minLength": 1,
+      "description": "Exact interface name or stable RouterOS .id"
     }
   },
   "required": ["server_id"]

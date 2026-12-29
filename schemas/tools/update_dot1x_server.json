@@ -9,11 +9,11 @@
     },
     "auth_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "100ms through 42949672.95s in 10ms increments."
     },
     "retrans_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "100ms through 42949672.95s in 10ms increments."
     },
     "radius_mac_format": {
       "type": "string",
@@ -26,26 +26,15 @@
         "xxxxxxxxxxxx"
       ]
     },
-    "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
-      }
-    },
-    "server_id": {
-      "type": "string",
-      "description": "Interface name or RouterOS '.id'"
-    },
     "auth_types": {
       "type": "string",
-      "enum": ["dot1x", "mac-auth", "dot1x,mac-auth"]
+      "enum": ["dot1x", "mac-auth", "dot1x,mac-auth", "mac-auth,dot1x"]
     },
     "accounting": {
       "type": "boolean"
     },
     "interim_update": {
+      "description": "Whole seconds, e.g. 5m or 0s.",
       "type": "string"
     },
     "mac_auth_mode": {
@@ -53,23 +42,97 @@
       "enum": ["mac-as-username", "mac-as-username-and-password"]
     },
     "guest_vlan_id": {
-      "type": "string"
+      "description": "1..4094 or none to clear. Incompatible with mac-auth.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
     },
     "reject_vlan_id": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ],
+      "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
     },
     "server_fail_vlan_id": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ],
+      "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
     },
     "reauth_timeout": {
-      "type": "string"
+      "description": "Legacy name for reauth_period. Use none to clear.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
     },
     "reauth_period": {
-      "description": "RouterOS 7.25+ re-authentication period",
-      "type": "string"
+      "description": "RouterOS 7.25+. Positive whole seconds or none to clear.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
     },
     "comment": {
       "type": "string"
+    },
+    "unset": {
+      "description": "Clear a guest, reject or server-fail VLAN or the reauthentication period.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "server_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Exact interface name or stable RouterOS .id"
     },
     "disabled": {
       "type": "boolean"

@@ -18,7 +18,13 @@ import {
 } from "../core/schema";
 import { Arp, DontFragment, SstpPfs } from "./_interface-options";
 import { queueTypeChoices } from "./queue";
-import { wifiBand, legacyBand, wifiWidth } from "./_wifi-options";
+import {
+  wifiBand,
+  legacyBand,
+  wifiWidth,
+  hotspotMacFormats,
+  wirelessMacFormats,
+} from "./_wifi-options";
 
 // Only closed scalar enums shared by the 7.26 reference and CLI. Named objects
 // and lists can have completions too, but those aren't exhaustive.
@@ -467,6 +473,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "tx-channel-width": nstremeWidth,
     },
     "/interface/wireless/security-profiles": {
+      "radius-mac-format": wirelessMacFormats,
       "management-protection": managementProtection,
       mode: ["dynamic-keys", "none", "static-keys-optional", "static-keys-required"],
       "radius-called-format": calledFormat,
@@ -556,6 +563,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     "/ip/dhcp-server/matcher": { "matching-type": ["exact", "substring"] },
     "/ip/hotspot/ip-binding": { type: ["blocked", "bypassed", "regular"] },
     "/ip/hotspot/profile": {
+      "radius-mac-format": hotspotMacFormats,
       "mac-auth-mode": ["mac-as-username", "mac-as-username-and-password"],
     },
     "/ip/hotspot/user/profile": { "open-status-page": ["always", "http-login"] },

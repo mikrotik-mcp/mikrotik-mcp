@@ -5,11 +5,11 @@
   "properties": {
     "auth_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "100ms through 42949672.95s in 10ms increments."
     },
     "retrans_timeout": {
       "type": "string",
-      "minLength": 1
+      "description": "100ms through 42949672.95s in 10ms increments."
     },
     "radius_mac_format": {
       "type": "string",
@@ -22,6 +22,102 @@
         "xxxxxxxxxxxx"
       ]
     },
+    "auth_types": {
+      "type": "string",
+      "enum": ["dot1x", "mac-auth", "dot1x,mac-auth", "mac-auth,dot1x"]
+    },
+    "accounting": {
+      "type": "boolean"
+    },
+    "interim_update": {
+      "description": "Whole seconds, e.g. 5m or 0s.",
+      "type": "string"
+    },
+    "mac_auth_mode": {
+      "type": "string",
+      "enum": ["mac-as-username", "mac-as-username-and-password"]
+    },
+    "guest_vlan_id": {
+      "description": "1..4094 or none to clear. Incompatible with mac-auth.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "reject_vlan_id": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ],
+      "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
+    },
+    "server_fail_vlan_id": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:\\d+|0x[0-9a-fA-F]+)$"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ],
+      "description": "VLAN ID 1..4094 or none to clear. Requires bridge VLAN filtering."
+    },
+    "reauth_timeout": {
+      "description": "Legacy name for reauth_period. Use none to clear.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "reauth_period": {
+      "description": "RouterOS 7.25+. Positive whole seconds or none to clear.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "comment": {
+      "type": "string"
+    },
     "copy_from": {
       "description": "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
       "type": "string",
@@ -30,44 +126,6 @@
     "interface": {
       "type": "string",
       "minLength": 1
-    },
-    "auth_types": {
-      "type": "string",
-      "enum": ["dot1x", "mac-auth", "dot1x,mac-auth"]
-    },
-    "accounting": {
-      "type": "boolean"
-    },
-    "interim_update": {
-      "description": "e.g. '5m' or '0s'",
-      "type": "string"
-    },
-    "mac_auth_mode": {
-      "type": "string",
-      "enum": ["mac-as-username", "mac-as-username-and-password"]
-    },
-    "guest_vlan_id": {
-      "description": "VLAN id or 'none'",
-      "type": "string"
-    },
-    "reject_vlan_id": {
-      "description": "VLAN id or 'none'",
-      "type": "string"
-    },
-    "server_fail_vlan_id": {
-      "description": "VLAN id or 'none'",
-      "type": "string"
-    },
-    "reauth_timeout": {
-      "description": "Re-auth period or 'none'",
-      "type": "string"
-    },
-    "reauth_period": {
-      "description": "RouterOS 7.25+ re-authentication period",
-      "type": "string"
-    },
-    "comment": {
-      "type": "string"
     },
     "disabled": {
       "default": false,

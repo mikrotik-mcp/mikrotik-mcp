@@ -310,6 +310,7 @@ beforeEach(() => {
         : "";
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (
+      text.startsWith(":put [/interface dot1x server find where ") ||
       text.startsWith(":put [/ip address find where ") ||
       text.startsWith(":put [/ipv6 address find where ") ||
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||

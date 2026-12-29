@@ -33,6 +33,7 @@ export async function resolveSingleRowId(
     | "/ipv6 address"
     | "/ip pool"
     | "/ipv6 pool"
+    | "/interface dot1x server"
     | "/interface wifi"
     | "/interface wifiwave2"
     | "/interface wireless"
