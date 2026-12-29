@@ -12,6 +12,16 @@ const run = async (input: unknown) => tool.handler(schema.parse(input) as never,
 beforeEach(() => command.mockReset());
 test.each([
   [
+    "/tool/traffic-generator/port",
+    ["name", "interface", "first-header", "disabled", "dynamic", "invalid"],
+    "data",
+  ],
+  [
+    "/tool/traffic-generator/stream",
+    ["name", "id", "port", "default-port", "disabled", "invalid"],
+    "tx-template",
+  ],
+  [
     "/tool/netinstall",
     ["extra-packages", "auto-reboot", "install-once", "keep-old-configuration"],
     "script-file",
@@ -21,7 +31,9 @@ test.each([
     ["model", "arch", "last-state", "last-state-update"],
     "branding-and-custom-packages",
   ],
-] as const)("reads selected public Netinstall fields for %s", async (menu, fields, hidden) => {
+] as const)("reads selected public inventory fields for %s", async (menu, fields, hidden) => {
+  for (const action of ["print", "get", "find"])
+    expect(cliToolForQuery(`${menu}/${action}`)).toBe("read_routeros_table");
   expect(await run({ menu, fields: [hidden] })).toContain("public");
   expect(command).not.toHaveBeenCalled();
   command.mockResolvedValueOnce(
