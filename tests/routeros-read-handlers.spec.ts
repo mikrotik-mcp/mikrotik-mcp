@@ -217,9 +217,16 @@ afterEach(() => setConfig(initial));
 // Projected column names such as add-default-route are data, not commands.
 function hasMutation(command: string) {
   return /\b(?:add|set|remove|enable|disable|reset|save|import)\b/.test(
-    command.replace(/ proplist=[a-z0-9.,-]+/g, "").replace(/"add-topics-string=?"/g, ""),
+    command
+      .replace(/ proplist=[a-z0-9.,-]+/g, "")
+      .replace(/"add-topics-string=?"/g, "")
+      .replace(/:set\s/g, " "),
   );
 }
+test("local assignments cannot hide a device write", () => {
+  expect(hasMutation(":local rows 0; :set rows 1")).toBe(false);
+  expect(hasMutation(":local rows 0; :set rows 1; /system identity set name=lab")).toBe(true);
+});
 test("projecting add-topics-string cannot hide a logging action write", () => {
   const read = ':put ("add-topics-string=" . ($r->"add-topics-string"))';
   expect(hasMutation(read)).toBe(false);

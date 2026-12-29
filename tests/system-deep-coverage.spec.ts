@@ -190,3 +190,72 @@ test("clock does not claim success on ignored writes or continue after a partial
     "Failed to set system clock",
   );
 });
+
+test("scoped history exposes attribution, never raw commands or assumed identity", async () => {
+  const change = {
+    action: "system identity changed",
+    time: "2026-12-29 10:28:06",
+    has_undo: true,
+    has_redo: false,
+  };
+  execute.mockResolvedValueOnce(
+    JSON.stringify([
+      {
+        ...change,
+        by: "admin",
+        target: "identity",
+        owner: "ops",
+        undo: "private",
+        redo: "private",
+      },
+      { ...change, by: "", scheduler: "nightly", trace: "private", source: "private" },
+    ]),
+  );
+  const result = await call("get_system_history", {
+    limit: 2,
+    since: change.time,
+    until: change.time,
+    action_filter: change.action,
+  });
+  expect(JSON.parse(result as string)).toEqual([
+    {
+      ...change,
+      by: "admin",
+      target: "identity",
+      owner: "ops",
+      policy: "unavailable",
+      scheduler: "unavailable",
+    },
+    {
+      ...change,
+      by: "unavailable",
+      target: "unavailable",
+      owner: "unavailable",
+      policy: "unavailable",
+      scheduler: "nightly",
+    },
+  ]);
+  const cmd = execute.mock.lastCall?.[0];
+  expect(cmd).toContain(
+    ':pick [/system history print as-value where action="system identity changed" and time>="2026-12-29 10:28:06" and time<="2026-12-29 10:28:06"] 0 2',
+  );
+  expect(cmd).toContain('"scheduler:"');
+  expect(cmd).toContain('[:len ($r->"undo")]');
+  expect(cmd).not.toMatch(/:put \$r|\/undo|\/redo/);
+});
+test("history bounds and malformed responses fail closed", async () => {
+  for (const args of [{ limit: 101 }, { limit: 0 }, { since: "2026-02-30 00:00:00" }])
+    await expect(call("get_system_history", args)).rejects.toThrow();
+  expect(
+    await call("get_system_history", {
+      since: "2026-12-29 12:00:00",
+      until: "2026-12-29 11:00:00",
+    }),
+  ).toContain("Error:");
+  expect(execute).not.toHaveBeenCalled();
+  execute.mockResolvedValueOnce("[]").mockResolvedValueOnce("undo=private");
+  expect(await call("get_system_history", { action_filter: "missing" })).toContain(
+    "No system history",
+  );
+  expect(await call("get_system_history", { detail: true })).not.toContain("private");
+});

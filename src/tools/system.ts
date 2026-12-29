@@ -18,10 +18,24 @@ import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { commandUnsupported, looksLikeError, isEmpty, Cmd } from "../core/routeros";
+import { commandUnsupported, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { projectedRows } from "./_projected-rows";
+
+const historyTime = z
+  .string()
+  .regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/)
+  .refine((value) => z.iso.datetime({ local: true }).safeParse(value.replace(" ", "T")).success)
+  .optional()
+  .describe("Inclusive router-local time, YYYY-MM-DD HH:mm:ss.");
+const historyInput = {
+  detail: z.boolean().optional(),
+  action_filter: z.string().min(1).max(128).optional().describe("Exact RouterOS action."),
+  since: historyTime,
+  until: historyTime,
+  limit: z.number().int().min(1).max(100).optional(),
+};
 
 const powerResetMenu = z.enum([
   "/system/resource/hardware/usb-power-reset",
@@ -393,9 +407,56 @@ export const systemTools: ToolModule = [
     description:
       "Read the system change history log (`/system history print`) — a record of recent " +
       "configuration actions applied to the device, including undo/redo entries. " +
-      "Use to audit recent changes or identify what was modified before a problem appeared.",
-    async handler(_a, ctx) {
+      "Use detail, action_filter, since, until or limit for scoped JSON on RouterOS 7 with :serialize. Returns up to 25 matches by default. Scheduler names come from explicit attribution only. Undo and redo bodies are never returned.",
+    inputSchema: historyInput,
+    async handler(input, ctx) {
       ctx.info("Getting system history");
+      const a = z.object(historyInput).parse(input);
+      if (a.detail || a.action_filter || a.since || a.until || a.limit) {
+        if (a.since && a.until && a.since > a.until) return "Error: since must not exceed until.";
+        const filters = [];
+        if (a.action_filter) filters.push(`action=${quoted(a.action_filter)}`);
+        if (a.since) filters.push(`time>=${quoted(a.since)}`);
+        if (a.until) filters.push(`time<=${quoted(a.until)}`);
+        const read = new Cmd("/system history print as-value");
+        if (filters.length) read.raw("where").raw(filters.join(" and "));
+        const limit = a.limit ?? 25;
+        // A scheduler trace can include /action:N. Never export the trace or command text.
+        const cmd = new Cmd(':local rows [:toarray ""];')
+          .raw(`:foreach r in=[:pick [${read.build()}] 0 ${limit}] do={`)
+          .raw(':local origin [:tostr ($r->"trace")]; :local job [:tostr ($r->"scheduler")];')
+          .raw(
+            ':if ([:len $job]=0 && [:pick $origin 0 10]="scheduler:") do={ :set job [:pick $origin 10 [:len $origin]]; :local slash [:find $job "/"]; :if ([:typeof $slash]="num") do={:set job [:pick $job 0 $slash]} };',
+          )
+          .raw(
+            ':set ($rows->[:len $rows]) {"action"=[:tostr ($r->"action")];"by"=[:tostr ($r->"by")];"time"=[:tostr ($r->"time")];"policy"=[:tostr ($r->"policy")];',
+          )
+          .raw('"owner"=[:tostr ($r->"owner")];"target"=[:tostr ($r->"target")];"scheduler"=$job;')
+          .raw('"has_undo"=([:len ($r->"undo")]>0);"has_redo"=([:len ($r->"redo")]>0)} };')
+          .raw(":put [:serialize to=json options=json.no-string-conversion value=$rows]");
+        const field = z
+          .string()
+          .nullish()
+          .transform((v) => (v?.trim() ? v : "unavailable"));
+        const row = z.object({
+          action: z.string().min(1),
+          by: field,
+          time: field,
+          policy: field,
+          owner: field,
+          target: field,
+          scheduler: field,
+          has_undo: z.boolean(),
+          has_redo: z.boolean(),
+        });
+        try {
+          const raw = await executeMikrotikCommand(cmd.build(), ctx);
+          const rows = z.array(row).max(limit).parse(JSON.parse(raw));
+          return rows.length ? JSON.stringify(rows) : "No system history found.";
+        } catch {
+          return "Error: History metadata unavailable. Check read permission and RouterOS 7 JSON support.";
+        }
+      }
       const result = await executeMikrotikCommand("/system history print", ctx);
       return isEmpty(result) ? "No system history found." : `SYSTEM HISTORY:\n\n${result}`;
     },

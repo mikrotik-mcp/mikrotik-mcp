@@ -155,9 +155,15 @@ Query the configured update channel for available RouterOS updates (`/system pac
 
 **Get System Change History** · Risk: **read**
 
-Read the system change history log (`/system history print`) — a record of recent configuration actions applied to the device, including undo/redo entries. Use to audit recent changes or identify what was modified before a problem appeared.
+Read the system change history log (`/system history print`) — a record of recent configuration actions applied to the device, including undo/redo entries. Use detail, action_filter, since, until or limit for scoped JSON on RouterOS 7 with :serialize. Returns up to 25 matches by default. Scheduler names come from explicit attribution only. Undo and redo bodies are never returned.
 
-No tool-specific parameters.
+| Parameter       | Required | Definition                                                                                                                    |
+| --------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `detail`        | No       | `{"type":"boolean"}`                                                                                                          |
+| `action_filter` | No       | Exact RouterOS action. `{"type":"string","minLength":1,"maxLength":128}`                                                      |
+| `since`         | No       | Inclusive router-local time, YYYY-MM-DD HH:mm:ss. `{"type":"string","pattern":"^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$"}` |
+| `until`         | No       | Inclusive router-local time, YYYY-MM-DD HH:mm:ss. `{"type":"string","pattern":"^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$"}` |
+| `limit`         | No       | `{"type":"integer","minimum":1,"maximum":100}`                                                                                |
 
 ## reboot_system
 

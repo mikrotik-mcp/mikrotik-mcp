@@ -2,5 +2,30 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "get_system_history",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "detail": {
+      "type": "boolean"
+    },
+    "action_filter": {
+      "description": "Exact RouterOS action.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "since": {
+      "description": "Inclusive router-local time, YYYY-MM-DD HH:mm:ss.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$"
+    },
+    "until": {
+      "description": "Inclusive router-local time, YYYY-MM-DD HH:mm:ss.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    }
+  }
 }
