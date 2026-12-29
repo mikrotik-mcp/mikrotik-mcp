@@ -1,6 +1,7 @@
 import {
   resetFields,
   resetSettingsFields,
+  firewallResetFields,
   verifiedResetSettings,
   rowAddFields,
   rowSetFields,
@@ -31,7 +32,9 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, context);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+});
 
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
@@ -1562,6 +1565,187 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
   expect(cliToolForQuery("/interface reset-counters")).not.toBe(resetTool);
   expect(command).not.toHaveBeenCalled();
 });
+
+const firewallRow = {
+  ".id": "*A",
+  chain: "lab",
+  action: "log",
+  disabled: true,
+  dynamic: false,
+  invalid: false,
+};
+function firewallRead(menu: string, row: object = firewallRow) {
+  const spec = firewallResetFields[menu]!;
+  const fields = `numbers ${spec.values} ${spec.switches}`.split(" ");
+  const inspect = ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+  command.mockReset().mockImplementation(async (cmd) => {
+    if (cmd.includes("/console inspect")) return inspect;
+    if (cmd.startsWith(":put [:len [/interface")) return "1";
+    if (cmd.startsWith(":if")) return "";
+    return JSON.stringify([row]);
+  });
+}
+
+test.each(Object.keys(firewallResetFields))(
+  "%s reset previews every rule field and keeps both static and disabled guards",
+  async (menu) => {
+    const spec = firewallResetFields[menu]!;
+    const keys = `${spec.values} ${spec.switches}`.split(" ");
+    expect(new Set(keys)).toEqual(
+      new Set([...dedicatedEditFields[menu]!.values!.split(" "), "disabled"]),
+    );
+    const actions: Record<string, string> = {
+      "jump-target": "jump",
+      "same-not-by-dst": "same",
+      "randomise-ports": "masquerade",
+      "reject-with": "reject",
+    };
+    const examples: Record<string, string | number> = {
+      dscp: 12,
+      "ingress-priority": 5,
+      "new-priority": 1,
+      "new-dscp": 8,
+      "packet-type": "host",
+      "vlan-id": 12,
+      "vlan-priority": 1,
+      "socks5-port": 1080,
+      "src-prefix": "2001:db8::/64",
+      "dst-prefix": "2001:db8:1::/64",
+      "reject-with": "icmp-admin-prohibited",
+    };
+    for (const key of keys) {
+      const value =
+        key === "disabled"
+          ? true
+          : key === "action"
+            ? "log"
+            : spec.switches!.split(" ").includes(key)
+              ? false
+              : (examples[key] ?? "1");
+      const properties = {
+        chain: "lab",
+        action: actions[key] ?? "log",
+        disabled: true,
+        [key]: value,
+      };
+      firewallRead(menu);
+      const result = await run(resetTool, { menu, id: "*A", properties });
+      expect(result, `${menu} ${key}`).not.toContain("Error:");
+      const plan = JSON.parse(z.string().parse(result));
+      expect(plan.command).toContain("find where .id=*A and disabled=yes and !dynamic");
+      expect(plan.command).toContain(" reset numbers=*A ");
+      expect(plan.command.replaceAll('"', "")).toContain(
+        ` ${key}=${value === true ? "yes" : value === false ? "no" : String(value)} `,
+      );
+      expect(command.mock.calls.some(([cmd]) => cmd.startsWith(":if"))).toBe(false);
+    }
+  },
+);
+
+test("firewall reset rejects unsupported selectors, actions and unsafe targets before writing", async () => {
+  const menu = "/ip/firewall/filter";
+  const request = { menu, id: "*A", properties: { chain: "lab", action: "log", disabled: true } };
+  for (const override of [
+    { disabled: false },
+    { action: "jump" },
+    { action: "unknown" },
+    { chain: " " },
+    { dscp: 64 },
+    { "copy-from": "*1" },
+    { "place-before": "*1" },
+    { "jump-target": "x" },
+  ])
+    expect(
+      await run(resetTool, { ...request, properties: { ...request.properties, ...override } }),
+    ).toMatch(/^Error:/);
+  expect(
+    await run(resetTool, {
+      ...request,
+      menu: "/ipv6/firewall/mangle",
+      properties: { ...request.properties, action: "sniff-tzsp" },
+    }),
+  ).toMatch(/^Error:/);
+  expect(
+    await run(resetTool, {
+      ...request,
+      menu: "/interface/bridge/filter",
+      properties: { ...request.properties, "dst-port": "80,443" },
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run(resetTool, {
+      ...request,
+      properties: { ...request.properties, "in-interface": "!eth" },
+    }),
+  ).toContain("exact");
+  expect(command.mock.calls[0][0]).toContain('name="eth"');
+  for (const override of [{ disabled: false }, { dynamic: true }, { ".id": "*B" }]) {
+    firewallRead(menu, { ...firewallRow, ...override });
+    expect(await run(resetTool, request)).toContain("disabled static");
+    expect(command).toHaveBeenCalledTimes(2);
+  }
+});
+
+test("firewall approval binds omitted matchers and verifies saved fields on the same row", async () => {
+  const menu = "/ip/firewall/filter";
+  const request = {
+    menu,
+    id: "*A",
+    properties: {
+      chain: "lab",
+      action: "log",
+      disabled: true,
+      "src-address": "192.0.2.1/32",
+      "connection-state": "new,established",
+      fragment: false,
+      comment: "",
+    },
+  };
+  firewallRead(menu);
+  const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+  const approved = { ...request, confirm_target: plan.confirm_target };
+  firewallRead(menu, { ...firewallRow, protocol: "tcp" });
+  expect(await run(resetTool, approved)).toContain("state changed");
+  expect(command).toHaveBeenCalledTimes(2);
+  const before = JSON.stringify([firewallRow]);
+  for (const [override, expected] of [
+    [{}, "verified"],
+    [{ disabled: false }, "unconfirmed"],
+    [{ invalid: true }, "unconfirmed"],
+    [{ "src-address": "192.0.2.2" }, "unconfirmed"],
+    [{ "connection-state": "new" }, "unconfirmed"],
+    [{ comment: "kept" }, "unconfirmed"],
+  ] as const) {
+    firewallRead(menu);
+    const read = command.getMockImplementation()!;
+    command
+      .mockImplementationOnce(read)
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(
+        JSON.stringify([
+          {
+            ...firewallRow,
+            fragment: "no",
+            "src-address": "192.0.2.1",
+            "connection-state": "established,new",
+            ...override,
+          },
+        ]),
+      );
+    expect(await run(resetTool, approved)).toContain(expected);
+    expect(command.mock.calls[2][0]).toBe(plan.command);
+  }
+  firewallRead(menu);
+  command
+    .mockImplementationOnce(command.getMockImplementation()!)
+    .mockResolvedValueOnce(before)
+    .mockResolvedValueOnce("skipped");
+  expect(await run(resetTool, approved)).toContain("skipped");
+  expect(command).toHaveBeenCalledTimes(3);
+});
 test("singleton resets verify every supported override and detect silent rejection", async () => {
   const values: Record<string, string> = {
     vrf: "main",
@@ -1667,16 +1851,12 @@ test("rejects incomplete inspection results and unexpected service activation", 
   );
 });
 test("reset refuses arbitrary selectors, unsafe menus and invalid overrides", async () => {
-  for (const a of [
-    { menu: "/system" },
-    { menu: "/ip/firewall/filter" },
-    { id: "*A,*B" },
-    { id: "1" },
-  ])
+  for (const a of [{ menu: "/system" }, { menu: "/ip/firewall" }, { id: "*A,*B" }, { id: "1" }])
     await expect(run(resetTool, { ...poolReset, ...a })).rejects.toThrow();
   for (const a of [
     { id: undefined },
     { menu: "/system/note" },
+    { menu: "/ip/firewall/filter" },
     { properties: {} },
     { properties: { numbers: "*B" } },
     { menu: "/ipv6/pool", properties: { "prefix-length": 129 } },

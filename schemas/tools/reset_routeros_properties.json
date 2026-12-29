@@ -231,7 +231,17 @@
         "/routing/filter/community-ext-list",
         "/routing/filter/community-large-list",
         "/routing/filter/community-list",
-        "/routing/filter/num-list"
+        "/routing/filter/num-list",
+        "/interface/bridge/filter",
+        "/interface/bridge/nat",
+        "/ip/firewall/filter",
+        "/ip/firewall/mangle",
+        "/ip/firewall/nat",
+        "/ip/firewall/raw",
+        "/ipv6/firewall/filter",
+        "/ipv6/firewall/mangle",
+        "/ipv6/firewall/nat",
+        "/ipv6/firewall/raw"
       ]
     },
     "id": {

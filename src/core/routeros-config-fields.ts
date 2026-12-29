@@ -1464,7 +1464,7 @@ export const resetSettingsFields: FieldMap = {
   "/ipv6/nd/prefix/default": globalSetFields["/ipv6/nd/prefix/default"]!,
   "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
 };
-export const resetFields: FieldMap = {
+const otherResetFields: FieldMap = {
   ...resetSettingsFields,
   "/ip/traffic-flow/target": rowSetFields["/ip/traffic-flow/target"]!,
   "/ip/firewall/service-port": rowSetFields["/ip/firewall/service-port"]!,
@@ -2709,6 +2709,35 @@ export function supportsRowEdit(menu: string, operation: "comment" | "unset"): b
   const spec = rowEditFields[menu];
   return operation === "comment" ? !!spec?.values?.split(" ").includes("comment") : !!spec?.unset;
 }
+
+const firewallSwitches = new Set([
+  "log",
+  "fragment",
+  "same-not-by-dst",
+  "randomise-ports",
+  "passthrough",
+  "arp-gratuitous",
+]);
+// These rule tables take the edit matchers plus disabled, without add-only selectors.
+export const firewallResetFields: FieldMap = Object.fromEntries(
+  Object.entries(dedicatedEditFields)
+    .filter(([menu]) =>
+      /^\/(?:ip(?:v6)?\/firewall\/(?:filter|raw|nat|mangle)|interface\/bridge\/(?:filter|nat))$/.test(
+        menu,
+      ),
+    )
+    .map(([menu, spec]) => {
+      const keys = spec.values!.split(" ");
+      return [
+        menu,
+        {
+          values: keys.filter((k) => !firewallSwitches.has(k)).join(" "),
+          switches: ["disabled", ...keys.filter((k) => firewallSwitches.has(k))].join(" "),
+        },
+      ];
+    }),
+);
+export const resetFields: FieldMap = { ...otherResetFields, ...firewallResetFields };
 
 function firewallAddFields(menu: string) {
   return { values: `${dedicatedEditFields[menu]!.values} copy-from disabled place-before` };

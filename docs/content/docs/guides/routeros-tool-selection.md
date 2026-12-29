@@ -758,6 +758,35 @@ For [IPv4 relay](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/),
 
 For `update_bridge`, `update_vlan_interface` and `update_ip_dhcp_relay`, supply the current `name` and the desired `new_name`. The tools check for collisions and verify the replacement on the original row ID. To check a neighboring port, read `lldp-system-name`, `lldp-port-description` and `lldp-ttl` from `/ip/neighbor/lldp` with `read_routeros_table`. Treat these values as claims from the peer.
 
+## Reset one disabled firewall rule
+
+Use `reset_routeros_properties` for a static, disabled rule in the IPv4 or IPv6 `filter`, `nat`, `mangle` or `raw` table, or in Bridge `filter` or `nat`. Use `reset_firewall_rule_counters` to clear counters alone. Resetting rule properties can remove match conditions and broaden a rule. The existing comment can survive a reset. Supply `"comment": ""` to clear it.
+
+1. Read the rule table and select the stable `.id`. Check the current chain, action and all matchers. A display position is not a stable ID.
+2. Pass the menu alone to see the field list. For device support, call `describe_routeros_fields` with `operation="reset"` and `live=true`.
+3. Preview the replacement with the same stable ID, an explicit chain and action, and `disabled=true`. Use the exact RouterOS field names. Replace all example values with reviewed ones.
+
+```json
+{
+  "menu": "/ip/firewall/filter",
+  "id": "*A",
+  "properties": {
+    "chain": "forward",
+    "action": "drop",
+    "disabled": true,
+    "protocol": "tcp",
+    "dst-port": "443",
+    "src-address": "192.0.2.0/24",
+    "comment": "Review before enabling"
+  }
+}
+```
+
+4. Review the command, then repeat the exact request with its `confirm_target`. Changes to the saved rule invalidate the preview. The router rechecks its disabled and static flags before executing.
+5. Read the complete rule and check its position before separately enabling it. Verification covers the requested fields on the disabled rule. It cannot establish the effect on traffic.
+
+Supply exact interface or interface list names. A [Bridge filter](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/filter/) takes one port or range per port matcher. For an [IP filter](https://manual.mikrotik.com/docs/cli-reference/ip/firewall/filter/), a comma-separated port list is also valid. Packet capture actions and creation selectors such as `copy-from` and `place-before` are excluded from reset.
+
 ## Reset a routing filter or DNS adlist
 
 Use `list_routing_filter_rules` to read the stable ID of a [routing filter rule](https://manual.mikrotik.com/docs/cli-reference/routing/filter/rule/).

@@ -21,6 +21,12 @@ import {
 import { flowMenu, flowSource, flowPath, flowAddress, verifyFlowTarget } from "./_flow-target";
 import { macAccessCommand } from "./tool-mac-server";
 import { filterMismatch } from "./routing-filter";
+import {
+  firewallResetError,
+  firewallSnapshot,
+  guardedFirewallReset,
+  firewallMatches,
+} from "./_firewall-reset";
 import { isPonChange, ponInputs, writePon } from "./_pon";
 import { cmrActions, cmrActionFields, writeCmrActions, describeCmrAction } from "./_cmr-actions";
 import {
@@ -67,6 +73,7 @@ import {
   editorInputName,
   resetFields,
   resetSettingsFields,
+  firewallResetFields,
   resetCredentials,
   verifiedResetSettings,
   serviceResetFields,
@@ -3204,29 +3211,32 @@ export const routerConfigTools: ToolModule = [
       const dhcp = dhcpPath(menu);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
-      const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
-        menu === "/ip/cloud"
-          ? " Supply ddns-enabled and update-time. Reset can delete the DNS name. On VPN-capable routers supply back-to-home-vpn explicitly. Enabling creates VPN access and firewall rules. Reset is blocked while Back To Home runs."
-          : menu === "/certificate/settings"
-            ? " Specify builtin-trust-store, crl-use and crl-download. Changing trusted authorities or revocation policy can break TLS connections."
-            : menu === "/snmp"
-              ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
-              : wifiControl(menu)
-                ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
-                : menu === logActionMenu
-                  ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
-                      logEmailNote
-                    }`
-                  : dhcp
-                    ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
-                    : menu === ipsecMode
-                      ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-                      : menu.startsWith("/tool/graphing/")
-                        ? " Omitted allow-address can expose graphs to all clients."
-                        : menu === "/system/clock"
-                          ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                          : ""
-      }`;
+      const firewall = Object.hasOwn(firewallResetFields, menu);
+      const warning = firewall
+        ? "Only disabled static rules can be reset. Specify chain, action and disabled=true. Omitted matchers can be cleared, broadening the rule. The comment can persist. Use an empty comment to clear it. Inspect the complete rule before enabling it separately."
+        : `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
+            menu === "/ip/cloud"
+              ? " Supply ddns-enabled and update-time. Reset can delete the DNS name. On VPN-capable routers supply back-to-home-vpn explicitly. Enabling creates VPN access and firewall rules. Reset is blocked while Back To Home runs."
+              : menu === "/certificate/settings"
+                ? " Specify builtin-trust-store, crl-use and crl-download. Changing trusted authorities or revocation policy can break TLS connections."
+                : menu === "/snmp"
+                  ? " Supply enabled=false, trap-version and a separate trap_community_id. Check access before enabling SNMP. An IPv6 source is reapplied with set because reset can discard it."
+                  : wifiControl(menu)
+                    ? " Reset clears omitted WiFi overrides. Specify enabled. To enable CAP supply discovery-interfaces and lock-to-caps-man. To enable CAPsMAN supply interfaces and require-peer-certificate. Review controller trust and package upgrades."
+                    : menu === logActionMenu
+                      ? ` Reset can discard buffered logs or redirect output. Supply name, target and explicit destination settings. Only unreferenced custom actions can be reset.${
+                          logEmailNote
+                        }`
+                      : dhcp
+                        ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
+                        : menu === ipsecMode
+                          ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
+                          : menu.startsWith("/tool/graphing/")
+                            ? " Omitted allow-address can expose graphs to all clients."
+                            : menu === "/system/clock"
+                              ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                              : ""
+          }`;
       if (trap_community_id && (menu !== "/snmp" || !properties))
         return "Error: Supply trap_community_id with /snmp reset properties only.";
       const ipsecRow = menu === ipsecMode || menu === ipsecGroup;
@@ -3299,6 +3309,10 @@ export const routerConfigTools: ToolModule = [
           [],
           menu === flowMenu ? id : undefined,
         );
+        if (problem) return problem;
+      }
+      if (firewall) {
+        const problem = await firewallResetError(ctx, menu, properties);
         if (problem) return problem;
       }
       if (menu === "/snmp") {
@@ -3423,6 +3437,7 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       const service = Object.hasOwn(serviceResetFields, menu);
       const snapshot = async () => {
+        if (firewall && id) return firewallSnapshot(ctx, path, id);
         if (menu === logActionMenu && id) return logResetState(ctx, id);
         if (service) return readServiceState(ctx, menu, path, args);
         if (id && !(await exists(path, id, ctx, guard, currentName))) return;
@@ -3485,6 +3500,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && firewall)
+        return "Error: Expected a disabled static firewall rule. Refresh the table and select one stable ID.";
       if (!before && menu === logActionMenu)
         return "Error: Cannot verify an unreferenced custom logging action. Check the ID, default or managed flags and all logging rules.";
       if (!before)
@@ -3505,13 +3522,15 @@ export const routerConfigTools: ToolModule = [
         if (error) return error;
       }
       const command =
-        menu === "/ip/cloud" && args.has("back-to-home-vpn")
-          ? `:if ([/ip cloud get back-to-home-vpn]="revoked-and-disabled") do={ ${cmd.build()} } else={ :put "changed" }`
-          : menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
-            ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
-            : list && id
-              ? guardAdlist(cmd, id, !!properties.url).build()
-              : cmd.build();
+        firewall && id
+          ? guardedFirewallReset(cmd, path, id)
+          : menu === "/ip/cloud" && args.has("back-to-home-vpn")
+            ? `:if ([/ip cloud get back-to-home-vpn]="revoked-and-disabled") do={ ${cmd.build()} } else={ :put "changed" }`
+            : menu === "/tool/mac-server" || menu === "/tool/mac-server/mac-winbox"
+              ? macAccessCommand(path, String(properties["allowed-interface-list"]), "reset")
+              : list && id
+                ? guardAdlist(cmd, id, !!properties.url).build()
+                : cmd.build();
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
       const approval = createHash("sha256")
@@ -3558,6 +3577,13 @@ export const routerConfigTools: ToolModule = [
             : "Error: Address-list reset unconfirmed. Verify state before retrying.";
         }
         const after = reply.trim() ? undefined : await snapshot();
+        if (firewall) {
+          if (reply.trim() === "skipped")
+            return "Error: Expected a disabled static firewall rule. Reset skipped.";
+          if (!after || !firewallMatches(JSON.parse(after), properties))
+            return "Error: Firewall reset unconfirmed. Inspect the complete rule before retrying or enabling it.";
+          return "Disabled firewall rule and requested fields verified. Review omitted matchers and any retained comment before enabling.";
+        }
         if (
           after &&
           menu === "/system/clock" &&
