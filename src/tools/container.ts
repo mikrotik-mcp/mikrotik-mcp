@@ -8,6 +8,7 @@ import { diagnosticPath, fileProbe, fileReport } from "./_container-file";
 import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
+import { parseSizeToBytes } from "../core/routeros-parse";
 import { z } from "zod";
 import { addSelectors } from "./_create-rule";
 import { Cmd, quoted, quoteValue } from "../core/routeros";
@@ -228,6 +229,13 @@ const derivedFields = {
   default_dns: z.never({ error: defaultDnsHelp }).optional().describe(defaultDnsHelp),
   healthcheck_status: z.never({ error: healthStatusHelp }).optional().describe(healthStatusHelp),
 };
+const memoryLimit = z
+  .string()
+  .trim()
+  .regex(
+    /^(?:unlimited|\d+(?:[KMGT](?:i?B)?|B)?)$/i,
+    "Use a byte count, a size such as 256M, or unlimited",
+  );
 const SETTINGS = {
   interface: textValue
     .optional()
@@ -269,11 +277,22 @@ const SETTINGS = {
     .optional()
     .describe("Device passthrough; extra privilege requires explicit review"),
   cpu_list: z.string().optional(),
-  memory_high: z.string().optional().describe("Soft memory pressure threshold, not a hard cap"),
-  memory_max: z
-    .string()
+  memory_high: memoryLimit
     .optional()
-    .describe("Hard memory limit only where supported; can terminate processes"),
+    .describe(
+      "Per-container soft memory threshold in bytes, e.g. 134217728. Requires a stopped container.",
+    ),
+  memory_max: memoryLimit
+    .refine(
+      (v) =>
+        v.toLowerCase() === "unlimited" ||
+        (parseSizeToBytes(v.replace(/([KMGT])$/i, "$1iB")) ?? 0) >= 1_000_000,
+      "Hard memory limit must be at least 1 MB",
+    )
+    .optional()
+    .describe(
+      "Per-container hard memory limit in bytes (minimum 1 MB). Requires a stopped container. Exceeding it can terminate processes.",
+    ),
   logging: z.boolean().optional(),
   start_on_boot: z.boolean().optional(),
   comment: z.string().optional(),
@@ -332,11 +351,13 @@ async function verifyContainerSettings(
     dns?: string;
     hosts?: string;
     tmpfs?: string;
+    memory_high?: string;
+    memory_max?: string;
   },
   ctx: ToolContext,
   id?: string,
 ) {
-  const keys = ["dns", "hosts", "tmpfs"] as const;
+  const keys = ["dns", "hosts", "tmpfs", "memory_high", "memory_max"] as const;
   if (
     a.new_name === undefined &&
     a.privileged !== false &&
@@ -351,7 +372,7 @@ async function verifyContainerSettings(
   if (a.privileged === false) verify.raw("and privileged=no");
   for (const key of keys) {
     const value = a[key];
-    if (value !== undefined) verify.raw("and").set(key, value);
+    if (value !== undefined) verify.raw("and").set(key.replaceAll("_", "-"), value);
   }
   return (await containerReadBack(verify.build(), ctx)).trim() === "1";
 }
@@ -864,7 +885,7 @@ const deviceTools: ToolModule = [
         .opt("file", a.file);
       await containerWrite(settings(cmd, a), ctx);
       if (!(await verifyContainerSettings(a, ctx)))
-        return "Error: Container settings unconfirmed. Inspect DNS, hosts, tmpfs and privileges before retrying.";
+        return "Error: Container settings unconfirmed. Inspect DNS, hosts, tmpfs, memory limits and privileges before retrying.";
       const readback = await containerReadBack(
         new Cmd("/container print detail")
           .set("proplist", containerColumns(ctx))
@@ -924,7 +945,7 @@ const deviceTools: ToolModule = [
       const cmd = new Cmd("/container set").set("numbers", id).opt("name", a.new_name);
       await containerWrite(settings(cmd, a), ctx);
       if (!(await verifyContainerSettings(a, ctx, id)))
-        return "Error: Container settings unverified. Inspect DNS, hosts, tmpfs, name and privileges on the original ID before retrying.";
+        return "Error: Container settings unverified. Inspect DNS, hosts, tmpfs, memory limits, name and privileges on the original ID before retrying.";
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id, ctx), ctx)}`;
     },
   }),
