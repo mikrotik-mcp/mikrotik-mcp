@@ -238,6 +238,46 @@ describe("container source settings and copies", () => {
     }
     expect(exec).not.toHaveBeenCalled();
   });
+  test("normalize and verify host mappings and temporary mounts on both writes", async () => {
+    const hosts = "api=192.0.2.1,cache=2001:db8::12";
+    const tmpfs = "12M@/run,64M@/tmp,/app:1MiB:0700";
+    const hostList = quoteValue("api:192.0.2.1,cache:2001:db8::12");
+    const mountList = quoteValue("/run:12M:0755,/tmp:64M:01777,/app:1MiB:0700");
+    replies("0", "", "1", "stopped");
+    expect(await run("add_container", { ...base, hosts, tmpfs })).toContain("add accepted");
+    expect(calls()[1]).toContain(`hosts=${hostList} tmpfs=${mountList}`);
+    expect(calls()[2]).toContain(`name=newbox and hosts=${hostList} and tmpfs=${mountList}`);
+    replies("1\n*A", "confirmed-stopped", "", "0");
+    expect(await run("update_container", { id: "*A", hosts: "", tmpfs: "" })).toContain(
+      "unverified",
+    );
+    expect(calls().slice(6)).toEqual([
+      '/container set numbers=*A hosts="" tmpfs=""',
+      '/container print count-only where .id=*A and hosts="" and tmpfs=""',
+    ]);
+  });
+  test("reject ambiguous tmpfs sizes, modes, paths and malformed host entries before I/O", async () => {
+    for (const fields of [
+      ...[
+        " ",
+        "/tmp:64M",
+        "/tmp:32M:755",
+        "/tmp:1.5M:0700",
+        "/tmp:8E:0700",
+        "1M@/../etc",
+        "1M@/",
+        "1M@/a;1M@/b",
+        "/a:1M:0755,",
+      ].map((tmpfs) => ({ tmpfs })),
+      ...["api=", "web=example.org", "api:192.0.2.1,\ncache:192.0.2.2", "=192.0.2.1", " "].map(
+        (hosts) => ({ hosts }),
+      ),
+    ]) {
+      await expect(run("add_container", { ...base, ...fields })).rejects.toThrow();
+      await expect(run("update_container", { id: "*A", ...fields })).rejects.toThrow();
+    }
+    expect(exec).not.toHaveBeenCalled();
+  });
   test("verify the complete DNS override or inheritance on the exact container", async () => {
     replies("0", "", "1", "stopped");
     const dns = "192.0.2.53,2001:db8::53";

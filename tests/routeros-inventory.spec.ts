@@ -10,6 +10,21 @@ const schema = z.object(tool.inputSchema!);
 const ctx: ToolContext = { device: "inventory", info: vi.fn(), error: vi.fn() };
 const run = async (input: unknown) => tool.handler(schema.parse(input) as never, ctx);
 beforeEach(() => command.mockReset());
+test.each(["/container", "/disk/btrfs/transfer"])(
+  "keeps file inside the %s predicate",
+  async (menu) => {
+    expect(
+      await run({ menu, count_only: true, filters: [{ field: "file", value: true }] }),
+    ).toContain("exact file path");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1");
+    expect(
+      await run({ menu, count_only: true, filters: [{ field: "file", value: "disk/data.tar" }] }),
+    ).toBe("1");
+    expect(command.mock.calls[0][0]).toContain('print count-only where (file="disk/data.tar")');
+  },
+);
+
 test.each([
   [
     "/tool/traffic-generator/port",

@@ -860,6 +860,36 @@ test.each([
   },
 );
 
+test("7.26rc4 only creates read-only snapshots with a supplied or inherited parent", async () => {
+  Object.assign(version, { raw: "7.26rc4" });
+  try {
+    const menu = "/disk/btrfs/subvolume";
+    const create = (properties: Record<string, unknown>) =>
+      run("add_routeros_item", { menu, confirm_menu: menu, properties });
+    for (const properties of [{ name: "new" }, { parent: "old" }, { "read-only": true }])
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          id: "*6",
+          confirm_target: `${menu} *6`,
+          properties,
+        }),
+      ).toContain("cannot change");
+    expect(await create({ fs: "data", name: "sub", "read-only": true })).toContain("parent");
+    expect(command).not.toHaveBeenCalled();
+    const snapshot = { "copy-from": "*6", name: "new", "read-only": true };
+    command.mockResolvedValueOnce("0");
+    expect(await create(snapshot)).toContain("parent");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      "/disk btrfs subvolume print count-only where .id=*6 and snapshot=yes",
+    );
+    for (const result of ["1", "1", "0", "*B", "*C", "1"]) command.mockResolvedValueOnce(result);
+    expect(await create(snapshot)).toContain("verified *C");
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+  }
+});
+
 test("Btrfs verifies a unique path in the source filesystem when the temporary ID changes", async () => {
   const menu = "/disk/btrfs/subvolume";
   const create = (properties: Record<string, unknown>) =>
@@ -5993,6 +6023,53 @@ test("public queries preserve dedicated prints and expose only approved fields",
         `/${menu.slice(1).replaceAll("/", " ")} get ${table ? "number=*AB " : ""}value-name=${key}]`,
       );
     }
+  }
+});
+
+test("select storage and container metadata without reading credentials or environment values", async () => {
+  const cases = [
+    [
+      "/container",
+      [
+        "tag",
+        "envlists",
+        "mountlists",
+        "layer-dir",
+        "root-dir",
+        "hosts",
+        "tmpfs",
+        "mount",
+        "layers",
+      ],
+      "env-current",
+    ],
+    ["/container/mounts", ["src", "dst"], "value"],
+    [
+      "/disk",
+      ["mount-point-template", "fs-uuid", "file-path", "nfs-share", "nvme-tcp-nqn"],
+      "encryption-key",
+    ],
+    ["/disk/btrfs/subvolume", ["fullname", "path", "uuid", "received-uuid"], "contents"],
+    ["/disk/btrfs/transfer", ["file", "ssh-receive-mount"], "password"],
+    ["/ip/smb/shares", ["directory"], "password"],
+    ["/file/sync", ["local-path", "remote-path"], "password"],
+    ["/container/config", ["layer-dir", "tmpdir"], "password"],
+  ] as const;
+  for (const [menu, fields, hidden] of cases) {
+    const settings = menu === "/container/config";
+    const name = settings ? "read_routeros_settings" : "read_routeros_table";
+    command.mockClear();
+    expect(await run(name, { menu, fields: [hidden] })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    const data = { [fields[0]]: "fixture317", [hidden]: "sentinel317" };
+    command.mockResolvedValueOnce(
+      JSON.stringify(settings ? data : { total: 1, rows: [{ ".id": "*1", ...data }] }),
+    );
+    const reply = await run(name, { menu, fields });
+    expect(reply).toContain("fixture317");
+    expect(reply).not.toContain("sentinel317");
+    for (const field of fields) expect(command.mock.calls[0]?.[0]).toContain(`"${field}"`);
+    expect(command.mock.calls[0]?.[0]).not.toContain(`"${hidden}"`);
   }
 });
 

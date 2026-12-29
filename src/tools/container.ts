@@ -85,14 +85,85 @@ async function requireFreeContainerName(name: string, ctx: ToolContext) {
       "Container name already exists or uniqueness could not be verified; no mutation performed.",
     );
 }
+const dnsAddress = z.union([z.ipv4(), z.ipv6()]);
+// Both 7.25.3 and 7.26rc4 can silently misparse the manual's host=ip and size@dir shorthand.
+const compositeList = z
+  .string()
+  .regex(/^[^\p{Cc}]*$/u)
+  .refine((value) => value === "" || value.trim() !== "", "Use an empty string to clear a list.");
+const hostEntries = compositeList
+  .overwrite((value) =>
+    value
+      .split(",")
+      .map((entry) => entry.trim().replace(/^([\w.-]+)=/, "$1:"))
+      .join(","),
+  )
+  .refine(
+    (value) =>
+      !value ||
+      value.split(",").every((entry) => {
+        const colon = entry.indexOf(":");
+        return (
+          colon > 0 &&
+          /^[\w.-]+$/.test(entry.slice(0, colon)) &&
+          dnsAddress.safeParse(entry.slice(colon + 1)).success
+        );
+      }),
+    "Use a comma-separated list of host=IPv4 or host=IPv6 entries.",
+  );
+const temporaryMounts = compositeList
+  .overwrite((value) =>
+    value
+      .split(",")
+      .map((entry) => {
+        const match = /^([^:@]+)@(\/[^:]*)$/.exec(entry.trim());
+        if (!match) return entry.trim();
+        const [, size, path] = match;
+        const mode = path === "/tmp" || path === "/var/tmp" ? "01777" : "0755";
+        return `${path}:${size}:${mode}`;
+      })
+      .join(","),
+  )
+  .refine(
+    (value) =>
+      !value ||
+      value.split(",").every((entry) => {
+        const [path, size, mode, extra] = entry.split(":");
+        if (
+          extra !== undefined ||
+          !path?.startsWith("/") ||
+          path.includes(";") ||
+          !mountDirectory.safeParse(path).success ||
+          !/^0[0-7]{3,4}$/.test(mode ?? "")
+        )
+          return false;
+        if (size === "unlimited" || size === "0") return true;
+        const match = /^([1-9]\d{0,18})(?:\.0+)?(?:([KMGTPE])(?:iB?)?)?$/.exec(size ?? "");
+        return (
+          !!match &&
+          BigInt(match[1]!) * 1024n ** BigInt("KMGTPE".indexOf(match[2] ?? "-") + 1) <=
+            9223372036854775807n
+        );
+      }),
+    "Use 64M@/tmp or /tmp:64M:01777 with a whole size and leading-zero octal mode.",
+  );
+
 const runtimeSettings = {
   privileged: z
     .literal(false)
     .optional()
     .describe("Explicitly disable privileged mode. This tool cannot grant host privileges."),
   domain_name: textValue.optional(),
-  hosts: textValue.optional().describe("Container host entries in host=ip format"),
-  tmpfs: textValue.optional().describe("Temporary mounts in size@dir format, e.g. 64M@/tmp"),
+  hosts: hostEntries
+    .optional()
+    .describe(
+      "Comma-separated host=ip or host:ip entries. Supports IPv4 and IPv6. Empty clears the list.",
+    ),
+  tmpfs: temporaryMounts
+    .optional()
+    .describe(
+      "Comma-separated size@/dir or /dir:size:mode. Use whole sizes such as 64M and octal modes such as 0700. Shorthand uses 01777 for /tmp and /var/tmp, 0755 elsewhere. Zero or unlimited removes the size limit. Empty clears the list.",
+    ),
   ignore_remote_image_change: z.boolean().optional(),
   healthcheck_cmd: textValue
     .optional()
@@ -149,7 +220,6 @@ const containerSignal = z.enum([
   "31-SIGSYS",
 ]);
 
-const dnsAddress = z.union([z.ipv4(), z.ipv6()]);
 const defaultDnsHelp =
   "Read-only router defaults. Use dns to override or an empty string to inherit.";
 const healthStatusHelp =
@@ -254,6 +324,38 @@ function settings(cmd: Cmd, a: Record<string, unknown>): string {
     .bool("start-on-boot", a.start_on_boot as boolean | undefined)
     .build();
 }
+async function verifyContainerSettings(
+  a: {
+    name?: string;
+    new_name?: string;
+    privileged?: boolean;
+    dns?: string;
+    hosts?: string;
+    tmpfs?: string;
+  },
+  ctx: ToolContext,
+  id?: string,
+) {
+  const keys = ["dns", "hosts", "tmpfs"] as const;
+  if (
+    a.new_name === undefined &&
+    a.privileged !== false &&
+    keys.every((key) => a[key] === undefined)
+  )
+    return true;
+  const verify = new Cmd("/container print count-only where").set(
+    id ? ".id" : "name",
+    id ?? a.name!,
+  );
+  if (a.new_name !== undefined) verify.raw("and").set("name", a.new_name);
+  if (a.privileged === false) verify.raw("and privileged=no");
+  for (const key of keys) {
+    const value = a[key];
+    if (value !== undefined) verify.raw("and").set(key, value);
+  }
+  return (await containerReadBack(verify.build(), ctx)).trim() === "1";
+}
+
 const detailCommand = (id: string, ctx: ToolContext): string =>
   new Cmd("/container print detail")
     .set("proplist", containerColumns(ctx))
@@ -744,13 +846,8 @@ const deviceTools: ToolModule = [
         .opt("remote-image", a.remote_image)
         .opt("file", a.file);
       await containerWrite(settings(cmd, a), ctx);
-      if (a.privileged === false || a.dns !== undefined) {
-        const verify = new Cmd("/container print count-only where").set("name", a.name);
-        if (a.privileged === false) verify.raw("and privileged=no");
-        if (a.dns !== undefined) verify.raw("and").set("dns", a.dns);
-        if ((await containerReadBack(verify.build(), ctx)).trim() !== "1")
-          return "Error: Container settings unconfirmed. Inspect DNS and privileges before retrying.";
-      }
+      if (!(await verifyContainerSettings(a, ctx)))
+        return "Error: Container settings unconfirmed. Inspect DNS, hosts, tmpfs and privileges before retrying.";
       const readback = await containerReadBack(
         new Cmd("/container print detail")
           .set("proplist", containerColumns(ctx))
@@ -809,15 +906,8 @@ const deviceTools: ToolModule = [
       if (a.new_name !== undefined) await requireFreeContainerName(a.new_name, ctx);
       const cmd = new Cmd("/container set").set("numbers", id).opt("name", a.new_name);
       await containerWrite(settings(cmd, a), ctx);
-      if (a.new_name !== undefined || a.privileged === false || a.dns !== undefined) {
-        const verify = new Cmd("/container print count-only where").set(".id", id);
-        if (a.new_name !== undefined) verify.raw("and").set("name", a.new_name);
-        if (a.privileged === false) verify.raw("and privileged=no");
-        if (a.dns !== undefined) verify.raw("and").set("dns", a.dns);
-        const count = await containerReadBack(verify.build(), ctx);
-        if (count.trim() !== "1")
-          return "Error: Container settings unverified. Inspect DNS, name and privileges on the original ID before retrying.";
-      }
+      if (!(await verifyContainerSettings(a, ctx, id)))
+        return "Error: Container settings unverified. Inspect DNS, hosts, tmpfs, name and privileges on the original ID before retrying.";
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id, ctx), ctx)}`;
     },
   }),

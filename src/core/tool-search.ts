@@ -794,6 +794,18 @@ export function printSelection(
       return;
     const [only] = filters;
     if (
+      menu === "/container" &&
+      args.count_only &&
+      Object.keys(args).length === 2 &&
+      filters.length === 1 &&
+      only?.field === "file" &&
+      typeof only.value === "string"
+    ) {
+      // Raw command hints mask quoted paths. Rank the tool without inventing a filename.
+      if (!only.value.trim()) return;
+      return { tool: "count_container_file_references", args: { file: only.value } };
+    }
+    if (
       filters.length === 1 &&
       only &&
       typeof only.value === "string" &&

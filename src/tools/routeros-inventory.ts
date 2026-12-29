@@ -573,6 +573,8 @@ export const inventoryTools: ToolModule = [
           !profilePrice.safeParse(value).success
         )
           return `Error: ${profilePrice.description}`;
+        if (field === "file" && typeof value !== "string")
+          return "Error: Supply an exact file path.";
         if (field.includes(" ") && typeof value !== "boolean")
           return "Error: Use a boolean filter for this status flag.";
         // by-romon holds a MAC address. Equality to "no" misses direct sessions.
@@ -600,7 +602,10 @@ export const inventoryTools: ToolModule = [
           ? new Cmd("").switch(column(field), value).build().trim()
           : session && field === "status"
             ? `(${quoted(value)} in status)`
-            : `${column(field)}=${quoted(value)}`,
+            : // Bare file= is also a print output option. Keep it inside the predicate.
+              field === "file"
+              ? `(file=${quoted(value)})`
+              : `${column(field)}=${quoted(value)}`,
       );
       const nativeOrder = a.order_scope === "table";
       const protocolIds = (read: string) =>

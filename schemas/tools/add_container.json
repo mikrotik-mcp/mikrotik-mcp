@@ -21,14 +21,14 @@
       "minLength": 1
     },
     "hosts": {
-      "description": "Container host entries in host=ip format",
+      "description": "Comma-separated host=ip or host:ip entries. Supports IPv4 and IPv6. Empty clears the list.",
       "type": "string",
-      "minLength": 1
+      "pattern": "^[^\\p{Cc}]*$"
     },
     "tmpfs": {
-      "description": "Temporary mounts in size@dir format, e.g. 64M@/tmp",
+      "description": "Comma-separated size@/dir or /dir:size:mode. Use whole sizes such as 64M and octal modes such as 0700. Shorthand uses 01777 for /tmp and /var/tmp, 0755 elsewhere. Zero or unlimited removes the size limit. Empty clears the list.",
       "type": "string",
-      "minLength": 1
+      "pattern": "^[^\\p{Cc}]*$"
     },
     "ignore_remote_image_change": {
       "type": "boolean"

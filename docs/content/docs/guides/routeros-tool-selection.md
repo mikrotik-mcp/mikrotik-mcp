@@ -208,6 +208,20 @@ Use `read_routeros_table` on `/container` for `healthcheck-status`. It returns `
 
 Use `dns` with a comma-separated list of IPv4 or IPv6 addresses. `add_container` and `update_container` verify the full list after writing. Set it to an empty string to inherit the router's DNS servers. The `default-dns` field shows those servers even when an override exists. RouterOS accepted writes to `default-dns` and `healthcheck-status` in the lab but ignored both values. Both tools reject `default_dns` and `healthcheck_status` before changing other settings.
 
+## Container hosts and temporary mounts
+
+`add_container` and `update_container` accept the [manual’s shorthand](https://manual.mikrotik.com/docs/cli-reference/container/) and verify both lists on the router. For example, set `hosts` to `api=192.0.2.1,cache=2001:db8::12` and `tmpfs` to `64M@/tmp,/run:16M:0700`. Use an empty string to clear a list.
+
+On CHR 7.25.3 and 7.26rc4, RouterOS could silently ignore or misread shorthand sent directly to the CLI. The tools send `host:ip` and `/directory:size:mode`. Shorthand sets the sticky mode `01777` on `/tmp` and `/var/tmp` and `0755` elsewhere. Specify a leading-zero octal mode to override it. Use a whole size such as `64M` for 64 MiB. Zero and `unlimited` remove the size limit.
+
+Use `read_routeros_table` on `/container` with `fields` such as `hosts`, `tmpfs`, `envlists`, `mountlists` and `root-dir`. Read `src` and `dst` on `/container/mounts` for named mounts. For the router-wide layer and extraction directories, request `layer-dir` and `tmpdir` with `read_routeros_settings` on `/container/config`.
+
+## Btrfs snapshot identity
+
+On CHR 7.25.3 and 7.26rc4, set the [subvolume](https://manual.mikrotik.com/docs/cli-reference/disk/btrfs/subvolume/) name, parent and read-only flag at creation. A read-only snapshot requires a parent. A copy can inherit the parent from an existing snapshot. Use `read_routeros_table` on `/disk/btrfs/subvolume` with `fs`, `name`, `fullname`, `uuid` and `read-only` to identify the resulting row. The temporary ID returned by RouterOS during creation can change immediately.
+
+For a [transfer](https://manual.mikrotik.com/docs/cli-reference/disk/btrfs/transfer/), check `status` and `file` on `/disk/btrfs/transfer`. Use the snapshot name in `send-subvolumes` even when the full path contains a parent directory.
+
 ## WireGuard profile transfers
 
 Use `transfer_local_vpn_profile` only with a trusted configuration. Review the addresses, endpoints and allowed networks before importing. An import can create an enabled interface immediately. Set `sensitive_file_approved` to true only after reviewing the operation.

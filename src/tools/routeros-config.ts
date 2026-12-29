@@ -1313,13 +1313,25 @@ async function applyFields(
     } else if (changes.action !== "redirect" && changes.action !== "url-append")
       return "Error: action-data requires action=redirect or url-append.";
   }
-  if (
-    menu === "/disk/btrfs/subvolume" &&
-    row &&
-    ["name", "parent", "read-only"].some((key) => key in changes) &&
-    (await isRouterOS7253(ctx))
-  )
-    return "Error: RouterOS 7.25.3 cannot change a subvolume's name, parent or read-only flag.";
+  if (menu === "/disk/btrfs/subvolume") {
+    const version = await routerOSVersion(ctx.device);
+    if (
+      version?.raw === "7.26rc4" ||
+      (version?.major === 7 && version.minor === 25 && version.patch === 3)
+    ) {
+      if (row && ["name", "parent", "read-only"].some((key) => key in changes))
+        return "Error: RouterOS cannot change a subvolume's name, parent or read-only flag. Set them at creation.";
+      if (!row && changes["read-only"] === true && !String(changes.parent ?? "").trim()) {
+        const source = changes["copy-from"];
+        const error = "Error: Only a snapshot with a parent can be created read-only.";
+        if (typeof source !== "string" || changes.parent !== undefined) return error;
+        const check = new Cmd("/disk btrfs subvolume print count-only where")
+          .set(".id", source)
+          .raw("and snapshot=yes");
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1") return error;
+      }
+    }
+  }
   if (menu.startsWith("/dude/") && !menu.startsWith("/dude/ros/") && (await isRouterOS7253(ctx))) {
     if (menu === "/dude/agent" && !row)
       return "Error: RouterOS 7.25.3 does not implement Dude agent creation.";
@@ -3558,13 +3570,6 @@ export const routerConfigTools: ToolModule = [
       if (menu === "/disk/btrfs/subvolume") {
         if (typeof changes.name !== "string" || !changes.name.trim())
           return "Error: Supply the subvolume name or relative path.";
-        if (
-          !source &&
-          changes["read-only"] === true &&
-          !changes.parent &&
-          (await isRouterOS7253(ctx))
-        )
-          return "Error: Only a snapshot with a parent can be created read-only on RouterOS 7.25.3.";
         const find = new Cmd(`${path} find where`);
         if (typeof changes.fs === "string" && changes.fs.trim()) find.set("fs", changes.fs);
         else if (typeof source === "string" && changes.fs === undefined) {

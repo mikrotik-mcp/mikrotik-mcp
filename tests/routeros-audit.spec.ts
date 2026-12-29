@@ -814,7 +814,8 @@ test("add_container builds the requested command", async () => {
   });
   expect(issued()).toContain("restart-policy=on-failure");
   expect(issued()).toContain("ignore-remote-image-change=no");
-  expect(issued()).toContain("64M@/tmp");
+  expect(issued()).toContain("tmpfs=/tmp:64M:01777");
+  expect(issued()).toContain("hosts=router:192.0.2.1");
   expect(issued()).toContain("stop-on-unhealthy=no");
 });
 

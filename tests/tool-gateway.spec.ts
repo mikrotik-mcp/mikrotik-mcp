@@ -334,6 +334,11 @@ describe("find_tools", () => {
     ["/routing isis lsp print", "list_isis_instances", { view: "lsp" }],
     ["/routing/isis/neighbor/print detail", "list_isis_instances", { view: "neighbor" }],
     ["/container print where name=web.1", "list_containers", { exact_name: "web.1" }],
+    [
+      "/container print count-only where file=usb1/app.tar",
+      "count_container_file_references",
+      { file: "usb1/app.tar" },
+    ],
     ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
     [
       "/interface print stats where name=wan",
