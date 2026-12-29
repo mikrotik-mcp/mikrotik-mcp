@@ -75,8 +75,8 @@ Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and tr
 | `distribute_for_default` | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `loop_detect`            | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `use_explicit_null`      | No       | `{"type":"boolean"}`                                                                                                                                                 |
-| `hop_limit`              | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                          |
-| `path_vector_limit`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                          |
+| `hop_limit`              | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                       |
+| `path_vector_limit`      | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                       |
 | `lsr_id`                 | Yes      | LDP Router ID (typically loopback IPv4) `{"type":"string"}`                                                                                                          |
 | `transport_addresses`    | Yes      | Transport IP address(es), e.g. loopback IP `{"type":"string"}`                                                                                                       |
 | `af`                     | No       | LDP address families (afi) `{"type":"string","enum":["ip","ipv6","ip,ipv6","ipv6,ip"]}`                                                                              |

@@ -1608,18 +1608,28 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
   expect(command).not.toHaveBeenCalled();
 });
 
-function profileRead(menu: string, row: Record<string, unknown>, saved = row) {
+function profileRead(menu: string, row: Record<string, unknown>, saved = row, secret?: string) {
   const spec = resetFields[menu]!;
   const fields = [
     "numbers",
-    ...`${spec.values} ${spec.switches}`.split(" "),
+    ...`${spec.values} ${spec.switches} ${spec.bare ?? ""}`.split(" "),
     ...Object.keys(resetCredentials[menu] ?? {}),
   ];
   let wrote = false;
   command.mockReset().mockImplementation(async (cmd) => {
     if (cmd.includes("/console inspect"))
       return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
-    if (cmd.includes(" get number=")) return JSON.stringify(wrote ? saved : row);
+    if (cmd.includes(" get number=")) {
+      if (!wrote || !secret) return JSON.stringify(wrote ? saved : row);
+      const field = Object.keys(resetCredentials[menu]!)[0]!;
+      const digest = createHash("sha512")
+        .update(cmd.match(/:convert \("([a-f0-9]+)"/)![1]!)
+        .update(secret)
+        .digest("hex");
+      return JSON.stringify({ ...saved, [field]: digest });
+    }
+    if (cmd.includes("/interface list find where")) return "0";
+    if (cmd.startsWith(":put [:len [/routing rip keys find where chain=")) return "1";
     if (cmd.includes(" reset numbers=")) {
       wrote = true;
       return "";
@@ -1630,6 +1640,184 @@ function profileRead(menu: string, row: Record<string, unknown>, saved = row) {
     return "";
   });
 }
+
+const ospfLink = {
+  area: "area",
+  type: "ptp",
+  comment: "link",
+  cost: 12,
+  "instance-id": 7,
+  priority: 99,
+  passive: true,
+  "use-bfd": false,
+  "dead-interval": "80s",
+  "hello-interval": "15s",
+  "retransmit-interval": "7s",
+  "transmit-delay": "2s",
+  auth: "sha256",
+  "auth-id": 9,
+};
+const routingResets: [string, Record<string, unknown>, string?][] = [
+  [
+    "/routing/ospf/interface-template",
+    {
+      ...ospfLink,
+      interfaces: "eth",
+      networks: "192.0.2.0/24",
+      "prefix-list": "pl",
+    },
+    "ospf_auth_key",
+  ],
+  [
+    "/routing/ospf/interface",
+    {
+      area: "area",
+      type: "virtual-link",
+      "vlink-neighbor-id": "192.0.2.77",
+      "vlink-transit-area": "backbone",
+      passive: false,
+    },
+  ],
+  [
+    "/routing/rip/interface-template",
+    {
+      instance: "rip",
+      interfaces: "eth",
+      cost: 4294967295,
+      "source-addresses": "192.0.2.1,198.51.100.1",
+      "use-bfd": false,
+      "split-horizon": true,
+      "poison-reverse": false,
+      mode: "passive",
+    },
+    "secret",
+  ],
+  ["/routing/rip/interface-template", { instance: "rip", interfaces: "eth", "key-chain": "chain" }],
+  [
+    "/routing/rip/keys",
+    { chain: "chain", "key-id": 22, "valid-from": "2028-01-01 09:00:00" },
+    "secret",
+  ],
+  [
+    "/mpls/ldp",
+    {
+      "lsr-id": "192.0.2.1",
+      "transport-addresses": "192.0.2.1,2001:0db8::1",
+      afi: "ipv6,ip",
+      "hop-limit": 255,
+      "path-vector-limit": 0,
+      vrf: "main",
+      comment: "core",
+      "loop-detect": true,
+      "preferred-afi": "ip",
+      "distribute-for-default": false,
+      "use-explicit-null": true,
+    },
+    "tcp_md5_key",
+  ],
+  [
+    "/mpls/ldp/neighbor",
+    { comment: "peer", transport: "2001:0db8::1", "send-targeted": false },
+    "tcp_md5_key",
+  ],
+  [
+    "/routing/ospf/interface",
+    { ...ospfLink, interface: "eth", address: "192.0.2.1" },
+    "ospf_auth_key",
+  ],
+  [
+    "/routing/rip/keys",
+    { chain: "chain", "key-id": 22, "valid-till": "2030-01-03 02:35:10" },
+    "secret",
+  ],
+];
+test.each(routingResets)(
+  "reset %s binds disabled routing identity and checks the saved key",
+  async (menu, fields, key) => {
+    const properties = { ...fields, disabled: true };
+    const row: Record<string, unknown> = { ".id": "*A", ...properties };
+    if (row.passive === false) delete row.passive;
+    if (row.afi)
+      Object.assign(row, {
+        afi: ["ip", "ipv6"],
+        "transport-addresses": ["192.0.2.1", "2001:db8::1"],
+      });
+    if (row.transport) row.transport = "2001:db8::1";
+    const secret = "routing-test";
+    const input = { menu, id: "*A", properties, ...(key ? { [key]: secret } : {}) };
+    profileRead(menu, row, row, key ? secret : undefined);
+    const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+    expect(plan.command).toMatch(/disabled=yes .*and !dynamic/);
+    const reset = plan.command.split(" reset numbers=*A ")[1]!.split(" } else=")[0]!;
+    for (const [name, value] of Object.entries(properties)) {
+      const rendered = typeof value === "boolean" ? (value ? "yes" : "no") : String(value);
+      expect(reset.replaceAll('"', "")).toContain(
+        name === "passive" ? (value ? "passive" : "!passive") : `${name}=${rendered}`,
+      );
+    }
+    if (key)
+      expect(reset.replaceAll('"', "")).toContain(
+        `${Object.keys(resetCredentials[menu]!)[0]!}=<${key}>`,
+      );
+    if (row.chain) {
+      expect(plan.command).toContain(row["valid-from"] ? "and !valid-till" : "and !valid-from");
+      expect(plan.command).toContain(
+        "[:len [/routing rip keys find where chain=chain and key-id=22]]=1",
+      );
+    }
+    if (fields.passive === false) expect(plan.command).toContain("!passive");
+    expect(JSON.stringify(plan)).not.toContain(secret);
+    const apply = { ...input, confirm_target: plan.confirm_target };
+    if (key) {
+      profileRead(menu, { ...row, [Object.keys(resetCredentials[menu]!)[0]!]: "a".repeat(128) });
+      expect(await run(resetTool, apply)).toContain("changed");
+      expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+      profileRead(menu, row, row, "wrong-key");
+      expect(await run(resetTool, apply)).toContain("unconfirmed");
+      profileRead(menu, row, row, secret);
+    }
+    expect(await run(resetTool, apply)).toContain("verified");
+  },
+);
+
+test("routing resets reject incomplete selectors, conflicting authentication and out-of-range values", async () => {
+  for (const [index, patch, extra] of [
+    [0, { "auth-id": 256 }, {}],
+    [0, { auth: "sha256" }, {}],
+    [1, { interface: "eth" }, {}],
+    [2, { cost: 4294967296 }, {}],
+    [2, { interfaces: "", "source-addresses": "" }, {}],
+    [3, {}, { secret: "password" }],
+    [4, { "valid-till": "2027-01-01 00:00:00" }, { secret: "password" }],
+    [4, {}, { secret: "é".repeat(9) }],
+    [5, { "hop-limit": 256 }, {}],
+    [5, { "path-vector-limit": -1 }, {}],
+    [6, { disabled: false }, {}],
+  ] as const) {
+    const [menu, fields] = routingResets[index]!;
+    expect(
+      await run(resetTool, {
+        menu,
+        id: "*A",
+        properties: { ...fields, disabled: true, ...patch },
+        ...extra,
+      }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+  const rip = { instance: "rip", interfaces: "eth" };
+  await expect(run("add_rip_interface_template", { ...rip, cost: -1 })).rejects.toThrow();
+  await expect(run("add_rip_interface_template", { ...rip, cost: 4294967296 })).rejects.toThrow();
+  for (const range of [{ hop_limit: 256 }, { path_vector_limit: -1 }])
+    await expect(
+      run("create_mpls_ldp_instance", {
+        lsr_id: "192.0.2.1",
+        transport_addresses: "192.0.2.1",
+        ...range,
+      }),
+    ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
 
 const peer = {
   name: "edge",

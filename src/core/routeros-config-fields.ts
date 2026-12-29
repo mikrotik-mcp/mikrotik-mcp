@@ -2757,6 +2757,14 @@ export const firewallResetFields: FieldMap = Object.fromEntries(
     }),
 );
 const template = rowSetFields["/routing/bgp/template"]!;
+export const routingResetFields: FieldMap = {
+  "/routing/ospf/interface": rowSetFields["/routing/ospf/interface"]!,
+  "/routing/ospf/interface-template": rowSetFields["/routing/ospf/interface-template"]!,
+  "/routing/rip/interface-template": rowSetFields["/routing/rip/interface-template"]!,
+  "/routing/rip/keys": rowSetFields["/routing/rip/keys"]!,
+  "/mpls/ldp": rowSetFields["/mpls/ldp"]!,
+  "/mpls/ldp/neighbor": { values: "comment transport", switches: "disabled send-targeted" },
+};
 export const bgpResetFields: FieldMap = {
   "/routing/bgp/template": template,
   "/routing/bgp/connection": {
@@ -2809,6 +2817,7 @@ export const resetFields: FieldMap = {
   ...wifiListResetFields,
   ...wifiResetFields,
   ...bgpResetFields,
+  ...routingResetFields,
 };
 
 function firewallAddFields(menu: string) {
@@ -3515,6 +3524,12 @@ export const resetCredentials: Readonly<Record<string, Record<string, string>>> 
   "/caps-man/interface": { "security.passphrase": "wifi_passphrase" },
   "/caps-man/actual-interface-configuration": { "security.passphrase": "wifi_passphrase" },
   "/routing/bgp/connection": { "tcp-md5-key": "tcp_md5_key" },
+  "/mpls/ldp": { "tcp-md5-key": "tcp_md5_key" },
+  "/mpls/ldp/neighbor": { "tcp-md5-key": "tcp_md5_key" },
+  "/routing/rip/interface-template": { password: "secret" },
+  "/routing/rip/keys": { key: "secret" },
+  "/routing/ospf/interface": sharedCredentials["/routing/ospf/interface"],
+  "/routing/ospf/interface-template": { "auth-key": "ospf_auth_key" },
 };
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,

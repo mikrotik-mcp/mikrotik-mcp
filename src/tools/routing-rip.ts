@@ -268,14 +268,14 @@ export const routingRipTools: ToolModule = [
       "Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP " +
       "route advertisement. The `instance` must already exist — create it first with add_rip_instance. " +
       "`passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing " +
-      "key-chain for MD5 authentication. For static unicast neighbors on non-broadcast links use " +
+      "rip keys chain for MD5 authentication. For static unicast neighbors on non-broadcast links use " +
       "add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the " +
       "routing package.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       source_addresses: z.string().trim().min(1).optional(),
       use_bfd: z.boolean().optional(),
-      cost: z.number().int().min(0).optional(),
+      cost: z.int().min(0).max(4294967295).optional(),
       password: ripTemplatePassword.optional(),
 
       instance: z.string().describe("RIP instance name"),

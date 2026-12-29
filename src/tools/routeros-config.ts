@@ -90,6 +90,7 @@ import {
   wifiListResetFields,
   wifiResetFields,
   bgpResetFields,
+  routingResetFields,
   resetCredentials,
   verifiedResetSettings,
   serviceResetFields,
@@ -352,13 +353,13 @@ function isisNumbers(menu: string, match: RegExp) {
 const ospfTimer = z
   .preprocess((v) => (typeof v === "number" ? String(v) : v), ospfLinkTimer)
   .describe(ospfLinkTimer.description!);
-const ospfByte = integer(0, 255).describe("Use an integer from 0 to 255.");
-const ospfAreaCost = numericField(z.uint32()).describe("Use an integer from 0 to 4294967295.");
+const byteField = integer(0, 255).describe("Use an integer from 0 to 255.");
+const uint32Field = numericField(z.uint32()).describe("Use an integer from 0 to 4294967295.");
 const ospfLinkFields = {
   cost: integer(1, 65535).describe("Use an interface cost from 1 to 65535."),
-  priority: ospfByte,
-  "auth-id": ospfByte,
-  "instance-id": ospfByte,
+  priority: byteField,
+  "auth-id": byteField,
+  "instance-id": byteField,
   "hello-interval": ospfTimer,
   "dead-interval": ospfTimer,
   "retransmit-interval": ospfTimer,
@@ -1039,11 +1040,21 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .describe("Use 1..2147483647 concurrent devices, or unlimited (0)."),
   },
   "/user-manager/user": userFields,
-  "/routing/ospf/area": { "default-cost": ospfAreaCost },
-  "/routing/ospf/area/range": { cost: ospfAreaCost },
+  "/routing/ospf/area": { "default-cost": uint32Field },
+  "/routing/ospf/area/range": { cost: uint32Field },
+  "/mpls/ldp": {
+    "hop-limit": byteField,
+    "path-vector-limit": byteField,
+    "lsr-id": z.ipv4().describe("Use an IPv4 LSR ID."),
+    afi: z
+      .enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"])
+      .describe("Use ip, ipv6 or both, separated by a comma."),
+  },
+  "/routing/rip/interface-template": { cost: uint32Field },
+  "/routing/rip/keys": { "valid-from": routerDateTime, "valid-till": routerDateTime },
   "/routing/ospf/interface": ospfLinkFields,
   "/routing/ospf/interface-template": ospfLinkFields,
-  "/routing/ospf/static-neighbor": { "instance-id": ospfByte },
+  "/routing/ospf/static-neighbor": { "instance-id": byteField },
   [isisInstance]: isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
   [isisTemplate]: isisNumbers(isisTemplate, /^(?:ptp|bcast)\./),
   "/ip/hotspot/profile": {
@@ -2390,7 +2401,17 @@ function resetSettingsError(
   }
 }
 
+const ospfCredential = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((v) => !v.includes("\0"), "Omit NUL characters.")
+  .optional()
+  .describe(
+    "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+  );
 const resetInput = {
+  ospf_auth_key: ospfCredential,
   management_protection_key: managementKey,
   wireless_private_key: z
     .string()
@@ -2402,13 +2423,13 @@ const resetInput = {
   tcp_md5_key: bgpTcpKey
     .optional()
     .describe(
-      "Explicit replacement for a disabled BGP connection's TCP authentication key. Never put it in properties.",
+      "Replacement TCP authentication key for a disabled BGP connection, LDP instance or static LDP neighbor. Never put it in properties.",
     ),
   ...wifiCredentials,
   cmr_identity_secret: cmrIdentity,
   trap_community_id: settingsInput.trap_community_id,
   secret: settingsCredential.describe(
-    "Fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+    "RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
   ),
   paypal_password: settingsCredential.describe(
     "User Manager PayPal password. Supply with paypal_signature and paypal-user while payments remain disabled.",
@@ -2468,14 +2489,7 @@ const rowCredentials = {
     .describe(
       "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
     ),
-  ospf_auth_key: z
-    .string()
-    .min(1)
-    .max(255)
-    .optional()
-    .describe(
-      "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
-    ),
+  ospf_auth_key: ospfCredential,
   scep_challenge_password: z
     .string()
     .min(1)
@@ -3344,6 +3358,7 @@ export const routerConfigTools: ToolModule = [
         paypal_signature,
         web_private_password,
         tcp_md5_key,
+        ospf_auth_key,
         wifi_passphrase,
         wifi_eap_password,
         management_protection_key,
@@ -3356,8 +3371,11 @@ export const routerConfigTools: ToolModule = [
       const wifiList = Object.hasOwn(wifiListResetFields, menu);
       const profile = wifiList || Object.hasOwn(wifiResetFields, menu);
       const bgp = Object.hasOwn(bgpResetFields, menu);
-      if (tcp_md5_key && (menu !== "/routing/bgp/connection" || !properties))
-        return "Error: Supply tcp_md5_key only with BGP connection reset properties.";
+      const routing = Object.hasOwn(routingResetFields, menu);
+      if (tcp_md5_key && (!properties || !resetCredentials[menu]?.["tcp-md5-key"]))
+        return "Error: Supply tcp_md5_key only with BGP connection or LDP reset properties.";
+      if (ospf_auth_key && (!properties || !resetCredentials[menu]?.["auth-key"]))
+        return "Error: Supply ospf_auth_key only with OSPF interface or template reset properties.";
       const wifiSecrets = {
         wifi_passphrase,
         wifi_eap_password,
@@ -3384,6 +3402,9 @@ export const routerConfigTools: ToolModule = [
         return "Error: Restore a CMR identity only on a disabled role with enabled=false.";
       const warning =
         resetWarnings[menu] ??
+        (routing
+          ? "Supply disabled=true and repeat the existing area, instance, chain and key ID, LSR ID or neighbor transport. Include all routing selectors and explicit replacements for stored credentials. Reset may remove filters or retain comments, timers and key validity dates. Verify routing scope before enabling."
+          : undefined) ??
         (cmr
           ? "Specify enabled and pairing-requirement. Omitted settings can revert to defaults. Reset preserves the existing local-id unless you supply cmr_identity_secret on a disabled role."
           : menu === "/cmr/wifi"
@@ -3496,10 +3517,12 @@ export const routerConfigTools: ToolModule = [
         if (problem) return problem;
       }
       const guarded =
-        (profile || bgp) && id
+        (profile || bgp || routing) && id
           ? await profileReset(ctx, menu, path, id, cmd, properties, {
               ...wifiSecrets,
               tcp_md5_key,
+              ospf_auth_key,
+              secret,
             })
           : undefined;
       if (typeof guarded === "string") return guarded;
@@ -3694,6 +3717,8 @@ export const routerConfigTools: ToolModule = [
         if (raw.trim()) return raw;
       };
       const before = await snapshot();
+      if (!before && routing)
+        return "Error: Check the disabled static routing row, current selectors, unique RIP key ID and explicit replacement for any stored key.";
       if (!before && bgp)
         return "Error: Verify the disabled non-default BGP row, current name and replacement for any stored TCP key.";
       if (!before && shared)
@@ -3775,6 +3800,10 @@ export const routerConfigTools: ToolModule = [
         const reply = await executeMikrotikCommand(actual, ctx);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
+          if (routing)
+            return after && guarded.verified(after)
+              ? "Disabled routing row and requested settings verified. Review retained defaults and scope before enabling."
+              : "Error: Routing reset unconfirmed. Verify the row before retrying.";
           return after && guarded.verified(after)
             ? bgp
               ? "Disabled BGP row and requested local settings verified. Review omitted fields and inherited policy before enabling."

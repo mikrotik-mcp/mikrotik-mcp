@@ -146,8 +146,8 @@ export const mplsTools: ToolModule = [
       distribute_for_default: z.boolean().optional(),
       loop_detect: z.boolean().optional(),
       use_explicit_null: z.boolean().optional(),
-      hop_limit: z.number().int().min(0).optional(),
-      path_vector_limit: z.number().int().min(0).optional(),
+      hop_limit: z.int().min(0).max(255).optional(),
+      path_vector_limit: z.int().min(0).max(255).optional(),
 
       lsr_id: z.string().describe("LDP Router ID (typically loopback IPv4)"),
       transport_addresses: z.string().describe("Transport IP address(es), e.g. loopback IP"),

@@ -98,14 +98,14 @@ No tool-specific parameters.
 
 **Add RIP Interface Template** · Risk: **write**
 
-Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing key-chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the routing package.
+Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing rip keys chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the routing package.
 
 | Parameter          | Required | Definition                                                                                                                                                           |
 | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`        | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 | `source_addresses` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
 | `use_bfd`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
-| `cost`             | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                          |
+| `cost`             | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                                                |
 | `password`         | No       | Plain-text RIP authentication. The password travels unencrypted. `{"type":"string","minLength":1,"maxLength":16}`                                                    |
 | `instance`         | Yes      | RIP instance name `{"type":"string"}`                                                                                                                                |
 | `interfaces`       | Yes      | Interface or interface-list name `{"type":"string"}`                                                                                                                 |

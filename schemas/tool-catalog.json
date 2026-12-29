@@ -12066,6 +12066,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "ospf_auth_key": {
+            "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
           "management_protection_key": {
             "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
             "type": "string",
@@ -12078,7 +12084,7 @@
             "pattern": "^[0-9a-fA-F]{32}$"
           },
           "tcp_md5_key": {
-            "description": "Explicit replacement for a disabled BGP connection's TCP authentication key. Never put it in properties.",
+            "description": "Replacement TCP authentication key for a disabled BGP connection, LDP instance or static LDP neighbor. Never put it in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 80
@@ -12107,7 +12113,7 @@
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "secret": {
-            "description": "Fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+            "description": "RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12393,7 +12399,13 @@
               "/interface/wifi/network/radio",
               "/interface/wifi/security",
               "/routing/bgp/template",
-              "/routing/bgp/connection"
+              "/routing/bgp/connection",
+              "/routing/ospf/interface",
+              "/routing/ospf/interface-template",
+              "/routing/rip/interface-template",
+              "/routing/rip/keys",
+              "/mpls/ldp",
+              "/mpls/ldp/neighbor"
             ]
           },
           "id": {
@@ -13180,7 +13192,7 @@
             "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 4096
           },
           "scep_challenge_password": {
             "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
@@ -13742,7 +13754,7 @@
             "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 4096
           },
           "scep_challenge_password": {
             "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
@@ -15299,6 +15311,12 @@
               "/interface/wifi/security",
               "/routing/bgp/template",
               "/routing/bgp/connection",
+              "/routing/ospf/interface",
+              "/routing/ospf/interface-template",
+              "/routing/rip/interface-template",
+              "/routing/rip/keys",
+              "/mpls/ldp",
+              "/mpls/ldp/neighbor",
               "/interface/ethernet/switch/l3hw-settings",
               "/interface/ethernet/switch/l3hw-settings/advanced",
               "/interface/ethernet/switch/qos/settings",
@@ -15373,7 +15391,6 @@
               "/ip/reverse-proxy",
               "/ip/socks/access",
               "/ip/socksify",
-              "/routing/ospf/interface",
               "/user-manager/attribute",
               "/user-manager/user/group",
               "/interface/ethernet/switch/qos/port",
@@ -15399,7 +15416,6 @@
               "/interface/bridge/calea",
               "/ppp/l2tp-secret",
               "/tool/netinstall",
-              "/routing/rip/keys",
               "/ip/smb/users",
               "/ip/socks/users",
               "/snmp/community",
@@ -15428,9 +15444,6 @@
               "/ip/ipsec/key/rsa",
               "/ip/smb/shares",
               "/ip/tftp",
-              "/mpls/ldp",
-              "/routing/ospf/interface-template",
-              "/routing/rip/interface-template",
               "/system/package/local-update/update-package-source",
               "/tool/romon/port",
               "/user-manager/profile-limitation",
@@ -15482,7 +15495,6 @@
               "/interface/ethernet/switch/host",
               "/ip/ipsec/profile",
               "/ip/service",
-              "/mpls/ldp/neighbor",
               "/routing/route",
               "/interface/l2tp-server/server",
               "/interface/pptp-server/server",
@@ -29041,12 +29053,12 @@
           "hop_limit": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 255
           },
           "path_vector_limit": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 255
           },
           "lsr_id": {
             "type": "string",
@@ -42761,7 +42773,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing key-chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the routing package.",
+      "description": "Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing rip keys chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the routing package.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -42781,7 +42793,7 @@
           "cost": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "password": {
             "type": "string",

@@ -741,6 +741,28 @@ Use `reset_routeros_properties` to clear all omitted overrides. Both menus take 
 - To enable [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/) during reset, supply `interfaces` and `require-peer-certificate`. Review `upgrade-policy` before allowing managed units to change versions.
 - Include existing certificate and manager restrictions when resetting with `enabled=true`. To remove them, reset with `enabled=false` and review the settings before enabling the role separately.
 
+## Reset OSPF, RIP or LDP entries
+
+Use `reset_routeros_properties` on a disabled static entry. Read the row first and repeat the identity and selectors. Omitted settings can return to defaults. RouterOS can retain a previous comment or key validity boundary. To preview a [targeted LDP neighbor](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/neighbor/) without authentication, substitute the actual row ID and transport address.
+
+```json
+{
+  "menu": "/mpls/ldp/neighbor",
+  "id": "*A",
+  "properties": { "disabled": true, "transport": "192.0.2.2", "send-targeted": false },
+  "reason": "Keep the lab neighbor disabled while removing targeted discovery"
+}
+```
+
+Review the command and repeat the same request with the returned `confirm_target`. Check the saved settings before enabling a row. A verified reset checks stored configuration only. It cannot confirm a routing adjacency.
+
+- For [OSPF templates](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/interface-template/), repeat the area and supply the interface, network or prefix list selectors. For [OSPF interfaces](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/interface/), repeat the area and interface, including any address. Virtual links require `type=virtual-link`, `vlink-neighbor-id` and `vlink-transit-area`. Set `passive` explicitly if already configured. For authentication, supply `auth` (sha256, sha384 or sha512), `auth-id` and a top-level `ospf_auth_key`.
+- For [RIP templates](https://manual.mikrotik.com/docs/cli-reference/routing/rip/interface-template/), repeat the instance and existing selectors (`interfaces`, `source-addresses` and `mode` where set). Use either a `key-chain` with an enabled key or a top-level `secret` of up to 16 UTF-8 bytes.
+- For [RIP keys](https://manual.mikrotik.com/docs/cli-reference/routing/rip/keys/), repeat the unique `chain` and `key-id` pair. Include any configured `valid-from` and `valid-till` in `YYYY-MM-DD HH:MM:SS` format and supply a replacement `secret`.
+- For [LDP instances](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/), repeat `lsr-id` and include `transport-addresses` and any configured `vrf`. For neighbors repeat `transport`. Supply a top-level `tcp_md5_key` to replace an existing key on either menu.
+
+Credentials pass through the MCP client. Keep them out of `properties`, comments and reasons. The preview hides their values. If an existing credential changes, preview again.
+
 ## Reset global service and package settings
 
 Call `reset_routeros_properties` with the menu and reason to inspect the available fields. These menus have no row ID. A reset can clear omitted overrides for all users of the service. Preview with `properties`, check the exact command and repeat with `confirm_target`. If a password changes after preview, generate a fresh preview. Use an individual setter for partial changes.

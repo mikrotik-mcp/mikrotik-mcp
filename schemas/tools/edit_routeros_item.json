@@ -570,7 +570,7 @@
       "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
       "type": "string",
       "minLength": 1,
-      "maxLength": 255
+      "maxLength": 4096
     },
     "scep_challenge_password": {
       "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",

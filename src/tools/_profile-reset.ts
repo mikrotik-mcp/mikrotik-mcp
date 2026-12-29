@@ -3,7 +3,9 @@ import type { ToolContext } from "../core/context";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
-import { resetCredentials } from "../core/routeros-config-fields";
+import { ripTemplatePassword } from "../core/schema";
+import { z } from "zod";
+import { resetCredentials, routingResetFields } from "../core/routeros-config-fields";
 import { bgpResetError, bgpAddressText, bgpAsText } from "./_bgp-reset";
 import { appendWifiCredentials, mac, singleWifiClient, wifiInterfaceReset } from "./_wifi-options";
 
@@ -14,7 +16,13 @@ const salt = randomBytes(32).toString("hex");
 
 /** Compare local overrides while retaining subsecond timers and unordered authentication lists. */
 function matches(key: string, value: unknown, want: Values[string]) {
-  if (value === undefined) return key === "comment" && want === "";
+  if (value === undefined)
+    return (key === "passive" && want === false) || (key === "comment" && want === "");
+  if (Array.isArray(value) && ["networks", "source-addresses", "transport-addresses"].includes(key))
+    return (
+      JSON.stringify(value.map((v) => bgpAddressText(String(v)))) ===
+      JSON.stringify(String(want).split(",").map(bgpAddressText))
+    );
   if (typeof want === "boolean") return value === want;
   if (Array.isArray(value)) {
     const requested = String(want).split(",");
@@ -53,10 +61,11 @@ function matches(key: string, value: unknown, want: Values[string]) {
   )
     return String(value).toUpperCase() === String(want).toUpperCase();
   if (key === "as" || key === "remote.as") return String(value) === bgpAsText(String(want));
-  if (key === "local.address" || key === "remote.address")
+  if (key === "local.address" || key === "remote.address" || key === "transport")
     return bgpAddressText(String(value)) === bgpAddressText(String(want));
   if (key.endsWith("ft-mobility-domain")) return Number(value) === Number(want);
   if (
+    key !== "transmit-delay" &&
     key !== "allow-signal-out-of-range" &&
     !/(?:interval|interim-update|mac-caching|lifetime|deadline|key-update|period|time)$/.test(key)
   )
@@ -84,6 +93,119 @@ function capsUnused(menu: string, name: string) {
   return ` and [:len [${interfaces.build()}]]=0 and [:len [${profiles.build()}]]=0`;
 }
 
+/** Keep a reset on the same routing object and refuse to omit existing scope restrictions. */
+async function routingGuard(
+  ctx: ToolContext,
+  menu: string,
+  find: Cmd,
+  values: Values,
+  secrets: Record<string, string | undefined>,
+) {
+  find.raw("and !dynamic");
+  const ospf = menu.startsWith("/routing/ospf/");
+  const template = menu.endsWith("/interface-template");
+  const ripKeys = menu === "/routing/rip/keys";
+  const requireCurrent = (field: string) => find.raw("and").set(field, values[field]!);
+  if (ripKeys) {
+    const from = values["valid-from"],
+      till = values["valid-till"];
+    if (
+      !secrets.secret ||
+      !ripTemplatePassword.safeParse(secrets.secret).success ||
+      values["key-id"] === undefined
+    )
+      return "Error: Supply the current key-id and a replacement RIP secret of at most 16 bytes.";
+    if (from && till && String(from) >= String(till))
+      return "Error: valid-till must follow valid-from.";
+    // RouterOS retains omitted validity bounds, which could invert the requested interval.
+    if (!from) find.raw("and !valid-from");
+    if (!till) find.raw("and !valid-till");
+    requireCurrent("key-id");
+    const keys = new Cmd("/routing rip keys find where")
+      .set("chain", values.chain!)
+      .raw("and")
+      .set("key-id", values["key-id"]!);
+    return ` and [:len [${keys.build()}]]=1`;
+  }
+  if (ospf) {
+    if (secrets.ospf_auth_key || values.auth !== undefined || values["auth-id"] !== undefined) {
+      if (
+        !secrets.ospf_auth_key ||
+        !["sha256", "sha384", "sha512"].includes(String(values.auth)) ||
+        values["auth-id"] === undefined
+      )
+        return "Error: Supply ospf_auth_key, auth-id and auth=sha256, sha384 or sha512 together.";
+    } else find.raw("and !auth");
+    if (values.passive === undefined) find.raw("and !passive");
+    if (!template) {
+      if (values.type === "virtual-link") {
+        if (
+          !values["vlink-transit-area"] ||
+          !z.ipv4().safeParse(values["vlink-neighbor-id"]).success ||
+          values.interface !== undefined ||
+          values.address !== undefined
+        )
+          return "Error: Supply the current virtual link neighbor ID and transit area without interface or address.";
+        find.raw("and type=virtual-link");
+        requireCurrent("vlink-neighbor-id");
+        requireCurrent("vlink-transit-area");
+      } else {
+        if (
+          !values.interface ||
+          values["vlink-neighbor-id"] !== undefined ||
+          values["vlink-transit-area"] !== undefined
+        )
+          return "Error: Supply the current interface or use type=virtual-link.";
+        requireCurrent("interface");
+        if (values.address === undefined) find.raw("and !address");
+      }
+    }
+  }
+  if (template) {
+    const scope = ospf
+      ? ["interfaces", "networks", "prefix-list"]
+      : ["interfaces", "source-addresses"];
+    if (!scope.some((k) => values[k])) return "Error: Specify the routing template selectors.";
+    for (const k of scope) if (values[k] === undefined) find.raw(`and !${k}`);
+    if (!ospf) {
+      if (
+        secrets.secret &&
+        (!ripTemplatePassword.safeParse(secrets.secret).success ||
+          values["key-chain"] !== undefined)
+      )
+        return "Error: Choose key-chain or a RIP password of at most 16 bytes.";
+      if (values["key-chain"] === undefined) find.raw("and !key-chain");
+      if (values.mode === undefined) find.raw("and !mode");
+    }
+  }
+  if (menu === "/mpls/ldp") {
+    if (!values["transport-addresses"]) return "Error: Supply LDP transport-addresses.";
+    if (values.vrf === undefined) find.raw("and !vrf");
+  }
+  // An abbreviated name may silently match a different interface, list or VRF.
+  for (const [k, paths] of [
+    ["interfaces", ["/interface", "/interface list"]],
+    ["vrf", ["/ip vrf"]],
+    ["key-chain", ["/routing rip keys"]],
+  ] as const) {
+    if (values[k] === undefined) continue;
+    const chain = k === "key-chain";
+    for (const entry of k === "interfaces" ? String(values[k]).split(",") : [String(values[k])]) {
+      let count = 0;
+      for (const path of paths) {
+        const lookup = new Cmd(`${path} find where`).set(chain ? "chain" : "name", entry);
+        if (chain) lookup.raw("and !disabled");
+        const n = (await executeMikrotikCommand(`:put [:len [${lookup.build()}]]`, ctx)).trim();
+        if (!/^\d+$/.test(n)) return `Error: Cannot verify ${k}.`;
+        count += Number(n);
+      }
+      if (!entry.trim() || (chain ? count < 1 : count !== 1))
+        return `Error: Supply an exact existing ${k} name. A key chain needs an enabled key.`;
+    }
+  }
+  return "";
+}
+
 /** Replace local overrides without silently erasing an existing credential or changing scope. */
 export async function profileReset(
   ctx: ToolContext,
@@ -104,22 +226,34 @@ export async function profileReset(
   // Actual configuration hides profile names that can change between preview and execution.
   const source = menu === "/caps-man/actual-interface-configuration" ? "/caps-man interface" : path;
   const bgp = menu.startsWith("/routing/bgp/");
+  const routing = Object.hasOwn(routingResetFields, menu);
+  const routeKey = menu.startsWith("/routing/ospf/")
+    ? "area"
+    : menu === "/routing/rip/keys"
+      ? "chain"
+      : menu === "/routing/rip/interface-template"
+        ? "instance"
+        : menu === "/mpls/ldp"
+          ? "lsr-id"
+          : "transport";
   const template = menu === "/routing/bgp/template";
   const { wifi_passphrase: psk, wifi_eap_password: password, tcp_md5_key: tcpKey } = secrets;
   const cmr = menu === "/cmr/wifi";
   const network = menu.endsWith("/network");
   const radio = menu.endsWith("/radio");
-  const key = access
-    ? "mac-address"
-    : connect
-      ? "interface"
-      : group
-        ? "group"
-        : radio
-          ? "labels"
-          : network || cmr
-            ? "ssid"
-            : "name";
+  const key = routing
+    ? routeKey
+    : access
+      ? "mac-address"
+      : connect
+        ? "interface"
+        : group
+          ? "group"
+          : radio
+            ? "labels"
+            : network || cmr
+              ? "ssid"
+              : "name";
   const identity = values[key];
   if (shared && (typeof identity !== "string" || !identity.trim()))
     return "Error: Supply the current CAPsMAN profile name.";
@@ -128,7 +262,7 @@ export async function profileReset(
     (!shared && values.disabled !== true) ||
     (!wildcard && (typeof identity !== "string" || !identity.trim()))
   )
-    return `Error: Supply the current ${key} and disabled=true for a ${bgp ? "BGP" : "WiFi"} reset.`;
+    return `Error: Supply the current ${key} and disabled=true for a ${routing ? "routing" : bgp ? "BGP" : "WiFi"} reset.`;
   if (connect && typeof values.connect !== "boolean")
     return "Error: Supply connect for the disabled connection rule.";
   if (group && !psk)
@@ -187,16 +321,22 @@ export async function profileReset(
   }
   const credentials = resetCredentials[menu] ?? {};
   const expected: Values = { ...values };
+  if (routing && expected.passive !== undefined)
+    expected.passive = expected.passive === true || expected.passive === "yes";
   const preview = new Cmd(cmd.build());
   for (const [field, input] of Object.entries(credentials)) {
     const secret = field === "private-key" ? secrets[input]?.toLowerCase() : secrets[input];
     if (secret) {
-      if (access || group) cmd.set(field, secret);
+      if (access || group || routing) cmd.set(field, secret);
       preview.set(field, `<${input}>`);
       expected[field] = createHash("sha512").update(salt).update(secret).digest("hex");
     } else find.raw(legacy ? `and ${field}=""` : `and !${field}`);
   }
-  if (bgp) {
+  let extra = "";
+  if (routing) {
+    extra = await routingGuard(ctx, menu, find, values, secrets);
+    if (extra.startsWith("Error:")) return extra;
+  } else if (bgp) {
     const problem = await bgpResetError(ctx, menu, values);
     if (problem) return problem;
     cmd.opt("tcp-md5-key", tcpKey);
@@ -236,7 +376,7 @@ export async function profileReset(
         return `Error: Supply an exact existing WiFi ${name} profile name.`;
     }
   }
-  const unused = shared ? capsUnused(menu, identity) : "";
+  const unused = shared ? capsUnused(menu, identity) : extra;
   const guard = (body: string) =>
     `:if ([:len [${find.build()}]]=1${unused}) do={ ${body} } else={ :put "skipped" }`;
   // Network print as-value omits local overrides. Convert time before JSON loses subsecond precision.
@@ -269,6 +409,11 @@ export async function profileReset(
           (!shared && state.disabled !== true) ||
           (iface && (state.running !== false || state.dynamic === true)) ||
           (template && state.default === true) ||
+          (routing &&
+            (state.dynamic === true ||
+              state.default === true ||
+              (menu === "/routing/rip/keys" &&
+                !matches("key-id", state["key-id"], values["key-id"]!)))) ||
           ((network || radio) && state.managed !== false) ||
           (cmr &&
             (values.labels === undefined

@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "ospf_auth_key": {
+      "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
     "management_protection_key": {
       "description": "Legacy wireless management protection key. For profiles select allowed or required. For clients stage a disabled accept rule for one unicast MAC.",
       "type": "string",
@@ -15,7 +21,7 @@
       "pattern": "^[0-9a-fA-F]{32}$"
     },
     "tcp_md5_key": {
-      "description": "Explicit replacement for a disabled BGP connection's TCP authentication key. Never put it in properties.",
+      "description": "Replacement TCP authentication key for a disabled BGP connection, LDP instance or static LDP neighbor. Never put it in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 80
@@ -44,7 +50,7 @@
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "secret": {
-      "description": "Fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
+      "description": "RIP key or template password (up to 16 bytes), fixed DHCP RADIUS password or mode (empty or same-as-user), container registry password or local package mirror password. Never include a password in properties.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -330,7 +336,13 @@
         "/interface/wifi/network/radio",
         "/interface/wifi/security",
         "/routing/bgp/template",
-        "/routing/bgp/connection"
+        "/routing/bgp/connection",
+        "/routing/ospf/interface",
+        "/routing/ospf/interface-template",
+        "/routing/rip/interface-template",
+        "/routing/rip/keys",
+        "/mpls/ldp",
+        "/mpls/ldp/neighbor"
       ]
     },
     "id": {
