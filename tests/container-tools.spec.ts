@@ -273,6 +273,13 @@ describe("container source settings and copies", () => {
     expect(calls().filter((c) => c.startsWith("/container set"))).toHaveLength(1);
     expect(calls().join(" ")).not.toContain("repull");
   });
+  test("reject ineffective storage moves before committing a mixed container update", async () => {
+    for (const field of ["layer_dir", "root_dir"])
+      await expect(
+        run("update_container", { id: "*A", comment: "keep", [field]: "disk/new" }),
+      ).rejects.toThrow(/when creating/);
+    expect(exec).not.toHaveBeenCalled();
+  });
   test("reject derived state and malformed DNS before applying any other settings", async () => {
     for (const fields of [
       { default_dns: "192.0.2.1" },

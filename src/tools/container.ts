@@ -253,6 +253,8 @@ const defaultDnsHelp =
   "Read-only router defaults. Use dns to override or an empty string to inherit.";
 const healthStatusHelp =
   "Read-only probe result. Inspect healthcheck-status with read_routeros_table.";
+const storagePathHelp =
+  "Select root_dir and layer_dir when creating the container. Updating these paths does not relocate an extracted image.";
 const derivedFields = {
   default_dns: z.never({ error: defaultDnsHelp }).optional().describe(defaultDnsHelp),
   healthcheck_status: z.never({ error: healthStatusHelp }).optional().describe(healthStatusHelp),
@@ -971,6 +973,8 @@ const deviceTools: ToolModule = [
         .describe("Confirm backup, compatible image and source change without repull."),
       new_name: textValue.optional().describe("Unused replacement name"),
       ...SETTINGS,
+      layer_dir: z.never({ error: storagePathHelp }).optional().describe(storagePathHelp),
+      root_dir: z.never({ error: storagePathHelp }).optional().describe(storagePathHelp),
     },
     async handler(a, ctx) {
       validateSettings(a);

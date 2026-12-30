@@ -1316,6 +1316,22 @@ For access rules, explicitly supply `action-data` when selecting `redirect` or `
 
 Use `update_container` for ordinary changes. On CHR 7.26rc4 even a comment or an unset operation could switch the restart policy to `always` when `restart-interval` was positive. The update, comment and unset tools now preserve the existing policy unless you explicitly change it. Use whole seconds for `stop_time` and `restart_interval`. Healthcheck timers accept whole milliseconds with a one-second minimum except for `healthcheck_start_period`, which can be zero. Nonzero memory limits start at 1 MiB. The tools send `1.5M` as 1572864 bytes to avoid truncation.
 
+To clear selected [container overrides](https://manual.mikrotik.com/docs/cli-reference/container/), stop the container and inspect the image defaults first. Clearing `user` can restore root. Removing `cmd`, `entrypoint`, `shell` or `healthcheck-cmd` can change what runs on the next start. Use `edit_routeros_item` with the exact ID and only the overrides you intend to remove.
+
+```json
+{
+  "menu": "/container",
+  "id": "*A",
+  "confirm_target": "/container *A",
+  "unset": ["healthcheck-cmd", "healthcheck-timeout"],
+  "reason": "Restore the image health check on the stopped container"
+}
+```
+
+The tool checks the stopped row, cleared overrides and unchanged restart policy on the router. It keeps command text out of the reply. Clearing DNS writes an empty list. On CHR 7.25.3 and 7.26rc4, native `!dns` let an unrelated later edit restore the previous servers. A successful result does not verify the inherited command or the application's health.
+
+Choose `root_dir` and `layer_dir` when creating a container. On CHR 7.25.3 and 7.26rc4, setting a new path on an extracted image could return success while leaving its location unchanged. Both versions rejected `unset layer-dir`. The update tool rejects path changes before applying any other settings. Reset requires the original paths.
+
 **Back up the image, configuration and persistent data before a reset.** On CHR 7.26rc4, `/container reset` cleared the image ID, tag, OS and architecture even when the image source stayed the same. The tool checks the original ID, the stopped state, the image configuration and layers, and the specified settings. A successful check does not establish that the image will start. Inspect the result before starting or pulling. Omitted settings such as resource limits can revert to defaults.
 
 For `reset_routeros_properties`, first inspect the menu and existing row. Preview with the exact ID and current paths. A local archive example follows.

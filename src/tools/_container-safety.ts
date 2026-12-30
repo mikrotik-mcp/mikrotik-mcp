@@ -74,6 +74,38 @@ export function preserveRestart(id: string, write: Cmd, legacy: Cmd) {
   return `:local row [${row.build()}]; :if ([:typeof ($row->"restart-policy")]="nothing") do={ ${legacy.build()} } else={ ${set} }`;
 }
 
+/** Restore image defaults on a stopped row without returning private command values. */
+export async function unsetContainerOverrides(id: string, keys: string[], ctx: ToolContext) {
+  const find = new Cmd("/container find where").set(".id", id).raw("and stopped=yes");
+  const target = find.build();
+  const set = new Cmd("/container set").set("numbers", id);
+  for (const key of keys) {
+    find.raw("and");
+    // On CHR 7.25.3 and 7.26rc4, !dns brings back the old servers on the next unrelated set.
+    if (key === "dns") {
+      set.set(key, "");
+      find.set(key, "");
+    } else {
+      set.switch(key, false);
+      find.switch(key, false);
+    }
+  }
+  const legacy =
+    keys.length === 1 && keys[0] !== "dns"
+      ? new Cmd("/container unset").set("numbers", id).set("value-name", keys[0]!)
+      : new Cmd(set.build());
+  const write = preserveRestart(id, set, legacy);
+  const after = new Cmd("/container get").set("number", id).build();
+  const verified = `([:len [${find.build()}]]=1) && (([${after}]->"restart-policy")=($row->"restart-policy"))`;
+  const cmd = new Cmd(
+    `:if ([:len [${target}]]=1) do={ ${write}; :if (${verified}) do={ :put "accepted" } }`,
+  );
+  const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  return raw.trim() === "accepted"
+    ? "Unset accepted. Stopped container, cleared overrides and restart policy verified. Review image defaults before starting."
+    : "Error: Container unset unconfirmed. Verify the stopped row, overrides and restart policy before retrying.";
+}
+
 export const CONTAINER_UNAVAILABLE =
   "Container command unavailable. Inspect the target's version, package, device-mode and supported fields before planning changes; no automatic install/reboot.";
 type Scope = "/interface veth" | "/container" | "/container envs" | "/container mounts";

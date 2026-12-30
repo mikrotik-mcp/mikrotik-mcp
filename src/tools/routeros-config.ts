@@ -125,7 +125,12 @@ import {
   normalizeContainerReset,
   containerWarning,
 } from "./_container-reset";
-import { containerBytes, containerLimit, preserveRestart } from "./_container-safety";
+import {
+  containerBytes,
+  containerLimit,
+  preserveRestart,
+  unsetContainerOverrides,
+} from "./_container-safety";
 import { directoryUrl } from "./cert-steward";
 import { routerOSDurationNanos, exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
@@ -406,6 +411,10 @@ function preview(menu: string, spec: FieldList, creating = false) {
       macsec: macsecHint,
     }),
     ...(menu === databaseMenu && { warning: databaseWarning }),
+    ...(menu === "/container" && {
+      warning:
+        "Clear overrides only on a stopped container. Review image defaults before starting. Clearing user can restore root, and clearing command or healthcheck overrides can change what runs.",
+    }),
     ...(menu === "/user-manager/payment" &&
       creating && {
         warning:
@@ -4164,6 +4173,8 @@ const unsetSince726: Partial<Record<string, string[]>> = {
 
 async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolContext) {
   const allowed = dedicatedUnset[menu]!.split(" ");
+  if (menu === "/container" && keys.includes("layer-dir"))
+    return "Error: RouterOS cannot clear layer-dir on an extracted container. Set the path when creating the container.";
   if (new Set(keys).size !== keys.length || keys.some((key) => !allowed.includes(key)))
     return "Error: Select distinct unset fields from the menu preview.";
   if (keys.some((key) => unsetSince726[menu]?.includes(key))) {
@@ -4171,6 +4182,7 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
       return "Error: Selected unset field requires RouterOS 7.26 or later.";
   }
+  if (menu === "/container") return unsetContainerOverrides(id, keys, ctx);
   const path = cli(menu);
   const match = new Cmd(`${path} find where`).set(".id", id).build();
   // CHR 7.26rc4 accepts both unset policy and !policy but leaves the grants intact.
@@ -4190,18 +4202,16 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
   if (single) write.set("value-name", keys[0]!);
   else for (const key of keys) write.switch(key, false);
   const update =
-    path === "/container"
-      ? preserveRestart(id, new Cmd("/container set").set("numbers", id).unset(keys), write)
-      : path === "/ppp secret"
-        ? pppQuotaWrite(write, id)
-        : path === "/interface wireguard peers" && !keys.includes("client-listen-port")
-          ? await preservePeerPort(
-              ctx,
-              id,
-              new Cmd(`${path} set`).set("numbers", id).unset(keys).build(),
-              write.build(),
-            )
-          : write.build();
+    path === "/ppp secret"
+      ? pppQuotaWrite(write, id)
+      : path === "/interface wireguard peers" && !keys.includes("client-listen-port")
+        ? await preservePeerPort(
+            ctx,
+            id,
+            new Cmd(`${path} set`).set("numbers", id).unset(keys).build(),
+            write.build(),
+          )
+        : write.build();
   const check = `[:len [${match}]]=1`;
   const cmd = new Cmd(
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,

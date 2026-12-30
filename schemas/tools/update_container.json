@@ -140,14 +140,12 @@
       "minLength": 1
     },
     "layer_dir": {
-      "description": "Layer directory for this container only",
-      "type": "string",
-      "minLength": 1
+      "description": "Select root_dir and layer_dir when creating the container. Updating these paths does not relocate an extracted image.",
+      "not": {}
     },
     "root_dir": {
-      "description": "Dedicated root path on appropriate storage, not internal flash",
-      "type": "string",
-      "minLength": 1
+      "description": "Select root_dir and layer_dir when creating the container. Updating these paths does not relocate an extracted image.",
+      "not": {}
     },
     "env": {
       "description": "Sensitive inline environment; verify support on the target",

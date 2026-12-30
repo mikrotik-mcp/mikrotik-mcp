@@ -478,7 +478,10 @@ test("dedicated tables expose only the approved unset keys and keep the original
     if (unset.length > 1) {
       command.mockResolvedValueOnce("accepted");
       expect(await run("edit_routeros_item", { ...args, unset })).toContain("Unset accepted");
-      expect(command.mock.calls[1]?.[0]).toContain(`set numbers=*A !${unset.join(" !")}`);
+      const expected = unset.map((key) =>
+        menu === "/container" && key === "dns" ? 'dns=""' : `!${key}`,
+      );
+      expect(command.mock.calls[1]?.[0]).toContain(`set numbers=*A ${expected.join(" ")}`);
     }
   }
 });
@@ -497,7 +500,7 @@ test("rejects unapproved, conflicting, stale and incomplete unset requests", asy
     expect(await run("edit_routeros_item", { ...args, ...patch })).toMatch(/^Error:/);
   }
   for (const [path, key] of [
-    ["/container", "cmd"],
+    ["/container", "env"],
     ["/interface/wifi", "security.passphrase"],
     ["/tool/netwatch", "down-script"],
     ["/port", "comment"],
@@ -5989,6 +5992,77 @@ test("container reset requires explicit consent, stable storage and safe runtime
   expect(await run(resetTool, env)).toContain("env_secret");
   expect(await run(resetTool, { ...env, env_secret: "bad\0value" })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
+});
+test.each(["layer-dir", "root-dir"])(
+  "container %s belongs to creation and reset only",
+  async (field) => {
+    const menu = "/container";
+    for (const operation of ["add", "reset"]) {
+      const info = await run("describe_routeros_fields", { menu, operation, field });
+      expect(JSON.parse(z.string().parse(info)).fields).toMatchObject([{ name: field }]);
+    }
+    for (const operation of ["edit", "set", "unset"])
+      expect(await run("describe_routeros_fields", { menu, operation, field })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("container overrides are cleared only on a stopped row and verified without echoing commands", async () => {
+  const menu = "/container";
+  const unset = ["cmd", "entrypoint", "shell", "healthcheck-cmd", "user"];
+  const target = { menu, id: "*A", confirm_target: "/container *A", unset };
+  const preview = JSON.parse(z.string().parse(await run("edit_routeros_item", { menu })));
+  expect(preview.warning).toContain("image");
+  const fields = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "set" })),
+  ).fields;
+  for (const name of unset)
+    expect(fields).toContainEqual(
+      expect.objectContaining({ name, can_unset: true, sensitive: name !== "user" }),
+    );
+  for (const patch of [
+    { confirm_target: "/container *B" },
+    { unset: ["cmd", "cmd"] },
+    { unset: ["cmd", "env"] },
+    { unset: ["cmd", "layer-dir"] },
+    { properties: { comment: "test" } },
+  ])
+    expect(await run("edit_routeros_item", { ...target, ...patch })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+
+  command
+    .mockResolvedValueOnce("accepted")
+    .mockResolvedValueOnce("")
+    .mockRejectedValueOnce(new Error("healthcheck-cmd=private-output"));
+  expect(await run("edit_routeros_item", target)).toContain("Unset accepted");
+  const write = command.mock.calls[0]![0];
+  expect(write).toContain("/container find where .id=*A and stopped=yes");
+  expect(write).toContain(
+    '!cmd !entrypoint !shell !healthcheck-cmd !user restart-policy=($row->"restart-policy")',
+  );
+  expect(write).toContain(
+    '([/container get number=*A]->"restart-policy")=($row->"restart-policy")',
+  );
+  expect(write).toContain("and !cmd and !entrypoint and !shell and !healthcheck-cmd and !user");
+  for (let i = 0; i < 2; i++) {
+    const failure = await run("edit_routeros_item", target);
+    expect(failure).toMatch(/^Error:/);
+    expect(failure).not.toContain("private-output");
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("container DNS stays empty after later edits by writing and checking an empty list", async () => {
+  command.mockResolvedValueOnce("accepted");
+  await run("edit_routeros_item", {
+    menu: "/container",
+    id: "*A",
+    confirm_target: "/container *A",
+    unset: ["dns"],
+  });
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain('set numbers=*A dns="" restart-policy=($row->"restart-policy")');
+  expect(cmd).toContain('and stopped=yes and dns=""');
+  expect(cmd).not.toMatch(/!dns|value-name=dns/);
 });
 test("container comment and unset restore the live restart policy in the same write", async () => {
   const base = { menu: "/container", id: "*A", confirm_target: "/container *A" };

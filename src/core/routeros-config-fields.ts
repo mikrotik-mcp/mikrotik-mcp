@@ -1971,7 +1971,7 @@ const routeUnset = `blackhole gateway ${staticRouteUnset.join(" ")}`;
 
 export const dedicatedUnset: Readonly<Record<string, string>> = {
   "/container":
-    "dns healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout layer-dir stop-signal workdir",
+    "cmd dns entrypoint healthcheck-cmd healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout shell stop-signal user workdir",
   "/disk": "mount-point-template",
   "/interface/bonding": "esi forced-mac-address lacp-system-id",
   "/interface/bridge":
@@ -2105,7 +2105,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     selector: "id",
     aliases: { name: "new_name" },
     values:
-      "file remote-image privileged check-certificate comment cpu-list dns domain-name envlists healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout hostname hosts ignore-remote-image-change interface labels layer-dir logging memory-high memory-max mount mountlists name restart-interval restart-max-count restart-policy root-dir shm-size start-on-boot stop-on-unhealthy stop-signal stop-time swap-max tmpfs user workdir",
+      "file remote-image privileged check-certificate comment cpu-list dns domain-name envlists healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout hostname hosts ignore-remote-image-change interface labels logging memory-high memory-max mount mountlists name restart-interval restart-max-count restart-policy shm-size start-on-boot stop-on-unhealthy stop-signal stop-time swap-max tmpfs user workdir",
   },
   "/container/envs": {
     setOnly: "disabled value",
@@ -3197,7 +3197,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
         "name common-name key-size days-valid key-usage country state locality organization unit subject-alt-name trusted trust-store digest-algorithm copy-from pem",
     },
     "/container": {
-      values: `${dedicatedEditFields["/container"]!.values} ${dedicatedEditFields["/container"]!.setOnly} copy-from`,
+      values: `${dedicatedEditFields["/container"]!.values} ${dedicatedEditFields["/container"]!.setOnly} layer-dir root-dir copy-from`,
     },
     "/file": { values: "contents name type" },
     "/ip/cloud/back-to-home-user": {
