@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   rowEditFields,
-  wifiClearTarget,
+  credentialClearTarget,
   rowAddFields,
   globalSetFields,
   editableCredentials,
@@ -323,7 +323,7 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
       if (tool === "edit_routeros_item") {
         const target =
           typeof args.id === "string" && Array.isArray(args.unset)
-            ? wifiClearTarget(String(args.menu), args.id, args.unset)
+            ? credentialClearTarget(String(args.menu), args.id, args.unset)
             : undefined;
         if (
           target !== undefined &&
@@ -332,7 +332,7 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
           return reply(
             {
               error:
-                "Confirm only the WiFi credential names after the menu and row ID, separated by spaces.",
+                "Confirm only the credential names after the menu and row ID, separated by spaces.",
             },
             400,
           );

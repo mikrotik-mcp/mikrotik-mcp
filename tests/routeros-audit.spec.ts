@@ -1267,7 +1267,9 @@ test.each([
     const { edit, fields } = JSON.parse(
       (await run("describe_routeros_fields", { menu, operation: "unset" })) as string,
     );
-    expect(fields.map((f: { name: string }) => f.name)).toEqual(keys);
+    expect(fields.map((f: { name: string }) => f.name)).toEqual(
+      kind === "neighbor" ? [...keys, "tcp-md5-key"] : keys,
+    );
     expect(
       fields.every(
         (f: { can_unset: boolean; input_key: string }) => f.can_unset && f.input_key === "unset",

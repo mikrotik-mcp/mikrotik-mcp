@@ -20,6 +20,13 @@ export async function isRouterOS7253(ctx: { device?: string }) {
   return v?.major === 7 && v.minor === 25 && v.patch === 3;
 }
 
+/** Older LDP menus do not support TCP keys on either instances or neighbors. */
+export async function ldpKeyVersionError(ctx: { device?: string }) {
+  const version = await routerOSVersion(ctx.device);
+  if (!version || version.major < 7 || (version.major === 7 && version.minor < 26))
+    return "LDP TCP authentication requires a verified RouterOS 7.26 or later.";
+}
+
 export async function isRouterOS6(ctx: { device?: string }) {
   return (await routerOSVersion(ctx.device))?.major === 6;
 }

@@ -175,7 +175,7 @@ Set the TCP authentication key on one LDP instance by stable ID. This restarts t
 
 **Manage LDP neighbor** · Risk: **dangerous**
 
-Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting. A TCP authentication key overrides the instance key. Changing it ends this session. Coordinate with the peer first. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.
+Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted. To remove an override on RouterOS 7.26+, send only tcp-md5-key in unset on a disabled static neighbor. Check the inherited instance key before enabling. A TCP authentication key overrides the instance key. Changing it ends this session. Coordinate with the peer first. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter       | Required | Definition                                                                                                                                                                        |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -185,7 +185,7 @@ Manage static LDP neighbors. Creation requires a transport address. Dynamic neig
 | `send_targeted` | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `comment`       | No       | `{"type":"string"}`                                                                                                                                                               |
 | `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `unset`         | No       | `{"minItems":1,"maxItems":1,"type":"array","items":{"type":"string","enum":["send-targeted","send_targeted"]}}`                                                                   |
+| `unset`         | No       | `{"minItems":1,"maxItems":2,"type":"array","items":{"type":"string","enum":["send-targeted","send_targeted","tcp-md5-key","tcp_md5_key"]}}`                                       |
 | `action`        | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
 | `id`            | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
 | `confirm`       | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |

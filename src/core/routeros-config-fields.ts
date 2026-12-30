@@ -2055,7 +2055,12 @@ const stationCredentials = {
 };
 // These are clear-only names, never ordinary properties or interactive edit values.
 const stationKeys = Object.keys(stationCredentials);
-export const wifiCredentialUnsets = new Map<string, string[]>([
+export const rowCredentialUnsets = new Map<string, string[]>([
+  ["/mpls/ldp", ["tcp-md5-key"]],
+  ["/routing/bgp/connection", ["tcp-md5-key"]],
+  ["/routing/ospf/interface", ["auth-key"]],
+  ["/routing/ospf/interface-template", ["auth-key"]],
+  ["/routing/rip/interface-template", ["password"]],
   ["/interface/wifi", stationKeys],
   ["/interface/wifi/configuration", stationKeys],
   ["/interface/wifi/network", stationKeys],
@@ -2068,15 +2073,15 @@ export const wifiCredentialUnsets = new Map<string, string[]>([
   ["/caps-man/interface", ["security.passphrase"]],
   ["/caps-man/actual-interface-configuration", ["security.passphrase"]],
 ]);
-for (const [menu, keys] of wifiCredentialUnsets) {
+for (const [menu, keys] of rowCredentialUnsets) {
   const spec = editable[menu]!;
   editable[menu] = { ...spec, unset: [spec.unset, ...keys].filter(Boolean).join(" ") };
 }
 export const rowEditFields: FieldMap = editable;
 
 /** Bind approval to the exact local credentials being removed. */
-export function wifiClearTarget(menu: string, id: string, unset: string[]) {
-  const keys = wifiCredentialUnsets.get(menu);
+export function credentialClearTarget(menu: string, id: string, unset: string[]) {
+  const keys = rowCredentialUnsets.get(menu);
   if (!keys || !unset.some((key) => keys.includes(key))) return undefined;
   if (new Set(unset).size !== unset.length || !unset.every((key) => keys.includes(key)))
     return null;
@@ -2594,7 +2599,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/mpls/ldp/neighbor": {
     setOnly: "disabled tcp-md5-key",
-    unset: "send-targeted",
+    unset: "send-targeted tcp-md5-key",
     values: "comment send-targeted transport",
     selector: "id",
     fixed: { action: "set" },

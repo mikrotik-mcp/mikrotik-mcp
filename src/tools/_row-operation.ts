@@ -1,5 +1,6 @@
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { ldpKeyVersionError } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { Cmd, looksLikeError, parseItemId, quoted, readBackUnavailable } from "../core/routeros";
 import { DANGEROUS, defineTool } from "../core/registry";
@@ -9,6 +10,38 @@ export const rowId = z
   .string()
   .regex(/^\*[0-9a-fA-F]+$/)
   .describe("Stable .id from a fresh listing");
+
+/** Verify local credential removal in the same router command, without returning key material. */
+export async function clearRowCredentials(
+  ctx: ToolContext,
+  path: string,
+  id: string,
+  keys: string[],
+  find: Cmd,
+  unused = "",
+) {
+  if (path === "/mpls ldp" || path === "/mpls ldp neighbor") {
+    const invalid = await ldpKeyVersionError(ctx);
+    if (invalid) return `Error: ${invalid}`;
+  }
+  const eligible = `[:len [${find.build()}]]=1${unused}`;
+  const write = new Cmd(`${path} set`).set("numbers", id);
+  for (const key of keys) {
+    write.switch(key, false);
+    find.raw("and").switch(key, false);
+  }
+  const cmd = new Cmd(
+    `:if (${eligible}) do={ ${write.build()}; :put ([:len [${find.build()}]]=1) } else={ :put "skipped" }`,
+  );
+  const result = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
+  if (result === "skipped")
+    return path.startsWith("/routing ") || path.startsWith("/mpls ")
+      ? "Error: Check the row ID. Only a disabled static routing row can be changed."
+      : "Error: Check the row ID. Use a disabled local row, a stopped static interface or an unused CAPsMAN profile.";
+  return result === "true"
+    ? "Unset verified. Check authentication and inherited settings before enabling."
+    : "Error: Could not verify local credential removal. Check the row before retrying.";
+}
 
 /** CHR 7.26rc4 drops omitted hint addresses even for a comment-only edit. */
 export function peerHintWrite(cmd: Cmd, id: string) {
@@ -76,6 +109,7 @@ export async function resolveSingleRowId(
     | "/ip ipsec profile"
     | "/ip ipsec proposal"
     | "/queue type"
+    | "/routing bgp connection"
     | "/routing rip instance"
     | "/ppp active"
     | "/interface pppoe-server server"
@@ -327,6 +361,14 @@ export function rowOperation({
           )
             return "Error: Only editable properties may be unset.";
           if (a[key] !== undefined) return "Error: Cannot set and unset the same property.";
+        }
+        if (path === "/mpls ldp neighbor" && unset.includes("tcp_md5_key")) {
+          if (!id || changes || unset.length !== 1)
+            return "Error: Clear only the TCP authentication key on one disabled static LDP neighbor.";
+          const find = new Cmd(`${path} find where`)
+            .set(".id", id)
+            .raw("and disabled=yes and !dynamic");
+          return clearRowCredentials(ctx, path, id, ["tcp-md5-key"], find);
         }
         cmd.unset([...new Set(unset)]);
         changes += unset.length;

@@ -15000,7 +15000,7 @@
             }
           },
           "confirm_target": {
-            "description": "Confirm by repeating the menu, a space and the stable ID. To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction. To clear local WiFi or CAPsMAN credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. Check inherited security before enabling.",
+            "description": "Confirm by repeating the menu, a space and the stable ID. To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction. To clear local WiFi, CAPsMAN or routing credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. LDP keys require RouterOS 7.26+. Check authentication and inherited settings before enabling.",
             "type": "string"
           },
           "reason": {
@@ -31966,7 +31966,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting. A TCP authentication key overrides the instance key. Changing it ends this session. Coordinate with the peer first. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted. To remove an override on RouterOS 7.26+, send only tcp-md5-key in unset on a disabled static neighbor. Check the inherited instance key before enabling. A TCP authentication key overrides the instance key. Changing it ends this session. Coordinate with the peer first. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -31997,11 +31997,11 @@
           },
           "unset": {
             "minItems": 1,
-            "maxItems": 1,
+            "maxItems": 2,
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["send-targeted", "send_targeted"]
+              "enum": ["send-targeted", "send_targeted", "tcp-md5-key", "tcp_md5_key"]
             }
           },
           "action": {
@@ -44735,7 +44735,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies settings of an existing BGP connection by name (`/routing bgp connection set [find name=\"<name>\"]`). Only supplied fields are changed; omitted fields are left unchanged. To enable or disable a connection without touching other settings use `set_bgp_connection_enabled`. To delete a connection use `remove_bgp_connection`. Returns the full updated connection detail on success.",
+      "description": "Modifies settings of an existing BGP connection by name (`/routing bgp connection set [find name=\"<name>\"]`). Only supplied fields are changed; omitted fields are left unchanged. To enable or disable a connection without touching other settings use `set_bgp_connection_enabled`. To delete a connection use `remove_bgp_connection`. To clear the TCP key on v7, supply only name and unset=[\"tcp-md5-key\"] on a disabled static connection. The tool verifies removal without returning credentials.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

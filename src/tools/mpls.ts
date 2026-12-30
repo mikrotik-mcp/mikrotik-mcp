@@ -1,6 +1,6 @@
 /** MPLS & LDP & Traffic Engineering — `/mpls`. */
 import { rowOperation } from "./_row-operation";
-import { isRouterOS6, routerOSVersion } from "../core/routeros-v6";
+import { isRouterOS6, ldpKeyVersionError } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -30,9 +30,7 @@ async function ldpKeyError(
   ctx: { device?: string },
 ) {
   if (input.tcp_md5_key === undefined) return;
-  const version = await routerOSVersion(ctx.device);
-  if (!version || version.major < 7 || (version.major === 7 && version.minor < 26))
-    return "LDP TCP authentication requires a verified RouterOS 7.26 or later.";
+  return ldpKeyVersionError(ctx);
 }
 
 export const mplsTools: ToolModule = [
@@ -367,8 +365,8 @@ export const mplsTools: ToolModule = [
     path: "/mpls ldp neighbor",
     operation: "manage",
     description:
-      "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting. A TCP authentication key overrides the instance key. Changing it ends this session. Coordinate with the peer first.",
-    managedUnset: ["send-targeted"],
+      "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted. To remove an override on RouterOS 7.26+, send only tcp-md5-key in unset on a disabled static neighbor. Check the inherited instance key before enabling. A TCP authentication key overrides the instance key. Changing it ends this session. Coordinate with the peer first.",
+    managedUnset: ["send-targeted", "tcp-md5-key"],
     validate: ldpKeyError,
     fields: {
       copy_from: addSelectors.copy_from,

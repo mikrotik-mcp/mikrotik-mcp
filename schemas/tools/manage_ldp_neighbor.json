@@ -29,11 +29,11 @@
     },
     "unset": {
       "minItems": 1,
-      "maxItems": 1,
+      "maxItems": 2,
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["send-targeted", "send_targeted"]
+        "enum": ["send-targeted", "send_targeted", "tcp-md5-key", "tcp_md5_key"]
       }
     },
     "action": {

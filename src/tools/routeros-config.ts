@@ -142,8 +142,8 @@ import {
   appDefinitionFields,
   cmrActionFields,
   rowEditFields,
-  wifiCredentialUnsets,
-  wifiClearTarget,
+  rowCredentialUnsets,
+  credentialClearTarget,
   dedicatedUnset,
   supportsRowEdit,
   editorFields,
@@ -342,6 +342,7 @@ import {
   resolveNextPool,
   nextPoolError,
   peerHintWrite,
+  clearRowCredentials,
   interfaceCondition,
   interfaceNameError,
 } from "./_row-operation";
@@ -404,8 +405,8 @@ const macsec = "/interface/macsec";
 const macsecHint =
   "Treat cak and ckn as secrets. A copy needs a new name, an unused Ethernet parent and disabled=true. Omitted key fields get fresh values.";
 const macsecProfile = "/interface/macsec/profile";
-const wifiClearHint =
-  "To clear local WiFi or CAPsMAN credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. Check inherited security before enabling.";
+const credentialClearHint =
+  "To clear local WiFi, CAPsMAN or routing credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. LDP keys require RouterOS 7.26+. Check authentication and inherited settings before enabling.";
 const netinstallClearHint =
   "To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction.";
 function preview(menu: string, spec: FieldList, creating = false) {
@@ -429,7 +430,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
     }),
     ...(menu === databaseMenu && { warning: databaseWarning }),
     ...(menu === netinstallRule && !creating && { warning: netinstallClearHint }),
-    ...(!creating && wifiCredentialUnsets.has(menu) && { warning: wifiClearHint }),
+    ...(!creating && rowCredentialUnsets.has(menu) && { warning: credentialClearHint }),
     ...(menu === "/container" && {
       warning:
         "Clear overrides only on a stopped container. Review image defaults before starting. Clearing user can restore root, and clearing command or healthcheck overrides can change what runs.",
@@ -4204,7 +4205,7 @@ const rowInput = {
     .string()
     .optional()
     .describe(
-      `Confirm by repeating the menu, a space and the stable ID. ${netinstallClearHint} ${wifiClearHint}`,
+      `Confirm by repeating the menu, a space and the stable ID. ${netinstallClearHint} ${credentialClearHint}`,
     ),
 };
 async function exists(
@@ -4228,7 +4229,7 @@ const unsetSince726: Partial<Record<string, string[]>> = {
 };
 
 /** Clear only local overrides. The actual CAPsMAN view can still show an inherited key. */
-async function unsetWifiCredentials(menu: string, id: string, keys: string[], ctx: ToolContext) {
+async function unsetRowCredentials(menu: string, id: string, keys: string[], ctx: ToolContext) {
   const path = cli(menu);
   const source = menu === "/caps-man/actual-interface-configuration" ? "/caps-man interface" : path;
   const find = new Cmd(`${source} find where`).set(".id", id);
@@ -4237,24 +4238,11 @@ async function unsetWifiCredentials(menu: string, id: string, keys: string[], ct
   if (source === "/interface wifi" || source === "/caps-man interface")
     find.raw("and !dynamic and !running");
   if (menu === "/interface/wifi/network") find.raw("and managed=no");
+  if (menu.startsWith("/routing/") || menu === "/mpls/ldp") find.raw("and !dynamic");
   const unused = shared
     ? capsUnused(menu, new Cmd(`${source} get`).set("number", id).set("value-name", "name"))
     : "";
-  const eligible = `[:len [${find.build()}]]=1${unused}`;
-  const write = new Cmd(`${path} set`).set("numbers", id);
-  for (const key of keys) {
-    write.switch(key, false);
-    find.raw("and").switch(key, false);
-  }
-  const cmd = new Cmd(
-    `:if (${eligible}) do={ ${write.build()}; :put ([:len [${find.build()}]]=1) } else={ :put "skipped" }`,
-  );
-  const result = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
-  if (result === "skipped")
-    return "Error: Check the row ID. Use a disabled local row, a stopped static interface or an unused CAPsMAN profile.";
-  return result === "true"
-    ? "Unset verified. Check inherited security settings before enabling."
-    : "Error: Could not verify local credential removal. Check the row before retrying.";
+  return clearRowCredentials(ctx, path, id, keys, find, unused);
 }
 
 async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolContext) {
@@ -6622,7 +6610,7 @@ export const routerConfigTools: ToolModule = [
       const changes = properties ?? {};
       if (!id) return "Error: Confirm the exact menu and row ID.";
       if (unset) {
-        const target = wifiClearTarget(menu, id, unset);
+        const target = credentialClearTarget(menu, id, unset);
         if (target !== undefined) {
           if (
             !target ||
@@ -6631,8 +6619,8 @@ export const routerConfigTools: ToolModule = [
             args.app_definition ||
             args.cmr_actions
           )
-            return `Error: ${wifiClearHint}`;
-          return unsetWifiCredentials(menu, id, unset, ctx);
+            return `Error: ${credentialClearHint}`;
+          return unsetRowCredentials(menu, id, unset, ctx);
         }
       }
       const clearMac = menu === netinstallRule && unset?.includes("mac-address");
@@ -8610,15 +8598,15 @@ export const routerConfigTools: ToolModule = [
                   : undefined;
           const choice =
             creator || a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
-          const wifiClear =
+          const credentialClear =
             (a.operation === "set" || a.operation === "unset") &&
-            wifiCredentialUnsets.get(a.menu)?.includes(name);
-          if (wifiClear && a.operation === "unset")
+            rowCredentialUnsets.get(a.menu)?.includes(name);
+          if (credentialClear && a.operation === "unset")
             return {
               name,
               type: "string",
               input_key: "unset",
-              input_hint: wifiClearHint,
+              input_hint: credentialClearHint,
               sensitive: true,
               can_unset: true,
               advertised: available?.has(name),
@@ -8687,7 +8675,9 @@ export const routerConfigTools: ToolModule = [
                                                   ? logEmailNote.trim()
                                                   : a.menu === logActionMenu && name === "script"
                                                     ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
-                                                    : ((wifiClear ? wifiClearHint : undefined) ??
+                                                    : ((credentialClear
+                                                        ? credentialClearHint
+                                                        : undefined) ??
                                                       netinstallHint ??
                                                       shareHint ??
                                                       bgpHint?.description ??
@@ -8736,8 +8726,8 @@ export const routerConfigTools: ToolModule = [
                       : choice && !choice.some((v) => /^\d+(?:\.\d+)?$/.test(v))
                         ? "string"
                         : "string | number",
-            can_unset: wifiClear
-              ? !setter
+            can_unset: credentialClear
+              ? !setter || setter === "update_bgp_connection"
               : editor
                 ? ((editor.unset ?? rowEditFields[a.menu]?.unset)?.split(" ").includes(name) ??
                   false)

@@ -3257,6 +3257,8 @@ test("LDP instance TCP authentication uses the version-aware dedicated setter", 
     z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
   );
   expect(info.edit).toMatchObject({ tool: "set_mpls_ldp_key", selector_key: "id" });
+  expect(info.fields[0].can_unset).toBe(false);
+  expect(info.fields[0].input_hint).toContain("edit_routeros_item");
   expect(info.fields).toMatchObject([{ name: field, input_key: "tcp_md5_key", sensitive: true }]);
   expect(cliToolForQuery("/mpls ldp set *A tcp-md5-key=fixture")).toBe("set_mpls_ldp_key");
   expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
@@ -9792,6 +9794,59 @@ test.each([
   expect(failure).toMatch(/^Error:/);
   expect(failure).not.toContain("spaced");
 });
+test.each(["/mpls/ldp", "/mpls/ldp/neighbor"])(
+  "clear only disabled static TCP key overrides on %s",
+  async (menu) => {
+    const neighbor = menu.endsWith("/neighbor");
+    const tool = neighbor ? "manage_ldp_neighbor" : "edit_routeros_item";
+    const args = neighbor
+      ? { id: "*A", action: "set", confirm: true, unset: ["tcp_md5_key"] }
+      : { menu, id: "*A", confirm_target: `${menu} *A tcp-md5-key`, unset: ["tcp-md5-key"] };
+    version.minor = 25;
+    expect(await run(tool, args)).toContain("7.26");
+    version.minor = 26;
+    if (neighbor) {
+      for (const patch of [
+        { confirm: false },
+        { action: "remove" },
+        { tcp_md5_key: "private" },
+        { disabled: true },
+        { unset: ["send-targeted", "tcp-md5-key"] },
+      ])
+        expect(await run(tool, { ...args, ...patch })).toMatch(/^Error:/);
+    }
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("skipped")
+      .mockResolvedValueOnce("false")
+      .mockResolvedValueOnce("true");
+    expect(await run(tool, args)).toMatch(/^Error:/);
+    expect(await run(tool, args)).toContain("Could not verify");
+    expect(await run(tool, args)).toContain("Unset verified");
+    const script = command.mock.calls[2]![0];
+    expect(script).toContain("find where .id=*A and disabled=yes and !dynamic and !tcp-md5-key");
+    expect(script).toContain("set numbers=*A !tcp-md5-key;");
+  },
+);
+
+test("BGP key removal pins a unique disabled connection and checks the name again", async () => {
+  const tool = "update_bgp_connection";
+  const args = { name: "lab peer", unset: ["tcp_md5_key"] };
+  for (const patch of [
+    { tcp_md5_key: "private" },
+    { disabled: true },
+    { unset: ["tcp-md5-key", "remote_as"] },
+  ])
+    expect(await run(tool, { ...args, ...patch })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*1;*2").mockResolvedValueOnce("*A").mockResolvedValueOnce("true");
+  expect(await run(tool, args)).toMatch(/^Error:/);
+  expect(await run(tool, { ...args, unset: ["tcp-md5-key"] })).toContain("Unset verified");
+  expect(command.mock.calls[2]![0]).toContain(
+    'find where .id=*A and name="lab peer" and disabled=yes and !dynamic and !tcp-md5-key',
+  );
+});
+
 test("LDP instance key update requires a stable ID, confirmation and nonempty key", async () => {
   for (const input of [
     { id: "0", confirm: true, tcp_md5_key: "test" },

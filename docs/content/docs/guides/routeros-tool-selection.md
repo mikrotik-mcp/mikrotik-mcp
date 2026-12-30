@@ -1542,6 +1542,27 @@ Inspect the command, then repeat the same request with the returned `confirm_tar
 
 Use a trusted MCP client for credentials. Keep them out of `properties`, comments and reasons. A successful reset verifies saved values. Test subscriber access separately after maintenance.
 
+## Clear a routing authentication key
+
+Coordinate authentication changes with the peer. Use a disabled static row and remove only the local key. For `edit_routeros_item`, append the field name to the menu and stable ID in `confirm_target`.
+
+```json
+{
+  "menu": "/routing/ospf/interface-template",
+  "id": "*A",
+  "unset": ["auth-key"],
+  "confirm_target": "/routing/ospf/interface-template *A auth-key",
+  "reason": "Remove a retired key from the offline lab template"
+}
+```
+
+- OSPF interfaces and interface templates use `auth-key`. The authentication method and key ID can remain set.
+- RIP interface templates use `password`. An existing `key-chain` stays in place.
+- BGP connections use `tcp-md5-key`. On RouterOS v7, `update_bgp_connection` also accepts the exact connection name and `unset=["tcp-md5-key"]` without other changes.
+- LDP instances use `tcp-md5-key` on RouterOS 7.26 or later. For a static neighbor use `manage_ldp_neighbor` with `action="set"`, its stable `id`, `confirm=true` and only `tcp-md5-key` in `unset`. The instance key can still apply.
+
+The router checks that the local field is absent. Verify the effective authentication settings before enabling a row.
+
 ## Reset OSPF, RIP or LDP entries
 
 Use `reset_routeros_properties` on a disabled static entry. Read the row first and repeat the identity and selectors. Omitted settings can return to defaults. RouterOS can retain a previous comment or key validity boundary. To preview a [targeted LDP neighbor](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/neighbor/) without authentication, substitute the actual row ID and transport address.

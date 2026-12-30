@@ -1,5 +1,6 @@
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
 import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
+import { resolveSingleRowId, clearRowCredentials } from "./_row-operation";
 import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { getCapabilities } from "../core/capability-cache";
@@ -508,7 +509,7 @@ export const routingBgpTools: ToolModule = [
       'Modifies settings of an existing BGP connection by name (`/routing bgp connection set [find name="<name>"]`). ' +
       "Only supplied fields are changed; omitted fields are left unchanged. To enable or disable a connection " +
       "without touching other settings use `set_bgp_connection_enabled`. To delete a connection use " +
-      "`remove_bgp_connection`. Returns the full updated connection detail on success.",
+      '`remove_bgp_connection`. To clear the TCP key on v7, supply only name and unset=["tcp-md5-key"] on a disabled static connection. The tool verifies removal without returning credentials.',
     inputSchema: {
       new_name: replacementName,
       ...connectionOptions.schema,
@@ -564,6 +565,22 @@ export const routingBgpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating BGP connection: ${a.name}`);
       const legacy = await isRouterOS6(ctx);
+      if (!legacy && a.unset?.some((key: string) => key.replaceAll("_", "-") === "tcp-md5-key")) {
+        if (
+          a.unset.length !== 1 ||
+          Object.entries(a).some(([k, v]) => k !== "name" && k !== "unset" && v !== undefined)
+        )
+          return "Error: Clear tcp-md5-key separately on a disabled BGP connection.";
+        const path = "/routing bgp connection";
+        const id = await resolveSingleRowId(path, "name", a.name, undefined, ctx);
+        if (!id) return "Error: Expected one BGP connection with the exact name.";
+        const find = new Cmd(`${path} find where`)
+          .set(".id", id)
+          .raw("and")
+          .set("name", a.name)
+          .raw("and disabled=yes and !dynamic");
+        return clearRowCredentials(ctx, path, id, ["tcp-md5-key"], find);
+      }
       const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
       if (
         legacy &&
