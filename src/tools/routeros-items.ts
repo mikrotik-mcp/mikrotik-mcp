@@ -5,6 +5,7 @@ import {
   spectralFields,
   spectralCommonFields,
   cellularScanFields,
+  radioMetricColumns,
   capsScanColumns,
   wifiDevelFields,
   wifiHistoryFields,
@@ -697,6 +698,7 @@ const signalCommands = {
     "access-technology,signal-strength",
   ],
   "/interface/wifi/sniffer": ["/interface/wifi", "number", "size,type"],
+  "/interface/wifi/flat-snoop": ["/interface/wifi", "number", "frequency,bss-count,sta-count"],
   "/interface/wireless/snooper/flat-snoop": [
     "/interface/wireless",
     "interface",
@@ -725,6 +727,7 @@ function wifiDevelSample(raw: string) {
     : "Error: No recognized numeric WiFi readings. Driver output withheld.";
 }
 
+const surveyType = z.enum(["frequency", "bsss", "stas"]);
 const signalInput = {
   action: z.enum([
     "/interface/wifi/spectral-history",
@@ -736,9 +739,22 @@ const signalInput = {
     "/interface/lte/scan",
     "/interface/ppp-client/scan",
     "/interface/wifi/sniffer",
+    "/interface/wifi/flat-snoop",
     "/interface/wireless/snooper/flat-snoop",
   ]),
   id: stableId,
+  filter_type: z
+    .union([surveyType, z.array(surveyType).min(1).max(3)])
+    .optional()
+    .describe("WiFi flat-snoop only. One or more distinct lists. Defaults to frequency counts."),
+  filter: z
+    .enum(["beacon", "retry", "power", "protected", "to-ds", "from-ds"])
+    .optional()
+    .describe("WiFi sniffer only. Select one frame class for size and type statistics."),
+  show_frame: z
+    .literal("no")
+    .optional()
+    .describe("WiFi sniffer only. Always no to exclude frame data."),
   confirm_target: z
     .string()
     .describe(
@@ -829,21 +845,23 @@ const signalInput = {
     "Spectral history line interval from 20ms to 5s. Also accepted on WiFi spectral-scan if advertised.",
   ),
   duration: measurementTime(1, 3000).describe(
-    "CAPsMAN or cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+    "Radio measurement duration up to 3s. Defaults to 3s.",
   ),
   freeze_frame_interval: measurementTime(20, 30000).describe(
-    "CAPsMAN or cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
+    "Radio display refresh from 20ms to 30s. Must fit within the sample duration.",
   ),
   as_value: z
     .boolean()
     .optional()
     .describe(
-      "Request spectral-scan or WiFi devel results as values. CAPsMAN, cellular scan and modern WiFi spectral-scan return JSON.",
+      "Request values. CAPsMAN, cellular scan, flat-snoop, WiFi sniffer and WiFi spectral-scan return JSON.",
     ),
   without_paging: z
     .boolean()
     .optional()
-    .describe("CAPsMAN, cellular scan, WiFi spectral-scan and devel. Defaults to true."),
+    .describe(
+      "CAPsMAN, cellular scan, flat-snoop, WiFi sniffer, spectral-scan and devel on WiFi. Defaults to true.",
+    ),
   proplist: z
     .array(
       z.enum([
@@ -856,14 +874,18 @@ const signalInput = {
         "avg",
         "min",
         "max",
-        ...new Set([...capsScanColumns, ...Object.values(cellularScanFields).flat()]),
+        ...new Set([
+          ...capsScanColumns,
+          ...Object.values(cellularScanFields).flat(),
+          ...Object.values(radioMetricColumns).flat(),
+        ]),
       ]),
     )
     .min(1)
     .max(6)
     .optional()
     .describe(
-      "Spectrum, CAPsMAN or cellular scan columns. Operator and mcc-mnc require explicit selection.",
+      "Up to six columns for this radio action. Operator and mcc-mnc require explicit selection.",
     ),
 };
 // Check the public bootstrap key and any explicit MAC before opening a pairing window.
@@ -2599,7 +2621,7 @@ export const itemTools: ToolModule = [
     title: "Sample spectrum or signal quality on one radio",
     annotations: DANGEROUS,
     description:
-      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For CAPsMAN, LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. CAPsMAN scan and legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For CAPsMAN, LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. CAPsMAN scan and legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. Use operation=flat-snoop or sniffer for selectable radio metrics. WiFi flat-snoop defaults to frequency counts. WiFi sniffer returns size and type only. No SSIDs, station addresses, packet bytes or streaming.",
     inputSchema: signalInput,
     async handler(input, ctx) {
       const { action, id, confirm_target, ...options } = z.object(signalInput).parse(input);
@@ -2612,20 +2634,37 @@ export const itemTools: ToolModule = [
       if (options.unset_mode && options.mode !== undefined)
         return "Error: Supply mode or unset_mode, not both.";
       const cellular = action === "/interface/lte/scan" || action === "/interface/ppp-client/scan";
+      const metrics = radioMetricColumns[action];
+      const sniffer = action === "/interface/wifi/sniffer";
+      const survey = action === "/interface/wifi/flat-snoop";
+      const lists = [options.filter_type ?? "frequency"].flat();
+      if (new Set(lists).size !== lists.length) return "Error: Select distinct filter_type lists.";
       const allowed =
-        cellular || caps
+        cellular || caps || metrics
           ? [
               ...spectralCommonFields,
               "as-value",
               "without-paging",
               ...(caps ? ["rounds", "save-file"] : []),
+              ...(survey ? ["filter-type"] : []),
+              ...(sniffer ? ["filter", "show-frame"] : []),
             ]
           : devel
             ? wifiDevelFields
             : spectralFields[action]?.split(" ").concat(spectralCommonFields);
       const history = action.endsWith("spectral-history");
-      const columns: string[] = cellular ? [...cellularScanFields[action]] : fields.split(",");
-      if (allowed && !history && !devel && !cellular && !caps) columns.push("graph");
+      const defaults =
+        !survey || (lists.length === 1 && lists[0] === "frequency")
+          ? fields
+          : lists.includes("frequency")
+            ? "type,frequency,bss-count,sta-count,signal,noise"
+            : "type,frequency,signal,snr,noise";
+      const columns = cellular
+        ? [...cellularScanFields[action]]
+        : metrics
+          ? [...metrics]
+          : fields.split(",");
+      if (spectralFields[action] && !history) columns.push("graph");
       if (history && menu === "/interface/wireless") columns.push("interference");
       if (
         options.proplist &&
@@ -2644,8 +2683,7 @@ export const itemTools: ToolModule = [
           return "Error: Refresh interval exceeds the sample duration.";
       }
       if (
-        !devel &&
-        allowed &&
+        spectralFields[action] &&
         menu === "/interface/wifi" &&
         (!options.range ||
           !spectralRange(options.range) ||
@@ -2660,8 +2698,10 @@ export const itemTools: ToolModule = [
         .opt(
           "proplist",
           options.proplist?.join(",") ??
-            (options.value === "interference" ? "freq,interference" : fields),
+            (options.value === "interference" ? "freq,interference" : defaults),
         );
+      if (survey) cmd.set("filter-type", lists.join(","));
+      if (sniffer) cmd.set("show-frame", "no");
       const needsProbe: string[] = [];
       for (const [key, value] of Object.entries(options)) {
         if (value === undefined) continue;
@@ -2671,7 +2711,7 @@ export const itemTools: ToolModule = [
           continue;
         }
         if (!allowed?.includes(field))
-          return `Error: Unsupported spectrum option for this action: ${key}`;
+          return `Error: Unsupported radio option for this action: ${key}`;
         // Documented options absent from both the 7.25.3 and 7.26rc4 command trees.
         if (
           field === "average-samples" ||
@@ -2679,14 +2719,22 @@ export const itemTools: ToolModule = [
           (field === "interval" && !history)
         )
           needsProbe.push(field);
-        if (field === "duration" || field === "without-paging" || Array.isArray(value)) continue;
+        if (
+          field === "duration" ||
+          field === "without-paging" ||
+          field === "filter-type" ||
+          field === "show-frame" ||
+          Array.isArray(value)
+        )
+          continue;
         if (field === "as-value") cmd.raw(options.as_value ? "as-value" : undefined);
         else if (typeof value === "boolean") cmd.bool(field, value);
         else cmd.set(field, value);
       }
-      if ((await countById(cliMenu(menu), id, ctx, devel ? "bound=yes" : undefined)) !== 1)
-        return devel
-          ? "Error: WiFi devel requires one bound local WiFi interface."
+      const needsBound = devel || sniffer || survey;
+      if ((await countById(cliMenu(menu), id, ctx, needsBound ? "bound=yes" : undefined)) !== 1)
+        return needsBound
+          ? "Error: This measurement requires one bound local WiFi interface."
           : "Error: Expected one radio interface.";
       if (needsProbe.length) {
         const supported = await inspectArguments(action, ctx, true).catch(() => undefined);
@@ -2700,7 +2748,8 @@ export const itemTools: ToolModule = [
         return "Error: File prefix already exists or could not be checked. Choose a new name.";
       if (!history && options.without_paging !== false) cmd.raw("without-paging");
       const structured =
-        (caps || cellular || action === "/interface/wifi/spectral-scan") && options.as_value;
+        (caps || cellular || metrics || action === "/interface/wifi/spectral-scan") &&
+        options.as_value;
       const raw = await executeMikrotikCommand(
         structured
           ? cmd.jsonResult(true)
@@ -2719,15 +2768,19 @@ export const itemTools: ToolModule = [
       if (looksLikeError(raw) || !raw.trim())
         return "Error: No measurements. Verify driver and device support.";
       if (devel) return wifiDevelSample(raw);
-      if (/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload)\b/i.test(raw))
+      if (
+        /(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload|wlan\.addr[1-4])\b/i.test(raw)
+      )
         return "Error: Unexpected identifying fields in sample.";
       if (structured) {
         const failure = caps
           ? "Error: No CAPsMAN measurements. Verify radio support."
           : cellular
             ? "Error: No cellular measurements. Verify driver and device support."
-            : "Error: No spectrum measurements. Verify driver and device support.";
-        const result = monitorJSON(raw, options.proplist ?? fields.split(","), failure, "table");
+            : metrics
+              ? "Error: No radio metrics. Verify driver and device support."
+              : "Error: No spectrum measurements. Verify driver and device support.";
+        const result = monitorJSON(raw, options.proplist ?? defaults.split(","), failure, "table");
         if (result === "[]") return failure;
         return result.length <= 4096
           ? result

@@ -11793,7 +11793,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For CAPsMAN, LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. CAPsMAN scan and legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For CAPsMAN, LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. CAPsMAN scan and legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. Use operation=flat-snoop or sniffer for selectable radio metrics. WiFi flat-snoop defaults to frequency counts. WiFi sniffer returns size and type only. No SSIDs, station addresses, packet bytes or streaming.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11810,6 +11810,7 @@
               "/interface/lte/scan",
               "/interface/ppp-client/scan",
               "/interface/wifi/sniffer",
+              "/interface/wifi/flat-snoop",
               "/interface/wireless/snooper/flat-snoop"
             ]
           },
@@ -11817,6 +11818,34 @@
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "filter_type": {
+            "description": "WiFi flat-snoop only. One or more distinct lists. Defaults to frequency counts.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["frequency", "bsss", "stas"]
+              },
+              {
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["frequency", "bsss", "stas"]
+                }
+              }
+            ]
+          },
+          "filter": {
+            "description": "WiFi sniffer only. Select one frame class for size and type statistics.",
+            "type": "string",
+            "enum": ["beacon", "retry", "power", "protected", "to-ds", "from-ds"]
+          },
+          "show_frame": {
+            "description": "WiFi sniffer only. Always no to exclude frame data.",
+            "type": "string",
+            "const": "no"
           },
           "confirm_target": {
             "type": "string",
@@ -11940,25 +11969,25 @@
             "maxLength": 32
           },
           "duration": {
-            "description": "CAPsMAN or cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+            "description": "Radio measurement duration up to 3s. Defaults to 3s.",
             "type": "string",
             "maxLength": 32
           },
           "freeze_frame_interval": {
-            "description": "CAPsMAN or cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
+            "description": "Radio display refresh from 20ms to 30s. Must fit within the sample duration.",
             "type": "string",
             "maxLength": 32
           },
           "as_value": {
-            "description": "Request spectral-scan or WiFi devel results as values. CAPsMAN, cellular scan and modern WiFi spectral-scan return JSON.",
+            "description": "Request values. CAPsMAN, cellular scan, flat-snoop, WiFi sniffer and WiFi spectral-scan return JSON.",
             "type": "boolean"
           },
           "without_paging": {
-            "description": "CAPsMAN, cellular scan, WiFi spectral-scan and devel. Defaults to true.",
+            "description": "CAPsMAN, cellular scan, flat-snoop, WiFi sniffer, spectral-scan and devel on WiFi. Defaults to true.",
             "type": "boolean"
           },
           "proplist": {
-            "description": "Spectrum, CAPsMAN or cellular scan columns. Operator and mcc-mnc require explicit selection.",
+            "description": "Up to six columns for this radio action. Operator and mcc-mnc require explicit selection.",
             "minItems": 1,
             "maxItems": 6,
             "type": "array",
@@ -11984,7 +12013,24 @@
                 "rssi",
                 "rsrp",
                 "rsrq",
-                "signal-strength"
+                "signal-strength",
+                "type",
+                "frequency",
+                "bss-count",
+                "sta-count",
+                "signal",
+                "noise",
+                "rate-mbps",
+                "seen-frame-count",
+                "use",
+                "bitrate",
+                "frequency-network-count",
+                "frequency-station-count",
+                "noise-floor",
+                "signal-to-noise",
+                "use-of-freq",
+                "use-of-traffic",
+                "size"
               ]
             }
           },
@@ -17457,7 +17503,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17996,6 +18042,8 @@
               "show-logs",
               "frequency-scan",
               "spectral-scan",
+              "flat-snoop",
+              "sniffer",
               "sniff",
               "scan",
               "at-chat",

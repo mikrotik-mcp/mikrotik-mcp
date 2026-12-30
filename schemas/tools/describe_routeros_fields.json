@@ -537,6 +537,8 @@
         "show-logs",
         "frequency-scan",
         "spectral-scan",
+        "flat-snoop",
+        "sniffer",
         "sniff",
         "scan",
         "at-chat",

@@ -260,6 +260,12 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/wireless/sniffer/save": "file-name",
   "/interface/wireless/sniffer/sniff": "interface once proplist as-value without-paging",
   "/interface/wireless/snooper/snoop": "interface once",
+  "/interface/wireless/snooper/flat-snoop":
+    "interface duration freeze-frame-interval proplist as-value without-paging",
+  "/interface/wifi/flat-snoop":
+    "number duration filter-type freeze-frame-interval proplist as-value without-paging",
+  "/interface/wifi/sniffer":
+    "number duration filter show-frame freeze-frame-interval proplist as-value without-paging",
   "/caps-man/interface/scan":
     "interface duration rounds save-file freeze-frame-interval proplist as-value without-paging",
   "/interface/wifi/scan":

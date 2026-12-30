@@ -15,6 +15,7 @@
         "/interface/lte/scan",
         "/interface/ppp-client/scan",
         "/interface/wifi/sniffer",
+        "/interface/wifi/flat-snoop",
         "/interface/wireless/snooper/flat-snoop"
       ]
     },
@@ -22,6 +23,34 @@
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$",
       "description": "Stable .id from a fresh device listing, never a row number"
+    },
+    "filter_type": {
+      "description": "WiFi flat-snoop only. One or more distinct lists. Defaults to frequency counts.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["frequency", "bsss", "stas"]
+        },
+        {
+          "minItems": 1,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["frequency", "bsss", "stas"]
+          }
+        }
+      ]
+    },
+    "filter": {
+      "description": "WiFi sniffer only. Select one frame class for size and type statistics.",
+      "type": "string",
+      "enum": ["beacon", "retry", "power", "protected", "to-ds", "from-ds"]
+    },
+    "show_frame": {
+      "description": "WiFi sniffer only. Always no to exclude frame data.",
+      "type": "string",
+      "const": "no"
     },
     "confirm_target": {
       "type": "string",
@@ -135,25 +164,25 @@
       "maxLength": 32
     },
     "duration": {
-      "description": "CAPsMAN or cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+      "description": "Radio measurement duration up to 3s. Defaults to 3s.",
       "type": "string",
       "maxLength": 32
     },
     "freeze_frame_interval": {
-      "description": "CAPsMAN or cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
+      "description": "Radio display refresh from 20ms to 30s. Must fit within the sample duration.",
       "type": "string",
       "maxLength": 32
     },
     "as_value": {
-      "description": "Request spectral-scan or WiFi devel results as values. CAPsMAN, cellular scan and modern WiFi spectral-scan return JSON.",
+      "description": "Request values. CAPsMAN, cellular scan, flat-snoop, WiFi sniffer and WiFi spectral-scan return JSON.",
       "type": "boolean"
     },
     "without_paging": {
-      "description": "CAPsMAN, cellular scan, WiFi spectral-scan and devel. Defaults to true.",
+      "description": "CAPsMAN, cellular scan, flat-snoop, WiFi sniffer, spectral-scan and devel on WiFi. Defaults to true.",
       "type": "boolean"
     },
     "proplist": {
-      "description": "Spectrum, CAPsMAN or cellular scan columns. Operator and mcc-mnc require explicit selection.",
+      "description": "Up to six columns for this radio action. Operator and mcc-mnc require explicit selection.",
       "minItems": 1,
       "maxItems": 6,
       "type": "array",
@@ -179,7 +208,24 @@
           "rssi",
           "rsrp",
           "rsrq",
-          "signal-strength"
+          "signal-strength",
+          "type",
+          "frequency",
+          "bss-count",
+          "sta-count",
+          "signal",
+          "noise",
+          "rate-mbps",
+          "seen-frame-count",
+          "use",
+          "bitrate",
+          "frequency-network-count",
+          "frequency-station-count",
+          "noise-floor",
+          "signal-to-noise",
+          "use-of-freq",
+          "use-of-traffic",
+          "size"
         ]
       }
     },

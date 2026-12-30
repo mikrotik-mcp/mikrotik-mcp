@@ -970,6 +970,35 @@ export const cellularScanFields = {
   "/interface/ppp-client/scan": ["operator", "mcc-mnc", "access-technology", "signal-strength"],
 } as const;
 
+/** Radio measurements exclude network names, station identifiers and frame contents. */
+export const radioMetricColumns: Readonly<Record<string, readonly string[]>> = {
+  "/interface/wifi/flat-snoop": [
+    "type",
+    "frequency",
+    "bss-count",
+    "sta-count",
+    "signal",
+    "snr",
+    "noise",
+    "rate-mbps",
+    "seen-frame-count",
+  ],
+  "/interface/wireless/snooper/flat-snoop": [
+    "type",
+    "channel",
+    "use",
+    "bitrate",
+    "frequency-network-count",
+    "frequency-station-count",
+    "noise-floor",
+    "signal-strength",
+    "signal-to-noise",
+    "use-of-freq",
+    "use-of-traffic",
+  ],
+  "/interface/wifi/sniffer": ["size", "type"],
+};
+
 export const wifiScanColumns = [
   "address",
   "ssid",
@@ -1006,7 +1035,7 @@ export const radioScanFields: Readonly<
   Record<string, { values: string; selector: string; tool: string }>
 > = {
   ...Object.fromEntries(
-    Object.entries(cellularScanFields).map(([path, fields]) => [
+    Object.entries({ ...cellularScanFields, ...radioMetricColumns }).map(([path, fields]) => [
       path,
       { values: fields.join(" "), selector: "id", tool: "sample_routeros_radio" },
     ]),
@@ -3887,6 +3916,9 @@ export const dedicatedOperations = new Map<string, string>([
   ["/interface/wireless/sniffer/save", "save_lab_radio_headers"],
   ["/interface/wireless/sniffer/sniff", "measure_legacy_radio_counters"],
   ["/interface/wireless/snooper/snoop", "measure_legacy_channel_load"],
+  ["/interface/wireless/snooper/flat-snoop", "sample_routeros_radio"],
+  ["/interface/wifi/flat-snoop", "sample_routeros_radio"],
+  ["/interface/wifi/sniffer", "sample_routeros_radio"],
   ["/caps-man/interface/scan", "sample_routeros_radio"],
   ["/interface/wifi/scan", "scan_wireless_networks"],
   ["/interface/wireless/scan", "scan_wireless_networks"],

@@ -2657,6 +2657,31 @@ The optional [user command](https://manual.mikrotik.com/docs/cli-reference/inter
 
 ## Sample WiFi driver diagnostics
 
+Radio measurements can interrupt service. Use an authorized local radio with an independent management route. To see the available columns before sampling, call `describe_routeros_fields` with the menu, operation and `live=true`. This checks completion without starting a measurement.
+
+For a [WiFi frequency survey](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/flat-snoop/), pass the current bound radio ID to `sample_routeros_radio`. Replace `*2` in both places.
+
+```json
+{
+  "action": "/interface/wifi/flat-snoop",
+  "id": "*2",
+  "confirm_target": "/interface/wifi/flat-snoop *2",
+  "duration": "2s",
+  "freeze_frame_interval": "1s",
+  "filter_type": "frequency",
+  "proplist": ["frequency", "bss-count", "sta-count"],
+  "as_value": true
+}
+```
+
+The default survey reports access point and station counts per frequency. Use `filter_type` with `bsss` for access point signal metrics, `stas` for station metrics or an array of distinct list names. Include `type` to distinguish rows when combining lists. Choose up to six columns. The default measurement window is three seconds and the refresh interval must fit inside it.
+
+For [legacy Wireless](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/snooper/flat-snoop/), use `/interface/wireless/snooper/flat-snoop` in both `action` and `confirm_target`, supply the legacy interface ID and omit `filter_type`. For channel load, select `channel`, `use`, `noise-floor`, `frequency-network-count` and `frequency-station-count`.
+
+The [WiFi sniffer](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/sniffer/) requires a capable bound radio. The action `/interface/wifi/sniffer` returns only `size` and `type`. The optional `filter` accepts a single named frame class such as `retry`. The tool sets `show_frame` to `no` and excludes file recording and streaming.
+
+## Read WiFi development metrics
+
 Use `sample_routeros_radio` with [`/interface/wifi/devel`](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/devel/) on a bound interface. Read its current `.id` from `read_routeros_table` on `/interface/wifi`. Confirm the exact ID with the operator before sampling. The driver may interrupt service.
 
 ```json

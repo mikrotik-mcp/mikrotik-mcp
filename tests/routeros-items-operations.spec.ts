@@ -803,6 +803,142 @@ test.each([
 const spectrum = (action: string, opts: Record<string, unknown> = {}) =>
   run("sample_routeros_radio", { action, id: "*2", confirm_target: `${action} *2`, ...opts });
 
+const wifiSurvey = "/interface/wifi/flat-snoop";
+const legacySurvey = "/interface/wireless/snooper/flat-snoop";
+const wifiSniffer = "/interface/wifi/sniffer";
+
+test.each([
+  [wifiSurvey, "number", "filter-type", "sta-count", 9],
+  [legacySurvey, "interface", "duration", "noise-floor", 11],
+  [wifiSniffer, "number", "show-frame", "size", 2],
+] as const)(
+  "discover %s columns and driver selector without measuring",
+  async (action, selector, arg, field, count) => {
+    const { bindings } = await import("../src/tools/operations/coverage");
+    const { cliToolForQuery } = await import("../src/core/tool-search");
+    const tool = "sample_routeros_radio";
+    expect(cliToolForQuery(action)).toBe(tool);
+    expect(bindings(action, [])[0]).toMatchObject({
+      tool,
+      fields: expect.arrayContaining([
+        selector,
+        arg,
+        "proplist",
+        "as-value",
+        "freeze-frame-interval",
+        "without-paging",
+      ]),
+    });
+    const menu = action.slice(0, action.lastIndexOf("/"));
+    const operation = action.slice(menu.length + 1);
+    command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation, live: true })),
+    );
+    expect(doc.monitor).toMatchObject({
+      tool,
+      selector_key: "id",
+      id_required: true,
+      fixed_arguments: { action },
+    });
+    expect(doc.fields).toHaveLength(count);
+    expect(doc.fields).toContainEqual({ name: field, input_key: "proplist", advertised: true });
+    expect(doc.warning).toContain("confirm_target");
+    expect(doc.warning).not.toContain("range in MHz");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `input="/${action.slice(1).replaceAll("/", " ")} proplist="`,
+    );
+  },
+);
+
+test("WiFi surveys default to frequency counts and require a bound local radio", async () => {
+  command.mockResolvedValueOnce("0");
+  expect(await spectrum(wifiSurvey)).toContain("bound local WiFi");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "/interface wifi print count-only where .id=*2 and bound=yes",
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"frequency":5200,"bss-count":1,"sta-count":0,"other":2}');
+  expect(await spectrum(wifiSurvey, { as_value: true })).toBe(
+    '{"frequency":5200,"bss-count":1,"sta-count":0}',
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "flat-snoop number=*2 duration=3s proplist=frequency,bss-count,sta-count filter-type=frequency",
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('[{"signal":-51,"snr":19,"type":"bss"}]');
+  expect(
+    await spectrum(wifiSurvey, {
+      filter_type: ["bsss", "stas"],
+      proplist: ["signal", "snr"],
+      duration: "2s",
+      freeze_frame_interval: "1s",
+      without_paging: false,
+      as_value: true,
+    }),
+  ).toBe('[{"signal":-51,"snr":19}]');
+  const cmd = command.mock.calls.at(-1)?.[0];
+  expect(cmd).toContain("duration=2s proplist=signal,snr filter-type=bsss,stas");
+  expect(cmd).toContain("freeze-frame-interval=1s");
+  expect(cmd).not.toContain("without-paging");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('[{"type":"freq","sta-count":2},{"type":"sta","signal":-51}]');
+  expect(await spectrum(wifiSurvey, { filter_type: ["frequency", "stas"], as_value: true })).toBe(
+    '[{"type":"freq","sta-count":2},{"type":"sta","signal":-51}]',
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "proplist=type,frequency,bss-count,sta-count,signal,noise",
+  );
+});
+
+test("legacy surveys use the wireless interface while WiFi sniffer suppresses frame contents", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('[{"use":0,"noise-floor":-93}]');
+  expect(await spectrum(legacySurvey, { as_value: true, proplist: ["use", "noise-floor"] })).toBe(
+    '[{"use":0,"noise-floor":-93}]',
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("/interface wireless print count-only");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "snooper flat-snoop interface=*2 duration=3s proplist=use,noise-floor",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"type":"data","size":50}');
+  expect(await spectrum(wifiSniffer, { filter: "retry", as_value: true, proplist: ["size"] })).toBe(
+    '{"size":50}',
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "sniffer number=*2 duration=3s proplist=size show-frame=no filter=retry",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("wlan.addr1=private");
+  expect(await spectrum(wifiSniffer)).toMatch(/^Error:(?!.*private)/);
+});
+
+test("radio filters reject mismatched drivers, identity columns and unbounded measurements", async () => {
+  for (const opts of [
+    { filter_type: "bss" },
+    { filter_type: [] },
+    { duration: "4s" },
+    { filter: "retry;quit" },
+    { show_frame: "yes" },
+    { proplist: ["ssid"] },
+  ])
+    await expect(spectrum(wifiSurvey, opts)).rejects.toThrow();
+  for (const [action, opts] of [
+    [wifiSurvey, { filter_type: ["stas", "stas"] }],
+    [wifiSurvey, { range: "2400-2500" }],
+    [wifiSurvey, { filter: "retry" }],
+    [legacySurvey, { filter_type: "frequency" }],
+    [wifiSniffer, { proplist: ["frequency"] }],
+    [wifiSniffer, { duration: "1s", freeze_frame_interval: "2s" }],
+    ["/interface/wifi/devel", { show_frame: "no" }],
+  ] as const)
+    expect(await spectrum(action, opts)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("CAPsMAN keeps only signal columns and binds any new file to explicit confirmation", async () => {
   const action = "/caps-man/interface/scan";
   for (const opts of [{ proplist: ["ssid"] }, { rounds: 31 }, { save_file: "../report" }])

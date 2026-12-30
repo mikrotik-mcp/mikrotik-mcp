@@ -581,8 +581,6 @@ tableRoutes.set("tool snmp-get", "check_snmp_health");
 tableRoutes.set("system keymat-provider qkd-get-key-with-ids", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-key", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-status", "check_qkd_provider");
-tableRoutes.set("interface wireless snooper flat-snoop", "sample_routeros_radio");
-tableRoutes.set("interface wifi sniffer", "sample_routeros_radio");
 tableRoutes.set("interface ppp-client scan", "sample_routeros_radio");
 tableRoutes.set("interface lte scan", "sample_routeros_radio");
 tableRoutes.set("interface wireless spectral-scan", "sample_routeros_radio");
