@@ -299,6 +299,8 @@ import {
   legacyRadioReset,
   nv2Credentials,
   wifiVersionError,
+  capsModes,
+  capsRateFields,
   wifiMacCaching,
   wifiInterimUpdate,
   wifiSignalGrace,
@@ -993,6 +995,79 @@ const matchPort = scalarText(
     })
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
+/** Reject fractional kHz and fractional seconds before RouterOS silently truncates them. */
+function capsFrequency(secondary: boolean) {
+  return scalarText(
+    z
+      .string()
+      .refine(
+        (value) =>
+          !value ||
+          value
+            .split(",")
+            .every(
+              (item) =>
+                (secondary && item === "disabled") ||
+                (/^\d+(?:\.\d{1,3})?$/.test(item) && Number(item) <= 4294967.295),
+            ),
+      )
+      .describe(
+        `Use comma-separated MHz from 0 to 4294967.295 with up to three decimals${secondary ? " or disabled" : ""}.`,
+      ),
+  );
+}
+const capsChannelFields = {
+  frequency: capsFrequency(false),
+  "secondary-frequency": capsFrequency(true),
+  "tx-power": integer(-30, 40).describe("Use -30..40 dBm."),
+  "reselect-interval": scalarText(
+    z
+      .string()
+      .refine((value) => {
+        const parts = value.split("..");
+        return (
+          parts.length <= 2 &&
+          parts.every((item) => {
+            const n = routerOSDurationNanos(item);
+            return (
+              n !== null &&
+              n % 1000000000n === 0n &&
+              n >= 1000000000n &&
+              n <= 25920000n * 1000000000n
+            );
+          })
+        );
+      })
+      .describe(
+        "Use a whole-second interval or range such as 1h..2h. Each endpoint must be between 1s and 300d.",
+      ),
+  ),
+};
+const capsMtu = integer(32, 2290).describe("Use 32..2290 bytes.");
+const capsDataFields = {
+  mtu: capsMtu,
+  l2mtu: capsMtu,
+  "bridge-cost": integer(1, 200000000).describe("Use 1..200000000."),
+  "bridge-horizon": integer(0, 4294967295)
+    .or(z.literal("none"))
+    .describe("Use none or 0..4294967295."),
+  "vlan-id": integer(1, 4095).describe("Use VLAN ID 1..4095."),
+};
+const capsOverrides = Object.fromEntries(
+  Object.entries({
+    channel: capsChannelFields,
+    rates: capsRateFields,
+    datapath: capsDataFields,
+  }).flatMap(([prefix, fields]) =>
+    Object.entries(fields).map(([field, schema]) => [`${prefix}.${field}`, schema] as const),
+  ),
+);
+const capsInterfaceFields = {
+  ...capsOverrides,
+  mtu: capsMtu,
+  l2mtu: capsMtu,
+  "configuration.ssid": wifiTiming.ssid,
+};
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
   [systemDashboard]: {
     "uplink-interfaces": z
@@ -1453,9 +1528,17 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     days: wifiDays,
   },
   "/caps-man/access-list": accessSignal,
-  "/caps-man/configuration": { ssid: wifiTiming.ssid },
-  "/caps-man/interface": { "configuration.ssid": wifiTiming.ssid },
-  "/caps-man/actual-interface-configuration": { "configuration.ssid": wifiTiming.ssid },
+  "/caps-man/aaa": {
+    "mac-caching": scalarText(wholeSecondTimer("disabled", 1)),
+    "interim-update": scalarText(wifiInterimUpdate),
+  },
+  "/caps-man/channel": capsChannelFields,
+  "/caps-man/datapath": capsDataFields,
+  "/caps-man/rates": capsRateFields,
+  "/caps-man/provisioning": { "hw-supported-modes": capsModes },
+  "/caps-man/configuration": { ...capsOverrides, ssid: wifiTiming.ssid },
+  "/caps-man/interface": capsInterfaceFields,
+  "/caps-man/actual-interface-configuration": capsInterfaceFields,
   "/interface/wireless/access-list": {
     ...accessSignal,
     "ap-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
@@ -4784,7 +4867,13 @@ export const routerConfigTools: ToolModule = [
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const firewall = Object.hasOwn(firewallResetFields, menu);
       const wifiList = Object.hasOwn(wifiListResetFields, menu);
-      const profile = wifiList || Object.hasOwn(wifiResetFields, menu);
+      const shared = sharedCapsProfile(menu);
+      const profile =
+        shared ||
+        menu === "/caps-man/manager/interface" ||
+        menu === "/caps-man/provisioning" ||
+        wifiList ||
+        Object.hasOwn(wifiResetFields, menu);
       const bgp = Object.hasOwn(bgpResetFields, menu);
       const routing = Object.hasOwn(routingResetFields, menu);
       const manager = Object.hasOwn(managerResetFields, menu);
@@ -4878,7 +4967,6 @@ export const routerConfigTools: ToolModule = [
         )
       )
         return "Error: Supply WiFi credentials only with the matching WiFi reset properties.";
-      const shared = sharedCapsProfile(menu);
       const cmr = cmrSettings(menu);
       if (cmr_identity_secret && (!cmr || properties?.enabled !== false))
         return "Error: Restore a CMR identity only on a disabled role with enabled=false.";
@@ -4891,6 +4979,15 @@ export const routerConfigTools: ToolModule = [
           }`
         : undefined;
       const warning =
+        (menu === "/caps-man/manager/interface"
+          ? "Repeat the current interface, disabled=true and forbid. Only custom static disabled rules can be reset."
+          : undefined) ??
+        (menu === "/caps-man/provisioning"
+          ? "Repeat the current radio-mac, disabled=true and action. Reset can clear matching conditions and profile assignments."
+          : undefined) ??
+        (menu === "/caps-man/aaa"
+          ? "Reset restores omitted accounting and MAC authentication defaults. Check clients before confirming."
+          : undefined) ??
         (menu === systemDashboard
           ? "Omit uplink-interfaces to clear the dashboard override. An empty string explicitly selects no uplinks."
           : undefined) ??
@@ -4929,7 +5026,7 @@ export const routerConfigTools: ToolModule = [
             : wifiList
               ? "Supply disabled=true and the existing MAC and mask for access rules, interface for connection rules or group for multi-passphrases. Repeat the access decision or connect flag. Supply replacement keys separately. Omitted matchers, isolation, VLAN and expiry settings can be cleared. Review before enabling."
               : shared
-                ? "Supply the current name of a CAPsMAN profile with no interface, configuration or provisioning references. Reset can remove security settings. Replace a stored WPA2 key explicitly with wifi_passphrase."
+                ? "Supply the current name of a CAPsMAN profile with no interface, configuration or provisioning references. Omitted channel, rate, VLAN and security settings can be cleared. Comments, MTU and ARP can persist. Replace any stored WPA2 key explicitly with wifi_passphrase."
                 : bgp
                   ? "Specify the current name and disabled=true. On connections include instance, local.role and an explicit replacement for any TCP key. Omitting remote.address selects unnumbered BGP on the specified local.address interface. Reset can remove remote AS restrictions, filters and inherited policy. Comments, connect, listen and TTL settings can persist. Review all template consumers before enabling."
                   : profile
@@ -6195,7 +6292,8 @@ export const routerConfigTools: ToolModule = [
       if (
         verifySnmp ||
         cmr ||
-        ((verifyCrl || wifiControl(menu) || menu === systemDashboard) && !looksLikeError(result))
+        ((verifyCrl || wifiControl(menu) || menu === systemDashboard || menu === "/caps-man/aaa") &&
+          !looksLikeError(result))
       ) {
         const label = cmr
           ? "CMR"
@@ -6205,7 +6303,9 @@ export const routerConfigTools: ToolModule = [
               ? "Certificate"
               : menu === systemDashboard
                 ? "dashboard"
-                : "WiFi";
+                : menu === "/caps-man/aaa"
+                  ? "CAPsMAN AAA"
+                  : "WiFi";
         const { values, switches } = fieldsOf(serviceResetFields[menu]!);
         if (verifyCrl) values.push("current-defaults");
         const state = await readServiceState(

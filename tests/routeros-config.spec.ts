@@ -89,6 +89,8 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/caps-man/rates")
+    return { properties: { basic: "1Mbps" }, expected: "basic=1Mbps" };
   if (menu === dashboardMenu)
     return { properties: { "uplink-interfaces": "" }, expected: 'uplink-interfaces=""' };
   if (menu === wifiHistoryMenu)
@@ -225,6 +227,16 @@ test("each singleton previews its exact field set and emits only the confirmed p
     command.mockResolvedValueOnce("");
     if (menu === "/system/health/settings" || menu === bootMenu || menu === wifiHistoryMenu)
       command.mockResolvedValueOnce(JSON.stringify(properties));
+    if (menu === "/caps-man/aaa")
+      command.mockResolvedValueOnce(
+        JSON.stringify({
+          "mac-format": "XX",
+          "mac-mode": "as-username",
+          "interim-update": "disabled",
+          "mac-caching": "disabled",
+          ...properties,
+        }),
+      );
     if (menu === dashboardMenu) command.mockResolvedValueOnce('{"uplink-interfaces":[]}');
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
@@ -6615,6 +6627,142 @@ test("CMR checks the two distinct disabled SAE values and the ordered label expr
   expect(await run(resetTool, confirmed)).toContain("unconfirmed");
 });
 
+test.each([
+  [
+    "channel",
+    {
+      frequency: "5180.125,5220",
+      "secondary-frequency": "0,5500",
+      "reselect-interval": "60m..120m",
+    },
+    {
+      frequency: [5180125, 5220000],
+      "secondary-frequency": ["disabled", "5500"],
+      "reselect-interval": "1h..2h",
+    },
+  ],
+  [
+    "datapath",
+    { "bridge-horizon": "none", "vlan-id": 4095 },
+    { "bridge-horizon": 0, "vlan-id": 4095 },
+  ],
+  [
+    "rates",
+    { basic: "6Mbps,1Mbps", "ht-basic-mcs": "mcs-23,mcs-0", "vht-supported-mcs": "mcs0-9,none" },
+    {
+      basic: ["1Mbps", "6Mbps"],
+      "ht-basic-mcs": ["mcs-0", "mcs-23"],
+      "vht-supported-mcs": ["mcs0-9", "none"],
+    },
+  ],
+] as const)(
+  "CAPsMAN %s rechecks both profile consumers and compares the stored values",
+  async (key, changes, saved) => {
+    const menu = `/caps-man/${key}`,
+      id = "*A",
+      name = 'Lab "test"';
+    const row = { ".id": id, name };
+    const request = { menu, id, properties: { name, ...changes } };
+    profileRead(menu, row, { ...row, ...saved });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    for (const path of ["configuration", "interface"])
+      expect(plan.command).toContain(`/caps-man ${path} find where ${key}="Lab \\"test\\""`);
+    expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+      "verified",
+    );
+    profileRead(menu, row);
+    expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+      "unconfirmed",
+    );
+    profileRead(menu, { ...row, name: "other" });
+    expect(await run(resetTool, request)).toContain("Remove references");
+    expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+  },
+);
+
+test.each([
+  ["manager/interface", { interface: "ether1", forbid: true }, { dynamic: false }],
+  ["provisioning", { "radio-mac": "02:00:00:11:22:33", action: "none" }, {}],
+] as const)(
+  "CAPsMAN %s checks identity and disabled state before reset",
+  async (key, fields, flags) => {
+    const menu = `/caps-man/${key}`,
+      id = "*A",
+      properties = { ...fields, disabled: true };
+    const req = { menu, id, properties };
+    const row = { ".id": id, ...flags, ...properties };
+    profileRead(menu, row);
+    const plan = JSON.parse(z.string().parse(await run(resetTool, req)));
+    expect(plan.command).toContain("and disabled=yes");
+    if (key === "manager/interface") expect(plan.command).toContain("and !default and !dynamic");
+    expect(await run(resetTool, { ...req, confirm_target: plan.confirm_target })).toContain(
+      "verified",
+    );
+    profileRead(menu, { ...row, disabled: false });
+    expect(await run(resetTool, req)).toMatch(/^Error:/);
+    expect(await run(resetTool, { ...req, properties: fields })).toContain("disabled=true");
+    expect(command.mock.calls.some(([cmd]) => cmd.includes(" reset numbers="))).toBe(false);
+  },
+);
+
+test.each([
+  ["aaa", "interim-update", "500ms"],
+  ["aaa", "mac-caching", "1.5s"],
+  ["channel", "frequency", "5180.1234"],
+  ["channel", "secondary-frequency", "disabled,4294967.296"],
+  ["channel", "reselect-interval", "1m..301d"],
+  ["channel", "reselect-interval", "1500ms"],
+  ["configuration", "channel.tx-power", 41],
+  ["configuration", "datapath.mtu", 31],
+  ["interface", "rates.basic", "3Mbps"],
+  ["actual-interface-configuration", "channel.frequency", "-1"],
+  ["datapath", "bridge-cost", 200000001],
+  ["datapath", "vlan-id", 0],
+  ["rates", "ht-supported-mcs", "mcs-24"],
+  ["rates", "vht-basic-mcs", "mcs0-10"],
+  ["provisioning", "hw-supported-modes", "ax"],
+] as const)("CAPsMAN rejects %s %s=%s before device I/O", async (key, field, value) => {
+  const menu = `/caps-man/${key}`,
+    properties = { [field]: value };
+  const args = key === "aaa" ? { menu, properties } : { menu, properties, id: "*A" };
+  expect(await run(resetTool, args)).toContain(`Error: ${field}`);
+  expect(
+    await (key === "aaa"
+      ? run("configure_routeros_settings", { ...args, confirm_menu: menu })
+      : run("edit_routeros_item", { ...args, confirm_target: `${menu} *A` })),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("CAPsMAN AAA compares both timers after reset including disabled", async () => {
+  const menu = "/caps-man/aaa";
+  const properties = {
+    "interim-update": "disabled",
+    "mac-caching": "2w",
+    "called-format": "mac:ssid",
+    "mac-format": "XX:XX:XX:XX:XX:XX",
+    "mac-mode": "as-username",
+  };
+  const inspect = ["self reset cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join(
+    "\n",
+  );
+  const read = () =>
+    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(JSON.stringify(properties));
+  read();
+  const plan = JSON.parse(z.string().parse(await run(resetTool, { menu, properties })));
+  for (const [timer, result] of [
+    ["14d", "verified"],
+    ["disabled", "unconfirmed"],
+  ]) {
+    read()
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify({ ...properties, "mac-caching": timer }));
+    expect(
+      await run(resetTool, { menu, properties, confirm_target: plan.confirm_target }),
+    ).toContain(result);
+  }
+});
+
 test.each(Object.keys(wifiResetFields))(
   "%s reset previews each WiFi override without writing",
   async (menu) => {
@@ -6632,6 +6780,14 @@ test.each(Object.keys(wifiResetFields))(
       "mac-address": "02:00:00:00:AA:02",
       "interworking.hessid": "02:00:00:00:AA:03",
       "configuration.beacon-interval": "125ms",
+      "rates.basic": "1Mbps",
+      "rates.supported": "1Mbps",
+      "rates.ht-basic-mcs": "mcs-1",
+      "rates.ht-supported-mcs": "mcs-1",
+      "rates.vht-basic-mcs": "mcs0-7",
+      "rates.vht-supported-mcs": "mcs0-7",
+      "datapath.mtu": 1400,
+      "datapath.l2mtu": 1600,
       "channel.band": "5ghz-ax",
       "channel.width": "20mhz",
       "configuration.mode": "ap",

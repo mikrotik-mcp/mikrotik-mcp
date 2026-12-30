@@ -51,10 +51,10 @@ const distance = z
   .describe("Link distance in km. Legacy wireless also accepts dynamic or indoors.");
 const power = z.number().int().min(-30).max(40);
 const gain = uint.max(50);
-function list(choices: string[]) {
-  return value
+function list(choices: string[], allowEmpty = false) {
+  return (allowEmpty ? z.string() : value)
     .refine(
-      (input) => input.split(",").every((item) => choices.includes(item)),
+      (input) => (allowEmpty && !input) || input.split(",").every((item) => choices.includes(item)),
       "Invalid list value",
     )
     .describe(`Comma-separated values from ${choices.join(", ")}`);
@@ -62,18 +62,29 @@ function list(choices: string[]) {
 export const wifiDays = list(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]);
 const chains = list(["0", "1", "2", "3", "4", "5", "6", "7"]);
 const htMcs = value.regex(/^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$/);
-const vhtMcs = list(["none", "mcs0-7", "mcs0-8", "mcs0-9"]);
-const agRates = list([
-  "6Mbps",
-  "9Mbps",
-  "12Mbps",
-  "18Mbps",
-  "24Mbps",
-  "36Mbps",
-  "48Mbps",
-  "54Mbps",
-]);
-const bRates = list(["1Mbps", "2Mbps", "5.5Mbps", "11Mbps"]);
+const vhtOptions = ["none", "mcs0-7", "mcs0-8", "mcs0-9"];
+const vhtMcs = list(vhtOptions);
+const agRatesList = ["6Mbps", "9Mbps", "12Mbps", "18Mbps", "24Mbps", "36Mbps", "48Mbps", "54Mbps"];
+const bRatesList = ["1Mbps", "2Mbps", "5.5Mbps", "11Mbps"];
+const agRates = list(agRatesList);
+const bRates = list(bRatesList);
+
+// Legacy CAPsMAN exposes HT MCS 0..23. Standalone wireless has a wider range.
+const capsRates = list([...bRatesList, ...agRatesList], true);
+const capsHt = list(
+  Array.from({ length: 24 }, (_, i) => `mcs-${i}`),
+  true,
+);
+const capsVht = list(vhtOptions, true);
+export const capsRateFields = {
+  basic: capsRates,
+  supported: capsRates,
+  "ht-basic-mcs": capsHt,
+  "ht-supported-mcs": capsHt,
+  "vht-basic-mcs": capsVht,
+  "vht-supported-mcs": capsVht,
+};
+export const capsModes = list(["a", "a-turbo", "an", "ac", "b", "g", "g-turbo", "gn"], true);
 export const wifiMode = z.enum([
   "ap",
   "meshpoint",

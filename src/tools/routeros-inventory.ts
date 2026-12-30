@@ -126,6 +126,12 @@ type ValueInput = z.infer<z.ZodObject<typeof valueInput>> & {
 };
 
 // CHR casts values such as 64512:148 to time before JSON serialization.
+// CAPsMAN uses kHz for native primary frequency arrays. Secondary channels already use MHz.
+function capsFrequencyKey(menu: string) {
+  if (menu === "/caps-man/channel") return "frequency";
+  if (menu.startsWith("/caps-man/")) return "channel.frequency";
+}
+
 function displayedTextField(menu: string, field: string) {
   // Native queue scalars are in thousandths. Simple queue pairs already include the decimal.
   if (menu === "/queue/tree") return field === "bucket-size";
@@ -215,7 +221,17 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
       return "Error: Check the Ethernet ID and switch hardware. CHR does not expose this field.";
     return "Error: Value unavailable. Check the row, field and menu support.";
   }
-  const value = raw.slice(6).replace(/\r?\n$/, "");
+  let value = raw.slice(6).replace(/\r?\n$/, "");
+  if (
+    a.value_name === capsFrequencyKey(a.menu) &&
+    a.as_string === undefined &&
+    a.as_string_value === undefined &&
+    /^\d+(?:;\d+)*$/.test(value)
+  )
+    value = value
+      .split(";")
+      .map((khz) => Number(khz) / 1000)
+      .join(",");
   return JSON.stringify({
     menu: a.menu,
     id: a.id,
@@ -1002,6 +1018,11 @@ export const inventoryTools: ToolModule = [
             if (Object.hasOwn(row, source))
               item[key] =
                 health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
+          const frequency = capsFrequencyKey(a.menu);
+          if (frequency && Array.isArray(item[frequency]))
+            item[frequency] = item[frequency].map((khz) =>
+              typeof khz === "number" ? khz / 1000 : khz,
+            );
           if (filePrefix && typeof item.name === "string")
             item.name = relativeName(item.name, filePrefix);
           if (a.menu === "/user-manager/profile" && item.price !== undefined && !legacy)

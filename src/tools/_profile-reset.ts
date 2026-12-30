@@ -83,22 +83,59 @@ function sameDuration(value: unknown, want: Values[string]) {
   return duration !== null && routerOSDurationNanos(String(value)) === duration;
 }
 
+/** CAPsMAN reports primary frequencies in kHz and stores legacy rate masks in canonical order. */
+function capsMatches(key: string, value: unknown, want: Values[string]) {
+  const field = key.split(".").at(-1)!;
+  if (field === "bridge-horizon" && want === "none") return value === 0;
+  if (field === "reselect-interval") {
+    const [min, max = min] = String(want).split("..");
+    const [low, high = low] = String(value).split("..");
+    return sameDuration(low, min!) && sameDuration(high, max!);
+  }
+  if (Array.isArray(value)) {
+    if (want === "") return !value.length;
+    const items = String(want).split(",");
+    if (field === "frequency" || field === "secondary-frequency")
+      return (
+        value.length === items.length &&
+        items.every((s, i) =>
+          field === "frequency"
+            ? value[i] === Math.round(Number(s) * 1000)
+            : value[i] === "disabled"
+              ? s === "disabled" || Number(s) === 0
+              : Number(value[i]) === Number(s),
+        )
+      );
+    if (["basic", "supported", "ht-basic-mcs", "ht-supported-mcs"].includes(field))
+      return (
+        JSON.stringify(value.map(String).sort()) === JSON.stringify([...new Set(items)].sort())
+      );
+  }
+  return matches(key, value, want);
+}
+
 /** CAPsMAN profiles have no disabled flag and can affect multiple provisioned radios. */
 export function sharedCapsProfile(menu: string) {
-  return menu === "/caps-man/configuration" || menu === "/caps-man/security";
+  return [
+    "/caps-man/configuration",
+    "/caps-man/security",
+    "/caps-man/channel",
+    "/caps-man/rates",
+    "/caps-man/datapath",
+  ].includes(menu);
 }
 
 /** Match a reference anywhere in the slave list, including disabled provisioning rules. */
 function capsUnused(menu: string, name: string) {
-  const security = menu === "/caps-man/security";
-  const field = security ? "security" : "configuration";
+  const field = menu.slice("/caps-man/".length);
   const value = quoted(name);
   const interfaces = new Cmd("/caps-man interface find where").raw(`${field}=${value}`);
-  const profiles = security
-    ? new Cmd("/caps-man configuration find where").raw(`security=${value}`)
-    : new Cmd("/caps-man provisioning find where").raw(
-        `master-configuration=${value} or ${value} in slave-configurations`,
-      );
+  const profiles =
+    field !== "configuration"
+      ? new Cmd("/caps-man configuration find where").raw(`${field}=${value}`)
+      : new Cmd("/caps-man provisioning find where").raw(
+          `master-configuration=${value} or ${value} in slave-configurations`,
+        );
   return ` and [:len [${interfaces.build()}]]=0 and [:len [${profiles.build()}]]=0`;
 }
 
@@ -325,7 +362,12 @@ export async function profileReset(
   const legacy = menu === "/interface/wireless/access-list";
   const connect = menu.endsWith("/connect-list");
   const group = menu.endsWith("/multi-passphrase");
-  const iface = menu === "/interface/wifi" || (caps && !shared && !access);
+  const provisioning = menu === "/caps-man/provisioning";
+  const listener = menu === "/caps-man/manager/interface";
+  const iface =
+    menu === "/interface/wifi" ||
+    menu === "/caps-man/interface" ||
+    menu === "/caps-man/actual-interface-configuration";
   // Actual configuration hides profile names that can change between preview and execution.
   const source = menu === "/caps-man/actual-interface-configuration" ? "/caps-man interface" : path;
   const bgp = menu.startsWith("/routing/bgp/");
@@ -347,22 +389,25 @@ export async function profileReset(
   const cmr = menu === "/cmr/wifi";
   const network = menu.endsWith("/network");
   const radio = menu.endsWith("/radio");
-  const key =
-    menu === "/user-manager/profile-limitation"
-      ? "profile"
-      : routing
-        ? routeKey
-        : access
-          ? "mac-address"
-          : connect
-            ? "interface"
-            : group
-              ? "group"
-              : radio
-                ? "labels"
-                : network || cmr
-                  ? "ssid"
-                  : "name";
+  const key = provisioning
+    ? "radio-mac"
+    : listener
+      ? "interface"
+      : menu === "/user-manager/profile-limitation"
+        ? "profile"
+        : routing
+          ? routeKey
+          : access
+            ? "mac-address"
+            : connect
+              ? "interface"
+              : group
+                ? "group"
+                : radio
+                  ? "labels"
+                  : network || cmr
+                    ? "ssid"
+                    : "name";
   const identity = values[key];
   if (shared && (typeof identity !== "string" || !identity.trim()))
     return "Error: Supply the current CAPsMAN profile name.";
@@ -374,6 +419,10 @@ export async function profileReset(
     return manager
       ? `Error: Repeat the current ${key}${disabledRequired ? " and supply disabled=true" : ""}.`
       : `Error: Supply the current ${key} and disabled=true for a ${routing ? "routing" : bgp ? "BGP" : "WiFi"} reset.`;
+  if (listener && typeof values.forbid !== "boolean")
+    return "Error: Repeat the interface and specify forbid for the disabled CAPsMAN manager rule.";
+  if (provisioning && (!mac.safeParse(identity).success || !values.action))
+    return "Error: Repeat the current radio-mac and supply an action for the disabled provisioning rule.";
   if (connect && typeof values.connect !== "boolean")
     return "Error: Supply connect for the disabled connection rule.";
   if (group && !psk)
@@ -393,6 +442,7 @@ export async function profileReset(
       if (values[field] !== undefined) find.raw(`and ${field}=${quoted(values[field])}`);
     }
   }
+  if (listener) find.raw("and !default and !dynamic");
   if (template) find.raw("and !default");
   if (network || radio) find.raw("and managed=no");
   // Dropping a CMR label expression can change the devices receiving the network.
@@ -490,6 +540,28 @@ export async function profileReset(
         return `Error: Supply an exact existing WiFi ${name} profile name.`;
     }
   }
+  if (provisioning || menu === "/caps-man/datapath") {
+    for (const [field, target] of [
+      ["master-configuration", "/caps-man configuration"],
+      ["slave-configurations", "/caps-man configuration"],
+      ["bridge", "/interface bridge"],
+      ["interface-list", "/interface list"],
+      ["openflow-switch", "/openflow"],
+    ] as const) {
+      const value = values[field];
+      if (value === undefined || (field === "slave-configurations" && value === "")) continue;
+      for (const name of field === "slave-configurations"
+        ? String(value).split(",")
+        : [String(value)]) {
+        const lookup = new Cmd(`${target} find where`).raw(`name=${quoted(name)}`);
+        if (
+          !name.trim() ||
+          (await executeMikrotikCommand(`:put [:len [${lookup.build()}]]`, ctx)).trim() !== "1"
+        )
+          return `Error: Supply an exact existing name for ${field}.`;
+      }
+    }
+  }
   const unused = shared ? capsUnused(menu, identity) : extra;
   const guard = (body: string) =>
     `:if ([:len [${find.build()}]]=1${unused}) do={ ${body} } else={ :put "skipped" }`;
@@ -525,6 +597,7 @@ export async function profileReset(
           state?.[".id"] !== id.toUpperCase() ||
           (disabledRequired && state.disabled !== true) ||
           (manager && state.default === true) ||
+          (listener && (state.default === true || state.dynamic !== false)) ||
           (iface && (state.running !== false || state.dynamic === true)) ||
           (template && state.default === true) ||
           (routing &&
@@ -581,7 +654,7 @@ export async function profileReset(
           )
             return sameDuration(row[k], v);
         }
-        return matches(k, row[k], v);
+        return caps ? capsMatches(k, row[k], v) : matches(k, row[k], v);
       });
     },
   };

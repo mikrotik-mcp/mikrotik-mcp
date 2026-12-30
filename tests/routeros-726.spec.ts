@@ -578,6 +578,30 @@ test("queue tables preserve fractional times and format bucket thousandths", asy
   expect(command.mock.calls[2]?.[0]).toContain("as-string");
   expect(command.mock.calls[3]?.[0]).not.toContain("as-string");
 });
+test.each(["channel", "configuration", "interface", "actual-interface-configuration"])(
+  "CAPsMAN %s returns MHz for primary channels and keeps native reads explicit",
+  async (path) => {
+    const menu = `/caps-man/${path}`,
+      id = "*1",
+      prefix = path === "channel" ? "" : "channel.";
+    const value_name = `${prefix}frequency`,
+      secondary = `${prefix}secondary-frequency`;
+    const row = { ".id": id, [value_name]: [5180125, 5220000], [secondary]: ["disabled", "5500"] };
+    command
+      .mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [row] }))
+      .mockResolvedValueOnce("value=5180125;5220000")
+      .mockResolvedValueOnce("value=5180125;5220000");
+    const table = JSON.parse(
+      (await run("read_routeros_table", { menu, fields: [value_name, secondary] })) as string,
+    );
+    expect(table.rows).toEqual([{ ...row, [value_name]: [5180.125, 5220] }]);
+    expect(await run("read_routeros_table", { menu, id, value_name })).toContain("5180.125,5220");
+    expect(await run("read_routeros_table", { menu, id, value_name, as_string: false })).toContain(
+      "5180125;5220000",
+    );
+  },
+);
+
 test("the actual CAPsMAN table reads inherited values and allows explicit native get", async () => {
   const menu = "/caps-man/actual-interface-configuration",
     id = "*6",

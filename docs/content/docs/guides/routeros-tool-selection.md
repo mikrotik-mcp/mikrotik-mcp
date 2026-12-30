@@ -1001,6 +1001,16 @@ A reset clears omitted overrides. Supply any required replacement credentials se
 
 For `/caps-man/configuration` and `/caps-man/security`, provide the current profile name and stable ID. These profiles have no disabled flag. First detach every reference from interfaces, configurations or provisioning rules, including disabled rules and every entry in the slave list. The tool checks again at execution.
 
+### Legacy CAPsMAN profiles and rules
+
+For [channels](https://manual.mikrotik.com/docs/cli-reference/caps-man/channel/), [rates](https://manual.mikrotik.com/docs/cli-reference/caps-man/rates/) and [datapaths](https://manual.mikrotik.com/docs/cli-reference/caps-man/datapath/), first check the profile's consumers. Reset only an unused profile. Supply its stable `id` and repeat its current `name` in `properties`. An interface or configuration referencing the profile blocks the reset, even when the interface is disabled. Compare the preview with the saved settings before repeating it with `confirm_target`.
+
+- Enter frequencies in MHz, for example `5180.125,5220`. `read_routeros_table` returns primary frequencies in MHz for the channel, configuration, interface and actual interface configuration menus. To inspect the raw kHz values, request `value_name` with `as_string: false`. Use `disabled` for a disabled secondary frequency. Use whole seconds for each endpoint of `reselect-interval`, for example `1h..2h`.
+- HT masks accept `mcs-0` through `mcs-23`. RouterOS can reorder the mask. VHT entries are ordered by stream.
+- On a datapath, check bridge, interface list, OpenFlow switch and VLAN settings before assigning the profile. A reset can retain the comment, MTU, L2MTU and ARP mode while clearing forwarding overrides.
+- For a disabled [provisioning rule](https://manual.mikrotik.com/docs/cli-reference/caps-man/provisioning/), repeat `radio-mac`, set `disabled: true` and explicitly select `action`. Use exact configuration names. For a disabled custom [manager interface](https://manual.mikrotik.com/docs/cli-reference/caps-man/manager/interface/), repeat `interface`, set `disabled: true` and specify `forbid`. Review omitted match conditions and profile assignments before enabling a rule.
+- In [CAPsMAN AAA](https://manual.mikrotik.com/docs/cli-reference/caps-man/aaa/), set `mac-caching` and `interim-update` to `disabled` or a positive whole-second duration. RouterOS can silently turn a subsecond value into `disabled`.
+
 ## Reset WiFi CAP or CAPsMAN settings
 
 Use `configure_routeros_settings` to change individual overrides. For example, `unset: ["caps-man-names"]` removes the manager name filter. An empty list such as `interfaces=""` stays configured. Use full names for interfaces, interface lists, certificates and datapaths. RouterOS can expand a prefix to an unintended object.

@@ -964,6 +964,8 @@ export function serviceMatches(
     return actual.toUpperCase() === requested.toUpperCase();
   if (key === "primary-server" || key === "secondary-server")
     return normalizedAddresses(actual) === normalizedAddresses(requested);
+  if ((key === "mac-caching" || key === "interim-update") && requested === "disabled")
+    return actual === requested;
   if (key === "store-leases-disk") {
     if (actual === requested) return true;
     const t = routerOSDurationNanos(requested);
@@ -972,6 +974,7 @@ export function serviceMatches(
   }
   if (
     [
+      "mac-caching",
       "wifi-log-time",
       "periodic-inform-interval",
       "check-interval",
