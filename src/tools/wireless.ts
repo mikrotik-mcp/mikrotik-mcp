@@ -26,7 +26,12 @@ import {
   defineTool,
 } from "../core/registry";
 import { z } from "zod";
-import { wifiSurveyColumns, wifiScanColumns, wirelessScanColumns } from "../core/routeros-menus";
+import {
+  wifiSurveyColumns,
+  wifiScanColumns,
+  wirelessScanColumns,
+  wirelessCounterFields,
+} from "../core/routeros-menus";
 import { runWifiSurvey } from "../core/wifi-survey";
 import {
   legacyBand,
@@ -65,6 +70,38 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { redactSecrets } from "../utils/redact-secrets";
+import { parseKeyValues } from "../core/routeros-parse";
+
+const isolatedRadio =
+  '([/interface wireless sniffer get only-headers] = true) && ([/interface wireless sniffer get streaming-enabled] = false) && ([/interface wireless sniffer get multiple-channels] = false) && ([/interface wireless sniffer get file-name] = "")';
+// Without as-value, RouterOS prints a separate count before the guard result.
+const radioPacketCount = "/interface wireless sniffer packet print count-only as-value";
+
+/** Return only selected aggregate counters even if a driver ignores proplist. */
+function radioCounters(raw: string, columns: readonly string[], json: boolean) {
+  const failure = "Error: No supported counters returned.";
+  if (hasConsoleError(raw)) return "Error: Radio sample rejected.";
+  let row: Record<string, unknown>;
+  try {
+    row = json ? z.record(z.string(), z.unknown()).parse(JSON.parse(raw)) : parseKeyValues(raw);
+  } catch {
+    return failure;
+  }
+  const counts: Record<string, string | number> = {};
+  for (const key of columns) {
+    const value = row[key];
+    if (value === undefined) continue;
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) counts[key] = value;
+    else if (typeof value === "string" && /^\d{1,20}$/.test(value)) counts[key] = value;
+    else return failure;
+  }
+  if (!Object.keys(counts).length) return failure;
+  return json
+    ? JSON.stringify(counts)
+    : Object.entries(counts)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join("\n");
+}
 
 /** Modern Wi-Fi stacks use `security`, rather than legacy `security-profiles`. */
 const V7_WIFI = ["/interface wifi", "/interface wifiwave2"];
@@ -1570,10 +1607,24 @@ For legacy systems:
     title: "Measure legacy wireless processing counters",
     annotations: DANGEROUS,
     description:
-      "Read one aggregate packet-processing sample on your authorized, isolated test radio. Requires headers-only mode, no file, no streaming, a single channel and an empty buffer. This may interrupt the radio and leave header metadata in router memory. No packet data or station lists are returned.",
+      "Read one aggregate packet-processing sample on your authorized, isolated test radio. Requires headers-only mode, no file, no streaming, a single channel and an empty buffer. This may interrupt the radio and leave header metadata in router memory. Use describe_routeros_fields with operation=sniff for numeric counters. No packet data or station lists are returned.",
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm_test_radio: z.string().describe("Repeat the isolated test interface .id."),
+      proplist: z
+        .array(z.enum(wirelessCounterFields))
+        .min(1)
+        .max(wirelessCounterFields.length)
+        .refine((v) => new Set(v).size === v.length)
+        .optional()
+        .describe(
+          "Distinct counters. Defaults to processed-packets and memory-over-limit-packets.",
+        ),
+      without_paging: monitorOptions.without_paging,
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return one JSON object with the selected counters on RouterOS 7."),
     },
     async handler(a, ctx) {
       if (a.confirm_test_radio !== a.id) return "Error: Confirm the test radio.";
@@ -1582,22 +1633,23 @@ For legacy systems:
         .raw("and disabled=no");
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Expected one enabled test radio.";
-      const guard = new Cmd(":put").raw(
-        "([/interface wireless sniffer get only-headers] && ![/interface wireless sniffer get streaming-enabled] && ![/interface wireless sniffer get multiple-channels] && ([:len [/interface wireless sniffer get file-name]] = 0) && ([/interface wireless sniffer packet print count-only] = 0))",
-      );
+      if (a.as_value && (await isRouterOS6(ctx))) return "Error: JSON samples require RouterOS 7.";
+      const guard = new Cmd(":put").raw(`(${isolatedRadio} && ([${radioPacketCount}] = 0))`);
       if ((await executeMikrotikCommand(guard.build(), ctx)).trim() !== "true")
         return "Error: Verify headers only, single channel, no streaming or file, and empty packet buffer.";
+      const columns = a.proplist ?? ["processed-packets", "memory-over-limit-packets"];
       const cmd = new Cmd("/interface wireless sniffer sniff")
         .set("interface", a.id)
-        .set("proplist", "processed-packets,memory-over-limit-packets")
-        .raw("once");
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
-      if (looksLikeError(raw)) return "Error: Radio sample rejected.";
-      const counts = raw
-        .split(/\r?\n/)
-        .map((x) => x.trim())
-        .filter((x) => /^(?:processed-packets|memory-over-limit-packets):\s*\d+$/.test(x));
-      return counts.join("\n") || "Error: No supported counters returned.";
+        .set("proplist", columns.join(","))
+        .raw("once")
+        .raw(a.without_paging ? "without-paging" : undefined)
+        .raw(a.as_value ? "as-value" : undefined);
+      const raw = await executeMikrotikCommand(
+        a.as_value ? cmd.jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 5000 },
+      );
+      return radioCounters(raw, columns, !!a.as_value);
     },
   }),
   defineTool({
@@ -1666,7 +1718,7 @@ For legacy systems:
         .set(".id", a.id)
         .raw("and disabled=no")
         .build();
-      const files = new Cmd("/file print count-only where")
+      const files = new Cmd("/file print count-only as-value where")
         .set("name", a.basename)
         .raw("or")
         .set("name", `${a.basename}.pcap`)
@@ -1675,11 +1727,8 @@ For legacy systems:
         .raw("or")
         .set("name", `${a.basename}.cap`)
         .build();
-      const safe =
-        "([/interface wireless sniffer get only-headers] = true) && ([/interface wireless sniffer get streaming-enabled] = false) && ([/interface wireless sniffer get multiple-channels] = false) && ([:len [/interface wireless sniffer get file-name]] = 0)";
-      const count = "/interface wireless sniffer packet print count-only";
       const ready = new Cmd(":put").raw(
-        `(([:len [${radio}]] = 1) && ([${files}] = 0) && (${safe}) && ([${count}] = 0))`,
+        `(([:len [${radio}]] = 1) && ([${files}] = 0) && (${isolatedRadio}) && ([${radioPacketCount}] = 0))`,
       );
       if ((await executeMikrotikCommand(ready.build(), ctx)).trim() !== "true")
         return "Error: Verify the radio, new file stem, single channel, header-only settings and empty buffer.";
@@ -1692,19 +1741,21 @@ For legacy systems:
       // Recheck on-device around the one-shot sample. Do not fetch addresses or frame contents.
       const request = new Cmd(":local labRadio")
         .raw(`[${radio}];`)
-        .raw(`:if (([:len $labRadio] = 1) && (${safe}) && ([${count}] = 0)) do={`)
+        .raw(
+          `:if (([:len $labRadio] = 1) && (${isolatedRadio}) && ([${radioPacketCount}] = 0)) do={`,
+        )
         .raw(
           ":local labName [/interface wireless get $labRadio name]; :local labMac [/interface wireless get $labRadio mac-address];",
         )
-        .raw(`${once}; :local labCount [${count}];`)
+        .raw(`${once}; :local labCount [${radioPacketCount}];`)
         .raw(
-          `:if ((${safe}) && ($labCount > 0) && ($labCount <= 128) && ([:len [:tostr $labMac]] > 0) && ([${count} where interface=$labName and (src=$labMac or dst=$labMac)] = $labCount) && ([${files}] = 0) && ([${count}] = $labCount)) do={`,
+          `:if ((${isolatedRadio}) && ($labCount > 0) && ($labCount <= 128) && ([:len [:tostr $labMac]] > 0) && ([${radioPacketCount} where interface=$labName and (src=$labMac or dst=$labMac)] = $labCount) && ([${files}] = 0) && ([${radioPacketCount}] = $labCount)) do={`,
         )
         .raw(`${save}; :put "lab-saved" } }`);
       const raw = await executeMikrotikCommand(request.build(), ctx, { maxMs: 8000 });
       if (looksLikeError(raw) || !raw.split(/\r?\n/).some((line) => line.trim() === "lab-saved"))
         return "Error: Sample not confirmed. Inspect the buffer and local files before retrying.";
-      if ((await executeMikrotikCommand(files, ctx)).trim() !== "1")
+      if ((await executeMikrotikCommand(`:put [${files}]`, ctx)).trim() !== "1")
         return "Error: Could not verify the new local file. Inspect storage before retrying.";
       return `Verified a local radio header sample with stem ${a.basename}. Restrict access to the file and remove it when finished.`;
     },

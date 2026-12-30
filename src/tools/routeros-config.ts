@@ -430,6 +430,10 @@ function fieldsOf(spec: FieldList, creating = false) {
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
+const wirelessSniffer = "/interface/wireless/sniffer";
+const wirelessSnooper = "/interface/wireless/snooper";
+const radioSettingsHelp =
+  "Use channel-time in exact 10ms steps. For sniffer use only-headers=true, multiple-channels=false and streaming-enabled=false. Clear file-name with an empty string when setting file-limit. Disable streaming in the same request to clear streaming-server (0.0.0.0) or set streaming-max-rate.";
 const socksifyHint =
   "Use a unique name and local port. Copies require disabled=true and clear omitted SOCKS5 credentials. Changes to a running service apply after you disable and re-enable it.";
 const keymat = "/system/keymat-provider";
@@ -454,6 +458,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
         zerotier:
           "Use a new name and disabled=true for copies and identity restores. Copies clear inherited identities and select an available port by default.",
       }),
+    ...((menu === wirelessSniffer || menu === wirelessSnooper) && { radio: radioSettingsHelp }),
     ...(menu === socksify && { socksify: socksifyHint }),
     ...(menu === peripherals && { tag: tagKeyHelp }),
     ...(menu === keymat && {
@@ -1263,7 +1268,35 @@ const vplsFields = {
   "bridge-pvid": bridgeVid,
   "pw-l2mtu": vplsMtu,
 };
+const radioChannelTime = scalarText(
+  z
+    .string()
+    .refine((value) => {
+      const ns = routerOSDurationNanos(value);
+      return ns !== null && ns <= 42949672950000000n && ns % 10000000n === 0n;
+    })
+    .describe(
+      "Use a multiple of 10ms from 0 to 42949672.95s. The driver truncates smaller fractions.",
+    ),
+);
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [wirelessSniffer]: {
+    "channel-time": radioChannelTime,
+    "memory-limit": integer(10, 4294967295).describe(
+      "Memory limit in kilobytes from 10 to 4294967295.",
+    ),
+    "file-limit": integer(10, 4294967295).describe(
+      "Use 10 to 4294967295 and clear file-name in the same request.",
+    ),
+    "file-name": z.literal("").describe("Only the empty string is allowed to disable file output."),
+    "streaming-server": z
+      .literal("0.0.0.0")
+      .describe("Clear the server with 0.0.0.0 and streaming-enabled=false."),
+    "streaming-max-rate": uint32Field.describe(
+      "Use 0 to 4294967295 with streaming-enabled=false. Zero removes the rate limit.",
+    ),
+  },
+  [wirelessSnooper]: { "channel-time": radioChannelTime },
   "/interface/vpls": {
     ...vplsFields,
     mtu: vplsMtu,
@@ -3615,6 +3648,21 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (menu === wirelessSniffer) {
+    if (
+      changes["only-headers"] === false ||
+      changes["multiple-channels"] === true ||
+      changes["streaming-enabled"] === true
+    )
+      return "Error: Only headers-only, single-channel and disabled streaming are allowed.";
+    if (changes["file-limit"] !== undefined && changes["file-name"] !== "")
+      return "Error: Clear file-name when setting file-limit.";
+    if (
+      (changes["streaming-server"] !== undefined || changes["streaming-max-rate"] !== undefined) &&
+      changes["streaming-enabled"] !== false
+    )
+      return "Error: Supply streaming-enabled=false with streaming settings.";
+  }
   if (menu === "/routing/pimsm/instance") {
     const problem = pimInstanceError(
       changes.afi,
@@ -6779,6 +6827,28 @@ export const routerConfigTools: ToolModule = [
           return `Error: ${label} settings unconfirmed. Read the settings before retrying.`;
         return `Settings accepted. Requested ${label} settings verified.`;
       }
+      if (menu === wirelessSniffer || menu === wirelessSnooper) {
+        // JSON drops fractional seconds, including the default 200ms dwell time.
+        const failed =
+          "Error: Wireless diagnostic settings unconfirmed. Verify state before retrying.";
+        if (result.trim()) return failed;
+        const saved = parseKeyValues(
+          await executeMikrotikCommand(new Cmd(`${cli(menu)} print`).build(), ctx).catch(() => ""),
+        );
+        for (const [key, value] of Object.entries(changes)) {
+          const actual = saved[key];
+          if (actual === undefined) return failed;
+          if (key === "channel-time") {
+            if (routerOSDurationNanos(actual) !== routerOSDurationNanos(String(value)))
+              return failed;
+          } else if (typeof value === "boolean") {
+            if (actual !== yesno(value)) return failed;
+          } else if (key === "file-name" || key === "streaming-server") {
+            if (actual !== value) return failed;
+          } else if (actual !== String(Number(value))) return failed;
+        }
+        return "Settings accepted. Wireless diagnostic settings verified.";
+      }
       if (menu === ipsecSettings && !looksLikeError(result)) {
         const settings = parseKeyValues(
           await executeMikrotikCommand("/ip ipsec settings print", ctx).catch(() => ""),
@@ -8492,7 +8562,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8557,6 +8627,7 @@ export const routerConfigTools: ToolModule = [
         "show-logs",
         "frequency-scan",
         "spectral-scan",
+        "sniff",
         "scan",
         "at-chat",
         "esim-id",
@@ -8591,7 +8662,7 @@ export const routerConfigTools: ToolModule = [
       const history = wifiHistoryFields[path];
       const scan = radioScanFields[path];
       const link = linkSampleFields[path];
-      const radio = scan?.selector === "id";
+      const radio = scan?.tool === "sample_routeros_radio";
       const provisioning = summary?.operation === "provision";
       const modemRead = a.operation === "at-chat" || a.operation === "esim-id";
       const dashboard = !!history || summary?.operation === "show";
@@ -8735,6 +8806,7 @@ export const routerConfigTools: ToolModule = [
           .jsonResult(true);
         try {
           const raw: unknown = JSON.parse(await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 }));
+          if (raw === null) return `Error: No ${a.operation} fields recognized on this target.`;
           const rows = z
             .array(z.object({ type: z.string(), completion: z.string().optional() }))
             .parse(Array.isArray(raw) ? raw : [raw]);
@@ -8845,6 +8917,14 @@ export const routerConfigTools: ToolModule = [
             : "Choose signal or firmware, or one allowed diagnostic input.";
       else if (a.operation === "info" && diagnostic)
         guidance = "Serial, IMSI and ICCID are masked. Select user-command only with user_command.";
+      else if (
+        (a.menu === wirelessSniffer || a.menu === wirelessSnooper) &&
+        (a.operation === "set" || a.operation === "edit")
+      )
+        guidance = radioSettingsHelp;
+      else if (a.operation === "sniff")
+        guidance =
+          "One aggregate sample only. Repeat the isolated radio id in confirm_test_radio. Requires headers only, single channel, no file or streaming and an empty buffer.";
       else if (scan)
         guidance =
           scan.tool === "scan_wireless_networks"
@@ -8914,7 +8994,7 @@ export const routerConfigTools: ToolModule = [
                 : summary || history
                   ? wifiDashboard || hardware || mesh || provisioning
                   : scan
-                    ? radio
+                    ? scan.selector === "id"
                     : modemRead || (!fixed && !monitor?.singleton && !monitor?.selector),
               selector_key: link
                 ? link.selector

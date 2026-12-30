@@ -536,6 +536,7 @@
         "show-logs",
         "frequency-scan",
         "spectral-scan",
+        "sniff",
         "scan",
         "at-chat",
         "esim-id",

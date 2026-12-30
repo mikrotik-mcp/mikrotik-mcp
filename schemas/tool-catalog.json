@@ -17417,7 +17417,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17955,6 +17955,7 @@
               "show-logs",
               "frequency-scan",
               "spectral-scan",
+              "sniff",
               "scan",
               "at-chat",
               "esim-id",
@@ -27106,7 +27107,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Read one aggregate packet-processing sample on your authorized, isolated test radio. Requires headers-only mode, no file, no streaming, a single channel and an empty buffer. This may interrupt the radio and leave header metadata in router memory. No packet data or station lists are returned.",
+      "description": "Read one aggregate packet-processing sample on your authorized, isolated test radio. Requires headers-only mode, no file, no streaming, a single channel and an empty buffer. This may interrupt the radio and leave header metadata in router memory. Use describe_routeros_fields with operation=sniff for numeric counters. No packet data or station lists are returned.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -27118,6 +27119,36 @@
           "confirm_test_radio": {
             "type": "string",
             "description": "Repeat the isolated test interface .id."
+          },
+          "proplist": {
+            "description": "Distinct counters. Defaults to processed-packets and memory-over-limit-packets.",
+            "minItems": 1,
+            "maxItems": 11,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "processed-packets",
+                "file-size",
+                "file-saved-packets",
+                "file-over-limit-packets",
+                "memory-size",
+                "memory-saved-packets",
+                "memory-over-limit-packets",
+                "stream-dropped-packets",
+                "stream-sent-packets",
+                "real-file-limit",
+                "real-memory-limit"
+              ]
+            }
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return one JSON object with the selected counters on RouterOS 7.",
+            "type": "boolean"
           },
           "reason": {
             "type": "string",

@@ -194,6 +194,20 @@ Each scan accepts `rounds` (1–30 within the duration), `without_paging`, `prop
 
 CHR with the wireless package confirmed the command syntax and column names on 7.17.2, 7.25.3 and 7.26rc4. Measuring signal and verifying native reports require a compatible physical radio.
 
+### Check legacy Wireless counters
+
+Use `describe_routeros_fields` on `/interface/wireless/sniffer` with `operation: "sniff"` to list the [11 numeric counters](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/sniffer/sniff/) without sampling. RouterOS 7.17.2 returned no live column list on CHR. Versions 7.25.3 and 7.26rc4 advertised all 11.
+
+On an isolated test radio, `measure_legacy_radio_counters` takes one sample. Repeat the enabled radio's `id` in `confirm_test_radio`. This can interrupt service and leave header metadata in memory. The tool requires an empty packet buffer, headers only, one channel, no file and no streaming. It returns `processed-packets` and `memory-over-limit-packets` by default. Choose distinct counters in `proplist` and set `as_value: true` for a JSON object. No packet data is returned.
+
+Check current settings with `read_routeros_settings`. For approved changes, use `configure_routeros_settings` with `confirm_menu` matching the menu. Both the [sniffer](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/sniffer/) and [snooper](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/snooper/) store `channel-time` in 10ms increments. The tool rejects values such as `241ms` that RouterOS would silently shorten.
+
+- For the sniffer, `only-headers` accepts only `true`. Both `streaming-enabled` and `multiple-channels` accept only `false`.
+- Clear `file-name` with an empty string in the same request as `file-limit`. Both `file-limit` and `memory-limit` accept integers from 10 through 4294967295.
+- To clear `streaming-server` with `0.0.0.0` or change `streaming-max-rate`, include `streaming-enabled: false`. A rate of zero removes the rate limit.
+
+Use `measure_legacy_channel_load` for one [single-channel summary](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/snooper/snoop/). The separate [local file operation](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/sniffer/save/) maps `file-name` to `basename` in `save_lab_radio_headers`. It requires exclusive access to an isolated bench and a new confirmed file stem. Treat the file as sensitive.
+
 ### Check PPPoE offers and RoMON links
 
 Use `check_local_link_health` with `authorized_network=true` only on a local network you are authorized to inspect. To check available columns without sending probes, call `describe_routeros_fields` with the menu and operation below. Set `live=true` to compare the list with the connected router.

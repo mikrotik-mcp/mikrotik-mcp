@@ -76,8 +76,8 @@ export const globalSetFields: FieldMap = {
   "/ip/cloud/back-to-home-file/settings": { values: "prefer-relay-code" },
   "/system/package/update": { values: "channel mode check-certificate ip-version vrf" },
   "/interface/wireless/sniffer": {
-    values: "channel-time memory-limit",
-    switches: "receive-errors",
+    values: "channel-time memory-limit file-limit file-name streaming-server streaming-max-rate",
+    switches: "receive-errors only-headers multiple-channels streaming-enabled",
   },
   "/interface/wireless/snooper": {
     values: "channel-time",

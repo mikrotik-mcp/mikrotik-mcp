@@ -256,6 +256,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/romon/ping": "id size interval count as-value proplist without-paging",
   "/interface/mesh/traceroute":
     "mesh address hoplimit duration freeze-frame-interval proplist without-paging as-value",
+  "/interface/wireless/sniffer/save": "file-name",
+  "/interface/wireless/sniffer/sniff": "interface once proplist as-value without-paging",
+  "/interface/wireless/snooper/snoop": "interface once",
   "/caps-man/interface/scan":
     "interface duration rounds save-file freeze-frame-interval proplist as-value without-paging",
   "/interface/wifi/scan":

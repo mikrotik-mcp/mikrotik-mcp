@@ -273,6 +273,8 @@ test("each singleton previews its exact field set and emits only the confirmed p
         }),
       );
     if (menu === dashboardMenu) command.mockResolvedValueOnce('{"uplink-interfaces":[]}');
+    if (menu === "/interface/wireless/sniffer" || menu === "/interface/wireless/snooper")
+      command.mockResolvedValueOnce("receive-errors: no\nmultiple-channels: no");
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
     if (
@@ -1593,16 +1595,72 @@ test.each([
 
 test("wireless diagnostic settings cannot enable streaming or payload collection", async () => {
   const menu = "/interface/wireless/sniffer";
-  for (const key of ["streaming-enabled", "streaming-server", "only-headers", "file-name"])
-    expect(
-      await run("configure_routeros_settings", {
+  const set = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  for (const properties of [
+    { "streaming-enabled": true },
+    { "streaming-enabled": "no" },
+    { "streaming-server": "192.0.2.1", "streaming-enabled": false },
+    { "streaming-server": "0.0.0.0" },
+    { "only-headers": false },
+    { "file-name": "capture" },
+    { "file-name": false },
+    { "multiple-channels": true },
+    { "streaming-max-rate": 100 },
+    { "streaming-enabled": false, "streaming-max-rate": 4294967296 },
+    { "file-limit": 50 },
+    { "file-limit": 9, "file-name": "" },
+    { "memory-limit": 9 },
+    { "memory-limit": "10k" },
+  ])
+    expect(await set(properties)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const safe = {
+    "only-headers": true,
+    "file-name": "",
+    "streaming-enabled": false,
+    "multiple-channels": false,
+    "file-limit": 10,
+    "memory-limit": "14",
+    "streaming-max-rate": 7,
+    "streaming-server": "0.0.0.0",
+  };
+  const snapshot =
+    "only-headers: yes\r\nfile-name:   \r\nstreaming-enabled: no\r\nmultiple-channels: no\r\nfile-limit: 10\r\nmemory-limit: 14\r\nstreaming-max-rate: 7\r\nstreaming-server: 0.0.0.0";
+  for (const saved of [
+    snapshot.replace("file-name:", "omitted:"),
+    snapshot.replace("only-headers: yes", "only-headers: no"),
+    snapshot.replace("file-limit: 10", "file-limit: 11"),
+  ]) {
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(saved);
+    expect(await set(safe)).toContain("unconfirmed");
+  }
+  command.mockResolvedValueOnce("").mockResolvedValueOnce(snapshot);
+  expect(await set(safe)).toContain("verified");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(
+    'only-headers=yes file-name="" streaming-enabled=no multiple-channels=no',
+  );
+});
+
+test.each(["/interface/wireless/sniffer", "/interface/wireless/snooper"])(
+  "%s verifies exact 10ms dwell times via text",
+  async (menu) => {
+    const set = (value: string | number) =>
+      run("configure_routeros_settings", {
         menu,
         confirm_menu: menu,
-        properties: { [key]: false },
-      }),
-    ).toMatch(/^Error/);
-  expect(command).not.toHaveBeenCalled();
-});
+        properties: { "channel-time": value },
+      });
+    for (const value of ["241ms", "9ms", "0.001s", "42949672.96s", "abc", -1])
+      expect(await set(value)).toContain("10ms");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("channel-time: 240ms");
+    expect(await set("250ms")).toContain("unconfirmed");
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("channel-time: 250ms");
+    expect(await set("0.25s")).toContain("verified");
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`/${menu.slice(1).replaceAll("/", " ")} print`);
+  },
+);
 
 test("wireless field exceptions are scoped to their menu and exact CLI spelling", async () => {
   const menu = "/interface/wireless/nstreme-dual";

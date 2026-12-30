@@ -130,6 +130,85 @@ test("legacy radio sampling fails closed on unknown settings and exposes only co
   );
 });
 
+test("legacy radio JSON returns only requested numeric counters", async () => {
+  const name = "measure_legacy_radio_counters";
+  const args = {
+    id: "*A",
+    confirm_test_radio: "*A",
+    proplist: ["file-size", "memory-size"],
+    without_paging: true,
+    as_value: true,
+  };
+  for (const proplist of [[], ["memory-size", "memory-size"], ["src"]])
+    await expect(run(name, { ...args, proplist })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const sample = (raw: string) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("true").mockResolvedValueOnce(raw);
+    return run(name, args);
+  };
+  expect(
+    await sample('{"file-size":0,"memory-size":"27","src":"private","processed-packets":100}'),
+  ).toBe('{"file-size":0,"memory-size":"27"}');
+  expect(command.mock.calls[1]?.[0]).toContain("packet print count-only as-value");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "sniff interface=*A proplist=file-size,memory-size once without-paging as-value]]",
+  );
+  for (const raw of [
+    '{"file-size":{"name":"private"}}',
+    '{"file-size":"private"}',
+    '{"file-size":-1}',
+    "null",
+    "failure: private",
+  ]) {
+    const value = await sample(raw);
+    expect(value).toMatch(/^Error/);
+    expect(value).not.toContain("private");
+  }
+});
+
+test("legacy radio commands bind their native arguments and expose just the counter list", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  for (const [suffix, tool, fields] of [
+    [
+      "sniffer/sniff",
+      "measure_legacy_radio_counters",
+      ["interface", "once", "as-value", "proplist", "without-paging"],
+    ],
+    ["sniffer/save", "save_lab_radio_headers", ["file-name"]],
+    ["snooper/snoop", "measure_legacy_channel_load", ["interface", "once"]],
+  ] as const) {
+    const path = `/interface/wireless/${suffix}`;
+    expect(cliToolForQuery(path)).toBe(tool);
+    expect(bindings(path, [])[0]?.fields.sort()).toEqual([...fields].sort());
+  }
+  const input = { menu: "/interface/wireless/sniffer", operation: "sniff" };
+  const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", input)));
+  expect(doc.monitor).toEqual({
+    tool: "measure_legacy_radio_counters",
+    id_required: true,
+    selector_key: "id",
+  });
+  expect(doc.fields).toHaveLength(11);
+  expect(doc.warning).toContain("confirm_test_radio");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("null")
+    .mockResolvedValueOnce('[{"type":"completion","completion":"memory-size"}]');
+  expect(await run("describe_routeros_fields", { ...input, live: true })).toContain(
+    "No sniff fields",
+  );
+  const live = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { ...input, live: true, field: "memory-size" })),
+  );
+  expect(live.fields).toEqual([{ name: "memory-size", advertised: true, input_key: "proplist" }]);
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'input="/interface wireless sniffer sniff proplist="',
+  );
+});
+
 test("legacy airtime reads only a single on-channel bandwidth summary", async () => {
   const name = "measure_legacy_channel_load",
     input = { id: "*A", confirm_test_radio: "*A" };
@@ -176,7 +255,8 @@ test("local header samples require an empty buffer and an unused lab stem", asyn
   expect(check).toContain("get streaming-enabled] = false");
   expect(check).toContain("get multiple-channels] = false");
   expect(check).toContain("get file-name");
-  expect(check).toContain("packet print count-only] = 0");
+  expect(check).toContain("packet print count-only as-value] = 0");
+  expect(check).toContain("/file print count-only as-value where");
   expect(check).toContain("name=lab-air.pcap");
   expect(check).not.toContain("sniffer save");
   command.mockResolvedValueOnce("true").mockResolvedValueOnce("failure: private");

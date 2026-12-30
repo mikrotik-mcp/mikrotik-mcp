@@ -11,6 +11,36 @@
       "type": "string",
       "description": "Repeat the isolated test interface .id."
     },
+    "proplist": {
+      "description": "Distinct counters. Defaults to processed-packets and memory-over-limit-packets.",
+      "minItems": 1,
+      "maxItems": 11,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "processed-packets",
+          "file-size",
+          "file-saved-packets",
+          "file-over-limit-packets",
+          "memory-size",
+          "memory-saved-packets",
+          "memory-over-limit-packets",
+          "stream-dropped-packets",
+          "stream-sent-packets",
+          "real-file-limit",
+          "real-memory-limit"
+        ]
+      }
+    },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "as_value": {
+      "description": "Return one JSON object with the selected counters on RouterOS 7.",
+      "type": "boolean"
+    },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."

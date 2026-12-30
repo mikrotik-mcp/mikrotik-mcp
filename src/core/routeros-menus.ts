@@ -983,6 +983,20 @@ export const wirelessScanColumns = [
   "routeros-version",
 ] as const;
 
+export const wirelessCounterFields = [
+  "processed-packets",
+  "file-size",
+  "file-saved-packets",
+  "file-over-limit-packets",
+  "memory-size",
+  "memory-saved-packets",
+  "memory-over-limit-packets",
+  "stream-dropped-packets",
+  "stream-sent-packets",
+  "real-file-limit",
+  "real-memory-limit",
+] as const;
+
 export const radioScanFields: Readonly<
   Record<string, { values: string; selector: string; tool: string }>
 > = {
@@ -992,6 +1006,11 @@ export const radioScanFields: Readonly<
       { values: fields.join(" "), selector: "id", tool: "sample_routeros_radio" },
     ]),
   ),
+  "/interface/wireless/sniffer/sniff": {
+    values: wirelessCounterFields.join(" "),
+    selector: "id",
+    tool: "measure_legacy_radio_counters",
+  },
   "/caps-man/interface/scan": {
     values: capsScanColumns.join(" "),
     selector: "id",
@@ -3857,6 +3876,9 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/romon/discover", "check_local_link_health"],
   ["/tool/romon/ping", "check_local_link_health"],
   ["/interface/mesh/traceroute", "check_local_link_health"],
+  ["/interface/wireless/sniffer/save", "save_lab_radio_headers"],
+  ["/interface/wireless/sniffer/sniff", "measure_legacy_radio_counters"],
+  ["/interface/wireless/snooper/snoop", "measure_legacy_channel_load"],
   ["/caps-man/interface/scan", "sample_routeros_radio"],
   ["/interface/wifi/scan", "scan_wireless_networks"],
   ["/interface/wireless/scan", "scan_wireless_networks"],
