@@ -157,11 +157,22 @@ export async function readMonitor(
     const text = proplist ? result.replace(/^[ \t]*;;;[^\r\n]*(?:\r?\n)?/gm, "") : result;
     return text.trim() ? redactSecrets(text) : failure;
   }
-  // RouterOS can include .id and other implicit fields even with proplist.
+  return monitorJSON(result, proplist ?? allowed, failure, interfaces);
+}
+
+/** Keep only public columns without flattening native lists, booleans or zero counters. */
+export function monitorJSON(
+  result: string,
+  columns: string[],
+  failure: string,
+  targets?: string[] | "table",
+) {
+  const table = targets === "table";
+  const interfaces = table ? undefined : targets;
   try {
     const row = z.record(z.string(), z.unknown());
-    const many = interfaces && interfaces.length > 1;
     const raw: unknown = JSON.parse(result);
+    const many = table ? Array.isArray(raw) : interfaces && interfaces.length > 1;
     const rows = many ? z.array(row).parse(raw) : [row.parse(raw)];
     if (
       interfaces &&
@@ -179,10 +190,12 @@ export async function readMonitor(
       return failure;
     const samples = rows.map((sample) =>
       Object.fromEntries(
-        (proplist ?? allowed).filter((k) => Object.hasOwn(sample, k)).map((k) => [k, sample[k]]),
+        columns.filter((k) => Object.hasOwn(sample, k)).map((k) => [k, sample[k]]),
       ),
     );
-    if (samples.some((s) => !Object.keys(s).length)) return failure;
+    if (table) {
+      if (samples.length && samples.every((s) => !Object.keys(s).length)) return failure;
+    } else if (samples.some((s) => !Object.keys(s).length)) return failure;
     return JSON.stringify(many ? samples : samples[0], (_, v: unknown) =>
       typeof v === "string" ? redactSecrets(v) : v,
     );

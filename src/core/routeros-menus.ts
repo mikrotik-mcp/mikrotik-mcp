@@ -2609,6 +2609,31 @@ export const spectralFields: Readonly<Record<string, string>> = {
 export const wifiDevelFields = ["mode", "duration", "freeze-frame-interval", "as-value"];
 export const spectralCommonFields = ["duration", "freeze-frame-interval", "proplist"];
 
+// Only timed diagnostics expose proplist and console refresh controls.
+export const diagnosticFields: Readonly<
+  Record<string, { values: string; durationMs?: number; flags?: string }>
+> = {
+  "/interface/bonding/monitor-slaves": {
+    durationMs: 1000,
+    flags: "active partner",
+    values: "port key flags partner-sys-id partner-sys-priority partner-key partner-flags",
+  },
+  "/interface/lte/cell-monitor": {
+    durationMs: 3000,
+    values: "phy-cellid band psc earfcn rsrp rsrq rssi sinr rscp age",
+  },
+  "/interface/wifi/meshpoint-paths": {
+    durationMs: 3000,
+    flags: "active resolving sn-valid fixed resolved",
+    values:
+      "destination next-hop hops metric packets-queued sn expiration discovery-timeout discovery-retries path-changes",
+  },
+  "/interface/lte/show-capabilities": {
+    values:
+      "modem-bus-location cell-scan network-scan roaming-barring apn-address-family max-apn-count rat-modes band-selection lte-bands nr-bands passthrough esim-detected firmware-upgrade lte-attach-config at-chat framed-route-apn",
+  },
+};
+
 export const snapshotCommands = {
   "/cmr/device/dashboard": ["numbers", "once"],
   "/cmr/device/apptraffic": ["numbers", "once"],

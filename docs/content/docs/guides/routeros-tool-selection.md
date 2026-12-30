@@ -177,6 +177,32 @@ For [interface rates](https://manual.mikrotik.com/docs/cli-reference/interface/m
 
 For [disk traffic](https://manual.mikrotik.com/docs/cli-reference/disk/monitor-traffic/), use `diagnose_routeros_item` with `action: "/disk/monitor-traffic"` and one fresh disk `id`. For example, select `["slot", "read-bytes", "read-time"]`. Disk times retain fractional seconds in JSON. A missing counter such as `io-errors` means the disk omitted the reading. Only an explicit zero confirms a zero reading.
 
+### Read per-port, cell and mesh diagnostics
+
+Call `describe_routeros_fields` with the menu and operation below. Pass the returned `monitor.action` and one fresh row `id` to `diagnose_routeros_item`.
+
+| Menu                 | Operation                                                                                            | What to expect                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `/interface/bonding` | [monitor-slaves](https://manual.mikrotik.com/docs/cli-reference/interface/bonding/monitor-slaves/)   | Defaults to 1s. Use `once: true` for one sample. Text labels the numeric aggregation key as `lacp-key`. Select `key` in JSON. |
+| `/interface/lte`     | [cell-monitor](https://manual.mikrotik.com/docs/cli-reference/interface/lte/cell-monitor/)           | Defaults to 3s. Set either `max_age` in whole milliseconds such as `1.5s` or `max_age_seconds` as an integer.                 |
+| `/interface/wifi`    | [meshpoint-paths](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/meshpoint-paths/)    | Defaults to 3s. Check the installed driver with `live: true` before selecting columns.                                        |
+| `/interface/lte`     | [show-capabilities](https://manual.mikrotik.com/docs/cli-reference/interface/lte/show-capabilities/) | Use `as_value: true` for JSON. This command has fixed output fields. Omit `live` when listing them.                           |
+
+The first three commands accept `duration` from 20ms through 5s, `freeze_frame_interval`, `without_paging`, `as_value` and `proplist`. RouterOS controls the sample interval. Omit `proplist` for JSON including native row flags such as `active`. The available metrics depend on link mode and hardware.
+
+```json
+{
+  "name": "diagnose_routeros_item",
+  "arguments": {
+    "action": "/interface/bonding/monitor-slaves",
+    "id": "*8",
+    "once": true,
+    "as_value": true,
+    "proplist": ["port", "key", "flags"]
+  }
+}
+```
+
 ## Back up one certificate
 
 For [certificate export](https://manual.mikrotik.com/docs/cli-reference/certificate/export-certificate/), use `export_certificate` for a public PEM certificate or a public PKCS#12 file from a row without a private key.

@@ -284,6 +284,148 @@ test("traffic accepts the unnamed RouterOS aggregate only for the combined view"
   }
 });
 
+test.each([
+  ["/interface/bonding", "monitor-slaves", 7, "bond", "key"],
+  ["/interface/lte", "cell-monitor", 10, "number", "age"],
+  ["/interface/wifi", "meshpoint-paths", 10, "number", "metric"],
+  ["/interface/lte", "show-capabilities", 16, "number", "at-chat"],
+] as const)(
+  "discover %s %s diagnostic columns and sampling controls",
+  async (menu, operation, count, selector, field) => {
+    const path = `${menu}/${operation}`,
+      tool = "diagnose_routeros_item";
+    const request = { menu, operation };
+    const fixed = operation === "show-capabilities";
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
+    expect(doc.monitor).toEqual({ tool, action: path, id_required: true });
+    expect(doc.fields).toHaveLength(count);
+    expect(doc.fields.find((f: { name: string }) => f.name === field)).toEqual(
+      fixed ? { name: field } : { name: field, input_key: "proplist" },
+    );
+    expect(cliToolForQuery(path)).toBe(tool);
+    const fields = [
+      selector,
+      "as-value",
+      ...(fixed ? [] : ["duration", "freeze-frame-interval", "proplist", "without-paging"]),
+      ...(operation === "monitor-slaves"
+        ? ["once"]
+        : operation === "cell-monitor"
+          ? ["max-age"]
+          : []),
+    ];
+    expect(bindings(path, []).map((b) => [b.tool, b.fields])).toEqual([[tool, fields]]);
+    if (fixed) {
+      expect(await run("describe_routeros_fields", { ...request, live: true })).toMatch(/^Error:/);
+      expect(command).not.toHaveBeenCalled();
+    } else {
+      command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
+      const live = JSON.parse(
+        z.string().parse(await run("describe_routeros_fields", { ...request, live: true, field })),
+      );
+      expect(live.fields).toEqual([{ name: field, advertised: true, input_key: "proplist" }]);
+      expect(command.mock.calls[0]?.[0]).toContain(
+        `input="${`/${menu.slice(1).replaceAll("/", " ")}`} ${operation} proplist="`,
+      );
+    }
+  },
+);
+
+test("bonding diagnostics keep numeric LACP keys and boolean flags only when requested", async () => {
+  const tool = "diagnose_routeros_item",
+    a = { action: "/interface/bonding/monitor-slaves", id: "*A", as_value: true };
+  const rows = [
+    { port: "ether2", key: 0, active: true },
+    { port: "ether3", key: 1, active: false },
+  ];
+  const sample = JSON.stringify(rows.map((r) => ({ ...r, ".id": "*C", other: "hidden" })));
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(sample)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(sample)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("A port=ether2 key=0 password=hidden");
+  expect(await run(tool, a)).toBe(JSON.stringify(rows));
+  expect(
+    await run(tool, {
+      ...a,
+      once: false,
+      duration: "0.8s",
+      freeze_frame_interval: "0.1s",
+      without_paging: true,
+      proplist: ["port", "key"],
+    }),
+  ).toBe(JSON.stringify(rows.map(({ port, key }) => ({ port, key }))));
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "[/interface bonding monitor-slaves bond=*A once=no duration=800ms freeze-frame-interval=100ms without-paging as-value proplist=port,key]",
+  );
+  const text = await run(tool, { ...a, as_value: false });
+  expect(text).toContain("lacp-key=0");
+  expect(text).not.toContain("hidden");
+});
+
+test("LTE cell ages keep fractional seconds and an absent metric stays absent", async () => {
+  const a = {
+    action: "/interface/lte/cell-monitor",
+    id: "*1",
+    max_age: "1.5s",
+    as_value: true,
+    proplist: ["age", "rsrq"],
+  };
+  const rows = [{ age: "00:00:00.025", rsrq: -7 }, { age: "00:00:01.500" }];
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(JSON.stringify(rows));
+  expect(await run("diagnose_routeros_item", a)).toBe(JSON.stringify(rows));
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "[/interface lte cell-monitor number=*1 max-age=1500ms duration=3000ms as-value proplist=age,rsrq]",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain('[:tostr ($r->"age")]');
+});
+
+test("mesh and LTE capability reads apply their own output fields", async () => {
+  const tool = "diagnose_routeros_item",
+    common = { id: "*A", as_value: true };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('[{"metric":0,"hops":1,"resolved":true}]')
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"at-chat":false,"lte-bands":[1,3],"secret":"private"}');
+  expect(
+    await run(tool, { ...common, action: "/interface/wifi/meshpoint-paths", proplist: ["metric"] }),
+  ).toBe('[{"metric":0}]');
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "[/interface wifi meshpoint-paths number=*A duration=3000ms as-value proplist=metric]",
+  );
+  expect(
+    JSON.parse(
+      z.string().parse(await run(tool, { ...common, action: "/interface/lte/show-capabilities" })),
+    ),
+  ).toEqual({ "at-chat": false, "lte-bands": [1, 3] });
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "[/interface lte show-capabilities number=*A as-value]",
+  );
+});
+
+test("diagnostics refuse unsupported flags, duplicate columns and ambiguous age units before I/O", async () => {
+  const tool = "diagnose_routeros_item",
+    a = { action: "/interface/lte/cell-monitor", id: "*1" };
+  for (const input of [
+    { once: false },
+    { interval: "1s" },
+    { max_age: "1s", max_age_seconds: 1 },
+    { proplist: ["port"] },
+    { proplist: ["age", "age"] },
+    { duration: "20.1ms" },
+    { action: "/interface/bonding/monitor-slaves", proplist: ["active"] },
+    { action: "/interface/wifi/meshpoint-paths", max_age: "0s" },
+    { action: "/interface/lte/show-capabilities", duration: "1s" },
+    { action: "/interface/lte/show-capabilities", proplist: ["at-chat"] },
+  ]) {
+    expect(await run(tool, { ...a, ...input })).toMatch(/^Error:/);
+  }
+  await expect(run(tool, { ...a, max_age: "1us" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("disk traffic keeps sub-second I/O time and one verified target", async () => {
   const a = {
     action: "/disk/monitor-traffic",
@@ -315,7 +457,7 @@ test("traffic samples validate the target, operation and time bounds before devi
     { user_command: "AT+CSQ" },
     { max_age_seconds: 1 },
     { action: "/disk/smart-info" },
-    { action: "/interface/bonding/monitor-slaves" },
+    { action: "/interface/bonding/monitor-slaves", interval: "1s" },
     { proplist: ["name"] },
     { once: true },
     { interval: "20ms" },

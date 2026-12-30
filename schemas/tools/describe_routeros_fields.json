@@ -477,7 +477,20 @@
     },
     "operation": {
       "type": "string",
-      "enum": ["add", "set", "comment", "unset", "edit", "reset", "monitor", "monitor-traffic"]
+      "enum": [
+        "add",
+        "set",
+        "comment",
+        "unset",
+        "edit",
+        "reset",
+        "monitor",
+        "monitor-traffic",
+        "monitor-slaves",
+        "cell-monitor",
+        "meshpoint-paths",
+        "show-capabilities"
+      ]
     },
     "field": {
       "type": "string"

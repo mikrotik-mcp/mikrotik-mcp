@@ -1,6 +1,7 @@
 /** Fixed RouterOS table operations. No arbitrary menus, selectors or CLI fragments. */
 import {
   snapshotCommands,
+  diagnosticFields,
   spectralFields,
   spectralCommonFields,
   wifiDevelFields,
@@ -19,7 +20,8 @@ import {
 } from "../core/routeros-menus";
 import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
-import { monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
+import { isRouterOS6 } from "../core/routeros-v6";
+import { monitorOptions, readMonitor, hasMonitorOptions, monitorJSON } from "./_monitor";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -35,6 +37,7 @@ import type { ToolContext } from "../core/context";
 import { parseKeyValues, parseRouterosDate } from "../core/routeros-parse";
 import {
   measurementTime,
+  wholeMillisecondTimer,
   modemDiagnostic,
   routerDateTime,
   wifiSsid,
@@ -348,6 +351,16 @@ const cmrLabels = z
   );
 const snapshotInput = {
   ...monitorOptions,
+  duration: monitorOptions.duration.describe(
+    "20ms through 5s. Disk traffic allows at most 25 intervals.",
+  ),
+  proplist: monitorOptions.proplist.describe(
+    "Distinct diagnostic columns from describe_routeros_fields using the command verb as operation. Unavailable for show-capabilities.",
+  ),
+  interval: monitorOptions.interval.describe("Disk traffic only. Set with duration."),
+  as_value: monitorOptions.as_value.describe(
+    "Return native JSON values for disk traffic, bonding members, LTE cells or capabilities and Wi-Fi mesh paths. A table may contain multiple rows.",
+  ),
   user_command: modemDiagnostic
     .optional()
     .describe(
@@ -365,7 +378,12 @@ const snapshotInput = {
     .boolean()
     .optional()
     .describe(
-      "For bonding monitor-slaves use one snapshot or sample for up to one second. For disk traffic omit once when supplying duration.",
+      "For bonding monitor-slaves choose a single snapshot or a timed series. Default duration is 1s. For disk traffic omit once when supplying duration.",
+    ),
+  max_age: wholeMillisecondTimer(0)
+    .optional()
+    .describe(
+      "LTE cell-monitor only. Maximum age as a RouterOS duration in whole milliseconds, e.g. 1.5s. Omit max_age_seconds.",
     ),
   max_age_seconds: z
     .int()
@@ -1833,29 +1851,56 @@ export const itemTools: ToolModule = [
     title: "Read bounded device diagnostics",
     annotations: READ,
     description:
-      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. Only /disk/monitor-traffic supports duration, interval, freeze_frame_interval, proplist, without_paging and as_value. Discover columns with describe_routeros_fields for /disk and operation=monitor-traffic. No scans. May require specific drivers.",
+      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. For monitor-traffic, monitor-slaves, cell-monitor and meshpoint-paths use duration, freeze_frame_interval, proplist, without_paging or as_value. Only disk traffic accepts interval. LTE show-capabilities accepts as_value only. Discover columns with describe_routeros_fields using the verb as operation. No scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
-      const { action, id, labels, max_age_seconds, once, user_command, ...sampling } = z
+      const { action, id, labels, max_age, max_age_seconds, once, user_command, ...sampling } = z
         .object(snapshotInput)
         .parse(input);
       const ppp = action === "/interface/ppp-client/info";
+      const samplingRequested = hasMonitorOptions(sampling);
       if (user_command !== undefined && !ppp)
         return "Error: Only PPP client info accepts user_command.";
-      if (
-        action === "/disk/monitor-traffic" &&
-        (once !== undefined || hasMonitorOptions(sampling))
-      ) {
-        if (labels !== undefined || max_age_seconds !== undefined)
+      if (max_age !== undefined && max_age_seconds !== undefined)
+        return "Error: Choose either max_age or max_age_seconds.";
+      const age =
+        max_age !== undefined
+          ? `${routerOSDurationNanos(max_age)! / 1000000n}ms`
+          : max_age_seconds !== undefined
+            ? `${max_age_seconds}s`
+            : undefined;
+      if (age !== undefined && action !== "/interface/lte/cell-monitor")
+        return "Error: Only LTE cell-monitor accepts a maximum sample age.";
+      if (action === "/disk/monitor-traffic" && (once !== undefined || samplingRequested)) {
+        if (labels !== undefined)
           return "Error: Disk traffic requires one disk ID and sampling options only.";
         return readMonitor("/disk", { id, once, ...sampling }, ctx, "monitor-traffic");
       }
-      if (hasMonitorOptions(sampling))
-        return "Error: Sampling options require /disk/monitor-traffic.";
+      const diagnostic = diagnosticFields[action];
+      const { duration, interval, freeze_frame_interval, as_value, without_paging, proplist } =
+        sampling;
+      if (samplingRequested) {
+        if (!diagnostic || interval !== undefined)
+          return "Error: Check supported sampling options for this diagnostic. Only disk traffic accepts interval.";
+        if (
+          !diagnostic.durationMs &&
+          (duration || freeze_frame_interval || proplist || without_paging !== undefined)
+        )
+          return "Error: LTE show-capabilities accepts only as_value.";
+        if (
+          proplist &&
+          (new Set(proplist).size !== proplist.length ||
+            proplist.some((k) => !diagnostic.values.split(" ").includes(k)))
+        )
+          return "Error: Choose distinct public columns for this diagnostic.";
+      }
+      const [durationMs, refreshMs] = [duration, freeze_frame_interval].map((v) =>
+        v === undefined ? undefined : Number(routerOSDurationNanos(v)) / 1e6,
+      );
+      if ([durationMs, refreshMs].some((v) => v !== undefined && !Number.isInteger(v)))
+        return "Error: Use whole milliseconds for diagnostic timings.";
       if (once !== undefined && action !== "/interface/bonding/monitor-slaves")
         return "Error: Only bonding monitor-slaves and disk traffic accept once.";
-      if (max_age_seconds !== undefined && action !== "/interface/lte/cell-monitor")
-        return "Error: Only LTE cell-monitor accepts max_age_seconds.";
       const [selector, flags] = snapshotCommands[action];
       const cmd = new Cmd(cliMenu(action));
       if (labels !== undefined) {
@@ -1877,8 +1922,34 @@ export const itemTools: ToolModule = [
         cmd.set(selector, id);
       }
       cmd.bool("once", once);
-      if (max_age_seconds !== undefined) cmd.set("max-age", `${max_age_seconds}s`);
-      if (flags) cmd.raw(flags);
+      cmd.opt("max-age", age);
+      if (diagnostic && samplingRequested) {
+        if (await isRouterOS6(ctx)) return "Error: Diagnostic sampling options require RouterOS 7.";
+        const ms = durationMs ?? diagnostic.durationMs;
+        cmd
+          .opt("duration", ms && `${ms}ms`)
+          .opt("freeze-frame-interval", refreshMs && `${refreshMs}ms`)
+          .raw(without_paging ? "without-paging" : undefined)
+          .raw(as_value ? "as-value" : undefined)
+          .opt("proplist", proplist?.join(","));
+        if (as_value) {
+          // Preserve sub-second cell ages before RouterOS serializes them as whole seconds.
+          const read =
+            action === "/interface/lte/cell-monitor" && (!proplist || proplist.includes("age"))
+              ? new Cmd(`:local cells [${cmd.build()}];`)
+                  .raw(
+                    ':foreach i,r in=$cells do={ :if ([:typeof $r]="array") do={ :if ([:typeof ($r->"age")]="time") do={ :set ($cells->$i->"age") [:tostr ($r->"age")] } } else={ :if (($i="age") && ([:typeof $r]="time")) do={ :set ($cells->$i) [:tostr $r] } } };',
+                  )
+                  .raw(":put [:serialize to=json options=json.no-string-conversion value=$cells]")
+                  .build()
+              : cmd.jsonResult(true);
+          const failure = "Error: No usable diagnostic JSON. Check device support.";
+          const raw = await executeMikrotikCommand(read, ctx, { maxMs: 15000 }).catch(() => "");
+          const columns =
+            proplist ?? [diagnostic.values, diagnostic.flags].filter(Boolean).join(" ").split(" ");
+          return monitorJSON(raw, columns, failure, "table");
+        }
+      } else if (flags) cmd.raw(flags);
       if (ppp) {
         const fields = ["manufacturer", "model", "revision"];
         if (user_command) fields.push("user-command");
@@ -1914,7 +1985,13 @@ export const itemTools: ToolModule = [
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
       if (!raw.trim() || looksLikeError(raw))
         return "Error: No usable diagnostic sample. Check device support.";
-      return redactSecrets(raw).slice(0, 8192);
+      const text = proplist ? raw.replace(/^[ \t]*;;;[^\r\n]*(?:\r?\n)?/gm, "") : raw;
+      // The numeric LACP aggregation key is public. Keep key=value redaction for credentials.
+      const display =
+        action === "/interface/bonding/monitor-slaves"
+          ? text.replace(/(^|\s)key=(\d+)(?=\s|$)/g, "$1lacp-key=$2")
+          : text;
+      return redactSecrets(display).slice(0, 8192);
     },
   }),
   defineTool({

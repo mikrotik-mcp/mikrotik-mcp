@@ -27,6 +27,7 @@ import {
   dedicatedOperations,
   nestedAddFields,
   snapshotCommands,
+  diagnosticFields,
   spectralFields,
   spectralCommonFields,
   wifiDevelFields,
@@ -540,6 +541,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
             snapshotCommands[path as keyof typeof snapshotCommands][0],
             ...(path === "/interface/ppp-client/info"
               ? ["user-command", "duration", "interval", "proplist"]
+              : []),
+            ...(diagnosticFields[path] ? ["as-value"] : []),
+            ...(diagnosticFields[path]?.durationMs
+              ? ["duration", "freeze-frame-interval", "proplist", "without-paging"]
               : []),
             ...(path === "/interface/lte/cell-monitor" ? ["max-age"] : []),
             ...(path === "/interface/bonding/monitor-slaves" ? ["once"] : []),
