@@ -8,42 +8,73 @@
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
+    "interface": {
+      "type": "string",
+      "minLength": 1
+    },
     "pref64": {
       "type": "string",
       "minLength": 1
     },
-    "interface": {
-      "type": "string"
-    },
     "ra_interval": {
-      "description": "RA min-max interval range, e.g. '3m20s-10m'",
-      "type": "string"
+      "type": "string",
+      "description": "Minimum-maximum RA interval, e.g. 3m20s-10m."
     },
     "ra_delay": {
-      "type": "string"
+      "type": "string",
+      "description": "Use 3s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "ra_lifetime": {
-      "description": "e.g. '30m' or 'none'",
-      "type": "string"
+      "type": "string",
+      "description": "Use none or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "ra_preference": {
       "type": "string",
       "enum": ["low", "medium", "high"]
     },
     "hop_limit": {
-      "description": "Advertised hop limit (0-255 or 'unspecified')",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "unspecified"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d+$"
+        }
+      ],
+      "description": "Hop limit 0..255 or unspecified."
     },
     "mtu": {
-      "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "unspecified"
+        },
+        {
+          "type": "number",
+          "const": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 1280,
+          "maximum": 4294967295
+        }
+      ],
+      "description": "Link MTU from 1280 to 4294967295. Use unspecified or 0 to omit the option."
     },
     "reachable_time": {
-      "type": "string"
+      "type": "string",
+      "description": "Use unspecified or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "retransmit_interval": {
-      "type": "string"
+      "type": "string",
+      "description": "Use unspecified or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "managed_address_configuration": {
       "type": "boolean"
@@ -66,10 +97,11 @@
       "type": "boolean"
     },
     "dns": {
-      "description": "Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6",
+      "description": "RDNSS servers. An empty string clears the list.",
       "type": "string"
     },
     "comment": {
+      "description": "Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries.",
       "type": "string"
     },
     "disabled": {

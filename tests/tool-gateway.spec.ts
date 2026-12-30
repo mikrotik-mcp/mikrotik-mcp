@@ -638,6 +638,39 @@ describe("find_tools", () => {
       { print_mode: "value-list", exact_prefix: "2001:db8::/64", exact_info: "Lab" },
     ],
     [
+      "/ipv6 nd print detail show-ids where default and !disabled and advertise-dns=self",
+      "list_ipv6_nd",
+      {
+        print_mode: "detail",
+        show_ids: true,
+        default: true,
+        disabled: false,
+        advertise_dns: "self",
+      },
+    ],
+    [
+      "/ipv6 nd prefix print terse where prefix=none and 6to4-interface=none and !dynamic and on-link=yes",
+      "list_ipv6_nd_prefixes",
+      {
+        print_mode: "terse",
+        exact_prefix: "none",
+        six_to_four_interface: "none",
+        dynamic: false,
+        on_link: "yes",
+      },
+    ],
+    [
+      "/ipv6 neighbor print brief where address=fe80::1 and interface=ether1 and vrf=main and !router",
+      "list_ipv6_neighbors",
+      {
+        print_mode: "brief",
+        exact_address: "fe80::1",
+        interface_filter: "ether1",
+        vrf: "main",
+        router: false,
+      },
+    ],
+    [
       "/ip/address/print terse where address=192.0.2.1/24",
       "list_ip_addresses",
       { print_mode: "terse", exact_address: "192.0.2.1/24" },

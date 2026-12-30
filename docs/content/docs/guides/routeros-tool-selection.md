@@ -352,6 +352,16 @@ For `reset_routeros_properties` on `/routing/isis/interface-template`, repeat `i
 
 Changing an [IS-IS instance](https://manual.mikrotik.com/docs/cli-reference/routing/isis/instance/) restarts its adjacencies. On `/routing/isis/instance`, review filters and redistribution before confirming a reset. The system ID, areas, address families, VRF and comment can survive. For `create_isis_instance` and `update_isis_instance` use `af`, `l1_redistribute` and `l2_redistribute`. An empty string explicitly clears a list. Use `afi`, `l1.redistribute` and `l2.redistribute` inside reset properties. For a targeted edit, `unset=["l1_redistribute"]` removes the override.
 
+## IPv6 advertisements and neighbors
+
+Use `list_ipv6_nd`, `list_ipv6_nd_prefixes` and `list_ipv6_neighbors` with `print_mode=detail` and `show_ids=true` before editing or deleting a row. All three support `terse` and `value-list`. Only the neighbor cache supports `brief`. The value-list layout omits IDs. For exact matches use `interface_filter` and, on neighbors, `vrf`, `exact_address` or `exact_mac`. Use `exact_prefix=none` for option-only advertisements.
+
+An interface can have multiple disabled [ND entries](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/). Use the stable ID if the name is ambiguous. For a repeated prefix or neighbor address, supply the complete `interface` or use the ID. Removing a static neighbor deletes its configuration. Dynamic neighbors may return after traffic resumes.
+
+Use whole seconds for advertisement timers. For `ra_interval`, the minimum must be 3 to 1250 seconds and at most 75% of the maximum (4 to 1800 seconds). Use `ra_lifetime=none` to stop advertising a default router. Set `mtu` or `hop_limit` to `unspecified` to clear the advertised value. Clear explicit DNS servers when switching to `advertise_dns=self`. For [prefixes](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/prefix/), the preferred lifetime cannot exceed the valid lifetime. A 6to4 base requires the first 48 bits of the prefix to be zero.
+
+CHR 7.25.3 and 7.26rc4 ignore comments on ND interface rows, including disabled entries. Omit the comment there. Prefix rows on both versions retained their comments.
+
 ## IP pool allocations
 
 Use `print_mode` on `list_ip_pools`, `list_ipv6_pools` and their two allocation lists for `brief`, `detail`, `terse` or `value-list`. Pool definitions support `show_ids` except in `value-list`. Allocation tables omit IDs in all four layouts. Their terse view uses the first 100 matching IDs internally and caps output at 16 KiB.

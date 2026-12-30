@@ -3,15 +3,117 @@
   "title": "list_ipv6_nd_prefixes",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
     "interface_filter": {
-      "type": "string"
+      "description": "Exact interface name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "disabled": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "invalid": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "six_to_four_interface": {
+      "description": "Exact source interface or none.",
+      "type": "string",
+      "minLength": 1
     },
     "prefix_filter": {
+      "description": "RouterOS prefix pattern. Omit exact_prefix.",
       "type": "string"
+    },
+    "exact_prefix": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "cidrv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
     },
     "dynamic_only": {
       "default": false,
       "type": "boolean"
+    },
+    "dynamic": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "on_link": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "autonomous": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "dhcp6_pd_preferred": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
     }
   }
 }

@@ -880,8 +880,16 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
       const key = keys[field]!;
       if (args[key] !== undefined) return;
       if (
-        (keys.invalid || keys.inactive) &&
+        (keys.invalid || keys.inactive || menu === "/ipv6/neighbor") &&
         [
+          "default",
+          "router",
+          "on_link",
+          "autonomous",
+          "dhcp6_pd_preferred",
+          "managed_address_configuration",
+          "other_configuration",
+          "advertise_mac_address",
           "inactive",
           "invalid",
           "dynamic",
@@ -911,7 +919,22 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
           return;
         if (
           (key === "exact_prefix" || key === "actual_prefix") &&
+          !(menu === "/ipv6/nd/prefix" && value === "none") &&
           !z.cidrv6().safeParse(value).success
+        )
+          return;
+        if (menu === "/ipv6/neighbor" && field === "address" && !z.ipv6().safeParse(value).success)
+          return;
+        if (
+          menu === "/ipv6/nd" &&
+          field === "advertise-dns" &&
+          !["yes", "no", "self"].includes(value)
+        )
+          return;
+        if (
+          menu === "/ipv6/nd" &&
+          field === "ra-preference" &&
+          !["low", "medium", "high"].includes(value)
         )
           return;
         if (field === "duid" && !dhcpDuid.safeParse(value).success) return;

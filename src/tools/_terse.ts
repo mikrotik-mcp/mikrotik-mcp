@@ -30,6 +30,9 @@ const inventoryLabels = {
   "/ipv6 pool used": "IPv6 pool usage",
   "/ip address": "IP addresses",
   "/ipv6 address": "IPv6 addresses",
+  "/ipv6 nd": "IPv6 ND configs",
+  "/ipv6 nd prefix": "IPv6 ND prefixes",
+  "/ipv6 neighbor": "IPv6 neighbors",
   "/ip route": "routes",
   "/ipv6 route": "IPv6 routes",
 } as const;
@@ -95,6 +98,15 @@ export const nativeFlag = z
   .describe(
     "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
   );
+/** RouterOS distinguishes a negated flag from equality with no on sparse rows. */
+export function pushFlag(filters: string[], field: string, value: z.infer<typeof nativeFlag>) {
+  if (value !== undefined)
+    filters.push(
+      typeof value === "boolean"
+        ? new Cmd("").switch(field, value).build().trim()
+        : `${field}=${value}`,
+    );
+}
 export const addressFilters = {
   ...addressPrintInput,
   interface_filter: z.string().optional().describe("Exact configured interface name."),
@@ -164,14 +176,7 @@ export function printAddresses(
       key === "disabled" || key === "dynamic" || key === "link_local"
         ? a[`${key}_only`]
         : undefined;
-    const value = legacy ? "yes" : a[key];
-    const field = key.replaceAll("_", "-");
-    if (value !== undefined)
-      filters.push(
-        typeof value === "boolean"
-          ? new Cmd("").switch(field, value).build().trim()
-          : `${field}=${value}`,
-      );
+    pushFlag(filters, key.replaceAll("_", "-"), legacy ? "yes" : a[key]);
   }
   return printInventory(menu, filters, a, ctx);
 }

@@ -186,14 +186,23 @@ test("ND reads back a moved interface and validates all advertised NAT64 prefixe
     advertise_dns: "self",
     pref64: "64:ff9b::/96,2001:db8::/32",
   };
-  await run("update_ipv6_nd", options);
-  expect(issued()).toContain('set [find interface="ether1"] interface=bridge');
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*F interface=bridge");
+  expect(await run("update_ipv6_nd", options)).toContain("successfully");
+  expect(issued()).toContain('find where ([:tostr $"interface"]="ether1")');
+  expect(issued()).toContain("set interface=bridge");
+  expect(issued()).toContain("numbers=*F");
   expect(issued()).toContain("advertise-dns=self");
   expect(issued()).toContain("pref64=64:ff9b::/96,2001:db8::/32");
-  expect(issued()).toContain('print detail where interface="bridge"');
+  expect(issued()).toContain(
+    'print detail show-ids where .id=*F and ([:tostr $"interface"]="bridge")',
+  );
   expect(() => parse("update_ipv6_nd", { ...options, pref64: "64:ff9b::/96,::/80" })).toThrow();
   await run("add_ipv6_nd_prefix", {
-    prefix: "2001:db8::/64",
+    prefix: "0:0:0:42::/64",
     interface: "bridge1",
     six_to_four_interface: "wan",
     on_link: false,
@@ -550,4 +559,124 @@ test("IPv6 pool writes stop for a missing or ambiguous target and report uncerta
   expect(await run("create_ipv6_pool", { ...pool, from_pool: "isp", prefix_length: 64 })).toContain(
     "unverified",
   );
+});
+
+test.each([
+  ["remove_ipv6_nd", { nd_id: "ether1" }],
+  ["update_ipv6_nd", { nd_id: "ether1", mtu: 1400 }],
+  ["remove_ipv6_nd_prefix", { prefix_id: "2001:db8::/64" }],
+  ["remove_ipv6_neighbor", { neighbor_id: "fe80::1" }],
+  ["get_ipv6_neighbor", { neighbor_id: "fe80::1" }],
+  ["get_ipv6_nd", { nd_id: "ether1" }],
+] as const)("%s refuses ambiguous matches without acting on a list", async (name, args) => {
+  command.mockResolvedValueOnce("*F;*D");
+  expect(await run(name, args)).toContain("ambiguous");
+  expect(command).toHaveBeenCalledOnce();
+  expect(issued()).toMatch(/^:put \[\/ipv6 (?:nd(?: prefix)?|neighbor) find where /);
+});
+test.each([
+  ["remove_ipv6_nd_prefix", "prefix_id", "2001:db8::/64", "nd prefix"],
+  ["remove_ipv6_neighbor", "neighbor_id", "fe80::1", "neighbor"],
+])("%s pins removal to the ID found on one link", async (tool, key, selector, path) => {
+  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run(tool, { [key]: selector, interface: "lan" })).toContain("unverified");
+  expect(command.mock.calls[0]?.[0]).toContain('and ([:tostr $"interface"]="lan")');
+  expect(command.mock.calls[1]?.[0]).toBe(`/ipv6 ${path} remove numbers=*B`);
+  expect(command.mock.calls[2]?.[0]).toBe(`/ipv6 ${path} print count-only where .id=*B`);
+  expect(command).toHaveBeenCalledTimes(3);
+});
+test("advertisement inputs preserve special values and reject truncated timers or invalid combinations", async () => {
+  const input = {
+    nd_id: "all",
+    mtu: "unspecified",
+    hop_limit: 255,
+    ra_interval: "3s-4s",
+    ra_lifetime: "none",
+    reachable_time: "unspecified",
+  };
+  command
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*10 interface=all");
+  expect(await run("update_ipv6_nd", input)).toContain("unverified");
+  expect(issued()).toContain("hop-limit=255 mtu=unspecified");
+  expect(issued()).toContain('find where ([:tostr $"interface"]="all")');
+  for (const args of [
+    { mtu: 1279 },
+    { mtu: 4294967296 },
+    { hop_limit: "256" },
+    { ra_interval: "76s-100s" },
+    { ra_interval: "3500ms-5s" },
+    { ra_delay: "750ms" },
+    { ra_lifetime: "9001s" },
+    { retransmit_interval: "1.5s" },
+    { reachable_time: "3601s" },
+    { unset: ["mtu"] },
+  ])
+    expect(() => parse("update_ipv6_nd", { ...input, ...args })).toThrow();
+  expect(() =>
+    parse("update_ipv6_nd", {
+      ...input,
+      mtu: 4294967295,
+      hop_limit: "unspecified",
+      ra_interval: "1250s-1800s",
+    }),
+  ).not.toThrow();
+  command.mockClear();
+  expect(
+    await run("add_ipv6_nd", {
+      interface: "ether1",
+      ra_interval: "0:00:03-0:00:05",
+      ra_lifetime: "4s",
+    }),
+  ).toMatch(/^Error:/);
+  expect(
+    await run("add_ipv6_nd", { interface: "ether1", advertise_dns: "self", dns: "2001:db8::1" }),
+  ).toMatch(/^Error:/);
+  expect(await run("update_ipv6_nd", { nd_id: "all", unset: ["dns"], dns: "2001:db8::1" })).toMatch(
+    /^Error:/,
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+test("6to4 source and prefix lifetimes are checked before adding an advertisement", async () => {
+  const base = { interface: "lan", prefix: "2001:db8::/64" };
+  for (const extra of [
+    { six_to_four_interface: "wan" },
+    { valid_lifetime: "1h", preferred_lifetime: "infinity" },
+    { valid_lifetime: "1h", preferred_lifetime: "2h" },
+  ])
+    expect(await run("add_ipv6_nd_prefix", { ...base, ...extra })).toMatch(/^Error:/);
+  expect(() => parse("add_ipv6_nd_prefix", { ...base, valid_lifetime: "1200ms" })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run("add_ipv6_nd_prefix", { ...base, prefix: "::/64", six_to_four_interface: "wan" }),
+  ).toContain("complete name");
+  expect(issued()).toBe("/interface print count-only where name=wan");
+});
+test("the neighbor and ND lists preserve exact and negated filters", async () => {
+  await run("list_ipv6_neighbors", {
+    print_mode: "brief",
+    show_ids: true,
+    interface_filter: "lan",
+    vrf: "main",
+    exact_address: "fe80::1",
+    router: false,
+    dynamic: "no",
+  });
+  expect(issued()).toContain(
+    'brief show-ids where ([:tostr $"interface"]="lan") ([:tostr $"vrf"]="main") address="fe80::1" !router dynamic=no',
+  );
+  await run("list_ipv6_nd_prefixes", {
+    exact_prefix: "none",
+    six_to_four_interface: "none",
+    dynamic: false,
+  });
+  expect(issued()).toContain('where ([:tostr $"6to4-interface"]="none") prefix="none" !dynamic');
+  expect(await run("list_ipv6_nd", { disabled_only: true, disabled: false })).toMatch(/^Error:/);
+  expect(await run("list_ipv6_neighbors", { router_only: true, router: "no" })).toMatch(/^Error:/);
+  expect(await run("list_ipv6_nd_prefixes", { dynamic_only: true, dynamic: false })).toMatch(
+    /^Error:/,
+  );
+  expect(command).toHaveBeenCalledTimes(2);
 });

@@ -585,6 +585,7 @@ update_script update_wireguard_peer
   command.mockResolvedValue(
     [
       "remove_netwatch",
+      "remove_ipv6_nd",
       "remove_ip_pool",
       "remove_ipv6_pool",
       "remove_ipsec_peer",
@@ -608,6 +609,10 @@ update_script update_wireguard_peer
     ].includes(name)
   ) {
     expect(command.mock.calls[0][0]).toContain("find where name=");
+    return;
+  }
+  if (name === "remove_ipv6_nd") {
+    expect(command.mock.calls[0][0]).toContain("/ipv6 nd find where ");
     return;
   }
   if (["remove_ipsec_peer", "remove_ipsec_profile", "remove_ipsec_proposal"].includes(name)) {
@@ -739,6 +744,8 @@ create_ipsec_proposal create_sstp_client create_vlan_interface
     command.mockResolvedValueOnce("").mockResolvedValueOnce("1");
   if (
     [
+      "add_ipv6_nd",
+      "add_ipv6_nd_prefix",
       "add_dhcp_client",
       "add_ipv6_dhcp_client",
       "add_dhcp_alert",

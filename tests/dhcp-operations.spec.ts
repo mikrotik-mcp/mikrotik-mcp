@@ -331,12 +331,14 @@ test("ND interface copies retain omission and explicit enable", async () => {
     command
       .mockClear()
       .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("1");
     expect(await run("add_ipv6_nd", { interface: "lan", copy_from: "*A", disabled })).toContain(
       "verified *F",
     );
-    expect(command.mock.calls[1]?.[0]?.includes(" disabled=no")).toBe(disabled === false);
+    expect(command.mock.calls[2]?.[0]?.includes(" disabled=no")).toBe(disabled === false);
   }
 });
 test("an invalid alert ID is never reused as selector", async () => {

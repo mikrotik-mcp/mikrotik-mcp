@@ -40670,42 +40670,73 @@
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
+          "interface": {
+            "type": "string",
+            "minLength": 1
+          },
           "pref64": {
             "type": "string",
             "minLength": 1
           },
-          "interface": {
-            "type": "string"
-          },
           "ra_interval": {
-            "description": "RA min-max interval range, e.g. '3m20s-10m'",
-            "type": "string"
+            "type": "string",
+            "description": "Minimum-maximum RA interval, e.g. 3m20s-10m."
           },
           "ra_delay": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 3s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "ra_lifetime": {
-            "description": "e.g. '30m' or 'none'",
-            "type": "string"
+            "type": "string",
+            "description": "Use none or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "ra_preference": {
             "type": "string",
             "enum": ["low", "medium", "high"]
           },
           "hop_limit": {
-            "description": "Advertised hop limit (0-255 or 'unspecified')",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "unspecified"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              {
+                "type": "string",
+                "pattern": "^\\d+$"
+              }
+            ],
+            "description": "Hop limit 0..255 or unspecified."
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "unspecified"
+              },
+              {
+                "type": "number",
+                "const": 0
+              },
+              {
+                "type": "integer",
+                "minimum": 1280,
+                "maximum": 4294967295
+              }
+            ],
+            "description": "Link MTU from 1280 to 4294967295. Use unspecified or 0 to omit the option."
           },
           "reachable_time": {
-            "type": "string"
+            "type": "string",
+            "description": "Use unspecified or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "retransmit_interval": {
-            "type": "string"
+            "type": "string",
+            "description": "Use unspecified or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "managed_address_configuration": {
             "type": "boolean"
@@ -40728,10 +40759,11 @@
             "type": "boolean"
           },
           "dns": {
-            "description": "Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6",
+            "description": "RDNSS servers. An empty string clears the list.",
             "type": "string"
           },
           "comment": {
+            "description": "Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries.",
             "type": "string"
           },
           "disabled": {
@@ -40750,17 +40782,108 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all per-interface IPv6 Neighbor Discovery / Router Advertisement configurations (`/ipv6 nd print`) — shows RA intervals, M/O DHCPv6 flags, hop-limit, MTU, and enabled state for each interface entry including the global 'all'. To view the prefixes those RAs advertise, use list_ipv6_nd_prefixes. Supports optional filters by interface name or disabled-only. Returns all matching entries; use get_ipv6_nd for full detail on a single entry.",
+      "description": "List all per-interface IPv6 Neighbor Discovery / Router Advertisement configurations (`/ipv6 nd print`) — shows RA intervals, M/O DHCPv6 flags, hop-limit, MTU, and enabled state for each interface entry including the global 'all'. To view the prefixes those RAs advertise, use list_ipv6_nd_prefixes. Use show_ids for row IDs and interface_filter for the exact link. Filter by default, RA preference, advertisements or DHCPv6 flags. Returns all matching entries; use get_ipv6_nd for full detail on a single entry.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
           "interface_filter": {
-            "type": "string"
+            "description": "Exact interface name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           },
           "disabled_only": {
             "default": false,
             "type": "boolean"
+          },
+          "default": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "ra_preference": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          },
+          "advertise_dns": {
+            "type": "string",
+            "enum": ["yes", "no", "self"]
+          },
+          "advertise_mac_address": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "managed_address_configuration": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "other_configuration": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           }
         }
       }
@@ -40774,7 +40897,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetch full detail of a single IPv6 Neighbor Discovery interface configuration (`/ipv6 nd print detail`) by RouterOS `.id` (e.g. '*1') or interface name — tries `.id` first, falls back to interface name match. For a summary table of all interfaces use list_ipv6_nd. For advertised prefix entries use list_ipv6_nd_prefixes. Returns all RA parameters for the matched entry, or a not-found message.",
+      "description": "Fetch full detail of a single IPv6 Neighbor Discovery interface configuration (`/ipv6 nd print detail`) by RouterOS `.id` (e.g. '*1') or interface name — requires one matching row. Use show_ids on the list if a name is ambiguous. For a summary table of all interfaces use list_ipv6_nd. For advertised prefix entries use list_ipv6_nd_prefixes. Returns all RA parameters for the matched entry, or a not-found message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -40796,7 +40919,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify an existing IPv6 Neighbor Discovery / Router Advertisement configuration (`/ipv6 nd set`) by interface name (e.g. 'all', 'ether1') or `.id` — use this to tune the global 'all' entry or any per-interface override. Selects by `.id` when nd_id starts with '*', otherwise by interface name. For adding a brand-new interface entry use add_ipv6_nd. For changes to advertised prefixes use add_ipv6_nd_prefix or remove_ipv6_nd_prefix. Returns the updated entry's full detail.",
+      "description": "Modify an existing IPv6 Neighbor Discovery / Router Advertisement configuration (`/ipv6 nd set`) by interface name (e.g. 'all', 'ether1') or `.id` — use this to tune the global 'all' entry or any per-interface override. Select one stable ID or unique full interface name. Check all matches before a change. For adding a brand-new interface entry use add_ipv6_nd. For changes to advertised prefixes use add_ipv6_nd_prefix or remove_ipv6_nd_prefix. Returns the updated entry's full detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -40805,48 +40928,82 @@
             "type": "string",
             "minLength": 1
           },
+          "nd_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable .id or unique full interface name, including all."
+          },
+          "unset": {
+            "description": "Clear DNS servers, NAT64 prefixes or comment. Use unspecified to clear MTU and hop limit.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["dns", "pref64", "comment"]
+            }
+          },
           "pref64": {
             "type": "string",
             "minLength": 1
           },
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
-          "nd_id": {
-            "type": "string",
-            "description": "Interface name (e.g. 'all', 'ether1') or '.id'"
-          },
           "ra_interval": {
-            "type": "string"
+            "type": "string",
+            "description": "Minimum-maximum RA interval, e.g. 3m20s-10m."
           },
           "ra_delay": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 3s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "ra_lifetime": {
-            "type": "string"
+            "type": "string",
+            "description": "Use none or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "ra_preference": {
             "type": "string",
             "enum": ["low", "medium", "high"]
           },
           "hop_limit": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "unspecified"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              {
+                "type": "string",
+                "pattern": "^\\d+$"
+              }
+            ],
+            "description": "Hop limit 0..255 or unspecified."
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "unspecified"
+              },
+              {
+                "type": "number",
+                "const": 0
+              },
+              {
+                "type": "integer",
+                "minimum": 1280,
+                "maximum": 4294967295
+              }
+            ],
+            "description": "Link MTU from 1280 to 4294967295. Use unspecified or 0 to omit the option."
           },
           "reachable_time": {
-            "type": "string"
+            "type": "string",
+            "description": "Use unspecified or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "retransmit_interval": {
-            "type": "string"
+            "type": "string",
+            "description": "Use unspecified or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "managed_address_configuration": {
             "type": "boolean"
@@ -40869,10 +41026,11 @@
             "type": "boolean"
           },
           "dns": {
-            "description": "Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6",
+            "description": "RDNSS servers. An empty string clears the list.",
             "type": "string"
           },
           "comment": {
+            "description": "Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries.",
             "type": "string"
           },
           "disabled": {
@@ -40891,7 +41049,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Delete a per-interface IPv6 Neighbor Discovery configuration entry (`/ipv6 nd remove`) by interface name or `.id` — the `.id` is obtained from list_ipv6_nd. The built-in 'all' entry cannot be removed; to disable it use update_ipv6_nd with disabled=true. For removing advertised prefix entries use remove_ipv6_nd_prefix. Verifies existence via count-only before removal; returns success or not-found.",
+      "description": "Delete a per-interface IPv6 Neighbor Discovery configuration entry (`/ipv6 nd remove`) by interface name or `.id` — the `.id` is obtained from list_ipv6_nd. The built-in 'all' entry cannot be removed; to disable it use update_ipv6_nd with disabled=true. For removing advertised prefix entries use remove_ipv6_nd_prefix. Requires one unique match and verifies removal by ID.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -40933,9 +41091,18 @@
             "type": "boolean"
           },
           "prefix": {
-            "description": "Prefix to advertise. Omit to inherit or use the RouterOS default (::/64).",
-            "type": "string",
-            "minLength": 1
+            "description": "IPv6 prefix or none for options only. Omit to inherit or default to ::/64.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
           },
           "interface": {
             "description": "Required unless inherited via copy_from.",
@@ -40943,10 +41110,12 @@
             "minLength": 1
           },
           "valid_lifetime": {
-            "type": "string"
+            "type": "string",
+            "description": "Use infinity or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "preferred_lifetime": {
-            "type": "string"
+            "type": "string",
+            "description": "Use infinity or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "autonomous": {
             "type": "boolean"
@@ -40969,20 +41138,122 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all IPv6 prefixes advertised in Router Advertisement messages (`/ipv6 nd prefix print`) — shows each prefix, its interface, valid/preferred lifetimes, and autonomous (SLAAC A-flag) status. To see ND interface settings (RA intervals, M/O flags) rather than the advertised prefixes, use list_ipv6_nd. Supports optional filters by interface name, prefix substring, or dynamic-only. Returns all matching entries; use the `.id` values with remove_ipv6_nd_prefix.",
+      "description": "List all IPv6 prefixes advertised in Router Advertisement messages (`/ipv6 nd prefix print`) — shows each prefix, its interface, valid/preferred lifetimes, and autonomous (SLAAC A-flag) status. To see ND interface settings (RA intervals, M/O flags) rather than the advertised prefixes, use list_ipv6_nd. Use show_ids for row IDs. Match the exact interface, 6to4 source, prefix or advertisement flags. Returns all matching entries; use the `.id` values with remove_ipv6_nd_prefix.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
           "interface_filter": {
-            "type": "string"
+            "description": "Exact interface name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "six_to_four_interface": {
+            "description": "Exact source interface or none.",
+            "type": "string",
+            "minLength": 1
           },
           "prefix_filter": {
+            "description": "RouterOS prefix pattern. Omit exact_prefix.",
             "type": "string"
+          },
+          "exact_prefix": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
           },
           "dynamic_only": {
             "default": false,
             "type": "boolean"
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "on_link": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "autonomous": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "dhcp6_pd_preferred": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           }
         }
       }
@@ -40996,11 +41267,16 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Delete an IPv6 ND advertised prefix entry (`/ipv6 nd prefix remove`) by RouterOS `.id` (e.g. '*1') or prefix value (e.g. '2001:db8:1::/64') — the `.id` is obtained from list_ipv6_nd_prefixes. Tries `.id` match first, falls back to prefix string match. To remove the ND interface configuration (not a prefix) use remove_ipv6_nd. Verifies existence via count-only before deletion; returns success or not-found.",
+      "description": "Delete an IPv6 ND advertised prefix entry (`/ipv6 nd prefix remove`) by RouterOS `.id` (e.g. '*1') or prefix value (e.g. '2001:db8:1::/64') — the `.id` is obtained from list_ipv6_nd_prefixes. Use interface if a prefix appears on several links. To remove the ND interface configuration (not a prefix) use remove_ipv6_nd. Requires one match and verifies removal by ID.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "interface": {
+            "description": "Exact advertising interface to disambiguate a prefix.",
+            "type": "string",
+            "minLength": 1
+          },
           "prefix_id": {
             "type": "string",
             "description": "RouterOS .id (e.g. '*1') or the prefix"
@@ -41018,13 +41294,77 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List IPv6 neighbor cache entries (`/ipv6 neighbor`) — the IPv6 equivalent of the ARP table, populated automatically by Neighbor Discovery (ND). Use this to inspect which IPv6 addresses are reachable on each interface and what MAC they map to. This tool covers only IPv6 neighbor cache (ND) entries; for IPv6 routing entries use list_ipv6_routes. Returns each entry's address, mac-address, interface, status, and router flag. Optional filters: interface_filter (exact interface name), address_filter (regex match on IPv6 address), mac_filter (regex match on MAC), status_filter (e.g. 'reachable', 'stale', 'delay', 'probe'), router_only=true to show only entries flagged as routers.",
+      "description": "List IPv6 neighbor cache entries (`/ipv6 neighbor`) — the IPv6 equivalent of the ARP table, including static entries and dynamic neighbors. Use show_ids for stable IDs. Inspect which IPv6 addresses are reachable on each interface and what MAC they map to. This tool covers only IPv6 neighbor cache (ND) entries; for IPv6 routing entries use list_ipv6_routes. Returns each entry's address, mac-address, interface, status, and router flag. Optional filters: interface_filter (exact interface name), address_filter (regex match on IPv6 address), mac_filter (regex match on MAC), status_filter (e.g. 'reachable', 'stale', 'delay', 'probe'), router_only=true to show only entries flagged as routers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
           "interface_filter": {
-            "type": "string"
+            "description": "Exact interface name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "vrf": {
+            "description": "Exact VRF name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "exact_address": {
+            "description": "Exact IPv6 address. Omit address_filter.",
+            "type": "string",
+            "format": "ipv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+          },
+          "exact_mac": {
+            "description": "Exact MAC. Omit mac_filter.",
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "router": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           },
           "address_filter": {
             "type": "string"
@@ -41053,11 +41393,16 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieve full detail for a single IPv6 neighbor cache entry (`/ipv6 neighbor print detail`) by its RouterOS `.id` or by IPv6 address — resolves whichever form matches first. Use this when you already know which entry you need and want its complete fields (address, mac-address, interface, status, router flag). To browse all entries or search by interface/status use list_ipv6_neighbors. The neighbor_id argument accepts either a RouterOS .id (e.g. '*1', obtained from list_ipv6_neighbors) or a full IPv6 address string.",
+      "description": "Retrieve full detail for a single IPv6 neighbor cache entry (`/ipv6 neighbor print detail`) by its RouterOS `.id` or by IPv6 address — requires a unique match. Use this when you already know which entry you need and want its complete fields (address, mac-address, interface, status, router flag). To browse all entries or search by interface/status use list_ipv6_neighbors. The neighbor_id argument accepts either a RouterOS .id (e.g. '*1', obtained from list_ipv6_neighbors) or a full IPv6 address string.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "interface": {
+            "description": "Exact link name when an address appears on more than one interface.",
+            "type": "string",
+            "minLength": 1
+          },
           "neighbor_id": {
             "type": "string",
             "description": "RouterOS .id (e.g. '*1') or the IPv6 address"
@@ -41075,11 +41420,16 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Flush (remove) a single IPv6 neighbor cache entry (`/ipv6 neighbor remove`) by its RouterOS `.id` or by IPv6 address — the device performs a count-only existence check before removing. Use this to clear a stale or incorrect ND-learned address-to-MAC binding so the router re-probes and re-learns the correct mapping. The entry will be re-added automatically by Neighbor Discovery once traffic resumes. To look up the `.id` or address of the entry to flush, use list_ipv6_neighbors or get_ipv6_neighbor first. This operates only on the dynamic ND cache — it does not affect IPv6 routes (use remove_ipv6_route) or IPv6 addresses assigned to interfaces (use the IPv6 address tools).",
+      "description": "Flush (remove) a single IPv6 neighbor cache entry (`/ipv6 neighbor remove`) by its RouterOS `.id` or by IPv6 address — requires one unique row and verifies its removal by ID. Use this to clear a stale or incorrect ND-learned address-to-MAC binding so the router re-probes and re-learns the correct mapping. Dynamic entries can be re-learned by Neighbor Discovery once traffic resumes. To look up the `.id` or address of the entry to flush, use list_ipv6_neighbors or get_ipv6_neighbor first. Removing a static entry deletes its configuration. This does not change routes or IPv6 addresses assigned to interfaces (use the IPv6 address tools).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "interface": {
+            "description": "Exact link name when an address appears on more than one interface.",
+            "type": "string",
+            "minLength": 1
+          },
           "neighbor_id": {
             "type": "string",
             "description": "RouterOS .id (e.g. '*1') or the IPv6 address"

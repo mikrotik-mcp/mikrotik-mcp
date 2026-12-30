@@ -254,6 +254,11 @@ test.each(cases)(
           /^\/interface wireless info (?:allowed-channels|country-list|country-info|hw-info|scan-list|default-scan-list)\b/,
         );
       } else if (
+        (tool.name === "get_ipv6_nd" || tool.name === "get_ipv6_neighbor") &&
+        command.startsWith(":put [")
+      ) {
+        expect(command).toMatch(/^:put \[\/ipv6 (?:nd|neighbor) find where .+\]$/);
+      } else if (
         command.startsWith(":put [") &&
         /^(?:get_ip_address|get_ipv6_address)$/.test(tool.name)
       ) {

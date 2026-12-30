@@ -3,6 +3,11 @@
   "title": "get_ipv6_neighbor",
   "type": "object",
   "properties": {
+    "interface": {
+      "description": "Exact link name when an address appears on more than one interface.",
+      "type": "string",
+      "minLength": 1
+    },
     "neighbor_id": {
       "type": "string",
       "description": "RouterOS .id (e.g. '*1') or the IPv6 address"

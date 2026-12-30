@@ -234,6 +234,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
     if (tool.name === "add_bgp_connection") args.remote_address = "192.0.2.2";
+    if (tool.name === "add_ipv6_nd") args.interface = "ether1";
     if (tool.name === "add_ipv6_nd_prefix")
       Object.assign(args, { interface: "ether1", prefix: "2001:db8::/64" });
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
@@ -334,6 +335,8 @@ beforeEach(() => {
       text.startsWith(":put [/ip traffic-flow target find where ") ||
       text.startsWith(":put [/ip address find where ") ||
       text.startsWith(":put [/ipv6 address find where ") ||
+      text.startsWith(":put [/ipv6 nd find where ") ||
+      text.startsWith(":put [/ipv6 nd prefix find where ") ||
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||
       text.startsWith(":put [/ip pool find where ") ||
       text.startsWith(":put [/ipv6 pool find where ") ||
@@ -480,6 +483,22 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       });
     }
     if (tool.name === "update_ip_pool") args.next_pool = "backup";
+    if (tool.name === "add_ipv6_nd" || tool.name === "update_ipv6_nd")
+      Object.assign(args, {
+        interface: "ether1",
+        mtu: 1400,
+        dns: "2001:db8::1",
+        advertise_dns: true,
+        unset: undefined,
+      });
+    if (tool.name === "add_ipv6_nd_prefix")
+      Object.assign(args, {
+        interface: "ether1",
+        prefix: "2001:db8::/64",
+        six_to_four_interface: "none",
+        valid_lifetime: "1h",
+        preferred_lifetime: "30m",
+      });
     if (tool.name === "create_ipv6_pool" || tool.name === "update_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64, unset: undefined });
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";

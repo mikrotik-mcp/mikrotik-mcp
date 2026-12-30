@@ -35,7 +35,14 @@ export function interfaceCondition(
 }
 
 export function referenceCondition(
-  field: "interface" | "actual-interface" | "vrf" | "script" | "pool" | "next-pool",
+  field:
+    | "interface"
+    | "actual-interface"
+    | "vrf"
+    | "script"
+    | "pool"
+    | "next-pool"
+    | "6to4-interface",
   value: string,
   operator: "=" | "!=" = "=",
 ) {
@@ -82,6 +89,9 @@ export async function resolveSingleRowId(
     | "/ipv6 dhcp-server binding"
     | "/ip address"
     | "/ipv6 address"
+    | "/ipv6 nd"
+    | "/ipv6 nd prefix"
+    | "/ipv6 neighbor"
     | "/ip pool"
     | "/ipv6 pool"
     | "/interface dot1x server"
@@ -91,19 +101,24 @@ export async function resolveSingleRowId(
     | "/interface wireless"
     | "/zerotier"
     | "/interface wlan",
-  field: "name" | "mac-address" | "service-name" | "interface" | "duid" | "address",
+  field: "name" | "mac-address" | "service-name" | "interface" | "duid" | "address" | "prefix",
   value: string | undefined,
   numbers: string | undefined,
   ctx: ToolContext,
+  iface?: string,
 ) {
   if ((value === undefined) === (numbers === undefined)) return undefined;
   const find = new Cmd(`${menu} find where`);
   if (numbers !== undefined) find.set(".id", rowId.parse(numbers));
   else if (value !== undefined && (value.trim() || field === "service-name")) {
-    if (menu === "/ip dhcp-client" || menu === "/ipv6 dhcp-client")
+    if (
+      field === "interface" &&
+      (menu === "/ip dhcp-client" || menu === "/ipv6 dhcp-client" || menu === "/ipv6 nd")
+    )
       find.raw(interfaceCondition(value));
     else find.set(field, value);
   } else return undefined;
+  if (iface) find.raw("and").raw(interfaceCondition(iface));
   const result = await executeMikrotikCommand(`:put [${find.build()}]`, ctx);
   const id = parseItemId(result);
   if (!id?.startsWith("*") || (numbers && id.toLowerCase() !== numbers.toLowerCase()))
@@ -130,30 +145,41 @@ export async function resolveNextPool(ctx: ToolContext, value: string) {
 export const nextPoolError =
   "Error: Use the complete name or stable ID of an existing next pool. Clearing requires no pool named none.";
 
+const addressLabels = {
+  "/ip address": "IP address",
+  "/ipv6 address": "IPv6 address",
+  "/ipv6 nd": "IPv6 ND config",
+  "/ipv6 nd prefix": "IPv6 ND prefix",
+  "/ipv6 neighbor": "IPv6 neighbor",
+} as const;
+
 export function resolveAddressId(
-  menu: "/ip address" | "/ipv6 address",
+  menu: keyof typeof addressLabels,
   selector: string,
   ctx: ToolContext,
+  iface?: string,
 ) {
   const byId = rowId.safeParse(selector).success;
   return resolveSingleRowId(
     menu,
-    "address",
+    menu === "/ipv6 nd" ? "interface" : menu === "/ipv6 nd prefix" ? "prefix" : "address",
     byId ? undefined : selector,
     byId ? selector : undefined,
     ctx,
+    iface,
   );
 }
 
 /** A CIDR can appear on more than one interface. Only inspect a unique result. */
 export async function getInterfaceAddress(
-  menu: "/ip address" | "/ipv6 address",
+  menu: keyof typeof addressLabels,
   selector: string,
   ctx: ToolContext,
+  iface?: string,
 ) {
-  const id = await resolveAddressId(menu, selector, ctx);
-  const label = menu === "/ip address" ? "IP address" : "IPv6 address";
-  if (!id) return `${label} not found or ambiguous. List addresses and use a stable .id.`;
+  const id = await resolveAddressId(menu, selector, ctx, iface);
+  const label = addressLabels[menu];
+  if (!id) return `${label} not found or ambiguous. List rows and use a stable .id.`;
   const query = new Cmd(`${menu} print detail show-ids where`).set(".id", id);
   const output = await executeMikrotikCommand(query.build(), ctx);
   if (
@@ -165,21 +191,23 @@ export async function getInterfaceAddress(
 }
 
 export async function removeInterfaceAddress(
-  menu: "/ip address" | "/ipv6 address",
+  menu: keyof typeof addressLabels,
   selector: string,
   ctx: ToolContext,
+  iface?: string,
 ) {
-  const id = await resolveAddressId(menu, selector, ctx);
-  if (!id) return "Error: Address not found or ambiguous. List addresses and use a stable .id.";
+  const id = await resolveAddressId(menu, selector, ctx, iface);
+  const label = addressLabels[menu];
+  if (!id) return `Error: ${label} not found or ambiguous. List rows and use a stable .id.`;
   const result = await executeMikrotikCommand(
     new Cmd(`${menu} remove`).set("numbers", id).build(),
     ctx,
   );
-  if (looksLikeError(result)) return `Failed to remove address: ${result}`;
+  if (looksLikeError(result)) return `Failed to remove ${label}: ${result}`;
   const verify = new Cmd(`${menu} print count-only where`).set(".id", id);
   if ((await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() !== "0")
-    return "Error: Address removal unverified. Inspect the row before retrying.";
-  return `${menu === "/ip address" ? "IP" : "IPv6"} address '${selector}' removed successfully.`;
+    return `Error: ${label} removal unverified. Inspect the row before retrying.`;
+  return `${label} '${selector}' removed successfully.`;
 }
 
 export function rowOperation({

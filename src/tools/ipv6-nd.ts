@@ -1,19 +1,25 @@
 /** IPv6 Neighbor Discovery / Router Advertisements — `/ipv6 nd` and `/ipv6 nd prefix`. */
-import { mtuBytes, unsetProperties } from "../core/schema";
+import { routerOSVersion } from "../core/routeros-v6";
+import { wholeSecondTimer } from "../core/schema";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { ndPrintModes } from "../core/routeros-menus";
+import { numeric } from "../core/address-interval";
+import type { ToolContext } from "../core/context";
+import {
+  getInterfaceAddress,
+  removeInterfaceAddress,
+  resolveAddressId,
+  interfaceNameError,
+  interfaceCondition,
+  referenceCondition,
+} from "./_row-operation";
+import { bridgePrintInput, nativeFlag, printInventory, pushFlag } from "./_terse";
 import { z } from "zod";
-import { addVerifiedRow, addSelectors } from "./_create-rule";
+import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import {
-  yesno,
-  whereClause,
-  quoteValue,
-  looksLikeError,
-  isEmpty,
-  Cmd,
-  quoted,
-} from "../core/routeros";
+import { yesno, readBackUnavailable, looksLikeError, Cmd, quoted } from "../core/routeros";
 
 const AdvertiseDns = z.union([z.boolean(), z.enum(["yes", "no", "self"])]);
 const Pref64 = z
@@ -30,6 +36,230 @@ const Pref64 = z
     "Expected comma-separated IPv6 prefixes with length 32, 40, 48, 56, 64 or 96",
   );
 const RaPreference = z.enum(["low", "medium", "high"]);
+
+const ndMtu = z
+  .union([z.literal("unspecified"), z.literal(0), z.number().int().min(1280).max(4294967295)])
+  .describe("Link MTU from 1280 to 4294967295. Use unspecified or 0 to omit the option.");
+const hopLimit = z
+  .union([
+    z.literal("unspecified"),
+    z.number().int().min(0).max(255),
+    z
+      .string()
+      .regex(/^\d+$/)
+      .refine((v) => Number(v) <= 255),
+  ])
+  .describe("Hop limit 0..255 or unspecified.");
+const raInterval = z
+  .string()
+  .refine((value) => {
+    const parts = value.split("-");
+    if (parts.length !== 2) return false;
+    const [min, max] = parts.map(routerOSDurationNanos);
+    return (
+      min !== null &&
+      max !== null &&
+      min % 1000000000n === 0n &&
+      max % 1000000000n === 0n &&
+      min >= 3000000000n &&
+      min <= 1250000000000n &&
+      max >= 4000000000n &&
+      max <= 1800000000000n &&
+      4n * min <= 3n * max
+    );
+  }, "Specify whole seconds in min-max form. Min 3..1250, max 4..1800, min at most 75% of max.")
+  .describe("Minimum-maximum RA interval, e.g. 3m20s-10m.");
+const ndLifetime = wholeSecondTimer("infinity");
+const ndPrefix = z.union([z.cidrv6(), z.literal("none")]);
+const ndOptions = {
+  pref64: Pref64.optional(),
+  ra_interval: raInterval.optional(),
+  ra_delay: wholeSecondTimer("3s").optional(),
+  ra_lifetime: wholeSecondTimer("none")
+    .refine(
+      (v) => v === "none" || routerOSDurationNanos(v)! <= 9000000000000n,
+      "RA lifetime cannot exceed 9000s.",
+    )
+    .optional(),
+  ra_preference: RaPreference.optional(),
+  hop_limit: hopLimit.optional(),
+  mtu: ndMtu.optional(),
+  reachable_time: wholeSecondTimer("unspecified")
+    .refine(
+      (v) => v === "unspecified" || routerOSDurationNanos(v)! <= 3600000000000n,
+      "Reachable time cannot exceed 3600s.",
+    )
+    .optional(),
+  retransmit_interval: wholeSecondTimer("unspecified").optional(),
+  managed_address_configuration: z.boolean().optional(),
+  other_configuration: z.boolean().optional(),
+  advertise_dns: AdvertiseDns.optional(),
+  advertise_mac_address: z.boolean().optional(),
+  dns: z
+    .string()
+    .refine(
+      (v) => v === "" || v.split(",").every((address) => z.ipv6().safeParse(address).success),
+      "Expected a comma-separated IPv6 list.",
+    )
+    .optional()
+    .describe("RDNSS servers. An empty string clears the list."),
+  comment: z
+    .string()
+    .optional()
+    .describe(
+      "Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries.",
+    ),
+  disabled: z.boolean().optional(),
+};
+function ndCommand(
+  path: "/ipv6 nd add" | "/ipv6 nd set",
+  a: z.infer<z.ZodObject<typeof ndOptions>> & { interface?: string },
+) {
+  const cmd = new Cmd(path)
+    .opt("interface", a.interface)
+    .opt("ra-interval", a.ra_interval)
+    .opt("ra-delay", a.ra_delay)
+    .opt("ra-lifetime", a.ra_lifetime)
+    .opt("ra-preference", a.ra_preference)
+    .opt("hop-limit", a.hop_limit)
+    .opt("mtu", a.mtu)
+    .opt("reachable-time", a.reachable_time)
+    .opt("retransmit-interval", a.retransmit_interval)
+    .bool("managed-address-configuration", a.managed_address_configuration)
+    .bool("other-configuration", a.other_configuration)
+    .opt(
+      "advertise-dns",
+      typeof a.advertise_dns === "boolean" ? yesno(a.advertise_dns) : a.advertise_dns,
+    )
+    .bool("advertise-mac-address", a.advertise_mac_address)
+    .opt("pref64", a.pref64)
+    .opt("comment", a.comment)
+    .bool("disabled", a.disabled);
+  if (a.dns !== undefined) cmd.set("dns", a.dns);
+  return cmd;
+}
+
+const ndList = {
+  print_mode: z
+    .enum(ndPrintModes)
+    .optional()
+    .describe("Native layout. Terse is limited to 100 rows and 16 KiB."),
+  show_ids: bridgePrintInput.show_ids,
+  interface_filter: z.string().min(1).optional().describe("Exact interface name."),
+  disabled: nativeFlag,
+  invalid: nativeFlag,
+};
+
+/** Validate the same timer and interface rules on dedicated commands and generic edits or resets. */
+async function ndWriteError(ctx: ToolContext, menu: string, values: Record<string, unknown>) {
+  const config = menu === "/ipv6/nd";
+  const prefix = menu === "/ipv6/nd/prefix";
+  const defaults = menu === "/ipv6/nd/prefix/default";
+  if (!config && !prefix && !defaults && menu !== "/ipv6/nd/proxy" && menu !== "/ipv6/neighbor")
+    return;
+  if (config) {
+    if (values.comment) {
+      const version = await routerOSVersion(ctx.device);
+      if (
+        version?.raw === "7.26rc4" ||
+        (version?.major === 7 && version.minor === 25 && version.patch === 3)
+      )
+        return "Error: This RouterOS version ignores IPv6 ND interface comments. Omit comment.";
+    }
+    const interval = values.ra_interval,
+      lifetime = values.ra_lifetime;
+    if (values.advertise_dns === "self" && values.dns)
+      return "Error: Clear explicit DNS servers before advertising self.";
+    if (typeof interval === "string" && typeof lifetime === "string" && lifetime !== "none") {
+      const max = routerOSDurationNanos(interval.split("-")[1] ?? "");
+      const seconds = routerOSDurationNanos(lifetime);
+      if (max && seconds && seconds < max)
+        return "Error: Nonzero RA lifetime must cover the maximum RA interval.";
+    }
+  }
+  if (prefix || defaults) {
+    const { valid_lifetime: valid, preferred_lifetime: preferred } = values;
+    if (
+      typeof valid === "string" &&
+      typeof preferred === "string" &&
+      valid !== "infinity" &&
+      (preferred === "infinity" ||
+        routerOSDurationNanos(preferred)! > routerOSDurationNanos(valid)!)
+    )
+      return "Error: Preferred lifetime cannot exceed valid lifetime.";
+    const base = values.six_to_four_interface;
+    if (typeof base === "string" && base !== "none") {
+      if (
+        typeof values.prefix === "string" &&
+        values.prefix !== "none" &&
+        numeric(values.prefix.split("/")[0]) >> 80n
+      )
+        return "Error: A 6to4 prefix must have zeroes in the first 48 bits.";
+      const error = await interfaceNameError(ctx, base);
+      if (error) return error;
+    }
+  }
+  if (values.interface !== undefined && !(config && values.interface === "all")) {
+    if (typeof values.interface !== "string") return "Error: Supply the complete interface name.";
+    return interfaceNameError(ctx, values.interface);
+  }
+}
+
+/** Generic RouterOS properties use CLI names and can carry numeric fields as text. */
+export async function checkNdProperties(
+  ctx: ToolContext,
+  menu: string,
+  values: Record<string, unknown>,
+) {
+  const fields = Object.fromEntries(
+    Object.entries(values).map(([field, value]) => [
+      field === "6to4-interface" ? "six_to_four_interface" : field.replaceAll("-", "_"),
+      value,
+    ]),
+  );
+  if (menu === "/ipv6/nd") {
+    if (typeof fields.mtu === "string" && /^\d+$/.test(fields.mtu)) fields.mtu = Number(fields.mtu);
+    const parsed = z.object(ndOptions).safeParse(fields);
+    if (!parsed.success)
+      return `Error: Invalid ND property ${String(parsed.error.issues[0]?.path[0])}.`;
+  } else if (menu === "/ipv6/nd/prefix" || menu === "/ipv6/nd/prefix/default") {
+    if (fields.prefix !== undefined && !ndPrefix.safeParse(fields.prefix).success)
+      return "Error: Supply an IPv6 prefix or none.";
+    for (const key of ["preferred_lifetime", "valid_lifetime"]) {
+      if (fields[key] !== undefined && !ndLifetime.safeParse(fields[key]).success)
+        return "Error: Supply whole seconds or infinity.";
+    }
+  }
+  return ndWriteError(ctx, menu, fields);
+}
+
+function matchNdRow(
+  cmd: Cmd,
+  input: {
+    interface?: string;
+    six_to_four_interface?: string;
+    disabled?: boolean;
+    comment?: string;
+  },
+) {
+  if (input.interface) cmd.raw("and").raw(interfaceCondition(input.interface));
+  if (input.comment) cmd.raw("and").set("comment", input.comment);
+  if (input.six_to_four_interface)
+    cmd.raw("and").raw(referenceCondition("6to4-interface", input.six_to_four_interface));
+  if (input.disabled !== undefined) cmd.raw("and").switch("disabled", input.disabled);
+}
+
+async function verifyNdCopy(
+  ctx: ToolContext,
+  menu: string,
+  id: string,
+  input: Parameters<typeof matchNdRow>[1],
+) {
+  const check = new Cmd(`${menu} print count-only where`).set(".id", id);
+  matchNdRow(check, input);
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: ND destination unconfirmed. Verify state before retrying.";
+}
 
 export const ipv6NdTools: ToolModule = [
   // ── ND interface configuration ──────────────────────────────────────────────
@@ -51,61 +281,19 @@ export const ipv6NdTools: ToolModule = [
       "    ra_interval: min-max range, e.g. '3m20s-10m'.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      pref64: Pref64.optional(),
-
-      interface: z.string(),
-      ra_interval: z.string().optional().describe("RA min-max interval range, e.g. '3m20s-10m'"),
-      ra_delay: z.string().optional(),
-      ra_lifetime: z.string().optional().describe("e.g. '30m' or 'none'"),
-      ra_preference: RaPreference.optional(),
-      hop_limit: z.string().optional().describe("Advertised hop limit (0-255 or 'unspecified')"),
-      mtu: mtuBytes().optional(),
-      reachable_time: z.string().optional(),
-      retransmit_interval: z.string().optional(),
-      managed_address_configuration: z.boolean().optional(),
-      other_configuration: z.boolean().optional(),
-      advertise_dns: AdvertiseDns.optional(),
-      advertise_mac_address: z.boolean().optional(),
-      dns: z
-        .string()
-        .optional()
-        .describe("Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6"),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      interface: z.string().min(1),
+      ...ndOptions,
     },
     async handler(a, ctx) {
       ctx.info(`Adding IPv6 ND config: interface=${a.interface}`);
-      const cmd = new Cmd("/ipv6 nd add")
-        .set("interface", a.interface)
-        .opt("ra-interval", a.ra_interval)
-        .opt("ra-delay", a.ra_delay)
-        .opt("ra-lifetime", a.ra_lifetime)
-        .opt("ra-preference", a.ra_preference)
-        .opt("hop-limit", a.hop_limit)
-        .opt("mtu", a.mtu)
-        .opt("reachable-time", a.reachable_time)
-        .opt("retransmit-interval", a.retransmit_interval)
-        .bool("managed-address-configuration", a.managed_address_configuration)
-        .bool("other-configuration", a.other_configuration)
-        .opt(
-          "advertise-dns",
-          typeof a.advertise_dns === "boolean" ? yesno(a.advertise_dns) : a.advertise_dns,
-        )
-        .bool("advertise-mac-address", a.advertise_mac_address)
-        .opt("dns", a.dns)
-        .opt("pref64", a.pref64)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/ipv6 nd", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add IPv6 ND config: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 nd print detail where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `IPv6 ND config added successfully:\n\n${details}`
-        : "IPv6 ND config addition completed but unable to verify.";
+      const error = await ndWriteError(ctx, "/ipv6/nd", a);
+      if (error) return error;
+      const cmd = ndCommand("/ipv6 nd add", a);
+      if (a.copy_from)
+        return addVerifiedRow("/ipv6 nd", cmd, ctx, a, async (id) =>
+          verifyNdCopy(ctx, "/ipv6 nd", id, a),
+        );
+      return addWithDetails("/ipv6 nd", cmd, "IPv6 ND config", ctx, (read) => matchNdRow(read, a));
     },
   }),
 
@@ -118,22 +306,35 @@ export const ipv6NdTools: ToolModule = [
       "(`/ipv6 nd print`) — shows RA intervals, M/O DHCPv6 flags, hop-limit, MTU, and " +
       "enabled state for each interface entry including the global 'all'. " +
       "To view the prefixes those RAs advertise, use list_ipv6_nd_prefixes. " +
-      "Supports optional filters by interface name or disabled-only. " +
+      "Use show_ids for row IDs and interface_filter for the exact link. Filter by default, RA preference, advertisements or DHCPv6 flags. " +
       "Returns all matching entries; use get_ipv6_nd for full detail on a single entry.",
     inputSchema: {
-      interface_filter: z.string().optional(),
+      ...ndList,
       disabled_only: z.boolean().default(false),
+      default: nativeFlag,
+      ra_preference: RaPreference.optional(),
+      advertise_dns: z.enum(["yes", "no", "self"]).optional(),
+      advertise_mac_address: nativeFlag,
+      managed_address_configuration: nativeFlag,
+      other_configuration: nativeFlag,
     },
     async handler(a, ctx) {
-      ctx.info("Listing IPv6 ND configs");
       const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      if (a.disabled_only) filters.push("disabled=yes");
-
-      const result = await executeMikrotikCommand(`/ipv6 nd print${whereClause(filters)}`, ctx);
-      return isEmpty(result)
-        ? "No IPv6 ND configs found matching the criteria."
-        : `IPV6 ND CONFIGS:\n\n${result}`;
+      if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
+      pushFlag(filters, "invalid", a.invalid);
+      if (a.disabled_only && a.disabled !== undefined)
+        return "Error: Choose disabled or disabled_only.";
+      if (a.advertise_dns) filters.push(`advertise-dns=${quoted(a.advertise_dns)}`);
+      if (a.ra_preference) filters.push(`ra-preference=${quoted(a.ra_preference)}`);
+      pushFlag(filters, "disabled", a.disabled_only ? "yes" : a.disabled);
+      for (const field of [
+        "default",
+        "advertise_mac_address",
+        "managed_address_configuration",
+        "other_configuration",
+      ] as const)
+        pushFlag(filters, field.replaceAll("_", "-"), a[field]);
+      return printInventory("/ipv6 nd", filters, a, ctx);
     },
   }),
 
@@ -144,7 +345,7 @@ export const ipv6NdTools: ToolModule = [
     description:
       "Fetch full detail of a single IPv6 Neighbor Discovery interface configuration " +
       "(`/ipv6 nd print detail`) by RouterOS `.id` (e.g. '*1') or interface name — " +
-      "tries `.id` first, falls back to interface name match. " +
+      "requires one matching row. Use show_ids on the list if a name is ambiguous. " +
       "For a summary table of all interfaces use list_ipv6_nd. " +
       "For advertised prefix entries use list_ipv6_nd_prefixes. " +
       "Returns all RA parameters for the matched entry, or a not-found message.",
@@ -152,20 +353,7 @@ export const ipv6NdTools: ToolModule = [
       nd_id: z.string().describe("RouterOS .id (e.g. '*1') or the interface name"),
     },
     async handler(a, ctx) {
-      ctx.info(`Getting IPv6 ND config: nd_id=${a.nd_id}`);
-      let result = await executeMikrotikCommand(
-        `/ipv6 nd print detail where .id=${quoted(a.nd_id)}`,
-        ctx,
-      );
-      if (isEmpty(result)) {
-        result = await executeMikrotikCommand(
-          `/ipv6 nd print detail where interface=${quoted(a.nd_id)}`,
-          ctx,
-        );
-      }
-      return isEmpty(result)
-        ? `IPv6 ND config '${a.nd_id}' not found.`
-        : `IPV6 ND CONFIG DETAILS:\n\n${result}`;
+      return getInterfaceAddress("/ipv6 nd", a.nd_id, ctx);
     },
   }),
 
@@ -177,74 +365,49 @@ export const ipv6NdTools: ToolModule = [
       "Modify an existing IPv6 Neighbor Discovery / Router Advertisement configuration " +
       "(`/ipv6 nd set`) by interface name (e.g. 'all', 'ether1') or `.id` — " +
       "use this to tune the global 'all' entry or any per-interface override. " +
-      "Selects by `.id` when nd_id starts with '*', otherwise by interface name. " +
+      "Select one stable ID or unique full interface name. Check all matches before a change. " +
       "For adding a brand-new interface entry use add_ipv6_nd. " +
       "For changes to advertised prefixes use add_ipv6_nd_prefix or remove_ipv6_nd_prefix. " +
       "Returns the updated entry's full detail.",
     inputSchema: {
       interface: z.string().trim().min(1).optional(),
-      pref64: Pref64.optional(),
-
-      unset: unsetProperties,
-      nd_id: z.string().describe("Interface name (e.g. 'all', 'ether1') or '.id'"),
-      ra_interval: z.string().optional(),
-      ra_delay: z.string().optional(),
-      ra_lifetime: z.string().optional(),
-      ra_preference: RaPreference.optional(),
-      hop_limit: z.string().optional(),
-      mtu: mtuBytes().optional(),
-      reachable_time: z.string().optional(),
-      retransmit_interval: z.string().optional(),
-      managed_address_configuration: z.boolean().optional(),
-      other_configuration: z.boolean().optional(),
-      advertise_dns: AdvertiseDns.optional(),
-      advertise_mac_address: z.boolean().optional(),
-      dns: z
-        .string()
+      nd_id: z.string().min(1).describe("Stable .id or unique full interface name, including all."),
+      unset: z
+        .array(z.enum(["dns", "pref64", "comment"]))
         .optional()
-        .describe("Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6"),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+        .describe(
+          "Clear DNS servers, NAT64 prefixes or comment. Use unspecified to clear MTU and hop limit.",
+        ),
+      ...ndOptions,
     },
     async handler(a, ctx) {
       ctx.info(`Updating IPv6 ND config: nd_id=${a.nd_id}`);
-      const selector = a.nd_id.startsWith("*")
-        ? `.id=${quoted(a.nd_id)}`
-        : `interface=${quoted(a.nd_id)}`;
-      const base = `/ipv6 nd set [find ${selector}]`;
-      const cmd = new Cmd(base)
-        .opt("interface", a.interface)
-        .opt("pref64", a.pref64)
-        .opt("ra-interval", a.ra_interval)
-        .opt("ra-delay", a.ra_delay)
-        .opt("ra-lifetime", a.ra_lifetime)
-        .opt("ra-preference", a.ra_preference)
-        .opt("hop-limit", a.hop_limit)
-        .opt("mtu", a.mtu)
-        .opt("reachable-time", a.reachable_time)
-        .opt("retransmit-interval", a.retransmit_interval)
-        .bool("managed-address-configuration", a.managed_address_configuration)
-        .bool("other-configuration", a.other_configuration)
-        .opt(
-          "advertise-dns",
-          typeof a.advertise_dns === "boolean" ? yesno(a.advertise_dns) : a.advertise_dns,
-        )
-        .bool("advertise-mac-address", a.advertise_mac_address)
-        .opt("dns", a.dns);
-      if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
-      if (a.disabled !== undefined) cmd.raw(`disabled=${yesno(a.disabled)}`);
-
+      if (
+        a.unset &&
+        (new Set(a.unset).size !== a.unset.length ||
+          a.unset.some((key: string) => a[key] !== undefined))
+      )
+        return "Error: Do not repeat a field or both set and clear it.";
+      const base = "/ipv6 nd set";
+      const cmd = ndCommand(base, a);
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(built, ctx);
+      const id = await resolveAddressId("/ipv6 nd", a.nd_id, ctx);
+      if (!id)
+        return "Error: IPv6 ND config not found or ambiguous. List rows with show_ids and use a stable .id.";
+      const error = await ndWriteError(ctx, "/ipv6/nd", a);
+      if (error) return error;
+      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
       if (looksLikeError(result)) return `Failed to update IPv6 ND config: ${result}`;
-      const readSelector =
-        a.interface && !a.nd_id.startsWith("*") ? `interface=${quoted(a.interface)}` : selector;
-      const details = await executeMikrotikCommand(
-        `/ipv6 nd print detail where ${readSelector}`,
-        ctx,
-      );
+      const read = new Cmd("/ipv6 nd print detail show-ids where").set(".id", id);
+      matchNdRow(read, a);
+      const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
+      if (
+        readBackUnavailable(details) ||
+        details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() !== id.toUpperCase()
+      )
+        return "Error: IPv6 ND update unverified. Inspect the row before retrying.";
       return `IPv6 ND config updated successfully:\n\n${details}`;
     },
   }),
@@ -258,24 +421,12 @@ export const ipv6NdTools: ToolModule = [
       "(`/ipv6 nd remove`) by interface name or `.id` — the `.id` is obtained from list_ipv6_nd. " +
       "The built-in 'all' entry cannot be removed; to disable it use update_ipv6_nd with disabled=true. " +
       "For removing advertised prefix entries use remove_ipv6_nd_prefix. " +
-      "Verifies existence via count-only before removal; returns success or not-found.",
+      "Requires one unique match and verifies removal by ID.",
     inputSchema: {
       nd_id: z.string().describe("Interface name or '.id'"),
     },
     async handler(a, ctx) {
-      ctx.info(`Removing IPv6 ND config: nd_id=${a.nd_id}`);
-      const selector = a.nd_id.startsWith("*")
-        ? `.id=${quoted(a.nd_id)}`
-        : `interface=${quoted(a.nd_id)}`;
-      const count = await executeMikrotikCommand(
-        `/ipv6 nd print count-only where ${selector}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `IPv6 ND config '${a.nd_id}' not found.`;
-
-      const result = await executeMikrotikCommand(`/ipv6 nd remove [find ${selector}]`, ctx);
-      if (looksLikeError(result)) return `Failed to remove IPv6 ND config: ${result}`;
-      return `IPv6 ND config '${a.nd_id}' removed successfully.`;
+      return removeInterfaceAddress("/ipv6 nd", a.nd_id, ctx);
     },
   }),
 
@@ -301,20 +452,17 @@ export const ipv6NdTools: ToolModule = [
       on_link: z.boolean().optional(),
       dhcp6_pd_preferred: z.boolean().optional(),
 
-      prefix: z
-        .string()
-        .trim()
-        .min(1)
+      prefix: ndPrefix
         .optional()
-        .describe("Prefix to advertise. Omit to inherit or use the RouterOS default (::/64)."),
+        .describe("IPv6 prefix or none for options only. Omit to inherit or default to ::/64."),
       interface: z
         .string()
         .trim()
         .min(1)
         .optional()
         .describe("Required unless inherited via copy_from."),
-      valid_lifetime: z.string().optional(),
-      preferred_lifetime: z.string().optional(),
+      valid_lifetime: ndLifetime.optional(),
+      preferred_lifetime: ndLifetime.optional(),
       autonomous: z.boolean().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -323,6 +471,8 @@ export const ipv6NdTools: ToolModule = [
       if (!a.interface && !a.copy_from)
         return "Error: Supply the advertising interface or a copy source.";
       ctx.info(`Adding IPv6 ND prefix: prefix=${a.prefix}`);
+      const error = await ndWriteError(ctx, "/ipv6/nd/prefix", a);
+      if (error) return error;
       const builder = new Cmd("/ipv6 nd prefix add")
         .opt("prefix", a.prefix)
         .opt("interface", a.interface)
@@ -334,18 +484,13 @@ export const ipv6NdTools: ToolModule = [
         .bool("autonomous", a.autonomous)
         .opt("comment", a.comment)
         .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
-      if (a.copy_from || !a.prefix) return addVerifiedRow("/ipv6 nd prefix", builder, ctx, a);
-      const cmd = builder.build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add IPv6 ND prefix: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 nd prefix print detail where prefix=${quoted(a.prefix)}`,
-        ctx,
+      if (a.copy_from || !a.prefix)
+        return addVerifiedRow("/ipv6 nd prefix", builder, ctx, a, async (id) =>
+          verifyNdCopy(ctx, "/ipv6 nd prefix", id, a),
+        );
+      return addWithDetails("/ipv6 nd prefix", builder, "IPv6 ND prefix", ctx, (read) =>
+        matchNdRow(read, a),
       );
-      return details.trim()
-        ? `IPv6 ND prefix added successfully:\n\n${details}`
-        : "IPv6 ND prefix addition completed but unable to verify.";
     },
   }),
 
@@ -358,27 +503,38 @@ export const ipv6NdTools: ToolModule = [
       "shows each prefix, its interface, valid/preferred lifetimes, and autonomous (SLAAC A-flag) status. " +
       "To see ND interface settings (RA intervals, M/O flags) rather than the advertised prefixes, " +
       "use list_ipv6_nd. " +
-      "Supports optional filters by interface name, prefix substring, or dynamic-only. " +
+      "Use show_ids for row IDs. Match the exact interface, 6to4 source, prefix or advertisement flags. " +
       "Returns all matching entries; use the `.id` values with remove_ipv6_nd_prefix.",
     inputSchema: {
-      interface_filter: z.string().optional(),
-      prefix_filter: z.string().optional(),
+      ...ndList,
+      six_to_four_interface: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact source interface or none."),
+      prefix_filter: z.string().optional().describe("RouterOS prefix pattern. Omit exact_prefix."),
+      exact_prefix: ndPrefix.optional(),
       dynamic_only: z.boolean().default(false),
+      dynamic: nativeFlag,
+      on_link: nativeFlag,
+      autonomous: nativeFlag,
+      dhcp6_pd_preferred: nativeFlag,
     },
     async handler(a, ctx) {
-      ctx.info("Listing IPv6 ND prefixes");
       const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
+      pushFlag(filters, "invalid", a.invalid);
+      if (a.prefix_filter && a.exact_prefix) return "Error: Choose exact_prefix or prefix_filter.";
+      if (a.dynamic_only && a.dynamic !== undefined)
+        return "Error: Choose dynamic or dynamic_only.";
+      if (a.six_to_four_interface)
+        filters.push(referenceCondition("6to4-interface", a.six_to_four_interface));
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
-      if (a.dynamic_only) filters.push("dynamic=yes");
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 nd prefix print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No IPv6 ND prefixes found matching the criteria."
-        : `IPV6 ND PREFIXES:\n\n${result}`;
+      if (a.exact_prefix) filters.push(`prefix=${quoted(a.exact_prefix)}`);
+      pushFlag(filters, "dynamic", a.dynamic_only ? "yes" : a.dynamic);
+      for (const field of ["disabled", "on_link", "autonomous", "dhcp6_pd_preferred"] as const)
+        pushFlag(filters, field.replaceAll("_", "-"), a[field]);
+      return printInventory("/ipv6 nd prefix", filters, a, ctx);
     },
   }),
 
@@ -389,31 +545,19 @@ export const ipv6NdTools: ToolModule = [
     description:
       "Delete an IPv6 ND advertised prefix entry (`/ipv6 nd prefix remove`) by RouterOS `.id` " +
       "(e.g. '*1') or prefix value (e.g. '2001:db8:1::/64') — the `.id` is obtained from " +
-      "list_ipv6_nd_prefixes. Tries `.id` match first, falls back to prefix string match. " +
+      "list_ipv6_nd_prefixes. Use interface if a prefix appears on several links. " +
       "To remove the ND interface configuration (not a prefix) use remove_ipv6_nd. " +
-      "Verifies existence via count-only before deletion; returns success or not-found.",
+      "Requires one match and verifies removal by ID.",
     inputSchema: {
+      interface: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact advertising interface to disambiguate a prefix."),
       prefix_id: z.string().describe("RouterOS .id (e.g. '*1') or the prefix"),
     },
     async handler(a, ctx) {
-      ctx.info(`Removing IPv6 ND prefix: prefix_id=${a.prefix_id}`);
-      let byId = true;
-      let count = await executeMikrotikCommand(
-        `/ipv6 nd prefix print count-only where .id=${quoted(a.prefix_id)}`,
-        ctx,
-      );
-      if (count.trim() === "0") {
-        byId = false;
-        count = await executeMikrotikCommand(
-          `/ipv6 nd prefix print count-only where prefix=${quoted(a.prefix_id)}`,
-          ctx,
-        );
-        if (count.trim() === "0") return `IPv6 ND prefix '${a.prefix_id}' not found.`;
-      }
-      const selector = byId ? `.id=${quoted(a.prefix_id)}` : `prefix=${quoted(a.prefix_id)}`;
-      const result = await executeMikrotikCommand(`/ipv6 nd prefix remove [find ${selector}]`, ctx);
-      if (looksLikeError(result)) return `Failed to remove IPv6 ND prefix: ${result}`;
-      return `IPv6 ND prefix '${a.prefix_id}' removed successfully.`;
+      return removeInterfaceAddress("/ipv6 nd prefix", a.prefix_id, ctx, a.interface);
     },
   }),
 ];

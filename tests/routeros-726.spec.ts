@@ -2658,6 +2658,7 @@ test.each([
     expect(await run(name, { ...args, copy_from: "*A" })).toContain("missing");
     expect(command).toHaveBeenCalledOnce();
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    if (name === "add_ipv6_nd_prefix") command.mockResolvedValueOnce("1");
     expect(await run(name, { ...args, copy_from: "*A" })).toContain("verified *F");
     expect(command.mock.calls[2]?.[0]).toBe(`:put [${commandText} copy-from=*A]`);
   },
@@ -2665,11 +2666,15 @@ test.each([
 test("ND requires an interface for a fresh prefix, DHCP allows no gateway and FIB defaults to enabled", async () => {
   expect(await run("add_ipv6_nd_prefix", { prefix: "2001:db8::/64" })).toContain("interface");
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("1");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
   expect(await run("add_ipv6_nd_prefix", { interface: "lab", disabled: true })).toContain(
     "verified",
   );
-  expect(command.mock.calls[0]?.[0]).toBe(":put [/ipv6 nd prefix add interface=lab disabled=yes]");
+  expect(command.mock.calls[1]?.[0]).toBe(":put [/ipv6 nd prefix add interface=lab disabled=yes]");
   command.mockClear();
   await run("create_dhcp_network", { network: "192.0.2.0/24" });
   expect(command.mock.calls[0]?.[0]).toBe("/ip dhcp-server network add address=192.0.2.0/24");

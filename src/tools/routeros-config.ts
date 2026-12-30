@@ -1,3 +1,4 @@
+import { checkNdProperties } from "./ipv6-nd";
 import { inactivitySettings, resetGroupPolicy } from "./users";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
 import { gpsInit, gpsCommands } from "./iot-telemetry";
@@ -3593,6 +3594,10 @@ async function applyFields(
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
+  if (menu === "/ipv6/neighbor" || menu === "/ipv6/nd" || menu.startsWith("/ipv6/nd/")) {
+    const problem = await checkNdProperties(ctx, menu, changes);
+    if (problem) return problem;
+  }
   if (menu === "/cmr/alert") {
     const issue = cmrConditionError(changes, !row && changes["copy-from"] === undefined);
     if (issue) return issue;
@@ -6662,6 +6667,10 @@ export const routerConfigTools: ToolModule = [
           )
             return `Error: RouterOS ${version.raw ?? "7.25.3"} ignores script environment comments.`;
         }
+        if (menu === "/ipv6/nd") {
+          const issue = await checkNdProperties(ctx, menu, changes);
+          if (issue) return issue;
+        }
         return commentRow(cli(menu), id, changes.comment, ctx);
       }
       if (
@@ -6801,14 +6810,19 @@ export const routerConfigTools: ToolModule = [
         menu === "/ipv6/dhcp-relay" ||
         menu === "/ip/dhcp-relay" ||
         menu === "/ip/address" ||
-        menu === "/ipv6/address"
+        menu === "/ipv6/address" ||
+        menu === "/ipv6/neighbor" ||
+        menu === "/ipv6/nd/prefix" ||
+        menu === "/ipv6/nd/proxy"
           ? changes.interface
           : undefined;
       if (destinationInterface !== undefined) {
         if (typeof destinationInterface !== "string")
           return "Error: Supply the complete interface name.";
-        const issue = await interfaceNameError(ctx, destinationInterface);
-        if (issue) return issue;
+        if (menu !== "/ipv6/neighbor" && !menu.startsWith("/ipv6/nd/")) {
+          const issue = await interfaceNameError(ctx, destinationInterface);
+          if (issue) return issue;
+        }
       }
       if (verifiedIpRows.has(menu)) {
         const error = await ipRowError(ctx, menu, "set", changes, id);

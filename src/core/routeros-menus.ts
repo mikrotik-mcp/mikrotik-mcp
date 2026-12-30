@@ -1117,6 +1117,7 @@ export const settingsOidMenus = new Set([
 
 // RouterOS reports device-dependent type labels such as bond, macvlan and vxlan.
 export const interfaceTypePattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+export const ndPrintModes = ["detail", "terse", "value-list"] as const;
 export const nativePrintModes = ["brief", "detail", "terse", "value-list"] as const;
 export const dhcpPrintModes = [...nativePrintModes, "active"] as const;
 export const routePrintModes = [...nativePrintModes, "stats"] as const;
@@ -1167,6 +1168,56 @@ export const tablePrintViews = new Map<
   string,
   { modes: readonly string[]; filters: Record<string, string> }
 >([
+  [
+    "/ipv6/nd",
+    {
+      modes: ndPrintModes,
+      filters: {
+        interface: "interface_filter",
+        disabled: "disabled",
+        invalid: "invalid",
+        default: "default",
+        "advertise-dns": "advertise_dns",
+        "ra-preference": "ra_preference",
+        "advertise-mac-address": "advertise_mac_address",
+        "managed-address-configuration": "managed_address_configuration",
+        "other-configuration": "other_configuration",
+      },
+    },
+  ],
+  [
+    "/ipv6/nd/prefix",
+    {
+      modes: ndPrintModes,
+      filters: {
+        interface: "interface_filter",
+        prefix: "exact_prefix",
+        "6to4-interface": "six_to_four_interface",
+        disabled: "disabled",
+        invalid: "invalid",
+        dynamic: "dynamic",
+        "on-link": "on_link",
+        autonomous: "autonomous",
+        "dhcp6-pd-preferred": "dhcp6_pd_preferred",
+      },
+    },
+  ],
+  [
+    "/ipv6/neighbor",
+    {
+      modes: nativePrintModes,
+      filters: {
+        interface: "interface_filter",
+        address: "exact_address",
+        "mac-address": "exact_mac",
+        vrf: "vrf",
+        status: "status_filter",
+        disabled: "disabled",
+        dynamic: "dynamic",
+        router: "router",
+      },
+    },
+  ],
   [
     "/ip/pool",
     {
