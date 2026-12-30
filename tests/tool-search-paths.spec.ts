@@ -161,6 +161,56 @@ test("interface layout selection keeps exact filters or declines the whole examp
     expect(printSelection(`/interface print ${suffix}`)).toBeUndefined();
 });
 
+test("comparisons never become exact dedicated inputs and hidden fields are rejected", () => {
+  for (const query of [
+    "/interface print brief where name!=WAN",
+    "/interface print terse where type~vlan",
+    "/ip route print detail where distance>1",
+    "/ip route print where dst-address in gateway",
+    "/interface bridge print where .id!=*1",
+    "/interface bridge print where name=red or name=blue and running",
+    "/interface bridge print where mtu>=1000 and name~[find]",
+    "/system script print where source~abc",
+    "/interface print where mtu>3 &&",
+    "/container print count-only where file~[find]",
+    "/ip ipsec installed-sa print where ESP or AH",
+  ])
+    expect(printSelection(query)).toBeUndefined();
+  expect(printSelection('/container print count-only where file~"App"')?.tool).toBe(
+    "read_routeros_table",
+  );
+  expect(printSelection("/ip firewall filter print stats where chain!=input")?.tool).toBe(
+    "read_routeros_table",
+  );
+  expect(
+    lookupSelection(':put [/interface bridge find where name="A || B" && mtu>1200]')?.args.filters,
+  ).toEqual([
+    { field: "name", value: "A || B" },
+    { field: "mtu", operator: ">", value: "1200" },
+  ]);
+});
+test("find and print keep alternatives for every table with a public name column", () => {
+  for (const [menu, columns] of Object.entries(tableQueryFields)) {
+    if (!columns.split(",").includes("name")) continue;
+    const clause = 'where name!="Lab and C" or name~"^Lab[AB]"';
+    const expected = {
+      menu,
+      filter_logic: "or",
+      filters: [
+        { field: "name", operator: "!=", value: "Lab and C" },
+        { field: "name", operator: "~", value: "^Lab[AB]" },
+      ],
+    };
+    expect(lookupSelection(`${menu}/find ${clause}`)).toEqual({
+      tool: "read_routeros_table",
+      args: { ...expected, ids_only: true },
+    });
+    expect(printSelection(`${menu}/print proplist=name ${clause}`)).toEqual({
+      tool: "read_routeros_table",
+      args: { ...expected, fields: ["name"] },
+    });
+  }
+});
 test("show-ids keeps public columns with their rows on every inventory table", () => {
   for (const [menu, fields] of Object.entries(tableQueryFields)) {
     const field = fields.split(",")[0]!;

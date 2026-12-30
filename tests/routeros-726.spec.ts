@@ -8349,6 +8349,67 @@ test("handles pre-7.26 and CHR-specific get limitations", async () => {
   ).toContain("switch hardware");
 });
 
+test("inventory applies comparisons before sorting and keeps row selectors outside OR", async () => {
+  const menu = "/interface/bridge";
+  const args = {
+    menu,
+    filters: [
+      { field: "mtu", operator: "<", value: "950" },
+      { field: "mtu", operator: ">", value: "1450" },
+    ],
+    filter_logic: "or",
+  };
+  command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+  await run("read_routeros_table", {
+    ...args,
+    order_by: "-mtu",
+    order_scope: "table",
+    id: "*A",
+    limit: 1,
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'order-by=-mtu where (mtu<"950" or mtu>"1450") and .id=*A',
+  );
+  await run("read_routeros_table", { ...args, count_only: true, from: ["*A", "*B"] });
+  expect(command.mock.calls[1]?.[0]).toBe(
+    '/interface bridge print count-only where (mtu<"950" or mtu>"1450") and .id in {"*A";"*B"}',
+  );
+});
+test("inventory compares quoted literals and keeps reserved names inside predicates", async () => {
+  const count = (menu: string, field: string, operator: string, value: string) =>
+    run("read_routeros_table", { menu, filters: [{ field, operator, value }], count_only: true });
+  await count("/container", "file", "!=", "usb1/app.tar");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/container print count-only where (file!="usb1/app.tar")',
+  );
+  await count("/ip/dhcp-server/lease", "server", "!=", "all");
+  expect(command.mock.calls[1]?.[0]).toContain("where !(!server or server=all)");
+  await count("/interface/bridge", "name", "~", 'x"; :put $name\n');
+  expect(command.mock.calls[2]?.[0]).toBe(
+    '/interface bridge print count-only where name~"x\\"; :put \\$name\\n"',
+  );
+});
+test("invalid table predicates fail before a device read", async () => {
+  const name = "read_routeros_table",
+    menu = "/interface/bridge";
+  const bad = (field: string, operator: string, value: string | boolean) =>
+    run(name, { menu, filters: [{ field, operator, value }] });
+  await expect(bad("name", "=x;:put", "guest")).rejects.toThrow();
+  expect(await bad("mtu", ">", false)).toMatch(/^Error:/);
+  expect(await bad("name;:put", "~", "x")).toMatch(/^Error:/);
+  expect(await run(name, { menu, filter_logic: "or" })).toMatch(/^Error:/);
+  expect(
+    await run(name, {
+      menu: "/ip/ipsec/installed-sa",
+      filter_logic: "or",
+      filters: [
+        { field: "AH", value: true },
+        { field: "ESP", value: true },
+      ],
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
 test("from intersects exact filters before paging and strips extra columns on the device", async () => {
   const menu = "/interface/bridge";
   const args = {

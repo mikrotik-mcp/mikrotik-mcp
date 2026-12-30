@@ -12,7 +12,12 @@ import { z } from "zod";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { sharedLeaseCondition } from "./_row-operation";
-import { accountingStatus, validDhcpStatus } from "../core/schema";
+import {
+  accountingStatus,
+  validDhcpStatus,
+  tableFilter,
+  supportsTableFilter,
+} from "../core/schema";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
@@ -301,16 +306,18 @@ const inventoryInput = {
     .optional()
     .describe("Match one stable .id before pagination. Use from to select several IDs."),
   filters: z
-    .array(
-      z
-        .object({ field: z.string().min(1), value: z.union([z.string().max(512), z.boolean()]) })
-        .strict(),
-    )
+    .array(tableFilter)
     .min(1)
     .max(8)
     .optional()
     .describe(
-      "Public conditions joined by AND before pagination. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+      "Public conditions before pagination. Supply text even for numbers. Omit operator for boolean flags. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+    ),
+  filter_logic: z
+    .enum(["and", "or"])
+    .optional()
+    .describe(
+      "Use 'and' (default) for all conditions or 'or' for any condition. Other selectors such as id and from always restrict the whole group.",
     ),
   order_by: z
     .string()
@@ -597,10 +604,11 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
+      if (a.filter_logic && !a.filters) return "Error: Supply filters with filter_logic.";
       // CHR loses NPK metadata and matches no package filters under relative paths.
       const packageInfo =
         a.relative &&
@@ -777,8 +785,11 @@ export const inventoryTools: ToolModule = [
         return "Error: Select one User Manager accounting status per filter.";
       // CHR returns ESP=true in as-value rows but matches none with "where ESP".
       const protocolChecks: string[] = [];
-      const filters = [];
+      const matchAny = a.filter_logic === "or";
+      const filters: z.infer<typeof tableFilter>[] = [];
       for (const filter of a.filters ?? []) {
+        if (!supportsTableFilter(a.menu, filter, matchAny))
+          return "Error: Use simple flag values for boolean fields and AND for AH or ESP.";
         const { field, value } = filter;
         if (
           a.menu === "/user-manager/profile" &&
@@ -786,9 +797,11 @@ export const inventoryTools: ToolModule = [
           !profilePrice.safeParse(value).success
         )
           return `Error: ${profilePrice.description}`;
-        if (field === "status" && !validDhcpStatus(a.menu, value))
+        if (field === "status" && filter.operator !== "~" && !validDhcpStatus(a.menu, value))
           return "Error: Invalid DHCP status for this menu.";
         if (filePrefix && field === "name" && typeof value === "string") {
+          if (filter.operator && filter.operator !== "=")
+            return "Error: Use exact names for relative package metadata.";
           filters.push({ field, value: filePrefix + value });
           continue;
         }
@@ -822,18 +835,26 @@ export const inventoryTools: ToolModule = [
           `(($item->"${field}")${value === true || value === "true" || value === "yes" ? "=" : "!="}true)`,
         );
       }
-      const conditions = filters.map(({ field, value }) =>
-        typeof value === "boolean"
-          ? new Cmd("").switch(column(field), value).build().trim()
-          : a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all"
-            ? sharedLeaseCondition
-            : session && field === "status"
-              ? `(${quoted(value)} in status)`
-              : // Bare file= is also a print output option. Keep it inside the predicate.
-                field === "file"
-                ? `(file=${quoted(value)})`
-                : `${column(field)}=${quoted(value)}`,
-      );
+      const conditions = filters.map(({ field, value, operator = "=" }) => {
+        const key = column(field);
+        if (typeof value === "boolean") return new Cmd("").switch(key, value).build().trim();
+        if (a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all") {
+          if (operator === "=") return sharedLeaseCondition;
+          if (operator === "!=") return `!${sharedLeaseCondition}`;
+        }
+        const literal = quoted(value);
+        if ((session && field === "status") || operator === "contains")
+          return `(${literal} in ${key})`;
+        if (operator === "in") return `(${key} in ${literal})`;
+        const expression = `${key}${operator}${literal}`;
+        // A bare file= or interval= can change the print operation itself.
+        return ["file", "interval", "append", "timestamp"].includes(field)
+          ? `(${expression})`
+          : expression;
+      });
+      // Keep id, from and menu selectors outside the alternatives.
+      if (matchAny && conditions.length > 1)
+        conditions.splice(0, conditions.length, `(${conditions.join(" or ")})`);
       const nativeOrder = a.order_scope === "table";
       const protocolIds = (read: string) =>
         `:local saIds [:toarray ""]; :foreach item in=[${read}] do={ :if (${protocolChecks.join(" && ")}) do={ :set ($saIds->[:len $saIds]) ($item->".id") } }; `;

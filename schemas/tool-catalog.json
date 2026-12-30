@@ -8590,7 +8590,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8713,7 +8713,7 @@
             ]
           },
           "filters": {
-            "description": "Public conditions joined by AND before pagination. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+            "description": "Public conditions before pagination. Supply text even for numbers. Omit operator for boolean flags. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
             "minItems": 1,
             "maxItems": 8,
             "type": "array",
@@ -8723,6 +8723,11 @@
                 "field": {
                   "type": "string",
                   "minLength": 1
+                },
+                "operator": {
+                  "description": "Default =. Use ~ for a RouterOS pattern, in for field in value, contains for value in field.",
+                  "type": "string",
+                  "enum": ["=", "!=", "<", "<=", ">", ">=", "~", "in", "contains"]
                 },
                 "value": {
                   "anyOf": [
@@ -8739,6 +8744,11 @@
               "required": ["field", "value"],
               "additionalProperties": false
             }
+          },
+          "filter_logic": {
+            "description": "Use 'and' (default) for all conditions or 'or' for any condition. Other selectors such as id and from always restrict the whole group.",
+            "type": "string",
+            "enum": ["and", "or"]
           },
           "order_by": {
             "description": "Sort by up to three comma-separated public fields, e.g. mtu,-pvid,name. Prefix each descending field with -. Page sorting requires selected fields. Use order_scope=table to sort before pagination.",

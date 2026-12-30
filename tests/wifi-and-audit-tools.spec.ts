@@ -376,8 +376,12 @@ describe("tool-search wifi/wireless synonyms & raw-command Wi-Fi hints", () => {
       "update_wireless_interface",
     );
     expect(
-      dedicatedToolHintForCommand('/interface/bridge/port/print where interface~"wifi"'),
+      dedicatedToolHintForCommand("/interface/bridge/port/print detail where interface=wifi1"),
     ).toContain("list_bridge_ports");
+    // Only the table reader can preserve a pattern on the member interface.
+    expect(
+      dedicatedToolHintForCommand('/interface/bridge/port/print where interface~"wifi"'),
+    ).toContain("read_routeros_table");
   });
 });
 

@@ -159,7 +159,11 @@ export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAcc
 
 export type InvocationExample = Record<
   string,
-  string | string[] | boolean | number | { field: string; value: string | boolean }[]
+  | string
+  | string[]
+  | boolean
+  | number
+  | { field: string; operator?: string; value: string | boolean }[]
 >;
 
 /**

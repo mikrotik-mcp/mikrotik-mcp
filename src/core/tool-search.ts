@@ -18,6 +18,8 @@
 import type { InvocationExample } from "./registry";
 import { z } from "zod";
 import {
+  tableFilter,
+  supportsTableFilter,
   validDhcpStatus,
   dhcpIaid,
   dhcpDuid,
@@ -700,12 +702,23 @@ export function inventoryTokens(head: string): string[] {
   return tokens;
 }
 
-// Recognize only exact conditions the inventory tool can represent. Never drop part of an expression.
-function tableFilters(where: string, allowed: readonly string[], menu: string) {
+/** Preserve complete public predicates. Dedicated equality inputs cannot represent OR or comparisons. */
+function tableFilters(where: string, allowed: readonly string[], menu: string, exactOnly = false) {
   let id: string | undefined;
-  const tests = where.trim().split(/[ \t]and[ \t]/i, 10);
-  if (tests.length > 9) return;
-  const filters: { field: string; value: string | boolean }[] = [];
+  let logic: "and" | "or" | undefined;
+  const tests: string[] = [];
+  let start = 0;
+  // Quoted values can themselves contain logical operators.
+  for (const match of where.matchAll(/"[^"]*"|[ \t]+(and|or)[ \t]+|(&&|\|\|)/gi)) {
+    if (!match[1] && !match[2]) continue;
+    const join = match[1]?.toLowerCase() === "or" || match[2] === "||" ? "or" : "and";
+    if ((logic && logic !== join) || tests.length >= 8 || (exactOnly && join === "or")) return;
+    logic = join;
+    tests.push(where.slice(start, match.index));
+    start = match.index + match[0].length;
+  }
+  tests.push(where.slice(start));
+  const filters: z.infer<typeof tableFilter>[] = [];
   for (const test of tests) {
     const term = test.trim();
     const flag =
@@ -715,19 +728,41 @@ function tableFilters(where: string, allowed: readonly string[], menu: string) {
       filters.push({ field: flag[2]!, value: !flag[1] });
       continue;
     }
-    const pair = /^([a-zA-Z0-9./-]+)=(?:"([^"\\$\r\n;]*)"|([A-Za-z0-9_.:@,%*/+-]+))$/.exec(term);
-    if (!pair) return;
-    const value = pair[2] ?? pair[3]!;
-    if (pair[1] === ".id") {
-      if (id || !validId(menu, value)) return;
+    const pair = /^([a-zA-Z0-9./-]+)\s*(!=|<=|>=|=|<|>|~)\s*(.*)$/.exec(term);
+    let field: string, operator: string, literal: string;
+    if (pair) {
+      field = pair[1]!;
+      operator = pair[2]!;
+      literal = pair[3]!;
+    } else {
+      const membership = /^("[^"]*"|[^"\s]+)\s+in\s+("[^"]*"|[^"\s]+)$/.exec(term);
+      if (!membership) return;
+      const left = membership[1]!;
+      const right = membership[2]!;
+      if (allowed.includes(left) === allowed.includes(right)) return;
+      [field, operator, literal] = allowed.includes(left)
+        ? [left, "in", right]
+        : [right, "contains", left];
+    }
+    const token = /^(?:"([^"\\$\r\n;]*)"|([A-Za-z0-9_.:@,%*/+-]+))$/.exec(literal);
+    if (!token || (exactOnly && operator !== "=")) return;
+    const value = token[1] ?? token[2]!;
+    if (field === ".id") {
+      if (id || operator !== "=" || logic === "or" || !validId(menu, value)) return;
       id = value;
       continue;
     }
-    if (!allowed.includes(pair[1]!) || value.length > 512) return;
-    if (pair[1] === "status" && !validDhcpStatus(menu, value)) return;
-    filters.push({ field: pair[1]!, value });
+    if (!allowed.includes(field)) return;
+    if (field === "status" && operator !== "~" && !validDhcpStatus(menu, value)) return;
+    const filter = tableFilter.safeParse(
+      operator === "=" ? { field, value } : { field, operator, value },
+    );
+    if (!filter.success) return;
+    filters.push(filter.data);
   }
-  if (filters.length <= 8) return { id, filters };
+  const matchAny = logic === "or";
+  if (filters.length <= 8 && filters.every((f) => supportsTableFilter(menu, f, matchAny)))
+    return { id, filters, matchAny };
 }
 
 /** Match a complete public get or find for both tool ranking and invocation examples. */
@@ -779,6 +814,7 @@ export function lookupSelection(
       if (!match) return;
       if (match.id) args.id = match.id;
       if (match.filters.length) args.filters = match.filters;
+      if (match.matchAny) args.filter_logic = "or";
     }
   } else {
     if (!valueName) return;
@@ -834,7 +870,7 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     Object.assign(keys, view.filters);
   }
   if (where !== undefined) {
-    const match = tableFilters(where, Object.keys(keys), menu);
+    const match = tableFilters(where, Object.keys(keys), menu, true);
     if (!match || match.id) return;
     for (const { field, value } of match.filters) {
       const key = keys[field]!;
@@ -896,7 +932,7 @@ function isisPrintSelection(
   if (where === undefined) return args;
   const instance = view === "instance" ? "name" : "instance";
   const level = view === "neighbor" ? "level-type" : view === "lsp" ? "level" : undefined;
-  const match = tableFilters(where, level ? [instance, level] : [instance], menu);
+  const match = tableFilters(where, level ? [instance, level] : [instance], menu, true);
   if (!match || match.id) return;
   for (const { field, value } of match.filters) {
     if (typeof value !== "string" || !value || value.trim() !== value) return;
@@ -1002,6 +1038,7 @@ export function printSelection(
     if (!match || (match.id && args.from)) return;
     if (match.id) args.id = match.id;
     const { filters } = match;
+    if (match.matchAny) args.filter_logic = "or";
     if (
       filters.some(
         ({ field }) =>
@@ -1017,6 +1054,7 @@ export function printSelection(
       Object.keys(args).length === 2 &&
       filters.length === 1 &&
       only?.field === "file" &&
+      !only.operator &&
       typeof only.value === "string"
     ) {
       // Raw command hints mask quoted paths. Rank the tool without inventing a filename.
@@ -1026,6 +1064,7 @@ export function printSelection(
     if (
       filters.length === 1 &&
       only &&
+      !only.operator &&
       typeof only.value === "string" &&
       Object.keys(args).length === (args.print_mode ? 2 : 1)
     ) {

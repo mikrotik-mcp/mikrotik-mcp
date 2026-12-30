@@ -578,9 +578,11 @@ describe("find_tools", () => {
       "/certificate find where private-key",
       "/container get *A downloading/invalid",
       "/ip hotspot find where !https",
-      "/interface/ethernet/find where name=ether1 or running",
+      "/interface/ethernet/find where name=ether1 or running and disabled",
+      "/interface/ethernet/find where name=ether1 or .id=*A",
       "/interface bridge print where name=private and comment=hidden",
-      "/interface bridge print where !disabled and name~guest",
+      "/interface bridge print where !disabled and comment~guest",
+      "/interface bridge print where !disabled and name~[find]",
       "/interface bridge print where name=ether1;:put",
       "/file get number=*A number=*B value-name=name",
       "/file get number=*A value-name=name values=config",
@@ -640,6 +642,70 @@ describe("find_tools", () => {
     expect(call).toEqual({
       name: "read_routeros_table",
       arguments: { menu: "/interface/bridge", ...args },
+    });
+  });
+  test.each([
+    [
+      "/interface/ethernet/find where name=ether1 or running",
+      {
+        menu: "/interface/ethernet",
+        ids_only: true,
+        filter_logic: "or",
+        filters: [
+          { field: "name", value: "ether1" },
+          { field: "running", value: true },
+        ],
+      },
+    ],
+    [
+      "/interface bridge print where !disabled and name~guest",
+      {
+        menu: "/interface/bridge",
+        filters: [
+          { field: "disabled", value: false },
+          { field: "name", operator: "~", value: "guest" },
+        ],
+      },
+    ],
+    [
+      '/interface bridge print where name="Lab and C" or mtu >= 1500',
+      {
+        menu: "/interface/bridge",
+        filter_logic: "or",
+        filters: [
+          { field: "name", value: "Lab and C" },
+          { field: "mtu", operator: ">=", value: "1500" },
+        ],
+      },
+    ],
+    [
+      '/interface print where name!="ether1"',
+      { menu: "/interface", filters: [{ field: "name", operator: "!=", value: "ether1" }] },
+    ],
+    [
+      "/ip route find where 192.0.2.5 in dst-address",
+      {
+        menu: "/ip/route",
+        ids_only: true,
+        filters: [{ field: "dst-address", operator: "contains", value: "192.0.2.5" }],
+      },
+    ],
+    [
+      "/ip route print count-only where dst-address in 192.0.2.0/24 and distance<=10",
+      {
+        menu: "/ip/route",
+        count_only: true,
+        filters: [
+          { field: "dst-address", operator: "in", value: "192.0.2.0/24" },
+          { field: "distance", operator: "<=", value: "10" },
+        ],
+      },
+    ],
+  ] as const)("preserves complete table conditions in %s", async (query, args) => {
+    const text = await run("find_tools", { query, limit: 1 });
+    expect(JSON.parse(text.match(/invoke_tool (\{.*\})$/m)![1]!)).toEqual({
+      name: "read_routeros_table",
+      arguments: args,
     });
   });
   test("retains the native stats view when selecting interface counters", async () => {

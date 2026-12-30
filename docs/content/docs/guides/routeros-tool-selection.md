@@ -1767,6 +1767,27 @@ Replace example IDs with the values returned by `find` on that device. In `print
 
 For `/container print show-ids proplist=name,arch,stopped`, use `read_routeros_table` with `{"menu":"/container","fields":["name","arch","stopped"]}`. Each row includes its `.id`. Use `ids_only` for `find` or to group IDs with `group_by`.
 
+## Compare public table fields
+
+Use up to eight `filters` with `read_routeros_table`. Each condition runs on the router before sorting, counting, grouping and paging. The default matches all conditions. Set `filter_logic` to `or` to match any condition. A separate `id`, `from`, `chain` or `entry_type` still restricts the whole group.
+
+For example, `/ip route print proplist=dst-address,distance where distance>=10 and dst-address in 198.51.100.0/24` selects routes inside a network.
+
+```json
+{
+  "menu": "/ip/route",
+  "fields": ["dst-address", "distance"],
+  "filters": [
+    { "field": "distance", "operator": ">=", "value": "10" },
+    { "field": "dst-address", "operator": "in", "value": "198.51.100.0/24" }
+  ]
+}
+```
+
+- Use text values for [RouterOS comparisons](https://manual.mikrotik.com/docs/developer-guides/scripting/) with `=` (default), `!=`, `<`, `<=`, `>`, `>=` or `~` (pattern). Omit `operator` when using true for a flag or false for its negation.
+- Use `contains` for the reverse test, such as `192.0.2.5 in dst-address`. RouterOS determines membership. On CHR 7.25.3 and 7.26rc4, `41 in vlan-ids` did not match a row storing the range `41-43`.
+- `find_tools` translates a single series of `and` or `or` conditions. Mixed joins, nested expressions and alternatives containing `.id` have no automatic translation. For installed IPsec SAs use `and` with AH and ESP flags.
+
 ## Identify a connected client
 
 For [active PPP sessions](https://manual.mikrotik.com/docs/cli-reference/ppp/active/), use `get_ppp_active` for a summary. PPP profile, account and session `name_filter` values match a literal substring, so punctuation such as `.` and `+` is part of the name.

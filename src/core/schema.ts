@@ -80,6 +80,42 @@ export function validDhcpStatus(menu: string, value: unknown) {
   return true;
 }
 
+export const tableFilter = z
+  .object({
+    field: z.string().min(1),
+    operator: z
+      .enum(["=", "!=", "<", "<=", ">", ">=", "~", "in", "contains"])
+      .optional()
+      .describe(
+        "Default =. Use ~ for a RouterOS pattern, in for field in value, contains for value in field.",
+      ),
+    value: z.union([z.string().max(512), z.boolean()]),
+  })
+  .strict();
+
+/** Preserve filters that use special RouterOS flags or a separate on-device lookup. */
+export function supportsTableFilter(
+  menu: string,
+  { field, operator, value }: z.infer<typeof tableFilter>,
+  matchAny: boolean,
+) {
+  const protocol = menu === "/ip/ipsec/installed-sa" && (field === "AH" || field === "ESP");
+  if (protocol && matchAny) return false;
+  if (!operator) return true;
+  if (typeof value !== "string") return false;
+  if (operator === "=") return true;
+  if (
+    protocol ||
+    field === "DHCP" ||
+    field === "HTTPS" ||
+    field.includes(" ") ||
+    (menu === "/user/active" && field === "by-romon") ||
+    (menu === "/user-manager/session" && field === "status")
+  )
+    return false;
+  return true;
+}
+
 export const dhcpLeaseTime = wholeSecondTimer("30m", 1);
 export const dhcp6LeaseTime = wholeSecondTimer("3d");
 export const dhcpBootpTime = wholeSecondTimer("lease-time")
