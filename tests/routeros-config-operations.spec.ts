@@ -463,6 +463,7 @@ test.each([
     run("stage_routeros_service", { ...input, request: { ...request, disabled: false } }),
   ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
+  if (request.menu === "/tool/netinstall") command.mockResolvedValueOnce("1");
   command
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce(
@@ -470,9 +471,9 @@ test.each([
     )
     .mockResolvedValueOnce("1");
   expect(await run("stage_routeros_service", input)).toContain("verified");
-  expect(command.mock.calls[1]?.[0]).toContain("add disabled=yes");
-  expect(command.mock.calls[1]?.[0]).toContain(expected);
-  expect(command.mock.calls[2]?.[0]).toContain("and disabled=yes");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("add disabled=yes");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(expected);
+  expect(command.mock.calls.at(-1)?.[0]).toContain("and disabled=yes");
 });
 
 test.each([
@@ -580,25 +581,26 @@ test("Netinstall placement preserves disabled staging and verifies the returned 
       place_before: "*A",
     },
   };
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("0");
   expect(await run("stage_routeros_service", input)).toContain("Error");
-  expect(command).toHaveBeenCalledTimes(2);
+  expect(command).toHaveBeenCalledTimes(3);
   command
     .mockReset()
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F\n*A");
   expect(await run("stage_routeros_service", input)).toContain("was applied");
-  expect(command.mock.calls[2][0]).toContain(":put [/tool netinstall add disabled=yes ");
-  expect(command.mock.calls[2][0]).toContain(
+  expect(command.mock.calls[3][0]).toContain(":put [/tool netinstall add disabled=yes ");
+  expect(command.mock.calls[3][0]).toContain(
     "extra-packages=container,ups comment=lab auto-reboot=none install-once=yes keep-old-configuration=yes place-before=*A]",
   );
-  expect(command.mock.calls[3][0]).toContain(
+  expect(command.mock.calls[4][0]).toContain(
     "mac-address=02:11:22:33:44:55 and disabled=yes and extra-packages=container,ups and interface=bridge1 and ip-range=192.0.2.149",
   );
-  expect(command.mock.calls[3][0]).toContain("and .id=*F");
+  expect(command.mock.calls[4][0]).toContain("and .id=*F");
 });
 
 test("credential provisioning checks expiration, VLAN and RIP date order before creating records", async () => {
@@ -1224,18 +1226,19 @@ test("Netinstall requires reviewed local files and checks all names on the creat
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
   expect(await stage({})).toContain("verified");
-  expect(command.mock.calls[4][0]).toContain("mac-address=02:00:00:00:00:01");
-  expect(command.mock.calls[5][0]).toContain(
+  expect(command.mock.calls[5][0]).toContain("mac-address=02:00:00:00:00:01");
+  expect(command.mock.calls[6][0]).toContain(
     "/tool netinstall add disabled=yes script-file=default.rsc mode-file=mode.rsc branding-and-custom-packages=brand.dpk,extra.npk",
   );
-  expect(command.mock.calls[6][0]).toContain(
+  expect(command.mock.calls[7][0]).toContain(
     "disabled=yes and script-file=default.rsc and mode-file=mode.rsc and branding-and-custom-packages=brand.dpk,extra.npk",
   );
-  expect(command.mock.calls[6][0]).toContain("and .id=*F");
+  expect(command.mock.calls[7][0]).toContain("and .id=*F");
   const data = JSON.parse(
     (await run("describe_routeros_fields", { menu, operation: "add" })) as string,
   );
@@ -1296,19 +1299,24 @@ test("Netinstall stages link-local and channel defaults and resets inherited pin
       confirm_menu: menu,
       request: { menu, interface: "ether1", mac: "02:11:22:33:44:55", copy_from },
     });
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
-  expect(await stage()).toContain("verified");
-  expect(command.mock.calls[1][0]).not.toMatch(/version=|ip-range/);
-  expect(command.mock.calls[2][0]).toContain("and !ip-range and !version");
   command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await stage()).toContain("verified");
+  expect(command.mock.calls[2][0]).not.toMatch(/version=|ip-range/);
+  expect(command.mock.calls[3][0]).toContain("and !ip-range and !version");
+  command
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("0");
   expect(await stage("*B")).toContain("unconfirmed");
-  expect(command.mock.calls[5][0]).toContain('!ip-range version=""');
-  expect(command.mock.calls[6][0]).toContain("and !ip-range and !version");
-  expect(command.mock.calls[6][0]).toContain("and .id=*F");
+  expect(command.mock.calls[7][0]).toContain('!ip-range version=""');
+  expect(command.mock.calls[8][0]).toContain("and !ip-range and !version");
+  expect(command.mock.calls[8][0]).toContain("and .id=*F");
 });
 
 test("Netinstall unset checks disabled state even without properties and verifies both defaults", async () => {
@@ -1316,7 +1324,7 @@ test("Netinstall unset checks disabled state even without properties and verifie
   const edit = (properties?: Record<string, unknown>, unset = ["ip-range"]) =>
     run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties, unset });
   expect(await edit({ "ip-range": "192.0.2.3" })).toContain("Cannot set and unset");
-  expect(await edit(undefined, ["mac-address"])).toContain("cannot be unset");
+  expect(await edit(undefined, ["mac-address"])).toContain("current MAC");
   expect(command).not.toHaveBeenCalled();
   command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
   expect(await edit()).toContain("disabled");
@@ -1328,6 +1336,75 @@ test("Netinstall unset checks disabled state even without properties and verifie
   expect(command.mock.calls[4][0]).toContain("and disabled=yes and !version and !ip-range");
 });
 
+test("Netinstall removes only the confirmed MAC while the matching rule is disabled", async () => {
+  const menu = "/tool/netinstall",
+    mac = "02:00:00:00:00:01";
+  const input = {
+    menu,
+    id: "*1",
+    confirm_target: `${menu} *1 ${mac}`,
+    unset: ["mac-address", "ip-range"],
+  };
+  const edit = (extra: Record<string, unknown> = {}) =>
+    run("edit_routeros_item", { ...input, ...extra });
+  for (const extra of [
+    { confirm_target: `${menu} *1 invalid` },
+    { confirm_target: `${menu} *2 ${mac}` },
+    { confirm_target: `${menu} *1 ${mac} extra` },
+    { properties: { "mac-address": mac } },
+    { properties: { disabled: false } },
+    { unset: ["mac-address", "mac-address"] },
+  ])
+    expect(await edit(extra)).toMatch(/^Error:/);
+  const info = JSON.parse(
+    z
+      .string()
+      .parse(
+        await run("describe_routeros_fields", { menu, operation: "unset", field: "mac-address" }),
+      ),
+  );
+  expect(info.fields[0]).toMatchObject({
+    name: "mac-address",
+    can_unset: true,
+    input_hint: expect.stringContaining("current MAC"),
+  });
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await edit()).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0][0]).toBe(
+    `:local hits [/tool netinstall find where .id=*1 and disabled=yes and mac-address=${mac}]; :if ([:len $hits]=1) do={ /tool netinstall set numbers=$hits !mac-address !ip-range; :put "edited" }`,
+  );
+  command.mockResolvedValueOnce("edited").mockResolvedValueOnce("0");
+  expect(await edit()).toContain("unconfirmed");
+  command.mockResolvedValueOnce("edited").mockResolvedValueOnce("1");
+  expect(await edit({ properties: { version: "" } })).toContain("without a MAC restriction");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "and disabled=yes and !version and !ip-range and !mac-address",
+  );
+});
+test("Netinstall rejects abbreviated interfaces before adding or editing a rule", async () => {
+  const menu = "/tool/netinstall";
+  command.mockResolvedValue("0");
+  expect(
+    await run("stage_routeros_service", {
+      confirm_menu: menu,
+      request: { menu, mac: "02:11:22:33:44:55", interface: "eth" },
+    }),
+  ).toContain("exact name");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { interface: "eth" },
+    }),
+  ).toContain("exact name");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    "/interface print count-only where name=eth",
+    "/interface print count-only where name=eth",
+  ]);
+});
 test("Netinstall copies a disabled, script-free rule and verifies sparse BOOTP defaults", async () => {
   const menu = "/tool/netinstall";
   const request = {
@@ -1342,22 +1419,23 @@ test("Netinstall copies a disabled, script-free rule and verifies sparse BOOTP d
     allow_etherboot: false,
   };
   const submit = () => run("stage_routeros_service", { confirm_menu: menu, request });
-  command.mockResolvedValueOnce("0");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
   expect(await submit()).toContain("without scripts");
-  expect(command).toHaveBeenCalledTimes(1);
-  expect(command.mock.calls[0][0]).toContain(
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(command.mock.calls[1][0]).toContain(
     ".id=*B and disabled=yes and !script-file and !mode-file and !branding-and-custom-packages",
   );
   command
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
   expect(await submit()).toContain("verified");
-  expect(command.mock.calls[3][0]).toContain(
+  expect(command.mock.calls[5][0]).toContain(
     "copy-from=*B allow-etherboot=no allow-flashfig=yes wait=no apply-default-configuration=no remove-branding=no",
   );
-  expect(command.mock.calls[4][0]).toContain(
+  expect(command.mock.calls[6][0]).toContain(
     "allow-etherboot=no and allow-flashfig!=no and wait!=yes and .id=*F",
   );
 });
@@ -1388,7 +1466,11 @@ test("Netinstall guards configuration replacement, ranges and disabled readback"
     "keep_old_configuration=false",
   );
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
   expect(
     await submit({
       apply_default_configuration: true,
@@ -1397,12 +1479,16 @@ test("Netinstall guards configuration replacement, ranges and disabled readback"
       remove_branding: true,
     }),
   ).toContain("unconfirmed");
-  expect(command.mock.calls[1][0]).toContain("ip-range=192.0.2.16/28");
-  expect(command.mock.calls[1][0]).toContain(
+  expect(command.mock.calls[2][0]).toContain("ip-range=192.0.2.16/28");
+  expect(command.mock.calls[2][0]).toContain(
     "keep-old-configuration=no wait=yes apply-default-configuration=yes remove-branding=yes",
   );
   for (const ip of ["192.0.2.77/32", "192.0.2.77-192.0.2.77"]) {
-    command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
     expect(await submit({ ip })).toContain("verified");
     expect(command.mock.calls.at(-1)?.[0]).toContain("ip-range=192.0.2.77 and version=");
   }
@@ -2302,13 +2388,17 @@ test("Netinstall only stages future reboot and repeat-install choices and checks
     auto_reboot: "shutdown",
     install_once: false,
   };
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
   expect(await run("stage_routeros_service", { confirm_menu: menu, request })).toContain(
     "unconfirmed",
   );
-  expect(command.mock.calls[1][0]).toContain("/tool netinstall add disabled=yes");
-  expect(command.mock.calls[1][0]).toContain("auto-reboot=shutdown install-once=no");
-  expect(command.mock.calls[2][0]).toContain("auto-reboot=shutdown and install-once=no");
+  expect(command.mock.calls[2][0]).toContain("/tool netinstall add disabled=yes");
+  expect(command.mock.calls[2][0]).toContain("auto-reboot=shutdown install-once=no");
+  expect(command.mock.calls[3][0]).toContain("auto-reboot=shutdown and install-once=no");
 });
 
 test.each([

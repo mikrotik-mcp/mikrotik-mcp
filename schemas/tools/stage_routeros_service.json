@@ -317,7 +317,9 @@
             },
             "interface": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Exact existing interface name. Abbreviations are not accepted."
             },
             "mac": {
               "type": "string",

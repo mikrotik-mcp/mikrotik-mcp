@@ -1765,6 +1765,16 @@ test("only documented writable properties can be cleared, including dotted and n
       );
       command.mockClear();
     }
+    if (menu === "/tool/netinstall") {
+      command.mockResolvedValueOnce("edited").mockResolvedValueOnce("1");
+      expect(
+        await run(tool, { menu, id: "*A", confirm_target: `${menu} *A 02:00:00:00:00:01`, unset }),
+      ).toContain("verified");
+      expect(command.mock.calls[0]?.[0]).toContain("set numbers=$hits !ip-range !mac-address");
+      menus++;
+      fields += unset.length;
+      continue;
+    }
     const ordinary = unset.filter((key) => !actions.includes(key));
     await run(tool, { menu, ...confirm, unset: ordinary });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
@@ -4202,6 +4212,7 @@ test.each([
         return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
       if (text.startsWith(":put [/system script find")) return "*5";
       if (text.startsWith("/iot mqtt brokers print count-only where name=")) return "1";
+      if (text === "/interface print count-only where name=ether2") return "1";
       if (text.startsWith(":put [/port get") || text.startsWith("/file print count-only where"))
         return "1";
       if (text.startsWith(":put [/system script get")) return "read;test";

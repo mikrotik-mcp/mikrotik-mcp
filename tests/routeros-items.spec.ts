@@ -193,6 +193,32 @@ test("state operations keep read-only routes and account changes outside the gen
   expect(cliToolForQuery("/routing/bgp/connection/disable")).toBe("set_bgp_connection_enabled");
   expect(cliToolForQuery("/interface/wireless/enable")).toBe("set_routeros_item_enabled");
 });
+test("Netinstall activation requires an explicit exact interface when no MAC is set", async () => {
+  const input = {
+    menu: "/tool/netinstall",
+    id: "*2",
+    enabled: true,
+    confirm: true,
+    confirm_netinstall_interface: "lab port",
+  };
+  const toggle = (extra: Record<string, unknown> = {}) =>
+    run("set_routeros_item_enabled", { ...input, ...extra });
+  expect(await toggle({ enabled: false })).toMatch(/^Error/);
+  expect(await toggle({ menu: "/special-login" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("");
+  expect(await toggle({ confirm_netinstall_interface: undefined })).toContain(
+    "Activation unconfirmed",
+  );
+  for (const r of ["1", "0", "enabled", "1"]) command.mockResolvedValueOnce(r);
+  expect(await toggle()).toContain("verified");
+  const guard = command.mock.calls[5]?.[0];
+  expect(guard).toContain("find where .id=*2 and disabled=yes and !mac-address");
+  expect(guard).toContain(
+    '[:tostr [/tool netinstall get number=*2 value-name=interface]]="lab port"',
+  );
+  expect(guard).toContain("enable numbers=$hits");
+});
 test("every state action checks the ID and resulting disabled flag on its exact menu", async () => {
   for (const menu of stateMenus) {
     for (const enabled of [false, true]) {
@@ -200,11 +226,17 @@ test("every state action checks the ID and resulting disabled flag on its exact 
       const action = enabled ? "enable" : "disable";
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
       expect(cliToolForQuery(`${menu}/${action}`)).toBe("set_routeros_item_enabled");
-      for (const reply of ["1", "0", "", "1"]) command.mockResolvedValueOnce(reply);
+      const netinstall = menu === "/tool/netinstall" && enabled;
+      for (const reply of ["1", "0", netinstall ? "enabled" : "", "1"])
+        command.mockResolvedValueOnce(reply);
       expect(
         await run("set_routeros_item_enabled", { menu, id: "*2", enabled, confirm: true }),
       ).toContain("verified");
-      expect(command.mock.calls[2]?.[0]).toBe(`${path} ${action} numbers=*2`);
+      if (netinstall)
+        expect(command.mock.calls[2]?.[0]).toContain(
+          "find where .id=*2 and disabled=yes and mac-address]",
+        );
+      else expect(command.mock.calls[2]?.[0]).toBe(`${path} ${action} numbers=*2`);
       expect(command.mock.calls[3]?.[0]).toBe(
         `${path} print count-only where .id=*2 and disabled=${enabled ? "no" : "yes"}`,
       );

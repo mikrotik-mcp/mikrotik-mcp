@@ -31,7 +31,7 @@ import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
 import { parseKeyValues, parseRouterosDate } from "../core/routeros-parse";
-import { modemDiagnostic, routerDateTime, wifiSsid } from "../core/schema";
+import { modemDiagnostic, routerDateTime, wifiSsid, netinstallInterface } from "../core/schema";
 
 export const stableId = z
   .string()
@@ -56,6 +56,11 @@ async function hasDistinctRows(path: string, ids: string[], ctx: ToolContext) {
 
 const stateInput = {
   menu: z.enum(stateMenus),
+  confirm_netinstall_interface: netinstallInterface
+    .optional()
+    .describe(
+      "Only when enabling a Netinstall rule without a MAC restriction. Repeat the exact interface name after reviewing every device on that segment. Installation can erase files.",
+    ),
   id: stableId,
   enabled: z.boolean(),
   confirm: z.boolean(),
@@ -72,26 +77,47 @@ const accessInput = {
 async function changeState(
   a: {
     menu: (typeof stateMenus)[number] | (typeof accessStateMenus)[number];
+    confirm_netinstall_interface?: string;
     id: string;
     enabled: boolean;
   },
   ctx: ToolContext,
 ) {
   const path = cliMenu(a.menu);
+  const scope = a.confirm_netinstall_interface;
+  const enablingNetinstall = a.menu === "/tool/netinstall" && a.enabled;
+  if (scope && !enablingNetinstall)
+    return "Error: confirm_netinstall_interface is for Netinstall activation only.";
   if ((await countById(path, a.id, ctx)) !== 1) return "Error: Target missing or inaccessible.";
   const requested = a.enabled ? "disabled=no" : "disabled=yes";
   const previous = await countById(path, a.id, ctx, requested);
   if (previous === null) return "Error: Could not determine current state.";
   if (previous === 1) return "Entry already in requested state.";
-  const write =
-    a.menu === "/ppp/secret"
-      ? pppQuotaWrite(
-          new Cmd("/ppp secret set").set("numbers", a.id).bool("disabled", !a.enabled),
-          a.id,
-        )
-      : new Cmd(path + (a.enabled ? " enable" : " disable")).set("numbers", a.id).build();
-  if (looksLikeError(await executeMikrotikCommand(write, ctx)))
-    return "Error: RouterOS rejected the state change.";
+  if (enablingNetinstall) {
+    // Match the scope in the write itself. RouterOS accepts abbreviated interface selectors.
+    const match = new Cmd(`${path} find where`)
+      .set(".id", a.id)
+      .raw("and disabled=yes and")
+      .switch("mac-address", !scope);
+    const get = new Cmd(`${path} get`).set("number", a.id).set("value-name", "interface");
+    const guard = scope ? ` and ([:tostr [${get.build()}]]=${quoted(scope)})` : "";
+    const activate = new Cmd(
+      `:local hits [${match.build()}]; :if (([:len $hits]=1)${guard}) do={ ${path} enable numbers=$hits; :put "enabled" }`,
+    );
+    const result = await executeMikrotikCommand(activate.build(), ctx).catch(() => "");
+    if (result.trim() !== "enabled")
+      return "Error: Activation unconfirmed. Verify the current MAC restriction. Only for a rule without one, review the entire segment and repeat its exact name in confirm_netinstall_interface.";
+  } else {
+    const write =
+      a.menu === "/ppp/secret"
+        ? pppQuotaWrite(
+            new Cmd("/ppp secret set").set("numbers", a.id).bool("disabled", !a.enabled),
+            a.id,
+          )
+        : new Cmd(path + (a.enabled ? " enable" : " disable")).set("numbers", a.id).build();
+    if (looksLikeError(await executeMikrotikCommand(write, ctx)))
+      return "Error: RouterOS rejected the state change.";
+  }
   return (await countById(path, a.id, ctx, requested)) === 1
     ? "Entry state verified."
     : "Error: State change unconfirmed. Refresh before retrying.";

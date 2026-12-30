@@ -212,6 +212,12 @@
         "/zerotier/interface"
       ]
     },
+    "confirm_netinstall_interface": {
+      "description": "Only when enabling a Netinstall rule without a MAC restriction. Repeat the exact interface name after reviewing every device on that segment. Installation can erase files.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
     "id": {
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$",

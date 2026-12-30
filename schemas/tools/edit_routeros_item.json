@@ -1762,7 +1762,7 @@
       }
     },
     "confirm_target": {
-      "description": "Confirm by repeating the menu, a space and the stable ID.",
+      "description": "Confirm by repeating the menu, a space and the stable ID. To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction.",
       "type": "string"
     },
     "reason": {

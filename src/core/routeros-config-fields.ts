@@ -402,7 +402,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/tool/netinstall": {
-    unset: "ip-range",
+    unset: "ip-range mac-address",
     values:
       "auto-reboot comment extra-packages interface ip-range mac-address version script-file mode-file branding-and-custom-packages",
     switches:

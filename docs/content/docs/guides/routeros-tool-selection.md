@@ -199,6 +199,23 @@ To reset Ethernet and PON together, use `/interface/ethernet` with the Ethernet 
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+### Netinstall rule scope
+
+Use the full interface name for staging, editing and resetting a rule. RouterOS may
+resolve an abbreviation such as `eth` to `ether1`. The tools check the name first.
+
+To remove a MAC restriction, read the current rule, disable it, and call
+`edit_routeros_item` with `unset=["mac-address"]`. Append the current MAC to
+`confirm_target`, for example `/tool/netinstall *A 02:00:00:00:00:01`.
+The write matches the ID, disabled state and MAC. The rule stays disabled.
+To target one replacement device, set its unicast MAC instead.
+
+Enabling a rule without a MAC restriction can expose every booting device on
+the segment to installation and data loss. Isolate the network and review
+the affected devices first. Only for this case, pass the exact interface name
+in `confirm_netinstall_interface` to `set_routeros_item_enabled`.
+Omit that input when the rule still targets one MAC or when disabling a rule.
+
 ## Web proxy and rule order
 
 Use `monitor_web_proxy` for one sample. Select counters with `proplist`, for example `["status", "requests", "hits"]`. Set `as_value` to true for JSON. For cached objects, `read_routeros_table` can select `last-modified` and `last-accessed` alongside the time fields. The tool reads a single selected field through a filtered print because CHR 7.26rc4 returned null for a native cache get on an existing row. The projection omits URLs.

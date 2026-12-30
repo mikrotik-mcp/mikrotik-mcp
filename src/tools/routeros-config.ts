@@ -279,6 +279,7 @@ import {
   mqttScriptLimit,
   ntpKeyReference,
   netinstallExtras,
+  netinstallInterface,
   netinstallBoot,
   portNumber,
   tlsVersion,
@@ -393,6 +394,8 @@ const macsec = "/interface/macsec";
 const macsecHint =
   "Treat cak and ckn as secrets. A copy needs a new name, an unused Ethernet parent and disabled=true. Omitted key fields get fresh values.";
 const macsecProfile = "/interface/macsec/profile";
+const netinstallClearHint =
+  "To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction.";
 function preview(menu: string, spec: FieldList, creating = false) {
   const inputs = (creating ? creationCredentials : editableCredentials)[menu];
   return JSON.stringify({
@@ -413,6 +416,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
       macsec: macsecHint,
     }),
     ...(menu === databaseMenu && { warning: databaseWarning }),
+    ...(menu === netinstallRule && !creating && { warning: netinstallClearHint }),
     ...(menu === "/container" && {
       warning:
         "Clear overrides only on a stopped container. Review image defaults before starting. Clearing user can restore root, and clearing command or healthcheck overrides can change what runs.",
@@ -1902,7 +1906,7 @@ const confirmFiles = z
   .describe(
     "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
   );
-async function netinstallFileError(
+async function netinstallInputError(
   ctx: ToolContext,
   confirmed: boolean | undefined,
   fields: Record<string, unknown>,
@@ -1910,8 +1914,8 @@ async function netinstallFileError(
   const script = fields["script-file"],
     mode = fields["mode-file"],
     packages = fields["branding-and-custom-packages"];
-  if (!script && !mode && !packages) return;
-  if (!confirmed) return "Error: Review Netinstall files and supply confirm_files=true.";
+  if ((script || mode || packages) && !confirmed)
+    return "Error: Review Netinstall files and supply confirm_files=true.";
   if ((script || mode) && fields["keep-old-configuration"] !== false)
     return "Error: Netinstall scripts require keep-old-configuration=false.";
   if (script && fields["apply-default-configuration"] === true)
@@ -1923,6 +1927,12 @@ async function netinstallFileError(
       .raw("and type!=directory and type!=disk and size>0");
     if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
       return "Error: Expected existing, nonempty Netinstall files.";
+  }
+  // Interface-valued comparisons accept abbreviations such as eth for ether1.
+  if (typeof fields.interface === "string") {
+    const exact = new Cmd("/interface print count-only where").set("name", fields.interface);
+    if ((await executeMikrotikCommand(exact.build(), ctx).catch(() => "")).trim() !== "1")
+      return "Error: Supply the exact name of an existing Netinstall interface.";
   }
 }
 const netinstallMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
@@ -2964,7 +2974,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
           (value) => !value || netinstallPackages.safeParse(value.split(",")).success,
           "Use distinct comma-separated .dpk or .npk file paths.",
         ),
-      interface: serviceLabel,
+      interface: netinstallInterface,
       "ip-range": netinstallRange,
       "mac-address": netinstallMac.refine(unicastMac, "Use one unicast hardware address."),
       "extra-packages": z
@@ -4163,7 +4173,7 @@ const rowInput = {
   confirm_target: z
     .string()
     .optional()
-    .describe("Confirm by repeating the menu, a space and the stable ID."),
+    .describe(`Confirm by repeating the menu, a space and the stable ID. ${netinstallClearHint}`),
 };
 async function exists(
   path: string,
@@ -4917,7 +4927,7 @@ const stageServiceInput = {
         .optional()
         .describe("Remove non-factory branding during installation."),
       comment: z.string().max(512).optional(),
-      interface: serviceLabel,
+      interface: netinstallInterface,
       mac: netinstallMac,
       auto_reboot: netinstallBoot
         .optional()
@@ -5483,7 +5493,7 @@ export const routerConfigTools: ToolModule = [
         if (problem) return problem;
       }
       if (menu === netinstallRule) {
-        const problem = await netinstallFileError(ctx, parsed.confirm_files, properties);
+        const problem = await netinstallInputError(ctx, parsed.confirm_files, properties);
         if (problem) return problem;
       }
       const access =
@@ -6546,7 +6556,17 @@ export const routerConfigTools: ToolModule = [
       )
         return preview(menu, spec);
       const changes = properties ?? {};
-      if (!id || confirm_target !== `${menu} ${id}`)
+      if (!id) return "Error: Confirm the exact menu and row ID.";
+      const clearMac = menu === netinstallRule && unset?.includes("mac-address");
+      const currentMac = clearMac ? confirm_target?.split(" ")[2] : undefined;
+      if (clearMac) {
+        if (
+          !currentMac ||
+          !netinstallMac.safeParse(currentMac).success ||
+          confirm_target !== `${menu} ${id} ${currentMac}`
+        )
+          return `Error: ${netinstallClearHint}`;
+      } else if (confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
       if (args.mtik_key !== undefined) {
         const { address, "address-type": type } = changes;
@@ -6633,7 +6653,10 @@ export const routerConfigTools: ToolModule = [
         if (error) return error;
       }
       const path = cli(menu);
-      const cmd = new Cmd(`${path} set`).set("numbers", id);
+      const cmd = new Cmd(`${path} set`);
+      if (currentMac) cmd.raw("numbers=$hits");
+      else cmd.set("numbers", id);
+      let macGuard: Cmd | undefined;
       const netinstallChange =
         menu === "/tool/netinstall" &&
         (!!unset?.length || Object.keys(changes).some((key) => key !== "comment"));
@@ -6787,7 +6810,7 @@ export const routerConfigTools: ToolModule = [
         if (issue) return issue;
       }
       if (netinstallChange) {
-        const problem = await netinstallFileError(ctx, args.confirm_files, changes);
+        const problem = await netinstallInputError(ctx, args.confirm_files, changes);
         if (problem) return problem;
       }
       const snmpFields = [
@@ -6911,9 +6934,10 @@ export const routerConfigTools: ToolModule = [
             return "Error: Duplicate or inaccessible RIP chain and key ID.";
         }
       } else if (appNetworkChange || (netinstallChange && !disableRule)) {
-        const disabled = new Cmd(`${path} print count-only where`)
+        const disabled = new Cmd(`${path} ${currentMac ? "find" : "print count-only"} where`)
           .set(".id", id)
           .raw("and disabled=yes");
+        if (currentMac) macGuard = disabled.raw("and").set("mac-address", currentMac);
         if (
           netinstallChange &&
           changes["script-file"] &&
@@ -6922,7 +6946,7 @@ export const routerConfigTools: ToolModule = [
           disabled.raw("and apply-default-configuration=no");
         if (
           changes.disabled === false ||
-          (await executeMikrotikCommand(disabled.build(), ctx)).trim() !== "1"
+          (!macGuard && (await executeMikrotikCommand(disabled.build(), ctx)).trim() !== "1")
         )
           return netinstallChange
             ? "Error: Edit only a disabled Netinstall rule. Turn off apply-default-configuration for script-file."
@@ -6982,12 +7006,18 @@ export const routerConfigTools: ToolModule = [
       let raw: string;
       try {
         raw = await executeMikrotikCommand(
-          menu === "/zerotier/peer/hint" && changes.addresses === undefined
-            ? peerHintWrite(cmd, id)
-            : cmd.build(),
+          macGuard
+            ? new Cmd(
+                `:local hits [${macGuard.build()}]; :if ([:len $hits]=1) do={ ${cmd.build()}; :put "edited" }`,
+              ).build()
+            : menu === "/zerotier/peer/hint" && changes.addresses === undefined
+              ? peerHintWrite(cmd, id)
+              : cmd.build(),
           ctx,
         );
       } catch (error) {
+        if (macGuard)
+          return "Error: Netinstall target change unconfirmed. Verify the disabled rule and its MAC.";
         if (missingCircuit(error)) return circuitError;
         if (rotating) return "Error: Credential change unconfirmed. Verify state before retrying.";
         if (menu === socksify)
@@ -6995,6 +7025,8 @@ export const routerConfigTools: ToolModule = [
         if (changes["will-message"] === undefined) throw error;
         return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
       }
+      if (macGuard && raw.trim() !== "edited")
+        return "Error: Netinstall target change unconfirmed. Verify the disabled rule and its MAC.";
       if (missingCircuit(raw)) return circuitError;
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
       if (menu === "/routing/bgp/template" && (bgpFile || unset?.includes("save-to")))
@@ -7044,9 +7076,12 @@ export const routerConfigTools: ToolModule = [
           .raw(changes.disabled === undefined ? "and disabled=yes" : undefined);
         matchSettings(check, changes);
         if (netinstallChange && unset?.includes("ip-range")) check.raw("and !ip-range");
+        if (currentMac) check.raw("and !mac-address");
         const label = netinstallChange ? "Netinstall rule" : "app network settings";
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
           return `Error: ${label} unconfirmed. Verify the row before enabling.`;
+        if (currentMac)
+          return "Edit accepted. Disabled Netinstall rule verified without a MAC restriction. Review all devices on the interface before enabling.";
         return `Edit accepted. Disabled ${label} verified.`;
       }
       if (menu === "/zerotier/peer/hint") {
@@ -8019,7 +8054,8 @@ export const routerConfigTools: ToolModule = [
               "mode-file": r.mode_file,
               "branding-and-custom-packages": r.branding_and_custom_packages?.join(","),
             };
-            const problem = await netinstallFileError(ctx, r.confirm_files, {
+            const problem = await netinstallInputError(ctx, r.confirm_files, {
+              interface: r.interface,
               ...files,
               "keep-old-configuration": keep,
               "apply-default-configuration": r.apply_default_configuration,
@@ -8465,6 +8501,10 @@ export const routerConfigTools: ToolModule = [
                   : undefined;
           const choice =
             creator || a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
+          const netinstallHint =
+            a.menu === netinstallRule && name === "mac-address" && a.operation === "unset"
+              ? netinstallClearHint
+              : undefined;
           const shareHint =
             a.menu !== "/ip/cloud/back-to-home-file"
               ? undefined
@@ -8524,7 +8564,8 @@ export const routerConfigTools: ToolModule = [
                                                   ? logEmailNote.trim()
                                                   : a.menu === logActionMenu && name === "script"
                                                     ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
-                                                    : (shareHint ??
+                                                    : (netinstallHint ??
+                                                      shareHint ??
                                                       bgpHint?.description ??
                                                       validator?.description),
             fixed_arguments: variableReset

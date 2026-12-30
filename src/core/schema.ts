@@ -278,6 +278,12 @@ export const packetPriority = z.union([
   z.enum(["from-dscp", "from-ingress", "from-dscp-high-3-bits"]),
 ]);
 
+export const netinstallInterface = z
+  .string()
+  .min(1)
+  .max(255)
+  .refine((name) => !/\p{Cc}/u.test(name), "Use an interface name without control characters.")
+  .describe("Exact existing interface name. Abbreviations are not accepted.");
 export const netinstallBoot = z.enum(["none", "reboot", "shutdown"]);
 const netinstallExtra = z.enum([
   "container",
