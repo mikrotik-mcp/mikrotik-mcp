@@ -62,6 +62,13 @@ const sstpServer = "/interface/sstp-server/server";
 const l2tpServer = "/interface/l2tp-server/server";
 const pptpServer = "/interface/pptp-server/server";
 const vpnServers = [sstpServer, l2tpServer, pptpServer];
+const ssh = "/ip/ssh";
+const sshAccess = [
+  "host-key-type",
+  "password-authentication",
+  "publickey-authentication-options",
+  "forwarding-enabled",
+];
 const gps = "/system/gps";
 const tr069 = "/tr069-client";
 const maskSettings = [
@@ -99,6 +106,8 @@ function protectedProjection(menu: string, path: string) {
 }
 
 export const resetWarnings: Readonly<Record<string, string>> = {
+  [ssh]:
+    "Repeat host-key-type, host-key-size (RSA only), forwarding-enabled, password-authentication and publickey-authentication-options unchanged. Supply the current secure ciphers or an explicit AES list when moving from auto. Set strong-crypto and known-hosts-validation true and clear known-hosts-trusted-subnets with an empty string. Check known hosts and keep independent management access during the reset.",
   [gps]:
     "Disable GPS first. Repeat enabled=false, port, channel, init-channel, coordinate-format and set-system-time. Omission can enable clock updates. Pass init_string separately, using [] to clear it. 4294967295 clears init-channel. Verify modem compatibility before enabling.",
   [tr069]:
@@ -143,6 +152,17 @@ export function protectedReset(
   current: Record<string, string>,
   inputs: Record<string, string | undefined>,
 ) {
+  if (menu === ssh) {
+    // Changing the type can rotate the management key. Check identity again inside the write.
+    const expected = { "host-key-fingerprint": current["host-key-fingerprint"]! };
+    const guards = ["host-key-fingerprint", ...sshAccess];
+    if (current["host-key-type"] === "rsa") guards.push("host-key-size");
+    const same = guards
+      .map((key) => `([/ip ssh get ${key}]=${quoted(current[key]!)})`)
+      .join(" and ");
+    const command = `:if (${same}) do={ ${cmd.build()} } else={ :put "skipped" }`;
+    return { command, preview: command, expected };
+  }
   if (menu === wiliot) {
     const command = `:if (([/iot wiliot get status]="inactive") and ([:len [/iot wiliot get owner]]=0) and ([:len [/iot wiliot get gateway-id]]=0)) do={ ${cmd.build()} } else={ :put "skipped" }`;
     return { command, preview: command, expected: {} };
@@ -325,6 +345,18 @@ export async function readServiceState(
   );
   try {
     const parts = stateSchema.parse(JSON.parse(await executeMikrotikCommand(cmd.build(), ctx)));
+    const state: Record<string, string> = {};
+    if (menu === ssh) {
+      const pin = parts["host-key-fingerprint"];
+      if (typeof pin !== "string" || !/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(pin)) return;
+      state["host-key-fingerprint"] = pin;
+      delete parts["host-key-fingerprint"];
+      // Ed25519 and ECDSA omit the RSA size even when reset advertises the argument.
+      if (parts["host-key-type"] !== "rsa") {
+        if (parts["host-key-size"] !== undefined) return;
+        parts["host-key-size"] = "";
+      }
+    }
     if (Object.hasOwn(resetWarnings, menu)) {
       if (allowed.filter(Boolean).some((k) => !args.has(k) && k !== "gps-antenna-select")) return;
       if (menu === gps) {
@@ -463,7 +495,6 @@ export async function readServiceState(
     if (sparse) {
       if (Object.keys(parts).some((k) => !args.has(k))) return;
     } else if (Object.keys(parts).length !== args.size) return;
-    const state: Record<string, string> = {};
     for (const key of args) {
       const value = parts[key];
       if (!allowed.includes(key)) return;
@@ -595,6 +626,22 @@ export async function exactServiceNames(ctx: ToolContext, menu: string, values: 
 }
 
 export function serviceResetError(menu: string, current: Record<string, string>, values: Values) {
+  if (menu === ssh) {
+    const size = values["host-key-size"];
+    if (
+      sshAccess.some((k) => current[k] !== values[k]) ||
+      (current["host-key-type"] === "rsa"
+        ? String(size) !== current["host-key-size"]
+        : size !== undefined) ||
+      !values.ciphers ||
+      (current.ciphers !== "auto" && current.ciphers !== values.ciphers) ||
+      values["strong-crypto"] !== true ||
+      values["known-hosts-validation"] !== true ||
+      values["known-hosts-trusted-subnets"] !== ""
+    )
+      return `Error: ${resetWarnings[menu]}`;
+    return;
+  }
   if (Object.hasOwn(resetWarnings, menu)) {
     if (vpnServers.includes(menu)) {
       const fields = serviceResetFields[menu]!;

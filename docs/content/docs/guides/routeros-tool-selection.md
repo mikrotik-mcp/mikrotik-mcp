@@ -607,6 +607,10 @@ Use `get_ssh_settings` to inspect `/ip/ssh`. Before changing ciphers, check clie
 
 To clear host key validation exceptions for outbound SSH connections, pass `known_hosts_trusted_subnets` as an empty string. Check the router's known hosts first. For inbound logins, `password_authentication` set to `yes-if-no-key` permits password authentication for accounts without a configured key.
 
+For a guarded [SSH reset](https://manual.mikrotik.com/docs/management-tools/ssh/), keep a separate management path available and check your known hosts first. Preview `reset_routeros_properties` for `/ip/ssh`. Repeat the current `host-key-type`, `forwarding-enabled`, `password-authentication` and `publickey-authentication-options`. Include the exact current `host-key-size` only for RSA. Changing the host key type rotates the key. Use the existing cipher list or select a supported AES list when moving from `auto`. Set `strong-crypto=true`, `known-hosts-validation=true` and `known-hosts-trusted-subnets=""`. Removing exceptions can interrupt outbound transfers to unpinned hosts.
+
+Repeat the previewed request with `confirm_target`. The tool checks the original host fingerprint before the reset and compares it again with the saved settings. Verify a new connection independently before closing the original session.
+
 ## IoT server and location settings
 
 Use `reset_routeros_properties` to preview a reset and review the command before returning its `confirm_target`. Repeat the stable `id` and current settings for a row. A change to the row or its key invalidates the preview.

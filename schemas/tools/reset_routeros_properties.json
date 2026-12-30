@@ -373,6 +373,7 @@
         "/system/routerboard/reset-button",
         "/system/routerboard/wps-button",
         "/system/health/settings",
+        "/ip/ssh",
         "/system/gps",
         "/tr069-client",
         "/interface/sstp-server/server",

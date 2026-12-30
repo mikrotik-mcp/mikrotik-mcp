@@ -7802,6 +7802,21 @@ const packageCases: [string, Record<string, string | number | boolean>, Record<s
     ],
     ["/tool/romon", { enabled: false, id: "02:00:00:00:03:55" }, { secret: "fixture-a,fixture-b" }],
     [
+      "/ip/ssh",
+      {
+        ciphers: "aes-gcm,aes-ctr",
+        "forwarding-enabled": "no",
+        "host-key-size": 4096,
+        "host-key-type": "rsa",
+        "known-hosts-trusted-subnets": "",
+        "password-authentication": "yes-if-no-key",
+        "publickey-authentication-options": "none",
+        "known-hosts-validation": true,
+        "strong-crypto": true,
+      },
+      {},
+    ],
+    [
       "/system/gps",
       {
         enabled: false,
@@ -7886,6 +7901,11 @@ test.each(packageCases)(
         for (const key of ["app-store-urls", "registry-mirrors"])
           value[key] = String(properties[key]).split(",").map(digest);
       if (menu === "/dude") value.status = "stopped";
+      if (menu === "/ip/ssh") {
+        value["host-key-fingerprint"] = `SHA256:${(wrote && mismatch ? "B" : "A").repeat(43)}=`;
+        value.ciphers = ["aes-gcm", "aes-ctr"];
+        value["known-hosts-trusted-subnets"] = [];
+      }
       if (menu === "/tr069-client")
         Object.assign(value, {
           enabled: "no",
@@ -7906,7 +7926,7 @@ test.each(packageCases)(
           features: ["gateway"],
         });
       if (menu === "/system/package/local-update/mirror") value["secondary-server"] = "2001:db8::1";
-      if (wrote && mismatch) {
+      if (wrote && mismatch && menu !== "/ip/ssh") {
         const secret = Object.keys(account)[0];
         if (secret) value[secret] = digest("different");
         else value[Object.keys(properties)[0]!] = "different";
@@ -7947,6 +7967,28 @@ test.each(packageCases)(
       }
     }
     if (menu === "/tool/romon") expect(plan.command).toContain("/tool romon get enabled");
+    if (menu === "/ip/ssh") {
+      expect(plan.command).toContain("/ip ssh get host-key-fingerprint");
+      for (const key of Object.keys(properties)) {
+        const partial = { ...properties };
+        delete partial[key];
+        expect(await run(resetTool, { menu, properties: partial }), key).toContain("Error:");
+      }
+      for (const patch of [
+        { "host-key-size": 2048 },
+        { "host-key-type": "ed25519" },
+        { "forwarding-enabled": "both" },
+        { "known-hosts-trusted-subnets": "192.0.2.0/24" },
+        { "password-authentication": "yes" },
+        { "publickey-authentication-options": "touch-required" },
+        { "strong-crypto": false },
+        { "known-hosts-validation": false },
+        { ciphers: "auto" },
+      ])
+        expect(await run(resetTool, { menu, properties: { ...properties, ...patch } })).toContain(
+          "Error:",
+        );
+    }
     if (menu === "/system/gps" || menu === "/tr069-client") {
       const gps = menu === "/system/gps";
       expect(plan.command).toContain(
@@ -8002,6 +8044,34 @@ test.each(packageCases)(
     expect(await run(resetTool, confirmed)).toContain("unconfirmed");
   },
 );
+test("SSH binds the preview to the actual host key and omits the RSA size on Ed25519", async () => {
+  const menu = "/ip/ssh";
+  const properties: Record<string, unknown> = {
+    ...packageCases.find(([path]) => path === menu)![1],
+    "host-key-type": "ed25519",
+  };
+  delete properties["host-key-size"];
+  const args = [...Object.keys(properties), "host-key-size"];
+  const inspect = ["self reset cmd", ...args.map((k) => `child ${k} arg`)].join("\n");
+  let fingerprint = `SHA256:${"A".repeat(43)}`;
+  command.mockImplementation(async (c) =>
+    c.includes("inspect")
+      ? inspect
+      : JSON.stringify({ ...properties, "host-key-fingerprint": fingerprint }),
+  );
+  const plan = JSON.parse(z.string().parse(await run(resetTool, { menu, properties })));
+  expect(plan.command).not.toContain("host-key-size");
+  expect(
+    await run(resetTool, { menu, properties: { ...properties, "host-key-size": 4096 } }),
+  ).toContain("Error:");
+  fingerprint = `SHA256:${"B".repeat(43)}`;
+  expect(await run(resetTool, { menu, properties, confirm_target: plan.confirm_target })).toContain(
+    "changed",
+  );
+  fingerprint = "";
+  expect(await run(resetTool, { menu, properties })).toContain("Error:");
+  expect(command.mock.calls.some(([c]) => c.includes("/ip ssh reset "))).toBe(false);
+});
 test("TR-069 update rejects fractional and out-of-range inform periods before writing", async () => {
   for (const periodic_inform_interval of ["0s", "1.5s", "4294967296s"])
     await expect(run("update_tr069_client", { periodic_inform_interval })).rejects.toThrow();

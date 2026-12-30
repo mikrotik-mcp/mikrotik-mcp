@@ -966,6 +966,11 @@ const matchPort = scalarText(
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/ip/ssh": {
+    "known-hosts-trusted-subnets": z
+      .literal("")
+      .describe("Use an explicit empty string to clear host verification exceptions."),
+  },
   "/system/gps": { channel: uint32Field, "init-channel": uint32Field, port: serviceName },
   "/tr069-client": {
     "acs-url": directoryUrl

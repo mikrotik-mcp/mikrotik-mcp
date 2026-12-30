@@ -1370,6 +1370,11 @@ export const verifiedResetSettings: FieldMap = {
 
 // These singletons need structured reads for lists, units and access settings.
 export const serviceResetFields: FieldMap = {
+  "/ip/ssh": {
+    values:
+      "ciphers forwarding-enabled host-key-size host-key-type known-hosts-trusted-subnets password-authentication publickey-authentication-options",
+    switches: "known-hosts-validation strong-crypto",
+  },
   "/system/gps": {
     values: "channel coordinate-format init-channel port gps-antenna-select",
     switches: "enabled set-system-time",

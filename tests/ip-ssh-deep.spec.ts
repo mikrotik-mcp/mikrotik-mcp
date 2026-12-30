@@ -27,7 +27,11 @@ test("settings update preserves explicit false values and reads back only after 
   command.mockResolvedValueOnce("failure: policy locked");
   expect(await call("set_ssh_settings", { strong_crypto: false })).toContain("policy locked");
   expect(command).toHaveBeenCalledTimes(1);
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("forwarding-enabled=local");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      "forwarding-enabled: local\nstrong-crypto: no\nallow-none-crypto: no\nhost-key-type: rsa\nhost-key-size: 4096",
+    );
   expect(
     await call("set_ssh_settings", {
       forwarding_enabled: "local",
@@ -36,7 +40,7 @@ test("settings update preserves explicit false values and reads back only after 
       host_key_type: "rsa",
       host_key_size: 4096,
     }),
-  ).toContain("forwarding-enabled=local");
+  ).toContain("forwarding-enabled: local");
   expect(command.mock.calls[1][0]).toBe(
     "/ip ssh set forwarding-enabled=local strong-crypto=no allow-none-crypto=no host-key-type=rsa host-key-size=4096",
   );
@@ -51,6 +55,29 @@ test("SSH settings reject incompatible key sizes before connecting", async () =>
     await call("set_ssh_settings", { host_key_type: "ed25519", host_key_size: 4096 }),
   ).toContain("only applies to RSA");
   expect(command).not.toHaveBeenCalled();
+});
+
+test("SSH rejects a size-only edit on a non-RSA router before writing", async () => {
+  command.mockResolvedValueOnce("host-key-type: ed25519");
+  expect(await call("set_ssh_settings", { host_key_size: 4096 })).toContain(
+    "requires a verified RSA",
+  );
+  expect(command.mock.calls.map(([c]) => c)).toEqual(["/ip ssh print"]);
+});
+test.each([
+  [{ known_hosts_validation: true }, "known-hosts-validation: no"],
+  [{ password_authentication: "yes-if-no-key" }, "password-authentication: yes"],
+  [{ forwarding_enabled: "no" }, "forwarding-enabled: both"],
+  [
+    { publickey_authentication_options: "touch-required" },
+    "publickey-authentication-options: none",
+  ],
+  [{ strong_crypto: true }, "strong-crypto: no"],
+  [{ host_key_type: "rsa", host_key_size: 4096 }, "host-key-type: rsa\nhost-key-size: 2048"],
+] as const)("SSH does not report a silent mismatch as successful: %o", async (input, after) => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce(after);
+  expect(await call("set_ssh_settings", input)).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(2);
 });
 
 test("key regeneration reports failure or returned device output", async () => {

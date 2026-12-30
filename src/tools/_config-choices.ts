@@ -17,6 +17,7 @@ import {
   tlsVersion,
 } from "../core/schema";
 import { Arp, DontFragment, SstpPfs } from "./_interface-options";
+import { sshChoices } from "./ip-ssh";
 import { queueTypeChoices } from "./queue";
 import {
   wifiBand,
@@ -185,6 +186,7 @@ export const snmpAuth = ["SHA256", "SHA384", "SHA512"] as const;
 export const snmpEncryption = ["AES", "AES256"] as const;
 export const configChoices: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> =
   {
+    "/ip/ssh": { ...sshChoices, "host-key-size": ["2048", "4096", "8192"] },
     "/system/gps": {
       "coordinate-format": ["dd", "dms", "ddmm"],
       "gps-antenna-select": ["internal", "external"],
