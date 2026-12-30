@@ -50,7 +50,7 @@ Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`). Native print_mode 
 
 **Update IPv4 DHCP Relay** · Risk: **write-idempotent**
 
-Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set`). Supports `unset`. Renaming verifies the original row ID and returns confirmation.
+Updates one IPv4 DHCP relay by name and stable ID. Use a complete interface name. Supports `unset` and verifies renames.
 
 | Parameter                 | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -71,7 +71,7 @@ Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set`). Supports `unset`. R
 
 **Remove IPv4 DHCP Relay** · Risk: **destructive**
 
-Removes an IPv4 DHCP relay agent (`/ip dhcp-relay remove [find name=...]`).
+Removes an IPv4 DHCP relay agent by name and verifies the stable row ID was removed.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |

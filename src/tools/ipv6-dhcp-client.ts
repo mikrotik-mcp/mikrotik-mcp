@@ -1,5 +1,5 @@
 /** DHCPv6 client — `/ipv6 dhcp-client`. */
-import { addClient, changeClient, getClient } from "./_dhcp-client";
+import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
@@ -112,7 +112,7 @@ export const ipv6DhcpClientTools: ToolModule = [
         .opt("custom-iapd-id", a.custom_iapd_id)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      return addClient(menu, ctx, cmd, a);
+      return addDhcpService(menu, ctx, cmd, a, a.script);
     },
   }),
 
@@ -147,7 +147,7 @@ export const ipv6DhcpClientTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Getting DHCPv6 client details: client_id=${a.client_id}`);
-      return getClient(menu, ctx, a.client_id);
+      return getDhcpService(menu, ctx, a.client_id);
     },
   }),
 
@@ -161,7 +161,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       "To immediately re-acquire a lease use renew_ipv6_dhcp_client instead.",
     inputSchema: { client_id: clientId },
     async handler(a, ctx) {
-      return changeClient(menu, ctx, a.client_id, "release");
+      return changeDhcpService(menu, ctx, a.client_id, "release");
     },
   }),
 
@@ -175,7 +175,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       "To give up the lease first use release_ipv6_dhcp_client.",
     inputSchema: { client_id: clientId },
     async handler(a, ctx) {
-      return changeClient(menu, ctx, a.client_id, "renew");
+      return changeDhcpService(menu, ctx, a.client_id, "renew");
     },
   }),
 
@@ -189,7 +189,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       "Confirms existence before attempting removal and returns an error if the client is not found.",
     inputSchema: { client_id: clientId },
     async handler(a, ctx) {
-      return changeClient(menu, ctx, a.client_id, "remove");
+      return changeDhcpService(menu, ctx, a.client_id, "remove");
     },
   }),
 ];

@@ -1,6 +1,6 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
-import { addClient, changeClient, getClient } from "./_dhcp-client";
+import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
@@ -51,7 +51,7 @@ export const ipDhcpClientTools: ToolModule = [
     inputSchema: { interface: z.string().describe("Interface name, e.g. 'ether1'") },
     async handler(a, ctx) {
       ctx.info(`Getting DHCP client: ${a.interface}`);
-      return getClient(menu, ctx, a.interface);
+      return getDhcpService(menu, ctx, a.interface);
     },
   }),
 
@@ -127,7 +127,7 @@ export const ipDhcpClientTools: ToolModule = [
         .bool("allow-reconfigure", a.allow_reconfigure)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      return addClient(menu, ctx, cmd, a);
+      return addDhcpService(menu, ctx, cmd, a, a.script);
     },
   }),
 
@@ -225,7 +225,7 @@ export const ipDhcpClientTools: ToolModule = [
     async handler(a, ctx) {
       const action = a.release ? "release" : "renew";
       ctx.info(`${action} DHCP lease on ${a.interface}`);
-      return changeClient(menu, ctx, a.interface, action);
+      return changeDhcpService(menu, ctx, a.interface, action);
     },
   }),
 
@@ -240,7 +240,7 @@ export const ipDhcpClientTools: ToolModule = [
     inputSchema: { interface: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing DHCP client on ${a.interface}`);
-      return changeClient(menu, ctx, a.interface, "remove");
+      return changeDhcpService(menu, ctx, a.interface, "remove");
     },
   }),
 ];

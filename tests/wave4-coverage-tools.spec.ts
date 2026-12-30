@@ -357,21 +357,27 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
   });
 
   test("IPv4 DHCP Relay CRUD (without comment parameter)", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="relay1"');
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce('*A name="relay1" interface=bridge');
     expect(
       await getTool(ipDhcpRelayTools, "add_ip_dhcp_relay").handler(
         { name: "relay1", interface: "bridge", dhcp_server: "10.0.0.1", disabled: false } as never,
         ctx,
       ),
     ).toContain("relay1");
-    expect(command.mock.calls[0]?.[0]).not.toContain("comment=");
+    expect(command.mock.calls[1]?.[0]).not.toContain("comment=");
 
     command.mockResolvedValueOnce('name="relay1"');
     expect(
       await getTool(ipDhcpRelayTools, "list_ip_dhcp_relays").handler({} as never, ctx),
     ).toContain("relay1");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="relay1" delay-threshold=2s');
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('*A name="relay1" delay-threshold=2s');
     expect(
       await getTool(ipDhcpRelayTools, "update_ip_dhcp_relay").handler(
         { name: "relay1", delay_threshold: "2s" } as never,
@@ -379,7 +385,7 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
       ),
     ).toContain("delay-threshold=2s");
 
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
     expect(
       await getTool(ipDhcpRelayTools, "remove_ip_dhcp_relay").handler(
         { name: "relay1" } as never,

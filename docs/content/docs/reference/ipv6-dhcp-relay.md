@@ -16,7 +16,7 @@ description: "DHCPv6 relay: forward client requests to upstream servers (`/ipv6 
 
 **Add IPv6 DHCP Relay** · Risk: **write**
 
-Creates an IPv6 DHCP relay agent (`/ipv6 dhcp-relay`) that forwards DHCPv6 client requests from a local interface to one or more upstream DHCPv6 servers. Use when clients on a subnet cannot reach the DHCPv6 server directly and need relay forwarding. For serving DHCPv6 addresses directly (no relay) use create_ipv6_dhcp_server. Returns the created relay's full detail on success.
+Creates an IPv6 DHCP relay agent (`/ipv6 dhcp-relay`) that forwards DHCPv6 client requests from a local interface to one or more upstream DHCPv6 servers. Use when clients on a subnet cannot reach the DHCPv6 server directly and need relay forwarding. For serving DHCPv6 addresses directly (no relay) use create_ipv6_dhcp_server. Returns public details with the new relay ID or a verified copy receipt.
 
 Args:
 dhcp_server: comma-separated IPv6 address(es) of upstream DHCPv6 servers.
@@ -57,7 +57,7 @@ Lists IPv6 DHCP relay agents (`/ipv6 dhcp-relay`) configured on the device. Use 
 
 **Get IPv6 DHCP Relay Details** · Risk: **read**
 
-Retrieves full detail for a single IPv6 DHCP relay agent (`/ipv6 dhcp-relay print detail`) by name. Use to inspect a specific relay's configuration including its upstream servers and client-facing interface. For a summary listing of all relays use list_ipv6_dhcp_relays. Returns all fields for the named relay, or a not-found message.
+Retrieves full detail for a single IPv6 DHCP relay agent (`/ipv6 dhcp-relay print detail`) by name. Use to inspect a specific relay's configuration including its upstream servers and client-facing interface. For a summary listing of all relays use list_ipv6_dhcp_relays. Returns public fields for the named relay, or a not-found message.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
@@ -87,7 +87,7 @@ Disables an active IPv6 DHCP relay agent (`/ipv6 dhcp-relay disable`) by name wi
 
 **Remove IPv6 DHCP Relay** · Risk: **destructive**
 
-Permanently deletes an IPv6 DHCP relay agent (`/ipv6 dhcp-relay remove`) by name. First confirms existence with a count-only check before removing. Use to permanently tear down relay forwarding for a subnet; to disable temporarily without deleting use disable_ipv6_dhcp_relay. The `name` must match an entry returned by list_ipv6_dhcp_relays.
+Permanently deletes an IPv6 DHCP relay agent (`/ipv6 dhcp-relay remove`) by name. Resolves one stable ID and verifies its removal. Use to permanently tear down relay forwarding for a subnet; to disable temporarily without deleting use disable_ipv6_dhcp_relay. The `name` must match an entry returned by list_ipv6_dhcp_relays.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |

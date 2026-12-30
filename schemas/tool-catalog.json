@@ -30907,7 +30907,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set`). Supports `unset`. Renaming verifies the original row ID and returns confirmation.",
+      "description": "Updates one IPv4 DHCP relay by name and stable ID. Use a complete interface name. Supports `unset` and verifies renames.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30975,7 +30975,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Removes an IPv4 DHCP relay agent (`/ip dhcp-relay remove [find name=...]`).",
+      "description": "Removes an IPv4 DHCP relay agent by name and verifies the stable row ID was removed.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -33305,7 +33305,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface — assigns a name, address pool, lease time, and authoritative mode to the server process. For the subnet parameters pushed to clients (gateway, DNS, domain, NTP) use `create_dhcp_network`. For the IP address range the server draws from use `create_dhcp_pool`. Returns the created server's full detail including its `.id`.\n\nNotes:\n    lease_time: duration e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"\n    authoritative: \"yes\" | \"no\" | \"after-2sec-delay\" | \"after-10sec-delay\"",
+      "description": "Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface — assigns a name, address pool, lease time, and authoritative mode to the server process. For the subnet parameters pushed to clients (gateway, DNS, domain, NTP) use `create_dhcp_network`. For the IP address range the server draws from use `create_dhcp_pool`. Returns public details including the created server's `.id` and omits event scripts.\n\nNotes:\n    lease_time: duration e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"\n    authoritative: \"yes\" | \"no\" | \"after-2sec-delay\" | \"after-10sec-delay\"",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -33543,7 +33543,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetches full detail for a single IPv4 DHCP server (`/ip dhcp-server print detail`) by name — returns all fields including `.id`, bound interface, address-pool, lease-time, authoritative mode, and status flags. Use `list_dhcp_servers` first to discover server names. To create or update the subnet/gateway/DNS parameters this server advertises use `create_dhcp_network`; to create or update the IP pool range use `create_dhcp_pool`.",
+      "description": "Fetches public details for one IPv4 DHCP server by name. Omits the lease script and returns `.id`, bound interface, address-pool, lease-time, authoritative mode, and status flags. Use `list_dhcp_servers` first to discover server names. To create or update the subnet/gateway/DNS parameters this server advertises use `create_dhcp_network`; to create or update the IP pool range use `create_dhcp_pool`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -33708,7 +33708,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by name — first verifies existence via count-only, then deletes. Does NOT remove the associated network entry (`/ip dhcp-server network`) or address pool (`/ip pool`); those must be removed separately. Stops DHCP service on the bound interface immediately. Use `list_dhcp_servers` to confirm the server name before removing.",
+      "description": "Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by name — checks one stable ID and verifies its removal. Does NOT remove the associated network entry (`/ip dhcp-server network`) or address pool (`/ip pool`); those must be removed separately. Stops DHCP service on the bound interface immediately. Use `list_dhcp_servers` to confirm the server name before removing.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36625,7 +36625,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 DHCP relay agent (`/ipv6 dhcp-relay`) that forwards DHCPv6 client requests from a local interface to one or more upstream DHCPv6 servers. Use when clients on a subnet cannot reach the DHCPv6 server directly and need relay forwarding. For serving DHCPv6 addresses directly (no relay) use create_ipv6_dhcp_server. Returns the created relay's full detail on success.\n\nArgs:\n    dhcp_server: comma-separated IPv6 address(es) of upstream DHCPv6 servers.\n    interface: the interface facing the DHCPv6 clients.",
+      "description": "Creates an IPv6 DHCP relay agent (`/ipv6 dhcp-relay`) that forwards DHCPv6 client requests from a local interface to one or more upstream DHCPv6 servers. Use when clients on a subnet cannot reach the DHCPv6 server directly and need relay forwarding. For serving DHCPv6 addresses directly (no relay) use create_ipv6_dhcp_server. Returns public details with the new relay ID or a verified copy receipt.\n\nArgs:\n    dhcp_server: comma-separated IPv6 address(es) of upstream DHCPv6 servers.\n    interface: the interface facing the DHCPv6 clients.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36754,7 +36754,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieves full detail for a single IPv6 DHCP relay agent (`/ipv6 dhcp-relay print detail`) by name. Use to inspect a specific relay's configuration including its upstream servers and client-facing interface. For a summary listing of all relays use list_ipv6_dhcp_relays. Returns all fields for the named relay, or a not-found message.",
+      "description": "Retrieves full detail for a single IPv6 DHCP relay agent (`/ipv6 dhcp-relay print detail`) by name. Use to inspect a specific relay's configuration including its upstream servers and client-facing interface. For a summary listing of all relays use list_ipv6_dhcp_relays. Returns public fields for the named relay, or a not-found message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36817,7 +36817,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently deletes an IPv6 DHCP relay agent (`/ipv6 dhcp-relay remove`) by name. First confirms existence with a count-only check before removing. Use to permanently tear down relay forwarding for a subnet; to disable temporarily without deleting use disable_ipv6_dhcp_relay. The `name` must match an entry returned by list_ipv6_dhcp_relays.",
+      "description": "Permanently deletes an IPv6 DHCP relay agent (`/ipv6 dhcp-relay remove`) by name. Resolves one stable ID and verifies its removal. Use to permanently tear down relay forwarding for a subnet; to disable temporarily without deleting use disable_ipv6_dhcp_relay. The `name` must match an entry returned by list_ipv6_dhcp_relays.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36837,7 +36837,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns the created server's full detail including its `.id`.\n\nArgument notes:\n    address_pool assigns addresses. Set prefix_pool for delegated prefixes.\n    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n    preference: server preference (0-255) used in multi-server deployments.\n    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
+      "description": "Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns public details including the created server's `.id` and omits event scripts.\n\nArgument notes:\n    address_pool assigns addresses. Set prefix_pool for delegated prefixes.\n    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n    preference: server preference (0-255) used in multi-server deployments.\n    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -37036,7 +37036,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieves full configuration detail for a single named IPv6 DHCPv6 server (`/ipv6 dhcp-server print detail`). Use when you need the complete configuration of one server rather than a summary listing. For all servers use list_ipv6_dhcp_servers; for client prefix assignments on this server use list_ipv6_dhcp_bindings. Returns the server's detailed configuration or a not-found message.",
+      "description": "Retrieves public configuration details for one named DHCPv6 server (`/ipv6 dhcp-server print detail`). Includes pool settings and omits the binding script. For all servers use list_ipv6_dhcp_servers; for client prefix assignments on this server use list_ipv6_dhcp_bindings. Returns the server's detailed configuration or a not-found message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

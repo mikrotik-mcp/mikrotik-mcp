@@ -1942,6 +1942,8 @@ For [DHCP clients, servers and relays](https://manual.mikrotik.com/docs/network-
 | IPv4 relay  | `list_ip_dhcp_relays`    | `{"interface_filter":"bridge","disabled":"no","print_mode":"brief"}`                       |
 | IPv6 relay  | `list_ipv6_dhcp_relays`  | `{"exact_name":"uplink","invalid":true,"print_mode":"detail"}`                             |
 
+For [DHCP servers](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/), [relays](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/) and [alerts](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/alert/), specify the complete interface name when creating, copying or moving a row. Check the stable ID after a change. Server detail reads omit lease and binding scripts. When using `setup_dhcp_server`, check the preview first. Direct setup requires an address on that exact interface and verifies the assigned interface and pool before enabling the server.
+
 Use the complete interface name with the [IPv4 client](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/) and [IPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/) tools, including add and copy destinations. The DHCPv6 `client_id` also accepts a stable row ID such as `*A`. When changing a client, refresh the list if the tool cannot identify one row. Detail reads omit scripts and reconfiguration keys.
 
 Use `renew_dhcp_client` with `release=true` to release an IPv4 lease. DHCPv6 has separate `renew_ipv6_dhcp_client` and `release_ipv6_dhcp_client` tools. Check the client status after the request to confirm a new lease. For delegated prefixes, `unfollow_ipv6_prefix` needs the exact client interface and clears a script only when its marker matches the selected list.

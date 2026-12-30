@@ -11,7 +11,7 @@ import {
 import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-write";
 import { createPool } from "./ip-pool";
 import { setupDhcpServer } from "./_dhcp-setup";
-import { rowOperation, matchLeaseServer } from "./_row-operation";
+import { rowOperation, matchLeaseServer, dhcpInterfaceCondition } from "./_row-operation";
 import {
   printDhcpService,
   dhcpServerInput,
@@ -20,11 +20,17 @@ import {
   addressPrintInput,
 } from "./_terse";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import {
+  addDhcpService,
+  changeDhcpService,
+  getDhcpService,
+  dhcpInterfaceError,
+} from "./_dhcp-service";
 import { z } from "zod";
-import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { looksLikeError, Cmd, quoted } from "../core/routeros";
 
 const validServer = z
   .string()
@@ -57,7 +63,7 @@ export const dhcpTools: ToolModule = [
       "Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface — assigns a name, address pool, lease time, and authoritative mode to the server process. " +
       "For the subnet parameters pushed to clients (gateway, DNS, domain, NTP) use `create_dhcp_network`. " +
       "For the IP address range the server draws from use `create_dhcp_pool`. " +
-      "Returns the created server's full detail including its `.id`.\n\n" +
+      "Returns public details including the created server's `.id` and omits event scripts.\n\n" +
       'Notes:\n    lease_time: duration e.g. "1d", "12h", "30m", "1h30m"\n' +
       '    authoritative: "yes" | "no" | "after-2sec-delay" | "after-10sec-delay"',
     inputSchema: {
@@ -155,8 +161,7 @@ export const dhcpTools: ToolModule = [
         .bool("support-broadband-tr101", a.support_broadband_tr101)
         .bool("use-framed-as-classless", a.use_framed_as_classless)
         .opt("comment", a.comment);
-      if (a.copy_from) return copyDhcpRow("/ip dhcp-server", cmd, ctx, a, a.lease_script);
-      return addWithDetails("/ip dhcp-server", cmd, "DHCP server", ctx);
+      return addDhcpService("/ip dhcp-server", ctx, cmd, a, a.lease_script);
     },
   }),
 
@@ -180,19 +185,13 @@ export const dhcpTools: ToolModule = [
     title: "Get DHCP Server Details",
     annotations: READ,
     description:
-      "Fetches full detail for a single IPv4 DHCP server (`/ip dhcp-server print detail`) by name — returns all fields including `.id`, bound interface, address-pool, lease-time, authoritative mode, and status flags. " +
+      "Fetches public details for one IPv4 DHCP server by name. Omits the lease script and returns `.id`, bound interface, address-pool, lease-time, authoritative mode, and status flags. " +
       "Use `list_dhcp_servers` first to discover server names. " +
       "To create or update the subnet/gateway/DNS parameters this server advertises use `create_dhcp_network`; to create or update the IP pool range use `create_dhcp_pool`.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Getting DHCP server details: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-server print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? `DHCP server '${a.name}' not found.`
-        : `DHCP SERVER DETAILS:\n\n${result}`;
+      return getDhcpService("/ip dhcp-server", ctx, a.name);
     },
   }),
 
@@ -307,7 +306,7 @@ export const dhcpTools: ToolModule = [
     title: "Remove DHCP Server Instance",
     annotations: DESTRUCTIVE,
     description:
-      "Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by name — first verifies existence via count-only, then deletes. " +
+      "Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by name — checks one stable ID and verifies its removal. " +
       "Does NOT remove the associated network entry (`/ip dhcp-server network`) or address pool (`/ip pool`); those must be removed separately. " +
       "Stops DHCP service on the bound interface immediately. " +
       "Use `list_dhcp_servers` to confirm the server name before removing.",
@@ -315,19 +314,7 @@ export const dhcpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Removing DHCP server: name=${a.name}`);
 
-      const count = await executeMikrotikCommand(
-        `/ip dhcp-server print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `DHCP server '${a.name}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-server remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove DHCP server: ${result}`;
-
-      return `DHCP server '${a.name}' removed successfully.`;
+      return changeDhcpService("/ip dhcp-server", ctx, a.name, "remove");
     },
   }),
   defineTool({
@@ -376,6 +363,8 @@ export const dhcpTools: ToolModule = [
         return "Error: Supply valid_server or valid_servers, not both.";
       const error = await eventScriptError(ctx, [a.on_alert], a.confirm_scripts);
       if (error) return error;
+      const destination = await dhcpInterfaceError(ctx, a.interface);
+      if (destination) return destination;
       const cmd = new Cmd("/ip dhcp-server alert add")
         .opt("on-alert", a.on_alert)
         .set("interface", a.interface)
@@ -394,7 +383,7 @@ export const dhcpTools: ToolModule = [
       const check = new Cmd("/ip dhcp-server alert print count-only where")
         .set(".id", result)
         .raw("and")
-        .set("interface", a.interface);
+        .raw(dhcpInterfaceCondition(a.interface));
       return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1" &&
         (await eventScriptsMatch(ctx, "/ip dhcp-server alert", result, { "on-alert": a.on_alert }))
         ? `DHCP alert verified: ${result}`
@@ -445,14 +434,18 @@ export const dhcpTools: ToolModule = [
       const error = await eventScriptError(ctx, [a.on_alert], a.confirm_scripts);
       if (error) return error;
       if (cmd.build() === before) return "Error: No changes requested.";
-      const check = new Cmd("/ip dhcp-server alert print count-only where")
-        .set(".id", a.id)
-        .build();
+      if (a.interface !== undefined) {
+        const destination = await dhcpInterfaceError(ctx, a.interface);
+        if (destination) return destination;
+      }
+      const row = new Cmd("/ip dhcp-server alert print count-only where").set(".id", a.id);
+      const check = row.build();
       if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
         return "Error: Row missing or inaccessible.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+      if (a.interface !== undefined) row.raw("and").raw(dhcpInterfaceCondition(a.interface));
+      if ((await executeMikrotikCommand(row.build(), ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
       if (!(await eventScriptsMatch(ctx, "/ip dhcp-server alert", a.id, { "on-alert": hook })))
         return "Error: Alert script change unconfirmed. Verify the row before retrying.";

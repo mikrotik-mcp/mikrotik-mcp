@@ -20,7 +20,7 @@ description: "DHCPv6 server, static bindings and custom options (`/ipv6 dhcp-ser
 
 **Create IPv6 DHCP Server** · Risk: **write**
 
-Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns the created server's full detail including its `.id`.
+Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns public details including the created server's `.id` and omits event scripts.
 
 Argument notes:
 address_pool assigns addresses. Set prefix_pool for delegated prefixes.
@@ -78,7 +78,7 @@ Lists all IPv6 DHCPv6 server instances (`/ipv6 dhcp-server`) configured on the d
 
 **Get IPv6 DHCP Server Details** · Risk: **read**
 
-Retrieves full configuration detail for a single named IPv6 DHCPv6 server (`/ipv6 dhcp-server print detail`). Use when you need the complete configuration of one server rather than a summary listing. For all servers use list_ipv6_dhcp_servers; for client prefix assignments on this server use list_ipv6_dhcp_bindings. Returns the server's detailed configuration or a not-found message.
+Retrieves public configuration details for one named DHCPv6 server (`/ipv6 dhcp-server print detail`). Includes pool settings and omits the binding script. For all servers use list_ipv6_dhcp_servers; for client prefix assignments on this server use list_ipv6_dhcp_bindings. Returns the server's detailed configuration or a not-found message.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |

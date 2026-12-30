@@ -1,12 +1,19 @@
 /** IPv4 DHCP Relay — `/ip dhcp-relay`. */
+import {
+  addDhcpService,
+  changeDhcpService,
+  dhcpInterfaceError,
+  dhcpDetails,
+} from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpRelayInput } from "./_terse";
-import { addVerifiedRow, addSelectors } from "./_create-rule";
+import { addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, readBackUnavailable, looksLikeError } from "../core/routeros";
 import { unsetProperties, dhcpRelayDelay } from "../core/schema";
+import { resolveSingleRowId, dhcpInterfaceCondition } from "./_row-operation";
 import { prepareRename, replacementName } from "./_checked-write";
 
 const dhcpServers = z
@@ -73,14 +80,7 @@ export const ipDhcpRelayTools: ToolModule = [
         .bool("add-relay-info", a.add_relay_info)
         .opt("relay-info-remote-id", a.relay_info_remote_id)
         .bool("disabled", a.disabled);
-      if (a.copy_from || !a.name) return addVerifiedRow("/ip dhcp-relay", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add IPv4 DHCP relay: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ip dhcp-relay print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `IPv4 DHCP relay added successfully:\n\n${details}`;
+      return addDhcpService("/ip dhcp-relay", ctx, cmd, a);
     },
   }),
 
@@ -101,7 +101,7 @@ export const ipDhcpRelayTools: ToolModule = [
     title: "Update IPv4 DHCP Relay",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set`). Supports `unset`. Renaming verifies the original row ID and returns confirmation.",
+      "Updates one IPv4 DHCP relay by name and stable ID. Use a complete interface name. Supports `unset` and verifies renames.",
     inputSchema: {
       dhcp_server_vrf: z.string().trim().min(1).optional(),
       local_address_as_src_ip: z.boolean().optional(),
@@ -119,9 +119,13 @@ export const ipDhcpRelayTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating IPv4 DHCP relay: name=${a.name}`);
+      if (a.interface !== undefined) {
+        const error = await dhcpInterfaceError(ctx, a.interface);
+        if (error) return error;
+      }
       const rename = await prepareRename("/ip dhcp-relay", a, ctx);
       if (typeof rename === "string") return rename;
-      const base = rename?.base ?? `/ip dhcp-relay set [find name=${quoted(a.name)}]`;
+      const base = rename?.base ?? "/ip dhcp-relay set";
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
         .opt("interface", a.interface)
@@ -136,15 +140,32 @@ export const ipDhcpRelayTools: ToolModule = [
         .unset(a.unset)
         .build();
       if (cmd === base) return "No updates specified.";
-      if (rename) return rename.write(cmd);
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update IPv4 DHCP relay: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ip dhcp-relay print detail where name=${quoted(a.new_name ?? a.name)}`,
-        ctx,
-      );
-      return isEmpty(details)
-        ? `IPv4 DHCP relay '${a.name}' not found.`
+      if (rename) {
+        const target = a.interface;
+        if (target === undefined) return rename.write(cmd);
+        return rename.write(
+          cmd,
+          async (id) => {
+            const check = new Cmd("/ip dhcp-relay print count-only where")
+              .set(".id", id)
+              .raw("and")
+              .raw(dhcpInterfaceCondition(target));
+            return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
+          },
+          "Relay name and interface",
+        );
+      }
+      const id = await resolveSingleRowId("/ip dhcp-relay", "name", a.name, undefined, ctx);
+      if (!id) return "Error: IPv4 DHCP relay not found or selector ambiguous.";
+      const result = await executeMikrotikCommand(new Cmd(cmd).set("numbers", id).build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the relay update.";
+      const details = await dhcpDetails("/ip dhcp-relay", ctx, {
+        id,
+        name: a.name,
+        interface: a.interface,
+      }).catch(() => undefined);
+      return !details || readBackUnavailable(details)
+        ? "Error: Relay update unconfirmed. Verify state before retrying."
         : `IPv4 DHCP relay updated successfully:\n\n${details}`;
     },
   }),
@@ -153,21 +174,12 @@ export const ipDhcpRelayTools: ToolModule = [
     name: "remove_ip_dhcp_relay",
     title: "Remove IPv4 DHCP Relay",
     annotations: DESTRUCTIVE,
-    description: "Removes an IPv4 DHCP relay agent (`/ip dhcp-relay remove [find name=...]`).",
+    description:
+      "Removes an IPv4 DHCP relay agent by name and verifies the stable row ID was removed.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing IPv4 DHCP relay: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/ip dhcp-relay print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `IPv4 DHCP relay '${a.name}' not found.`;
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-relay remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove IPv4 DHCP relay: ${result}`;
-      return `IPv4 DHCP relay '${a.name}' removed successfully.`;
+      return changeDhcpService("/ip dhcp-relay", ctx, a.name, "remove");
     },
   }),
 ];

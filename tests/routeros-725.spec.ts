@@ -143,14 +143,16 @@ describe("RouterOS 7.25 command compatibility", () => {
     });
     expect(command.mock.calls[0][0]).toContain("forced-mac-address=02:00:00:00:00:20");
     command.mockClear();
+    command.mockResolvedValueOnce("1");
     await invoke(dhcpTools, "create_dhcp_server", {
       name: "dhcp1",
       interface: "bridge1",
       address_pool: "pool1",
       ipv6_only_preferred: true,
     });
-    expect(command.mock.calls[0][0]).toContain("ipv6-only-preferred=yes");
+    expect(command.mock.calls[1][0]).toContain("ipv6-only-preferred=yes");
     command.mockClear();
+    command.mockResolvedValueOnce("1");
     await invoke(ipv6DhcpServerTools, "create_ipv6_dhcp_server", {
       name: "v6",
       interface: "bridge1",
@@ -159,8 +161,8 @@ describe("RouterOS 7.25 command compatibility", () => {
       add_dns_entries: true,
       add_dns_entries_suffix: "lan.example",
     });
-    expect(command.mock.calls[0][0]).toContain("add-dns-entries=yes");
-    expect(command.mock.calls[0][0]).toContain("add-dns-entries-suffix=lan.example");
+    expect(command.mock.calls[1][0]).toContain("add-dns-entries=yes");
+    expect(command.mock.calls[1][0]).toContain("add-dns-entries-suffix=lan.example");
   });
 });
 

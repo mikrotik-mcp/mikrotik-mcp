@@ -1,3 +1,4 @@
+import { dhcpInterfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { addressInterval, numeric } from "../core/address-interval";
 import { executeMikrotikCommand } from "../core/connector";
@@ -81,7 +82,7 @@ export const setupDhcpServer = defineTool({
     const check = relay
       ? new Cmd("/interface find where").set("name", a.interface)
       : new Cmd("/ip address find where")
-          .set("interface", a.interface)
+          .raw(dhcpInterfaceCondition(a.interface))
           .raw("and")
           .set("network", a.network.split("/")[0])
           .raw("and !disabled");
@@ -89,10 +90,11 @@ export const setupDhcpServer = defineTool({
     const hasNet = new Cmd("/ip dhcp-server network find where").set("address", a.network);
     const hasServer = new Cmd("/ip dhcp-server find where")
       .set("name", a.name)
-      .raw("or")
-      .set("interface", a.interface)
+      .raw("or (")
+      .raw(dhcpInterfaceCondition(a.interface))
       .raw("and")
-      .set("relay", relay ?? "0.0.0.0");
+      .set("relay", relay ?? "0.0.0.0")
+      .raw(")");
     // A RouterOS prefix does not compare equal to a host inside an allocation range.
     const reserved = a.ippool
       .split(",")
@@ -117,6 +119,7 @@ export const setupDhcpServer = defineTool({
           :set newNet [${network.build()}];
           :set newServer [${server.build()}];
           :if ([/ip dhcp-server get $newServer address-pool] != [/ip pool get $newPool name]) do={ :error "pool" };
+          :if ([:tostr [/ip dhcp-server get $newServer interface]] != ${quoted(a.interface)}) do={ :error "interface" };
           /ip dhcp-server enable numbers=$newServer;
           :if ([/ip dhcp-server get $newServer disabled]) do={ :error "disabled" };
         } on-error={

@@ -1,12 +1,12 @@
 /** DHCPv6 relay — `/ipv6 dhcp-relay`. */
+import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpRelayInput } from "./_terse";
 import { dhcpRelayDelay, dhcpv6Servers } from "../core/schema";
-import { addVerifiedRow, addSelectors } from "./_create-rule";
-import { executeMikrotikCommand } from "../core/connector";
+import { addSelectors } from "./_create-rule";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { Cmd } from "../core/routeros";
 
 export const ipv6DhcpRelayTools: ToolModule = [
   defineTool({
@@ -18,7 +18,7 @@ export const ipv6DhcpRelayTools: ToolModule = [
       "requests from a local interface to one or more upstream DHCPv6 servers. Use when clients " +
       "on a subnet cannot reach the DHCPv6 server directly and need relay forwarding. " +
       "For serving DHCPv6 addresses directly (no relay) use create_ipv6_dhcp_server. " +
-      "Returns the created relay's full detail on success.\n\n" +
+      "Returns public details with the new relay ID or a verified copy receipt.\n\n" +
       "Args:\n" +
       "    dhcp_server: comma-separated IPv6 address(es) of upstream DHCPv6 servers.\n" +
       "    interface: the interface facing the DHCPv6 clients.",
@@ -51,17 +51,7 @@ export const ipv6DhcpRelayTools: ToolModule = [
         .opt("delay-threshold", a.delay_threshold ?? a.delay_time)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/ipv6 dhcp-relay", cmd, ctx, a);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add DHCPv6 relay: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 dhcp-relay print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `DHCPv6 relay added successfully:\n\n${details}`
-        : "DHCPv6 relay addition completed but unable to verify.";
+      return addDhcpService("/ipv6 dhcp-relay", ctx, cmd, a);
     },
   }),
 
@@ -89,17 +79,11 @@ export const ipv6DhcpRelayTools: ToolModule = [
       "Retrieves full detail for a single IPv6 DHCP relay agent (`/ipv6 dhcp-relay print detail`) " +
       "by name. Use to inspect a specific relay's configuration including its upstream servers and " +
       "client-facing interface. For a summary listing of all relays use list_ipv6_dhcp_relays. " +
-      "Returns all fields for the named relay, or a not-found message.",
+      "Returns public fields for the named relay, or a not-found message.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Getting DHCPv6 relay details: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-relay print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? `DHCPv6 relay '${a.name}' not found.`
-        : `DHCPV6 RELAY DETAILS:\n\n${result}`;
+      return getDhcpService("/ipv6 dhcp-relay", ctx, a.name);
     },
   }),
 
@@ -115,12 +99,7 @@ export const ipv6DhcpRelayTools: ToolModule = [
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Enabling DHCPv6 relay: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-relay enable [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to enable DHCPv6 relay: ${result}`;
-      return `DHCPv6 relay '${a.name}' enabled successfully.`;
+      return changeDhcpService("/ipv6 dhcp-relay", ctx, a.name, "enable");
     },
   }),
 
@@ -136,12 +115,7 @@ export const ipv6DhcpRelayTools: ToolModule = [
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Disabling DHCPv6 relay: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-relay disable [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to disable DHCPv6 relay: ${result}`;
-      return `DHCPv6 relay '${a.name}' disabled successfully.`;
+      return changeDhcpService("/ipv6 dhcp-relay", ctx, a.name, "disable");
     },
   }),
 
@@ -151,25 +125,14 @@ export const ipv6DhcpRelayTools: ToolModule = [
     annotations: DESTRUCTIVE,
     description:
       "Permanently deletes an IPv6 DHCP relay agent (`/ipv6 dhcp-relay remove`) by name. " +
-      "First confirms existence with a count-only check before removing. " +
+      "Resolves one stable ID and verifies its removal. " +
       "Use to permanently tear down relay forwarding for a subnet; to disable temporarily " +
       "without deleting use disable_ipv6_dhcp_relay. " +
       "The `name` must match an entry returned by list_ipv6_dhcp_relays.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing DHCPv6 relay: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/ipv6 dhcp-relay print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `DHCPv6 relay '${a.name}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-relay remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove DHCPv6 relay: ${result}`;
-      return `DHCPv6 relay '${a.name}' removed successfully.`;
+      return changeDhcpService("/ipv6 dhcp-relay", ctx, a.name, "remove");
     },
   }),
 ];

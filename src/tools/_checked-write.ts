@@ -425,9 +425,7 @@ export async function copyDhcpRow(
       : "Error: Source may have a DHCP script. Copy with disabled=true to review it before activation.";
   return addVerifiedRow(path, cmd, ctx, input, async (id) => {
     const check = new Cmd(`${path} print count-only where`).set(".id", id).raw("and");
-    if (path === "/ip dhcp-client" || path === "/ipv6 dhcp-client")
-      check.raw(dhcpInterfaceCondition(input.interface));
-    else check.set("interface", input.interface);
+    check.raw(dhcpInterfaceCondition(input.interface));
     if (input.disabled !== undefined) check.raw("and").bool("disabled", input.disabled);
     if (
       (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1" ||

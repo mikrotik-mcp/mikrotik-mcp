@@ -967,9 +967,11 @@ test("DHCP relay delays never truncate to a shorter time or disable forwarding t
   for (const dhcp_server of ["fe80::1%", "fe80::1%ether1%ether2", "::1@main", "192.0.2.1"])
     await expect(run("add_ipv6_dhcp_relay", { ...v6, dhcp_server })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
   await run("add_ipv6_dhcp_relay", { ...v6, delay_threshold: "4294967295s" });
-  expect(command.mock.calls[0]?.[0]).toContain("delay-threshold=4294967295s");
-  expect(command.mock.calls[0]?.[0]).toContain(v6.dhcp_server);
+  expect(command.mock.calls[1]?.[0]).toContain("delay-threshold=4294967295s");
+  expect(command.mock.calls[1]?.[0]).toContain(v6.dhcp_server);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
   await run("update_ip_dhcp_relay", { ...v4, delay_threshold: "none", local_address: "0.0.0.0" });
   expect(command.mock.calls.at(-2)?.[0]).toContain("delay-threshold=none");
 });
@@ -2897,11 +2899,14 @@ test.each([
 ] as const)(
   "%s can copy with a stable ID and omitted optional values",
   async (tool, args, expected) => {
+    const relay = tool !== "add_ipv6_dhcp_option";
+    if (relay) command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    if (relay) command.mockResolvedValueOnce("1");
     expect(await run(tool, { ...args, copy_from: "*A" })).toContain("verified *F");
-    expect(command.mock.calls[1]?.[0]).toContain(expected);
-    expect(command.mock.calls[1]?.[0]).toContain(" copy-from=*A]");
-    expect(command.mock.calls[1]?.[0]).not.toMatch(/disabled=|value=/);
+    expect(command.mock.calls[relay ? 2 : 1]?.[0]).toContain(expected);
+    expect(command.mock.calls[relay ? 2 : 1]?.[0]).toContain(" copy-from=*A]");
+    expect(command.mock.calls[relay ? 2 : 1]?.[0]).not.toMatch(/disabled=|value=/);
   },
 );
 
@@ -5560,10 +5565,13 @@ test.each([
 ] as const)("%s uses documented CLI spelling", async (name, args, expected) => {
   if (name === "add_isis_interface_template")
     command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
+  if (name === "add_ipv6_dhcp_relay") command.mockResolvedValueOnce("1");
   await run(name, args);
-  expect(command.mock.calls[name === "add_isis_interface_template" ? 2 : 0]?.[0]).toContain(
-    expected,
-  );
+  expect(
+    command.mock.calls[
+      name === "add_isis_interface_template" ? 2 : name === "add_ipv6_dhcp_relay" ? 1 : 0
+    ]?.[0],
+  ).toContain(expected);
 });
 test("unsupported or conflicting options never cause partial writes", async () => {
   expect(

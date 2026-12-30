@@ -1,6 +1,6 @@
 /** DHCPv6 server, bindings and options — `/ipv6 dhcp-server`. */
+import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
-import { copyDhcpRow } from "./_checked-write";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { printDhcpService, dhcpServerInput, printDhcp, dhcpPrintInput } from "./_terse";
@@ -29,7 +29,7 @@ export const ipv6DhcpServerTools: ToolModule = [
       "delegating prefixes or addresses from a named IPv6 pool. " +
       "Use this to provision stateful DHCPv6 service on an interface. " +
       "For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. " +
-      "Returns the created server's full detail including its `.id`.\n\n" +
+      "Returns public details including the created server's `.id` and omits event scripts.\n\n" +
       "Argument notes:\n" +
       "    address_pool assigns addresses. Set prefix_pool for delegated prefixes.\n" +
       "    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n" +
@@ -107,8 +107,7 @@ export const ipv6DhcpServerTools: ToolModule = [
         .bool("ignore-ia-na-bindings", a.ignore_ia_na_bindings)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.copy_from) return copyDhcpRow("/ipv6 dhcp-server", cmd, ctx, a, a.binding_script);
-      return addWithDetails("/ipv6 dhcp-server", cmd, "DHCPv6 server", ctx);
+      return addDhcpService("/ipv6 dhcp-server", ctx, cmd, a, a.binding_script);
     },
   }),
 
@@ -132,20 +131,14 @@ export const ipv6DhcpServerTools: ToolModule = [
     title: "Get IPv6 DHCP Server Details",
     annotations: READ,
     description:
-      "Retrieves full configuration detail for a single named IPv6 DHCPv6 server (`/ipv6 dhcp-server print detail`). " +
-      "Use when you need the complete configuration of one server rather than a summary listing. " +
+      "Retrieves public configuration details for one named DHCPv6 server (`/ipv6 dhcp-server print detail`). " +
+      "Includes pool settings and omits the binding script. " +
       "For all servers use list_ipv6_dhcp_servers; for client prefix assignments on this server use list_ipv6_dhcp_bindings. " +
       "Returns the server's detailed configuration or a not-found message.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Getting DHCPv6 server details: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? `DHCPv6 server '${a.name}' not found.`
-        : `DHCPV6 SERVER DETAILS:\n\n${result}`;
+      return getDhcpService("/ipv6 dhcp-server", ctx, a.name);
     },
   }),
 
@@ -161,18 +154,7 @@ export const ipv6DhcpServerTools: ToolModule = [
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing DHCPv6 server: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/ipv6 dhcp-server print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `DHCPv6 server '${a.name}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove DHCPv6 server: ${result}`;
-      return `DHCPv6 server '${a.name}' removed successfully.`;
+      return changeDhcpService("/ipv6 dhcp-server", ctx, a.name, "remove");
     },
   }),
 

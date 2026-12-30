@@ -177,11 +177,71 @@ test("does not mistake a denied DHCP query for an empty list", async () => {
   expect(await run("list_dhcp_networks")).toContain("Error:");
 });
 
+test.each([
+  ["create_dhcp_server", {}],
+  ["create_ipv6_dhcp_server", {}],
+  ["add_ip_dhcp_relay", { dhcp_server: "192.0.2.2" }],
+  ["add_ipv6_dhcp_relay", { dhcp_server: "2001:db8::1" }],
+  ["add_dhcp_alert", {}],
+] as const)("%s rejects an abbreviated destination before add or copy", async (tool, extra) => {
+  for (const copy_from of [undefined, "*A"]) {
+    command.mockReset().mockResolvedValueOnce("0");
+    const result = await run(tool, {
+      ...extra,
+      name: "lab",
+      interface: "brid",
+      copy_from,
+      disabled: true,
+    });
+    expect(result).toContain("destination interface");
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      "/interface print count-only where name=brid",
+    ]);
+  }
+});
+
+test.each(["get_dhcp_server", "get_ipv6_dhcp_server"])(
+  "%s projects public fields and stable IDs only",
+  async (tool) => {
+    command.mockResolvedValueOnce("*F name=lab");
+    expect(await run(tool, { name: "lab" })).toContain("*F");
+    const read = command.mock.calls[0][0];
+    expect(read).toContain("print detail show-ids proplist=comment,");
+    expect(read).toContain("where name=lab");
+    expect(read).not.toMatch(/lease-script|binding-script/);
+  },
+);
+
+test.each([
+  ["remove_dhcp_server", "/ip dhcp-server", "remove"],
+  ["remove_ipv6_dhcp_server", "/ipv6 dhcp-server", "remove"],
+  ["remove_ip_dhcp_relay", "/ip dhcp-relay", "remove"],
+  ["remove_ipv6_dhcp_relay", "/ipv6 dhcp-relay", "remove"],
+  ["enable_ipv6_dhcp_relay", "/ipv6 dhcp-relay", "enable"],
+  ["disable_ipv6_dhcp_relay", "/ipv6 dhcp-relay", "disable"],
+])("%s rejects ambiguous names and checks the same row after the write", async (tool, path, op) => {
+  command.mockResolvedValueOnce("*1;*2");
+  expect(await run(tool, { name: "lab" })).toContain("ambiguous");
+  expect(command).toHaveBeenCalledOnce();
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(op === "remove" ? "1" : "0");
+  expect(await run(tool, { name: "lab" })).toContain("before retrying");
+  const condition = op === "remove" ? "" : op === "enable" ? " and !disabled" : " and disabled";
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    `:put [${path} find where name=lab]`,
+    `${path} ${op} numbers=*A`,
+    `${path} print count-only where .id=*A${condition}`,
+  ]);
+});
+
 test("DHCP alerts use a validated MAC list and verify the returned ID on the requested interface", async () => {
   await expect(
     run("add_dhcp_alert", { interface: "lan", valid_servers: ["bad"] }),
   ).rejects.toThrow();
-  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   expect(
     await run("add_dhcp_alert", {
       interface: "lan",
@@ -189,11 +249,11 @@ test("DHCP alerts use a validated MAC list and verify the returned ID on the req
       disabled: true,
     }),
   ).toContain("verified");
-  expect(command.mock.calls[0]?.[0]).toBe(
+  expect(command.mock.calls[1]?.[0]).toBe(
     ":put [/ip dhcp-server alert add interface=lan disabled=yes valid-server=02:00:00:00:00:AB]",
   );
-  expect(command.mock.calls[1]?.[0]).toBe(
-    "/ip dhcp-server alert print count-only where .id=*F and interface=lan",
+  expect(command.mock.calls[2]?.[0]).toBe(
+    '/ip dhcp-server alert print count-only where .id=*F and ([:tostr $"interface"]="lan")',
   );
 });
 test("the valid-server CLI name accepts a MAC list without ambiguity", async () => {
@@ -203,9 +263,9 @@ test("the valid-server CLI name accepts a MAC list without ambiguity", async () 
   );
   await expect(run("add_dhcp_alert", { ...input, valid_server: "bad" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   await run("add_dhcp_alert", input);
-  expect(command.mock.calls[0]?.[0]).toContain("valid-server=02:00:00:00:00:AA,02:00:00:00:00:BB");
+  expect(command.mock.calls[1]?.[0]).toContain("valid-server=02:00:00:00:00:AA,02:00:00:00:00:BB");
 });
 test.each([
   ["create_dhcp_server", "lease-script", "lease-time"],
@@ -215,14 +275,13 @@ test.each([
   ["add_dhcp_alert", "on-alert", "valid-server"],
 ] as const)("%s checks source hooks and verifies the copied interface", async (tool, hook, key) => {
   const args = { name: "new-entry", interface: "lan", copy_from: "*A" };
-  const offset = hook === "script" ? 1 : 0;
-  if (offset) command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("1");
   command.mockResolvedValueOnce("false");
   expect(await run(tool, args)).toMatch(/^Error:/);
-  expect(command).toHaveBeenCalledTimes(offset + 1);
-  expect(command.mock.calls[offset]?.[0]).toContain(`value-name=${hook}`);
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(command.mock.calls[1]?.[0]).toContain(`value-name=${hook}`);
   command.mockClear();
-  if (offset) command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("1");
   command
     .mockResolvedValueOnce("true")
     .mockResolvedValueOnce("1")
@@ -231,7 +290,7 @@ test.each([
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("true");
   expect(await run(tool, args)).toContain("verified *F");
-  const write = command.mock.calls[offset + 2]?.[0];
+  const write = command.mock.calls[3]?.[0];
   expect(write).toContain("copy-from=*A]");
   for (const field of [
     key,
@@ -242,28 +301,30 @@ test.each([
     "authoritative",
   ])
     expect(write).not.toContain(` ${field}=`);
-  expect(command.mock.calls[offset + 4]?.[0]).toContain(
-    offset ? '.id=*F and ([:tostr $"interface"]="lan")' : ".id=*F and interface=lan",
-  );
-  expect(command.mock.calls[offset + 5]?.[0]).toContain(`value-name=${hook}`);
+  expect(command.mock.calls[5]?.[0]).toContain('.id=*F and ([:tostr $"interface"]="lan")');
+  expect(command.mock.calls[6]?.[0]).toContain(`value-name=${hook}`);
 });
 test("DHCPv4 server and client copies require new names, fresh servers can use native defaults", async () => {
   for (const tool of ["create_dhcp_server", "add_dhcp_client"])
     expect(await run(tool, { interface: "lan", copy_from: "*A" })).toContain("new name");
   expect(command).not.toHaveBeenCalled();
   command
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*A")
     .mockResolvedValueOnce("*A X name=dhcp1 interface=lan lease-time=30m");
   expect(await run("create_dhcp_server", { interface: "lan" })).toContain("lease-time=30m");
-  expect(command.mock.calls[0]?.[0]).toBe(":put [/ip dhcp-server add interface=lan]");
+  expect(command.mock.calls[1]?.[0]).toBe(":put [/ip dhcp-server add interface=lan]");
 });
 test("DHCPv6 allows static address bindings alongside a delegated prefix pool", async () => {
-  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("*A name=srv interface=lan");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("*A name=srv interface=lan");
   expect(
     await run("create_ipv6_dhcp_server", { name: "srv", interface: "lan", prefix_pool: "pd" }),
   ).toContain("success");
-  expect(command.mock.calls[0]?.[0]).toContain("prefix-pool=pd");
-  expect(command.mock.calls[0]?.[0]).not.toContain("address-pool=");
+  expect(command.mock.calls[1]?.[0]).toContain("prefix-pool=pd");
+  expect(command.mock.calls[1]?.[0]).not.toContain("address-pool=");
 });
 test("ND interface copies retain omission and explicit enable", async () => {
   for (const disabled of [undefined, false]) {
@@ -279,9 +340,9 @@ test("ND interface copies retain omission and explicit enable", async () => {
   }
 });
 test("an invalid alert ID is never reused as selector", async () => {
-  command.mockResolvedValueOnce("*A *B");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*A *B");
   expect(await run("add_dhcp_alert", { interface: "lan" })).toContain("unconfirmed");
-  expect(command).toHaveBeenCalledTimes(1);
+  expect(command).toHaveBeenCalledTimes(2);
 });
 
 test("update_dhcp_alert scopes a patch to the confirmed ID without defaults", async () => {
@@ -323,6 +384,7 @@ test("DHCP alerts use the same whole-second time forms on create and update", as
     for (const alert_timeout of ["none", "00:06:57", "00:01", "1m30s", "4294967295"]) {
       command
         .mockReset()
+        .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(name === "add_dhcp_alert" ? "*F" : "1")
         .mockResolvedValue("1");
       await run(name, { ...base, alert_timeout });
@@ -340,11 +402,12 @@ test("alert script creation and explicit empty clears check the saved value", as
   expect(command).not.toHaveBeenCalled();
   command
     .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*2")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("true");
   expect(await run("add_dhcp_alert", { ...args, confirm_scripts: true })).toContain("verified");
-  expect(command.mock.calls[1]?.[0]).toContain("on-alert=notify");
+  expect(command.mock.calls[2]?.[0]).toContain("on-alert=notify");
   for (const reply of ["true", "false"]) {
     command
       .mockResolvedValueOnce("1")
@@ -382,6 +445,7 @@ test.each([
     ].join("\n");
     const read = (state = "a") =>
       command
+        .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(inspect)
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(state.repeat(128));
@@ -390,9 +454,9 @@ test.each([
     expect(plan.command).toContain(`reset numbers=*A interface=ether2 disabled=yes`);
     expect(plan.command).toContain(`${hook}=""`);
     expect(plan.warning).toContain("script");
-    if (!menu.endsWith("/alert")) expect(command.mock.calls[1][0]).toContain("and !dynamic");
-    expect(command.mock.calls[2][0]).toContain("transform=sha512");
-    expect(command.mock.calls[2][0]).not.toContain("print detail");
+    if (!menu.endsWith("/alert")) expect(command.mock.calls[2][0]).toContain("and !dynamic");
+    expect(command.mock.calls[3][0]).toContain("transform=sha512");
+    expect(command.mock.calls[3][0]).not.toContain("print detail");
     const apply = () => run(resetTool, { ...request, confirm_target: plan.confirm_target });
     read("b");
     expect(await apply()).toContain("Preview again");
@@ -409,11 +473,19 @@ test.each([
       expect(await apply()).toContain(message);
       expect(command.mock.calls.at(-2)?.[0]).toContain(`get number=*A value-name=${hook}`);
       expect(command.mock.calls.at(-1)?.[0]).toContain(
-        "where .id=*A and interface=ether2 and disabled=yes",
+        'where .id=*A and ([:tostr $"interface"]="ether2") and disabled=yes',
       );
     }
   },
 );
+test("DHCP reset refuses a non-existent interface before taking a snapshot", async () => {
+  command.mockResolvedValueOnce("0");
+  expect(await run(resetTool, resetServer)).toContain("destination interface");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/interface print count-only where name=ether2",
+  ]);
+});
+
 test("DHCP resets never accept an implicit target, ignored route distance, or unreviewed script", async () => {
   const base = resetServer.properties;
   for (const [menu, properties] of [
@@ -454,6 +526,7 @@ test("DHCP rechecks saved script permissions and detects ignored hooks after res
   const read = () =>
     command
       .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce(inspect)
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("a".repeat(128));

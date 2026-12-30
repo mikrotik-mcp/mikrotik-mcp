@@ -29,7 +29,7 @@ test.each([
     for (const state of [undefined, false, true]) {
       command.mockClear();
       await run(name, { ...args, disabled: state });
-      const write = command.mock.calls[0]?.[0];
+      const write = command.mock.calls[name === "add_ip_dhcp_relay" ? 1 : 0]?.[0];
       if (state === undefined) expect(write).not.toContain("disabled=");
       else expect(write).toContain(state ? "disabled=yes" : "disabled=no");
     }

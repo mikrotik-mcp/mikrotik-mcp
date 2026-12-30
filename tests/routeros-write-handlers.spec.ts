@@ -335,6 +335,7 @@ beforeEach(() => {
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||
       text.startsWith(":put [/ip pool find where ") ||
       text.startsWith(":put [/ipv6 pool find where ") ||
+      /^:put \[\/ip(?:v6)? dhcp-(?:server|relay) find where name=/.test(text) ||
       text.startsWith(":put [/ip dhcp-client find where ") ||
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||
       /^:put \[\/ip ipsec (peer|profile|proposal) find where name=/.test(text) ||
@@ -354,10 +355,19 @@ test("router mutation contract spans independent RouterOS menus", () => {
   expect(new Set(cases.map((entry) => entry.menu)).size).toBeGreaterThan(10);
 });
 
+const dhcpAdds = new Set([
+  "add_dhcp_client",
+  "add_ipv6_dhcp_client",
+  "add_dhcp_alert",
+  "create_dhcp_server",
+  "create_ipv6_dhcp_server",
+  "add_ipv6_dhcp_relay",
+]);
 test.each(cases)(
   "$name issues a scoped RouterOS write with a confirmation path",
   async ({ tool, args, menu }) => {
-    if (tool.name === "add_dhcp_client" || tool.name === "add_ipv6_dhcp_client")
+    if (args.on_alert) command.mockResolvedValueOnce("*C");
+    if (dhcpAdds.has(tool.name) || (tool.name === "update_dhcp_alert" && args.interface))
       command.mockResolvedValueOnce("1");
     const result = await tool.handler(args as never, ctx);
     expect(result).toBeTypeOf("string");
@@ -500,12 +510,12 @@ test.each(optionalCases)(
       primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });
     const minimalArgs = argsFor(tool.inputSchema!);
     if (!minimalArgs) throw new Error(`No minimal fixture for ${tool.name}`);
-    if (tool.name === "add_dhcp_client" || tool.name === "add_ipv6_dhcp_client")
-      command.mockResolvedValueOnce("1");
+    if (dhcpAdds.has(tool.name)) command.mockResolvedValueOnce("1");
     await tool.handler(minimalArgs as never, ctx);
     const minimalIssued = command.mock.calls.map(([text]) => text);
     command.mockClear();
-    if (tool.name === "add_dhcp_client" || tool.name === "add_ipv6_dhcp_client")
+    if (args.on_alert) command.mockResolvedValueOnce("*C");
+    if (dhcpAdds.has(tool.name) || (tool.name === "update_dhcp_alert" && args.interface))
       command.mockResolvedValueOnce("1");
     const result = await tool.handler(args as never, ctx);
     expect(result).toBeTypeOf("string");

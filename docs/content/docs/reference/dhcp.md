@@ -42,7 +42,7 @@ Non-interactive equivalent of /ip dhcp-server setup. Review the dry run and chec
 
 **Create DHCP Server Instance** · Risk: **write**
 
-Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface — assigns a name, address pool, lease time, and authoritative mode to the server process. For the subnet parameters pushed to clients (gateway, DNS, domain, NTP) use `create_dhcp_network`. For the IP address range the server draws from use `create_dhcp_pool`. Returns the created server's full detail including its `.id`.
+Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface — assigns a name, address pool, lease time, and authoritative mode to the server process. For the subnet parameters pushed to clients (gateway, DNS, domain, NTP) use `create_dhcp_network`. For the IP address range the server draws from use `create_dhcp_pool`. Returns public details including the created server's `.id` and omits event scripts.
 
 Notes:
 lease_time: duration e.g. "1d", "12h", "30m", "1h30m"
@@ -105,7 +105,7 @@ Lists all IPv4 DHCP server instances (`/ip dhcp-server`) — returns name, inter
 
 **Get DHCP Server Details** · Risk: **read**
 
-Fetches full detail for a single IPv4 DHCP server (`/ip dhcp-server print detail`) by name — returns all fields including `.id`, bound interface, address-pool, lease-time, authoritative mode, and status flags. Use `list_dhcp_servers` first to discover server names. To create or update the subnet/gateway/DNS parameters this server advertises use `create_dhcp_network`; to create or update the IP pool range use `create_dhcp_pool`.
+Fetches public details for one IPv4 DHCP server by name. Omits the lease script and returns `.id`, bound interface, address-pool, lease-time, authoritative mode, and status flags. Use `list_dhcp_servers` first to discover server names. To create or update the subnet/gateway/DNS parameters this server advertises use `create_dhcp_network`; to create or update the IP pool range use `create_dhcp_pool`.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
@@ -160,7 +160,7 @@ Multiple ranges comma-separated: "10.0.0.1-10.0.0.50,10.0.0.100-10.0.0.120"
 
 **Remove DHCP Server Instance** · Risk: **destructive**
 
-Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by name — first verifies existence via count-only, then deletes. Does NOT remove the associated network entry (`/ip dhcp-server network`) or address pool (`/ip pool`); those must be removed separately. Stops DHCP service on the bound interface immediately. Use `list_dhcp_servers` to confirm the server name before removing.
+Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by name — checks one stable ID and verifies its removal. Does NOT remove the associated network entry (`/ip dhcp-server network`) or address pool (`/ip pool`); those must be removed separately. Stops DHCP service on the bound interface immediately. Use `list_dhcp_servers` to confirm the server name before removing.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |

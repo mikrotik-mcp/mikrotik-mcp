@@ -79,6 +79,7 @@ test("creates disabled first, checks the pool and compensates only returned IDs 
   expect(script).not.toMatch(/[\n\r]/);
   expect(script).toContain("dns-none=no dns-server=192.0.2.1,192.0.2.3");
   expect(script).toContain("lease-time=1h relay=192.0.2.2 disabled=yes");
+  expect(script).toContain('[:tostr [/ip dhcp-server get $newServer interface]] != "guest bridge"');
   expect(script).toContain("/ip dhcp-server enable numbers=$newServer");
   expect(script.match(/remove numbers=\$\w+/g)).toEqual([
     "remove numbers=$newServer",
@@ -101,7 +102,7 @@ test("preserves device outcomes and never retries ambiguous writes", async () =>
   command.mockRejectedValueOnce(new Error("lost"));
   expect(await run({ apply: true })).toContain("unconfirmed");
   expect(command.mock.calls[0][0]).toContain(
-    '/ip address find where interface="guest bridge" and network=192.0.2.0 and !disabled',
+    '/ip address find where ([:tostr $"interface"]="guest bridge") and network=192.0.2.0 and !disabled',
   );
   expect(command).toHaveBeenCalledTimes(7);
 });

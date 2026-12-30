@@ -599,6 +599,17 @@ update_script update_wireguard_peer
   );
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
+  if (
+    [
+      "remove_ip_dhcp_relay",
+      "remove_ipv6_dhcp_relay",
+      "remove_dhcp_server",
+      "remove_ipv6_dhcp_server",
+    ].includes(name)
+  ) {
+    expect(command.mock.calls[0][0]).toContain("find where name=");
+    return;
+  }
   if (["remove_ipsec_peer", "remove_ipsec_profile", "remove_ipsec_proposal"].includes(name)) {
     expect(command.mock.calls[0][0]).toContain(
       `/ip ipsec ${name.slice("remove_ipsec_".length)} find where name=`,
@@ -724,7 +735,16 @@ create_ipsec_proposal create_sstp_client create_vlan_interface
     .split(/\s+/),
 )("%s reports an unconfirmed change on an empty reply", async (name) => {
   command.mockResolvedValue("");
-  if (name === "add_dhcp_client" || name === "add_ipv6_dhcp_client")
+  if (
+    [
+      "add_dhcp_client",
+      "add_ipv6_dhcp_client",
+      "add_dhcp_alert",
+      "create_dhcp_server",
+      "create_ipv6_dhcp_server",
+      "add_ipv6_dhcp_relay",
+    ].includes(name)
+  )
     command.mockResolvedValueOnce("1");
   expect(await reply(name)).toMatch(
     /unable to verify|unconfirmed|failed to verify|not confirmed|unverified/i,
