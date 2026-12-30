@@ -2,7 +2,7 @@
 import { tableSummaryFields } from "../core/routeros-menus";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
-import { rowId } from "./_row-operation";
+import { jobScriptCondition, rowId } from "./_row-operation";
 import { readScriptField } from "./_script-source";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -1027,7 +1027,7 @@ export const schedulerTools: ToolModule = [
           .raw("where")
           .opt(".id", a.job_id)
           .raw(a.job_id && (a.script || a.owner) ? "and" : undefined)
-          .opt("script", a.script)
+          .raw(a.script ? jobScriptCondition(a.script) : undefined)
           .raw(a.script && a.owner ? "and" : undefined)
           .opt("owner", a.owner);
       if (a.count_only) {

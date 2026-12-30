@@ -270,6 +270,30 @@ describe("find_tools", () => {
       "/file get LabDir/Item.txt size",
       { menu: "/file", item_name: "LabDir/Item.txt", value_name: "size" },
     ],
+    [
+      "/system scheduler get [find name=Daily] owner",
+      { menu: "/system/scheduler", where: "name=Daily", value_name: "owner" },
+    ],
+    [
+      '/system script job print proplist=script,policy where script="Daily Job"',
+      {
+        menu: "/system/script/job",
+        fields: ["script", "policy"],
+        filters: [{ field: "script", value: "Daily Job" }],
+      },
+    ],
+    [
+      "/system script job get *B policy",
+      { menu: "/system/script/job", id: "*B", value_name: "policy" },
+    ],
+    [
+      "/system history print proplist=by,time where by=admin",
+      {
+        menu: "/system/history",
+        fields: ["by", "time"],
+        filters: [{ field: "by", value: "admin" }],
+      },
+    ],
     ["/system scheduler get *0 name", { menu: "/system/scheduler", id: "*0", value_name: "name" }],
     ["/disk get number=*B slot", { menu: "/disk", id: "*B", value_name: "slot" }],
     ["/port get *1 name", { menu: "/port", id: "*1", value_name: "name" }],

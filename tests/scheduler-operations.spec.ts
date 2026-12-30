@@ -16,9 +16,16 @@ test("reads only job metadata, quoting both filters", async () => {
   command.mockResolvedValueOnce(".id=*10;script=daily check;owner=admin");
   expect(await run("list_script_jobs", { script: "daily check", owner: "admin" })).toContain("*10");
   expect(command.mock.calls[0]?.[0]).toContain(
-    '/system script job print as-value proplist=script,owner,started,policy where script="daily check" and owner=admin',
+    '/system script job print as-value proplist=script,owner,started,policy where ([:tostr $"script"]="daily check") and owner=admin',
   );
   expect(command.mock.calls[0]?.[0]).not.toContain("source");
+});
+test("job names compare literally, including RouterOS expressions and pattern characters", async () => {
+  command.mockResolvedValueOnce("0");
+  expect(await run("list_script_jobs", { script: 'A.*"; :put $x', count_only: true })).toBe("0");
+  expect(command.mock.lastCall?.[0]).toBe(
+    '/system script job print count-only where ([:tostr $"script"]="A.*\\"; :put \\$x")',
+  );
 });
 test("distinguishes empty job lists from router errors", async () => {
   command.mockResolvedValueOnce("").mockResolvedValueOnce("failure: no permission");
@@ -32,7 +39,7 @@ test("checks one job and expected script in one count, including after it exits"
   expect(await run("list_script_jobs", input)).toBe("1");
   expect(command).toHaveBeenCalledTimes(1);
   expect(command.mock.lastCall?.[0]).toBe(
-    '/system script job print count-only where .id=*F and script="daily check" and owner=admin',
+    '/system script job print count-only where .id=*F and ([:tostr $"script"]="daily check") and owner=admin',
   );
   expect(await run("list_script_jobs", input)).toBe("0");
   expect(await run("list_script_jobs", input)).toContain("Error:");

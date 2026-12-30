@@ -1,7 +1,7 @@
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { unsetProperties } from "../core/schema";
-import { Cmd, looksLikeError, parseItemId } from "../core/routeros";
+import { Cmd, looksLikeError, parseItemId, quoted } from "../core/routeros";
 import { DANGEROUS, defineTool } from "../core/registry";
 import { executeMikrotikCommand } from "../core/connector";
 
@@ -18,6 +18,11 @@ export function peerHintWrite(cmd: Cmd, id: string) {
     .build();
   const write = cmd.build();
   return `:local hints [${get}]; :if ([:len $hints]>0) do={ ${write} addresses=$hints } else={ ${write} }; :if ($hints!=[${get}]) do={ :put "failure: ZeroTier addresses changed" }`;
+}
+
+/** Compare the saved name as text because RouterOS resolves script= to a unique prefix. */
+export function jobScriptCondition(name: string, operator: "=" | "!=" = "=") {
+  return `([:tostr $"script"]${operator}${quoted(name)})`;
 }
 
 // Shared leases can omit the server property entirely on RouterOS 7.25.3.

@@ -7944,6 +7944,8 @@ test("public queries preserve dedicated prints and expose only approved fields",
             (k) =>
               !defaults.includes(k) &&
               !metadata.includes(k) &&
+              // A running job references its saved script by name. Inline jobs omit this column.
+              !(menu === "/system/script/job" && k === "script") &&
               !(menu === "/routing/pimsm/uib-sg" && k === "source"),
           )
           .join(","),
@@ -8129,7 +8131,9 @@ test("selected identity, community and service columns omit credentials and hist
     ["/snmp/community", "denied-oids", "name"],
     ["/radius", "called-id,realm", "secret"],
     ["/caps-man/interface", "configuration,datapath,security", "security.passphrase"],
-    ["/system/history", "policy", "undo"],
+    ["/system/history", "by,policy", "undo"],
+    ["/system/scheduler", "owner,policy", "on-event"],
+    ["/system/script/job", "script,policy", "trace"],
     [
       "/dude/ros/neighbor",
       "address4,address6,age,interface-name,ipv6,unpack,uptime,version",
@@ -8151,6 +8155,45 @@ test("selected identity, community and service columns omit credentials and hist
     expect(command.mock.calls.at(-1)?.[0]).toContain(`proplist=${fields}`);
     expect(await run("read_routeros_table", { menu, fields: [hidden] })).toContain("Error:");
   }
+});
+test("job filters compare names exactly but keep saved IDs and native patterns", async () => {
+  const menu = "/system/script/job";
+  for (const [where, expected] of [
+    ['script="Daily Job"', '([:tostr $"script"]="Daily Job")'],
+    ['script!="Daily Job"', '([:tostr $"script"]!="Daily Job")'],
+    ["script=*A", 'script="*A"'],
+    ['script~"^Daily"', 'script~"^Daily"'],
+    ['script=""', 'script=""'],
+    ["script", "script"],
+    [
+      "(script=A or script=B) and owner=admin",
+      '((([:tostr $"script"]="A") or ([:tostr $"script"]="B")) and owner="admin")',
+    ],
+  ] as const) {
+    command.mockResolvedValueOnce("0");
+    expect(await run("read_routeros_table", { menu, where, count_only: true })).toBe("0");
+    expect(command.mock.lastCall?.[0]).toBe(
+      `/system script job print count-only where ${expected}`,
+    );
+  }
+});
+test("activity metadata does not expose event code, command history or execution traces", async () => {
+  for (const [menu, field] of [
+    ["/system/script/job", "trace"],
+    ["/system/script/job", "source"],
+    ["/system/scheduler", "on-event"],
+    ["/system/history", "trace"],
+    ["/system/history", "undo"],
+    ["/system/history", "redo"],
+  ] as const) {
+    for (const options of [
+      { id: "*A", value_name: field },
+      { where: `${field}=x` },
+      { group_by: field, count_only: true },
+    ])
+      expect(await run("read_routeros_table", { menu, ...options })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
 });
 test("basic and advanced wireless prints stay on the legacy menu", async () => {
   for (const print_mode of ["basic", "advanced"]) {

@@ -1767,6 +1767,20 @@ Replace example IDs with the values returned by `find` on that device. In `print
 
 For `/container print show-ids proplist=name,arch,stopped`, use `read_routeros_table` with `{"menu":"/container","fields":["name","arch","stopped"]}`. Each row includes its `.id`. Use `ids_only` for `find` or to group IDs with `group_by`.
 
+## Identify a scheduled action or a running script
+
+Use explicit fields in `read_routeros_table` to check who configured a task, which saved script is running or who made a change. These fields are read-only.
+
+| Menu                                                                             | Fields to request             | Meaning                                                               |
+| -------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------- |
+| [Scheduler](https://manual.mikrotik.com/docs/cli-reference/system/scheduler/)    | `name,owner,policy`           | Owner and configured permissions of the scheduled entry               |
+| [Script jobs](https://manual.mikrotik.com/docs/cli-reference/system/script/job/) | `script,owner,policy,started` | Saved script name, execution owner, active permissions and start time |
+| [History](https://manual.mikrotik.com/docs/cli-reference/system/history/)        | `action,by,time`              | Recorded action, user and time of the change                          |
+
+For example, `/system script job print proplist=script,policy where script="Daily Job"` matches the complete name. Both `list_script_jobs` and the table reader compare names as text because RouterOS accepts unique prefixes. Use `script~"^Daily"` in the table reader to request a pattern explicitly. A saved script ID in a table condition such as `script=*A` identifies the definition. The job row's own `.id` identifies one live execution.
+
+An inline job can lack a saved script name. Active permissions can differ from the policy stored on the script. These projections exclude event code, script source, session traces and undo or redo commands.
+
 ## Read a property with find
 
 The [RouterOS address example](https://manual.mikrotik.com/docs/developer-guides/scripting/scripting-examples/) uses `/ip address get [find interface="ether1"] address`. In `read_routeros_table`, combine `value_name` with `where` or `filters`.
