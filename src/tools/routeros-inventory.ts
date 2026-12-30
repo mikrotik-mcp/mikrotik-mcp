@@ -14,6 +14,7 @@ import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { tableFilters } from "../core/table-where";
 import { sharedLeaseCondition } from "./_row-operation";
 import {
+  inventoryItemName,
   accountingStatus,
   validDhcpStatus,
   tableFilter,
@@ -38,6 +39,7 @@ import {
   printSummaries,
   printSelectors,
   printModes,
+  inventorySelectorKey,
   filterById,
   rowId,
   fileId,
@@ -262,9 +264,35 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
 
 const idInput = z.union([z.string().regex(rowId), z.string().regex(fileId)]);
 
+/** Resolve exact names in one read. Keep only a single stable ID per name, in input order. */
+async function resolveInventoryItems(menu: Menu, selectors: string[], ctx: ToolContext) {
+  const names = selectors.filter((item) => !validId(menu, item));
+  if (!names.length) return selectors;
+  const path = menu.replaceAll("/", " ").trimStart();
+  const list = names.map((name) => quoted(name)).join(";");
+  const command = new Cmd(
+    `:foreach selName in={${list}} do={ :local matches [/${path} find where name=$selName]; :put ("id=" . [:tostr $matches]) }`,
+  );
+  const raw = await executeMikrotikCommand(command.build(), ctx, { maxMs: 10000 }).catch(() => "");
+  const lines = raw.trim().split(/\r?\n/);
+  if (
+    lines.length !== names.length ||
+    lines.some((line) => !line.startsWith("id=") || !validId(menu, line.slice(3)))
+  )
+    return;
+  let index = 0;
+  const ids = selectors.map((item) =>
+    validId(menu, item) ? item : inventorySelectorKey(lines[index++]!.slice(3)),
+  );
+  if (new Set(ids).size === ids.length) return ids;
+}
+
 const inventoryInput = {
   ...valueInput,
   ...filePrintInput,
+  value_name: valueInput.value_name.describe(
+    "Read one public CLI field via get. Supply id or item_name, without fields or filters.",
+  ),
   as_string: valueInput.as_string.describe(
     "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
   ),
@@ -296,12 +324,17 @@ const inventoryInput = {
       "Select a supported RouterOS print view. Use basic or advanced on legacy /interface/wireless only. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Use active for DHCP lease and binding columns, including waiting rows. Use oid for local SNMP object identifiers instead of values. Use fast-path for OpenFlow counters or per-cpu-count for IRQ distribution. Select individual queue fields for more detail. Print rows only.",
     ),
   from: z
-    .array(idInput)
+    .array(z.union([idInput, inventoryItemName]))
     .min(1)
     .max(100)
     .optional()
     .describe(
-      "Select up to 100 distinct stable IDs in the requested order before pagination. Print only. Omit id.",
+      "Print up to 100 distinct stable IDs or exact unique names in input order before pagination. Use full paths for files. Omit id and item_name.",
+    ),
+  item_name: inventoryItemName
+    .optional()
+    .describe(
+      "For get, resolve one exact, unique name on a table with a public name column. Supply value_name and omit id.",
     ),
   id: idInput
     .optional()
@@ -613,7 +646,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. For get supply value_name with either id or item_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
@@ -658,17 +691,19 @@ export const inventoryTools: ToolModule = [
       if (fileOptions && (await isRouterOS6(ctx)))
         return "Error: File listing options require RouterOS 7.";
       if (a.id && !validId(a.menu, a.id)) return "Error: Invalid ID for this menu.";
-      const from = a.from?.map((id) => (id.startsWith("**") ? id : id.toUpperCase()));
+      if (a.item_name && (!a.value_name || a.id || a.from))
+        return "Error: Use item_name only with value_name, without id or from.";
+      const from = a.from?.map(inventorySelectorKey);
       if (
         from &&
         (a.id ||
           (a.ids_only && !a.group_by) ||
           a.value_name ||
           filterById.has(a.menu) ||
-          from.some((id) => !validId(a.menu, id)) ||
+          from.some((item) => item.startsWith("*") && !validId(a.menu, item)) ||
           new Set(from).size !== from.length)
       )
-        return "Error: Use distinct supported from IDs for print, without id, get or find.";
+        return "Error: Use distinct supported IDs or exact names for print, without id, get or find.";
       if (a.config && ((a.ids_only && !a.group_by) || !valueSourceMenus.has(a.menu)))
         return "Error: Use config only with print on a supported menu.";
       if (
@@ -744,9 +779,14 @@ export const inventoryTools: ToolModule = [
         return "Error: Select one public group_by field and either count_only or ids_only without columns, sorting or values.";
       if ((a.order_scope && !a.order_by) || (a.order_by && a.count_only))
         return "Error: order_scope requires order_by, and sorting cannot be combined with count_only.";
+      if (
+        (a.item_name || from?.some((item) => !validId(a.menu, item))) &&
+        !available.includes("name")
+      )
+        return "Error: This menu has no public name column. Use stable IDs.";
       if (a.value_name || a.as_string || a.as_string_value) {
         if (
-          !a.id ||
+          (!a.id && !a.item_name) ||
           a.ids_only ||
           a.count_only ||
           a.filters ||
@@ -754,7 +794,20 @@ export const inventoryTools: ToolModule = [
           a.offset ||
           a.limit !== 25
         )
-          return "Error: Table get requires a single id without filters, sorting, pagination or count options.";
+          return "Error: Table get requires a single id or item_name without filters, sorting, pagination or count options.";
+        if (a.item_name) {
+          if (
+            !a.value_name ||
+            a.fields ||
+            a.config ||
+            (!available.includes(a.value_name) && !statusOnlyFlags[a.menu]?.includes(a.value_name))
+          )
+            return "Error: Select one public field for get.";
+          const ids = await resolveInventoryItems(a.menu, [a.item_name], ctx);
+          if (!ids)
+            return "Error: Expected exactly one item for this name. Check spelling or use its stable ID.";
+          a.id = ids[0]!;
+        }
         return readValue(a, available, ctx, a.value_name && column(a.value_name));
       }
       if (
@@ -899,7 +952,10 @@ export const inventoryTools: ToolModule = [
         conditions.push(a.entry_type === "dynamic" ? "dynamic=yes" : "dynamic=no");
       if (a.chain) conditions.push(`chain=${quoted(a.chain)}`);
       if (a.id) conditions.push(`.id=${a.id}`);
-      const requested = from ? `{${from.map((id) => quoted(id)).join(";")}}` : undefined;
+      const resolved = from ? await resolveInventoryItems(a.menu, from, ctx) : undefined;
+      if (from && !resolved)
+        return "Error: Each name must resolve to one distinct row. Check spelling or use stable IDs.";
+      const requested = resolved ? `{${resolved.map((id) => quoted(id)).join(";")}}` : undefined;
       if (requested) conditions.push(`.id in ${requested}`);
       const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
       const path = a.menu.replaceAll("/", " ").trimStart();

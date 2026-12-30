@@ -8590,7 +8590,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. For get supply value_name with either id or item_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8600,9 +8600,9 @@
             "type": "boolean"
           },
           "value_name": {
+            "description": "Read one public CLI field via get. Supply id or item_name, without fields or filters.",
             "type": "string",
-            "minLength": 1,
-            "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
+            "minLength": 1
           },
           "as_string": {
             "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
@@ -8682,22 +8682,39 @@
             ]
           },
           "from": {
-            "description": "Select up to 100 distinct stable IDs in the requested order before pagination. Print only. Omit id.",
+            "description": "Print up to 100 distinct stable IDs or exact unique names in input order before pagination. Use full paths for files. Omit id and item_name.",
             "minItems": 1,
             "maxItems": 100,
             "type": "array",
             "items": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "pattern": "^\\*[0-9a-fA-F]+$"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\*[0-9a-fA-F]+$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\*\\*[A-Za-z0-9]{1,512}$"
+                    }
+                  ]
                 },
                 {
                   "type": "string",
-                  "pattern": "^\\*\\*[A-Za-z0-9]{1,512}$"
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^(?!\\*|\\d+(?:-\\d+)?$)\\S(?:[^\\r\\n]*\\S)?$"
                 }
               ]
             }
+          },
+          "item_name": {
+            "description": "For get, resolve one exact, unique name on a table with a public name column. Supply value_name and omit id.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\*|\\d+(?:-\\d+)?$)\\S(?:[^\\r\\n]*\\S)?$"
           },
           "id": {
             "description": "Match one stable .id before pagination. Use from to select several IDs.",

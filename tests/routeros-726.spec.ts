@@ -8493,6 +8493,78 @@ test("invalid table predicates fail before a device read", async () => {
   ).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+test("named get resolves only the requested public item and returns its stable ID", async () => {
+  const menu = "/interface/bridge";
+  command.mockResolvedValueOnce("id=*a\r\n").mockResolvedValueOnce("value=1500\r\n");
+  const out = await run("read_routeros_table", { menu, item_name: "Lab and C", value_name: "mtu" });
+  expect(JSON.parse(z.string().parse(out))).toEqual({ menu, id: "*A", values: { mtu: "1500" } });
+  expect(command.mock.calls[0]?.[0]).toContain(':foreach selName in={"Lab and C"}');
+  expect(command.mock.calls[0]?.[0]).toContain("[/interface bridge find where name=$selName]");
+  expect(command.mock.calls[1]?.[0]).toContain("/interface bridge get number=*A value-name=mtu");
+});
+test("mixed from resolves names in one read before applying the filter and page", async () => {
+  const menu = "/interface/bridge";
+  command
+    .mockResolvedValueOnce("id=*b\nid=*C\n")
+    .mockResolvedValueOnce('{"total":2,"rows":[{".id":"*C","name":"case"}]}');
+  await run("read_routeros_table", {
+    menu,
+    from: ["Case", "*A", "case"],
+    fields: ["name"],
+    where: "!disabled",
+    offset: 1,
+    limit: 1,
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(':foreach selName in={"Case";"case"}');
+  expect(command.mock.calls[1]?.[0]).toContain('find where !disabled and .id in {"*B";"*A";"*C"}');
+  expect(command.mock.calls[1]?.[0]).toContain(':foreach ref in={"*B";"*A";"*C"}');
+  expect(command.mock.calls[1]?.[0]).toContain("[:pick $ids 1 2]");
+});
+test("file names retain case-sensitive handles and member names are escaped", async () => {
+  command.mockResolvedValueOnce("id=**AbCd").mockResolvedValueOnce("1");
+  await run("read_routeros_table", { menu: "/file", from: ['Dir/A"; :put $x'], count_only: true });
+  expect(command.mock.calls[0]?.[0]).toContain('in={"Dir/A\\"; :put \\$x"}');
+  expect(command.mock.calls[1]?.[0]).toBe('/file print count-only where .id in {"**AbCd"}');
+});
+test("missing, ambiguous, aliased or invalid lookup results cannot broaden a selected read", async () => {
+  const menu = "/interface/bridge",
+    tool = "read_routeros_table";
+  for (const answer of [
+    "id=",
+    "id=*A;*B",
+    "id=*1\nid=*2",
+    "id=*A",
+    "id=**AbCd",
+    "id=*C; :put 2",
+    "failure: denied",
+  ]) {
+    command.mockResolvedValueOnce(answer);
+    expect(await run(tool, { menu, from: ["LabA", "*a"], count_only: true })).toContain("Error:");
+  }
+  expect(command).toHaveBeenCalledTimes(7);
+  expect(command.mock.calls.every(([cmd]) => cmd.includes("find where name="))).toBe(true);
+  command.mockResolvedValueOnce("id=*1;*2");
+  expect(
+    await run(tool, { menu: "/ip/dns/static", item_name: "multi.invalid", value_name: "name" }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(8);
+});
+test("item names cannot replace private fields, numeric row positions or mixed get selectors", async () => {
+  const args = { menu: "/user", item_name: "admin", value_name: "name" };
+  for (const extra of [
+    { id: "*A" },
+    { from: ["admin"] },
+    { value_name: "password" },
+    { fields: ["name"] },
+    { value_name: undefined },
+    { menu: "/ip/address", value_name: "address" },
+    { where: "!disabled" },
+  ])
+    expect(await run("read_routeros_table", { ...args, ...extra })).toContain("Error:");
+  for (const item_name of ["*A", "1", "1-3", " bad", "x\n", "x\0"])
+    await expect(run("read_routeros_table", { ...args, item_name })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
 test("from intersects exact filters before paging and strips extra columns on the device", async () => {
   const menu = "/interface/bridge";
   const args = {

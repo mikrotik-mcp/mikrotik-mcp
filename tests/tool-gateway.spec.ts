@@ -217,6 +217,7 @@ describe("find_tools", () => {
       "read_routeros_settings",
       { menu: "/system/ntp/client", value_name: "status" },
     ],
+    ["/port get serial0 baud-rate", "get_port", { name: "serial0", value_name: "baud-rate" }],
     ["/system script find", "read_routeros_table", { menu: "/system/script", ids_only: true }],
     [
       "/system resource get value-name=cpu-load",
@@ -228,6 +229,19 @@ describe("find_tools", () => {
     expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
   });
   test.each([
+    ["/user get admin group", { menu: "/user", item_name: "admin", value_name: "group" }],
+    [
+      ':put [/interface bridge get number="Lab and C" value-name=mtu]',
+      { menu: "/interface/bridge", item_name: "Lab and C", value_name: "mtu" },
+    ],
+    [
+      '/system scheduler get value-name=disabled number="Name where A"',
+      { menu: "/system/scheduler", item_name: "Name where A", value_name: "disabled" },
+    ],
+    [
+      "/file get LabDir/Item.txt size",
+      { menu: "/file", item_name: "LabDir/Item.txt", value_name: "size" },
+    ],
     ["/system scheduler get *0 name", { menu: "/system/scheduler", id: "*0", value_name: "name" }],
     ["/disk get number=*B slot", { menu: "/disk", id: "*B", value_name: "slot" }],
     ["/port get *1 name", { menu: "/port", id: "*1", value_name: "name" }],
@@ -589,12 +603,17 @@ describe("find_tools", () => {
       "/file get number=*A number=*B value-name=name",
       "/file get number=*A value-name=name values=config",
       "/file get number=1 value-name=name",
+      "/user get admin password",
+      "/interface get number=ether1 number=*1 value-name=name",
+      "/ip address get number=lab value-name=address",
+      "/user get number=$account value-name=group",
       "/interface/ethernet/find where disabled and !running and dynamic and name=x and mtu=5 and arp=x and type=y and mtu=6 and name=bad",
     ]) {
       const text = await run("find_tools", { query, limit: 1 });
       expect(text).not.toContain('"where":');
       expect(text).not.toContain('"filters":');
       expect(text).not.toContain('"ids_only":true');
+      expect(text).not.toContain('"item_name":');
       expect(text).not.toContain('"value_name":');
     }
   });
@@ -604,6 +623,17 @@ describe("find_tools", () => {
       "/interface/bridge/print proplist=name,mtu from=*B,*A",
       "read_routeros_table",
       { menu: "/interface/bridge", fields: ["name", "mtu"], from: ["*B", "*A"] },
+    ],
+    ["/user print from=admin", "read_routeros_table", { menu: "/user", from: ["admin"] }],
+    [
+      '/interface/bridge/print proplist=name from="Lab and C,*4,LabA" where !disabled',
+      "read_routeros_table",
+      {
+        menu: "/interface/bridge",
+        fields: ["name"],
+        from: ["Lab and C", "*4", "LabA"],
+        filters: [{ field: "disabled", value: false }],
+      },
     ],
     ["/file print from=**ABcd", "read_routeros_table", { menu: "/file", from: ["**ABcd"] }],
     [

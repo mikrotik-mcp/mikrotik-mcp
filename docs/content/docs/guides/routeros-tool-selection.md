@@ -1767,6 +1767,20 @@ Replace example IDs with the values returned by `find` on that device. In `print
 
 For `/container print show-ids proplist=name,arch,stopped`, use `read_routeros_table` with `{"menu":"/container","fields":["name","arch","stopped"]}`. Each row includes its `.id`. Use `ids_only` for `find` or to group IDs with `group_by`.
 
+## Read rows by exact name
+
+On tables with a public `name` column, `read_routeros_table` can resolve [item names](https://manual.mikrotik.com/docs/management-tools/console/) to stable IDs. Use `item_name` for a single `get` or `from` for a [print selection](https://manual.mikrotik.com/docs/developer-guides/scripting/).
+
+| CLI query                                                        | Arguments                                                                         |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `/user print from=admin`                                         | `{"menu":"/user","from":["admin"]}`                                               |
+| `/interface bridge get number="Lab and C" value-name=mtu`        | `{"menu":"/interface/bridge","item_name":"Lab and C","value_name":"mtu"}`         |
+| `/interface bridge print from="Lab and C,*4,LabA" proplist=name` | `{"menu":"/interface/bridge","from":["Lab and C","*4","LabA"],"fields":["name"]}` |
+
+Use the full name with its original case. For files supply the full path, even when the displayed name is relative. A name must match exactly one row. If several rows share a name, use `ids_only` with a name filter and select a stable ID from the results.
+
+A `from` list accepts up to 100 distinct rows. Filtering keeps the requested order before pagination unless you specify sorting. The tool rejects abbreviated names, numeric console positions, duplicate selections and a name that points to an ID already in the list. A missing name stops the read.
+
 ## Compare public table fields
 
 Use up to eight `filters` with `read_routeros_table`. Each condition runs on the router before sorting, counting, grouping and paging. The default matches all conditions. Set `filter_logic` to `or` to match any condition. A separate `id`, `from`, `chain` or `entry_type` still restricts the whole group.

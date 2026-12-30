@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { moduleCatalog } from "../src/tools";
-import { tableQueryFields, settingsQueryFields } from "../src/core/routeros-menus";
+import { filterById, tableQueryFields, settingsQueryFields } from "../src/core/routeros-menus";
 import {
   buildToolIndex,
   cliToolForQuery,
@@ -237,6 +237,44 @@ test("quoted operators, bracket patterns and group comparisons stay inside publi
     });
     expect(printSelection(`${menu}/print where ${where}`)?.args).toEqual({ menu, where });
   }
+});
+test("named reads require a public name column, literal selectors and unambiguous arguments", () => {
+  for (const [menu, fields] of Object.entries(tableQueryFields)) {
+    if (!fields.split(",").includes("name")) continue;
+    expect(lookupSelection(`${menu}/get number=LabA value-name=name`)?.args).toEqual(
+      menu === "/port"
+        ? { name: "LabA", value_name: "name" }
+        : {
+            menu,
+            item_name: "LabA",
+            value_name: "name",
+          },
+    );
+    if (!filterById.has(menu))
+      expect(printSelection(`${menu}/print from=LabB,LabA`)?.args).toEqual({
+        menu,
+        from: ["LabB", "LabA"],
+      });
+  }
+  for (const q of [
+    "/ip route print from=Lab",
+    "/interface print from=0",
+    "/interface print from=0-2",
+    "/interface print from=LabA,LabA",
+    "/interface print from=LabA,*A,*a",
+    "/interface print from=[find]",
+    "/interface print from=$name",
+    "/interface print from=LabA where .id=*A",
+    '/interface print from="Lab A",LabB',
+  ])
+    expect(printSelection(q)).toBeUndefined();
+  expect(printSelection("/system scheduler print from=Case,case")?.args.from).toEqual([
+    "Case",
+    "case",
+  ]);
+  expect(
+    lookupSelection("/system scheduler get number=name value-name=disabled")?.args.item_name,
+  ).toBe("name");
 });
 test("show-ids keeps public columns with their rows on every inventory table", () => {
   for (const [menu, fields] of Object.entries(tableQueryFields)) {

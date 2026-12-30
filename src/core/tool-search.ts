@@ -19,6 +19,7 @@ import type { InvocationExample } from "./registry";
 import { z } from "zod";
 import { tableFilters } from "./table-where";
 import {
+  inventoryItemName,
   dhcpIaid,
   dhcpDuid,
   dhcpBindingAddress,
@@ -65,6 +66,7 @@ import {
   isisPrintModes,
   settingsOidMenus,
   printSelectors,
+  inventorySelectorKey,
   filterById,
   valueSourceMenus,
   validId,
@@ -712,6 +714,15 @@ function splitWhere(command: string) {
   return [command] as const;
 }
 
+/** A CLI item name must be literal. Never resolve a substitution or a nested command. */
+function literalItemName(value: string, columns: readonly string[]) {
+  return (
+    columns.includes("name") &&
+    !/[\\$[\]{}=]/.test(value) &&
+    inventoryItemName.safeParse(value).success
+  );
+}
+
 /** Match a complete public get or find for both tool ranking and invocation examples. */
 export function lookupSelection(
   query: string,
@@ -749,8 +760,15 @@ export function lookupSelection(
     else {
       const id = token.replace(/^number=/, "");
       const field = token.replace(/^value-name=/, "");
-      if (table && !args.id && validId(menu, id)) args.id = id;
+      const needsItem = table && !args.id && !args.item_name;
+      if (needsItem && validId(menu, id)) args.id = id;
       else if (!valueName && allowed.includes(field)) valueName = field;
+      else if (
+        needsItem &&
+        (!valueName || token.startsWith("number=")) &&
+        literalItemName(id, allowed)
+      )
+        args.item_name = id;
       else return;
     }
   }
@@ -767,7 +785,7 @@ export function lookupSelection(
     }
   } else {
     if (!valueName) return;
-    if (table) args.id ??= "<id>";
+    if (table && !args.item_name) args.id ??= "<id>";
     if (
       table &&
       statusOnlyFlags[menu]?.includes(valueName) &&
@@ -775,6 +793,10 @@ export function lookupSelection(
     )
       return;
     args.value_name = valueName;
+    if (menu === "/port" && args.item_name) {
+      const { menu: _menu, item_name: name, ...format } = args;
+      return { tool: "get_port", args: { name, ...format } };
+    }
   }
   return { tool: table ? "read_routeros_table" : "read_routeros_settings", args };
 }
@@ -899,6 +921,8 @@ export function printSelection(
 ): { tool: string; args: InvocationExample } | undefined {
   if (/[;\r\n]/.test(query)) return;
   const [head, where] = splitWhere(query.trim());
+  // RouterOS accepts one quoted list, not individually quoted from entries.
+  if (/(?:^|\s)from=(?:"[^"]*"\S|[^"\s]+")/.test(head)) return;
   const tokens = inventoryTokens(head!);
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2) return;
@@ -971,14 +995,14 @@ export function printSelection(
       if (fields.length > 64 || fields.some((k) => !allowed.includes(k))) return;
       args.fields = fields;
     } else if (table && token.startsWith("from=") && !args.from && !filterById.has(menu)) {
-      const ids = token.slice(5).split(",");
+      const selectors = token.slice(5).split(",");
       if (
-        ids.length > 100 ||
-        ids.some((id) => !validId(menu, id)) ||
-        new Set(ids.map((id) => (id.startsWith("**") ? id : id.toUpperCase()))).size !== ids.length
+        selectors.length > 100 ||
+        selectors.some((item) => !validId(menu, item) && !literalItemName(item, allowed)) ||
+        new Set(selectors.map(inventorySelectorKey)).size !== selectors.length
       )
         return;
-      args.from = ids;
+      args.from = selectors;
     } else return;
   }
   if (where !== undefined) {

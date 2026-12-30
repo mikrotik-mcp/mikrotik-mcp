@@ -1071,6 +1071,11 @@ export function validId(menu: string, id: string) {
   return rowId.test(id) || (menu === "/file" && fileId.test(id));
 }
 
+/** Compare hexadecimal IDs without changing case-sensitive file handles or item names. */
+export function inventorySelectorKey(selector: string) {
+  return rowId.test(selector) ? selector.toUpperCase() : selector;
+}
+
 export function tableOrder(order: string | undefined, allowed: readonly string[]) {
   if (order === undefined) return [];
   const keys = order.split(",", 4);

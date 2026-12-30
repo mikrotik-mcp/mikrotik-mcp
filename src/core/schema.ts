@@ -80,6 +80,17 @@ export function validDhcpStatus(menu: string, value: unknown) {
   return true;
 }
 
+// Numeric selectors are transient console positions. A leading * belongs to stable IDs.
+export const inventoryItemName = z
+  .string()
+  .min(1)
+  .max(512)
+  .regex(
+    /^(?!\*|\d+(?:-\d+)?$)\S(?:[^\r\n]*\S)?$/,
+    "Use an exact non-numeric item name without outer whitespace",
+  )
+  .refine((name) => !name.includes("\0"), "An item name cannot contain NUL");
+
 export const tableFilter = z
   .object({
     field: z.string().min(1),
