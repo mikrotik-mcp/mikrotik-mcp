@@ -1477,6 +1477,7 @@ export const resetSettingsFields: FieldMap = {
   "/system/routerboard/reset-button": globalSetFields["/system/routerboard/reset-button"]!,
   "/system/routerboard/wps-button": globalSetFields["/system/routerboard/wps-button"]!,
   "/system/health/settings": globalSetFields["/system/health/settings"]!,
+  "/system/routerboard/settings": globalSetFields["/system/routerboard/settings"]!,
   ...serviceResetFields,
   ...verifiedResetSettings,
   "/system/package/update": globalSetFields["/system/package/update"]!,

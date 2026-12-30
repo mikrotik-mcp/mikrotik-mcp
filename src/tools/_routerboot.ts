@@ -5,6 +5,7 @@ import { Cmd, yesno, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import { inspectArguments } from "./_checked-write";
+import { routerOSVersion } from "../core/routeros-v6";
 
 export const routerBootMenu = "/system/routerboard/settings";
 const path = "/system routerboard settings";
@@ -15,7 +16,7 @@ const modelChoices = new Set([
   "boot-device",
   "baud-rate",
 ]);
-const existing = new Set([
+const basicSettings = new Set([
   "auto-upgrade",
   "silent-boot",
   "baud-rate",
@@ -31,6 +32,8 @@ const times = new Set([
   "reformat-hold-button-max",
 ]);
 
+export const routerBootResetHelp =
+  "Review a backup and physical recovery access, then supply confirm_routerboot=true. Repeat all current settings. Keep protected-routerboot disabled and retain both reformat thresholds. Review boot media, network boot, frequencies and serial access. No reboot or device-mode update.";
 export const routerBootHelp =
   "For advanced RouterBOOT settings, set confirm_routerboot=true after reviewing recovery access. Use live field discovery for board-specific choices. Supply both reformat thresholds, pair preboot time with a trusted server IPv4 and change protected-routerboot alone. No reboot or device-mode update.";
 export const confirmRouterBoot = z
@@ -40,8 +43,15 @@ export const confirmRouterBoot = z
     "Confirm physical recovery access, a backup and board compatibility. Boot changes may prevent remote access. Network boot may reinstall the OS. Reformat thresholds control irreversible erasure on a physical reset. Overclocking can damage hardware.",
   );
 
-export function routerBootHint(key: string) {
-  if (existing.has(key) && key !== "baud-rate") return;
+export function routerBootHint(key: string, reset = false) {
+  if (reset) {
+    if (key === "protected-routerboot")
+      return "Reset only an unprotected board. Repeat disabled. Use configure_routeros_settings to change protection separately.";
+    if (key.startsWith("reformat-hold-button"))
+      return "Repeat both current reformat thresholds. Change them separately after reviewing physical recovery.";
+    return "Supply confirm_routerboot=true and repeat all current settings. Use live=true to check this board's reset fields.";
+  }
+  if (basicSettings.has(key) && key !== "baud-rate") return;
   const hints: Record<string, string> = {
     "protected-routerboot":
       "Change alone. Physical confirmation within 60 seconds is required. Protection disables reset and Etherboot recovery.",
@@ -64,11 +74,15 @@ export function routerBootHint(key: string) {
   );
 }
 
-export async function routerBootChoices(key: string, ctx: ToolContext) {
+export async function routerBootChoices(
+  key: string,
+  ctx: ToolContext,
+  operation: "set" | "reset" = "set",
+) {
   if (!modelChoices.has(key)) return;
   const read = new Cmd("/console inspect")
     .set("request", "completion")
-    .set("input", `${path} set ${key}=`)
+    .set("input", `${path} ${operation} ${key}=`)
     .raw("as-value")
     .jsonResult(true);
   try {
@@ -90,7 +104,7 @@ function seconds(value: unknown) {
   return typeof value === "string" ? exactRouterOSDurationSeconds(value) : null;
 }
 
-function validationError(values: Properties) {
+function validationError(values: Properties, reset = false) {
   const min = values["reformat-hold-button"],
     max = values["reformat-hold-button-max"];
   if (min !== undefined || max !== undefined) {
@@ -109,7 +123,7 @@ function validationError(values: Properties) {
     )
       return "Error: Supply both reformat thresholds in whole seconds, 5s..5m and 15s..10m with the first strictly lower.";
   }
-  if (values["protected-routerboot"] !== undefined && Object.keys(values).length !== 1)
+  if (!reset && values["protected-routerboot"] !== undefined && Object.keys(values).length !== 1)
     return "Error: Change protected-routerboot separately.";
   const timeout = values["preboot-etherboot"],
     server = values["preboot-etherboot-server"];
@@ -138,6 +152,64 @@ function matches(key: string, value: Properties[string], saved: unknown) {
   );
 }
 
+/** Check the requested operation on the board without changing device mode. */
+async function boardError(ctx: ToolContext, changes: Properties, operation: "set" | "reset") {
+  const keys = Object.keys(changes);
+  if (operation === "reset" || keys.some((k) => k !== "auto-upgrade")) {
+    const mode = await executeMikrotikCommand(
+      new Cmd(":put").raw("[/system device-mode get routerboard]").build(),
+      ctx,
+    ).catch(() => "");
+    if (!["true", "yes"].includes(mode.trim()))
+      return "Error: Cannot verify routerboard=yes in device-mode. No settings changed.";
+  }
+  for (const key of keys) {
+    const choices = await routerBootChoices(key, ctx, operation);
+    if (choices && !choices.includes(String(changes[key])))
+      return `Error: This board did not advertise the requested ${key} value.`;
+  }
+}
+
+async function boardSettings(ctx: ToolContext) {
+  const read = new Cmd(`${path} print as-value`).jsonResult(true);
+  const raw: unknown = JSON.parse(await executeMikrotikCommand(read, ctx));
+  const row = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw;
+  if (row && typeof row === "object" && !Array.isArray(row) && Object.keys(row).length)
+    return row as Record<string, unknown>;
+}
+
+export function routerBootResetError(changes: Properties, confirmed?: boolean) {
+  if (!confirmed || !Object.keys(changes).length) return `Error: ${routerBootResetHelp}`;
+  if (
+    changes["protected-routerboot"] !== undefined &&
+    changes["protected-routerboot"] !== "disabled"
+  )
+    return "Error: Change protected-routerboot separately.";
+  return validationError(changes, true);
+}
+
+/** A reset can silently replace omitted settings, including physical recovery controls. */
+export async function routerBootResetState(
+  ctx: ToolContext,
+  changes: Properties,
+  available: Set<string>,
+) {
+  const issue = await boardError(ctx, changes, "reset");
+  if (issue) return issue;
+  const current = await boardSettings(ctx).catch(() => undefined);
+  if (!current || Object.keys(current).some((key) => !Object.hasOwn(changes, key)))
+    return "Error: Cannot verify a complete RouterBOOT reset. Repeat all current settings or use configure_routeros_settings.";
+  if (available.has("protected-routerboot") && current["protected-routerboot"] !== "disabled")
+    return "Error: Cannot verify an unprotected board. Check protected-routerboot.";
+  for (const key of ["reformat-hold-button", "reformat-hold-button-max"])
+    if (
+      available.has(key) &&
+      (!Object.hasOwn(changes, key) || !matches(key, changes[key]!, current[key]))
+    )
+      return "Error: Repeat both current reformat thresholds. Change them separately.";
+  return { state: JSON.stringify([current, [...available].sort()]) };
+}
+
 export async function writeRouterBoot(
   cmd: Cmd,
   changes: Properties,
@@ -145,39 +217,39 @@ export async function writeRouterBoot(
   ctx: ToolContext,
 ) {
   const keys = Object.keys(changes);
-  if (keys.every((key) => existing.has(key)) && changes["baud-rate"] !== "off") return;
-  if (!confirmed) return "Error: Review physical recovery access and set confirm_routerboot=true.";
+  const basic = keys.every((key) => basicSettings.has(key)) && changes["baud-rate"] !== "off";
+  if (!basic && !confirmed)
+    return "Error: Review physical recovery access and set confirm_routerboot=true.";
   const error = validationError(changes);
   if (error) return error;
+  // Preserve the original basic set path on releases predating the routerboard device-mode flag.
+  if (basic) {
+    const version = await routerOSVersion(ctx.device);
+    if (version && (version.major < 7 || (version.major === 7 && version.minor < 17))) return;
+  }
   const available = await inspectArguments(`${routerBootMenu}/set`, ctx, true);
   if (!keys.every((key) => available?.has(key)))
     return "Error: Cannot verify these RouterBOOT fields on this board.";
-  const mode = await executeMikrotikCommand(
-    new Cmd(":put").raw("[/system device-mode get routerboard]").build(),
-    ctx,
-  );
-  if (!["true", "yes"].includes(mode.trim()))
-    return "Error: Cannot verify routerboard=yes in device-mode. No settings changed.";
-  for (const key of keys) {
-    if (key === "baud-rate" && changes[key] !== "off") continue;
-    const choices = await routerBootChoices(key, ctx);
-    if (choices && !choices.includes(String(changes[key])))
-      return `Error: This board did not advertise the requested ${key} value.`;
-  }
+  const issue = await boardError(ctx, changes, "set");
+  return issue ?? applyRouterBoot(cmd.build(), changes, ctx);
+}
+
+/** Verify stored firmware settings without rebooting or retrying an ambiguous write. */
+export async function applyRouterBoot(command: string, changes: Properties, ctx: ToolContext) {
+  const keys = Object.keys(changes);
   const unknown =
     "Error: RouterBOOT settings unconfirmed. Verify the device before retrying or rebooting.";
   const pending =
     "Protected RouterBOOT change unconfirmed. Check the router for a physical confirmation request within 60 seconds, then read protected-routerboot again before retrying.";
   try {
-    const reply = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+    const reply = (await executeMikrotikCommand(command, ctx)).trim();
     if (looksLikeError(reply)) return "Error: RouterOS rejected the RouterBOOT settings.";
-    if (reply && !changes["protected-routerboot"]) return unknown;
-    const read = new Cmd(`${path} print as-value`).jsonResult(true);
-    const saved = JSON.parse(await executeMikrotikCommand(read, ctx));
+    if (reply && !(changes["protected-routerboot"] && keys.length === 1)) return unknown;
+    const saved = await boardSettings(ctx);
     if (keys.every((key) => matches(key, changes[key]!, saved?.[key])))
-      return "RouterBOOT settings verified. No reboot requested. Boot behavior has not been tested.";
+      return "RouterBOOT settings accepted and verified. No reboot requested. Boot behavior has not been tested.";
   } catch {
     // Do not retry firmware settings after a disconnect or a physical confirmation prompt.
   }
-  return changes["protected-routerboot"] ? `Error: ${pending}` : unknown;
+  return changes["protected-routerboot"] && keys.length === 1 ? `Error: ${pending}` : unknown;
 }

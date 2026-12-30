@@ -41,6 +41,26 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("Basic RouterBOOT edits preserve older RouterOS support and respect device mode from 7.17", async () => {
+  const menu = "/system/routerboard/settings";
+  const update = () =>
+    run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "silent-boot": true },
+    });
+  version.minor = 16;
+  command.mockResolvedValueOnce("");
+  expect(await update()).toContain("accepted");
+  expect(command.mock.calls[0]?.[0]).toBe("/system routerboard settings set silent-boot=yes");
+  version.minor = 17;
+  command
+    .mockResolvedValueOnce("self set cmd\nchild silent-boot arg")
+    .mockResolvedValueOnce("false");
+  expect(await update()).toContain("device-mode");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
 test("Peer edits preserve configured client ports unless explicitly changed or cleared", async () => {
   const peer_id = "*A";
   for (const tool of ["enable_wireguard_peer", "disable_wireguard_peer", "update_wireguard_peer"]) {

@@ -12080,6 +12080,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "confirm_routerboot": {
+            "description": "Confirm physical recovery access, a backup and board compatibility. Boot changes may prevent remote access. Network boot may reinstall the OS. Reformat thresholds control irreversible erasure on a physical reset. Overclocking can damage hardware.",
+            "type": "boolean"
+          },
           "mtik_key": {
             "description": "Replacement key for a persistent Bluetooth tag. Disable scanners and repeat the current address, address-type, name and persist=true.",
             "type": "string",
@@ -12489,6 +12493,7 @@
               "/system/routerboard/reset-button",
               "/system/routerboard/wps-button",
               "/system/health/settings",
+              "/system/routerboard/settings",
               "/ip/ssh",
               "/system/gps",
               "/tr069-client",
@@ -15528,6 +15533,7 @@
               "/system/routerboard/reset-button",
               "/system/routerboard/wps-button",
               "/system/health/settings",
+              "/system/routerboard/settings",
               "/ip/ssh",
               "/system/gps",
               "/tr069-client",
@@ -15844,7 +15850,6 @@
               "/interface/wireless/sniffer",
               "/interface/wireless/snooper",
               "/interface/bridge/settings",
-              "/system/routerboard/settings",
               "/tool/traffic-generator",
               "/user-manager/database",
               "/interface/ethernet/switch/acl/policer",

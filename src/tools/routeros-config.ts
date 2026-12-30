@@ -49,6 +49,10 @@ import { isPonChange, ponInputs, writePon } from "./_pon";
 import { cmrActions, cmrActionFields, writeCmrActions, describeCmrAction } from "./_cmr-actions";
 import {
   routerBootHelp,
+  routerBootResetHelp,
+  routerBootResetState,
+  routerBootResetError,
+  applyRouterBoot,
   routerBootMenu,
   confirmRouterBoot,
   writeRouterBoot,
@@ -3549,6 +3553,7 @@ const ipsecReplacement = z.string().min(1).max(512).optional();
 const loraKey = z.string().min(1).max(4096).optional();
 const scepChallenge = z.string().min(1).max(512).optional();
 function hardwareResetWarning(menu: string) {
+  if (menu === routerBootMenu) return routerBootResetHelp;
   if (menu === healthMenu) return thermalWarning;
   if (fieldChecks[menu] === buttonFields) return buttonWarning;
 }
@@ -3558,6 +3563,7 @@ const tagKey = z
   .regex(/^[0-9a-fA-F]{32}$/, "Supply the tag's 32 hexadecimal characters.")
   .optional();
 const resetInput = {
+  confirm_routerboot: confirmRouterBoot,
   mtik_key: tagKey.describe(
     "Replacement key for a persistent Bluetooth tag. Disable scanners and repeat the current address, address-type, name and persist=true.",
   ),
@@ -4632,6 +4638,8 @@ export const routerConfigTools: ToolModule = [
       const monitor = menu === "/tool/traffic-monitor";
       const eventRow = schedule || monitor;
       const button = fieldChecks[menu] === buttonFields;
+      if (parsed.confirm_routerboot && (menu !== routerBootMenu || !properties))
+        return "Error: Supply confirm_routerboot only with RouterBOOT reset properties.";
       if (parsed.confirm_files && (menu !== netinstallRule || !properties))
         return "Error: Supply confirm_files only with Netinstall reset properties.";
       if (parsed.confirm_image_metadata_loss && (menu !== "/container" || !properties))
@@ -5182,13 +5190,19 @@ export const routerConfigTools: ToolModule = [
         const issue = await buttonScriptError(ctx, properties, confirm_scripts);
         if (issue) return issue;
       }
+      if (menu === routerBootMenu) {
+        const issue = routerBootResetError(properties, parsed.confirm_routerboot);
+        if (issue) return issue;
+      }
       const args = lteArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
-      if (Object.hasOwn(switchResetFields, menu)) {
+      if (menu === routerBootMenu || Object.hasOwn(switchResetFields, menu)) {
         const { values, switches } = fieldsOf(spec);
         if ([...args].some((k) => k !== "numbers" && !values.includes(k) && !switches.includes(k)))
-          return "Error: This chip advertises additional settings. Use a targeted switch update.";
+          return menu === routerBootMenu
+            ? "Error: This board advertises additional settings. Use configure_routeros_settings."
+            : "Error: This chip advertises additional settings. Use a targeted switch update.";
       }
       const read = id
         ? new Cmd(`${path} print detail show-ids where`).set(".id", id).build()
@@ -5348,7 +5362,10 @@ export const routerConfigTools: ToolModule = [
         }
         if (raw.trim()) return raw;
       };
-      const before = await snapshot();
+      const boot =
+        menu === routerBootMenu ? await routerBootResetState(ctx, properties, args) : undefined;
+      if (typeof boot === "string") return boot;
+      const before = boot?.state ?? (await snapshot());
       if (!before && (button || menu === healthMenu))
         return `Error: Cannot verify current hardware settings. ${warning}`;
       if (!before && eventRow)
@@ -5452,6 +5469,7 @@ export const routerConfigTools: ToolModule = [
       if (confirm_target !== approval)
         return "Error: Device, command or target state changed. Preview again.";
       if (button) return applyButton(path, command, properties, ctx);
+      if (menu === routerBootMenu) return applyRouterBoot(command, properties, ctx);
       if (menu === healthMenu) return applyThermal(command, properties, ctx);
       try {
         const sent = performance.now();
@@ -7721,7 +7739,7 @@ export const routerConfigTools: ToolModule = [
       }
       const boardValues =
         a.menu === routerBootMenu && a.field && available?.has(a.field)
-          ? await routerBootChoices(a.field, ctx)
+          ? await routerBootChoices(a.field, ctx, a.operation === "reset" ? "reset" : "set")
           : undefined;
       const details = new Map<string, { type: string; mandatory: number; since: string | null }>();
       let warning: string | undefined;
@@ -7918,7 +7936,7 @@ export const routerConfigTools: ToolModule = [
                         (name === "file" || name === "remote-image")
                       ? "Use one source with confirm_image_source=true on a stopped unprivileged container without automatic start or restart. This does not repull. A remote change can retain file."
                       : a.menu === routerBootMenu
-                        ? routerBootHint(name)
+                        ? routerBootHint(name, a.operation === "reset")
                         : fieldChecks[a.menu] === buttonFields && name === "on-event"
                           ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
                           : fieldChecks[a.menu] === buttonFields && name === "hold-time"

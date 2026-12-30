@@ -191,6 +191,7 @@ const capDefaults = {
   "lock-to-caps-man": false,
   "static-virtual": false,
 };
+const bootMenu = "/system/routerboard/settings";
 const managerDefaults = {
   enabled: false,
   certificate: "none",
@@ -214,8 +215,9 @@ test("each singleton previews its exact field set and emits only the confirmed p
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
     if (menu === "/system/health/settings")
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
+    if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     command.mockResolvedValueOnce("");
-    if (menu === "/system/health/settings")
+    if (menu === "/system/health/settings" || menu === bootMenu)
       command.mockResolvedValueOnce(JSON.stringify(properties));
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
@@ -235,9 +237,9 @@ test("each singleton previews its exact field set and emits only the confirmed p
     expect(
       await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
     ).toContain("accepted");
-    expect(command.mock.calls[menu === "/system/health/settings" ? 1 : 0]?.[0]).toBe(
-      `/${menu.slice(1).replaceAll("/", " ")} set ${expected}`,
-    );
+    expect(
+      command.mock.calls[menu === "/system/health/settings" || menu === bootMenu ? 1 : 0]?.[0],
+    ).toBe(`/${menu.slice(1).replaceAll("/", " ")} set ${expected}`);
   }
 });
 test("Wiliot never enables hidden old coordinates or silently rounds a new position", async () => {
@@ -1121,7 +1123,6 @@ test("RouterBOARD buttons expose saved script bindings and certificate settings 
   expect(preview.switches).toEqual(["crl-download", "crl-use"]);
   expect(command).not.toHaveBeenCalled();
 });
-const bootMenu = "/system/routerboard/settings";
 const boot = (properties: Record<string, unknown>, confirm_routerboot = true) =>
   run("configure_routeros_settings", {
     menu: bootMenu,
@@ -1203,6 +1204,142 @@ test.each([
     expect(command).toHaveBeenCalledTimes(4 + choices.length);
   },
 );
+test("only auto-upgrade can skip RouterBOARD device mode and its stored value must match", async () => {
+  command
+    .mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('[{"auto-upgrade":false}]');
+  expect(await boot({ "auto-upgrade": true }, false)).toContain("unconfirmed");
+  expect(command.mock.calls[1]?.[0]).toBe("/system routerboard settings set auto-upgrade=yes");
+  bootProbe(["auto-upgrade", "silent-boot"], "false");
+  expect(await boot({ "auto-upgrade": true, "silent-boot": true }, false)).toContain("device-mode");
+  expect(command).toHaveBeenCalledTimes(5);
+});
+
+test("RouterBOOT reset repeats firmware controls, verifies the same board choices and never reboots", async () => {
+  const properties = {
+    "auto-upgrade": false,
+    "baud-rate": 115200,
+    "boot-delay": "2s",
+    "boot-device": "nand-only",
+    "boot-os": "router-os",
+    "boot-protocol": "bootp",
+    "cpu-frequency": "auto",
+    "disable-pci": false,
+    "enable-jumper-reset": true,
+    "enter-setup-on": "any-key",
+    "etherboot-port": "ether1",
+    "force-backup-booter": false,
+    "gpio-function": "serial1",
+    "init-delay": "0s",
+    "preboot-etherboot": "disabled",
+    "preboot-etherboot-server": "any",
+    "preferred-architecture": "arm64",
+    "protected-routerboot": "disabled",
+    "reformat-hold-button": "20s",
+    "reformat-hold-button-max": "10m",
+    "silent-boot": true,
+    "cpu-mode": "power-save",
+    "memory-frequency": "1066DDR",
+    "memory-data-rate": "800MHz",
+    "regulatory-domain-ce": true,
+  };
+  const request = { menu: bootMenu, confirm_routerboot: true, properties };
+  const reset = (patch = {}) => run("reset_routeros_properties", { ...request, ...patch });
+  const change = (patch: Record<string, unknown>) =>
+    reset({ properties: { ...properties, ...patch } });
+  expect(await reset({ confirm_routerboot: false })).toContain("confirm_routerboot");
+  expect(await reset({ properties: {} })).toContain("Repeat all");
+  expect(await change({ "protected-routerboot": "enabled" })).toContain("separately");
+  expect(await change({ "preboot-etherboot": "1s" })).toContain("unicast");
+  expect(await change({ "reformat-hold-button": "11m" })).toContain("both reformat");
+  expect(command).not.toHaveBeenCalled();
+  const saved: Record<string, unknown> = {
+    ...properties,
+    "silent-boot": false,
+    "gpio-function": ["serial1"],
+    "reformat-hold-button": "00:00:20",
+  };
+  const fields = Object.keys(properties);
+  let mode = "yes",
+    writes = 0,
+    mismatch = false;
+  command.mockImplementation(async (text) => {
+    if (text.includes("request=child")) {
+      expect(text).toContain("system,routerboard,settings,reset");
+      return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+    }
+    if (text.includes("device-mode get routerboard")) return mode;
+    if (text.includes("request=completion")) {
+      const key = text.match(/settings reset ([a-z-]+)=/)?.[1];
+      if (!key) throw new Error("Expected reset completion");
+      return completionOf(String(saved[key]));
+    }
+    if (text.includes("/system routerboard settings print as-value"))
+      return JSON.stringify([saved]);
+    if (text.startsWith("/system routerboard settings reset ")) {
+      writes++;
+      if (writes === 2) {
+        saved["silent-boot"] = true;
+        return "physical confirmation pending";
+      }
+      if (!mismatch) saved["silent-boot"] = true;
+      return "";
+    }
+    throw new Error("Unexpected command");
+  });
+  const info = JSON.parse(
+    z.string().parse(
+      await run("describe_routeros_fields", {
+        menu: bootMenu,
+        operation: "reset",
+        field: "boot-device",
+        live: true,
+      }),
+    ),
+  );
+  expect(info.fields[0]).toMatchObject({ advertised: true, enum: ["nand-only"] });
+  expect(info.fields[0].input_hint).toContain("confirm_routerboot");
+  mode = "no";
+  expect(await reset()).toContain("device-mode");
+  mode = "yes";
+  expect(await change({ "cpu-frequency": "2000MHz" })).toContain("did not advertise");
+  expect(await change({ "reformat-hold-button": "25s" })).toContain("current reformat");
+  saved["protected-routerboot"] = "enabled";
+  expect(await reset()).toContain("unprotected");
+  saved["protected-routerboot"] = "disabled";
+  fields.push("future-setting");
+  expect(await reset()).toContain("additional settings");
+  fields.pop();
+  expect(await reset({ properties: { "silent-boot": true } })).toContain("Repeat all");
+  const plan = JSON.parse(z.string().parse(await reset()));
+  expect(plan.warning).toContain("physical recovery");
+  expect(plan.command).not.toContain("numbers=");
+  for (const [key, value] of Object.entries(properties))
+    expect(plan.command.split(" ")).toContain(
+      `${key}=${typeof value === "boolean" ? (value ? "yes" : "no") : value}`,
+    );
+  const apply = { confirm_target: plan.confirm_target };
+  saved["boot-delay"] = "3s";
+  expect(await reset(apply)).toContain("changed");
+  saved["boot-delay"] = "2s";
+  expect(writes).toBe(0);
+  mismatch = true;
+  expect(await reset(apply)).toContain("unconfirmed");
+  expect(writes).toBe(1);
+  mismatch = false;
+  expect(await reset(apply)).toContain("unconfirmed");
+  expect(writes).toBe(2);
+  saved["silent-boot"] = false;
+  expect(await reset(apply)).toContain("verified");
+  expect(writes).toBe(3);
+  expect(
+    command.mock.calls.some(
+      ([s]) => s.includes("/system reboot") || s.includes("device-mode update"),
+    ),
+  ).toBe(false);
+});
+
 test("RouterBOOT rejects unconfirmed changes, open preboot and invalid reformat windows before device I/O", async () => {
   expect(await boot({ "baud-rate": "off" }, false)).toContain("confirm_routerboot");
   expect(await boot({ "boot-os": "swos" }, false)).toContain("confirm_routerboot");
@@ -1481,14 +1618,19 @@ test.each([
     command.mockResolvedValueOnce(
       ["self set cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join("\n"),
     );
+  if (menu === bootMenu) {
+    bootProbe(Object.keys(properties));
+    command.mockResolvedValueOnce(completionOf("115200"));
+  }
   command.mockResolvedValueOnce("");
-  if (menu === "/system/health/settings") command.mockResolvedValueOnce(JSON.stringify(properties));
+  if (menu === "/system/health/settings" || menu === bootMenu)
+    command.mockResolvedValueOnce(JSON.stringify(properties));
   expect(
     await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
   ).toContain("accepted");
-  expect(command.mock.calls[menu === "/system/health/settings" ? 1 : 0]?.[0]).toBe(
-    `/${menu.slice(1).replaceAll("/", " ")} set ${expected}`,
-  );
+  expect(
+    command.mock.calls[menu === bootMenu ? 3 : menu === "/system/health/settings" ? 1 : 0]?.[0],
+  ).toBe(`/${menu.slice(1).replaceAll("/", " ")} set ${expected}`);
 });
 test.each([
   [
