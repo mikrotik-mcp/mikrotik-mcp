@@ -3232,6 +3232,12 @@ const accessCases: typeof hotspotCases = [
     },
     { secret: "fixture-secret-361" },
   ],
+  [
+    provider,
+    { name: "lab", type: "hkdf", disabled: true, "key-size": 256, "hkdf-hash": "sha512" },
+    { hkdf_secret: "ab".repeat(32) },
+  ],
+  [provider, { ...qkd, "key-size": 512, "qkd-cache-size": 0 }, {}],
 ];
 test("require exact access settings, compatible transport and lossless timing", async () => {
   for (const [index, patch, extra] of [
@@ -4074,6 +4080,13 @@ test.each([
     expect(
       [
         ...Object.keys(properties),
+        ...(menu === provider
+          ? properties.type === "hkdf"
+            ? Object.keys(qkd)
+                .filter((k) => k.startsWith("qkd-"))
+                .concat("qkd-cache-size")
+            : ["hkdf-hash"]
+          : []),
         ...(menu === "/interface/ethernet"
           ? ["equipment-id", "hw-version", "omcc-version", "sw-version", "vendor-id"]
           : []),
@@ -4148,6 +4161,23 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu === provider) {
+      expect(plan.command).toContain(
+        `.id=*A and disabled=yes and name=lab and type=${String(properties.type)}`,
+      );
+      if (properties.type === "qkd") {
+        expect(plan.command).toContain('and hkdf-secret=""');
+        expect(plan.command).toContain("/certificate find where name=lab-cert and private-key=yes");
+        expect(write).toContain("qkd-cache-size=0");
+      } else {
+        expect(plan.command).toContain("qkd-certificate=none");
+        const read = command.mock.calls.find(([text]) => text.includes(":local state ["))![0];
+        const salt = read.match(/:convert \("([a-f0-9]+)"/)![1]!;
+        expect(read).toContain(
+          createHash("sha512").update(salt).update("AB".repeat(32)).digest("hex"),
+        );
+      }
+    }
     if (menu.startsWith("/interface/ethernet/switch")) {
       const chip = menu.endsWith("/switch");
       expect(plan.command).toContain(
@@ -4733,7 +4763,7 @@ test.each([
                     ? `1234abc364:0:${"a".repeat(128)}:${"d".repeat(128)}`
                     : input.startsWith("wireguard_")
                       ? `${"M".repeat(43)}=`
-                      : input === "cak" || input === "ckn" || input === "mtik_key"
+                      : ["cak", "ckn", "mtik_key", "hkdf_secret"].includes(input)
                         ? "fa".repeat(16)
                         : "other-fixture",
         }),
@@ -7849,11 +7879,50 @@ test("thermal writes verify normalized durations, temperatures and enabled prote
   expect(await apply()).toContain("unconfirmed");
 });
 
+test("Provider resets require complete settings for one disabled provider type", async () => {
+  const request = { menu: provider, id: "*A", hkdf_secret: "ab".repeat(32) };
+  const hkdf = {
+    name: "lab",
+    disabled: true,
+    type: "hkdf",
+    "key-size": 256,
+    "hkdf-hash": "sha256",
+  };
+  const quantum = { ...qkd, "key-size": 256, "qkd-cache-size": 2 };
+  for (const patch of [
+    { disabled: false },
+    { name: " " },
+    { "key-size": 257 },
+    { "qkd-kme-id": "mixed" },
+    { "hkdf-secret": "hidden" },
+  ])
+    expect(await run(resetTool, { ...request, properties: { ...hkdf, ...patch } })).toContain(
+      "Error:",
+    );
+  for (const properties of [hkdf, quantum])
+    for (const key of Object.keys(properties))
+      expect(
+        await run(resetTool, {
+          ...request,
+          hkdf_secret: properties.type === "hkdf" ? request.hkdf_secret : undefined,
+          properties: Object.fromEntries(Object.entries(properties).filter(([k]) => k !== key)),
+        }),
+      ).toContain("Error:");
+  expect(await run(resetTool, { ...request, properties: quantum })).toContain("Error:");
+  expect(
+    await run(resetTool, { ...request, menu: "/user", properties: { disabled: true } }),
+  ).toContain("matching reset");
+  await expect(
+    run(resetTool, { ...request, hkdf_secret: "abc", properties: hkdf }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("key material uses a separate sensitive input and requires an explicit secret for HKDF copies", async () => {
   const menu = provider;
   const properties = { name: "duplicate", type: "hkdf", disabled: true, "copy-from": "*A" };
   const input = { menu, confirm_menu: menu, properties };
-  for (const operation of ["add", "set"]) {
+  for (const operation of ["add", "set", "reset"]) {
     const info = JSON.parse(
       z
         .string()

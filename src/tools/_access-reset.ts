@@ -86,6 +86,8 @@ const scriptGrants = new Set([
   "write",
 ]);
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/system/keymat-provider":
+    "Repeat the disabled provider's name and type with disabled=true and key-size. For HKDF supply hkdf-hash and a separate replacement hkdf_secret. For QKD supply all five qkd-* settings and use the exact client certificate name. Use edit_routeros_item to change type.",
   "/disk":
     "Back up first. Repeat slot, type, disabled=true, backing store, geometry and current shares on a disabled, unmounted disk without dependents, active swap or Opal. For a RAID member keep the master, role and healthy status with the entire array disabled. Supply configured credentials separately. Omitted mount settings can revert to defaults. Use set_disk for one change.",
   [chipMenu]:
@@ -1010,6 +1012,25 @@ export function accessReset(
   inputs: Record<string, string | undefined>,
   resetArgs?: ReadonlySet<string>,
 ) {
+  if (menu === "/system/keymat-provider") {
+    const find = new Cmd(`${path} find where`)
+      .set(".id", id)
+      .raw("and disabled=yes and")
+      .set("name", values.name!)
+      .raw("and")
+      .set("type", values.type!);
+    // Type changes can leave material from the previous provider on the row.
+    if (values.type === "hkdf") {
+      find.raw(
+        'and qkd-address="" and qkd-kme-id="" and qkd-peer-sae-id="" and qkd-certificate=none',
+      );
+      return protectedReset(ctx, menu, path, id, cmd, inputs, find);
+    }
+    const cert = new Cmd("/certificate find where")
+      .set("name", values["qkd-certificate"]!)
+      .raw("and private-key=yes");
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, `[:len [${cert.build()}]]=1`);
+  }
   if (menu === "/disk") {
     if (!resetArgs) return "Error: Cannot verify disk reset dependencies.";
     const target = diskResetTarget(id, values, inputs, resetCredentials[menu]!, resetArgs);
@@ -1684,6 +1705,7 @@ function protectedReset(
         menu === "/radius" ||
         menu === "/interface/dot1x/client" ||
         (menu === "/interface/l2tp-ether" && field === "ipsec-secret") ||
+        field === "hkdf-secret" ||
         field === "will-message" ||
         field === "ppk-secret"
       )
@@ -1701,7 +1723,7 @@ function protectedReset(
     else cmd.set(field, value);
     preview.set(field, `<${input}>`);
     let expected = menu === romonPort ? JSON.stringify(value.split(",")) : value;
-    if (menu === "/interface/macsec") expected = value.toUpperCase();
+    if (menu === "/interface/macsec" || field === "hkdf-secret") expected = value.toUpperCase();
     if (input === "wireguard_private_key") {
       // RouterOS stores the X25519 scalar in RFC 7748 section 5 form.
       const bytes = Buffer.from(value, "base64");

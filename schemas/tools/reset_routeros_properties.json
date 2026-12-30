@@ -3,6 +3,12 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "hkdf_secret": {
+      "description": "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:[0-9a-fA-F]{2})+$"
+    },
     "encryption_key": {
       "description": "Repeat the current key for a disabled crypted disk. Reset cannot rotate it.",
       "type": "string",
@@ -387,6 +393,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/system/keymat-provider",
         "/disk",
         "/interface/ethernet/switch",
         "/interface/ethernet/switch/host",

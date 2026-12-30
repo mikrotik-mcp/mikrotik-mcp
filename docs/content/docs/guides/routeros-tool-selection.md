@@ -777,6 +777,8 @@ Use `add_routeros_item` or `edit_routeros_item` with `/system/keymat-provider`. 
 - For `hkdf`, pass `hkdf_secret` separately as random hexadecimal byte pairs. Use `sha256` or `sha512` for `hkdf-hash` and specify `key-size` in whole bytes expressed as bits. A copy requires a replacement secret. RouterOS otherwise inherits the original.
 - For `qkd`, supply `qkd-address`, the exact local client certificate name in `qkd-certificate`, `qkd-kme-id` and `qkd-peer-sae-id`. Match the KME ID to the remote TLS certificate. A same-type copy may inherit these settings. Verify the endpoint and identities before enabling.
 
+For `reset_routeros_properties`, select a disabled row by `id` and repeat its name and type with `disabled=true` and `key-size`. Include `hkdf-hash` and a separate replacement `hkdf_secret` for HKDF, or all five `qkd-*` settings including `qkd-cache-size` for QKD. Review the redacted preview and repeat the request with its `confirm_target`. Use an edit to change type or clear settings left over from another type.
+
 Changing type clears the previous secret or QKD endpoint, certificate and identifiers. The tools verify saved settings and secret presence on the router. They do not retrieve the secret or test the remote KME.
 
 ## ZeroTier instances

@@ -12080,6 +12080,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "hkdf_secret": {
+            "description": "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
+            "type": "string",
+            "maxLength": 4096,
+            "pattern": "^(?:[0-9a-fA-F]{2})+$"
+          },
           "encryption_key": {
             "description": "Repeat the current key for a disabled crypted disk. Reset cannot rotate it.",
             "type": "string",
@@ -12464,6 +12470,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/keymat-provider",
               "/disk",
               "/interface/ethernet/switch",
               "/interface/ethernet/switch/host",
@@ -16685,6 +16692,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/keymat-provider",
               "/disk",
               "/interface/ethernet/switch",
               "/interface/ethernet/switch/host",
@@ -17104,7 +17112,6 @@
               "/interface/ethernet/switch/unicast-fdb",
               "/cmr/alert",
               "/cmr/upgrade",
-              "/system/keymat-provider",
               "/user-manager/payment",
               "/disk/btrfs/transfer",
               "/dude/agent",

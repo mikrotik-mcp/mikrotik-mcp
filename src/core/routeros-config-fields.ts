@@ -3110,6 +3110,7 @@ const radioSwitches =
     " ",
   );
 export const resetFields: FieldMap = {
+  "/system/keymat-provider": rowSetFields["/system/keymat-provider"]!,
   "/disk": {
     values:
       "comment crypted-backend file-offset file-path file-size iscsi-address iscsi-iqn iscsi-port iscsi-server-iqn iscsi-server-port media-interface mount-point-template nfs-address nfs-share nvme-tcp-address nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-port nvme-tcp-server-allow-host-name nvme-tcp-server-nqn nvme-tcp-server-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-role raid-type ramdisk-size slot smb-address smb-server-user smb-share smb-user sshfs-address sshfs-path sshfs-port sshfs-user tmpfs-max-size type",
@@ -3867,6 +3868,7 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/system/keymat-provider": sharedCredentials["/system/keymat-provider"],
   "/disk": {
     "encryption-key": "encryption_key",
     "smb-password": "smb_password",

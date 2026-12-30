@@ -427,6 +427,7 @@ const guardedRowLabels: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Object.keys(ipsecResetFields).map((menu) => [menu, "IPsec"])),
   "/interface/xfrm": "XFRM interface",
   [romonPort]: "RoMON port",
+  [keymat]: "Key material provider",
   [ntpKey]: "NTP key",
   [packageSource]: "Package source",
   [community]: "SNMP community",
@@ -2177,6 +2178,34 @@ async function verifySocksify(
     return "Error: SOCKSify settings unconfirmed. Verify the record before retrying.";
 }
 
+/** Require complete provider settings unless a same-type edit can retain existing values. */
+function keymatError(
+  settings: NonNullable<z.infer<typeof properties>>,
+  type: string,
+  secret?: string,
+  partial = false,
+) {
+  if (type === "hkdf") {
+    if (Object.keys(settings).some((k) => k.startsWith("qkd-")))
+      return "Error: QKD fields require type=qkd.";
+    if (Number(settings["key-size"] ?? 0) % 8)
+      return "Error: HKDF key-size must be a multiple of 8 bits.";
+    if (!partial && !secret) return "Error: Supply a separate hkdf_secret, including on copies.";
+    return;
+  }
+  if (secret || settings["hkdf-hash"] !== undefined) return "Error: HKDF fields require type=hkdf.";
+  for (const key of ["qkd-address", "qkd-certificate", "qkd-kme-id", "qkd-peer-sae-id"]) {
+    const value = settings[key];
+    if (value === undefined && partial) continue;
+    if (
+      typeof value !== "string" ||
+      !value.trim() ||
+      (key === "qkd-certificate" && value === "none")
+    )
+      return `Error: Supply a nonempty ${key} for QKD.`;
+  }
+}
+
 async function writeKeymat(
   ctx: ToolContext,
   cmd: Cmd,
@@ -2205,14 +2234,15 @@ async function writeKeymat(
     }
     const type = String(settings.type ?? current);
     const converting = !!current && current !== type;
+    const issue = keymatError(
+      settings,
+      type,
+      secret,
+      (!!id && !converting) || (type === "qkd" && !!copy),
+    );
+    if (issue) return issue;
     const cleared: Record<string, string> = {};
     if (type === "hkdf") {
-      if (Object.keys(settings).some((k) => k.startsWith("qkd-")))
-        return "Error: QKD fields require type=qkd.";
-      if (Number(settings["key-size"] ?? 0) % 8)
-        return "Error: HKDF key-size must be a multiple of 8 bits.";
-      if ((!id || converting) && !secret)
-        return "Error: Supply a separate hkdf_secret, including on copies.";
       cmd.opt("hkdf-secret", secret);
       if (converting)
         Object.assign(cleared, {
@@ -2222,18 +2252,6 @@ async function writeKeymat(
           "qkd-certificate": "none",
         });
     } else {
-      if (secret || settings["hkdf-hash"] !== undefined)
-        return "Error: HKDF fields require type=hkdf.";
-      for (const key of ["qkd-address", "qkd-certificate", "qkd-kme-id", "qkd-peer-sae-id"]) {
-        const value = settings[key];
-        if (value === undefined && (copy || (id && !converting))) continue;
-        if (
-          typeof value !== "string" ||
-          !value.trim() ||
-          (key === "qkd-certificate" && value === "none")
-        )
-          return `Error: Supply a nonempty ${key} for QKD.`;
-      }
       const cert = settings["qkd-certificate"];
       if (
         typeof cert === "string" &&
@@ -3571,7 +3589,16 @@ const tagKey = z
   .string()
   .regex(/^[0-9a-fA-F]{32}$/, "Supply the tag's 32 hexadecimal characters.")
   .optional();
+const hkdfSecret = z
+  .string()
+  .max(4096)
+  .regex(/^(?:[0-9a-fA-F]{2})+$/)
+  .optional()
+  .describe(
+    "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
+  );
 const resetInput = {
+  hkdf_secret: hkdfSecret,
   ...diskResetInputs,
   ...ponInputs,
   confirm_routerboot: confirmRouterBoot,
@@ -3733,14 +3760,7 @@ const resetInput = {
     .describe("Copy from the preview after reviewing all defaults and overrides."),
 };
 const rowCredentials = {
-  hkdf_secret: z
-    .string()
-    .max(4096)
-    .regex(/^(?:[0-9a-fA-F]{2})+$/)
-    .optional()
-    .describe(
-      "Secret in hexadecimal byte pairs for a disabled /system/keymat-provider of type hkdf. Use fresh random material on copies. Never put it in properties.",
-    ),
+  hkdf_secret: hkdfSecret,
   socks5_password: socks5Credential.describe(
     "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
   ),
@@ -4676,6 +4696,7 @@ export const routerConfigTools: ToolModule = [
         ]),
       );
       const accounts = {
+        hkdf_secret: parsed.hkdf_secret,
         encryption_key: parsed.encryption_key,
         smb_password: parsed.smb_password,
         sshfs_password: parsed.sshfs_password,
@@ -5025,6 +5046,19 @@ export const routerConfigTools: ToolModule = [
           menu === flowMenu ? id : undefined,
         );
         if (problem) return problem;
+      }
+      if (menu === keymat) {
+        const type = properties.type;
+        if (
+          properties.disabled !== true ||
+          !label.safeParse(properties.name).success ||
+          (type !== "hkdf" && type !== "qkd") ||
+          properties["key-size"] === undefined ||
+          properties[type === "hkdf" ? "hkdf-hash" : "qkd-cache-size"] === undefined
+        )
+          return `Error: ${warning}`;
+        const issue = keymatError(properties, type, parsed.hkdf_secret);
+        if (issue) return issue;
       }
       if (
         menu === "/interface/xfrm" &&
