@@ -125,7 +125,7 @@ test("all inventory projections use literal menu and field names, without secret
 });
 test("rejects arbitrary paths, command fragments and excessive pages without I/O", async () => {
   for (const menu of [
-    "/system/script",
+    "/system/script/unknown",
     "/ip/dns/adlist; /system reboot",
     "__proto__",
     "/user/ssh-keys/private/export",
@@ -136,6 +136,8 @@ test("rejects arbitrary paths, command fragments and excessive pages without I/O
   expect(command).not.toHaveBeenCalled();
 });
 test.each([
+  ["/system/script", "source"],
+  ["/system/script", "comment"],
   ["/user/ssh-keys/private", "key"],
   ["/user/ssh-keys/private", "info"],
   ["/user/ssh-keys/private", "comment"],
@@ -241,6 +243,33 @@ test.each([
     expect(command.mock.calls.at(-1)?.[0]).toContain(`proplist=${fields.join(",")}`);
   },
 );
+
+test("stored scripts expose selected metadata without source or comments", async () => {
+  const menu = "/system/script";
+  for (const value_name of ["source", "comment"])
+    expect(await run({ menu, id: "*A", value_name })).toContain("Error:");
+  expect(await run({ menu })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 1,
+      rows: [{ ".id": "*A", owner: "operator", comment: "hidden", source: "hidden" }],
+    }),
+  );
+  const page = await run({ menu, fields: ["owner"] });
+  expect(JSON.parse(page as string).rows).toEqual([{ ".id": "*A", owner: "operator" }]);
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "/system script print as-value proplist=owner from=$page",
+  );
+  expect(command.mock.calls[0]?.[0]).not.toMatch(/source|comment/);
+  command.mockResolvedValueOnce("value=0");
+  expect(
+    JSON.parse((await run({ menu, id: "*A", value_name: "run-count" })) as string).values,
+  ).toEqual({ "run-count": "0" });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "/system script get number=*A value-name=run-count",
+  );
+});
 
 test("a populated Dot1X session retains its implicit ID and leading zeros without exposing identity", async () => {
   const menu = "/interface/dot1x/server/active";

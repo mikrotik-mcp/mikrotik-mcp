@@ -203,6 +203,22 @@ describe("find_tools", () => {
       { menu: "/interface/ethernet", id: "<id>", value_name: "mtu" },
     ],
     [
+      "/system clock get time",
+      "read_routeros_settings",
+      { menu: "/system/clock", value_name: "time" },
+    ],
+    [
+      ":put [/system/resource/get version]",
+      "read_routeros_settings",
+      { menu: "/system/resource", value_name: "version" },
+    ],
+    [
+      "/system ntp client get status",
+      "read_routeros_settings",
+      { menu: "/system/ntp/client", value_name: "status" },
+    ],
+    ["/system script find", "read_routeros_table", { menu: "/system/script", ids_only: true }],
+    [
       "/system resource get value-name=cpu-load",
       "read_routeros_settings",
       { menu: "/system/resource", value_name: "cpu-load" },
@@ -212,6 +228,41 @@ describe("find_tools", () => {
     expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
   });
   test.each([
+    ["/system scheduler get *0 name", { menu: "/system/scheduler", id: "*0", value_name: "name" }],
+    ["/disk get number=*B slot", { menu: "/disk", id: "*B", value_name: "slot" }],
+    ["/port get *1 name", { menu: "/port", id: "*1", value_name: "name" }],
+    ["/container get *2 running", { menu: "/container", id: "*2", value_name: "running" }],
+    [
+      "/system script environment get *A name",
+      { menu: "/system/script/environment", id: "*A", value_name: "name" },
+    ],
+    [
+      ":put [/system/script/get *A run-count]",
+      { menu: "/system/script", id: "*A", value_name: "run-count" },
+    ],
+    [":put [/file get **ABcd name]", { menu: "/file", id: "**ABcd", value_name: "name" }],
+    [
+      ':put [/system script find where name="Case.Sensitive"]',
+      {
+        menu: "/system/script",
+        ids_only: true,
+        filters: [{ field: "name", value: "Case.Sensitive" }],
+      },
+    ],
+    ["/file find where .id=**Case42", { menu: "/file", id: "**Case42", ids_only: true }],
+    [
+      "/container print where name=web and .id=*A",
+      { menu: "/container", id: "*A", filters: [{ field: "name", value: "web" }] },
+    ],
+    [
+      ':put [/system script find where .id="*1" and name=Daily]',
+      {
+        menu: "/system/script",
+        id: "*1",
+        ids_only: true,
+        filters: [{ field: "name", value: "Daily" }],
+      },
+    ],
     ["/ppp/active/find", { menu: "/ppp/active", ids_only: true }],
     ["/file/find", { menu: "/file", ids_only: true }],
     ["/container find", { menu: "/container", ids_only: true }],
@@ -391,6 +442,16 @@ describe("find_tools", () => {
   });
   test("does not turn unsupported fields or expressions into a broader call", async () => {
     for (const query of [
+      ":put [/system resource get version]; :put 2",
+      ":put [/system resource get version] extra",
+      ":put [/system script get [find name=x] owner]",
+      "/system script get *1 owner name",
+      "/system script get *1 comment",
+      "/system script find where source=hidden",
+      "/system script find where .id=*A and .id=*B",
+      "/system script find where .id=**AA",
+      "/disk print from=*1 where .id=*1",
+      "/file find where .id=0",
       "/file get value-name=contents",
       "/certificate get *A private-key as-string",
       "/certificate find where private-key",

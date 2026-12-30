@@ -36,8 +36,7 @@ import {
   cliToolForQuery,
   searchToolIndex,
   printSelection,
-  tableFilters,
-  inventoryTokens,
+  lookupSelection,
 } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
 import {
@@ -58,12 +57,7 @@ import {
   settingsFields,
   defaultScripts,
   logLevels,
-  tableQueryFields,
-  statusOnlyFlags,
   gpsMonitorFields,
-  settingsQueryFields,
-  validId,
-  valueSourceMenus,
 } from "../core/routeros-menus";
 import { evaluateAccess, getAccessPolicy } from "../core/access";
 import { callSummary, context, historyDenial } from "../observability/history";
@@ -285,7 +279,7 @@ function inventoryExamples(name: string, query: string): InvocationExample[] {
       : name === "read_routeros_settings"
         ? settingsFields
         : undefined;
-  const selected = printSelection(query);
+  const selected = lookupSelection(query) ?? printSelection(query);
   if (selected?.tool === name) return [selected.args];
   if (!fields) return [];
   const path = query
@@ -296,62 +290,6 @@ function inventoryExamples(name: string, query: string): InvocationExample[] {
     return Object.keys(fields)
       .filter((menu) => menu.startsWith(`${path}/`))
       .map((menu) => ({ menu }));
-  const [head, where, extra] = query.trim().split(/[ \t]where[ \t]/i, 3);
-  if (extra !== undefined || /[;\r\n]/.test(query)) return [];
-  const tokens = inventoryTokens(head!);
-  const op = tokens.findIndex((t) => t === "get" || t === "find");
-  if (op > 1 && tokens[0] === "") {
-    const menu = `/${tokens.slice(1, op).join("/").toLowerCase()}`;
-    const table = fields === inventoryFields;
-    const queries: Readonly<Record<string, string>> = table
-      ? tableQueryFields
-      : settingsQueryFields;
-    if (!Object.hasOwn(queries, menu)) return [];
-    const allowed = queries[menu]!.split(",");
-    const find = tokens[op] === "find";
-    if (table && !find) allowed.push(...(statusOnlyFlags[menu] ?? []));
-    if ((find && !table) || (!find && where !== undefined)) return [];
-    const args: InvocationExample = { menu };
-    let valueName: string | undefined;
-    if (find) args.ids_only = true;
-    for (const token of tokens.slice(op + 1)) {
-      if (
-        valueSourceMenus.has(menu) &&
-        !args.values &&
-        (token === "values=all" || token === "values=config")
-      )
-        args.values = token.slice(7);
-      else if (find) return [];
-      else if (token === "as-string" && !args.as_string) args.as_string = true;
-      else if (token === "as-string-value" && !args.as_string_value) args.as_string_value = true;
-      else {
-        const id = token.replace(/^number=/, "");
-        const field = token.replace(/^value-name=/, "");
-        if (table && !args.id && validId(menu, id)) args.id = id;
-        else if (!valueName && allowed.includes(field)) valueName = field;
-        else return [];
-      }
-    }
-    if (find) {
-      if (where !== undefined) {
-        const filters = tableFilters(where, allowed);
-        if (!filters) return [];
-        args.filters = filters;
-      }
-    } else {
-      if (!valueName && tokens.length > op + 1) return [];
-      if (table) args.id ??= "<id>";
-      if (
-        valueName &&
-        table &&
-        statusOnlyFlags[menu]?.includes(valueName) &&
-        (args.as_string || args.as_string_value || args.values)
-      )
-        return [];
-      args.value_name = valueName ?? allowed[0]!;
-    }
-    return [args];
-  }
   const menu = path.replace(/\/print$/, "");
   return Object.hasOwn(fields, menu) ? [{ menu }] : [];
 }

@@ -632,6 +632,7 @@
         "/system/resource/cpu",
         "/system/resource/irq",
         "/system/scheduler",
+        "/system/script",
         "/system/script/environment",
         "/system/script/job",
         "/system/ups",

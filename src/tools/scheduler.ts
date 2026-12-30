@@ -1,4 +1,5 @@
 /** Scheduler & scripts — `/system scheduler` and `/system script`. */
+import { tableSummaryFields } from "../core/routeros-menus";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { rowId } from "./_row-operation";
@@ -21,7 +22,6 @@ const scriptOwner = z
   .describe(
     "Stored owner label. It does not authenticate a user or grant permissions. Empty clears the label.",
   );
-const scriptColumns = "name,owner,policy,dont-require-permissions,run-count,last-started,invalid";
 
 async function scriptMatches(
   ctx: ToolContext,
@@ -668,7 +668,9 @@ export const schedulerTools: ToolModule = [
         return "Error: Choose exact_name or name_filter.";
       const where = scriptWhere(a);
       if (a.count_only) return scriptCount("/system script", where, ctx);
-      const fields = a.show_ids ? scriptColumns : "name,owner,policy,last-started,run-count";
+      const fields = a.show_ids
+        ? tableSummaryFields["/system/script"]
+        : "name,owner,policy,last-started,run-count";
       const result = await scriptMetadata(ctx, "/system script", where, fields, a.show_ids);
       if (looksLikeError(result)) return "Error: Script list unavailable.";
       return isEmpty(result) ? "No scripts found matching the criteria." : `SCRIPTS:\n\n${result}`;

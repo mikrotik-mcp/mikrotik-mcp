@@ -1,6 +1,12 @@
 import { expect, test } from "vite-plus/test";
 import { moduleCatalog } from "../src/tools";
-import { buildToolIndex, cliToolForQuery, searchToolIndex } from "../src/core/tool-search";
+import { tableQueryFields, settingsQueryFields } from "../src/core/routeros-menus";
+import {
+  buildToolIndex,
+  cliToolForQuery,
+  searchToolIndex,
+  lookupSelection,
+} from "../src/core/tool-search";
 import { dedicatedToolHintForCommand } from "../src/tools/raw-command";
 
 const index = buildToolIndex(
@@ -24,14 +30,16 @@ test.each([
   ["/zerotier/controller/member/remove", "manage_zerotier_membership"],
   ["/container print where name=web", "list_containers"],
   ["/container/print count-only where file=usb1/app.tar", "count_container_file_references"],
-  ["/container get *1 running", "get_container"],
+  ["/container/get", "get_container"],
+  ["/container get *1 running", "read_routeros_table"],
   ["/container stop *A", "stop_container"],
   ["/file print terse", "list_files"],
   ["/system/script/get [find name=app] source", "get_script"],
   ["/system script set *1", "update_script"],
   ["/system scheduler print count-only where on-event~app", "count_script_references"],
   ["/system scheduler add", "create_scheduler"],
-  ["/system clock get time", "get_system_clock"],
+  ["/system clock get", "get_system_clock"],
+  ["/system clock get time", "read_routeros_settings"],
   ["/user-manager/session/find", "read_routeros_table"],
   ["/user-manager/session/get *1 active", "read_routeros_table"],
   ["/user-manager/session/add copy-from=*1", "copy_user_manager_session"],
@@ -65,6 +73,33 @@ test.each([
   expect(searchToolIndex(index, query, 1)[0]?.name).toBe(name);
   expect(dedicatedToolHintForCommand(query)).toContain(name);
 });
+test("positional and named get selectors preserve every public property and row ID", () => {
+  for (const [menus, tool] of [
+    [tableQueryFields, "read_routeros_table"],
+    [settingsQueryFields, "read_routeros_settings"],
+  ] as const) {
+    for (const [menu, columns] of Object.entries(menus)) {
+      const id = menus === tableQueryFields ? (menu === "/file" ? "**AbCD" : "*A") : "";
+      for (const field of columns.split(",")) {
+        const value = field.includes(" ") ? JSON.stringify(field) : field;
+        const positional = `${menu}/get${id ? ` ${id}` : ""} ${value}`;
+        const named = `${menu}/get${id ? ` number=${id}` : ""} value-name=${value}`;
+        for (const query of [positional, named]) {
+          const hit = lookupSelection(query);
+          if (
+            cliToolForQuery(query) !== tool ||
+            hit?.tool !== tool ||
+            hit.args.menu !== menu ||
+            hit.args.id !== (id || undefined) ||
+            hit.args.value_name !== field
+          )
+            throw new Error(`Inexact property lookup for ${query}`);
+        }
+      }
+    }
+  }
+});
+
 test("unsupported, compound and unregistered commands do not introduce a tool", () => {
   expect(cliToolForQuery("/interface wifi monitor; /system reboot")).toBeUndefined();
   expect(cliToolForQuery("/interface wifi unknown-menu reset")).toBeUndefined();

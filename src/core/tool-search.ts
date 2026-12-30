@@ -494,7 +494,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["system resource get", "get_system_resources"],
   ["system resource print", "get_system_resources"],
   ["system script print", "list_scripts"],
-  ["system script find", "list_scripts"],
   ["system script get", "get_script"],
   ["system script remove", "remove_script"],
   ["system script run", "run_script"],
@@ -688,9 +687,10 @@ export function inventoryTokens(head: string): string[] {
 }
 
 // Recognize only exact conditions the inventory tool can represent. Never drop part of an expression.
-export function tableFilters(where: string, allowed: readonly string[]) {
-  const tests = where.trim().split(/[ \t]and[ \t]/i, 9);
-  if (tests.length > 8) return;
+function tableFilters(where: string, allowed: readonly string[], menu: string) {
+  let id: string | undefined;
+  const tests = where.trim().split(/[ \t]and[ \t]/i, 10);
+  if (tests.length > 9) return;
   const filters: { field: string; value: string | boolean }[] = [];
   for (const test of tests) {
     const term = test.trim();
@@ -702,12 +702,81 @@ export function tableFilters(where: string, allowed: readonly string[]) {
       continue;
     }
     const pair = /^([a-zA-Z0-9./-]+)=(?:"([^"\\$\r\n;]*)"|([A-Za-z0-9_.:@,%*/+-]+))$/.exec(term);
-    if (!pair || !allowed.includes(pair[1]!)) return;
+    if (!pair) return;
     const value = pair[2] ?? pair[3]!;
-    if (value.length > 512) return;
+    if (pair[1] === ".id") {
+      if (id || !validId(menu, value)) return;
+      id = value;
+      continue;
+    }
+    if (!allowed.includes(pair[1]!) || value.length > 512) return;
     filters.push({ field: pair[1]!, value });
   }
-  return filters;
+  if (filters.length <= 8) return { id, filters };
+}
+
+/** Match a complete public get or find for both tool ranking and invocation examples. */
+export function lookupSelection(
+  query: string,
+): { tool: string; args: InvocationExample } | undefined {
+  if (/[;\r\n]/.test(query)) return;
+  const text = query.trim();
+  const wrapped = /^:put[ \t]+\[([^[\]]+)\]$/i.exec(text);
+  const command = (wrapped?.[1] ?? text).trim();
+  if (!command.startsWith("/")) return;
+  const [head, where, extra] = command.split(/[ \t]where[ \t]/i, 3);
+  if (extra !== undefined) return;
+  const tokens = inventoryTokens(head!);
+  const op = tokens.findIndex((t) => /^(?:get|find)$/i.test(t));
+  if (op < 2) return;
+  const menu = `/${tokens.slice(1, op).join("/").toLowerCase()}`;
+  const table = Object.hasOwn(tableQueryFields, menu);
+  const queries: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;
+  if (!Object.hasOwn(queries, menu)) return;
+  const allowed = queries[menu]!.split(",");
+  const find = tokens[op]!.toLowerCase() === "find";
+  if (table && !find) allowed.push(...(statusOnlyFlags[menu] ?? []));
+  if ((find && !table) || (!find && where !== undefined)) return;
+  const args: InvocationExample = { menu };
+  let valueName: string | undefined;
+  if (find) args.ids_only = true;
+  for (const token of tokens.slice(op + 1)) {
+    if (
+      valueSourceMenus.has(menu) &&
+      !args.values &&
+      (token === "values=all" || token === "values=config")
+    )
+      args.values = token.slice(7);
+    else if (find) return;
+    else if (token === "as-string" && !args.as_string) args.as_string = true;
+    else if (token === "as-string-value" && !args.as_string_value) args.as_string_value = true;
+    else {
+      const id = token.replace(/^number=/, "");
+      const field = token.replace(/^value-name=/, "");
+      if (table && !args.id && validId(menu, id)) args.id = id;
+      else if (!valueName && allowed.includes(field)) valueName = field;
+      else return;
+    }
+  }
+  if (find) {
+    if (where !== undefined) {
+      const match = tableFilters(where, allowed, menu);
+      if (!match) return;
+      if (match.id) args.id = match.id;
+      if (match.filters.length) args.filters = match.filters;
+    }
+  } else {
+    if (!valueName) return;
+    if (table) args.id ??= "<id>";
+    if (
+      table &&
+      statusOnlyFlags[menu]?.includes(valueName) &&
+      (args.as_string || args.as_string_value || args.values)
+    )
+      return;
+    args.value_name = valueName;
+  }
+  return { tool: table ? "read_routeros_table" : "read_routeros_settings", args };
 }
 
 /** Only translate a complete print selection. Never discard filters to produce a broader example. */
@@ -798,9 +867,11 @@ export function printSelection(
   }
   if (where !== undefined) {
     if (!table) return;
-    const filters = tableFilters(where, allowed);
+    const match = tableFilters(where, allowed, menu);
+    if (!match || (match.id && args.from)) return;
+    if (match.id) args.id = match.id;
+    const { filters } = match;
     if (
-      !filters ||
       filters.some(
         ({ field }) =>
           (args.entry_type && menu !== "/certificate" && field === "dynamic") ||
@@ -855,7 +926,7 @@ export function printSelection(
           },
         };
     }
-    args.filters = filters;
+    if (filters.length) args.filters = filters;
   }
   if (Object.keys(args).length === 1) return;
   // Prefer existing hardware and firewall summaries unless the query selects a projection.
@@ -892,6 +963,7 @@ export function printSelection(
 
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
+  if (/^:put[ \t]/.test(q)) return lookupSelection(query)?.tool;
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
   if (
@@ -949,42 +1021,10 @@ export function cliToolForQuery(query: string): string | undefined {
       ? "edit_routeros_item"
       : "configure_routeros_settings";
   }
-  const get = words.indexOf("get");
-  if (get > 0) {
-    const path = `/${words.slice(0, get).join("/")}`;
-    const tokens = inventoryTokens(query);
-    const id = tokens[get + 2];
-    const field = tokens[get + 3];
-    // Keep dedicated get tools for summary fields, including container running.
-    if (
-      id &&
-      field &&
-      tokens.length === get + 4 &&
-      validId(path, id) &&
-      Object.hasOwn(tableQueryFields, path) &&
-      (statusOnlyFlags[path]?.includes(field) ||
-        ((tableQueryFields as Record<string, string>)[path]!.split(",").includes(field) &&
-          !(tableSummaryFields as Record<string, string>)[path]?.split(",").includes(field)))
-    )
-      return "read_routeros_table";
+  if (words.includes("get") || words.includes("find")) {
+    const selection = lookupSelection(query);
+    if (selection) return selection.tool;
   }
-  if (
-    get > 0 &&
-    words
-      .slice(get + 1)
-      .some((w) => w.startsWith("value-name=") || w === "as-string" || w === "as-string-value")
-  ) {
-    const path = `/${words.slice(0, get).join("/")}`;
-    if (Object.hasOwn(tableQueryFields, path)) return "read_routeros_table";
-    if (Object.hasOwn(settingsQueryFields, path)) return "read_routeros_settings";
-  }
-  const find = words.indexOf("find");
-  if (
-    find > 0 &&
-    words[find + 1] === "where" &&
-    Object.hasOwn(tableQueryFields, `/${words.slice(0, find).join("/")}`)
-  )
-    return "read_routeros_table";
   if (words.includes("print")) {
     const selection = printSelection(query);
     if (selection) return selection.tool;

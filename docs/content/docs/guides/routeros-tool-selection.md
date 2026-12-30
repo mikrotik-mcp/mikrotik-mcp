@@ -1637,6 +1637,19 @@ Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and
 
 A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
 
+## Read one property by CLI path
+
+`find_tools` recognizes a single [RouterOS get or find command](https://manual.mikrotik.com/docs/management-tools/console/) as well as a simple `:put [...]` around it. A bare menu request can still suggest a dedicated summary. For a specific property, keep the exact case of the field and the row ID.
+
+| CLI query                                           | Tool                     | Arguments                                                                                |
+| --------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
+| `:put [/system/resource/get version]`               | `read_routeros_settings` | `{"menu":"/system/resource","value_name":"version"}`                                     |
+| `/disk get *B slot`                                 | `read_routeros_table`    | `{"menu":"/disk","id":"*B","value_name":"slot"}`                                         |
+| `/system script find where name="Daily"`            | `read_routeros_table`    | `{"menu":"/system/script","ids_only":true,"filters":[{"field":"name","value":"Daily"}]}` |
+| `/system script get number=*A value-name=run-count` | `read_routeros_table`    | `{"menu":"/system/script","id":"*A","value_name":"run-count"}`                           |
+
+Replace example IDs with the values returned by `find` on that device. In `print` and `find`, `where .id=*A` becomes the `id` selector. Any other supported conditions stay in `filters`. The [script repository](https://manual.mikrotik.com/docs/cli-reference/system/script/) supports explicit metadata fields `name`, `owner`, `policy`, `dont-require-permissions`, `run-count`, `last-started` and `invalid`. The inventory reader excludes source and comments. Nested expressions and compound scripts do not produce a field lookup example.
+
 ## Identify a connected client
 
 For [active PPP sessions](https://manual.mikrotik.com/docs/cli-reference/ppp/active/), use `get_ppp_active` for a summary. PPP profile, account and session `name_filter` values match a literal substring, so punctuation such as `.` and `+` is part of the name.

@@ -170,7 +170,7 @@ test("dedicatedToolHintForCommand suggests dedicated tools for raw CLI paths", (
   );
   expect(dedicatedToolHintForCommand('/log/print where message~"oom"')).toContain("get_logs");
   expect(dedicatedToolHintForCommand(":put [/system clock get time]")).toContain(
-    "get_system_clock",
+    "read_routeros_settings",
   );
 });
 

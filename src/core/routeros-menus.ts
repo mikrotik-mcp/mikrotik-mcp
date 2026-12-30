@@ -1434,6 +1434,7 @@ export const tableSummaryFields = {
   "/system/resource/cpu": "cpu,load,irq",
   "/system/resource/irq": "cpu,irq,count",
   "/system/scheduler": "name,disabled,days,interval,next-run,run-count,start-time,start-date",
+  "/system/script": "name,owner,policy,dont-require-permissions,run-count,last-started,invalid",
   "/system/script/environment": "name",
   "/system/script/job": "type,owner,parent,started",
   "/system/ups": "name,disabled,invalid,port,version,model,load",
