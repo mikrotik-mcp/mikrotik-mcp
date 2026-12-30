@@ -4,6 +4,7 @@ import {
   filterById,
   tableQueryFields,
   menuPrintModes,
+  isisPrintModes,
   settingsOidMenus,
   printSelectors,
   settingsQueryFields,
@@ -470,9 +471,11 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
           ? ["numbers", "comment"]
           : op === "unset"
             ? ["numbers", "value-name"]
-            : dedicated === "write_log_message"
-              ? ["message"]
-              : fields,
+            : dedicated === "list_isis_instances"
+              ? [...isisPrintModes, "show-ids", "where"]
+              : dedicated === "write_log_message"
+                ? ["message"]
+                : fields,
     });
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
   if (serviceActions.some((a) => a === path))

@@ -354,6 +354,12 @@ export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = 
   }
   const schema = ctx.tools?.schema(name);
   const examples = inventoryExamples(name, query);
+  if (
+    name === "list_isis_instances" &&
+    !examples.length &&
+    /^\/routing[ /]+isis[ /]+[a-z-]+[ /]+print\b/i.test(query.trim())
+  )
+    return "Select one IS-IS view and print mode. Use show_ids with detail or terse. For other conditions use read_routeros_table with explicit fields and filters.";
   const call = examples.length
     ? examples.map((args) => invokeCall(name, schema, args)).join("\n   Or: ")
     : invokeCall(name, schema);
@@ -422,7 +428,7 @@ for (const menu of [
   const ospf = menu === "/routing/ospf/neighbor";
   for (const action of ["set", "edit", "reset", ospf ? "comment" : "unset"])
     inspectionOnly.set(`${menu}/${action}`, [
-      `Dynamic routing state. CHR 7.26rc4 rejected set and reset on readable live IDs. Review the matching ${ospf ? "/routing/ospf/interface-template" : "/routing/isis/interface-template"} before changing link settings.`,
+      `Dynamic routing state. CHR 7.26rc4 rejected ${ospf ? "set and reset" : "set, reset and unset"} on readable live IDs. Review the matching ${ospf ? "/routing/ospf/interface-template" : "/routing/isis/interface-template"} before changing link settings.`,
       "read_routeros_table",
       `${menu} and fields=${JSON.stringify(tableSummaryFields[menu].split(","))}`,
     ]);

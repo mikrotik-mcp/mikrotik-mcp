@@ -1110,6 +1110,7 @@ export const settingsOidMenus = new Set([
   "/system/health/settings",
 ]);
 
+export const isisPrintModes = ["detail", "terse", "value-list"] as const;
 export const printModes = [
   "basic",
   "advanced",
@@ -2989,6 +2990,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/routing/igmp-proxy/interface/set", "update_igmp_proxy_interface"],
   ["/routing/igmp-proxy/print", "get_igmp_proxy_settings"],
   ["/routing/igmp-proxy/set", "update_igmp_proxy_settings"],
+  ["/routing/isis/interface/print", "list_isis_instances"],
   ["/routing/isis/lsp/print", "list_isis_instances"],
   ["/routing/isis/neighbor/print", "list_isis_instances"],
   ["/routing/nexthop/print", "get_routing_nexthop_stats"],

@@ -266,7 +266,14 @@ Use `list_ospf_neighbors` with the exact `state_filter` (for example `Full`). Fo
 
 For IS-IS, select `view=neighbor` or `view=lsp` in `list_isis_instances` and use `level_filter=l1` or `l2`. Select `view=interface` for current timers and metrics. Edit the matching interface template to change them. The live interfaces, adjacencies and LSPs are read-only.
 
-On two connected CHR 7.26rc4 guests, the console advertised `reset` but rejected live IDs in the IS-IS interface, neighbor and LSP tables and the OSPF neighbor table. `find_tools` gives a read-only projection of each table. Use the matching interface template to change link settings.
+For all five IS-IS tables, `print_mode` accepts `detail`, `terse` and `value-list`.
+Set `show_ids=true` to identify a row for a subsequent read. Use `detail` or
+`terse` because `value-list` omits IDs. For example, `/routing isis neighbor print terse show-ids where instance=igp and level-type=l2` selects `view=neighbor`,
+`print_mode=terse`, `show_ids=true`, `instance_filter=igp` and `level_filter=l2`.
+LSPs use `level` for the same filter. An ID in a live table belongs to that
+table. Look up the template ID separately before editing a template.
+
+On two connected CHR 7.26rc4 guests, the console advertised `reset` but rejected live IDs in the IS-IS interface, neighbor and LSP tables and the OSPF neighbor table. On the three IS-IS runtime tables, both `unset` and `set !field` also failed for all 22 advertised fields. `find_tools` gives a read-only projection of each table. Use the matching interface template to change link settings.
 
 For [IS-IS interface templates](https://manual.mikrotik.com/docs/cli-reference/routing/isis/interface-template/), give the exact instance name when adding a template or changing its instance. For `interfaces`, use comma-separated exact interface names, interface list names or stable IDs. The tools resolve them before writing and verify the stored names in order. RouterOS can interpret an abbreviation like `eth` as `ether1`.
 

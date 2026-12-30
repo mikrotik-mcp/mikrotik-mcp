@@ -919,6 +919,25 @@ test("OSPF neighbor and LSA filters preserve exact names, router IDs and absent 
     '/routing ospf lsa print where instance="v2" type="router" originator="192.0.2.2" id="192.0.2.2" !self-originated',
   );
 });
+test("IS-IS prints the requested format and IDs before exact filters", async () => {
+  const list = (options: Record<string, unknown>) => run("list_isis_instances", options);
+  await list({
+    view: "neighbor",
+    print_mode: "terse",
+    show_ids: true,
+    instance_filter: "test igp",
+    level_filter: "l1",
+  });
+  await list({ view: "lsp", print_mode: "detail", show_ids: true, level_filter: "l2" });
+  await list({ view: "instance", print_mode: "value-list", instance_filter: "Core" });
+  expect(await list({ print_mode: "value-list", show_ids: true })).toContain("omits row IDs");
+  await expect(list({ print_mode: "terse; /quit" })).rejects.toThrow();
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    '/routing isis neighbor print terse show-ids where instance="test igp" level-type="l1"',
+    '/routing isis lsp print detail show-ids where level="l2"',
+    '/routing isis instance print value-list where name="Core"',
+  ]);
+});
 test("IS-IS selects the right level field without reading unrelated tables", async () => {
   for (const view of ["lsp", "neighbor", "interface"]) {
     const level = view === "interface" ? {} : { level_filter: "l2" };

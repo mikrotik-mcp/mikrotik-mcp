@@ -9,6 +9,15 @@
       "type": "string",
       "enum": ["summary", "instance", "interface-template", "interface", "neighbor", "lsp"]
     },
+    "print_mode": {
+      "description": "RouterOS print format for each selected table. Defaults to detail except for native LSP output.",
+      "type": "string",
+      "enum": ["detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Show RouterOS row IDs in detail or terse output. Incompatible with value-list.",
+      "type": "boolean"
+    },
     "instance_filter": {
       "description": "Exact IS-IS instance name.",
       "type": "string",

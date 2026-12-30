@@ -415,7 +415,42 @@ describe("find_tools", () => {
     ],
     ["/system/gps/print", "get_system_gps", { view: "settings" }],
     ["/routing isis lsp print", "list_isis_instances", { view: "lsp" }],
-    ["/routing/isis/neighbor/print detail", "list_isis_instances", { view: "neighbor" }],
+    [
+      "/routing/isis/neighbor/print detail",
+      "list_isis_instances",
+      { view: "neighbor", print_mode: "detail" },
+    ],
+    [
+      "/routing isis interface print show-ids",
+      "list_isis_instances",
+      { view: "interface", show_ids: true },
+    ],
+    [
+      "/routing isis instance print value-list where name=Core",
+      "list_isis_instances",
+      { view: "instance", print_mode: "value-list", instance_filter: "Core" },
+    ],
+    [
+      "/routing isis interface-template print show-ids terse where instance=Core",
+      "list_isis_instances",
+      { view: "interface-template", print_mode: "terse", show_ids: true, instance_filter: "Core" },
+    ],
+    [
+      "/routing isis neighbor print terse show-ids where instance=igp and level-type=l2",
+      "list_isis_instances",
+      {
+        view: "neighbor",
+        print_mode: "terse",
+        show_ids: true,
+        instance_filter: "igp",
+        level_filter: "l2",
+      },
+    ],
+    [
+      "/routing/isis/lsp/print detail where level=l1 and instance=Core",
+      "list_isis_instances",
+      { view: "lsp", print_mode: "detail", level_filter: "l1", instance_filter: "Core" },
+    ],
     ["/container print where name=web.1", "list_containers", { exact_name: "web.1" }],
     [
       "/container print count-only where file=usb1/app.tar",
@@ -439,6 +474,22 @@ describe("find_tools", () => {
       name,
       arguments: args,
     });
+  });
+  test("IS-IS suggestions never replace a partial print match with a broad summary", async () => {
+    for (const suffix of [
+      "value-list show-ids",
+      "detail terse",
+      "terse where level=l2",
+      "detail where instance=x and instance=y",
+      "terse where level-type=l1 or level-type=l2",
+      "terse where .id=*A",
+    ]) {
+      const result = await run("find_tools", {
+        query: `/routing isis neighbor print ${suffix}`,
+        limit: 1,
+      });
+      expect(result).not.toContain('invoke_tool {"name":"list_isis_instances"');
+    }
   });
   test("does not turn unsupported fields or expressions into a broader call", async () => {
     for (const query of [

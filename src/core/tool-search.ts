@@ -48,6 +48,7 @@ import {
   statusOnlyFlags,
   defaultScripts,
   menuPrintModes,
+  isisPrintModes,
   settingsOidMenus,
   printSelectors,
   filterById,
@@ -779,6 +780,36 @@ export function lookupSelection(
   return { tool: table ? "read_routeros_table" : "read_routeros_settings", args };
 }
 
+/** Preserve exact IS-IS table, layout and filters in the suggested invocation. */
+function isisPrintSelection(
+  menu: string,
+  flags: string[],
+  where: string | undefined,
+): InvocationExample | undefined {
+  const view = menu.split("/").at(-1)!;
+  const args: InvocationExample = { view };
+  for (const token of flags) {
+    if (token === "show-ids" && !args.show_ids) args.show_ids = true;
+    else if (!args.print_mode && isisPrintModes.some((mode) => mode === token))
+      args.print_mode = token;
+    else return;
+  }
+  if (args.print_mode === "value-list" && args.show_ids) return;
+  if (where === undefined) return args;
+  const instance = view === "instance" ? "name" : "instance";
+  const level = view === "neighbor" ? "level-type" : view === "lsp" ? "level" : undefined;
+  const match = tableFilters(where, level ? [instance, level] : [instance], menu);
+  if (!match || match.id) return;
+  for (const { field, value } of match.filters) {
+    if (typeof value !== "string" || !value || value.trim() !== value) return;
+    if (field === instance && !args.instance_filter) args.instance_filter = value;
+    else if (field === level && !args.level_filter && (value === "l1" || value === "l2"))
+      args.level_filter = value;
+    else return;
+  }
+  return args;
+}
+
 /** Only translate a complete print selection. Never discard filters to produce a broader example. */
 export function printSelection(
   query: string,
@@ -789,12 +820,10 @@ export function printSelection(
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
-  if (
-    where === undefined &&
-    (pos === tokens.length - 1 || (pos === tokens.length - 2 && tokens[pos + 1] === "detail")) &&
-    /^\/routing\/isis\/(?:instance|interface-template|interface|neighbor|lsp)$/.test(menu)
-  )
-    return { tool: "list_isis_instances", args: { view: menu.split("/").at(-1)! } };
+  if (dedicatedOperations.get(`${menu}/print`) === "list_isis_instances") {
+    const selection = isisPrintSelection(menu, tokens.slice(pos + 1), where);
+    if (selection) return { tool: "list_isis_instances", args: selection };
+  }
   if (pos === tokens.length - 1 && where === undefined) return;
   const table = Object.hasOwn(tableQueryFields, menu);
   if (!table && !Object.hasOwn(settingsQueryFields, menu)) return;

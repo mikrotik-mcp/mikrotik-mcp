@@ -2,6 +2,7 @@
 import { cliOptions } from "./_cli-options";
 import { resolveInterfaceRefs } from "./_interface-refs";
 import { z } from "zod";
+import { isisPrintModes } from "../core/routeros-menus";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
@@ -111,6 +112,16 @@ export const routingIsisTools: ToolModule = [
         .enum(["summary", "instance", "interface-template", "interface", "neighbor", "lsp"])
         .default("summary")
         .describe("Select a single table or the combined instance, template and neighbor summary."),
+      print_mode: z
+        .enum(isisPrintModes)
+        .optional()
+        .describe(
+          "RouterOS print format for each selected table. Defaults to detail except for native LSP output.",
+        ),
+      show_ids: z
+        .boolean()
+        .optional()
+        .describe("Show RouterOS row IDs in detail or terse output. Incompatible with value-list."),
       instance_filter: label.optional().describe("Exact IS-IS instance name."),
       level_filter: z
         .enum(["l1", "l2"])
@@ -123,6 +134,8 @@ export const routingIsisTools: ToolModule = [
     },
     async handler(a, ctx) {
       const view = a.view ?? "summary";
+      if (a.show_ids && a.print_mode === "value-list")
+        return "Error: RouterOS omits row IDs in value-list. Use detail or terse with show_ids.";
       if (a.include_lsp && view !== "summary" && view !== "lsp")
         return "Error: Use include_lsp only for the summary.";
       if (a.level_filter && !["summary", "neighbor", "lsp"].includes(view))
@@ -146,9 +159,11 @@ export const routingIsisTools: ToolModule = [
           filters.push(`${menu === "instance" ? "name" : "instance"}=${quoted(a.instance_filter)}`);
         if (a.level_filter && (menu === "neighbor" || menu === "lsp"))
           filters.push(`${menu === "neighbor" ? "level-type" : "level"}=${quoted(a.level_filter)}`);
-        const cmd = new Cmd(
-          `/routing isis ${menu} print${menu === "lsp" ? "" : " detail"}${whereClause(filters)}`,
-        );
+        const format = a.print_mode ?? (menu === "lsp" ? undefined : "detail");
+        const cmd = new Cmd(`/routing isis ${menu} print`)
+          .raw(format)
+          .raw(a.show_ids ? "show-ids" : undefined)
+          .raw(whereClause(filters).trim());
         const result = await executeMikrotikCommand(cmd.build(), ctx);
         if (looksLikeError(result))
           return `Error: IS-IS ${menu} unavailable. Check the RouterOS version and permissions.`;
