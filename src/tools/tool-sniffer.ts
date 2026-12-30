@@ -1,9 +1,97 @@
 import { DANGEROUS, WRITE_IDEMPOTENT, WRITE, READ, defineTool } from "../core/registry";
 /** Packet sniffer — `/tool sniffer`. */
 import { z } from "zod";
+import { cliOptions } from "./_cli-options";
+import { monitorOptions, monitorTiming } from "./_monitor";
+import { summaryFields } from "../core/routeros-menus";
+import { trafficIpProtocol, trafficMacProtocol, trafficPortName } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import {
+  whereClause,
+  hasConsoleError,
+  looksLikeError,
+  isEmpty,
+  Cmd,
+  quoted,
+} from "../core/routeros";
+
+const sampleInterface = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .refine((v) => !/[,*\p{Cc}]/u.test(v) && v.toLowerCase() !== "all", "Choose a named interface");
+const sampleColumns = summaryFields["/tool/sniffer"]!.values.split(" ");
+const defaultColumns = ["interface", "time", "dir", "protocol", "size"];
+
+/** Validate each entry separately so exclusions cannot hide malformed filters. */
+function entries(accept: (value: string) => boolean, help: string) {
+  return z
+    .string()
+    .min(1)
+    .max(1024)
+    .refine(
+      (list) =>
+        list.split(",").every((item) => accept(item.startsWith("!") ? item.slice(1) : item)),
+      "Invalid filter entry",
+    )
+    .describe(`${help} Separate entries with commas. Prefix an entry with ! to exclude it.`);
+}
+const ipv4 = z.union([z.ipv4(), z.cidrv4()]);
+const ipv6 = z.union([z.ipv6(), z.cidrv6()]);
+const ip4Filter = entries((v) => ipv4.safeParse(v).success, "IPv4 address or prefix.");
+const ip6Filter = entries((v) => ipv6.safeParse(v).success, "IPv6 address or prefix.");
+const macFilter = entries((v) => {
+  const parts = v.split("/");
+  return parts.length <= 2 && parts.every((p) => z.mac().safeParse(p).success);
+}, "MAC address, optionally followed by / and a MAC mask.");
+
+/** Accept CLI numbers and named protocols without allowing a wildcard to widen the sample. */
+function numericEntries(max: number, help: string, names?: z.ZodType<string>) {
+  return z.union([
+    z.number().int().min(0).max(max),
+    entries(
+      (v) =>
+        (/^(?:\d+|0x[\da-fA-F]+)$/.test(v) && Number(v) <= max) ||
+        (v !== "any" && names?.safeParse(v).success === true),
+      help,
+    ),
+  ]);
+}
+const portFilter = numericEntries(65535, "Port number or RouterOS service name.", trafficPortName);
+const sampleFilters = cliOptions({
+  "ip-address": ip4Filter,
+  "src-ip-address": ip4Filter,
+  "dst-ip-address": ip4Filter,
+  "ipv6-address": ip6Filter,
+  "src-ipv6-address": ip6Filter,
+  "dst-ipv6-address": ip6Filter,
+  "mac-address": macFilter,
+  "src-mac-address": macFilter,
+  "dst-mac-address": macFilter,
+  "mac-protocol": numericEntries(65535, "MAC protocol name or EtherType.", trafficMacProtocol),
+  "ip-protocol": numericEntries(255, "IP protocol number or name.", trafficIpProtocol),
+  port: portFilter,
+  "src-port": portFilter,
+  "dst-port": portFilter,
+  "vlan-id": numericEntries(4095, "VLAN ID."),
+  cpu: numericEntries(4294967295, "CPU core number."),
+  size: z.union([
+    z.number().int().min(0).max(65535),
+    entries((v) => {
+      const m = /^(\d+|0x[\da-fA-F]+)(?:-(\d+|0x[\da-fA-F]+))?$/.exec(v);
+      return (
+        !!m &&
+        Number(m[1]) <= 65535 &&
+        (m[2] === undefined || (Number(m[1]) <= Number(m[2]) && Number(m[2]) <= 65535))
+      );
+    }, "Frame size in bytes or an ascending range such as 64-256."),
+  ]),
+  "operator-between-entries": z
+    .enum(["or", "and"])
+    .describe("How entries of the same filter combine. RouterOS defaults to or."),
+});
 
 export const snifferTools: ToolModule = [
   defineTool({
@@ -270,34 +358,103 @@ export const snifferTools: ToolModule = [
     title: "Read a short interface traffic sample",
     annotations: DANGEROUS,
     description:
-      "Brief /tool sniffer quick diagnostic for one authorized interface. Returns only timing, direction, protocol and size metadata. One to ten seconds, at most 50 displayed rows. No payload, files, streaming or persistent configuration changes.",
+      "Sample metadata on explicitly authorized interfaces for one to ten seconds. Filters apply only to this sample. Choose address columns explicitly in proplist. No frame contents, files or streaming. The sniffer must be idle.",
     inputSchema: {
-      interface: z
-        .string()
-        .trim()
+      ...sampleFilters.schema,
+      interface: sampleInterface,
+      additional_interfaces: z
+        .array(sampleInterface)
         .min(1)
-        .max(80)
-        .refine((v) => !/[,*]/.test(v) && v.toLowerCase() !== "all", "Choose one interface"),
+        .max(15)
+        .optional()
+        .describe("Additional authorized interfaces for the same sample."),
+      proplist: z
+        .array(z.enum(sampleColumns))
+        .min(1)
+        .max(sampleColumns.length)
+        .optional()
+        .describe(
+          "Distinct metadata columns. Defaults to interface, time, dir, protocol and size.",
+        ),
+      freeze_frame_interval: monitorOptions.freeze_frame_interval,
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return an array of metadata rows. Native time is in microseconds on 7.25.3 and 7.26rc4, milliseconds on 7.17.2.",
+        ),
+      show_frame: z
+        .literal(false)
+        .optional()
+        .describe("Always off for this metadata-only diagnostic."),
       seconds: z.number().int().min(1).max(10).default(3),
       rows: z.number().int().min(1).max(50).default(20),
       direction: z.enum(["rx", "tx", "any"]).default("any"),
       confirm: z.boolean(),
     },
     async handler(a, ctx) {
-      if (!a.confirm) return "Error: Confirm sampling this interface.";
-      const check = new Cmd("/interface print count-only where").set("name", a.interface);
-      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-        return "Error: Expected one matching interface.";
+      if (!a.confirm) return "Error: Confirm sampling the selected interfaces.";
+      const interfaces = [a.interface, ...(a.additional_interfaces ?? [])];
+      const columns: string[] = a.proplist ?? defaultColumns;
+      if (
+        new Set(interfaces).size !== interfaces.length ||
+        new Set(columns).size !== columns.length
+      )
+        return "Error: Choose distinct interfaces and columns.";
+      const timing = monitorTiming(undefined, undefined, a.freeze_frame_interval);
+      if (typeof timing === "string") return timing;
+      if (timing.refreshMs && timing.refreshMs > a.seconds * 1000)
+        return "Error: Refresh interval must fit within the requested sample.";
+      const check = new Cmd("/interface print count-only where");
+      for (const [index, name] of interfaces.entries())
+        check.raw(index ? "or" : undefined).set("name", name);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== String(interfaces.length))
+        return "Error: Expected all named interfaces to exist.";
       const cmd = new Cmd("/tool sniffer quick")
-        .set("interface", a.interface)
+        .set("interface", interfaces.join(","))
         .set("duration", `${a.seconds}s`)
         .set("rows", a.rows)
-        .set("proplist", "interface,time,dir,protocol,size")
+        .bool("show-frame", false)
+        .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
+        .set("proplist", columns.join(","))
         .raw("without-paging");
       if (a.direction !== "any") cmd.set("direction", a.direction);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: (a.seconds + 5) * 1000 });
-      if (looksLikeError(raw)) return "Error: Unable to sample traffic.";
-      return isEmpty(raw) ? "No traffic observed in this sample." : raw;
+      sampleFilters.append(cmd, a);
+      const failure =
+        "Error: Unable to sample traffic. Check the filters and whether the sniffer is already running.";
+      try {
+        const raw = await executeMikrotikCommand(
+          a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: (a.seconds + 5) * 1000 },
+        );
+        if (hasConsoleError(raw) || looksLikeError(raw)) return failure;
+        if (!a.as_value) {
+          // SSH may deliver a full screen on each refresh. Keep only the final screen.
+          const screen = raw.slice(Math.max(0, raw.lastIndexOf("Columns:"))).trim();
+          return isEmpty(screen) ? "No traffic observed in this sample." : screen;
+        }
+        const value: unknown = JSON.parse(raw);
+        if (value === null) return "[]";
+        const rows = z
+          .array(
+            z.record(
+              z.string(),
+              z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]),
+            ),
+          )
+          .max(a.rows)
+          .parse(Array.isArray(value) ? value : [value]);
+        return JSON.stringify(
+          rows.map((row) =>
+            Object.fromEntries(
+              columns.filter((k) => Object.hasOwn(row, k)).map((k) => [k, row[k]]),
+            ),
+          ),
+        );
+      } catch {
+        return failure;
+      }
     },
   }),
 ];

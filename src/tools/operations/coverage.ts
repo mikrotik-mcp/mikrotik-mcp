@@ -105,6 +105,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/package/uninstall": "numbers",
   "/system/package/unschedule": "numbers",
   "/iot/bluetooth/decode-ad": "data key as-value",
+  "/tool/sniffer/quick":
+    "interface direction duration rows proplist without-paging as-value freeze-frame-interval show-frame mac-address src-mac-address dst-mac-address mac-protocol ip-protocol ip-address src-ip-address dst-ip-address ipv6-address src-ipv6-address dst-ipv6-address port src-port dst-port vlan-id operator-between-entries cpu size",
   "/tool/sniffer/save": "file-name",
   "/interface/wifi/roam": "addr",
   "/interface/wireless/setup-repeater":
@@ -456,15 +458,6 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     add("redeem_hotspot_voucher", ["ip", "mac-address", "user", "password", "domain"]);
   if (path === "/system/keymat-provider/qkd-get-status")
     add("check_qkd_provider", ["numbers", "sae-id"]);
-  if (path === "/tool/sniffer/quick")
-    add("quick_sniffer", [
-      "interface",
-      "direction",
-      "duration",
-      "rows",
-      "proplist",
-      "without-paging",
-    ]);
   if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
   if (path === "/snmp/send-trap") add("check_snmp_health", ["oid", "type", "value"]);
   if (path === "/tool/fetch") {

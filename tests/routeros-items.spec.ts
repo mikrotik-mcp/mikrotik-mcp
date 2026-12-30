@@ -1489,6 +1489,33 @@ test.each([
   },
 );
 
+test("quick field discovery excludes frame data and never starts a sample", async () => {
+  command.mockResolvedValueOnce(
+    '[{"type":"completion","completion":"protocol"},{"type":"completion","completion":"raw"}]',
+  );
+  const doc = JSON.parse(
+    z.string().parse(
+      await run("describe_routeros_fields", {
+        menu: "/tool/sniffer",
+        operation: "quick",
+        live: true,
+      }),
+    ),
+  );
+  expect(doc.monitor).toEqual({
+    tool: "quick_sniffer",
+    id_required: false,
+    selector_key: "interface",
+  });
+  expect(doc.fields).toHaveLength(21);
+  expect(doc.fields.filter((f: { advertised: boolean }) => f.advertised)).toEqual([
+    { name: "protocol", input_key: "proplist", advertised: true },
+  ]);
+  expect(doc.fields).not.toContainEqual(expect.objectContaining({ name: "raw" }));
+  expect(command.mock.calls[0]![0]).toContain('input="/tool sniffer quick proplist="');
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("disk test columns come from completion without starting disk I/O", async () => {
   const input = { menu: "/disk", operation: "test", live: true };
   const fields = [

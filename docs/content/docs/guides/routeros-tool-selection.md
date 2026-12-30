@@ -176,6 +176,32 @@ On RouterOS 7, use whole milliseconds. Duration and interval each accept 20ms th
 
 Use `as_value: true` for one JSON object. RouterOS returns one object even with a duration. Values keep native types and units. In CHR tests, `free-memory` used KiB on 7.25.3 and bytes on 7.26rc4. The plain text includes units. Use the default single text sample on RouterOS 6. The monitor tool excludes script hooks and router file output.
 
+### Sample packet metadata
+
+Use `quick_sniffer` only on interfaces you have permission to inspect. The [RouterOS quick command](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/quick/) needs an idle sniffer. The tool always supplies an interface filter. Specify all filters for this call because RouterOS ignores saved filters when a filter is provided. Saved settings stay unchanged.
+
+```json
+{
+  "interface": "ether2",
+  "direction": "tx",
+  "ip_protocol": "icmp",
+  "dst_ip_address": "192.0.2.2",
+  "size": "64-100",
+  "seconds": 2,
+  "rows": 5,
+  "freeze_frame_interval": "200ms",
+  "proplist": ["interface", "time", "protocol", "size"],
+  "as_value": true,
+  "confirm": true
+}
+```
+
+- Choose a named interface and optionally list up to 15 more in `additional_interfaces`. Including both a bridge and its port can show a packet twice. Samples last 1–10 seconds and return at most 50 rows. The display refresh must fit within the sample.
+- Use `ip_address`, `ipv6_address`, `mac_address` or `port` for either endpoint. Prefix these keys with `src_` or `dst_` for one endpoint. Use CIDR for IP networks and a full MAC mask after `/` for MAC addresses. Other filters include `mac_protocol`, `ip_protocol`, `vlan_id`, `cpu` and `size`.
+- Separate entries with commas. Prefix an entry with `!` to exclude it. Set `operator_between_entries` to `or` (default) or `and` within each filter. Only `size` accepts ranges. For ports, use numbers or service names such as `"dns,https"`.
+- The default columns are `interface,time,dir,protocol,size`. Request addresses explicitly. The tool forces `show-frame=no` and excludes `raw`. Discover available columns with `describe_routeros_fields` using `menu="/tool/sniffer"`, `operation="quick"` and `live=true`. This lookup does not start a sample.
+- Text shows the final screen. With `as_value=true`, expect an array, including `[]` for an empty sample. Packets may omit inapplicable fields. Native `time` values were in microseconds on 7.25.3 and 7.26rc4. On 7.17.2 they were in milliseconds and `ecn` was unavailable.
+
 ### Read interface and disk traffic
 
 Use `describe_routeros_fields` with `operation: "monitor-traffic"` and either `menu: "/interface"` or `menu: "/disk"`. Both tools support the same sampling bounds as status monitors. Omit `as_value` for repeated text readings.

@@ -20,6 +20,9 @@ import {
   eventScriptName,
   portNumber,
   tlsVersion,
+  trafficPortName,
+  trafficIpProtocol,
+  trafficMacProtocol,
   unsetProperties,
 } from "../core/schema";
 import { routerOSDurationNanos } from "../core/routeros-time";
@@ -363,40 +366,6 @@ function torchAddress(schema: z.ZodType<string>, description: string) {
 }
 const torchIPv4 = z.union([z.ipv4(), z.cidrv4()]);
 const torchIPv6 = z.union([z.ipv6(), z.cidrv6()]);
-// Torch accepts RouterOS service and protocol names from the 7.25 and 7.26 consoles.
-const torchPortName = z.enum(
-  `any acap activision afpovertcp agentx aol apple-licman appleqtc appleqtcsrvr appleugcontrol
-arcp asia asip-webadmin asipregistry aurp auth avt-profile-1 avt-profile-2 bdp bftp bgp biff
-bootpc bootps btserv buddyphone ccmail cfdptkt chargen cops cpq-wbem csnet-ns daytime dict
-discard discovery distributed-net dixie dlsrap dlsrpn dlswpn dns dns2go doom dsp dtspcd echo
-epmap eppc esro-emsdp esro-gen etftp fcp-addr-srvr1 fcp-addr-srvr2 fcp-cics-gw1 fcp-srvr-inst1
-fcp-srvr-inst2 finger ftp ftp-data glimpse gopher h323gatestat h323hostcall half-life hbci
-hostname hotsync-1 hotsync-2 hsrp htcp http http-alt https ica icabrowser icpv2 icq imail-www
-imap3 imaps ipp irc isakmp iso-tsap kerberos klogin l2tp ldap ldaps link linuxconf liquidaudio
-lotusnote lpr mac-srvr-admin madcap matip-type-a matip-type-b mc-ftp mgcp-callagent
-mgcp-gateway microcom-sbp mobileip mountd mpp ms-rpc ms-sql-m ms-sql-s ms-streaming
-ms-wbt-server msbd msg-auth msg-icp msql mtp mysql mzap name napster napster-2 napster-3
-net-assistant netbios-dgm netbios-ns netbios-ssn netrek netstat nextstep nfile nfs nicname
-nntp nntps ntp odette-ftp odmr oracle-sql pcanywheredata pcanywherestat pdap-np pgp5-key
-photuris pop2 pop3 pop3s poppassd pptp prospero-np pwdgen qotd quake quake-world quake3 radius
-radius-acct rap re-mail-ck realsecure reftek rip ripng rje rlogin rlp rrp rsvp-tunnel rtp rtsp
-rwhois rwp secureid sftp sgmp sift-uft sip slmail smb smtp smux snmp snpp socks sql*net
-sql-net squid ssh statsrv sunrpc supdup swat syslog systat t.120 tacacs talk tcp-id-port
-tcpmux telnet tftp tftp-mcast timbuktu timbuktu-srv1 timbuktu-srv2 timbuktu-srv3 timbuktu-srv4
-time tinc tlisrv uls unreal uucp-path vemmi veracity virtualuser vmnet vnc-1 vnc-2 webobjects
-whois++ winbox winbox-old winbox-old-tls wingate wlbs xdmcp yahoo z39.50`.split(/\s+/),
-);
-const torchIpProtocol = z.enum(
-  `any dccp ddp egp encap etherip ggp gre hmp icmp icmpv6 idpr-cmtp igmp ipencap ipip ipsec-ah
-ipsec-esp ipv6-encap ipv6-frag ipv6-nonxt ipv6-opts ipv6-route iso-tp4 l2tp ospf pim pup rdp
-rspf rsvp sctp st tcp udp udp-lite vmtp vrrp xns-idp xtp`.split(/\s+/),
-);
-const torchMacProtocol = z.enum(
-  `any 802.2 arp capsman dot1x homeplug-av ip ipv6 ipx lacp lldp loop-protect macsec
-mpls-multicast mpls-unicast mvrp packing-compr packing-simple pppoe pppoe-discovery rarp romon
-service-vlan vlan`.split(/\s+/),
-);
-
 const udpPacketSize = z
   .union([
     bandwidthPacketSize,
@@ -969,11 +938,11 @@ export const networkToolTools: ToolModule = [
     inputSchema: {
       interface: z.string().min(1),
       ip_protocol: z
-        .union([torchIpProtocol, z.number().int().min(0).max(255)])
+        .union([trafficIpProtocol, z.number().int().min(0).max(255)])
         .optional()
         .describe("IP protocol name, number or any."),
       port: z
-        .union([z.number().int().min(1).max(65535), torchPortName])
+        .union([z.number().int().min(1).max(65535), trafficPortName])
         .optional()
         .describe("One port on either end of a flow, RouterOS service name or any."),
       src_address: torchAddress(torchIPv4, "Far-side IPv4 host or prefix."),
@@ -981,7 +950,7 @@ export const networkToolTools: ToolModule = [
       src_address6: torchAddress(torchIPv6, "Far-side IPv6 host or prefix."),
       dst_address6: torchAddress(torchIPv6, "Other end of the IPv6 flow, host or prefix."),
       mac_protocol: z
-        .union([torchMacProtocol, z.number().int().min(1536).max(65535)])
+        .union([trafficMacProtocol, z.number().int().min(1536).max(65535)])
         .optional()
         .describe(
           "MAC protocol name or decimal EtherType. Use ip for IPv4, ipv6 for IPv6 or any for both.",

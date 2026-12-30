@@ -17304,7 +17304,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17779,6 +17779,7 @@
               "/interface/ethernet/switch/qos",
               "/queue",
               "/system/resource",
+              "/tool/sniffer",
               "/console",
               "/interface/lte/esim",
               "/interface/w60g",
@@ -17812,6 +17813,7 @@
               "monitor-peers",
               "check",
               "inspect",
+              "quick",
               "test",
               "cable-test",
               "firmware-upgrade",
@@ -76494,15 +76496,251 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Brief /tool sniffer quick diagnostic for one authorized interface. Returns only timing, direction, protocol and size metadata. One to ten seconds, at most 50 displayed rows. No payload, files, streaming or persistent configuration changes.",
+      "description": "Sample metadata on explicitly authorized interfaces for one to ten seconds. Filters apply only to this sample. Choose address columns explicitly in proplist. No frame contents, files or streaming. The sniffer must be idle.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "ip_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "IPv4 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "src_ip_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "IPv4 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "dst_ip_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "IPv4 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "ipv6_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "IPv6 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "src_ipv6_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "IPv6 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "dst_ipv6_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "IPv6 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "mac_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "MAC address, optionally followed by / and a MAC mask. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "src_mac_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "MAC address, optionally followed by / and a MAC mask. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "dst_mac_address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "MAC address, optionally followed by / and a MAC mask. Separate entries with commas. Prefix an entry with ! to exclude it."
+          },
+          "mac_protocol": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "MAC protocol name or EtherType. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "ip_protocol": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "IP protocol number or name. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "Port number or RouterOS service name. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "src_port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "Port number or RouterOS service name. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "dst_port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "Port number or RouterOS service name. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "vlan_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4095
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "VLAN ID. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "cpu": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "CPU core number. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "description": "Frame size in bytes or an ascending range such as 64-256. Separate entries with commas. Prefix an entry with ! to exclude it."
+              }
+            ]
+          },
+          "operator_between_entries": {
+            "type": "string",
+            "enum": ["or", "and"],
+            "description": "How entries of the same filter combine. RouterOS defaults to or."
+          },
           "interface": {
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "additional_interfaces": {
+            "description": "Additional authorized interfaces for the same sample.",
+            "minItems": 1,
+            "maxItems": 15,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "proplist": {
+            "description": "Distinct metadata columns. Defaults to interface, time, dir, protocol and size.",
+            "minItems": 1,
+            "maxItems": 21,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "interface",
+                "time",
+                "num",
+                "dir",
+                "src-mac",
+                "dst-mac",
+                "vlan",
+                "src-address",
+                "dst-address",
+                "protocol",
+                "size",
+                "cpu",
+                "fp",
+                "dscp",
+                "ecn",
+                "fragment-offset",
+                "identification",
+                "ip-header-size",
+                "ip-packet-size",
+                "tcp-flags",
+                "ttl"
+              ]
+            }
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "as_value": {
+            "description": "Return an array of metadata rows. Native time is in microseconds on 7.25.3 and 7.26rc4, milliseconds on 7.17.2.",
+            "type": "boolean"
+          },
+          "show_frame": {
+            "description": "Always off for this metadata-only diagnostic.",
+            "type": "boolean",
+            "const": false
           },
           "seconds": {
             "default": 3,

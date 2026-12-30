@@ -988,6 +988,7 @@ export const summaryFields: Readonly<
       operation:
         | "show"
         | "monitor-peers"
+        | "quick"
         | "check"
         | "inspect"
         | "test"
@@ -1003,6 +1004,11 @@ export const summaryFields: Readonly<
     }
   >
 > = {
+  "/tool/sniffer": {
+    operation: "quick",
+    values:
+      "interface time num dir src-mac dst-mac vlan src-address dst-address protocol size cpu fp dscp ecn fragment-offset identification ip-header-size ip-packet-size tcp-flags ttl",
+  },
   "/console": {
     operation: "inspect",
     values:
@@ -3288,6 +3294,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/ping-speed", "ping_speed"],
   ["/tool/profile", "profile_cpu"],
   ["/tool/sms/send", "send_sms"],
+  ["/tool/sniffer/quick", "quick_sniffer"],
   ["/tool/sniffer/print", "get_sniffer_settings"],
   ["/tool/sniffer/save", "save_sniffer"],
   ["/tool/speed-test", "speed_test"],

@@ -610,7 +610,6 @@ for (const view of ["", ...defaultScripts]) {
 tableRoutes.set("interface ethernet poe settings set", "configure_poe_settings");
 tableRoutes.set("interface ethernet poe set", "manage_poe_port");
 tableRoutes.set("container shell", "exec_container_command");
-tableRoutes.set("tool sniffer quick", "quick_sniffer");
 tableRoutes.set("ip dhcp-server alert add", "add_dhcp_alert");
 function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
