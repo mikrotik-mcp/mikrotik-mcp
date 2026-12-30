@@ -2506,7 +2506,7 @@ test("file shares accept displayed paths and finite router timestamps", async ()
   };
   for (const path of ["/", "//usb1", "/usb1/..", "/a/./b", "/a\\b", "/a\nb"])
     expect(() => parse(tool, { ...input, path })).toThrow();
-  for (const expires of ["never", "0m", "2030-02-29 12:00:00", "10:61:00", "1m;quit"])
+  for (const expires of ["0m", "2030-02-29 12:00:00", "10:61:00", "1m;quit"])
     expect(() => parse(tool, { ...input, expires })).toThrow();
   command.mockResolvedValueOnce("*F");
   await run(tool, input);
@@ -2516,6 +2516,135 @@ test("file shares accept displayed paths and finite router timestamps", async ()
   );
   expect(issued()).toContain("expires=$bthTTL");
   expect(issued()).not.toContain('expires="2030-10-01 00:00:00"');
+});
+
+test("permanent shares need explicit permission and exact never readback", async () => {
+  const tool = "manage_back_to_home_file";
+  const input = { action: "add", path: "dir", disabled: true, confirm: true, expires: "never" };
+  const permanent = { ...input, confirm_no_expiry: true };
+  expect(await run(tool, input)).toContain("confirm_no_expiry");
+  expect(await run(tool, { ...permanent, expires: "1h" })).toContain("confirm_no_expiry");
+  expect(await run(tool, { ...permanent, confirm: false })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(tool, permanent)).toContain("verified");
+  expect(command.mock.calls[0]![0]).toContain("disabled=yes expires=never");
+  expect(command.mock.calls[1]![0]).toContain("and expires=never");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await run(tool, {
+      action: "set",
+      id: "*F",
+      expires: "never",
+      confirm_no_expiry: true,
+      confirm: true,
+    }),
+  ).toContain("unconfirmed");
+  expect(issued()).not.toContain("expires!=never");
+});
+
+test("permanent reactivation verifies the lifetime before enabling the reviewed link", async () => {
+  const tool = "set_back_to_home_file_enabled";
+  const input = {
+    id: "*A",
+    path: "dir",
+    enabled: true,
+    expires: "never",
+    expected_allow_uploads: false,
+  };
+  expect(await run(tool, input)).toContain("confirm_no_expiry");
+  const permanent = { ...input, confirm_no_expiry: true };
+  const confirm_target = z
+    .string()
+    .parse(await run(tool, permanent))
+    .split("confirm_target: ")[1];
+  expect(confirm_target).toContain('"never"');
+  expect(await run(tool, { ...input, expires: "30m", confirm_target })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(await run(tool, { ...permanent, confirm_target })).toContain("State verified");
+  expect(command.mock.calls[0]![0]).toMatch(
+    /set numbers=\*A expires=never.*value-name=expires\] = "never".*expiry mismatch.*enable numbers=\*A/,
+  );
+});
+
+test("share path edits clear inherited upload rights and permit uploads only on directories", async () => {
+  const tool = "manage_back_to_home_file";
+  const change = {
+    action: "set",
+    id: "*F",
+    path: "/disk/photo.jpg",
+    expires: "1.5h",
+    confirm: true,
+  };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run(tool, change)).toContain("verified");
+  expect(command.mock.calls[1]![0]).toContain("path=disk/photo.jpg allow-uploads=no expires=5400s");
+  expect(command.mock.calls[1]![0]).toMatch(/bthStored.*bthStart.*bthTTL/);
+  expect(command.mock.calls[2]![0]).toContain("path=/disk/photo.jpg and allow-uploads=no");
+  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run(tool, { ...change, allow_uploads: true })).toContain("directory");
+  expect(command.mock.calls[1]![0]).toContain("type=directory and name=disk/photo.jpg");
+  expect(issued()).not.toContain("back-to-home-file set");
+  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run(tool, { ...change, path: undefined, allow_uploads: true })).toContain(
+    "directory",
+  );
+  expect(command.mock.calls[1]![0]).toContain(
+    "[:pick [/ip cloud back-to-home-file get number=*F value-name=path] 1 256]",
+  );
+  expect(issued()).not.toMatch(/key|url|back-to-home-file set/);
+});
+test("file share expiry accepts whole seconds in RouterOS formats without rounding", async () => {
+  for (const [input, expires] of [
+    ["90", "90s"],
+    ["1:30", "5400s"],
+    ["1h30", "3630s"],
+    ["0.25m", "15s"],
+    ["5000ms", "5s"],
+    ["1d00:01:00", "86460s"],
+  ]) {
+    expect(
+      parse("manage_back_to_home_file", { action: "add", confirm: true, expires: input }),
+    ).toMatchObject({ expires });
+    expect(parse("add_back_to_home_user", { name: "guest", expires: input })).toMatchObject({
+      expires,
+    });
+  }
+  for (const expires of [
+    "1.00000000000000001s",
+    "1.2s",
+    "200ms",
+    "1:61",
+    "1;quit",
+    "4294967295s",
+    "-1s",
+  ])
+    expect(() =>
+      parse("manage_back_to_home_file", { action: "add", confirm: true, expires }),
+    ).toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("file share discovery explains retained links, permanent expiry and the reset failure", async () => {
+  const menu = "/ip/cloud/back-to-home-file";
+  for (const operation of ["add", "set", "edit"]) {
+    const info = JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation, field: "expires" })),
+    );
+    expect(info.fields[0].input_hint).toContain("confirm_no_expiry=true");
+  }
+  const info = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { menu, operation: "set", field: "path" })),
+  );
+  expect(info.fields[0].input_hint).toContain("original link");
+  expect(await run("describe_routeros_fields", { menu, operation: "reset" })).toContain(
+    "failed to generate a share key",
+  );
+  expect(command).not.toHaveBeenCalled();
 });
 
 test("re-enabling one file share binds its path, upload permission and expiry", async () => {
@@ -2542,7 +2671,7 @@ test("re-enabling one file share binds its path, upload permission and expiry", 
     "[:len [/ip cloud back-to-home-file find where .id=*A and path=/usb1/photos and disabled=yes and allow-uploads=no]]",
   );
   expect(write).toMatch(
-    /set numbers=\*A expires=1h30m\s*; \/ip cloud back-to-home-file enable numbers=\*A/,
+    /set numbers=\*A expires=1h30m\s*;.*bthStored.*expiry mismatch.*\/ip cloud back-to-home-file enable numbers=\*A/,
   );
   expect(command.mock.calls[1]?.[0]).toContain("disabled=no and allow-uploads=no");
   expect(issued()).not.toMatch(/url|key/);

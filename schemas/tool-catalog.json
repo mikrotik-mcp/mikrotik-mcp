@@ -27412,7 +27412,7 @@
               {
                 "type": "string",
                 "maxLength": 48,
-                "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
+                "description": "Positive interval in whole seconds such as 1h30m, 1.5h or 90. Use YYYY-MM-DD HH:MM:SS for router time before the RouterOS 2106 limit."
               },
               {
                 "type": "string",
@@ -27609,7 +27609,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Use read_routeros_table with /ip/cloud/back-to-home-file to check the ID and path. Enabling restores access for holders of the original link. Confirm upload permission and supply a fresh finite expiry. Omit confirm_target to preview locally. Links are never returned.",
+      "description": "Use read_routeros_table with /ip/cloud/back-to-home-file to check the ID and path. Enabling restores access for holders of the original link. Confirm upload permission and supply a fresh expiry. For a permanent link use expires=never and confirm_no_expiry=true. Omit confirm_target to preview locally. Links are never returned.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -27632,9 +27632,22 @@
             "type": "boolean"
           },
           "expires": {
-            "type": "string",
-            "maxLength": 48,
-            "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
+            "description": "Future date in router time, positive whole-second interval, or never with confirm_no_expiry=true.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "description": "Positive interval in whole seconds such as 1h30m, 1.5h or 90. Use YYYY-MM-DD HH:MM:SS for router time before the RouterOS 2106 limit."
+              },
+              {
+                "type": "string",
+                "const": "never"
+              }
+            ]
+          },
+          "confirm_no_expiry": {
+            "description": "Set true only for expires=never. Anyone with the link retains access until you disable or remove the share.",
+            "type": "boolean"
           },
           "confirm_target": {
             "description": "Repeat the exact target from the preview.",
@@ -27656,7 +27669,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Manage a file share without returning URLs. Add requires a file path (optional leading slash) and finite expiry. Copies require disabled=true and get a new link. Use set_back_to_home_file_enabled for state changes.",
+      "description": "Manage a file share without returning URLs. Add requires a file path (optional leading slash) and expiry. Use expires=never only with confirm_no_expiry=true. Copies require disabled=true and get a new link. Changing path keeps the original link and disables uploads unless explicitly requested for a directory. Use set_back_to_home_file_enabled for state changes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -27671,11 +27684,13 @@
             "description": "Stable .id from a fresh listing"
           },
           "path": {
+            "description": "An existing file or directory. On set, anyone with the original link can access the new path when enabled.",
             "type": "string",
             "minLength": 1,
             "maxLength": 255
           },
           "allow_uploads": {
+            "description": "Only for an existing directory. Defaults to false on add or when setting path, even if the old share allowed uploads.",
             "type": "boolean"
           },
           "disabled": {
@@ -27685,9 +27700,22 @@
             "type": "string"
           },
           "expires": {
-            "type": "string",
-            "maxLength": 48,
-            "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
+            "description": "Future date in router time, positive whole-second interval, or never with confirm_no_expiry=true.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "description": "Positive interval in whole seconds such as 1h30m, 1.5h or 90. Use YYYY-MM-DD HH:MM:SS for router time before the RouterOS 2106 limit."
+              },
+              {
+                "type": "string",
+                "const": "never"
+              }
+            ]
+          },
+          "confirm_no_expiry": {
+            "description": "Set true only for expires=never. Anyone with the link retains access until you disable or remove the share.",
+            "type": "boolean"
           },
           "copy_from": {
             "description": "Copy a share by stable ID with disabled=true, a path and fresh expiry. Uploads default to false. Verify the new link before enabling.",

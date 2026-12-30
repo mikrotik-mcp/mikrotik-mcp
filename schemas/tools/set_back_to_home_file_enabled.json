@@ -21,9 +21,22 @@
       "type": "boolean"
     },
     "expires": {
-      "type": "string",
-      "maxLength": 48,
-      "description": "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit."
+      "description": "Future date in router time, positive whole-second interval, or never with confirm_no_expiry=true.",
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 48,
+          "description": "Positive interval in whole seconds such as 1h30m, 1.5h or 90. Use YYYY-MM-DD HH:MM:SS for router time before the RouterOS 2106 limit."
+        },
+        {
+          "type": "string",
+          "const": "never"
+        }
+      ]
+    },
+    "confirm_no_expiry": {
+      "description": "Set true only for expires=never. Anyone with the link retains access until you disable or remove the share.",
+      "type": "boolean"
     },
     "confirm_target": {
       "description": "Repeat the exact target from the preview.",

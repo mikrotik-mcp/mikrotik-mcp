@@ -725,7 +725,13 @@ To copy a user, provide `copy_from` with the stable source ID, a new name, `disa
 
 To copy a file share with `manage_back_to_home_file`, use `action: "add"` with `copy_from`, `disabled: true`, a path and a finite expiry. Uploads default to false. The tool checks that the new link key differs from the original without returning either link.
 
-Use a positive whole-second interval or a future date in `YYYY-MM-DD HH:MM:SS` format in router time. Check the router clock first. On ARM64 CHR 7.25.3, a literal date produced an expiry decades too late. The tools calculate the remaining interval on the router and check the stored date.
+Use a positive interval that resolves to whole seconds, such as `90`, `1.5h` or `1:30`, or a future date in `YYYY-MM-DD HH:MM:SS` format in router time. Check the router clock first. On ARM64 CHR 7.25.3 and 7.26rc4, RouterOS added literal dates to the current time. The tools calculate the remaining interval on the router. For relative intervals they check the stored expiry against the router clock before and after the write.
+
+For [File Share](https://manual.mikrotik.com/docs/network-management/cloud/file-share/), `expires: "never"` requires `confirm_no_expiry: true` in both `manage_back_to_home_file` and `set_back_to_home_file_enabled`. Anyone with the link can access the share whenever it is enabled. Disable or remove it to stop access. Re-enabling restores the original link. Use a finite expiry for temporary access.
+
+Setting `path` keeps the original link. The tool defaults `allow_uploads` to false whenever you supply a path. Explicitly request uploads only for an existing directory. To give a different audience access, create a disabled copy and review it separately.
+
+On ARM64 CHR 7.26rc4, the console listed all six arguments of `/ip/cloud/back-to-home-file/reset`, but reset failed to generate a share key for both files and directories. Use `action: "set"` for changes that should keep the existing link.
 
 ## SSH server settings
 

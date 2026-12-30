@@ -7661,6 +7661,8 @@ export const routerConfigTools: ToolModule = [
         return resetPemHelp;
       if (a.menu === "/certificate" && a.operation === "set" && a.field === "pem")
         return certificatePemHelp;
+      if (a.menu === "/ip/cloud/back-to-home-file" && a.operation === "reset")
+        return "Error: ARM64 CHR 7.26rc4 advertised reset but failed to generate a share key. Use manage_back_to_home_file with action=set to edit the same link, or create a disabled copy for a new link.";
       const alternatives = alternateEditors(a.menu, a.operation);
       const [alternate, ...additional] = alternatives;
       const selected = a.field
@@ -7973,6 +7975,14 @@ export const routerConfigTools: ToolModule = [
                   : undefined;
           const choice =
             creator || a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
+          const shareHint =
+            a.menu !== "/ip/cloud/back-to-home-file"
+              ? undefined
+              : name === "expires"
+                ? "Use a future date in router time or a positive whole-second interval. For never supply confirm_no_expiry=true."
+                : name === "path" || name === "allow-uploads"
+                  ? "Setting path keeps the original link. Uploads default to false on add or when setting path. Set allow_uploads=true only for a directory."
+                  : undefined;
           return {
             name,
             input_key: inputKey,
@@ -8024,7 +8034,8 @@ export const routerConfigTools: ToolModule = [
                                                   ? logEmailNote.trim()
                                                   : a.menu === logActionMenu && name === "script"
                                                     ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
-                                                    : (bgpHint?.description ??
+                                                    : (shareHint ??
+                                                      bgpHint?.description ??
                                                       validator?.description),
             fixed_arguments: variableReset
               ? { request: { action: "variable", reset: true } }

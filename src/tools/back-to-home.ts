@@ -17,7 +17,7 @@ import {
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
-import { exactRouterOSDurationSeconds } from "../core/routeros-time";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { unsetProperties } from "../core/schema";
 
 const menu = "/ip cloud back-to-home-user";
@@ -39,7 +39,8 @@ const sharePath = z
   .refine((v) => !/[\\\r\n\0]/.test(v))
   .refine((v) => !v.split("/").some((part) => !part || part === "." || part === ".."));
 const fileMenu = "/ip cloud back-to-home-file";
-const fileExpiry = z
+const routerNow = '[:totime ([/system clock get date]." ".[/system clock get time])]';
+const finiteExpiry = z
   .string()
   .max(48)
   .refine((v) => {
@@ -50,12 +51,43 @@ const fileExpiry = z
         z.iso.date().safeParse(v.slice(0, 10)).success &&
         z.iso.time({ precision: 0 }).safeParse(v.slice(11)).success
       );
-    const seconds = exactRouterOSDurationSeconds(v);
-    return seconds !== null && seconds > 0 && seconds < 0xffffffff && Number.isSafeInteger(seconds);
+    if (!/^[0-9wdhmsun.:]+$/.test(v) || /:[6-9]\d/.test(v)) return false;
+    const ns = routerOSDurationNanos(v);
+    return ns !== null && ns > 0n && ns < 0xffffffffn * 1000000000n && ns % 1000000000n === 0n;
   }, "Use a finite positive interval or YYYY-MM-DD HH:MM:SS in router time.")
+  .overwrite((v) => {
+    // Normalize extended interval forms without rounding subsecond input.
+    if (v.includes(" ") || /^(?:\d+w)?(?:\d+d)?(?:\d+h)?(?:\d+m)?(?:\d+s)?$/.test(v)) return v;
+    const ns = routerOSDurationNanos(v);
+    return ns === null ? v : `${ns / 1000000000n}s`;
+  })
   .describe(
-    "Positive whole-second interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. Expiry must precede the RouterOS 2106 limit.",
+    "Positive interval in whole seconds such as 1h30m, 1.5h or 90. Use YYYY-MM-DD HH:MM:SS for router time before the RouterOS 2106 limit.",
   );
+const expiryOption = z.union([finiteExpiry, z.literal("never")]);
+const shareExpiry = {
+  expires: expiryOption
+    .optional()
+    .describe(
+      "Future date in router time, positive whole-second interval, or never with confirm_no_expiry=true.",
+    ),
+  confirm_no_expiry: z
+    .boolean()
+    .optional()
+    .describe(
+      "Set true only for expires=never. Anyone with the link retains access until you disable or remove the share.",
+    ),
+};
+function shareExpiryError({
+  expires,
+  confirm_no_expiry,
+}: {
+  expires?: string;
+  confirm_no_expiry?: boolean;
+}) {
+  if ((expires === "never") !== (confirm_no_expiry === true))
+    return "Error: Use expires=never and confirm_no_expiry=true together only for deliberate access without an expiry.";
+}
 // CHR 7.25.3 adds a literal date to the current epoch. Compute the interval on the router.
 function appendExpiry(cmd: Cmd, expires?: string) {
   return expires?.includes(" ") ? cmd.raw("expires=$bthTTL") : cmd.opt("expires", expires);
@@ -63,11 +95,9 @@ function appendExpiry(cmd: Cmd, expires?: string) {
 function withExpiry(cmd: Cmd, expires?: string) {
   if (!expires || expires === "never") return cmd;
   const time = `[:totime ${quoted(expires)}]`;
-  const ttl = expires.includes(" ")
-    ? `(${time} - [:totime ([/system clock get date]." ".[/system clock get time])])`
-    : time;
+  const ttl = expires.includes(" ") ? `(${time} - ${routerNow})` : time;
   // 0xffffffff is the RouterOS "never" sentinel.
-  return new Cmd(`:local bthTTL ${ttl};`)
+  return new Cmd(`:local bthTTL ${ttl}; :local bthStart ${routerNow};`)
     .raw(
       ':if (($bthTTL <= 0s) || (($bthTTL + [:timestamp]) >= 4294967295s)) do={ :put "expired" } else={',
     )
@@ -78,6 +108,26 @@ function expiryMatches(path: string, id: string, date: string) {
   const get = new Cmd(`${path} get`).set("number", id).set("value-name", "expires");
   return `([${get.build()}] = ${quoted(date)})`;
 }
+/** Verify a relative expiry against the router clock on both sides of the write. */
+function verifyInterval(cmd: Cmd, path: string, id?: string) {
+  const get = new Cmd(`${path} get`);
+  if (id) get.set("number", id);
+  else get.raw("number=$bthAdded");
+  get.set("value-name", "expires");
+  return cmd
+    .raw(`:local bthStored [:totime [${get.build()}]];`)
+    .raw(
+      `:if (([:typeof $bthStored] != "time") || ($bthStored < ($bthStart + $bthTTL)) || ($bthStored > (${routerNow} + $bthTTL))) do={ :error "Share expiry mismatch" };`,
+    );
+}
+function expiryWrite(cmd: Cmd, path: string, expires?: string, id?: string) {
+  if (!expires || expires === "never" || expires.includes(" "))
+    return id ? cmd : new Cmd(":put").raw(`[${cmd.build()}]`);
+  if (id) return verifyInterval(cmd.raw(";"), path, id);
+  const added = new Cmd(":local bthAdded").raw(`[${cmd.build()}];`);
+  return verifyInterval(added, path).raw(":put $bthAdded");
+}
+
 const key = z.string().regex(/^[A-Za-z0-9+/]{43}=$/);
 const address = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 const userOptions = cliOptions({
@@ -90,11 +140,9 @@ const userOptions = cliOptions({
   "file-access": z.enum(["disabled", "read-only", "full"]),
   "file-access-path": sharePath,
 });
-const expiry = z
-  .union([fileExpiry, z.literal("never")])
-  .describe(
-    "Creation only. Supply a positive whole-second interval, a router-local date and time, or never.",
-  );
+const expiry = expiryOption.describe(
+  "Creation only. Supply a positive whole-second interval, a router-local date and time, or never.",
+);
 const fields = [
   ".id",
   "name",
@@ -139,14 +187,33 @@ async function writeUser(cmd: Cmd, ctx: ToolContext) {
   }
   return "Error: Failed to confirm Back to Home write. Inspect the user list before retrying.";
 }
+async function uploadDirectory(ctx: ToolContext, path?: string, id?: string) {
+  const check = new Cmd("/file print count-only where type=directory and");
+  if (path) check.set("name", path);
+  else if (id) {
+    // The share has a leading slash. /file names do not.
+    const read = new Cmd(`${fileMenu} get`).set("number", id).set("value-name", "path");
+    check.raw(`name=[:pick [${read.build()}] 1 256]`);
+  } else return false;
+  return (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() === "1";
+}
 const fileInputs = {
   action: z.enum(["add", "set", "remove"]),
   id: rowId.optional(),
-  path: sharePath.optional(),
-  allow_uploads: z.boolean().optional(),
+  path: sharePath
+    .optional()
+    .describe(
+      "An existing file or directory. On set, anyone with the original link can access the new path when enabled.",
+    ),
+  allow_uploads: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only for an existing directory. Defaults to false on add or when setting path, even if the old share allowed uploads.",
+    ),
   disabled: z.boolean().optional(),
   comment: z.string().optional(),
-  expires: fileExpiry.optional(),
+  ...shareExpiry,
   copy_from: rowId
     .optional()
     .describe(
@@ -263,10 +330,7 @@ export const backToHomeTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       userOptions.append(appendExpiry(cmd, a.expires), a);
-      const result = await writeUser(
-        withExpiry(new Cmd(":put").raw(`[${cmd.build()}]`), a.expires),
-        ctx,
-      );
+      const result = await writeUser(withExpiry(expiryWrite(cmd, menu, a.expires), a.expires), ctx);
       if (result.startsWith("Error:")) return result;
       const id = rowId.safeParse(result);
       if (!id.success) return "Error: Back to Home creation unconfirmed. Verify the user list.";
@@ -287,7 +351,7 @@ export const backToHomeTools: ToolModule = [
           return "Error: Copy unconfirmed. Verify the disabled user and client keys before enabling.";
       }
       if (
-        a.expires?.includes(" ") &&
+        (a.expires === "never" || a.expires?.includes(" ")) &&
         (
           await executeMikrotikCommand(
             `:put ${expiryMatches(menu, id.data, a.expires)}`,
@@ -370,7 +434,7 @@ export const backToHomeTools: ToolModule = [
     title: "Enable or Disable One Back To Home File Share",
     annotations: DANGEROUS,
     description:
-      "Use read_routeros_table with /ip/cloud/back-to-home-file to check the ID and path. Enabling restores access for holders of the original link. Confirm upload permission and supply a fresh finite expiry. Omit confirm_target to preview locally. Links are never returned.",
+      "Use read_routeros_table with /ip/cloud/back-to-home-file to check the ID and path. Enabling restores access for holders of the original link. Confirm upload permission and supply a fresh expiry. For a permanent link use expires=never and confirm_no_expiry=true. Omit confirm_target to preview locally. Links are never returned.",
     inputSchema: {
       id: rowId,
       path: sharePath,
@@ -381,10 +445,12 @@ export const backToHomeTools: ToolModule = [
         .describe(
           "Required for enabling. Must match the existing share. Does not change permissions.",
         ),
-      expires: fileExpiry.optional(),
+      ...shareExpiry,
       confirm_target: z.string().optional().describe("Repeat the exact target from the preview."),
     },
     async handler(a, ctx) {
+      const expiryError = shareExpiryError(a);
+      if (expiryError) return expiryError;
       if (a.enabled && (!a.expires || a.expected_allow_uploads === undefined))
         return "Error: Supply expires and expected_allow_uploads to enable the share.";
       if (!a.enabled && (a.expires !== undefined || a.expected_allow_uploads !== undefined))
@@ -401,6 +467,8 @@ export const backToHomeTools: ToolModule = [
       if (a.confirm_target === undefined)
         return `Preview only. Supply confirm_target: ${confirmation}`;
       if (a.confirm_target !== confirmation) return "Error: Confirm the exact file share change.";
+      if (a.enabled && a.expected_allow_uploads && !(await uploadDirectory(ctx, a.path)))
+        return "Error: Uploads require an existing directory.";
       const count = (disabled: boolean) => {
         const check = new Cmd(`${fileMenu} find where`)
           .set(".id", a.id)
@@ -417,10 +485,11 @@ export const backToHomeTools: ToolModule = [
         cmd
           .raw(appendExpiry(new Cmd(`${fileMenu} set`).set("numbers", a.id), a.expires).build())
           .raw(";");
-        if (a.expires?.includes(" "))
+        if (a.expires === "never" || a.expires?.includes(" "))
           cmd.raw(
             `:if (!${expiryMatches(fileMenu, a.id, a.expires)}) do={ :error "Share expiry mismatch" };`,
           );
+        else verifyInterval(cmd, fileMenu, a.id);
       }
       cmd
         .raw(new Cmd(`${fileMenu} ${action}`).set("numbers", a.id).build())
@@ -445,13 +514,15 @@ export const backToHomeTools: ToolModule = [
     title: "Manage Back To Home file shares",
     annotations: DANGEROUS,
     description:
-      "Manage a file share without returning URLs. Add requires a file path (optional leading slash) and finite expiry. Copies require disabled=true and get a new link. Use set_back_to_home_file_enabled for state changes.",
+      "Manage a file share without returning URLs. Add requires a file path (optional leading slash) and expiry. Use expires=never only with confirm_no_expiry=true. Copies require disabled=true and get a new link. Changing path keeps the original link and disables uploads unless explicitly requested for a directory. Use set_back_to_home_file_enabled for state changes.",
     inputSchema: fileInputs,
     async handler(input, ctx) {
       const a = z.object(fileInputs).parse(input);
       const { action, id, path, expires, copy_from: source } = a;
       const add = action === "add";
       if (!a.confirm) return "Error: Confirm this change.";
+      const expiryError = shareExpiryError(a);
+      if (expiryError) return expiryError;
       if (add !== (id === undefined)) return "Error: Supply a stable ID only for set and remove.";
       if (source && (!add || !a.disabled))
         return "Error: Use copy_from only for add with disabled=true.";
@@ -470,7 +541,10 @@ export const backToHomeTools: ToolModule = [
       if (source && (await count(check(source).raw("and !dynamic"))) !== "1")
         return "Error: Source share missing or dynamic.";
       if (id && (await count(check(id))) !== "1") return "Error: Expected one matching share.";
-      const uploads = a.allow_uploads ?? (add ? false : undefined);
+      // Changing path retains both the old link and its upload permission on CHR.
+      const uploads = a.allow_uploads ?? (add || path ? false : undefined);
+      if (uploads && !(await uploadDirectory(ctx, path, id)))
+        return "Error: Uploads require an existing directory.";
       const cmd = new Cmd(`${fileMenu} ${action}`)
         .opt("numbers", id)
         .opt("path", path)
@@ -478,7 +552,7 @@ export const backToHomeTools: ToolModule = [
         .bool("disabled", a.disabled)
         .opt("comment", a.comment);
       appendExpiry(cmd, expires).opt("copy-from", source);
-      const write = add ? new Cmd(":put").raw(`[${cmd.build()}]`) : cmd;
+      const write = expiryWrite(cmd, fileMenu, expires, id);
       const out = (
         await executeMikrotikCommand(withExpiry(write, expires).build(), ctx).catch(() => undefined)
       )?.trim();
@@ -492,7 +566,7 @@ export const backToHomeTools: ToolModule = [
       if (path) verify.raw("and").set("path", `/${path}`);
       if (uploads !== undefined) verify.raw("and").bool("allow-uploads", uploads);
       if (a.disabled !== undefined) verify.raw("and").bool("disabled", a.disabled);
-      if (expires) verify.raw("and expires!=never");
+      if (expires) verify.raw(expires === "never" ? "and expires=never" : "and expires!=never");
       if (a.comment !== undefined) {
         if (a.comment === "") verify.raw('and (!comment or comment="")');
         else verify.raw("and").set("comment", a.comment);

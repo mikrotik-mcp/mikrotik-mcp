@@ -39,7 +39,24 @@ await call(
 );
 const id = await q(":put [/ip cloud back-to-home-file find where path=/hello.txt]");
 assert.match(id, /^\*[0-9A-F]+$/i);
-await call(share, { action: "set", id, comment: "edited", confirm: true }, /verified/);
+const permanent = { action: "set", id, expires: "never", confirm: true };
+await rejected(share, permanent, /confirm_no_expiry/);
+await call(share, { ...permanent, confirm_no_expiry: true }, /verified/);
+const expiry = new Cmd(":put [/ip cloud back-to-home-file get")
+  .set("number", id)
+  .raw("value-name=expires]")
+  .build();
+assert.equal(await q(expiry), "never");
+await rejected(
+  share,
+  { action: "set", id, allow_uploads: true, expires: "1h", confirm: true },
+  /directory/,
+);
+await call(
+  share,
+  { action: "set", id, comment: "edited", expires: "1.5h", confirm: true },
+  /verified/,
+);
 assert.equal(
   await q(
     "/ip cloud back-to-home-file print count-only where disabled=yes and allow-uploads=no and comment=edited",
