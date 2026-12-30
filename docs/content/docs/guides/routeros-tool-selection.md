@@ -276,6 +276,18 @@ To reset one existing non-secret [global variable](https://manual.mikrotik.com/d
 
 CHR 7.26rc4 ignored environment comments. It advertised `reset` for [running jobs](https://manual.mikrotik.com/docs/cli-reference/system/script/job/) but returned internal error 3 for comment, start time and type on a temporary delay job. These writes are excluded.
 
+## Reset a disabled legacy wireless interface
+
+For a single change use `update_wireless_interface`. The legacy create and update tools accept `allow_sharedkey=false` to reject unauthenticated WEP shared-key associations.
+
+For [legacy wireless](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/) use `reset_routeros_properties` with `menu="/interface/wireless"` and one stable `id`. Disable the interface and leave CAP control first. In `properties` repeat `name`, `mac-address`, `mode`, `ssid` and `wireless-protocol`. Set `disabled=true`, `allow-sharedkey=false` and `wps-mode=disabled`. Use native names including `basic-rates-a/g` and `supported-rates-a/g`.
+
+- A physical radio must have no virtual children. Repeat its `country` and set `frequency-mode=regulatory-domain`.
+- A virtual AP requires its current `master-interface` and a compatible parent. Repeat the existing `security-profile` with WPA2 and AES-CCM on all interfaces except pure Nv2.
+- For Nv2, including `any` on a physical station, set `nv2-security=enabled` and supply `nv2_preshared_key` outside `properties`. Only a synchronized AP takes `nv2_sync_secret`. A sync slave inherits the downlink ratio and period. The tool refuses to silently clear an existing key.
+
+Check VLANs, client isolation, channels and transmit power before confirming and before enabling. CHR 7.26rc4 advertised the arguments but had no legacy radio. Verify on the intended hardware with an independent management connection.
+
 ## Reset an unused legacy wireless security profile
 
 Use `reset_routeros_properties` with `/interface/wireless/security-profiles` and the current row ID. Detach the profile from interfaces and connect-list rules first. Even disabled rules count. The default profile and profiles containing WPA1 or static keys are excluded.

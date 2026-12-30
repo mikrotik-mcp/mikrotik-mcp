@@ -649,6 +649,11 @@ export const nv2Credentials = cliOptions({
       "Shared by synchronized Nv2 APs. Up to 32 bytes. Use a disabled physical wireless AP with sync-master or sync-slave.",
     ),
 });
+export const virtualApProtocol =
+  "and (wireless-protocol=802.11 or wireless-protocol=any or wireless-protocol=unspecified)";
+export const virtualApParent = `${
+  virtualApProtocol
+} and (mode=ap-bridge or mode=bridge or mode=station or mode=wds-slave)`;
 // A legacy add can only create a virtual AP. Reject stale client inputs before Zod can strip them.
 export const virtualWireless = {
   ...Object.fromEntries(
@@ -662,7 +667,10 @@ export const virtualWireless = {
   ),
   wireless_protocol: z.enum(["802.11", "any", "unspecified"]).optional(),
 };
-const legacy = cliOptions({
+const legacyFields = {
+  "allow-sharedkey": z
+    .literal(false)
+    .describe("Disable unauthenticated WEP shared-key associations on legacy wireless."),
   ...shared,
   "adaptive-noise-immunity": z.enum(["ap-and-client-mode", "client-mode", "none"]),
   "ampdu-priorities": list(["0", "1", "2", "3", "4", "5", "6", "7"]),
@@ -751,7 +759,28 @@ const legacy = cliOptions({
   ]),
   "wmm-support": z.enum(["disabled", "enabled", "required"]),
   "wps-mode": z.enum(["disabled", "push-button", "push-button-5s", "push-button-virtual-only"]),
-});
+};
+const legacy = cliOptions(legacyFields);
+
+export const legacyRadioReset = z
+  .strictObject({
+    ...legacyFields,
+    band: legacyBand,
+    "channel-width": legacyWidth,
+    "frequency-mode": z.literal("regulatory-domain"),
+    comment: z.string(),
+  })
+  .partial()
+  .extend({
+    name: interfaceName(),
+    disabled: z.literal(true),
+    "allow-sharedkey": z.literal(false),
+    "wps-mode": z.literal("disabled"),
+    "mac-address": mac,
+    mode: legacyMode,
+    ssid: wifiSsid,
+    "wireless-protocol": legacyFields["wireless-protocol"],
+  });
 
 // Reset takes native field names. Keep the modern driver's validators without legacy-only choices.
 export const wifiInterfaceReset = z.strictObject({

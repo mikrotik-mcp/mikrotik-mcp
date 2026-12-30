@@ -714,6 +714,11 @@
     "wnm": {
       "type": "boolean"
     },
+    "allow_sharedkey": {
+      "type": "boolean",
+      "const": false,
+      "description": "Disable unauthenticated WEP shared-key associations on legacy wireless."
+    },
     "adaptive_noise_immunity": {
       "type": "string",
       "enum": ["ap-and-client-mode", "client-mode", "none"]

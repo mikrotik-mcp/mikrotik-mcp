@@ -565,6 +565,7 @@ test.each([
   ["/ip/firewall/filter", "action", "rule_id", "action", undefined],
   ["/interface/wifi", "configuration.ssid", "name", "ssid", { driver: "wifi" }],
   ["/interface/wireless", "basic-rates-a/g", "name", "basic_rates_a_g", { driver: "wireless" }],
+  ["/interface/wireless", "allow-sharedkey", "name", "allow_sharedkey", { driver: "wireless" }],
   ["/interface/dot1x/client", "anon-identity", "client_id", "anonymous_identity", undefined],
   ["/routing/isis/instance", "afi", "name", "af", undefined],
   ["/routing/bgp/connection", "output.filter-chain", "name", "output_filter", undefined],
@@ -726,6 +727,31 @@ test("edit completion checks a single value-name without invoking a terminal edi
   }
   expect(command.mock.calls[0]?.[0]).toContain('input="/ip socks edit value-name="');
   expect(await run("describe_routeros_fields", input)).toMatch(/^Error:/);
+});
+test("wireless discovery separates the WEP switch from Nv2 credentials", async () => {
+  const menu = "/interface/wireless";
+  for (const operation of ["add", "edit", "set", "reset"]) {
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation })),
+    );
+    expect(
+      info.fields.find((field: { name: string }) => field.name === "allow-sharedkey"),
+    ).toMatchObject({
+      input_hint: expect.stringContaining("Only false"),
+      ...(operation === "reset" ? { type: "boolean" } : { input_key: "allow_sharedkey" }),
+    });
+    if (operation === "reset") {
+      expect(info.fields).toHaveLength(94);
+      for (const field of ["nv2-preshared-key", "nv2-sync-secret"])
+        expect(info.fields).toContainEqual(
+          expect.objectContaining({
+            name: field,
+            sensitive: true,
+            input_key: field.replaceAll("-", "_"),
+          }),
+        );
+    }
+  }
 });
 test("wireless completion recognizes the two rate names containing a slash", async () => {
   const input = { menu: "/interface/wireless", operation: "edit", live: true };
@@ -2051,6 +2077,102 @@ const scriptCases: typeof hotspotCases = [
   ],
 ];
 const wirelessSecurityCases: typeof hotspotCases = [
+  [
+    "/interface/wireless",
+    {
+      name: "wlan1",
+      disabled: true,
+      ssid: "test network",
+      mode: "ap-bridge",
+      "mac-address": "02:00:00:00:00:02",
+      "allow-sharedkey": false,
+      "wps-mode": "disabled",
+      "wireless-protocol": "nv2",
+      "nv2-cell-radius": 30,
+      "nv2-downlink-ratio": 60,
+      "nv2-mode": "sync-master",
+      "nv2-noise-floor-offset": "default",
+      "nv2-qos": "frame-priority",
+      "nv2-queue-count": 4,
+      "nv2-security": "enabled",
+      "tdma-period-size": "auto",
+      "adaptive-noise-immunity": "none",
+      "ampdu-priorities": "0,1",
+      "amsdu-limit": 8192,
+      "amsdu-threshold": 8192,
+      "antenna-gain": 4,
+      "antenna-mode": "ant-a",
+      area: "00:00:00:00:00:01",
+      arp: "enabled",
+      "arp-timeout": "auto",
+      band: "5ghz-a/n/ac",
+      "basic-rates-a/g": "6Mbps,12Mbps",
+      "basic-rates-b": "1Mbps",
+      "bridge-mode": "enabled",
+      "burst-time": "0s",
+      "channel-width": "20mhz",
+      comment: "lab",
+      compression: false,
+      country: "germany",
+      "default-ap-tx-limit": 0,
+      "default-authentication": false,
+      "default-client-tx-limit": 0,
+      "default-forwarding": false,
+      "disable-running-check": false,
+      "disconnect-timeout": "3s",
+      distance: "dynamic",
+      "frame-lifetime": 0,
+      frequency: "auto",
+      "frequency-mode": "regulatory-domain",
+      "frequency-offset": 0,
+      "guard-interval": "any",
+      "hide-ssid": false,
+      "ht-basic-mcs": "mcs-0",
+      "ht-supported-mcs": "mcs-0,mcs-1",
+      "hw-fragmentation-threshold": "disabled",
+      "hw-protection-mode": "none",
+      "hw-protection-threshold": 0,
+      "hw-retries": 7,
+      installation: "indoor",
+      "interworking-profile": "disabled",
+      "keepalive-frames": "enabled",
+      l2mtu: 1600,
+      "max-station-count": 50,
+      mtu: 1500,
+      "multicast-buffering": "enabled",
+      "multicast-helper": "default",
+      "noise-floor-threshold": "default",
+      "on-fail-retry-time": "100ms",
+      "preamble-mode": "both",
+      "prism-cardtype": "30mW",
+      "radio-name": "lab",
+      "rate-selection": "advanced",
+      "rate-set": "configured",
+      "rx-chains": "0,1",
+      "scan-list": "default",
+      "secondary-frequency": "auto",
+      "skip-dfs-channels": "disabled",
+      "station-bridge-clone-mac": "00:00:00:00:00:00",
+      "station-roaming": "disabled",
+      "supported-rates-a/g": "6Mbps,12Mbps",
+      "supported-rates-b": "1Mbps,2Mbps",
+      "tx-chains": "0,1",
+      "tx-power": 10,
+      "tx-power-mode": "default",
+      "update-stats-interval": "disabled",
+      "vht-basic-mcs": "mcs0-7",
+      "vht-supported-mcs": "mcs0-9",
+      "vlan-id": 12,
+      "vlan-mode": "use-tag",
+      "wds-cost-range": "50-150",
+      "wds-default-bridge": "none",
+      "wds-default-cost": 100,
+      "wds-ignore-ssid": false,
+      "wds-mode": "disabled",
+      "wmm-support": "enabled",
+    },
+    { nv2_preshared_key: "fixture-radio-key", nv2_sync_secret: "fixture-radio-sync" },
+  ],
   [
     "/interface/wireless/security-profiles",
     {
@@ -3680,6 +3802,7 @@ test.each([
       [
         ...Object.keys(properties),
         ...(menu === "/interface/vrrp" ? ["group-master"] : []),
+        ...(menu === "/interface/wireless" ? ["master-interface", "security-profile"] : []),
         ...(menu === "/ip/service"
           ? [
               properties.address ? "available-from" : "address",
@@ -3785,6 +3908,58 @@ test.each([
           properties: { name: "audit371", "dont-require-permissions": false },
         }),
       ).toContain("Error:");
+    }
+    if (menu === "/interface/wireless") {
+      expect(plan.command).toContain("default-name~");
+      expect(plan.command).toContain("[/interface wireless cap get enabled]=false");
+      expect(plan.command).toContain("wireless find where master-interface=wlan1");
+      expect(write).toContain("basic-rates-a/g=6Mbps,12Mbps");
+      expect(write).toContain("supported-rates-a/g=6Mbps,12Mbps");
+      for (const patch of [
+        { disabled: false },
+        { "allow-sharedkey": true },
+        { "wps-mode": "push-button" },
+        { "master-interface": "wlan2" },
+        { "security-profile": "guest" },
+        { "frequency-mode": "superchannel" },
+        { band: "5ghz-ax" },
+        { mode: "station" },
+        { "nv2-mode": "sync-slave" },
+        { "nv2-downlink-ratio": 81 },
+        { "wireless-protocol": "802.11" },
+        { "nv2-sync-secret": "unsafe" },
+      ])
+        expect(
+          await run(resetTool, { ...request, properties: { ...properties, ...patch } }),
+        ).toContain("Error:");
+      expect(await run(resetTool, { ...request, nv2_preshared_key: undefined })).toContain(
+        "Error:",
+      );
+      expect(await run(resetTool, { ...request, nv2_sync_secret: undefined })).toContain("Error:");
+      const guest = {
+        name: "guest",
+        disabled: true,
+        mode: "ap-bridge",
+        ssid: "Guest",
+        "mac-address": "02:00:00:00:00:04",
+        "master-interface": "wlan1",
+        "security-profile": "secure",
+        "wireless-protocol": "802.11",
+        "wps-mode": "disabled",
+        "allow-sharedkey": false,
+      };
+      const guestInput = { menu, id: "*A", properties: guest };
+      expect(await run(resetTool, { ...request, properties: guest })).toContain("Error:");
+      const vap = JSON.parse(z.string().parse(await run(resetTool, guestInput)));
+      expect(vap.command).toContain(
+        "security-profiles find where name=secure and mode=dynamic-keys",
+      );
+      expect(vap.command).toContain("wireless find where name=wlan1 and (wireless-protocol=802.11");
+      expect(vap.command).toContain('and nv2-preshared-key="" and nv2-sync-secret=""');
+      const body = vap.command.split(" reset numbers=*A ")[1];
+      expect(body).toContain("master-interface=wlan1");
+      expect(body).toContain("security-profile=secure");
+      expect(body).toContain("allow-sharedkey=no");
     }
     if (menu === "/interface/wireless/security-profiles") {
       expect(plan.command).toContain("!default and mode=dynamic-keys");

@@ -339,6 +339,15 @@ test("modern updates and unsets use the same dotted properties", async () => {
     "!configuration.ssid !channel.width !steering !security.ft-mobility-domain !datapath.bridge",
   );
 });
+test("legacy wireless can explicitly refuse WEP shared-key associations", async () => {
+  const request = { driver: "wireless", name: "wlan1", allow_sharedkey: true };
+  for (const tool of ["create_wireless_interface", "update_wireless_interface"])
+    await expect(run(tool, request)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("1");
+  await run("update_wireless_interface", { ...request, allow_sharedkey: false });
+  expect(command.mock.calls[2]?.[0]).toContain("allow-sharedkey=no");
+});
 test("explicit legacy selection on mixed devices uses a parent even without a radio label", async () => {
   command.mockResolvedValue("1");
   await run("create_wireless_interface", {
@@ -346,6 +355,7 @@ test("explicit legacy selection on mixed devices uses a parent even without a ra
     driver: "wireless",
     master_interface: "wlan1",
     basic_rates_a_g: "6Mbps,12Mbps",
+    allow_sharedkey: false,
     tx_chains: "0,1",
     skip_dfs_channels: "all",
     default_forwarding: false,
@@ -356,6 +366,7 @@ test("explicit legacy selection on mixed devices uses a parent even without a ra
   for (const part of [
     "master-interface=wlan1",
     "basic-rates-a/g=6Mbps,12Mbps",
+    "allow-sharedkey=no",
     "tx-chains=0,1",
     "skip-dfs-channels=all",
     "default-forwarding=no",

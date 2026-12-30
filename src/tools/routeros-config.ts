@@ -280,6 +280,8 @@ import {
   managementKey,
   stationPassword,
   wirelessGroupUpdate,
+  legacyRadioReset,
+  nv2Credentials,
   wifiVersionError,
   wifiMacCaching,
   wifiInterimUpdate,
@@ -316,7 +318,7 @@ const certificatePemHelp =
   "Error: RouterOS 7.26rc4 accepts /certificate set pem without replacing the certificate. Use create_certificate for a new public certificate or import_certificate for a certificate and key.";
 const properties = z
   .record(
-    z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|rates-a\/g)$/),
+    z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\/g)$/),
     z.union([z.string().max(4096), z.number(), z.boolean()]),
   )
   .optional()
@@ -382,6 +384,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
 const guardedRowLabels: Readonly<Record<string, string>> = {
   "/system/script": "Stored script",
   [legacySecurity]: "Legacy wireless profile",
+  "/interface/wireless": "Legacy wireless interface",
   ...Object.fromEntries(Object.keys(dudeResetFields).map((menu) => [menu, "The Dude"])),
   ...Object.fromEntries(Object.keys(btrfsResetFields).map((menu) => [menu, "Btrfs"])),
   ...Object.fromEntries(
@@ -966,6 +969,11 @@ const matchPort = scalarText(
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/interface/wireless": {
+    "allow-sharedkey": legacyRadioReset.shape["allow-sharedkey"].describe(
+      "Only false is supported. Disable unauthenticated WEP shared-key associations.",
+    ),
+  },
   "/ip/ssh": {
     "known-hosts-trusted-subnets": z
       .literal("")
@@ -2531,6 +2539,7 @@ const wireguardKey = z
   .regex(/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/)
   .refine((k) => k !== `${"A".repeat(43)}=`, "Supply a nonzero 32-byte key.");
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/wireless": legacyRadioReset,
   "/interface/wireguard": z
     .object({ "listen-port": listenPort, mtu: numericField(wireguardMtu) })
     .partial(),
@@ -3472,6 +3481,7 @@ function hardwareResetWarning(menu: string) {
 }
 
 const resetInput = {
+  ...nv2Credentials.schema,
   init_string: gpsInit,
   connection_request_password: settingsCredential.describe(
     "Replacement HTTP Digest password for connection requests on a disabled TR-069 client. Supply the separate ACS password in secret.",
@@ -4541,6 +4551,8 @@ export const routerConfigTools: ToolModule = [
       if (ospf_auth_key && (!properties || !resetCredentials[menu]?.["auth-key"]))
         return "Error: Supply ospf_auth_key only with OSPF interface or template reset properties.";
       const wifiSecrets = {
+        nv2_preshared_key: parsed.nv2_preshared_key,
+        nv2_sync_secret: parsed.nv2_sync_secret,
         mschapv2_password: parsed.mschapv2_password,
         wifi_passphrase,
         wifi_eap_password,

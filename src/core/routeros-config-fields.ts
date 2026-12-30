@@ -2296,7 +2296,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     setOnly: "disabled nv2-preshared-key nv2-sync-secret",
     selector: "name",
     values:
-      "adaptive-noise-immunity ampdu-priorities amsdu-limit amsdu-threshold antenna-gain antenna-mode area arp arp-timeout band basic-rates-a/g basic-rates-b bridge-mode burst-time channel-width comment compression country default-ap-tx-limit default-authentication default-client-tx-limit default-forwarding disable-running-check disconnect-timeout distance frame-lifetime frequency frequency-mode frequency-offset guard-interval hide-ssid ht-basic-mcs ht-supported-mcs hw-fragmentation-threshold hw-protection-mode hw-protection-threshold hw-retries installation interworking-profile keepalive-frames l2mtu mac-address master-interface max-station-count mode mtu multicast-buffering multicast-helper name noise-floor-threshold nv2-cell-radius nv2-downlink-ratio nv2-mode nv2-noise-floor-offset nv2-qos nv2-queue-count nv2-security on-fail-retry-time preamble-mode prism-cardtype radio-name rate-selection rate-set rx-chains scan-list secondary-frequency security-profile skip-dfs-channels ssid station-bridge-clone-mac station-roaming supported-rates-a/g supported-rates-b tdma-period-size tx-chains tx-power tx-power-mode update-stats-interval vht-basic-mcs vht-supported-mcs vlan-id vlan-mode wds-cost-range wds-default-bridge wds-default-cost wds-ignore-ssid wds-mode wireless-protocol wmm-support wps-mode",
+      "adaptive-noise-immunity allow-sharedkey ampdu-priorities amsdu-limit amsdu-threshold antenna-gain antenna-mode area arp arp-timeout band basic-rates-a/g basic-rates-b bridge-mode burst-time channel-width comment compression country default-ap-tx-limit default-authentication default-client-tx-limit default-forwarding disable-running-check disconnect-timeout distance frame-lifetime frequency frequency-mode frequency-offset guard-interval hide-ssid ht-basic-mcs ht-supported-mcs hw-fragmentation-threshold hw-protection-mode hw-protection-threshold hw-retries installation interworking-profile keepalive-frames l2mtu mac-address master-interface max-station-count mode mtu multicast-buffering multicast-helper name noise-floor-threshold nv2-cell-radius nv2-downlink-ratio nv2-mode nv2-noise-floor-offset nv2-qos nv2-queue-count nv2-security on-fail-retry-time preamble-mode prism-cardtype radio-name rate-selection rate-set rx-chains scan-list secondary-frequency security-profile skip-dfs-channels ssid station-bridge-clone-mac station-roaming supported-rates-a/g supported-rates-b tdma-period-size tx-chains tx-power tx-power-mode update-stats-interval vht-basic-mcs vht-supported-mcs vlan-id vlan-mode wds-cost-range wds-default-bridge wds-default-cost wds-ignore-ssid wds-mode wireless-protocol wmm-support wps-mode",
     fixed: { driver: "wireless" },
   },
   "/ip/address": {
@@ -3077,9 +3077,19 @@ export const dudeResetFields: FieldMap = {
   "/dude/service": { values: "name" },
 };
 export const legacySecurity = "/interface/wireless/security-profiles";
+const radioSwitches =
+  "allow-sharedkey compression default-authentication default-forwarding disable-running-check hide-ssid wds-ignore-ssid disabled".split(
+    " ",
+  );
 export const resetFields: FieldMap = {
   "/system/script": { values: "name owner policy comment", switches: "dont-require-permissions" },
   [legacySecurity]: rowSetFields[legacySecurity]!,
+  "/interface/wireless": {
+    values: dedicatedEditFields["/interface/wireless"]!.values!.split(" ")
+      .filter((k) => !radioSwitches.includes(k))
+      .join(" "),
+    switches: radioSwitches.join(" "),
+  },
   ...dudeResetFields,
   ...btrfsResetFields,
   ...managementResetFields,
@@ -3203,7 +3213,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     },
     "/interface/wireless": {
       values:
-        "adaptive-noise-immunity ampdu-priorities amsdu-limit amsdu-threshold antenna-gain antenna-mode area arp arp-timeout band basic-rates-a/g basic-rates-b bridge-mode burst-time channel-width comment compression copy-from country default-ap-tx-limit default-authentication default-client-tx-limit default-forwarding disable-running-check disabled disconnect-timeout distance frame-lifetime frequency frequency-mode frequency-offset guard-interval hide-ssid ht-basic-mcs ht-supported-mcs hw-fragmentation-threshold hw-protection-mode hw-protection-threshold hw-retries installation interworking-profile keepalive-frames l2mtu mac-address master-interface max-station-count mode mtu multicast-buffering multicast-helper name noise-floor-threshold on-fail-retry-time preamble-mode prism-cardtype radio-name rate-selection rate-set rx-chains scan-list secondary-frequency security-profile skip-dfs-channels ssid station-bridge-clone-mac station-roaming supported-rates-a/g supported-rates-b tx-chains tx-power tx-power-mode update-stats-interval vht-basic-mcs vht-supported-mcs vlan-id vlan-mode wds-cost-range wds-default-bridge wds-default-cost wds-ignore-ssid wds-mode wireless-protocol wmm-support wps-mode",
+        "adaptive-noise-immunity allow-sharedkey ampdu-priorities amsdu-limit amsdu-threshold antenna-gain antenna-mode area arp arp-timeout band basic-rates-a/g basic-rates-b bridge-mode burst-time channel-width comment compression copy-from country default-ap-tx-limit default-authentication default-client-tx-limit default-forwarding disable-running-check disabled disconnect-timeout distance frame-lifetime frequency frequency-mode frequency-offset guard-interval hide-ssid ht-basic-mcs ht-supported-mcs hw-fragmentation-threshold hw-protection-mode hw-protection-threshold hw-retries installation interworking-profile keepalive-frames l2mtu mac-address master-interface max-station-count mode mtu multicast-buffering multicast-helper name noise-floor-threshold on-fail-retry-time preamble-mode prism-cardtype radio-name rate-selection rate-set rx-chains scan-list secondary-frequency security-profile skip-dfs-channels ssid station-bridge-clone-mac station-roaming supported-rates-a/g supported-rates-b tx-chains tx-power tx-power-mode update-stats-interval vht-basic-mcs vht-supported-mcs vlan-id vlan-mode wds-cost-range wds-default-bridge wds-default-cost wds-ignore-ssid wds-mode wireless-protocol wmm-support wps-mode",
     },
     "/interface/wireless/security-profiles": {
       values:
@@ -3822,6 +3832,10 @@ export const resetCredentials: Readonly<Record<string, Record<string, string>>> 
     "connection-request-password": "connection_request_password",
   },
   "/system/script": { source: "script_source" },
+  "/interface/wireless": {
+    "nv2-preshared-key": "nv2_preshared_key",
+    "nv2-sync-secret": "nv2_sync_secret",
+  },
   [legacySecurity]: {
     "wpa2-pre-shared-key": "wifi_passphrase",
     "mschapv2-password": "mschapv2_password",

@@ -8,6 +8,7 @@
       "enum": [
         "/system/script",
         "/interface/wireless/security-profiles",
+        "/interface/wireless",
         "/dude/device",
         "/dude/device-type",
         "/dude/notification",
@@ -446,7 +447,6 @@
         "/ip/ipsec/key/rsa",
         "/disk",
         "/interface/ethernet/switch/rule",
-        "/interface/wireless",
         "/ip/cloud/back-to-home-file",
         "/ip/cloud/back-to-home-user",
         "/ip/ssh/known-hosts",

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
 import { routerOSDurationNanos } from "../core/routeros-time";
-import { legacyMethods, noLegacyKeys } from "./_wifi-options";
+import { legacyMethods, noLegacyKeys, virtualApParent } from "./_wifi-options";
 import { vrrpPassword } from "./vrrp";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -80,6 +80,8 @@ const scriptGrants = new Set([
 export const accessWarnings: Readonly<Record<string, string>> = {
   "/system/script":
     "Repeat the current name and specify policy (empty to clear), dont-require-permissions=false, script_source and confirm_scripts=true. Stop active jobs and review all automatic callers. Omitted owner and comment can persist. Use empty strings to clear them.",
+  "/interface/wireless":
+    "Repeat name, mac-address, mode, ssid and wireless-protocol on a disabled radio outside CAP control. Supply disabled=true, allow-sharedkey=false and wps-mode=disabled. Repeat the parent for a virtual AP, or country and frequency-mode=regulatory-domain on a physical radio without virtual interfaces. Repeat a WPA2/AES profile unless using pure Nv2. Supply replacement Nv2 keys separately. Omitted settings can change VLANs, client isolation, channels and transmit power. Review before enabling.",
   [legacySecurity]:
     "Reset only an unused, non-default dynamic-keys profile with no WPA1 or static keys. Repeat name, WPA2 authentication, AES-CCM ciphers, disable-pmkid and management protection. Supply replacement wifi_passphrase for PSK, mschapv2_password for PEAP or EAP-TTLS-MSCHAPv2 and management_protection_key for allowed or required protection. Omitted settings revert to defaults.",
   ...Object.fromEntries(
@@ -517,6 +519,70 @@ function zerotierGuard(menu: string, id: string, v: Values, identity: string | u
   return guard;
 }
 
+/** Keep a disabled radio on its existing network and distinguish virtual APs from physical radios. */
+function legacyRadioTarget(id: string, v: Values, inputs: Record<string, string | undefined>) {
+  const parent = v["master-interface"];
+  const protocol = String(v["wireless-protocol"]);
+  const mode = String(v.mode);
+  const ap = mode === "ap-bridge" || mode === "bridge";
+  const nv2 = protocol.startsWith("nv2") || (protocol === "any" && mode.startsWith("station"));
+  const sync = String(v["nv2-mode"]).startsWith("sync-");
+  if (
+    nv2 !== !!inputs.nv2_preshared_key ||
+    nv2 !== (v["nv2-security"] === "enabled") ||
+    sync !== !!inputs.nv2_sync_secret
+  )
+    return;
+  if (
+    Object.keys(v).some(
+      (k) => k === "tdma-period-size" || (k.startsWith("nv2-") && k !== "nv2-security"),
+    ) &&
+    !(nv2 && ap)
+  )
+    return;
+  if (
+    v["nv2-mode"] === "sync-slave" &&
+    (v["nv2-downlink-ratio"] !== undefined || v["tdma-period-size"] !== undefined)
+  )
+    return;
+  const find = new Cmd("/interface wireless find where")
+    .set(".id", id)
+    .raw("and disabled=yes and !running");
+  for (const key of ["name", "mac-address", "mode", "ssid", "wireless-protocol"])
+    find.raw("and").set(key, v[key]!);
+  const guards = ["([/interface wireless cap get enabled]=false)"];
+  if (parent) {
+    if (!ap || parent === "none" || !["802.11", "any", "unspecified"].includes(protocol)) return;
+    find.raw("and").set("master-interface", parent);
+    const master = new Cmd("/interface wireless find where")
+      .set("name", parent)
+      .raw(virtualApParent);
+    guards.push(`[:len [${master.build()}]]=1`);
+  } else {
+    if (!v.country || !v["frequency-mode"]) return;
+    find
+      .raw('and default-name~"." and (!master-interface or master-interface=none) and')
+      .set("country", v.country);
+    const children = new Cmd("/interface wireless find where").set("master-interface", v.name!);
+    guards.push(`[:len [${children.build()}]]=0`);
+  }
+  const profile = v["security-profile"];
+  if (protocol === "nv2") {
+    if (profile !== undefined) return;
+  } else {
+    if (!profile) return;
+    find.raw("and").set("security-profile", profile);
+    const secure = new Cmd("/interface wireless security-profiles find where")
+      .set("name", profile)
+      .raw(
+        "and mode=dynamic-keys and (authentication-types=wpa2-psk or authentication-types=wpa2-eap)",
+      )
+      .raw("and group-ciphers=aes-ccm and unicast-ciphers=aes-ccm");
+    guards.push(`[:len [${secure.build()}]]=1`);
+  }
+  return { find, guard: guards.join(" and ") };
+}
+
 /** Bind a reset to the same disabled link, peer trust settings or unused profile. */
 function linkTarget(
   menu: string,
@@ -811,6 +877,11 @@ export function accessReset(
     const find = new Cmd(`${path} find where`).set(".id", id).raw("and").set("name", name);
     const jobs = new Cmd("/system script job find where").set("script", id);
     return protectedReset(ctx, menu, path, id, cmd, inputs, find, `[:len [${jobs.build()}]]=0`);
+  }
+  if (menu === "/interface/wireless") {
+    const target = legacyRadioTarget(id, values, inputs);
+    if (!target) return `Error: ${accessWarnings[menu]}`;
+    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
   }
   if (menu === legacySecurity) {
     const error = `Error: ${accessWarnings[menu]}`;
@@ -1377,6 +1448,7 @@ function protectedReset(
     if (!value) {
       if (
         menu === legacySecurity ||
+        menu === "/interface/wireless" ||
         menu === socksify ||
         menu === "/radius" ||
         menu === "/interface/dot1x/client" ||

@@ -12080,6 +12080,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "nv2_preshared_key": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\0\\r\\n]+$",
+            "description": "Shared by Nv2 peers. Use driver wireless, disabled=true and nv2_security=enabled on a physical radio."
+          },
+          "nv2_sync_secret": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\0\\r\\n]+$",
+            "description": "Shared by synchronized Nv2 APs. Up to 32 bytes. Use a disabled physical wireless AP with sync-master or sync-slave."
+          },
           "init_string": {
             "description": "A documented GPS command or an ordered list. Keep a comma inside a BG77 command. Empty list or empty string clears the list. BG77 gnssconfig takes effect after a modem reboot.",
             "anyOf": [
@@ -12381,6 +12393,7 @@
             "enum": [
               "/system/script",
               "/interface/wireless/security-profiles",
+              "/interface/wireless",
               "/dude/device",
               "/dude/device-type",
               "/dude/notification",
@@ -12773,7 +12786,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
+              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\\/g)$"
             },
             "additionalProperties": {
               "anyOf": [
@@ -12938,7 +12951,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
+              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\\/g)$"
             },
             "additionalProperties": {
               "anyOf": [
@@ -13935,7 +13948,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
+              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\\/g)$"
             },
             "additionalProperties": {
               "anyOf": [
@@ -14291,7 +14304,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
+              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\\/g)$"
             },
             "additionalProperties": {
               "anyOf": [
@@ -15409,6 +15422,7 @@
             "enum": [
               "/system/script",
               "/interface/wireless/security-profiles",
+              "/interface/wireless",
               "/dude/device",
               "/dude/device-type",
               "/dude/notification",
@@ -15847,7 +15861,6 @@
               "/ip/ipsec/key/rsa",
               "/disk",
               "/interface/ethernet/switch/rule",
-              "/interface/wireless",
               "/ip/cloud/back-to-home-file",
               "/ip/cloud/back-to-home-user",
               "/ip/ssh/known-hosts",
@@ -21960,6 +21973,11 @@
           "wnm": {
             "type": "boolean"
           },
+          "allow_sharedkey": {
+            "type": "boolean",
+            "const": false,
+            "description": "Disable unauthenticated WEP shared-key associations on legacy wireless."
+          },
           "adaptive_noise_immunity": {
             "type": "string",
             "enum": ["ap-and-client-mode", "client-mode", "none"]
@@ -23957,6 +23975,11 @@
           },
           "wnm": {
             "type": "boolean"
+          },
+          "allow_sharedkey": {
+            "type": "boolean",
+            "const": false,
+            "description": "Disable unauthenticated WEP shared-key associations on legacy wireless."
           },
           "adaptive_noise_immunity": {
             "type": "string",

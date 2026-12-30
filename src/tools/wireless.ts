@@ -30,6 +30,8 @@ import {
   wifiSignalRange,
   wifiDays,
   virtualWireless,
+  virtualApProtocol,
+  virtualApParent,
   nv2Credentials,
   nv2Options,
   applyWirelessSettings,
@@ -229,19 +231,16 @@ export const wirelessTools: ToolModule = [
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
       if (!modern) {
-        const compatible =
-          "and (wireless-protocol=802.11 or wireless-protocol=any or wireless-protocol=unspecified)";
         const parent = new Cmd(`${interfaceType} print count-only where`)
           .set("name", a.master_interface!)
-          .raw(compatible)
-          .raw("and (mode=ap-bridge or mode=bridge or mode=station or mode=wds-slave)");
+          .raw(virtualApParent);
         if ((await executeMikrotikCommand(parent.build(), ctx)).trim() !== "1")
           return "Error: Expected a parent supporting virtual APs. Nv2 cannot host a virtual AP.";
         if (a.copy_from) {
           const source = new Cmd(`${interfaceType} print count-only where`)
             .set(".id", a.copy_from)
             .raw('and nv2-preshared-key="" and nv2-sync-secret=""')
-            .raw(compatible);
+            .raw(virtualApProtocol);
           if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
             return "Error: Choose a non-Nv2 source without stored Nv2 credentials.";
         }
