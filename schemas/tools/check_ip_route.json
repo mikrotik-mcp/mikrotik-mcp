@@ -14,14 +14,50 @@
       "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "once": {
-      "default": true,
+      "description": "Default one sample. Use false for a timed check (default 3s).",
       "type": "boolean"
     },
     "duration": {
-      "default": 3,
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 15
+      "description": "Integer seconds or RouterOS time from 20ms to 15s. At most 25 intervals. Omit once=true.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15
+        },
+        {
+          "type": "string",
+          "maxLength": 32
+        }
+      ]
+    },
+    "interval": {
+      "description": "Sample every 20ms to 15s during a timed check. Default 1s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "freeze_frame_interval": {
+      "description": "RouterOS 7 display refresh from 20ms to 30s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "proplist": {
+      "description": "Distinct route check columns. Include status to see failed lookups.",
+      "minItems": 1,
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["status", "interface", "nexthop"]
+      }
+    },
+    "as_value": {
+      "description": "Return a single JSON result even with duration. Omit for a text series.",
+      "type": "boolean"
     }
   },
   "required": ["dst_ip"]

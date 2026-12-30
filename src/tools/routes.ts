@@ -1,11 +1,13 @@
 /** IP routing table — `/ip route`. */
-import { rowId } from "./_row-operation";
-import { checkGateway, routeDistance, unsetProperties } from "../core/schema";
-import { terse, printInventory, routePrintInput } from "./_terse";
+import { referenceCondition, rowId } from "./_row-operation";
+import { measurementTime, checkGateway, routeDistance, unsetProperties } from "../core/schema";
+import { emptyRoutePrint, terse, printInventory, routePrintInput } from "./_terse";
 import { z } from "zod";
 import { addStaticRoute, routeCopyFrom, staticDestination } from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
-import { isRouterOS6 } from "../core/routeros-v6";
+import { monitorJSON, monitorOptions, monitorTiming } from "./_monitor";
+import { summaryFields } from "../core/routeros-menus";
+import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import {
   WRITE_IDEMPOTENT,
@@ -23,6 +25,7 @@ import {
   readBackUnavailable,
   quoteValue,
   looksLikeError,
+  hasConsoleError,
   isEmpty,
   commandUnsupported,
   Cmd,
@@ -40,11 +43,14 @@ import { notFoundMessage, ruleResolver } from "./_resolve-rule-id";
  */
 const resolveRouteId = ruleResolver("/ip route");
 
-function inRoutingTable(cmd: Cmd, legacy: boolean, table = "main"): Cmd {
-  return legacy
-    ? cmd.set("routing-mark", table === "main" ? "" : table)
-    : cmd.set("routing-table", table);
+function routingTableFilter(legacy: boolean, table = "main") {
+  // On RouterOS 6 main has no mark. An empty string matches zero routes.
+  if (legacy) return table === "main" ? "!routing-mark" : `routing-mark=${quoteValue(table)}`;
+  // 7.25.3 and 7.26rc4 resolve unknown table names to main and accept unique prefixes.
+  return table === "main" ? "routing-table=main" : referenceCondition("routing-table", table);
 }
+
+const checkFields = summaryFields["/ip/route"]!.values.split(" ");
 
 const routeNotFound = (id: string): string => notFoundMessage("Route", id, "list_routes");
 
@@ -235,7 +241,7 @@ export const routeTools: ToolModule = [
       routing_table_filter: z
         .string()
         .optional()
-        .describe("Exact policy-routing table name (RouterOS v7)"),
+        .describe("Exact table name on v7 or routing mark on v6. Use main for unmarked v6 routes."),
       routing_mark_filter: z
         .string()
         .optional()
@@ -256,10 +262,7 @@ export const routeTools: ToolModule = [
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
       const tableFilter = a.routing_table_filter ?? a.routing_mark_filter;
-      if (tableFilter)
-        filters.push(
-          `${(await isRouterOS6(ctx)) ? "routing-mark" : "routing-table"}=${quoted(tableFilter)}`,
-        );
+      if (tableFilter) filters.push(routingTableFilter(await isRouterOS6(ctx), tableFilter));
       if (a.distance_filter !== undefined)
         filters.push(`distance=${quoteValue(a.distance_filter)}`);
       if (a.active_only) filters.push("active=yes");
@@ -487,7 +490,7 @@ export const routeTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Getting routing table: table=${a.table_name}`);
       const legacy = await isRouterOS6(ctx);
-      const cmd = inRoutingTable(new Cmd("/ip route print where"), legacy, a.table_name);
+      const cmd = new Cmd("/ip route print where").raw(routingTableFilter(legacy, a.table_name));
       const source = a.protocol_filter;
       if (source)
         cmd.bool(source === "connected" ? "connect" : source === "isis" ? "is-is" : source, true);
@@ -495,7 +498,7 @@ export const routeTools: ToolModule = [
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to get routing table: ${result}`;
-      return isEmpty(result)
+      return emptyRoutePrint(result)
         ? `No routes found in table '${a.table_name}'.`
         : `ROUTING TABLE (${a.table_name}):\n\n${result}`;
     },
@@ -531,9 +534,12 @@ export const routeTools: ToolModule = [
       const cmd = new Cmd("/ip route print detail where")
         .raw(quoteValue(a.destination))
         .raw("in dst-address active=yes");
-      const result = await executeMikrotikCommand(inRoutingTable(cmd, legacy, table).build(), ctx);
+      const result = await executeMikrotikCommand(
+        cmd.raw(routingTableFilter(legacy, table)).build(),
+        ctx,
+      );
       if (looksLikeError(result)) return `Failed to check route to ${a.destination}: ${result}`;
-      if (isEmpty(result)) {
+      if (emptyRoutePrint(result)) {
         return `No active route to ${a.destination}${table ? ` in table '${table}'` : ""}.`;
       }
       return `ROUTE PATH TO ${a.destination}:\n\n${result}`;
@@ -688,25 +694,105 @@ export const routeTools: ToolModule = [
     title: "Check IPv4 forwarding",
     annotations: READ,
     description:
-      "Run /ip route check with an optional source address. Defaults to one sample. Set once=false for a bounded duration in seconds.",
+      "Ask /ip route check for the selected IPv4 next hop, optionally with a source. Defaults to one sample. A failed status can also mean a blackhole. Use check_route_path to inspect covering prefixes.",
     inputSchema: {
       dst_ip: z.ipv4(),
       src_ip: z.ipv4().optional(),
-      once: z.boolean().default(true),
-      duration: z.number().int().min(1).max(15).default(3),
+      ...monitorOptions,
+      once: z
+        .boolean()
+        .optional()
+        .describe("Default one sample. Use false for a timed check (default 3s)."),
+      duration: z
+        .union([z.number().int().min(1).max(15), measurementTime(20, 15000).unwrap()])
+        .optional()
+        .describe(
+          "Integer seconds or RouterOS time from 20ms to 15s. At most 25 intervals. Omit once=true.",
+        ),
+      interval: measurementTime(20, 15000).describe(
+        "Sample every 20ms to 15s during a timed check. Default 1s.",
+      ),
+      freeze_frame_interval: monitorOptions.freeze_frame_interval.describe(
+        "RouterOS 7 display refresh from 20ms to 30s.",
+      ),
+      proplist: z
+        .array(z.enum(checkFields))
+        .min(1)
+        .max(checkFields.length)
+        .optional()
+        .describe("Distinct route check columns. Include status to see failed lookups."),
+      as_value: monitorOptions.as_value.describe(
+        "Return a single JSON result even with duration. Omit for a text series.",
+      ),
     },
     async handler(a, ctx) {
-      const cmd = new Cmd("/ip route check").set("dst-ip", a.dst_ip).opt("src-ip", a.src_ip);
-      if (a.once) cmd.raw("once");
-      else cmd.set("duration", `${String(a.duration)}s`);
-      const out = await executeMikrotikCommand(cmd.build(), ctx, {
-        maxMs: (a.duration + 3) * 1000,
-      });
-      return looksLikeError(out)
-        ? "Error: Route check unavailable."
-        : isEmpty(out)
-          ? "No route result."
-          : out;
+      const duration = a.duration ?? (a.once === false ? 3 : undefined);
+      if (a.once && duration !== undefined) return "Error: Omit once=true with duration.";
+      if (a.interval && duration === undefined)
+        return "Error: Supply duration or once=false for interval.";
+      const columns = a.proplist ?? checkFields;
+      if (new Set(columns).size !== columns.length)
+        return "Error: Choose distinct route check columns.";
+      const timing = monitorTiming(
+        typeof duration === "number" ? `${duration}s` : duration,
+        a.interval,
+        a.freeze_frame_interval,
+      );
+      if (typeof timing === "string") return timing;
+      const { windowMs, stepMs, refreshMs } = timing;
+      // RouterOS can wait out the final interval even after duration expires.
+      const step = stepMs ?? 1000;
+      const waitMs = windowMs ? Math.ceil(windowMs / step) * step : 3000;
+      if (waitMs > 15000) return "Error: Choose intervals that finish within 15 seconds.";
+      const legacy = (a.as_value || a.proplist || refreshMs) && (await isRouterOS6(ctx));
+      if (legacy && refreshMs)
+        return "Error: RouterOS 6 route check does not support freeze_frame_interval.";
+      const cmd = new Cmd("/ip route check")
+        .set("dst-ip", a.dst_ip)
+        .opt("src-ip", a.src_ip)
+        .raw(windowMs ? undefined : "once")
+        .opt(
+          "duration",
+          typeof duration === "number" ? `${duration}s` : windowMs && `${windowMs}ms`,
+        )
+        .opt("interval", stepMs && `${stepMs}ms`)
+        .opt("freeze-frame-interval", refreshMs && `${refreshMs}ms`)
+        .raw(a.without_paging ? "without-paging" : undefined)
+        .raw(a.as_value ? "as-value" : undefined)
+        .opt("proplist", legacy ? undefined : a.proplist?.join(","));
+      const read = !a.as_value
+        ? cmd.build()
+        : legacy
+          ? `:local row [${cmd.build()}]; ${legacyProjection(columns)}`
+          : cmd.jsonResult(true);
+      const unsupported =
+        "Error: This RouterOS version lacks /ip route check. Use check_route_path for covering routes.";
+      const failure = "Error: Route check unavailable.";
+      const empty =
+        "Error: No selected route fields returned. Include status to see failed lookups.";
+      try {
+        const out = await executeMikrotikCommand(read, ctx, { maxMs: waitMs + 3000 });
+        if (commandUnsupported(out)) return unsupported;
+        if (hasConsoleError(out)) return failure;
+        if (isEmpty(out)) return a.proplist ? empty : "No route result.";
+        if (!a.as_value) {
+          if (!legacy || !a.proplist) return out;
+          // RouterOS 6 lacks proplist. Keep every selected line in the timed series.
+          return (
+            out
+              .split(/\r?\n/)
+              .filter((line) => columns.includes(line.split(":")[0]!.trim()))
+              .join("\n") || empty
+          );
+        }
+        if (!legacy) return monitorJSON(out, columns, empty);
+        const rows = legacyRows(out, columns);
+        if (rows.length !== 1) return failure;
+        const values = Object.entries(rows[0]!).filter(([, v]) => v !== "");
+        return values.length ? JSON.stringify(Object.fromEntries(values)) : empty;
+      } catch (error) {
+        return commandUnsupported(String(error)) ? unsupported : failure;
+      }
     },
   }),
 ];

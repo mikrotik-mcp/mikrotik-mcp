@@ -44,7 +44,7 @@
       "type": "string"
     },
     "routing_table_filter": {
-      "description": "Exact policy-routing table name (RouterOS v7)",
+      "description": "Exact table name on v7 or routing mark on v6. Use main for unmarked v6 routes.",
       "type": "string"
     },
     "routing_mark_filter": {

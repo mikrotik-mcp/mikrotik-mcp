@@ -427,6 +427,7 @@ test("diagnostics refuse unsupported flags, duplicate columns and ambiguous age 
 });
 
 test.each([
+  ["/ip/route", "check", "check_ip_route", 3, "nexthop"],
   ["/system/ntp", "monitor-peers", "inspect_routeros_metadata", 12, "hpoll"],
   ["/system/dashboard", "show", "read_routeros_dashboard", 15, "memory-usage"],
   ["/interface/wifi/dashboard", "show", "read_routeros_dashboard", 31, "aps-total"],
@@ -440,7 +441,7 @@ test.each([
     const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
     expect(doc.monitor).toEqual({
       tool,
-      action: path,
+      ...(operation === "check" ? { selector_key: "dst_ip" } : { action: path }),
       id_required: wifi,
       ...(wifi ? { selector_key: "request.id" } : {}),
       ...(dashboard ? { fixed_arguments: { request: { action: path } } } : {}),
@@ -456,7 +457,8 @@ test.each([
         "without-paging",
         "as-value",
         "proplist",
-        ...(dashboard ? ["once", "interval"] : []),
+        ...(operation === "check" ? ["src-ip", "dst-ip"] : []),
+        ...(operation !== "monitor-peers" ? ["once", "interval"] : []),
         ...(wifi ? ["interface"] : []),
       ]),
     );

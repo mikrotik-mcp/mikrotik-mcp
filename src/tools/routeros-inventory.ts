@@ -982,6 +982,12 @@ export const inventoryTools: ToolModule = [
         const key = column(field);
         if (typeof value === "boolean") return new Cmd("").switch(key, value).build().trim();
         if (
+          field === "routing-table" &&
+          (operator === "=" || operator === "!=") &&
+          (a.menu === "/ip/route" || a.menu === "/ipv6/route" || a.menu === "/routing/route")
+        )
+          return referenceCondition(field, value, operator);
+        if (
           (operator === "=" || operator === "!=") &&
           value &&
           ((a.menu === "/ip/pool" && field === "next-pool") ||
@@ -1195,11 +1201,16 @@ export const inventoryTools: ToolModule = [
           ? `[:pick [${new Cmd(`${base} print as-value`).set("proplist", fields).raw("where .id=$ref").build()}] 0]`
           : `[${new Cmd(`${base} get`).raw("number=$ref").opt("values", a.values).build()}]`;
       const loadRow = `:local row ${rowGet}; :if ([:tostr ($row->".id")]!=[:tostr $ref]) do={ :error "Row ID changed" }`;
+      // On CHR 7.17.2 /routing route can find IDs but return no rows for .id in $page.
+      const retryRoutes =
+        a.menu === "/routing/route"
+          ? `; :if ([:len $rows]=0) do={ :foreach i,ref in=$page do={ ${loadRow}; :set ($rows->$i) $row } }`
+          : "";
       const assign = a.get_all
         ? `:local ref [:pick $page 0]; ${loadRow}; :set ($rows->0) $row`
         : snapshotJobs
           ? ":set rows $page"
-          : `:set rows [${read(fields)}]${reorder}`;
+          : `:set rows [${read(fields)}]${retryRoutes}${reorder}`;
       const fetch = fallback
         ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== hardwareField).join(","))}]; :set reduced true }`
         : assign;

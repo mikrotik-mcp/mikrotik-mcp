@@ -1,4 +1,5 @@
 /** IPv6 routing table — `/ipv6 route`. */
+import { referenceCondition } from "./_row-operation";
 import { terse, printInventory, routePrintInput } from "./_terse";
 import { checkGateway } from "../core/schema";
 import { isRouterOS6 } from "../core/routeros-v6";
@@ -156,7 +157,8 @@ export const ipv6RouteTools: ToolModule = [
       if (a.exact_gateway) filters.push(`gateway=${quoted(a.exact_gateway)}`);
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
-      if (a.routing_table_filter) filters.push(`routing-table=${quoted(a.routing_table_filter)}`);
+      if (a.routing_table_filter)
+        filters.push(referenceCondition("routing-table", a.routing_table_filter));
       if (a.distance_filter !== undefined)
         filters.push(`distance=${quoteValue(a.distance_filter)}`);
       if (a.static_only) filters.push("static=yes");

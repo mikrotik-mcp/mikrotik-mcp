@@ -111,7 +111,7 @@ test.each([
     "ROUTE PATH TO 8.8.8.8",
   );
   expect(issued()).toEqual([
-    "/ip route print detail where 8.8.8.8 in dst-address active=yes routing-table=VPN",
+    '/ip route print detail where 8.8.8.8 in dst-address active=yes ([:tostr $"routing-table"]="VPN")',
   ]);
 });
 
@@ -133,9 +133,9 @@ test("v6 route lookup uses a bounded query with a routing mark", async () => {
 
 test.each([
   [7, "main", "static", "routing-table=main static=yes"],
-  [7, "lab table", "connected", 'routing-table="lab table" connect=yes'],
+  [7, "lab table", "connected", '([:tostr $"routing-table"]="lab table") connect=yes'],
   [7, "main", "isis", "routing-table=main is-is=yes"],
-  [6, "main", "ospf", 'routing-mark="" ospf=yes'],
+  [6, "main", "ospf", "!routing-mark ospf=yes"],
   [6, "vpn", "bgp", "routing-mark=vpn bgp=yes"],
 ] as const)(
   "route reads on v%i scope %s and match %s flags",
@@ -146,6 +146,87 @@ test.each([
     expect(issued()).toEqual([`/ip route print where ${where} active=yes`]);
   },
 );
+
+test("v6 unmarked routes are main and headers alone contain no matches", async () => {
+  caps.mockResolvedValue({ version: { major: 6 } });
+  const header = "Flags: X - disabled, A - active, D - dynamic\r\n # DST-ADDRESS GATEWAY";
+  command.mockResolvedValue(header);
+  expect(await run("list_routes", { routing_table_filter: "main" })).toContain("No routes");
+  expect(await run("get_routing_table", { table_name: "main" })).toContain("No routes");
+  expect(await run("check_route_path", { destination: "203.0.113.1" })).toContain(
+    "No active route",
+  );
+  for (const cmd of issued()) expect(cmd).toMatch(/where .*?!routing-mark$/);
+  command.mockResolvedValue(`${header}\r\n 0 AS 192.0.2.0/24 ether2`);
+  expect(await run("list_routes", { routing_mark_filter: "vpn" })).toContain("ether2");
+  expect(issued()[3]).toContain("where routing-mark=vpn");
+});
+
+test("route check respects duration even when once is omitted and keeps the legacy timed default", async () => {
+  command.mockResolvedValue("status: failed");
+  const a = { dst_ip: "192.0.2.1" };
+  expect(await run("check_ip_route", { ...a, duration: 2 })).toBe("status: failed");
+  await run("check_ip_route", { ...a, once: false });
+  await run("check_ip_route", {
+    ...a,
+    duration: "0.5s",
+    interval: "100ms",
+    freeze_frame_interval: "0.2s",
+    without_paging: true,
+    proplist: ["status"],
+  });
+  expect(issued()).toEqual([
+    "/ip route check dst-ip=192.0.2.1 duration=2s",
+    "/ip route check dst-ip=192.0.2.1 duration=3s",
+    "/ip route check dst-ip=192.0.2.1 duration=500ms interval=100ms freeze-frame-interval=200ms without-paging proplist=status",
+  ]);
+});
+
+test("route checks distinguish unsupported verbs, absent metrics and failed forwarding decisions", async () => {
+  const a = { dst_ip: "192.0.2.1", as_value: true };
+  command
+    .mockResolvedValueOnce("bad command name check (line 1 column 10)")
+    .mockRejectedValueOnce(new Error("bad command name check"))
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce('{"status":"failed",".id":"*1"}');
+  for (let i = 0; i < 2; i++) expect(await run("check_ip_route", a)).toContain("check_route_path");
+  expect(await run("check_ip_route", { ...a, proplist: ["interface"] })).toContain(
+    "Include status",
+  );
+  expect(await run("check_ip_route", a)).toBe('{"status":"failed"}');
+  expect(issued()[2]).toContain("once as-value proplist=interface");
+});
+
+test("v6 route projections preserve failed status and repeated selected fields", async () => {
+  caps.mockResolvedValue({ version: { major: 6 } });
+  const a = { dst_ip: "192.0.2.1" };
+  command
+    .mockResolvedValueOnce("6:failed,\r\n0:,\r\n0:,")
+    .mockResolvedValueOnce("status: ok\r\n  interface: ether2\r\n\r\n  status: failed");
+  expect(await run("check_ip_route", { ...a, as_value: true })).toBe('{"status":"failed"}');
+  expect(await run("check_ip_route", { ...a, duration: 2, proplist: ["status"] })).toMatch(
+    /^status: ok\n\s*status: failed$/,
+  );
+  expect(issued()[0]).toContain(":local row [/ip route check dst-ip=192.0.2.1 once as-value]");
+  expect(issued()[1]).not.toContain("proplist");
+  expect(await run("check_ip_route", { ...a, freeze_frame_interval: "200ms" })).toContain(
+    "RouterOS 6",
+  );
+  expect(issued()).toHaveLength(2);
+});
+
+test("route sampling rejects conflicting or excessive reads before command execution", async () => {
+  for (const opts of [
+    { duration: 1, once: true },
+    { interval: "20ms" },
+    { duration: 1, interval: "20ms" },
+    { duration: "20.5ms" },
+    { duration: 15, interval: "8s" },
+    { proplist: ["status", "status"] },
+  ])
+    expect(await run("check_ip_route", { dst_ip: "192.0.2.1", ...opts })).toMatch(/^Error:/);
+  expect(issued()).toEqual([]);
+});
 
 test("route lookup defaults to main and surfaces table errors", async () => {
   command.mockResolvedValueOnce("").mockResolvedValueOnce("syntax error (line 1 column 22)");

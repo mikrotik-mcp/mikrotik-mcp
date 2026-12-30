@@ -240,6 +240,23 @@ For a [system summary](https://manual.mikrotik.com/docs/cli-reference/system/das
 
 Use `as_value: true` for one JSON summary. RouterOS can return formatted strings for composite fields such as memory usage and bandwidth. Both dashboard summaries and NTP peers accept `duration`, `freeze_frame_interval` and `without_paging`. Only the dashboard summaries accept `once` and `interval`.
 
+## Check the selected IPv4 next hop
+
+Use `check_ip_route` to ask RouterOS which next hop it selects for one destination. The [route check reference](https://manual.mikrotik.com/docs/cli-reference/ip/route/check/) lists the optional source and three output fields.
+
+```json
+{
+  "dst_ip": "198.51.100.140",
+  "src_ip": "192.0.2.1",
+  "proplist": ["status", "nexthop"],
+  "as_value": true
+}
+```
+
+By default the tool reads once. For a text series, omit `as_value` and set `duration` to an integer number of seconds or a RouterOS time such as `800ms`. Use `interval` to space the readings. The maximum is 15 seconds and 25 intervals. Setting `once=false` alone selects three seconds. With `as_value=true`, a timed read still returns one result. RouterOS 6 supports local field selection but lacks `freeze_frame_interval` for this command.
+
+A failed status can indicate an absent route or a blackhole. Keep `status` in the selection because both cases can omit `interface` and `nexthop`. Use `check_route_path` with `destination` and optionally `routing_table` to inspect all active covering prefixes and equal-cost choices. It also works on releases such as 7.17.2 that lack the check command. It cannot evaluate a source address. For the entire table use `get_routing_table`. On RouterOS 6, `main` selects routes without a routing mark. Use the complete table name on RouterOS 7. The route readers compare names as text because 7.25.3 and 7.26rc4 can resolve a partial name to a different table or an unknown name to `main`.
+
 ## Back up one certificate
 
 For [certificate export](https://manual.mikrotik.com/docs/cli-reference/certificate/export-certificate/), use `export_certificate` for a public PEM certificate or a public PKCS#12 file from a row without a private key.

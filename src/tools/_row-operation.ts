@@ -81,6 +81,7 @@ export function referenceCondition(
     | "script"
     | "pool"
     | "next-pool"
+    | "routing-table"
     | "6to4-interface",
   value: string,
   operator: "=" | "!=" = "=",

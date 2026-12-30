@@ -16,6 +16,17 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 beforeEach(() => command.mockReset());
 
 test.each([
+  ["list_routes", "DAc 192.0.2.0/24 ether1 0"],
+  ["list_ipv6_routes", "DAc fe80::/64 ether1 0"],
+  ["list_ipv6_routes", "DAc dst-address=::/0 routing-table=main"],
+])("%s keeps connected routes without row numbers", async (list, row) => {
+  command.mockResolvedValueOnce(
+    `Flags: D - dynamic; A - active\r\nColumns: DST-ADDRESS, GATEWAY\r\n${row}`,
+  );
+  expect(await run(list)).toContain(row);
+});
+
+test.each([
   ["list_routes", "/ip route", "198.51.100.0/24"],
   ["list_ipv6_routes", "/ipv6 route", "2001:db8:411::/64"],
 ])(
@@ -27,10 +38,11 @@ test.each([
       show_ids: true,
       exact_dst,
       exact_gateway: "lab.1",
+      routing_table_filter: "lab",
       distance_filter: 0,
     });
     expect(command.mock.lastCall![0]).toBe(
-      `${path} print brief show-ids where dst-address="${exact_dst}" gateway="lab.1" distance=0`,
+      `${path} print brief show-ids where dst-address="${exact_dst}" gateway="lab.1" ([:tostr $"routing-table"]="lab") distance=0`,
     );
     await run(list, { print_mode: "stats", static_only: true });
     expect(command.mock.lastCall![0]).toBe(`${path} print stats where static=yes`);

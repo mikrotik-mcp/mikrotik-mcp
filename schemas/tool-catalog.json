@@ -17074,7 +17074,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17570,6 +17570,7 @@
               "meshpoint-paths",
               "show-capabilities",
               "monitor-peers",
+              "check",
               "show"
             ]
           },
@@ -33386,7 +33387,7 @@
             "type": "string"
           },
           "routing_table_filter": {
-            "description": "Exact policy-routing table name (RouterOS v7)",
+            "description": "Exact table name on v7 or routing mark on v6. Use main for unmarked v6 routes.",
             "type": "string"
           },
           "routing_mark_filter": {
@@ -33780,7 +33781,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Run /ip route check with an optional source address. Defaults to one sample. Set once=false for a bounded duration in seconds.",
+      "description": "Ask /ip route check for the selected IPv4 next hop, optionally with a source. Defaults to one sample. A failed status can also mean a blackhole. Use check_route_path to inspect covering prefixes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -33796,14 +33797,50 @@
             "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "once": {
-            "default": true,
+            "description": "Default one sample. Use false for a timed check (default 3s).",
             "type": "boolean"
           },
           "duration": {
-            "default": 3,
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 15
+            "description": "Integer seconds or RouterOS time from 20ms to 15s. At most 25 intervals. Omit once=true.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 15
+              },
+              {
+                "type": "string",
+                "maxLength": 32
+              }
+            ]
+          },
+          "interval": {
+            "description": "Sample every 20ms to 15s during a timed check. Default 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "RouterOS 7 display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct route check columns. Include status to see failed lookups.",
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["status", "interface", "nexthop"]
+            }
+          },
+          "as_value": {
+            "description": "Return a single JSON result even with duration. Omit for a text series.",
+            "type": "boolean"
           }
         },
         "required": ["dst_ip"]

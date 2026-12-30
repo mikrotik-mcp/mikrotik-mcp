@@ -554,6 +554,12 @@ test.each([
     const query = command.mock.calls.at(-1)?.[0];
     expect(query).toContain(`[:pick $ids ${offset} ${offset + 1}]`);
     expect(query).toContain("where .id in $page");
+    if (menu === "/routing/route") {
+      expect(query).toContain(
+        ":if ([:len $rows]=0) do={ :foreach i,ref in=$page do={ :local row [/routing route get number=$ref]",
+      );
+      expect(query).toContain("Row ID changed");
+    }
     expect(query).not.toContain("from=$page");
     expect(JSON.parse(result as string)).toMatchObject({
       rows: offset === 1 ? [row] : [],
@@ -562,6 +568,17 @@ test.each([
     });
   }
 });
+
+test.each(["/ip/route", "/ipv6/route", "/routing/route"])(
+  "%s compares the full routing table name",
+  async (menu) => {
+    for (const operator of ["=", "!="]) {
+      command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+      await run({ menu, filters: [{ field: "routing-table", operator, value: "lab" }] });
+      expect(command.mock.lastCall?.[0]).toContain(`([:tostr $"routing-table"]${operator}"lab")`);
+    }
+  },
+);
 
 test("distinguishes an interrupted CHR listing from malformed JSON without assuming a license", async () => {
   command.mockResolvedValueOnce("interrupted\r\n").mockResolvedValueOnce("interrupted\n");

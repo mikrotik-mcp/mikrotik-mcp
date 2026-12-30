@@ -494,6 +494,7 @@
         "meshpoint-paths",
         "show-capabilities",
         "monitor-peers",
+        "check",
         "show"
       ]
     },

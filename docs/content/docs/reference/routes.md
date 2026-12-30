@@ -80,7 +80,7 @@ Lists IPv4 routes from `/ip route` with optional filters — the primary tool fo
 | `show_ids`             | No       | Include stable RouterOS IDs for changes and copy_from. `{"default":false,"type":"boolean"}`                                                                     |
 | `dst_filter`           | No       | `{"type":"string"}`                                                                                                                                             |
 | `gateway_filter`       | No       | `{"type":"string"}`                                                                                                                                             |
-| `routing_table_filter` | No       | Exact policy-routing table name (RouterOS v7) `{"type":"string"}`                                                                                               |
+| `routing_table_filter` | No       | Exact table name on v7 or routing mark on v6. Use main for unmarked v6 routes. `{"type":"string"}`                                                              |
 | `routing_mark_filter`  | No       | Deprecated alias for routing_table_filter `{"type":"string"}`                                                                                                   |
 | `active_only`          | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
 | `disabled_only`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
@@ -228,11 +228,16 @@ No tool-specific parameters.
 
 **Check IPv4 forwarding** · Risk: **read**
 
-Run /ip route check with an optional source address. Defaults to one sample. Set once=false for a bounded duration in seconds.
+Ask /ip route check for the selected IPv4 next hop, optionally with a source. Defaults to one sample. A failed status can also mean a blackhole. Use check_route_path to inspect covering prefixes.
 
-| Parameter  | Required | Definition                                                                                                                                                                   |
-| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dst_ip`   | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `src_ip`   | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `once`     | No       | `{"default":true,"type":"boolean"}`                                                                                                                                          |
-| `duration` | No       | `{"default":3,"type":"integer","minimum":1,"maximum":15}`                                                                                                                    |
+| Parameter               | Required | Definition                                                                                                                                                                          |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dst_ip`                | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`        |
+| `src_ip`                | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`        |
+| `once`                  | No       | Default one sample. Use false for a timed check (default 3s). `{"type":"boolean"}`                                                                                                  |
+| `duration`              | No       | Integer seconds or RouterOS time from 20ms to 15s. At most 25 intervals. Omit once=true. `{"anyOf":[{"type":"integer","minimum":1,"maximum":15},{"type":"string","maxLength":32}]}` |
+| `interval`              | No       | Sample every 20ms to 15s during a timed check. Default 1s. `{"type":"string","maxLength":32}`                                                                                       |
+| `freeze_frame_interval` | No       | RouterOS 7 display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                     |
+| `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                        |
+| `proplist`              | No       | Distinct route check columns. Include status to see failed lookups. `{"minItems":1,"maxItems":3,"type":"array","items":{"type":"string","enum":["status","interface","nexthop"]}}`  |
+| `as_value`              | No       | Return a single JSON result even with duration. Omit for a text series. `{"type":"boolean"}`                                                                                        |

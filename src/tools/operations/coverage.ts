@@ -175,7 +175,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/ip/dns/adlist/pause": "duration",
   "/ip/hotspot/host/make-binding": "numbers comment type",
   "/ip/kid-control/pause": "numbers duration till",
-  "/ip/route/check": "src-ip dst-ip duration once",
+  "/ip/route/check":
+    "src-ip dst-ip duration once interval freeze-frame-interval as-value without-paging proplist",
   "/partitions/repartition": "partitions",
   "/routing/bgp/session/clear": "numbers flag",
   "/routing/bgp/session/dump-saved-advertisements": "numbers save-to",

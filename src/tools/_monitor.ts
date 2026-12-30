@@ -54,6 +54,23 @@ export function trafficTargets(names: string[]) {
   return names.length > 1 ? `(${list})` : list;
 }
 
+/** Bound console sampling before opening a device session. */
+export function monitorTiming(
+  duration?: string,
+  interval?: string,
+  freeze_frame_interval?: string,
+) {
+  const times = [duration, interval, freeze_frame_interval].map((v) =>
+    v === undefined ? undefined : Number(routerOSDurationNanos(v)) / 1e6,
+  );
+  if (times.some((v) => v !== undefined && !Number.isInteger(v)))
+    return "Error: Use whole milliseconds for monitor timings.";
+  const [windowMs, stepMs, refreshMs] = times;
+  if (windowMs && windowMs > (stepMs ?? 1000) * 25)
+    return "Error: Choose a shorter duration or a longer interval for at most 25 samples.";
+  return { windowMs, stepMs, refreshMs };
+}
+
 /** Sample the requested targets and return only the selected metrics. */
 export async function readMonitor(
   menu: string,
@@ -101,14 +118,9 @@ export async function readMonitor(
   } else if (spec.selector && (!name?.trim() || id !== undefined))
     return "Error: Supply one exact monitor target name.";
   if (!spec.singleton && !id && !spec.selector) return "Error: A unique item ID is required.";
-  const times = [duration, interval, freeze_frame_interval].map((v) =>
-    v === undefined ? undefined : Number(routerOSDurationNanos(v)) / 1e6,
-  );
-  if (times.some((v) => v !== undefined && !Number.isInteger(v)))
-    return "Error: Use whole milliseconds for monitor timings.";
-  const [windowMs, stepMs, refreshMs] = times;
-  if (windowMs && windowMs > (stepMs ?? 1000) * 25)
-    return "Error: Choose a shorter duration or a longer interval for at most 25 samples.";
+  const timing = monitorTiming(duration, interval, freeze_frame_interval);
+  if (typeof timing === "string") return timing;
+  const { windowMs, stepMs, refreshMs } = timing;
   if (
     (duration || freeze_frame_interval || as_value || proplist || a.without_paging) &&
     (await isRouterOS6(ctx))

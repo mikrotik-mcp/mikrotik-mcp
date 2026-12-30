@@ -361,6 +361,15 @@ export const routePrintInput = {
     .describe("Exact route distance, including 0 for connected routes."),
 };
 
+/** Older releases print a flag legend and sometimes headings even for an empty route table. */
+export function emptyRoutePrint(output: string) {
+  return (
+    isEmpty(output) ||
+    (/^\s*Flags:/i.test(output) &&
+      !/(?:\bdst-address=|\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b|[\da-f]*:[\da-f]*:)/i.test(output))
+  );
+}
+
 /** Preserve address IDs by default and keep bounded terse output on the console path. */
 export async function printInventory(
   menu: keyof typeof inventoryLabels,
@@ -394,7 +403,9 @@ export async function printInventory(
   const label = inventoryLabels[menu];
   if (hasConsoleError(output)) return `Error: Failed to list ${label}.`;
   if (mdb && isEmpty(output)) return "No bridge multicast database entries found.";
-  return isEmpty(output)
+  return (
+    menu === "/ip route" || menu === "/ipv6 route" ? emptyRoutePrint(output) : isEmpty(output)
+  )
     ? `No ${label} found matching the criteria.`
     : `${label.toUpperCase()}:\n\n${redactSecrets(output)}`;
 }
