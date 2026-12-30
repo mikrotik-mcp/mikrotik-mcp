@@ -2291,6 +2291,81 @@ const managementCases: typeof hotspotCases = [
     { secret: "fixture-user-366" },
   ],
 ];
+const radioCases: typeof hotspotCases = [
+  [
+    "/iot/bluetooth",
+    { name: "bt1", antenna: "external", "random-static-address": "C2:00:00:00:00:01" },
+    {},
+  ],
+  [
+    "/iot/bluetooth/advertisers",
+    {
+      disabled: true,
+      "ad-structures": "local",
+      "channel-map": "37,39",
+      legacy: true,
+      "max-interval": 10240,
+      "min-interval": 20,
+      "own-address-type": "random-static",
+      phy: "1M",
+    },
+    {},
+  ],
+  [
+    "/iot/bluetooth/scanners",
+    {
+      disabled: true,
+      type: "passive",
+      "own-address-type": "random-static",
+      "filter-policy": "whitelist",
+      "filter-duplicates": "keep-newest",
+      interval: 100,
+      window: 50,
+      phy: "1M",
+    },
+    {},
+  ],
+  [
+    "/iot/bluetooth/whitelist",
+    {
+      device: "bt1",
+      address: "AA:BB:CC:*:*:*",
+      "address-type": "public",
+      disabled: true,
+      comment: "lab",
+    },
+    {},
+  ],
+  [
+    "/iot/bluetooth/peripheral-devices",
+    { persist: true, name: "tag1", address: "DC:00:00:00:00:01", "address-type": "random" },
+    { mtik_key: "abababababababababababababababab" },
+  ],
+  [
+    "/iot/lora",
+    {
+      name: "lora1",
+      disabled: true,
+      "gateway-id": "020000FFFE000001",
+      network: "private",
+      servers: "lab",
+      "channel-plan": "eu-868",
+      antenna: "external-antenna",
+      "antenna-gain": 3,
+      "lbt-enabled": true,
+      "listen-time": "5000us",
+      "rssi-threshold": -65,
+      "spoof-gps": true,
+      lat: "45.1234",
+      long: "10.1234",
+      alt: 330,
+      "ftime-mode": "disabled",
+      "tx-immediate-delay-us": 2000,
+      forward: "crc-validation,dev-addr-validation",
+    },
+    {},
+  ],
+];
 const iotCases: typeof hotspotCases = [
   [
     "/iot/bluetooth/advertisers/ad-structures",
@@ -3834,6 +3909,7 @@ test.each([
   ...btrfsCases,
   ...managementCases,
   ...iotCases,
+  ...radioCases,
   ...eventCases,
   ...credentialCases,
   ...transferCases,
@@ -4201,6 +4277,25 @@ test.each([
         await run(resetTool, { ...request, properties: { ...properties, port: 0 } }),
       ).toContain("Error:");
     }
+    if (menu === "/iot/bluetooth") {
+      expect(plan.command).toContain('scanners find where device="bt1" and disabled=no');
+      expect(plan.command).toContain('advertisers find where device="bt1" and disabled=no');
+    }
+    if (menu === "/iot/bluetooth/whitelist")
+      expect(plan.command).toContain('scanners find where device="bt1" and disabled=no');
+    if (menu === "/iot/bluetooth/peripheral-devices") {
+      expect(plan.command).toContain("scanners find where disabled=no");
+      expect(plan.command).toContain(
+        "address=DC:00:00:00:00:01 and address-type=random and persist=yes",
+      );
+      expect(await run(resetTool, { ...request, mtik_key: undefined })).toContain("mtik-key=");
+      await expect(run(resetTool, { ...request, mtik_key: "0" })).rejects.toThrow("32 hexadecimal");
+    }
+    if (menu === "/iot/lora") {
+      expect(plan.command).toContain("gateway-id=020000FFFE000001");
+      expect(plan.command).toContain("channel-plan=eu-868");
+      expect(write).toContain("listen-time=5000us");
+    }
     if (menu === "/iot/bluetooth/advertisers/ad-structures") {
       expect(plan.command).toContain("/iot bluetooth advertisers find where disabled=no");
       for (const data of ["FF", "00112", "AB:AB", "000Q"])
@@ -4492,7 +4587,7 @@ test.each([
                     ? `1234abc364:0:${"a".repeat(128)}:${"d".repeat(128)}`
                     : input.startsWith("wireguard_")
                       ? `${"M".repeat(43)}=`
-                      : input === "cak" || input === "ckn"
+                      : input === "cak" || input === "ckn" || input === "mtik_key"
                         ? "fa".repeat(16)
                         : "other-fixture",
         }),
@@ -4586,19 +4681,78 @@ test("Startup reset clears an omitted hook and verifies continuous scheduling wi
   expect(command.mock.lastCall?.[0]).toContain("and !days and !start-date");
 });
 
+test("IoT radio validation rejects malformed identities, channel maps and timing before device I/O", async () => {
+  for (const [menu, base, credentials] of radioCases) {
+    const required =
+      menu === "/iot/bluetooth"
+        ? "name"
+        : menu.endsWith("/peripheral-devices")
+          ? "persist"
+          : "disabled";
+    const properties = { ...base };
+    delete properties[required];
+    expect(await run(resetTool, { menu, id: "*A", properties, ...credentials })).toContain(
+      "Error:",
+    );
+  }
+  type Invalid = [string, Record<string, unknown>];
+  const invalid: Invalid[] = [
+    ...["80:00:00:00:00:01", "C0:00:00:00:00:00", "FF:FF:FF:FF:FF:FF"].map<Invalid>((address) => [
+      "/iot/bluetooth",
+      { "random-static-address": address },
+    ]),
+    ...["AA:*:*:BB:*:*", "AA:BB:CC:*", "11:22:33:44:55:ZZ"].map<Invalid>((address) => [
+      "/iot/bluetooth/whitelist",
+      { address },
+    ]),
+    ...["37,37", 36, "38,"].map<Invalid>((channels) => [
+      "/iot/bluetooth/advertisers",
+      { "channel-map": channels },
+    ]),
+    ["/iot/lora", { "rssi-threshold": -32769 }],
+    ["/iot/lora", { "rssi-threshold": 32768 }],
+    ["/iot/lora", { "listen-time": "4294967296us" }],
+    ["/iot/lora", { "listen-time": "5ms" }],
+    ["/iot/lora", { "lbt-enabled": false, "listen-time": 100 }],
+    ["/iot/lora", { "spoof-gps": false, alt: 123 }],
+    ["/iot/lora", { forward: "crc-validation,unknown" }],
+  ];
+  for (const [menu, properties] of invalid) {
+    const args = { menu, properties, id: "*A" };
+    expect(await run(resetTool, args)).toMatch(/^Error:/);
+    expect(await run("edit_routeros_item", { ...args, confirm_target: `${menu} *A` })).toMatch(
+      /^Error:/,
+    );
+    if (menu === "/iot/bluetooth/whitelist")
+      expect(
+        await run("add_routeros_item", {
+          menu,
+          confirm_menu: menu,
+          properties: { device: "bt1", "address-type": "public", ...properties },
+        }),
+      ).toContain("octets");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+function iotProperties(menu: string) {
+  return iotCases.find(([path]) => path === menu)![1];
+}
 test("IoT resets reject incomplete or incompatible settings before writing", async () => {
   for (const [menu, properties] of [
-    ["/iot/mqtt/brokers", { ...iotCases[0]![1], ssl: false }],
-    ["/iot/mqtt/brokers", { ...iotCases[0]![1], "auto-connect": true }],
-    ["/iot/mqtt/brokers", { ...iotCases[0]![1], password: "unsafe" }],
-    ["/iot/mqtt/brokers", iotCases[0]![1]],
+    ["/iot/mqtt/brokers", { ...iotProperties("/iot/mqtt/brokers"), ssl: false }],
+    ["/iot/mqtt/brokers", { ...iotProperties("/iot/mqtt/brokers"), "auto-connect": true }],
+    ["/iot/mqtt/brokers", { ...iotProperties("/iot/mqtt/brokers"), password: "unsafe" }],
+    ["/iot/mqtt/brokers", iotProperties("/iot/mqtt/brokers")],
     ["/iot/mqtt/subscriptions", { broker: "lab", topic: "test" }],
     [
       "/iot/mqtt/subscriptions",
       { broker: "lab", topic: "test", qos: 1, "on-message": ":delay 1s" },
     ],
-    ["/iot/mqtt/subscriptions", iotCases[1]![1]],
-    ["/iot/modbus/security-rules", { ...iotCases[2]![1], disabled: false }],
+    ["/iot/mqtt/subscriptions", iotProperties("/iot/mqtt/subscriptions")],
+    [
+      "/iot/modbus/security-rules",
+      { ...iotProperties("/iot/modbus/security-rules"), disabled: false },
+    ],
     ["/iot/modbus/security-rules", { disabled: true, "ip-range": "192.0.2.3" }],
   ])
     expect(await run(resetTool, { menu, id: "*A", properties })).toMatch(/^Error:/);
@@ -4610,7 +4764,7 @@ test("Modbus never widens a host CIDR or drops an invalid function code", async 
     { "ip-range": "192.0.2.3/24" },
     ...["0", "128", "1,0", "3-6", "3,"].map((v) => ({ "allowed-function-codes": v })),
   ]) {
-    const properties = { ...iotCases[2]![1], ...changes };
+    const properties = { ...iotProperties("/iot/modbus/security-rules"), ...changes };
     expect(await run(resetTool, { menu, id: "*A", properties })).toMatch(/^Error:/);
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toMatch(
       /^Error:/,

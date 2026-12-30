@@ -22,6 +22,7 @@ import {
   switchResetFields,
   certificateResetFields,
   iotServerResetFields,
+  iotRadioResetFields,
   managementResetFields,
   btrfsResetFields,
   legacySecurity,
@@ -114,6 +115,18 @@ export const accessWarnings: Readonly<Record<string, string>> = {
     "Select a disabled binding by stable ID. Repeat user, port, channel and disabled=true.",
   "/ip/service":
     "Use a disabled static service. Repeat disabled=true, port, vrf, max-sessions and its complete available-from list (or address alias). Repeat certificate and tls-version together for TLS services.",
+  "/iot/bluetooth":
+    "Disable the chip's scanner and advertiser. Repeat the device name, antenna and random-static-address to preserve its identity.",
+  "/iot/bluetooth/advertisers":
+    "Use a disabled advertiser and repeat disabled=true, legacy, own-address-type and ad-structures. Check payload and interval settings before enabling.",
+  "/iot/bluetooth/scanners":
+    "Use a disabled scanner and repeat disabled=true, type, own-address-type and filter-policy. Verify the whitelist and timing before enabling.",
+  "/iot/bluetooth/whitelist":
+    "Disable the entry and its scanner. Repeat disabled=true, device, address and address-type. Only trailing octets may be wildcards.",
+  "/iot/bluetooth/peripheral-devices":
+    "Stop scanners and repeat a managed tag's name, address, address-type and persist=true. Supply a replacement mtik_key if a key is stored.",
+  "/iot/lora":
+    "Use a disabled gateway. Repeat disabled=true, name, gateway-id, network, servers, channel-plan, antenna, antenna-gain and lbt-enabled. Specify spoof-gps. Review regional settings, channel configuration and forwarding before enabling.",
   "/iot/bluetooth/advertisers/ad-structures":
     "Disable advertisers and repeat the existing AD name, type and data. Service and manufacturer data require hexadecimal bytes.",
   "/iot/lora/servers":
@@ -915,6 +928,49 @@ function managementTarget(menu: string, path: string, id: string, v: Values, sec
   return { find, guard };
 }
 
+/** Bind resets to idle hardware and existing identities before changing radio settings. */
+function radioTarget(menu: string, path: string, id: string, v: Values) {
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  let required: string,
+    guard = "";
+  const idle = (scope: string, device: string) =>
+    `[:len [/iot bluetooth ${scope} find where device=${quoted(device)} and disabled=no]]=0`;
+  if (menu === "/iot/bluetooth") {
+    if (typeof v.name !== "string") return;
+    required = "name antenna random-static-address";
+    guard = `${idle("scanners", v.name)} and ${idle("advertisers", v.name)}`;
+  } else if (menu === "/iot/bluetooth/peripheral-devices") {
+    if (v.persist !== true) return;
+    required = "name address address-type persist";
+    guard = "[:len [/iot bluetooth scanners find where disabled=no]]=0";
+  } else {
+    if (v.disabled !== true) return;
+    find.raw("and disabled=yes");
+    if (menu === "/iot/bluetooth/whitelist") {
+      if (typeof v.device !== "string") return;
+      required = "device address address-type";
+      guard = idle("scanners", v.device);
+    } else if (menu === "/iot/bluetooth/scanners") required = "type own-address-type filter-policy";
+    else if (menu === "/iot/bluetooth/advertisers")
+      required = "own-address-type legacy ad-structures";
+    else {
+      if (typeof v["spoof-gps"] !== "boolean") return;
+      required = "name gateway-id network servers channel-plan antenna antenna-gain lbt-enabled";
+    }
+  }
+  for (const key of required.split(" ")) {
+    const value = v[key];
+    if (
+      value === undefined ||
+      (!String(value).trim() && !(value === "" && (key === "servers" || key === "ad-structures")))
+    )
+      return;
+    if (typeof value === "boolean") find.raw("and").bool(key, value);
+    else find.raw("and").set(key, value);
+  }
+  return { find, guard };
+}
+
 /** Compare credentials on the device. Never return an existing password, OTP key or event body. */
 export function accessReset(
   ctx: ToolContext,
@@ -1117,6 +1173,11 @@ export function accessReset(
   if (Object.hasOwn(managementResetFields, menu)) {
     const target = managementTarget(menu, path, id, values, inputs.secret);
     if (typeof target === "string") return target;
+    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
+  }
+  if (Object.hasOwn(iotRadioResetFields, menu)) {
+    const target = radioTarget(menu, path, id, values);
+    if (!target) return `Error: ${accessWarnings[menu]}`;
     return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
   }
   if (Object.hasOwn(iotServerResetFields, menu)) {
@@ -1562,6 +1623,7 @@ function protectedReset(
     if (!value) {
       if (
         menu === legacySecurity ||
+        menu === "/iot/bluetooth/peripheral-devices" ||
         menu === "/interface/lte" ||
         menu === "/interface/wireless" ||
         menu === socksify ||
@@ -1621,13 +1683,19 @@ function protectedReset(
       ? `:if ([/dude get status]="running") do={ ${checked} } else={ :put "skipped" }`
       : checked;
   };
-  // Switch traffic counters must not invalidate an otherwise unchanged preview.
+  // Exclude live counters and tag reception times from the approval fingerprint.
+  const radioState =
+    menu === "/iot/bluetooth/peripheral-devices"
+      ? '{($state->"address");($state->"address-type");($state->"name");($state->"persist");($state->"mtik-key")}'
+      : menu === "/iot/bluetooth"
+        ? '{($state->"name");($state->"public-address");($state->"random-static-address");($state->"antenna")}'
+        : "$state";
   const snapshot =
     menu === chipMenu
       ? ':set state {($state->"type");($state->"name");($state->"cpu-flow-control");($state->"mirror-source");($state->"mirror-target");($state->"switch-all-ports")}; '
       : "";
   const read = guard(
-    `:local state [${get.build()}]; ${snapshot}:put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,
+    `:local state [${get.build()}]; ${snapshot}:put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=${radioState}]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,
   );
   if (reapply) {
     const suffix = `; ${reapply.build()}`;

@@ -3,6 +3,11 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "mtik_key": {
+      "description": "Replacement key for a persistent Bluetooth tag. Disable scanners and repeat the current address, address-type, name and persist=true.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{32}$"
+    },
     "confirm_drop": {
       "description": "Required only to store an empty new-dst-ports on a disabled switch rule. This drops matching packets when enabled.",
       "type": "boolean"
@@ -344,6 +349,12 @@
         "/iot/bluetooth/advertisers/ad-structures",
         "/iot/lora/servers",
         "/iot/wiliot/servers",
+        "/iot/bluetooth",
+        "/iot/bluetooth/advertisers",
+        "/iot/bluetooth/scanners",
+        "/iot/bluetooth/whitelist",
+        "/iot/bluetooth/peripheral-devices",
+        "/iot/lora",
         "/certificate",
         "/certificate/crl",
         "/certificate/scep-server",

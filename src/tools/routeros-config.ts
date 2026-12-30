@@ -143,6 +143,7 @@ import {
   switchResetFields,
   certificateResetFields,
   iotServerResetFields,
+  iotRadioResetFields,
   managementResetFields,
   btrfsResetFields,
   legacySecurity,
@@ -400,7 +401,10 @@ const guardedRowLabels: Readonly<Record<string, string>> = {
     Object.keys(managementResetFields).map((menu) => [menu, "Management access"]),
   ),
   ...Object.fromEntries(
-    Object.keys(iotServerResetFields).map((menu) => [menu, "IoT configuration"]),
+    Object.keys({ ...iotServerResetFields, ...iotRadioResetFields }).map((menu) => [
+      menu,
+      "IoT configuration",
+    ]),
   ),
   ...Object.fromEntries(
     Object.keys(certificateResetFields).map((menu) => [menu, "Certificate configuration"]),
@@ -2549,6 +2553,30 @@ const coordinate = (max: number) =>
       .refine((s) => Math.abs(Number(s)) <= max, "Coordinate outside geographic range."),
   );
 const gpsFields = { lat: coordinate(90), long: coordinate(180) };
+const radioFlags = (options: string[]) =>
+  scalarText(
+    z.string().refine(
+      (value) => {
+        const parts = value.split(",");
+        return new Set(parts).size === parts.length && parts.every((k) => options.includes(k));
+      },
+      `Choose distinct comma-separated values from ${options.join(", ")}.`,
+    ),
+  );
+const randomStaticAddress = z.mac().refine((address) => {
+  const hex = address.replaceAll(":", "").toUpperCase();
+  return /^[C-F]/.test(hex) && hex !== "C00000000000" && hex !== "FFFFFFFFFFFF";
+}, "Use a Bluetooth random static address with the top two bits set and a nonconstant random part.");
+const whitelistAddress = z.string().refine((address) => {
+  const octets = address.split(":");
+  const wildcard = octets.indexOf("*");
+  return (
+    octets.length === 6 &&
+    octets.every((octet, i) =>
+      wildcard >= 0 && i >= wildcard ? octet === "*" : /^[\da-f]{2}$/i.test(octet),
+    )
+  );
+}, "Supply six colon-separated hexadecimal octets. Only trailing octets can be wildcards.");
 
 const wireguardKey = z
   .string()
@@ -2841,8 +2869,15 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "wan-measurement-duration": integer(0, 65535),
     })
     .partial(),
+  "/iot/bluetooth": z.object({ "random-static-address": randomStaticAddress }).partial(),
+  "/iot/bluetooth/whitelist": z.object({ address: whitelistAddress }).partial(),
+  [peripherals]: z.object({ address: z.mac() }).partial(),
   "/iot/bluetooth/advertisers": z
-    .object({ "min-interval": milliseconds(20), "max-interval": milliseconds(20) })
+    .object({
+      "min-interval": milliseconds(20),
+      "max-interval": milliseconds(20),
+      "channel-map": radioFlags(["37", "38", "39"]),
+    })
     .partial()
     .refine(
       (v) =>
@@ -2879,7 +2914,20 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       interval: integer(600, 4294967295),
     })
     .partial(),
-  "/iot/lora": z.object({ ...gpsFields, "antenna-gain": integer(-128, 127) }).partial(),
+  "/iot/lora": z
+    .object({
+      ...gpsFields,
+      "antenna-gain": integer(-128, 127),
+      "listen-time": z.preprocess(
+        (v) => (typeof v === "string" ? v.replace(/us$/, "") : v),
+        uint32Field,
+      ),
+      "rssi-threshold": integer(-32768, 32767),
+      "tx-immediate-delay-us": numericField(z.int().nonnegative()),
+      alt: numericField(z.int()),
+      forward: radioFlags(["crc-validation", "dev-addr-validation", "proprietary-traffic"]),
+    })
+    .partial(),
   "/iot/wiliot/servers": z.object({ port: numericField(portNumber()) }).partial(),
   "/iot/wiliot": z
     .object({
@@ -3102,6 +3150,15 @@ async function applyFields(
         .sort((a, b) => a - b)
         .join(",");
     }
+  }
+  if (menu === "/iot/lora") {
+    if (
+      changes["lbt-enabled"] === false &&
+      (changes["listen-time"] !== undefined || changes["rssi-threshold"] !== undefined)
+    )
+      return "Error: Omit listen-time and rssi-threshold when disabling LBT.";
+    if (changes["spoof-gps"] === false && changes.alt !== undefined)
+      return "Error: Omit alt when disabling spoof-gps.";
   }
   if (menu === "/iot/wiliot" || menu === "/iot/lora") {
     if (changes["spoof-gps"] === true && (changes.lat === undefined || changes.long === undefined))
@@ -3496,7 +3553,14 @@ function hardwareResetWarning(menu: string) {
   if (fieldChecks[menu] === buttonFields) return buttonWarning;
 }
 
+const tagKey = z
+  .string()
+  .regex(/^[0-9a-fA-F]{32}$/, "Supply the tag's 32 hexadecimal characters.")
+  .optional();
 const resetInput = {
+  mtik_key: tagKey.describe(
+    "Replacement key for a persistent Bluetooth tag. Disable scanners and repeat the current address, address-type, name and persist=true.",
+  ),
   confirm_drop: z
     .boolean()
     .optional()
@@ -3701,11 +3765,7 @@ async function snmpCredentialError(
   }
 }
 const editCredentialInputs = {
-  mtik_key: z
-    .string()
-    .regex(/^[0-9a-fA-F]{32}$/, "Supply the tag's 32 hexadecimal characters.")
-    .optional()
-    .describe(tagKeyHelp),
+  mtik_key: tagKey.describe(tagKeyHelp),
   management_protection_key: managementKey,
   mschapv2_password: stationPassword.optional(),
   ...ponInputs,
@@ -4610,6 +4670,7 @@ export const routerConfigTools: ToolModule = [
         ckn: parsed.ckn,
         sim_pin: parsed.sim_pin,
         modem_init: parsed.modem_init,
+        mtik_key: parsed.mtik_key,
         sync_password: parsed.sync_password,
         ipsec_secret: parsed.ipsec_secret,
         send_cookie: parsed.send_cookie,

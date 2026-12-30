@@ -3053,6 +3053,14 @@ export const certificateResetFields: FieldMap = {
   "/certificate/scep-server": rowSetFields["/certificate/scep-server"]!,
   "/certificate/scep-server/ra": rowSetFields["/certificate/scep-server/ra"]!,
 };
+export const iotRadioResetFields: FieldMap = {
+  "/iot/bluetooth": rowSetFields["/iot/bluetooth"]!,
+  "/iot/bluetooth/advertisers": rowSetFields["/iot/bluetooth/advertisers"]!,
+  "/iot/bluetooth/scanners": rowSetFields["/iot/bluetooth/scanners"]!,
+  "/iot/bluetooth/whitelist": rowSetFields["/iot/bluetooth/whitelist"]!,
+  "/iot/bluetooth/peripheral-devices": rowSetFields["/iot/bluetooth/peripheral-devices"]!,
+  "/iot/lora": rowSetFields["/iot/lora"]!,
+};
 export const iotServerResetFields: FieldMap = {
   "/iot/bluetooth/advertisers/ad-structures":
     rowSetFields["/iot/bluetooth/advertisers/ad-structures"]!,
@@ -3119,6 +3127,7 @@ export const resetFields: FieldMap = {
   ...btrfsResetFields,
   ...managementResetFields,
   ...iotServerResetFields,
+  ...iotRadioResetFields,
   ...certificateResetFields,
   ...linkResetFields,
   ...accessPolicyResetFields,
@@ -3857,6 +3866,7 @@ export const resetCredentials: Readonly<Record<string, Record<string, string>>> 
     "connection-request-password": "connection_request_password",
   },
   "/system/script": { source: "script_source" },
+  "/iot/bluetooth/peripheral-devices": { "mtik-key": "mtik_key" },
   "/interface/lte": { pin: "sim_pin", "modem-init": "modem_init" },
   "/interface/wireless": {
     "nv2-preshared-key": "nv2_preshared_key",

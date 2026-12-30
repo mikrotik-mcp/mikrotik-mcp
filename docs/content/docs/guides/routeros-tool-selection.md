@@ -642,6 +642,16 @@ Use `reset_routeros_properties` to preview a reset and review the command before
 
 For Wiliot settings and LoRa gateway edits, supply both `lat` and `long` in decimal degrees with up to six decimal places when selecting `spoof-gps=true`. Omit them when setting it to false. On Wiliot, turning the option off hides the previous coordinates and leaves them stored. The tool checks Wiliot coordinates against the router's millionths of a degree. Configuration checks on CHR do not test radio transmissions or server connectivity.
 
+## Reset Bluetooth and LoRa settings
+
+Use `reset_routeros_properties` with a stable row ID, review the preview and return `confirm_target` only while the same hardware is idle. CHR with the IoT package listed all six reset commands. Tests use simulated rows because the VM has no Bluetooth or LoRa hardware.
+
+- For the [Bluetooth chip](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/), stop its scanner and advertiser and repeat its name, antenna and random static address. The top two bits of the address must be set. The other bits must include both zeros and ones.
+- Keep scanners and advertisers disabled with `disabled=true`. Repeat `own-address-type` and the current scanner type and filter policy or advertiser payload list and `legacy` flag. Scanner windows cannot exceed the interval. Use distinct advertising channels from `37,38,39`.
+- Disable both the [whitelist entry](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/whitelist/) and its scanner. Repeat `device`, `address-type` and `address`. Wildcards may replace complete trailing octets, as in `AA:BB:CC:*:*:*`.
+- For a persistent managed tag, stop scanners and repeat `persist=true`, name, address and address type. If the tag has a stored key, provide a replacement separately as `mtik_key`. Check the key against the tag before restarting the scanner.
+- For a disabled [LoRa gateway](https://manual.mikrotik.com/docs/internet-of-things/lora/general-properties/), repeat its name, gateway ID, network, servers, channel plan, antenna, antenna gain and `lbt-enabled` setting. Specify `disabled=true` and `spoof-gps` explicitly. With listen-before-talk enabled, `listen-time` uses microseconds and `rssi-threshold` uses dBm. Review regional settings and forwarding before enabling.
+
 ## Managed Bluetooth tags
 
 Use `read_routeros_table` on `/iot/bluetooth/peripheral-devices` with `fields` set to `["address","address-type","persist"]`. A non-persistent entry can disappear after a minute without advertisements. Check the address against your own tag.
