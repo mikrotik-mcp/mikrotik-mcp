@@ -252,6 +252,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/iot/modbus/transceive": "address function data values rx-switch-offset as-value",
   "/interface/pppoe-client/scan":
     "interface duration freeze-frame-interval as-value proplist without-paging",
+  "/interface/w60g/scan": "duration freeze-frame-interval as-value proplist without-paging",
   "/tool/romon/discover": "duration freeze-frame-interval as-value proplist without-paging",
   "/tool/romon/ping": "id size interval count as-value proplist without-paging",
   "/interface/mesh/traceroute":

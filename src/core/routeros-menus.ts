@@ -948,6 +948,11 @@ export const linkSampleFields: Readonly<
     selector: "request.id",
     values: "service mac-address ac-name",
   },
+  "/interface/w60g/scan": {
+    action: "w60g-count",
+    selector: "request.id",
+    values: "frequency signal rssi routeros",
+  },
   "/tool/romon/discover": {
     action: "romon-count",
     values: "address cost hops path l2mtu identity version board uptime",
@@ -3875,6 +3880,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/iot/modbus/read-holding-registers", "read_modbus_holding_registers"],
   ["/iot/modbus/transceive", "read_modbus_holding_registers"],
   ["/interface/pppoe-client/scan", "check_local_link_health"],
+  ["/interface/w60g/scan", "check_local_link_health"],
   ["/tool/romon/discover", "check_local_link_health"],
   ["/tool/romon/ping", "check_local_link_health"],
   ["/interface/mesh/traceroute", "check_local_link_health"],

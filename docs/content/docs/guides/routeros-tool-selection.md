@@ -208,17 +208,20 @@ Check current settings with `read_routeros_settings`. For approved changes, use 
 
 Use `measure_legacy_channel_load` for one [single-channel summary](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/snooper/snoop/). The separate [local file operation](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/sniffer/save/) maps `file-name` to `basename` in `save_lab_radio_headers`. It requires exclusive access to an isolated bench and a new confirmed file stem. Treat the file as sensitive.
 
-### Check PPPoE offers and RoMON links
+### Check PPPoE offers, 60 GHz radio metrics and RoMON links
 
 Use `check_local_link_health` with `authorized_network=true` only on a local network you are authorized to inspect. To check available columns without sending probes, call `describe_routeros_fields` with the menu and operation below. Set `live=true` to compare the list with the connected router.
 
 | Menu                      | Operation                                                                           | `request.action` | Target                                               |
 | ------------------------- | ----------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------- |
 | `/interface/pppoe-client` | [scan](https://manual.mikrotik.com/docs/cli-reference/interface/pppoe-client/scan/) | `pppoe-count`    | `request.id` is the stable ID of the local interface |
+| `/interface/w60g`         | [scan](https://manual.mikrotik.com/docs/cli-reference/interface/w60g/scan/)         | `w60g-count`     | `request.id` is the stable ID of the 60 GHz radio    |
 | `/tool/romon`             | [discover](https://manual.mikrotik.com/docs/cli-reference/tool/romon/discover/)     | `romon-count`    | The local RoMON network                              |
 | `/tool/romon`             | [ping](https://manual.mikrotik.com/docs/cli-reference/tool/romon/ping/)             | `romon-ping`     | `request.mac` is the known peer’s RoMON ID           |
 
-Both count actions return `observations` alone by default. Set `request.proplist` to include `rows` with only the selected columns. Both use `as_value=true` internally. `duration` ranges from 20ms through 5s and `freeze_frame_interval` must fit inside it. The default is 3s for RoMON and 5s for PPPoE. On three CHR versions a three-second scan missed an offer that appeared within five seconds. One concentrator returned two service rows, including one with an empty name. The count measures service rows. A single concentrator can contribute several rows.
+**Scanning interrupts the 60 GHz link.** Verify an independent management route first. The tool checks the driver for a unique interface selector and the requested options, then asks RouterOS to parse the command before scanning. For signal quality and received power in dBm, set `request.proplist` to `["signal", "rssi"]`. You can also select `frequency` and the `routeros` flag. The tool omits SSIDs and MAC addresses.
+
+The three count actions above return `observations` alone by default. Set `request.proplist` to include `rows` with only the selected columns. Counts use `as_value=true` internally. `duration` ranges from 20ms through 5s and `freeze_frame_interval` must fit inside it. The default is 3s for RoMON and 60 GHz and 5s for PPPoE. On three CHR versions a three-second scan missed an offer that appeared within five seconds. One concentrator returned two service rows, including one with an empty name. The count measures service rows. A single concentrator can contribute several rows.
 
 ```json
 {

@@ -8924,7 +8924,9 @@ export const routerConfigTools: ToolModule = [
         guidance = `Set authorized_network=true only on an authorized local network. ${
           link.action === "romon-ping"
             ? "Supply the known peer in request.mac. Set request.as_value=true for structured timings."
-            : "By default only the observation count is returned. Set request.proplist to explicitly include selected columns."
+            : link.action === "w60g-count"
+              ? "Scanning drops the link. Verify independent management first. Supply request.id and optionally request.proplist for radio metrics."
+              : "By default only the observation count is returned. Set request.proplist to explicitly include selected columns."
         }`;
       else if (mesh)
         guidance =

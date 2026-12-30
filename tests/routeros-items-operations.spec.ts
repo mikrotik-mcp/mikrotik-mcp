@@ -1563,7 +1563,7 @@ test("SNMP reports changed receivers and ambiguous responses without disclosing 
   );
 });
 
-test.each(["romon-count", "romon-ping", "mesh-status", "pppoe-count", "w60g-count", "wifi-count"])(
+test.each(["romon-count", "romon-ping", "mesh-status", "pppoe-count", "wifi-count"])(
   "local link metric %s omits remote identities",
   async (action) => {
     const id = action.startsWith("romon") ? {} : { id: "*A" };
@@ -1582,6 +1582,55 @@ test.each(["romon-count", "romon-ping", "mesh-status", "pppoe-count", "w60g-coun
     expect(await run("check_local_link_health", input)).toMatch(/^Error/);
   },
 );
+
+test("60 GHz scans require a single supported target and valid syntax before link loss", async () => {
+  const scan = (options = {}, authorized_network = true) =>
+    run("check_local_link_health", {
+      request: { action: "w60g-count", id: "*A", ...options },
+      authorized_network,
+    });
+  const driver = (...args: string[]) =>
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(
+      JSON.stringify([
+        { type: "self", "node-type": "cmd", name: "scan" },
+        ...["as-value", "duration", ...args].map((name) => ({
+          type: "child",
+          "node-type": "arg",
+          name,
+        })),
+      ]),
+    );
+  await expect(scan({}, false)).rejects.toThrow();
+  await expect(scan({ duration: "6s" })).rejects.toThrow();
+  await expect(scan({ proplist: ["ssid"] })).rejects.toThrow();
+  expect(await scan({ freeze_frame_interval: "4s" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  driver("number", "interface");
+  expect(await scan()).toMatch(/^Error/);
+  driver("number");
+  expect(await scan({ proplist: ["rssi"] })).toMatch(/^Error/);
+  driver("number").mockResolvedValueOnce("syntax error");
+  expect(await scan()).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(7);
+  expect(command.mock.calls.at(-1)?.[0]).toContain(":parse");
+  driver("number").mockResolvedValueOnce("code").mockResolvedValueOnce("2");
+  expect(await scan()).toBe('{"observations":2}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain("scan number=*A duration=3s as-value]");
+  driver("interface", "proplist", "freeze-frame-interval", "without-paging")
+    .mockResolvedValueOnce("code")
+    .mockResolvedValueOnce('{"signal":0,"rssi":-53,"ssid":"secret","address":"private"}');
+  expect(
+    await scan({
+      duration: "1s",
+      freeze_frame_interval: "200ms",
+      without_paging: true,
+      proplist: ["signal", "rssi"],
+    }),
+  ).toBe('{"observations":1,"rows":[{"signal":0,"rssi":-53}]}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "scan interface=*A duration=1000ms freeze-frame-interval=200ms without-paging proplist=signal,rssi as-value",
+  );
+});
 
 test("Wi-Fi counts stop after a second and reject partial interface selections", async () => {
   const query = (id: string[] | string) =>
@@ -1604,6 +1653,7 @@ test("Wi-Fi counts stop after a second and reject partial interface selections",
 });
 test.each([
   ["/interface/pppoe-client", "scan", "pppoe-count", "request.id", "service", 3],
+  ["/interface/w60g", "scan", "w60g-count", "request.id", "rssi", 4],
   ["/tool/romon", "discover", "romon-count", undefined, "hops", 9],
   ["/tool/romon", "ping", "romon-ping", "request.mac", "avg-rtt", 11],
 ] as const)(
@@ -1622,7 +1672,7 @@ test.each([
         ...(operation === "ping"
           ? ["id", "count", "size", "interval"]
           : ["duration", "freeze-frame-interval"]),
-        ...(operation === "scan" ? ["interface"] : []),
+        ...(action === "pppoe-count" ? ["interface"] : []),
       ]),
     });
     command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
@@ -1642,6 +1692,7 @@ test.each([
       advertised: true,
     });
     expect(doc.warning).toContain("authorized_network=true");
+    if (action === "w60g-count") expect(doc.warning).toContain("drops the link");
     expect(command).toHaveBeenCalledTimes(1);
     expect(command.mock.calls[0]![0]).toContain(
       `input="/${menu.slice(1).replaceAll("/", " ")} ${operation} proplist="`,

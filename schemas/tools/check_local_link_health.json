@@ -224,7 +224,36 @@
             "id": {
               "type": "string",
               "pattern": "^\\*[0-9A-Fa-f]+$",
-              "description": "Stable .id from a fresh device listing, never a row number"
+              "description": "Local 60 GHz interface. Scanning interrupts this link."
+            },
+            "duration": {
+              "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Counts always use as-value. Supply proplist to include the selected observations.",
+              "type": "boolean",
+              "const": true
+            },
+            "proplist": {
+              "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+              "minItems": 1,
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["frequency", "signal", "rssi", "routeros"]
+              }
             }
           },
           "required": ["action", "id"],

@@ -12506,7 +12506,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "On an authorized local network only. Count RoMON responses, PPPoE service rows, WiFi dashboard clients or 60 GHz observations. PPPoE and RoMON discovery return only counts unless request.proplist explicitly selects columns. A concentrator can offer multiple services. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
+      "description": "On an authorized local network only. Count RoMON responses, PPPoE service rows, WiFi dashboard clients or 60 GHz observations. PPPoE, RoMON and 60 GHz discovery return only counts unless request.proplist explicitly selects columns. A concentrator can offer multiple services. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. Scanning 60 GHz drops the link for the scan (default 3s). Verify independent management first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12732,7 +12732,36 @@
                   "id": {
                     "type": "string",
                     "pattern": "^\\*[0-9A-Fa-f]+$",
-                    "description": "Stable .id from a fresh device listing, never a row number"
+                    "description": "Local 60 GHz interface. Scanning interrupts this link."
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Counts always use as-value. Supply proplist to include the selected observations.",
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "proplist": {
+                    "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["frequency", "signal", "rssi", "routeros"]
+                    }
                   }
                 },
                 "required": ["action", "id"],

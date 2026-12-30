@@ -442,6 +442,12 @@ async function deviceSelector(action: string, ctx: ToolContext, required: string
   }
 }
 
+/** Check the driver's syntax without starting a disruptive hardware operation. */
+async function hardwareSyntaxValid(cmd: Cmd, ctx: ToolContext) {
+  const syntax = new Cmd(`:put [:typeof [:parse ${quoted(cmd.build())}]]`);
+  return (await executeMikrotikCommand(syntax.build(), ctx)).trim() === "code";
+}
+
 async function readTaskSerial(find: Cmd, ctx: ToolContext) {
   const read = new Cmd(
     `:local ts [${find.build()}]; :if ([:len $ts] = 1) do={ :put [/task get $ts task-id] }`,
@@ -1161,7 +1167,12 @@ const linkCheckInput = {
       ),
       proplist: linkColumns("/interface/pppoe-client/scan"),
     }),
-    z.strictObject({ action: z.literal("w60g-count"), id: stableId }),
+    z.strictObject({
+      action: z.literal("w60g-count"),
+      id: stableId.describe("Local 60 GHz interface. Scanning interrupts this link."),
+      ...discoveryOptions,
+      proplist: linkColumns("/interface/w60g/scan"),
+    }),
     z.strictObject({ action: z.literal("wifi-count"), id: wifiDashboardId }),
   ]),
   authorized_network: z.literal(true),
@@ -2539,11 +2550,8 @@ export const itemTools: ToolModule = [
         .raw(without_paging ? "without-paging" : undefined)
         .raw(as_value ? "as-value" : undefined)
         .opt("proplist", fields?.join(","));
-      if (!fixed) {
-        const syntax = new Cmd(`:put [:typeof [:parse ${quoted(cmd.build())}]]`);
-        if ((await executeMikrotikCommand(syntax.build(), ctx)).trim() !== "code")
-          return "Error: Cannot verify hardware command syntax.";
-      }
+      if (!fixed && !(await hardwareSyntaxValid(cmd, ctx)))
+        return "Error: Cannot verify hardware command syntax.";
       if (!confirm_target)
         return `Preview only. ${cmd.build()}. Confirm ${target} during a maintenance window.${requiresBackup ? " Backups and recovery plan required." : ""}`;
       const raw = await executeMikrotikCommand(as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
@@ -3170,12 +3178,15 @@ export const itemTools: ToolModule = [
     title: "Check local link health",
     annotations: DANGEROUS,
     description:
-      "On an authorized local network only. Count RoMON responses, PPPoE service rows, WiFi dashboard clients or 60 GHz observations. PPPoE and RoMON discovery return only counts unless request.proplist explicitly selects columns. A concentrator can offer multiple services. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
+      "On an authorized local network only. Count RoMON responses, PPPoE service rows, WiFi dashboard clients or 60 GHz observations. PPPoE, RoMON and 60 GHz discovery return only counts unless request.proplist explicitly selects columns. A concentrator can offer multiple services. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. Scanning 60 GHz drops the link for the scan (default 3s). Verify independent management first.",
     inputSchema: linkCheckInput,
     async handler(input, ctx) {
       const { request: r } = z.object(linkCheckInput).parse(input);
       const mesh = r.action === "mesh-status" ? r : undefined;
-      const discovery = r.action === "romon-count" || r.action === "pppoe-count" ? r : undefined;
+      const discovery =
+        r.action === "romon-count" || r.action === "pppoe-count" || r.action === "w60g-count"
+          ? r
+          : undefined;
       const ping = r.action === "romon-ping" ? r : undefined;
       const timed = discovery ?? mesh;
       const timing = timed && monitorTiming(timed.duration, undefined, timed.freeze_frame_interval);
@@ -3231,9 +3242,18 @@ export const itemTools: ToolModule = [
             return "Error: Verify local interface.";
           cmd.set("duration", "1s").set("proplist", "conn,disconn,fail");
           break;
-        case "w60g-count":
-          cmd = new Cmd("/interface w60g scan").raw(r.id).set("duration", "3s");
+        case "w60g-count": {
+          const selector = await deviceSelector("/interface/w60g/scan", ctx, [
+            "duration",
+            "as-value",
+            ...(selected ? ["proplist"] : []),
+            ...(timing?.refreshMs ? ["freeze-frame-interval"] : []),
+            ...(r.without_paging ? ["without-paging"] : []),
+          ]);
+          if (!selector) return "Error: Cannot verify the 60 GHz scan selector or options.";
+          cmd = new Cmd("/interface w60g scan").set(selector, r.id);
           break;
+        }
         case "pppoe-count":
           cmd = new Cmd("/interface pppoe-client scan").set("interface", r.id);
           break;
@@ -3243,14 +3263,21 @@ export const itemTools: ToolModule = [
           .set("duration", timing?.windowMs ? `${timing.windowMs}ms` : `${defaultMs / 1000}s`)
           .opt("freeze-frame-interval", timing?.refreshMs && `${timing.refreshMs}ms`)
           .raw(discovery.without_paging ? "without-paging" : undefined)
-          .set(
+          .opt(
             "proplist",
-            selected?.join(",") ?? (discovery.action === "pppoe-count" ? "service" : "hops"),
+            selected?.join(",") ??
+              (discovery.action === "pppoe-count"
+                ? "service"
+                : discovery.action === "romon-count"
+                  ? "hops"
+                  : undefined),
           );
       }
       const count = r.action.endsWith("-count");
       const aggregate = count && !selected;
       if (count) cmd.raw("as-value");
+      if (r.action === "w60g-count" && !(await hardwareSyntaxValid(cmd, ctx)))
+        return "Error: Cannot verify hardware command syntax.";
       // A single response is a dictionary. Its length counts fields, not observations.
       if (aggregate)
         cmd = new Cmd(`:local sample [${cmd.build()}];`).raw(
