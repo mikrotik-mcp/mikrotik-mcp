@@ -140,3 +140,158 @@ test("quick suppresses malformed or failed results without retrying", async () =
   expect(await run("quick_sniffer", sample)).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(10);
 });
+
+test("temporary filters require both a named interface and confirmation before replacing saved filters", async () => {
+  for (const input of [
+    { port: 0 },
+    { direction: "any" },
+    { cpu: 0, confirm: true },
+    { interface: "lab" },
+    { confirm: false },
+    { additional_interfaces: ["lab"] },
+  ])
+    expect(await run("start_sniffer", input)).toMatch(/^Error/);
+  await expect(run("start_sniffer", { interface: "all", confirm: true })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(
+    await run("start_sniffer", {
+      interface: "lab",
+      additional_interfaces: ["missing"],
+      confirm: true,
+    }),
+  ).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("start uses run-only filters, verifies state and never rewrites saved settings", async () => {
+  command
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("false")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("true");
+  expect(
+    await run("start_sniffer", {
+      interface: "lab",
+      additional_interfaces: ["lab2"],
+      confirm: true,
+      direction: "tx",
+      dst_ip_address: "192.0.2.2",
+      ip_protocol: "icmp,!udp",
+      vlan_id: "3,10",
+      cpu: 0,
+      size: "64-100",
+      operator_between_entries: "and",
+    }),
+  ).toContain("started");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    "/interface print count-only where name=lab or name=lab2",
+    ":put [/tool sniffer get running]",
+    "/tool sniffer start interface=lab,lab2 direction=tx dst-ip-address=192.0.2.2 ip-protocol=icmp,!udp vlan-id=3,10 cpu=0 size=64-100 operator-between-entries=and",
+    ":put [/tool sniffer get running]",
+  ]);
+});
+
+test("start leaves active and unknown sessions alone, and state mismatches never report success", async () => {
+  for (const state of ["true", "", "failure: denied"]) {
+    command.mockResolvedValueOnce(state);
+    expect(await run("start_sniffer")).toMatch(/^Error/);
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+  command.mockResolvedValueOnce("false").mockResolvedValueOnce("").mockResolvedValueOnce("false");
+  expect(await run("start_sniffer")).toContain("start not confirmed");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(await run("stop_sniffer")).toContain("stop not confirmed");
+  expect(command).toHaveBeenCalledTimes(8);
+});
+
+test("saved settings expose all CLI properties, including renamed VLAN and explicit false or zero values", async () => {
+  const keys = {
+    file_limit: 120,
+    file_name: "",
+    filter_cpu: 0,
+    filter_direction: "tx",
+    filter_dst_ip_address: "192.0.2.2",
+    filter_dst_ipv6_address: "2001:db8::2",
+    filter_dst_mac_address: "02:00:00:00:00:02",
+    filter_dst_port: "dns,https",
+    filter_interface: "lab,lab2",
+    filter_ip_address: "192.0.2.0/24",
+    filter_ip_protocol: "icmp,!udp",
+    filter_ipv6_address: "2001:db8::/64",
+    filter_mac_address: "02:00:00:00:00:01",
+    filter_mac_protocol: "ip",
+    filter_operator_between_entries: "or",
+    filter_port: 443,
+    filter_size: "60-100",
+    filter_src_ip_address: "192.0.2.1",
+    filter_src_ipv6_address: "2001:db8::1",
+    filter_src_mac_address: "02:00:00:00:00:01",
+    filter_src_port: 0,
+    filter_stream: true,
+    filter_vlan: "3,10",
+    max_packet_size: 4096,
+    memory_limit: "1MiB",
+    memory_scroll: false,
+    only_headers: true,
+    quick_rows: 7,
+    quick_show_frame: false,
+    streaming_enabled: false,
+    streaming_server: "192.0.2.3:37008",
+  };
+  command.mockResolvedValueOnce("2").mockResolvedValueOnce("").mockResolvedValueOnce("running=no");
+  expect(await run("update_sniffer_settings", keys)).toContain("running=no");
+  const parts = command.mock.calls[1]![0].split(" ");
+  expect(parts.slice(0, 3)).toEqual(["/tool", "sniffer", "set"]);
+  expect(parts).toHaveLength(34);
+  for (const [name, value] of Object.entries(keys)) {
+    const encoded =
+      name === "memory_limit"
+        ? "1024"
+        : value === ""
+          ? '""'
+          : typeof value === "boolean"
+            ? value
+              ? "yes"
+              : "no"
+            : String(value);
+    expect(parts).toContain(`${name.replaceAll("_", "-")}=${encoded}`);
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("saved filters clear explicitly, capacity units never depend on RouterOS suffix parsing", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("running=no");
+  await run("update_sniffer_settings", {
+    filter_ip_protocol: "",
+    filter_vlan: "",
+    filter_interface: "",
+    memory_limit: "10M",
+  });
+  expect(command.mock.calls[0]![0]).toBe(
+    '/tool sniffer set filter-interface="" filter-ip-protocol="" filter-vlan="" memory-limit=10000',
+  );
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("failure: denied");
+  expect(await run("update_sniffer_settings", { memory_limit: 10 })).toContain("read-back failed");
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
+test("reject invalid saved sniffer settings before writing", async () => {
+  for (const input of [
+    { memory_limit: "9KiB" },
+    { memory_limit: "5000GiB" },
+    { memory_limit: "10GB" },
+    { file_limit: 9 },
+    { max_packet_size: 2047 },
+    { max_packet_size: 65537 },
+    { quick_rows: 0 },
+    { filter_vlan: 4096 },
+    { filter_port: "1-3" },
+    { filter_interface: "lab,,lab2" },
+    { filter_ip_protocol: "any" },
+    { streaming_server: "192.0.2.2:65536" },
+    { streaming_server: "example.test" },
+  ])
+    await expect(run("update_sniffer_settings", input)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});

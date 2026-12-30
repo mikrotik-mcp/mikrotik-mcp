@@ -188,7 +188,7 @@
       "maxLength": 80
     },
     "additional_interfaces": {
-      "description": "Additional authorized interfaces for the same sample.",
+      "description": "Additional authorized interfaces for this run.",
       "minItems": 1,
       "maxItems": 15,
       "type": "array",

@@ -2124,6 +2124,10 @@ type EditorSpec = FieldList & {
 };
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/tool/sniffer": {
+    values:
+      "file-limit file-name filter-cpu filter-direction filter-dst-ip-address filter-dst-ipv6-address filter-dst-mac-address filter-dst-port filter-interface filter-ip-address filter-ip-protocol filter-ipv6-address filter-mac-address filter-mac-protocol filter-operator-between-entries filter-port filter-size filter-src-ip-address filter-src-ipv6-address filter-src-mac-address filter-src-port filter-stream filter-vlan max-packet-size memory-limit memory-scroll only-headers quick-rows quick-show-frame streaming-enabled streaming-server",
+  },
   "/system/script": {
     selector: "name",
     values: "comment name owner policy",

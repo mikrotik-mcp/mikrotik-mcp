@@ -3297,6 +3297,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/sniffer/quick", "quick_sniffer"],
   ["/tool/sniffer/print", "get_sniffer_settings"],
   ["/tool/sniffer/save", "save_sniffer"],
+  ["/tool/sniffer/set", "update_sniffer_settings"],
+  ["/tool/sniffer/start", "start_sniffer"],
   ["/tool/speed-test", "speed_test"],
   ["/tool/torch", "torch_interface"],
   ["/tool/traceroute", "traceroute"],

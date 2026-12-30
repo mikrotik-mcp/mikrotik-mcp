@@ -176,6 +176,16 @@ On RouterOS 7, use whole milliseconds. Duration and interval each accept 20ms th
 
 Use `as_value: true` for one JSON object. RouterOS returns one object even with a duration. Values keep native types and units. In CHR tests, `free-memory` used KiB on 7.25.3 and bytes on 7.26rc4. The plain text includes units. Use the default single text sample on RouterOS 6. The monitor tool excludes script hooks and router file output.
 
+### Choose saved or temporary sniffer filters
+
+Use `get_sniffer_settings` first. Check that you have permission to inspect the selected traffic and review any configured file and streaming destination. [Starting the sniffer](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/start/) replaces the previous buffer, overwrites the configured capture file and disables IPv4 FastPath and FastTrack while it runs.
+
+- `start_sniffer` with no arguments uses saved filters. For a temporary scope, pass `interface` and `confirm=true` together. Every saved filter is ignored for this run, including filters omitted from the request. File and streaming settings remain in effect. For example, `{"interface":"ether2","direction":"tx","ip_protocol":"icmp","dst_ip_address":"192.0.2.2","confirm":true}` uses only those filters. The same filter names work with `quick_sniffer`.
+- `start_sniffer` checks the current state and refuses to replace a running session. After your diagnostic, use `stop_sniffer` and verify the stopped state. The [stopped buffer](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/stop/) remains available for up to ten minutes or until the next start.
+- `update_sniffer_settings` changes the [saved settings](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/). Use `filter_interface` for comma-separated names and `filter_vlan` for the temporary `vlan_id` equivalent. Prefix the other temporary filter keys with `filter_`. Send an empty string to clear a list filter. Clearing `filter_interface` restores all interfaces. For portability use at most 16 entries per filter.
+- `filter_stream=true` excludes the sniffer’s own stream and ICMP traffic to or from the receiver. This prevents a feedback loop when observing the receiver interface. `only_headers=true` limits stored packet data. Streaming can still send whole frames.
+- Specify `memory_limit` and `file_limit` in KiB. For memory, `10M` becomes 10,000 KiB and `10MiB` becomes 10,240 KiB. Sending bare KiB numbers avoids the different suffix parsing observed on 7.17.2, 7.25.3 and 7.26rc4. Use `describe_routeros_fields` with `menu="/tool/sniffer"`, `operation="set"` and `live=true` before relying on `max-packet-size`, which was absent on 7.17.2.
+
 ### Sample packet metadata
 
 Use `quick_sniffer` only on interfaces you have permission to inspect. The [RouterOS quick command](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/quick/) needs an idle sniffer. The tool always supplies an interface filter. Specify all filters for this call because RouterOS ignores saved filters when a filter is provided. Saved settings stay unchanged.

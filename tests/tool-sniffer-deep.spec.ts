@@ -39,14 +39,19 @@ test("settings update avoids an empty write and reads back only after success", 
 
 test("capture lifecycle reports failures and successful start/stop/save", async () => {
   command
+    .mockResolvedValueOnce("false")
     .mockResolvedValueOnce("failure: running")
+    .mockResolvedValueOnce("false")
     .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("true")
     .mockResolvedValueOnce("failure: stopped")
     .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("false")
     .mockResolvedValueOnce("failure: no disk")
     .mockResolvedValueOnce("");
   expect(await call("start_sniffer")).toContain("Failed to start");
   expect(await call("start_sniffer")).toBe("Packet sniffer started.");
+  expect(command.mock.calls[3][0]).toBe("/tool sniffer start");
   expect(await call("stop_sniffer")).toContain("Failed to stop");
   expect(await call("stop_sniffer")).toBe("Packet sniffer stopped.");
   expect(await call("save_sniffer", { file_name: "capture" })).toContain("Failed to save");

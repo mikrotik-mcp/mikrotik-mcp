@@ -3,67 +3,387 @@
   "title": "update_sniffer_settings",
   "type": "object",
   "properties": {
-    "filter_interface": {
-      "type": "string"
-    },
     "filter_ip_address": {
-      "description": "Match IP/CIDR, e.g. '10.0.0.0/24'",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "IPv4 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_src_ip_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "IPv4 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_dst_ip_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "IPv4 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "filter_ipv6_address": {
-      "description": "Match IPv6/prefix, e.g. '2001:db8::/64'",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "IPv6 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_src_ipv6_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "IPv6 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_dst_ipv6_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "IPv6 address or prefix. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "filter_mac_address": {
-      "description": "Match MAC address",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "MAC address, optionally followed by / and a MAC mask. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
-    "filter_port": {
-      "type": "string"
+    "filter_src_mac_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "MAC address, optionally followed by / and a MAC mask. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_dst_mac_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "MAC address, optionally followed by / and a MAC mask. Separate entries with commas. Prefix an entry with ! to exclude it."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "filter_mac_protocol": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "MAC protocol name or EtherType. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
-    "filter_direction": {
-      "description": "Capture direction: any, rx, or tx",
-      "type": "string",
-      "enum": ["any", "rx", "tx"]
+    "filter_ip_protocol": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "IP protocol number or name. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_port": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Port number or RouterOS service name. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_src_port": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Port number or RouterOS service name. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_dst_port": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Port number or RouterOS service name. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_vlan": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "VLAN ID. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_cpu": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "CPU core number. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
+    "filter_size": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Frame size in bytes or an ascending range such as 64-256. Separate entries with commas. Prefix an entry with ! to exclude it."
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "filter_operator_between_entries": {
-      "description": "How filter entries combine: and / or",
       "type": "string",
-      "enum": ["and", "or"]
+      "enum": ["or", "and"],
+      "description": "How entries of the same filter combine. RouterOS defaults to or."
+    },
+    "filter_interface": {
+      "description": "Exact interface names separated by commas. An empty string or all selects all interfaces.",
+      "type": "string",
+      "maxLength": 1295
+    },
+    "filter_direction": {
+      "type": "string",
+      "enum": ["rx", "tx", "any"]
     },
     "filter_stream": {
-      "description": "Capture only TZSP-streamed packets",
+      "description": "Exclude the sniffer's own TZSP stream and ICMP traffic to or from the receiver to avoid feedback.",
       "type": "boolean"
     },
     "streaming_enabled": {
       "type": "boolean"
     },
     "streaming_server": {
-      "description": "TZSP target, e.g. '192.168.88.2'",
-      "type": "string"
+      "description": "TZSP receiver IPv4 address with optional port, default 37008.",
+      "type": "string",
+      "maxLength": 80
     },
     "memory_limit": {
-      "description": "Buffer size, e.g. '10M'",
-      "type": "string"
+      "description": "Buffer in KiB. Use 100, 100KiB, 10M (10000 KiB) or 10MiB (10240 KiB).",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
     },
     "memory_scroll": {
-      "description": "Overwrite oldest packets when buffer is full",
+      "description": "Overwrite oldest packets when the buffer fills.",
       "type": "boolean"
     },
     "file_name": {
-      "description": "Capture file name (.pcap)",
+      "description": "Continuous capture path overwritten on each start. Empty disables file output.",
       "type": "string"
     },
     "file_limit": {
-      "description": "Max capture file size in KiB",
+      "description": "Maximum capture file size in KiB.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "minimum": 10,
+      "maximum": 4294967295
     },
     "only_headers": {
+      "description": "Store packet headers only.",
+      "type": "boolean"
+    },
+    "max_packet_size": {
+      "description": "Maximum packet size in bytes where supported.",
+      "type": "integer",
+      "minimum": 2048,
+      "maximum": 65536
+    },
+    "quick_rows": {
+      "description": "RouterOS quick display default. quick_sniffer sets its own limit.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "quick_show_frame": {
+      "description": "Raw frame display default for the RouterOS console. quick_sniffer always disables it.",
       "type": "boolean"
     }
   }
