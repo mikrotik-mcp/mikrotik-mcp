@@ -481,6 +481,53 @@ test.each([
   },
 );
 
+test("legacy profiles reject unsupported switches and byte reads verify the complete frame", async () => {
+  for (const arg of ["as_value", "without_paging"]) {
+    vi.mocked(isRouterOS6).mockResolvedValueOnce(true);
+    expect(await run("profile_cpu", { [arg]: true })).toContain("RouterOS 6");
+  }
+  expect(command).not.toHaveBeenCalled();
+  const input = { mode: "read", filename: "stats.txt", as_value: true, offset: 2, bytes: 4 };
+  vi.mocked(isRouterOS6).mockResolvedValueOnce(true);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("4: 01 ,");
+  expect(await run("preview_router_file", input)).toMatchObject({
+    structuredContent: { data: " 01 " },
+  });
+  expect(command.mock.calls[1]?.[0]).toContain("$size>4095 || $size<2");
+  expect(command.mock.calls[1]?.[0]).toContain("[:pick [/file get $f contents] 2 6]");
+  vi.mocked(isRouterOS6).mockResolvedValueOnce(true);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("4:abc,");
+  expect(await run("preview_router_file", input)).toMatch(/^Error:/);
+});
+
+test("fixed read commands advertise only public fields and their native switches", async () => {
+  for (const [menu, operation, tool, selector, fields] of [
+    ["/tool", "profile", "profile_cpu", "cpu", "name cpu usage"],
+    ["/file", "read", "preview_router_file", "filename", "data"],
+    ["/routing/rpki", "rpki-query", "query_rpki_prefix", "prefix", "results"],
+    ["/routing/rpki", "rpki-check", "query_rpki_prefix", "origin_as", "result"],
+  ] as const) {
+    const path = `${menu}/${operation}`;
+    const request = { menu, operation };
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
+    expect(doc.monitor).toEqual({
+      tool,
+      selector_key: selector,
+      id_required: false,
+      fixed_arguments: operation === "read" ? { mode: "read", as_value: true } : { as_value: true },
+    });
+    expect(doc.fields).toEqual(fields.split(" ").map((name) => ({ name })));
+    expect(cliToolForQuery(path)).toBe(tool);
+    const args = bindings(path, [])[0]?.fields;
+    expect(args).toContain("as-value");
+    expect(args?.includes("without-paging")).toBe(operation === "profile");
+    expect(await run("describe_routeros_fields", { ...request, live: true })).toContain(
+      "no proplist",
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("system checks advertise fixed installation status and selectable update columns", async () => {
   for (const [menu, operation, tool] of [
     ["/system", "check-installation", "run_routeros_health_check"],

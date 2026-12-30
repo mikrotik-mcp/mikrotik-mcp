@@ -253,6 +253,12 @@ export const routingRpkiTools: ToolModule = [
       prefix: z.union([z.cidrv4(), z.cidrv6()]),
       origin_as: z.number().int().min(1).max(4294967295).optional(),
       exact: z.boolean().default(false),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return results as a string of matching ROAs (empty if none) or result as valid, invalid or unknown when origin_as is supplied.",
+        ),
     },
     async handler(a, ctx) {
       if (a.origin_as !== undefined && a.exact)
@@ -264,10 +270,28 @@ export const routingRpkiTools: ToolModule = [
         .set("prefix", a.prefix)
         .opt("origin-as", a.origin_as);
       if (a.exact) cmd.raw("exact");
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
-      if (looksLikeError(result) || /rpki group not ready/i.test(result))
-        return "Error: RPKI lookup failed. Verify group and router support.";
-      return result.trim().slice(0, 8192) || "No RPKI data returned.";
+      const failure = "Error: RPKI lookup failed. Verify group and router support.";
+      const result = await executeMikrotikCommand(
+        a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 10000 },
+      );
+      if (looksLikeError(result) || /rpki group not ready/i.test(result)) return failure;
+      if (!a.as_value) return result.trim().slice(0, 8192) || "No RPKI data returned.";
+      try {
+        const value: unknown = JSON.parse(result);
+        if (a.origin_as !== undefined)
+          return JSON.stringify(
+            z.object({ result: z.enum(["valid", "invalid", "unknown"]) }).parse(value),
+          );
+        const { results } = z.object({ results: z.string() }).parse(value);
+        return JSON.stringify({
+          results: results.slice(0, 8192),
+          truncated: results.length > 8192 || undefined,
+        });
+      } catch {
+        return failure;
+      }
     },
   }),
 ];

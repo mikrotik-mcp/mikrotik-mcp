@@ -1197,6 +1197,15 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
     await call("upload_file", { filename, content_base64: "dGVzdGNocg==", reason });
     expect(await call("download_file", { filename })).toContain("dGVzdGNocg==");
     expect(await call("preview_router_file", { mode: "read", filename })).toContain("testchr");
+    expect(
+      await call("preview_router_file", {
+        mode: "read",
+        filename,
+        offset: 4,
+        bytes: 3,
+        as_value: true,
+      }),
+    ).toContain("chr");
     await call("manage_router_file", {
       action: "rename",
       source: filename,

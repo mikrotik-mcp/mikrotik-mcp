@@ -267,6 +267,44 @@ test.each([
   expect(result).not.toContain("hidden");
   expect(JSON.parse(result as string).truncated).toBe(true);
 });
+test("structured chunks keep file whitespace and error-like text without leaking extra fields", async () => {
+  const input = { mode: "read", filename: "stats.txt", as_value: true, offset: 2, bytes: 48 };
+  const data = "  001\r\n\nfailure: example  ";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(JSON.stringify({ data, private: "drop" }));
+  const result = await run("preview_router_file", input);
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "[/file read file=stats.txt offset=2 chunk-size=48 as-value]",
+  );
+  expect(result).toEqual({
+    isError: false,
+    text: expect.any(String),
+    structuredContent: { mode: "read", data, truncated: false, untrusted: true },
+  });
+  expect(JSON.stringify(result)).not.toContain("drop");
+  for (const value of ["", "password=secret", "x".repeat(4097)]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(JSON.stringify({ data: value }));
+    const response = await run("preview_router_file", input);
+    expect(response).toMatchObject({ structuredContent: { truncated: value.length > 4096 } });
+    expect(JSON.stringify(response)).not.toContain("secret");
+  }
+  for (const raw of [
+    "{}",
+    "failure: bad file",
+    '{"data":1}',
+    '{"data":"-----BEGIN PRIVATE KEY-----"}',
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(raw);
+    expect(await run("preview_router_file", input)).toMatch(/^Error/);
+  }
+  command.mockClear();
+  expect(
+    await run("preview_router_file", { mode: "head", filename: "stats.txt", as_value: true }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("file preview refuses traversal and unrelated mode arguments", async () => {
   for (const filename of ["key.pem", "../test.txt", "start.auto.rsc"])
     await expect(run("preview_router_file", { mode: "head", filename })).rejects.toThrow();

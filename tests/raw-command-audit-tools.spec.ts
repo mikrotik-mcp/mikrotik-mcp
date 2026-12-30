@@ -41,6 +41,21 @@ describe("CPU profiling", () => {
     await profile({ cpu: "0" });
     expect(run).toHaveBeenLastCalledWith("/tool profile duration=5s", ctx);
   });
+  test("returns the final public sample for single and multi-row profiles", async () => {
+    const input = { duration: 2, as_value: true, without_paging: true };
+    run.mockResolvedValueOnce('{".id":"*1","name":"total","usage":0}');
+    expect(await profile(input)).toBe('{"name":"total","usage":0}');
+    expect(run.mock.calls[0]?.[0]).toContain("[/tool profile duration=2s without-paging as-value]");
+    run.mockResolvedValueOnce('[{"cpu":0,"name":"kernel","usage":5},{"name":"cpu0","usage":5}]');
+    expect(JSON.parse(z.string().parse(await profile(input)))).toEqual([
+      { name: "kernel", cpu: 0, usage: 5 },
+      { name: "cpu0", usage: 5 },
+    ]);
+    for (const bad of ["null", "failure: unsupported", '{"other":"unrequested"}']) {
+      run.mockResolvedValueOnce(bad);
+      expect(await profile(input)).toMatch(/^Error:/);
+    }
+  });
   test("unknown or nonexistent cores never start a misleading sample", async () => {
     run.mockResolvedValueOnce("2").mockResolvedValueOnce("failure: no count");
     expect(await profile({ cpu: "2" })).toContain("Error:");

@@ -1,4 +1,7 @@
 /** CPU profiler — `/tool profile`. */
+import { isRouterOS6 } from "../core/routeros-v6";
+import { fixedReadFields } from "../core/routeros-menus";
+import { monitorJSON, monitorOptions } from "./_monitor";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
@@ -22,6 +25,11 @@ export const profileTools: ToolModule = [
         .describe(
           "total (default), all, or a zero-based CPU index as an integer or decimal string.",
         ),
+      without_paging: monitorOptions.without_paging,
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("RouterOS 7. Return the final process sample as JSON with native usage values."),
       freeze_frame_interval: z
         .number()
         .min(0.02)
@@ -33,6 +41,8 @@ export const profileTools: ToolModule = [
     async handler(a, ctx) {
       if (a.freeze_frame_interval !== undefined && a.freeze_frame_interval > a.duration)
         return "Error: Frame interval exceeds the sampling duration.";
+      if ((a.as_value || a.without_paging) && (await isRouterOS6(ctx)))
+        return "Error: Omit as_value and without_paging for RouterOS 6 CPU profiling.";
       let cpu = a.cpu;
       if (cpu !== undefined) {
         const count = Number(
@@ -54,8 +64,19 @@ export const profileTools: ToolModule = [
             ? undefined
             : `${String(Math.round(a.freeze_frame_interval * 1000))}ms`,
         )
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .raw(a.without_paging ? "without-paging" : undefined)
+        .raw(a.as_value ? "as-value" : undefined);
+      const result = await executeMikrotikCommand(
+        a.as_value ? cmd.jsonResult(true) : cmd.build(),
+        ctx,
+      );
+      if (a.as_value)
+        return monitorJSON(
+          result,
+          fixedReadFields["/tool/profile"]!.values.split(" "),
+          "Error: CPU sample unavailable. Verify RouterOS version and sampling options.",
+          "table",
+        );
       if (looksLikeError(result)) return `Failed to profile CPU: ${result}`;
       return isEmpty(result)
         ? "CPU profiling completed; no data returned."

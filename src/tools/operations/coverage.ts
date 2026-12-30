@@ -164,7 +164,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/file/copy": "number name",
   "/file/reset": "numbers name contents",
   "/file/head": "number n numbered",
-  "/file/read": "file chunk-size offset",
+  "/file/read": "file chunk-size offset as-value",
   "/file/tail": "number n numbered",
   "/interface/ethernet/poe/power-cycle": "duration numbers",
   "/iot/mqtt/connect": "broker",
@@ -182,8 +182,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/routing/bgp/session/dump-saved-advertisements": "numbers save-to",
   "/routing/bgp/session/refresh": "numbers afi",
   "/routing/bgp/session/resend": "numbers afi",
-  "/routing/rpki/rpki-check": "prefix group origin-as",
-  "/routing/rpki/rpki-query": "group prefix exact",
+  "/routing/rpki/rpki-check": "prefix group origin-as as-value",
+  "/routing/rpki/rpki-query": "group prefix exact as-value",
   "/system/device-mode/update":
     "mode flagged flagging-enabled scheduler socks fetch pptp l2tp bandwidth-test traffic-gen sniffer ipsec romon proxy hotspot smb email zerotier container install-any-version partitions routerboard activation-timeout",
   "/system/license/renew": "account password level",
@@ -203,7 +203,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/dns-update": "dns-server zone name address key-name key ttl",
   "/tool/e-mail/send":
     "server port to cc from subject body file user password tls certificate-verification tls-version",
-  "/tool/profile": "cpu duration freeze-frame-interval",
+  "/tool/profile": "cpu duration freeze-frame-interval as-value without-paging",
   "/tool/sms/send": "port channel phone-number smsc message type status-report-request",
   "/tool/wol": "interface mac",
   "/user-manager/database/load": "name",

@@ -30,6 +30,10 @@
     "exact": {
       "default": false,
       "type": "boolean"
+    },
+    "as_value": {
+      "description": "Return results as a string of matching ROAs (empty if none) or result as valid, invalid or unknown when origin_as is supplied.",
+      "type": "boolean"
     }
   },
   "required": ["group", "prefix"]

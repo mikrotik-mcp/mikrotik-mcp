@@ -83,6 +83,17 @@ const route = { group: "local", prefix: "192.0.2.0/24" };
 await call("query_rpki_prefix", route, /192\.0\.2\.0\/24.*64496/);
 await call("query_rpki_prefix", { ...route, origin_as: 64496 }, /^valid$/);
 await call("query_rpki_prefix", { ...route, origin_as: 64497 }, /^invalid$/);
+await call(
+  "query_rpki_prefix",
+  { ...route, as_value: true, exact: true },
+  /results.*192\.0\.2\.0\/24.*64496/,
+);
+await call(
+  "query_rpki_prefix",
+  { ...route, as_value: true, origin_as: 64496 },
+  /result.*\bvalid\b/,
+);
+await call("profile_cpu", { duration: 3, as_value: true, without_paging: true }, /usage/);
 
 const username = "testacct";
 await setup(

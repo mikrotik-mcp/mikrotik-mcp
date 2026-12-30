@@ -198,6 +198,7 @@ import {
   trafficMonitorFields,
   diagnosticFields,
   summaryFields,
+  fixedReadFields,
 } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, bridgeTimers, bridgeLimits } from "./bridge";
@@ -8487,7 +8488,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates, read, rpki-query, rpki-check, profile or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8500,6 +8501,12 @@ export const routerConfigTools: ToolModule = [
         ...monitorFields,
         ...trafficMonitorFields,
         ...summaryFields,
+        ...Object.fromEntries(
+          Object.entries(fixedReadFields).map(([path, spec]) => [
+            path.slice(0, path.lastIndexOf("/")),
+            spec,
+          ]),
+        ),
       }),
       operation: z.enum([
         "add",
@@ -8519,6 +8526,10 @@ export const routerConfigTools: ToolModule = [
         "inspect",
         "check-installation",
         "check-for-updates",
+        "read",
+        "rpki-query",
+        "rpki-check",
+        "profile",
         "show",
       ]),
       field: z.string().optional(),
@@ -8528,12 +8539,17 @@ export const routerConfigTools: ToolModule = [
     async handler(a, ctx) {
       const path = `${a.menu}/${a.operation}`;
       const diagnostic = diagnosticFields[path];
+      const fixed = fixedReadFields[path];
       const summary =
         summaryFields[a.menu]?.operation === a.operation ? summaryFields[a.menu] : undefined;
       const dashboard = summary?.operation === "show";
       const wifiDashboard = dashboard && a.menu === "/interface/wifi/dashboard";
       const monitoring =
-        a.operation === "monitor" || a.operation === "monitor-traffic" || !!diagnostic || !!summary;
+        a.operation === "monitor" ||
+        a.operation === "monitor-traffic" ||
+        !!diagnostic ||
+        !!summary ||
+        !!fixed;
       const monitor =
         a.operation === "monitor-traffic"
           ? trafficMonitorFields[a.menu]
@@ -8541,7 +8557,7 @@ export const routerConfigTools: ToolModule = [
             ? monitorFields[a.menu]
             : undefined;
       const installation = summary?.operation === "check-installation";
-      const fixedOutput = installation || (diagnostic && !diagnostic.durationMs);
+      const fixedOutput = !!fixed || installation || (diagnostic && !diagnostic.durationMs);
       const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
       const member =
         a.menu === "/zerotier/controller/member" &&
@@ -8580,7 +8596,7 @@ export const routerConfigTools: ToolModule = [
       const tool = creator ?? setter ?? directReset ?? variableReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (monitoring) spec = summary ?? diagnostic ?? monitor;
+      if (monitoring) spec = fixed ?? summary ?? diagnostic ?? monitor;
       else if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
@@ -8737,13 +8753,17 @@ export const routerConfigTools: ToolModule = [
                 ? { request: { action: path } }
                 : installation
                   ? { action: path }
-                  : undefined,
-              id_required: summary ? wifiDashboard : !monitor?.singleton && !monitor?.selector,
+                  : fixed
+                    ? { as_value: true, mode: fixed.mode }
+                    : undefined,
+              id_required: summary
+                ? wifiDashboard
+                : !fixed && !monitor?.singleton && !monitor?.selector,
               selector_key: wifiDashboard
                 ? "request.id"
                 : summary?.operation === "check"
                   ? "dst_ip"
-                  : monitor?.selector,
+                  : (fixed?.selector ?? monitor?.selector),
             }
           : undefined,
         alternative: !setter ? alternate : undefined,

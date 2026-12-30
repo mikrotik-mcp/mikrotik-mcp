@@ -24,6 +24,14 @@
         }
       ]
     },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "as_value": {
+      "description": "RouterOS 7. Return the final process sample as JSON with native usage values.",
+      "type": "boolean"
+    },
     "freeze_frame_interval": {
       "description": "Seconds between frames, in millisecond increments. Must not exceed duration.",
       "type": "number",

@@ -874,6 +874,16 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
   },
 };
 
+/** Commands whose native as-value output has a fixed set of public fields. */
+export const fixedReadFields: Readonly<
+  Record<string, { values: string; selector?: string; mode?: string }>
+> = {
+  "/file/read": { values: "data", selector: "filename", mode: "read" },
+  "/routing/rpki/rpki-query": { values: "results", selector: "prefix" },
+  "/routing/rpki/rpki-check": { values: "result", selector: "origin_as" },
+  "/tool/profile": { values: "name cpu usage", selector: "cpu" },
+};
+
 // Each diagnostic verb exposes its own public columns and selection rules.
 export const summaryFields: Readonly<
   Record<

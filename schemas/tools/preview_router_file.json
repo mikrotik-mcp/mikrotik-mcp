@@ -7,6 +7,10 @@
       "type": "string",
       "enum": ["head", "tail", "read", "tree"]
     },
+    "as_value": {
+      "description": "Read mode only. Return untrusted data without CLI formatting. Preserves whitespace and numeric strings. RouterOS 6 supports files up to 4095 bytes.",
+      "type": "boolean"
+    },
     "filename": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:[tT][xX][tT]|[cC][sS][vV]|[lL][oO][gG]|[mM][dD])$"

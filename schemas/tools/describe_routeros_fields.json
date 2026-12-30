@@ -477,7 +477,8 @@
         "/system",
         "/system/ntp",
         "/system/dashboard",
-        "/interface/wifi/dashboard"
+        "/interface/wifi/dashboard",
+        "/tool"
       ]
     },
     "operation": {
@@ -500,6 +501,10 @@
         "inspect",
         "check-installation",
         "check-for-updates",
+        "read",
+        "rpki-query",
+        "rpki-check",
+        "profile",
         "show"
       ]
     },
