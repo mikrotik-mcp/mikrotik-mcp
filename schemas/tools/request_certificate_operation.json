@@ -12,6 +12,10 @@
               "type": "string",
               "const": "acme"
             },
+            "as_value": {
+              "description": "Return the local certificate .id in JSON. Verify issuance separately.",
+              "type": "boolean"
+            },
             "name": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -47,6 +51,14 @@
             "action": {
               "type": "string",
               "const": "scep"
+            },
+            "as_value": {
+              "description": "Return the local certificate .id in JSON. Verify issuance separately.",
+              "type": "boolean"
+            },
+            "allow_http": {
+              "description": "For an isolated trusted SCEP network only. Requires confirmation of the entire HTTP URL and manual approval without a challenge password.",
+              "type": "boolean"
             },
             "name": {
               "type": "string",
@@ -88,6 +100,33 @@
               "type": "string",
               "const": "create"
             },
+            "once": {
+              "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+              "type": "boolean"
+            },
+            "duration": {
+              "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "interval": {
+              "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+              "type": "boolean"
+            },
             "template": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -98,6 +137,7 @@
               "maxLength": 256
             },
             "challenge_passphrase": {
+              "description": "The CSR contains this challenge in readable text. Never reuse the key passphrase.",
               "type": "string",
               "minLength": 1
             }
@@ -111,6 +151,10 @@
             "action": {
               "type": "string",
               "const": "sign"
+            },
+            "as_value": {
+              "description": "Return the local certificate .id in JSON. Verify issuance separately.",
+              "type": "boolean"
             },
             "file": {
               "type": "string",
@@ -161,7 +205,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host, create template, sign CA and file, grant ID and fingerprint."
+      "description": "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host (full URL for HTTP), create template, sign CA and file, grant ID and fingerprint."
     },
     "reason": {
       "type": "string",

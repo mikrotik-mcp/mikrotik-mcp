@@ -878,10 +878,30 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
 export const fixedReadFields: Readonly<
   Record<
     string,
-    { values: string; selector?: string; mode?: string; operation?: "test" | "wizard" }
+    {
+      values: string;
+      selector?: string;
+      mode?: string;
+      operation?: "test" | "wizard";
+      action?: string;
+    }
   >
 > = {
-  "/system/license/renew": { values: "status", selector: "system_id" },
+  "/certificate/sign": { values: "progress", selector: "name" },
+  "/certificate/create-certificate-request": {
+    values: "progress",
+    selector: "request.template",
+    action: "create",
+  },
+  "/certificate/enable-ssl-certificate": { values: "progress", selector: "dns_name" },
+  "/certificate/add-acme": { values: ".id", selector: "request.name", action: "acme" },
+  "/certificate/add-scep": { values: ".id", selector: "request.name", action: "scep" },
+  "/certificate/sign-certificate-request": {
+    values: ".id",
+    selector: "request.file",
+    action: "sign",
+  },
+  "/system/license/renew": { values: "status", selector: "system_id", action: "renew" },
   "/system/device-mode/update": { values: "update" },
   "/interface/lte/at-chat": { values: "output", selector: "id" },
   "/interface/ppp-client/at-chat": { values: "output", selector: "id" },

@@ -2099,3 +2099,42 @@ test("wireless removal fails closed on invalid rows, unsupported commands and un
     expect(command).toHaveBeenCalledTimes(reply === "removed" ? 4 : 3);
   }
 });
+
+test.each([
+  ["sign", "sign_certificate", "name", "progress", ""],
+  [
+    "create-certificate-request",
+    "request_certificate_operation",
+    "request.template",
+    "progress",
+    "create",
+  ],
+  ["enable-ssl-certificate", "request_letsencrypt_certificate", "dns_name", "progress", ""],
+  ["add-acme", "request_certificate_operation", "request.name", ".id", "acme"],
+  ["add-scep", "request_certificate_operation", "request.name", ".id", "scep"],
+  ["sign-certificate-request", "request_certificate_operation", "request.file", ".id", "sign"],
+])(
+  "certificate %s lists its fixed public result without making a request",
+  async (operation, tool, selector_key, field, action) => {
+    const path = `/certificate/${operation}`;
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu: "/certificate", operation })),
+    );
+    expect(doc.monitor).toMatchObject({
+      tool,
+      selector_key,
+      id_required: false,
+      fixed_arguments: action ? { request: { action, as_value: true } } : { as_value: true },
+    });
+    expect(doc.fields).toEqual([{ name: field }]);
+    expect(cliToolForQuery(path)).toBe(tool);
+    expect(bindings(path, [])[0]?.fields).toEqual(
+      expect.arrayContaining(
+        field === ".id"
+          ? ["as-value"]
+          : ["as-value", "once", "duration", "interval", "freeze-frame-interval", "without-paging"],
+      ),
+    );
+    expect(command).not.toHaveBeenCalled();
+  },
+);

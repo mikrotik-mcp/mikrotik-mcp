@@ -149,3 +149,38 @@ test("ACME external account binding follows explicit migration and never reflect
   mocks.command.mockReset().mockRejectedValueOnce(new Error("failure: YWJjZA"));
   expect(await run(name, args)).not.toContain("YWJjZA");
 });
+
+test("legacy ACME progress and modern record IDs are separate results", async () => {
+  const name = "request_letsencrypt_certificate",
+    input = { dns_name: "router.test", as_value: true };
+  const migration = JSON.stringify({
+    progress:
+      "[error] ACME certificates have moved to 'certificate' component. Please use /certificate/add-acme command.",
+  });
+  mocks.command.mockResolvedValueOnce(
+    '{"progress":"[working] resolving domains","password":"private"}',
+  );
+  expect(await run(name, { ...input, once: true })).toBe(
+    '{"progress":"[working] resolving domains"}',
+  );
+  expect(mocks.command.mock.calls[0]?.[0]).toContain("once as-value]");
+  mocks.command.mockReset().mockResolvedValueOnce(migration);
+  expect(await run(name, { ...input, duration: "2s", interval: "1s" })).toContain(
+    "does not sample",
+  );
+  expect(mocks.command).toHaveBeenCalledOnce();
+  mocks.command
+    .mockReset()
+    .mockResolvedValueOnce(migration)
+    .mockResolvedValueOnce('{".id":"*A","key":"private"}');
+  expect(await run(name, input)).toBe('{".id":"*A"}');
+  expect(mocks.command.mock.calls[1]?.[0]).toContain("domain-names=router.test as-value]");
+  mocks.command.mockReset().mockResolvedValueOnce("Error: secret");
+  const out = await run(name, {
+    dns_name: "router.test",
+    eab_kid: "tenant",
+    eab_hmac_key: "YWJjZA",
+  });
+  expect(out).not.toContain("secret");
+  expect(mocks.command).toHaveBeenCalledOnce();
+});

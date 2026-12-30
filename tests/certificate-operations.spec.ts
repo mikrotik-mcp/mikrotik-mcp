@@ -805,3 +805,137 @@ test.each(["pem", "pkcs12"])(
     }
   },
 );
+
+test("CSR sampling never leaks the readable challenge or resubmits after a timeout", async () => {
+  const input = {
+    action: "create",
+    template: "site",
+    key_passphrase: "private-123456",
+    as_value: true,
+  };
+  const create = (options: Record<string, unknown>) =>
+    run("request_certificate_operation", {
+      request: { ...input, ...options },
+      confirm_target: "create site",
+    });
+  expect(await create({ challenge_passphrase: input.key_passphrase })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const raw of [
+    '{"progress":"done","passphrase":"secret"}',
+    '{"progress":"secret"}',
+    '{"progress":"[error] denied"}',
+    "failure: Process is uninterruptible, it will finish in background",
+  ]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce(raw)
+      .mockResolvedValueOnce("false")
+      .mockResolvedValueOnce("true");
+    const out = await create({ challenge_passphrase: "secret", once: true });
+    expect(out).not.toContain("secret");
+    if (raw.includes("done")) expect(out).toBe('{"progress":"done"}');
+    else if (raw.includes("background")) expect(out).toContain("background");
+    else expect(out).toMatch(/^Error/);
+    expect(command.mock.calls[3]?.[0]).toContain("challenge-passphrase=secret once as-value");
+    expect(command).toHaveBeenCalledTimes(raw.includes("done") ? 6 : 4);
+    if (raw.includes("done")) {
+      expect(command.mock.calls[4]?.[0]).toContain("BEGIN ENCRYPTED PRIVATE KEY");
+      expect(command.mock.calls[4]?.[0]).toBe(command.mock.calls[5]?.[0]);
+      expect(command.mock.calls[4]?.[0]).not.toContain("secret");
+    }
+  }
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce('{"progress":"done"}')
+    .mockResolvedValueOnce("unknown");
+  expect(await create({})).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(5);
+});
+
+test("HTTP SCEP requires the full destination, explicit transport approval and no password", async () => {
+  const url = "http://ca.example.org:8080/scep";
+  const opts = {
+    action: "scep",
+    name: "client",
+    template: "vpn",
+    url,
+    allow_http: true,
+    as_value: true,
+  };
+  const enroll = (override: Record<string, unknown>, confirm_target = `scep client ${url}`) =>
+    run("request_certificate_operation", { request: { ...opts, ...override }, confirm_target });
+  for (const override of [
+    { allow_http: false },
+    { challenge_password: "private" },
+    { url: `${url}?key=private` },
+    { url: "http://user:pass@ca.example.org/scep" },
+  ])
+    expect(await enroll(override)).toMatch(/^Error/);
+  expect(await enroll({}, "scep client ca.example.org")).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const id of ["*A", "*1;*2"]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("[]")
+      .mockResolvedValueOnce(id);
+    const out = await enroll({});
+    if (id === "*A") expect(out).toBe('{".id":"*A"}');
+    else expect(out).toMatch(/^Error/);
+    expect(command.mock.calls[2]?.[0]).toContain("add-scep name=client template=vpn");
+    expect(command.mock.calls[2]?.[0]).toContain(url);
+    expect(command.mock.calls[3]?.[0]).toContain("find where name=client");
+    expect(command).toHaveBeenCalledTimes(4);
+  }
+});
+
+test("ACME and signed CSR return a local id without echoing account or key data", async () => {
+  for (const [request, confirm_target, checks] of [
+    [{ action: "acme", name: "test", domain: "site.test" }, "acme test site.test", ["0"]],
+    [
+      { action: "sign", file: "site.csr", ca: "local", days: 10, subject_verified: true },
+      "sign local site.csr",
+      ["1", "1"],
+    ],
+  ] as const) {
+    for (const x of checks) command.mockResolvedValueOnce(x);
+    command.mockResolvedValueOnce('{".id":"*B","key":"secret"}');
+    expect(
+      await run("request_certificate_operation", {
+        request: { ...request, as_value: true },
+        confirm_target,
+      }),
+    ).toBe('{".id":"*B"}');
+    expect(command.mock.calls.at(-1)?.[0]).toContain(" as-value]");
+  }
+});
+
+test("native OTP and card output cannot release secrets or prove a card is attached", async () => {
+  const local = (request: { action: string }) =>
+    run("manage_local_certificate_access", {
+      request,
+      confirm_action: request.action,
+      as_value: true,
+    });
+  const otp = { action: "scep-otp", minutes: 2 };
+  const card = { action: "card-verify", pin_secret: "3456" };
+  command
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce('{"pin":"3456"}');
+  expect(await local(otp)).toBe('{"generated":true}');
+  expect(command.mock.calls[0]?.[0]).toContain("otp generate minutes-valid=2 as-value]");
+  expect(command.mock.calls[0]?.[0]).toContain('[:len ($issued->"password")]');
+  expect(await local(card)).toBe('{"submitted":true,"verified":false}');
+  const out = await local(card);
+  expect(out).toMatch(/^Error/);
+  expect(out).not.toContain("3456");
+  expect(command).toHaveBeenCalledTimes(3);
+});

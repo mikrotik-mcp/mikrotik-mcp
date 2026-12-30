@@ -321,6 +321,16 @@ By default the tool reads once. For a text series, omit `as_value` and set `dura
 
 A failed status can indicate an absent route or a blackhole. Keep `status` in the selection because both cases can omit `interface` and `nexthop`. Use `check_route_path` with `destination` and optionally `routing_table` to inspect all active covering prefixes and equal-cost choices. It also works on releases such as 7.17.2 that lack the check command. It cannot evaluate a source address. For the entire table use `get_routing_table`. On RouterOS 6, `main` selects routes without a routing mark. Use the complete table name on RouterOS 7. The route readers compare names as text because 7.25.3 and 7.26rc4 can resolve a partial name to a different table or an unknown name to `main`.
 
+## Sign and enroll certificates
+
+Use `sign_certificate` for a local template and `request_certificate_operation` with `request.action="create"` for a [certificate signing request](https://manual.mikrotik.com/docs/cli-reference/certificate/create-certificate-request/). Place progress inputs inside `request` for CSR creation. The CSR contains the challenge in readable text. Give the private key a separate passphrase. Keep both `certificate-request.pem` and `certificate-request_key.pem` secure. The tool checks both files and the encrypted key header on the router before reporting `done`.
+
+- For [signing](https://manual.mikrotik.com/docs/cli-reference/certificate/sign/) and CSR creation, `as_value=true` waits for the result. Use `once=true` or a `duration` of 20 ms to 5 s to limit observation. Supply `interval` with a duration. Both support `freeze_frame_interval` and `without_paging`. If RouterOS continues in the background, check the issued certificate or both files before retrying.
+- Use `describe_routeros_fields` on `/certificate` with `operation=sign`, `create-certificate-request` or `enable-ssl-certificate` for the progress field. For `add-acme`, `add-scep` and `sign-certificate-request`, use `request.as_value=true` to obtain the local `.id`. Verify issuance, trust and service binding separately.
+- `request_letsencrypt_certificate` supports progress on the [legacy command](https://manual.mikrotik.com/docs/cli-reference/certificate/enable-ssl-certificate/). Modern releases direct the client to `add-acme`. With `as_value=true` the new command returns a local record ID. A request to replace the private key or use legacy sampling stops before migration.
+- For [SCEP](https://manual.mikrotik.com/docs/cli-reference/certificate/add-scep/), prefer a trusted HTTPS endpoint. CHR 7.17.2, 7.25.3 and 7.26rc4 rejected HTTPS in the lab. Only on a trusted isolated network, set `request.allow_http=true`, omit `challenge_password`, arrange manual approval and repeat the full address in `confirm_target`, for example `scep branch http://ca.example.org/scep`. The tool never switches transports automatically.
+- `manage_local_certificate_access` with `as_value=true` returns an acknowledgement. The SCEP OTP stays on the router. Verify smart card state locally before another PIN attempt.
+
 ## Back up one certificate
 
 For [certificate export](https://manual.mikrotik.com/docs/cli-reference/certificate/export-certificate/), use `export_certificate` for a public PEM certificate or a public PKCS#12 file from a row without a private key.

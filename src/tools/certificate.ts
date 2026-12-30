@@ -1,5 +1,7 @@
 /** Certificates — `/certificate`. */
-import { directoryUrl, eabId, eabKey } from "./cert-steward";
+import { applyProgress, progressOptions, progressResult } from "./_update-check";
+import { hasMonitorOptions } from "./_monitor";
+import { certificateRecord, directoryUrl, eabId, eabKey } from "./cert-steward";
 import { readParseAnswer } from "../core/syntax-check";
 import { createPrivateKey, X509Certificate } from "node:crypto";
 import { rowId } from "./_row-operation";
@@ -69,10 +71,47 @@ const acmeDomain = z
   .string()
   .max(253)
   .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i);
+const csrFiles = ["certificate-request.pem", "certificate-request_key.pem"];
+
+/** Wait for the router to flush certificate files. Only a boolean leaves the device. */
+async function certificateFilesReady(files: string[], ctx: ToolContext) {
+  const present = files
+    .map((file) => {
+      const find = new Cmd("/file find where").set("name", file).raw("and size>0");
+      return `([:len [${find.build()}]]=1)`;
+    })
+    .join(" and ");
+  const key = files[1];
+  const check = key
+    ? `:if (${present}) do={ :put ([:pick [/file get ${quoted(key)} contents] 0 37]="-----BEGIN ENCRYPTED PRIVATE KEY-----") } else={ :put false }`
+    : `:put (${present})`;
+  for (const delay of [0, 250, 500, 1000, 2000]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    const result = (await executeMikrotikCommand(check, ctx).catch(() => "")).trim();
+    if (result !== "false") return result === "true";
+  }
+  return false;
+}
+
+const recordOutput = z
+  .boolean()
+  .optional()
+  .describe("Return the local certificate .id in JSON. Verify issuance separately.");
+const backgroundWork = /process is uninterruptible, it will finish in background/i;
+/** RouterOS keeps working even when a short observation window ends with a failure. */
+function pendingCertificate(asValue?: boolean) {
+  const progress =
+    "Certificate work continues in the background. Check the certificate store or CSR files before retrying.";
+  return asValue ? JSON.stringify({ progress }) : progress;
+}
+const unknownCertificate =
+  "Error: Certificate outcome unknown. Check the certificate store or CSR files before retrying.";
+
 const enrollmentInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({
       action: z.literal("acme"),
+      as_value: recordOutput,
       name: certLabel,
       domain: z
         .string()
@@ -87,6 +126,13 @@ const enrollmentInput = {
     }),
     z.strictObject({
       action: z.literal("scep"),
+      as_value: recordOutput,
+      allow_http: z
+        .boolean()
+        .optional()
+        .describe(
+          "For an isolated trusted SCEP network only. Requires confirmation of the entire HTTP URL and manual approval without a challenge password.",
+        ),
       name: certLabel,
       template: certLabel,
       url: z.string().url().max(512),
@@ -102,12 +148,20 @@ const enrollmentInput = {
     }),
     z.strictObject({
       action: z.literal("create"),
+      ...progressOptions,
       template: certLabel,
       key_passphrase: z.string().min(12).max(256),
-      challenge_passphrase: z.string().min(1).optional(),
+      challenge_passphrase: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "The CSR contains this challenge in readable text. Never reuse the key passphrase.",
+        ),
     }),
     z.strictObject({
       action: z.literal("sign"),
+      as_value: recordOutput,
       file: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:csr|pem)$/),
       ca: certLabel,
       days: z.number().int().min(1).max(397),
@@ -123,7 +177,7 @@ const enrollmentInput = {
   confirm_target: z
     .string()
     .describe(
-      "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host, create template, sign CA and file, grant ID and fingerprint.",
+      "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host (full URL for HTTP), create template, sign CA and file, grant ID and fingerprint.",
     ),
 };
 const publicFields = [".id", "common-name", "issuer", "invalid-before", "invalid-after"];
@@ -740,8 +794,9 @@ export const certificateTools: ToolModule = [
       "Set the common name (CN) when you create the template (create_certificate), not here — `/certificate sign` " +
       "has no CN option. " +
       "May run for several seconds while the device generates key material. " +
-      "Returns the signing operation output from the device.",
+      "Waits for the signing result unless once or duration limits observation. Signing may continue in the background.",
     inputSchema: {
+      ...progressOptions,
       name: z.string().min(1).describe("Name of the certificate template to sign"),
       signed_name: z
         .string()
@@ -772,6 +827,14 @@ export const certificateTools: ToolModule = [
         ),
     },
     async handler(a, ctx) {
+      const cmd = new Cmd("/certificate sign")
+        .raw(quoteValue(a.name))
+        .opt("ca", a.ca)
+        .opt("name", a.signed_name)
+        .opt("ca-crl-host", a.ca_crl_host?.join(","))
+        .bool("ca-on-smart-card", a.ca_on_smart_card);
+      const invalid = applyProgress(cmd, a, "wait");
+      if (invalid) return invalid;
       ctx.info(`Signing certificate: name=${a.name}${a.ca ? ` ca=${a.ca}` : " (self-signed)"}`);
 
       // Pre-flight: the template must exist ON THIS DEVICE. The most common
@@ -805,14 +868,19 @@ export const certificateTools: ToolModule = [
         }
       }
 
-      const cmd = new Cmd("/certificate sign")
-        .raw(quoteValue(a.name))
-        .opt("ca", a.ca)
-        .opt("name", a.signed_name)
-        .opt("ca-crl-host", a.ca_crl_host?.join(","))
-        .bool("ca-on-smart-card", a.ca_on_smart_card)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+      let result: string;
+      try {
+        result = await executeMikrotikCommand(
+          a.as_value ? cmd.jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 60000 },
+        );
+      } catch (error) {
+        if (backgroundWork.test(String(error))) return pendingCertificate(a.as_value);
+        if (!/failure: CA not found/i.test(String(error))) return unknownCertificate;
+        result = "failure: CA not found";
+      }
+      if (backgroundWork.test(result)) return pendingCertificate(a.as_value);
       if (looksLikeError(result)) {
         // RouterOS says "CA not found" for a self-sign of a template that may not sign.
         if (!a.ca && /CA not found/i.test(result)) {
@@ -833,6 +901,7 @@ export const certificateTools: ToolModule = [
         }
         return `Failed to sign certificate: ${result}`;
       }
+      if (hasMonitorOptions(a)) return progressResult(result, a, "progress", unknownCertificate);
       return `Signing certificate '${a.name}'${a.ca ? ` with CA '${a.ca}'` : " (self-signed)"}…\n\n${result}`;
     },
   }),
@@ -991,21 +1060,8 @@ export const certificateTools: ToolModule = [
       const uncertain =
         "Error: Backup unconfirmed. Protect and inspect any partial files before retrying.";
       if (status !== "sent") return uncertain;
-      const checks = unused.map((find) => `([:len [${find} and size>0]]=1)`);
-      if (a.type === "pem")
-        checks.push(
-          `([:pick [/file get ${quoted(files[1]!)} contents] 0 37]="-----BEGIN ENCRYPTED PRIVATE KEY-----")`,
-        );
-      // RouterOS can acknowledge before files appear. Poll only the exact checks, never the export.
-      for (const delay of [0, 250, 500, 1000, 2000]) {
-        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-        const result = (
-          await executeMikrotikCommand(`:put (${checks.join(" and ")})`, ctx).catch(() => "")
-        ).trim();
-        if (result === "true")
-          return `Backup on router: ${files.join(", ")}. ${a.type === "pem" ? "Encrypted key header verified." : "PKCS#12 file present. Encryption and contents were not independently checked."} Protect the files and verify restoration separately.`;
-        if (result !== "false") break;
-      }
+      if (await certificateFilesReady(files, ctx))
+        return `Backup on router: ${files.join(", ")}. ${a.type === "pem" ? "Encrypted key header verified." : "PKCS#12 file present. Encryption and contents were not independently checked."} Protect the files and verify restoration separately.`;
       return uncertain;
     },
   }),
@@ -1015,21 +1071,33 @@ export const certificateTools: ToolModule = [
     title: "Enroll or approve a certificate request",
     annotations: DANGEROUS,
     description:
-      "Request ACME for owned domains using the default or a trusted HTTPS directory, use a trusted HTTPS SCEP endpoint, create an encrypted CSR, sign a reviewed CSR with SHA-256, SHA-384 or SHA-512, or grant a fingerprint-verified SCEP request. Validate subject, SANs, key usage and authority independently before issuance. Results omit key and challenge data. Do not retry an uncertain request.",
+      "Request ACME for owned domains using the default or a trusted HTTPS directory, use a trusted SCEP endpoint (HTTP requires explicit confirmation and no password), create an encrypted CSR, sign a reviewed CSR with SHA-256, SHA-384 or SHA-512, or grant a fingerprint-verified SCEP request. Validate subject, SANs, key usage and authority independently before issuance. Results omit key and challenge data. Do not retry an uncertain request.",
     inputSchema: enrollmentInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(enrollmentInput).parse(input);
       const { action } = r;
+      const endpoint = r.action === "scep" ? new URL(r.url) : undefined;
       const target =
         r.action === "acme"
           ? [r.name, r.domain, ...(r.directory_url ? [r.directory_url] : [])]
           : r.action === "scep"
-            ? [r.name, new URL(r.url).hostname]
+            ? [r.name, endpoint?.protocol === "http:" ? r.url : endpoint?.hostname]
             : r.action === "create"
               ? [r.template]
               : r.action === "sign"
                 ? [r.ca, r.file]
                 : [r.id, r.fingerprint];
+      if (r.action === "scep" && endpoint) {
+        if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash)
+          return "Error: Omit SCEP credentials, query and fragment from the URL.";
+        if (
+          endpoint.protocol !== "https:" &&
+          !(endpoint.protocol === "http:" && r.allow_http && r.challenge_password === undefined)
+        )
+          return "Error: Require HTTPS or explicitly confirm HTTP without a challenge password on an isolated network.";
+      }
+      if (r.action === "create" && r.challenge_passphrase === r.key_passphrase)
+        return "Error: The CSR contains the challenge in clear text. Use a separate value.";
       if (r.action === "acme" && (r.eab_kid === undefined) !== (r.eab_key_b64 === undefined))
         return "Error: Supply both external account fields.";
       if (confirm_target !== [action, ...target].join(" "))
@@ -1054,27 +1122,18 @@ export const certificateTools: ToolModule = [
               .opt("eab-key-b64", r.eab_key_b64);
             break;
           case "scep": {
-            const endpoint = new URL(r.url);
-            if (
-              endpoint.protocol !== "https:" ||
-              endpoint.username ||
-              endpoint.password ||
-              endpoint.search ||
-              endpoint.hash
-            )
-              return "Error: Require HTTPS without embedded credentials or parameters.";
             cmd = new Cmd("/certificate add-scep")
               .set("name", r.name)
               .set("template", r.template)
-              .set("scep-url", endpoint.href)
+              .set("scep-url", endpoint!.href)
               .opt("challenge-password", r.challenge_password)
               .opt("ca-identity", r.ca_identity)
               .bool("on-smart-card", r.on_smart_card)
               .bool("refresh", r.refresh);
             break;
           }
-          case "create":
-            for (const file of ["certificate-request.pem", "certificate-request_key.pem"]) {
+          case "create": {
+            for (const file of csrFiles) {
               if (!(await count(new Cmd("/file print count-only where").set("name", file), "0")))
                 return "Error: Check existing CSR files before continuing.";
             }
@@ -1082,7 +1141,10 @@ export const certificateTools: ToolModule = [
               .set("template", r.template)
               .set("key-passphrase", r.key_passphrase)
               .opt("challenge-passphrase", r.challenge_passphrase);
+            const invalid = applyProgress(cmd, r, "wait");
+            if (invalid) return invalid;
             break;
+          }
           case "sign":
             if (
               !(await count(cert(r.ca).raw("and authority=yes"))) ||
@@ -1108,10 +1170,39 @@ export const certificateTools: ToolModule = [
             cmd = new Cmd("/certificate scep-server requests grant").set("numbers", r.id);
             break;
         }
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        const structured = r.action !== "grant" && r.as_value;
+        if (structured && r.action !== "create") cmd.raw("as-value");
+        const result = await executeMikrotikCommand(
+          structured ? cmd.jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 60000 },
+        );
+        if (backgroundWork.test(result))
+          return pendingCertificate(r.action === "create" && r.as_value);
         if (looksLikeError(result)) return "Error: Certificate operation rejected. Inspect status.";
+        if (r.action === "create" && (hasMonitorOptions(r) || /progress:/i.test(result))) {
+          // A CSR can contain a readable challenge. Never forward arbitrary device messages.
+          const progress = progressResult(result, r, "progress", unknownCertificate);
+          const done = r.as_value
+            ? progress === '{"progress":"done"}'
+            : /^progress:\s*done$/.test(progress.split(/\r?\n/).at(-1)?.trim() ?? "");
+          if (!done || !(await certificateFilesReady(csrFiles, ctx))) return unknownCertificate;
+          if (hasMonitorOptions(r)) return r.as_value ? progress : "progress: done";
+        }
+        if (structured) {
+          if (r.action === "scep" && result.trim() === "[]") {
+            const id = await executeMikrotikCommand(
+              new Cmd(":put [/certificate find where").set("name", r.name).raw("]").build(),
+              ctx,
+            );
+            return certificateRecord(JSON.stringify({ ".id": id.trim() }));
+          }
+          return certificateRecord(result);
+        }
         return "Request submitted. Verify certificate or file status independently.";
-      } catch {
+      } catch (error) {
+        if (backgroundWork.test(String(error)))
+          return pendingCertificate(r.action === "create" && r.as_value);
         return "Error: Certificate operation outcome unknown. Check status before retrying.";
       }
     },
@@ -1124,6 +1215,12 @@ export const certificateTools: ToolModule = [
     description:
       "Verify a known PIN once on an owned attached smart card, request card reinstall after recovery review, or create one SCEP challenge for 1 to 10 minutes. A wrong PIN can lock the card. Do not retry. The SCEP password stays on the router for secure local distribution. Use a trusted client and omit secrets from the reason.",
     inputSchema: {
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Use native as-value locally. Return a JSON acknowledgement without disclosing the PIN or OTP. Card state must be verified locally.",
+        ),
       request: z.discriminatedUnion("action", [
         z.strictObject({
           action: z.literal("card-verify"),
@@ -1150,23 +1247,40 @@ export const certificateTools: ToolModule = [
                 ? "/certificate card-verify"
                 : "/certificate card-reinstall",
             ).set("pin", r.pin_secret);
+        if (a.as_value) cmd.raw("as-value");
         const check = otp
-          ? // The generator prints the OTP and returns nil. Capture stdout on
-            // the router and only return an issuance acknowledgement over SSH.
-            new Cmd(":local before [:len [/certificate scep-server otp find]];")
-              .raw(":local issued [:execute {")
-              .raw(cmd.build())
-              .raw("} as-string];")
-              .raw(
-                ':put (($issued~"password: +[a-zA-Z0-9]+") && ([:len [/certificate scep-server otp find]]=($before+1)))',
-              )
+          ? a.as_value
+            ? new Cmd(":local before [:len [/certificate scep-server otp find]];")
+                .raw(`:local issued [${cmd.build()}];`)
+                .raw(
+                  ':put (([:len ($issued->"password")]>0) && ([:len [/certificate scep-server otp find]]=($before+1)))',
+                )
+            : // The generator prints the OTP and returns nil. Capture stdout on
+              // the router and only return an issuance acknowledgement over SSH.
+              new Cmd(":local before [:len [/certificate scep-server otp find]];")
+                .raw(":local issued [:execute {")
+                .raw(cmd.build())
+                .raw("} as-string];")
+                .raw(
+                  ':put (($issued~"password: +[a-zA-Z0-9]+") && ([:len [/certificate scep-server otp find]]=($before+1)))',
+                )
           : cmd;
-        const result = await executeMikrotikCommand(check.build(), ctx, { maxMs: 15000 });
+        const result = await executeMikrotikCommand(
+          !otp && a.as_value ? check.jsonResult(true) : check.build(),
+          ctx,
+          { maxMs: 15000 },
+        );
         if (looksLikeError(result)) return "Error: Certificate operation declined. Do not retry.";
         if (otp)
           return result.trim() === "true"
-            ? "Challenge generated. Use the local SCEP OTP table for secure distribution."
+            ? a.as_value
+              ? JSON.stringify({ generated: true })
+              : "Challenge generated. Use the local SCEP OTP table for secure distribution."
             : "Error: Challenge generation unconfirmed. Verify locally before retrying.";
+        if (a.as_value)
+          return result.trim() === "[]"
+            ? JSON.stringify({ submitted: true, verified: false })
+            : "Error: Card result unknown. Verify locally. Do not retry.";
         return "Card request accepted. Verify local card state.";
       } catch {
         return "Error: Certificate action unconfirmed. Do not retry.";

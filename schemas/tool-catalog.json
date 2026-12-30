@@ -17304,7 +17304,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17824,6 +17824,12 @@
               "install",
               "update",
               "renew",
+              "sign",
+              "create-certificate-request",
+              "enable-ssl-certificate",
+              "add-acme",
+              "add-scep",
+              "sign-certificate-request",
               "head",
               "tail",
               "show-clients",
@@ -55521,11 +55527,38 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Signs an existing certificate template (`/certificate sign`) to produce a valid certificate. Omit `ca` to produce a self-signed certificate; supply the name of an existing CA certificate in `ca` to issue it under that CA. RouterOS self-signs ONLY a template whose key-usage has key-cert-sign (a CA); for a server or client certificate without it (for example digital-signature,key-encipherment,tls-server), omitting `ca` fails with 'CA not found': make a CA first and pass it in `ca`. IMPORTANT: certificate stores are PER-DEVICE — the template (and the `ca`, if given) must live on the SAME router this runs on. A 'CA not found' error with `ca` given usually means the CA was created on a different device; verify with list_certificates on this device first (and check the targeting). Set the common name (CN) when you create the template (create_certificate), not here — `/certificate sign` has no CN option. May run for several seconds while the device generates key material. Returns the signing operation output from the device.",
+      "description": "Signs an existing certificate template (`/certificate sign`) to produce a valid certificate. Omit `ca` to produce a self-signed certificate; supply the name of an existing CA certificate in `ca` to issue it under that CA. RouterOS self-signs ONLY a template whose key-usage has key-cert-sign (a CA); for a server or client certificate without it (for example digital-signature,key-encipherment,tls-server), omitting `ca` fails with 'CA not found': make a CA first and pass it in `ca`. IMPORTANT: certificate stores are PER-DEVICE — the template (and the `ca`, if given) must live on the SAME router this runs on. A 'CA not found' error with `ca` given usually means the CA was created on a different device; verify with list_certificates on this device first (and check the targeting). Set the common name (CN) when you create the template (create_certificate), not here — `/certificate sign` has no CN option. May run for several seconds while the device generates key material. Waits for the signing result unless once or duration limits observation. Signing may continue in the background.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -55775,7 +55808,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Request ACME for owned domains using the default or a trusted HTTPS directory, use a trusted HTTPS SCEP endpoint, create an encrypted CSR, sign a reviewed CSR with SHA-256, SHA-384 or SHA-512, or grant a fingerprint-verified SCEP request. Validate subject, SANs, key usage and authority independently before issuance. Results omit key and challenge data. Do not retry an uncertain request.",
+      "description": "Request ACME for owned domains using the default or a trusted HTTPS directory, use a trusted SCEP endpoint (HTTP requires explicit confirmation and no password), create an encrypted CSR, sign a reviewed CSR with SHA-256, SHA-384 or SHA-512, or grant a fingerprint-verified SCEP request. Validate subject, SANs, key usage and authority independently before issuance. Results omit key and challenge data. Do not retry an uncertain request.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -55788,6 +55821,10 @@
                   "action": {
                     "type": "string",
                     "const": "acme"
+                  },
+                  "as_value": {
+                    "description": "Return the local certificate .id in JSON. Verify issuance separately.",
+                    "type": "boolean"
                   },
                   "name": {
                     "type": "string",
@@ -55824,6 +55861,14 @@
                   "action": {
                     "type": "string",
                     "const": "scep"
+                  },
+                  "as_value": {
+                    "description": "Return the local certificate .id in JSON. Verify issuance separately.",
+                    "type": "boolean"
+                  },
+                  "allow_http": {
+                    "description": "For an isolated trusted SCEP network only. Requires confirmation of the entire HTTP URL and manual approval without a challenge password.",
+                    "type": "boolean"
                   },
                   "name": {
                     "type": "string",
@@ -55865,6 +55910,33 @@
                     "type": "string",
                     "const": "create"
                   },
+                  "once": {
+                    "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "interval": {
+                    "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+                    "type": "boolean"
+                  },
                   "template": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -55875,6 +55947,7 @@
                     "maxLength": 256
                   },
                   "challenge_passphrase": {
+                    "description": "The CSR contains this challenge in readable text. Never reuse the key passphrase.",
                     "type": "string",
                     "minLength": 1
                   }
@@ -55888,6 +55961,10 @@
                   "action": {
                     "type": "string",
                     "const": "sign"
+                  },
+                  "as_value": {
+                    "description": "Return the local certificate .id in JSON. Verify issuance separately.",
+                    "type": "boolean"
                   },
                   "file": {
                     "type": "string",
@@ -55938,7 +56015,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host, create template, sign CA and file, grant ID and fingerprint."
+            "description": "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host (full URL for HTTP), create template, sign CA and file, grant ID and fingerprint."
           },
           "reason": {
             "type": "string",
@@ -55961,6 +56038,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "as_value": {
+            "description": "Use native as-value locally. Return a JSON acknowledgement without disclosing the PIN or OTP. Card state must be verified locally.",
+            "type": "boolean"
+          },
           "request": {
             "oneOf": [
               {
@@ -56058,11 +56139,38 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Submit an ACME request for one DNS name. Defaults to Let's Encrypt. RouterOS requires inbound HTTP-01 validation on port 80. Modern releases manage renewal in /certificate. Check the issued certificate and service binding separately. Set directory_url only for a trusted alternate CA on RouterOS with add-acme support.",
+      "description": "Submit an ACME request for one DNS name. Defaults to Let's Encrypt. RouterOS requires inbound HTTP-01 validation on port 80. Modern releases manage renewal in /certificate. Check the issued certificate and service binding separately. Set directory_url only for a trusted alternate CA on RouterOS with add-acme support. Use as_value for the record ID on modern releases or progress on legacy versions. Sampling intervals and once are legacy only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+            "type": "boolean"
+          },
           "dns_name": {
             "type": "string",
             "description": "DNS name that resolves to this router, e.g. vpn.example.com"

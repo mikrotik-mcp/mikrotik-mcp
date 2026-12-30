@@ -8491,7 +8491,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8539,6 +8539,12 @@ export const routerConfigTools: ToolModule = [
         "install",
         "update",
         "renew",
+        "sign",
+        "create-certificate-request",
+        "enable-ssl-certificate",
+        "add-acme",
+        "add-scep",
+        "sign-certificate-request",
         "head",
         "tail",
         "show-clients",
@@ -8796,6 +8802,13 @@ export const routerConfigTools: ToolModule = [
           "A sample may precede download or reboot. Verify firmware_status after reconnecting. Scheduled installs do not return progress.";
       else if (path === "/system/device-mode/update")
         guidance = "Physical confirmation is required. Do not retry a pending request.";
+      else if (fixed && a.menu === "/certificate")
+        guidance =
+          a.operation === "enable-ssl-certificate"
+            ? "Legacy progress only. Modern add-acme returns a local .id. Verify issuance independently."
+            : fixed.values === ".id"
+              ? "Confirm the exact operation. Check the returned local record and its issuance status."
+              : "Signing and CSR generation can continue after sampling ends. Check the certificate store or CSR files before retrying.";
       else if (path === "/system/license/renew")
         guidance =
           "Confirm the current system ID and license level. Check the account before retrying.";
@@ -8850,8 +8863,8 @@ export const routerConfigTools: ToolModule = [
                           action: path,
                           upgrade: summary?.operation === "firmware-upgrade" ? false : undefined,
                         }
-                      : path === "/system/license/renew"
-                        ? { request: { action: "renew", as_value: true } }
+                      : fixed?.action
+                        ? { request: { action: fixed.action, as_value: true } }
                         : modemRead
                           ? {
                               as_value: true,

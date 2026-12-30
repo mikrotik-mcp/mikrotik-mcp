@@ -46,7 +46,7 @@ export const transferOptions = {
 type Progress = z.infer<z.ZodObject<typeof transferOptions>>;
 
 /** Limit observation of a single maintenance request without resubmitting the operation. */
-export function applyProgress(cmd: Cmd, a: Progress) {
+export function applyProgress(cmd: Cmd, a: Progress, defaultMode: "once" | "wait" = "once") {
   if (!hasMonitorOptions(a)) return;
   if (a.duration ? a.once : a.once === false || a.interval !== undefined)
     return "Error: Choose one sample or supply duration for repeated progress.";
@@ -56,7 +56,7 @@ export function applyProgress(cmd: Cmd, a: Progress) {
   if (typeof timing === "string") return timing;
   const fields = a.proplist && [...new Set([...a.proplist, "status"])];
   cmd
-    .raw(a.duration ? undefined : "once")
+    .raw(!a.duration && (a.once || defaultMode === "once") ? "once" : undefined)
     .opt("duration", timing.windowMs && `${timing.windowMs}ms`)
     .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
     .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
@@ -77,7 +77,7 @@ export function rejectedProgress(text: string) {
 export function progressResult(
   raw: string,
   a: Progress,
-  field: "status" | "update",
+  field: "status" | "update" | "progress",
   failure: string,
   columns: string[] = [field],
   secrets: string[] = [],

@@ -3,6 +3,10 @@
   "title": "manage_local_certificate_access",
   "type": "object",
   "properties": {
+    "as_value": {
+      "description": "Use native as-value locally. Return a JSON acknowledgement without disclosing the PIN or OTP. Card state must be verified locally.",
+      "type": "boolean"
+    },
     "request": {
       "oneOf": [
         {
