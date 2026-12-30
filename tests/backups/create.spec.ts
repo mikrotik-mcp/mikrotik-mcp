@@ -66,7 +66,7 @@ describe("buildExportCommand", () => {
             { field: "disabled", value: false },
           ],
         },
-        { section: "ip firewall address-list" },
+        { section: "ip firewall address-list", children: [] },
       ),
     ).toBe('/ip firewall address-list export where list="guest; test" and disabled=no');
     expect(() => buildExportCommand({ path: ["/ip;quit"] })).toThrow();
@@ -81,18 +81,21 @@ test("section exports use relative paths and scope where to one selected table",
     buildExportCommand({ path: ["/ip/firewall/address-list", "!/ip/firewall/nat"] }, { section }),
   ).toBe("/ip firewall export path=/address-list,!/nat");
   for (const path of ["address-list", "/ip/firewall/address-list"])
-    expect(buildExportCommand({ path, where }, { section })).toBe(
+    expect(buildExportCommand({ path, where }, { section, children: [] })).toBe(
       '/ip firewall address-list export where list="comment"',
     );
-  expect(buildExportCommand({ path: "/ip/firewall/address-list", where })).toBe(
+  expect(buildExportCommand({ path: "/ip/firewall/address-list", where }, { children: [] })).toBe(
     '/ip firewall address-list export where list="comment"',
   );
   expect(
-    buildExportCommand({ where: [{ field: ".id", value: "*1" }] }, { section: "ip address" }),
+    buildExportCommand(
+      { where: [{ field: ".id", value: "*1" }] },
+      { section: "ip address", children: [] },
+    ),
   ).toBe('/ip address export where .id="*1"');
   const byComment = [{ field: "comment", value: "verified" }];
   expect(
-    buildExportCommand({ where: byComment }, { section: "ip firewall address-list" }),
+    buildExportCommand({ where: byComment }, { section: "ip firewall address-list", children: [] }),
   ).toContain('where comment="verified"');
   expect(() => buildExportCommand({ where: byComment }, { section: "ip neighbor" })).toThrow();
   expect(() => buildExportCommand({ where, path: "!/ip/firewall/address-list" })).toThrow();
@@ -103,6 +106,15 @@ test("section exports use relative paths and scope where to one selected table",
       { section: "ip address" },
     ),
   ).toThrow();
+});
+
+test("filtered exports require verified child exclusions and read uppercase flags as properties", () => {
+  const opts = { path: "/ip/hotspot", where: [{ field: "HTTPS", value: false }] };
+  expect(() => buildExportCommand(opts)).toThrow(/Inspect/);
+  expect(() => buildExportCommand(opts, { children: ["profile,/"] })).toThrow();
+  expect(buildExportCommand(opts, { children: ["user", "profile"] })).toBe(
+    '/ip hotspot export path=/,!/user,!/profile where !$"HTTPS"',
+  );
 });
 
 test("rejects incomplete exports, not script output", () => {

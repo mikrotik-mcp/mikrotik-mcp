@@ -206,6 +206,35 @@ test("export rejects unsupported formats, failed reads and incomplete sensitive 
   expect(result).not.toContain("secret");
 });
 
+const inspected = (name: string, ...children: string[]) =>
+  JSON.stringify([
+    { type: "self", name, "node-type": "dir" },
+    { type: "child", name: "export", "node-type": "cmd" },
+    ...children.map((name) => ({ type: "child", name, "node-type": "dir" })),
+  ]);
+
+test("filters exclude live submenus and fail closed on missing or incomplete console results", async () => {
+  const input = {
+    file: "selected",
+    path: "/ip/hotspot",
+    where: [{ field: "HTTPS", value: "yes" }],
+  };
+  for (const value of ["", "[]", inspected("address-list"), inspected("hotspot", "wrong;/")]) {
+    command.mockResolvedValueOnce(value);
+    expect(await tool("create_export").handler(input, ctx)).toMatch(/^Error/);
+  }
+  expect(
+    command.mock.calls.every(([c]) =>
+      c.includes("/console inspect request=child path=ip,hotspot as-value"),
+    ),
+  ).toBe(true);
+  command.mockResolvedValueOnce(inspected("hotspot", "user", "profile"));
+  expect(await tool("create_export").handler(input, ctx)).toContain("success");
+  expect(command.mock.calls[5]?.[0]).toContain(
+    '/ip hotspot export file=selected path=/,!/user,!/profile where $"HTTPS"',
+  );
+});
+
 test("section exports use the same options on disk and in the vault", async () => {
   const input = {
     name: "lab",
@@ -214,12 +243,15 @@ test("section exports use the same options on disk and in the vault", async () =
     verbose: true,
     terse: true,
   };
+  command.mockResolvedValueOnce(inspected("address-list"));
   await tool("export_section").handler(input, ctx);
-  expect(command.mock.calls[0]?.[0]).toContain(
+  expect(command.mock.calls[1]?.[0]).toContain(
     '/ip firewall address-list export file=lab verbose terse where list="my list"',
   );
   state.low = true;
-  command.mockResolvedValueOnce("/ip firewall address-list add list=lab");
+  command
+    .mockResolvedValueOnce(inspected("address-list"))
+    .mockResolvedValueOnce("/ip firewall address-list add list=lab");
   await tool("export_section").handler(input, ctx);
   expect(command.mock.calls.at(-1)?.[0]).toBe(
     '/ip firewall address-list export verbose terse where list="my list"',
@@ -262,14 +294,16 @@ test("where needs one exact table and can never fall back to a full export", asy
     );
   expect(command).not.toHaveBeenCalled();
   state.low = true;
-  command.mockResolvedValueOnce("/ip firewall address-list add list=branch");
+  command
+    .mockResolvedValueOnce(inspected("address-list"))
+    .mockResolvedValueOnce("/ip firewall address-list add list=branch");
   expect(
     await tool("create_export").handler(
       { file: "reports/Branch A", path: "/ip/firewall/address-list", where },
       ctx,
     ),
   ).toContain("LOCAL VAULT");
-  expect(command.mock.calls[0]?.[0]).toBe('/ip firewall address-list export where list="branch"');
+  expect(command.mock.calls[1]?.[0]).toBe('/ip firewall address-list export where list="branch"');
 });
 test("low disk exports stream text into the vault without writing a device file", async () => {
   state.low = true;

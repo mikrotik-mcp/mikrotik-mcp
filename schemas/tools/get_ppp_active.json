@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "name_filter": {
-      "description": "Partial username match",
+      "description": "Literal username substring, including punctuation.",
       "type": "string"
     },
     "service_filter": {

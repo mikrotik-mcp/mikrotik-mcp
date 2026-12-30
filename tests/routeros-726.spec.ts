@@ -8505,6 +8505,8 @@ test.each([
   if (menu === "/ip/ipsec/installed-sa") {
     expect(command.mock.calls[0]![0]).toContain(`(($item->"${field}")!=true)`);
     expect(command.mock.calls[0]![0]).toContain("where .id in $saIds");
+  } else if (field === "DHCP" || field === "HTTPS") {
+    expect(command.mock.calls[0]![0]).toContain(`where !$"${field}"`);
   } else expect(command.mock.calls[0]![0]).toContain(`where !${field}`);
   command.mockResolvedValueOnce("value=\r\n");
   const result = await run(selection.tool, { menu, id: "*A", value_name: field });
@@ -8539,6 +8541,33 @@ test.each([
   const reply = await run(name, { menu, id: "*2", value_name: field });
   expect(JSON.parse(z.string().parse(reply)).values).toEqual({ [field]: "true" });
   expect(command.mock.calls.at(-1)![0]).toContain(`get number=*2 value-name="${field}"`);
+});
+
+test.each([
+  ["/ip/hotspot/host", "DHCP"],
+  ["/ip/hotspot", "HTTPS"],
+])("filters %s with a property reference before counting", async (menu, field) => {
+  for (const [value, prefix] of [
+    [true, ""],
+    ["yes", ""],
+    ["true", ""],
+    ["no", "!"],
+    ["false", "!"],
+  ] as const) {
+    command.mockResolvedValueOnce("1");
+    expect(
+      await run("read_routeros_table", { menu, count_only: true, filters: [{ field, value }] }),
+    ).toBe("1");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`where ${prefix}$"${field}"`);
+  }
+  expect(
+    await run("read_routeros_table", {
+      menu,
+      count_only: true,
+      filters: [{ field, value: "other" }],
+    }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(5);
 });
 
 test("IPsec protocol filters precede slicing in native sort order", async () => {

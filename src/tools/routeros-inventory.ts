@@ -789,6 +789,12 @@ export const inventoryTools: ToolModule = [
           filters.push({ field, value: filePrefix + value });
           continue;
         }
+        if (field === "DHCP" || field === "HTTPS") {
+          if (!["true", "yes", "false", "no"].includes(String(value)))
+            return `Error: Use a boolean for ${field}.`;
+          filters.push({ field, value: value === true || value === "true" || value === "yes" });
+          continue;
+        }
         if (field === "file" && typeof value !== "string")
           return "Error: Supply an exact file path.";
         if (field.includes(" ") && typeof value !== "boolean")

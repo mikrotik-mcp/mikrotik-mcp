@@ -465,14 +465,12 @@ function domainFactor(entry: IndexedEntry, qTokens: Set<string>): number {
  */
 const CLI_TOOLS = new Map<string, string>([
   ["container print", "list_containers"],
-  ["container find", "get_container"],
   ["container get", "get_container"],
   ["container remove", "remove_container"],
   ["container start", "start_container"],
   ["container stop", "stop_container"],
   ["container mounts print", "list_container_mounts"],
   ["file print", "list_files"],
-  ["file find", "list_files"],
   ["file remove", "remove_file"],
   ["interface veth print", "list_veth_interfaces"],
   ["disk print", "list_disks"],
@@ -482,8 +480,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["ip firewall address-list add", "add_address_list_entry"],
   ["ip firewall address-list remove", "remove_address_list_entry"],
   ["ppp active print", "get_ppp_active"],
-  ["ppp active get", "get_ppp_active"],
-  ["ppp active find", "get_ppp_active"],
   ["user-manager session print", "list_user_manager_sessions"],
   ["user-manager session find", "read_routeros_table"],
   ["user-manager session get", "read_routeros_table"],
@@ -665,7 +661,6 @@ for (const path of itemActions)
 for (const path of serviceActions)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "run_routeros_service_action");
 tableRoutes.set("system logging action print", "list_logging_actions");
-tableRoutes.set("system logging action find", "list_logging_actions");
 
 // A dedicated operation takes precedence over a generic table projection.
 for (const [path, tool] of dedicatedOperations)
@@ -701,7 +696,7 @@ export function tableFilters(where: string, allowed: readonly string[]) {
     const term = test.trim();
     const flag =
       /^(!?)([a-zA-Z][a-zA-Z0-9./-]*)$/.exec(term) ??
-      /^(!?)\$"([a-zA-Z][a-zA-Z0-9./-]* [a-zA-Z ]+)"$/.exec(term);
+      /^(!?)\$"(DHCP|HTTPS|[a-zA-Z][a-zA-Z0-9./-]* [a-zA-Z ]+)"$/.exec(term);
     if (flag && allowed.includes(flag[2]!)) {
       filters.push({ field: flag[2]!, value: !flag[1] });
       continue;

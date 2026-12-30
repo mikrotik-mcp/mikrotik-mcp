@@ -1637,13 +1637,34 @@ Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and
 
 A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
 
+## Identify a connected client
+
+For [active PPP sessions](https://manual.mikrotik.com/docs/cli-reference/ppp/active/), use `get_ppp_active` for a summary. PPP profile, account and session `name_filter` values match a literal substring, so punctuation such as `.` and `+` is part of the name.
+
+For an exact match, use `read_routeros_table`. This example returns row IDs.
+
+```json
+{
+  "menu": "/ppp/active",
+  "ids_only": true,
+  "filters": [
+    { "field": "name", "value": "branch.1" },
+    { "field": "service", "value": "pppoe" }
+  ]
+}
+```
+
+Pass a returned `.id` as `id` with `value_name="session-id"` to read the session number. RouterOS can print that number in hex and return it in decimal through `get`. Select `name` and `caller-id` explicitly when you need the username and originating address.
+
+For [IPv4 assignments](https://manual.mikrotik.com/docs/cli-reference/ip/pool/used/) or [IPv6 delegations](https://manual.mikrotik.com/docs/cli-reference/ipv6/pool/used/), request `info` on `/ip/pool/used` or `/ipv6/pool/used`. Depending on the owner, it can identify a DHCP client, PPP user or local interface. Use the same field in an exact filter. The inventory summary omits `info`, but a PPPoE `owner` can itself include a MAC address.
+
 ## Export selected configuration
 
 For a [RouterOS configuration export](https://manual.mikrotik.com/docs/getting-started/configuration-management/), use `create_export` at the root or `export_section` for a menu. Supply `file` or `name`, with or without the `.rsc` suffix. To replace a router script, first keep a separate backup and pass its exact relative filename including `.rsc` as `confirm_overwrite`. When the router is short of storage, the tools save a separate file in the local vault. Keep `hide_sensitive` enabled.
 
 Use `path` for one or more menus, with `!` for exclusions. In a section, use a relative child path or the full path starting with that section. For example, `section="/ip"` and `path="/ip/firewall/address-list"` select `firewall/address-list` within `ip`.
 
-For `where`, select one table. RouterOS 7.26rc4 lists `where` in the root completion but rejects it there. The tools apply the filter to the selected table instead. This example exports enabled entries in one list.
+For `where`, select one table. RouterOS can include all child menus even when no parent row matches. Filtered exports use `/console inspect` to exclude every child menu and stop if inspection fails. RouterOS 7.26rc4 lists `where` in the root completion but rejects it there. The tools apply the filter to the selected table instead. This example exports enabled entries in one list.
 
 ```json
 {

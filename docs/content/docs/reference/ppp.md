@@ -73,9 +73,9 @@ Creates a reusable PPP profile (`/ppp profile add`) — a named template that de
 
 Lists all PPP profiles (`/ppp profile print`) — reusable connection templates shared by L2TP, PPTP, SSTP, OpenVPN, and PPPoE sessions. Use this to discover available profile names before referencing them in create_ppp_secret or tunnel client tools. For full detail on a single profile use get_ppp_profile. For VPN user accounts use list_ppp_secrets. Supports optional partial-name filter. Returns a table of profiles with their address, DNS, rate-limit, and encryption settings.
 
-| Parameter     | Required | Definition                             |
-| ------------- | -------- | -------------------------------------- |
-| `name_filter` | No       | Partial name match `{"type":"string"}` |
+| Parameter     | Required | Definition                                                         |
+| ------------- | -------- | ------------------------------------------------------------------ |
+| `name_filter` | No       | Literal name substring, including punctuation. `{"type":"string"}` |
 
 ## get_ppp_profile
 
@@ -178,7 +178,7 @@ Lists PPP secrets — VPN user credentials (`/ppp secret print`) — configured 
 
 | Parameter        | Required | Definition                                                                                         |
 | ---------------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `name_filter`    | No       | Partial name match `{"type":"string"}`                                                             |
+| `name_filter`    | No       | Literal name substring, including punctuation. `{"type":"string"}`                                 |
 | `service_filter` | No       | Exact service match `{"type":"string","enum":["any","async","l2tp","pptp","sstp","ovpn","pppoe"]}` |
 
 ## get_ppp_secret
@@ -230,11 +230,11 @@ Deletes a named PPP secret — a VPN user credential (`/ppp secret remove [find 
 
 **List Active PPP Sessions** · Risk: **read**
 
-Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. Use this to monitor active VPN connections; supports optional partial-username filter (`name_filter`), exact service filter (`service_filter`), and `detail` output (includes session-id, caller-id, limit-bytes, uptime). Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. Returns session entries showing username, service type, assigned IP, uptime, and encoding.
+Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. Use this to monitor active VPN connections; supports optional partial-username filter (`name_filter`), exact service filter (`service_filter`), and `detail` output (includes session-id, caller-id, limit-bytes, uptime). Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. For IDs, exact filters or one field, use read_routeros_table with /ppp/active. Its id is the RouterOS row ID, distinct from session-id.
 
 | Parameter        | Required | Definition                                                                                                                              |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `name_filter`    | No       | Partial username match `{"type":"string"}`                                                                                              |
+| `name_filter`    | No       | Literal username substring, including punctuation. `{"type":"string"}`                                                                  |
 | `service_filter` | No       | Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe' `{"type":"string","enum":["any","async","l2tp","pptp","sstp","ovpn","pppoe"]}` |
 | `detail`         | No       | Include full detail fields (session-id, caller-id, encoding, etc.) `{"default":false,"type":"boolean"}`                                 |
 

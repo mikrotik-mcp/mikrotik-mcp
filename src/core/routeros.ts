@@ -297,7 +297,13 @@ export class Cmd {
   /** A RouterOS switch is a bare token, with ! for an explicit negative. */
   switch(key: string, value: boolean | undefined): this {
     // A quoted name alone is a truthy string in where. The $ prefix reads the row property.
-    if (key === "download/extract failed" || key === "Will message enabled") {
+    // HotSpot returns true for DHCP and HTTPS in get but a bare where flag misses the row.
+    if (
+      key === "DHCP" ||
+      key === "HTTPS" ||
+      key === "download/extract failed" ||
+      key === "Will message enabled"
+    ) {
       if (value !== undefined) this.parts.push((value ? "$" : "!$") + quoted(key));
       return this;
     }
@@ -312,8 +318,6 @@ export class Cmd {
         "802.3-type",
         "AH",
         "ESP",
-        "HTTPS",
-        "DHCP",
         "downloading/extracting",
       ].includes(key)
     )

@@ -212,6 +212,34 @@ describe("find_tools", () => {
     expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
   });
   test.each([
+    ["/ppp/active/find", { menu: "/ppp/active", ids_only: true }],
+    ["/file/find", { menu: "/file", ids_only: true }],
+    ["/container find", { menu: "/container", ids_only: true }],
+    ["/system logging action find", { menu: "/system/logging/action", ids_only: true }],
+    [
+      "/ppp active get *80000000 address",
+      { menu: "/ppp/active", id: "*80000000", value_name: "address" },
+    ],
+    [
+      "/ppp/active/get *80000000 session-id",
+      { menu: "/ppp/active", id: "*80000000", value_name: "session-id" },
+    ],
+    [
+      '/ppp active find where name="Lab.User" and caller-id=52:54:00:12:34:02',
+      {
+        menu: "/ppp/active",
+        ids_only: true,
+        filters: [
+          { field: "name", value: "Lab.User" },
+          { field: "caller-id", value: "52:54:00:12:34:02" },
+        ],
+      },
+    ],
+    ["/ip/pool/used/get *12 info", { menu: "/ip/pool/used", id: "*12", value_name: "info" }],
+    [
+      "/ipv6/pool/used/find where info=BridgeA",
+      { menu: "/ipv6/pool/used", ids_only: true, filters: [{ field: "info", value: "BridgeA" }] },
+    ],
     [
       "/interface/ethernet/find where name=Uplink1",
       {
@@ -279,6 +307,10 @@ describe("find_tools", () => {
     [
       "/certificate get *C private-key",
       { menu: "/certificate", id: "*C", value_name: "private-key" },
+    ],
+    [
+      '/ip hotspot host find where $"DHCP"',
+      { menu: "/ip/hotspot/host", ids_only: true, filters: [{ field: "DHCP", value: true }] },
     ],
     [
       "/ip hotspot find where !HTTPS",

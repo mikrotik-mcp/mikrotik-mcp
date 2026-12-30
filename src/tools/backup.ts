@@ -15,7 +15,7 @@ import { z } from "zod";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { dataPath, reservedFile } from "../core/schema";
 import { exportFilters } from "./_export-options";
-import { buildExportCommand } from "../backups/create";
+import { prepareExportCommand } from "../backups/create";
 import type { ToolContext } from "../core/context";
 import { redactSecrets } from "../utils";
 import { checkDiskSpace } from "../backups/disk-check";
@@ -129,7 +129,8 @@ async function runExport(input: z.input<typeof exportSchema>, ctx: ToolContext) 
   const legacy = await isRouterOS6(ctx);
   let cmd: string;
   try {
-    cmd = buildExportCommand(
+    cmd = await prepareExportCommand(
+      ctx,
       {
         verbose: a.verbose || a.export_type === "verbose",
         compact: a.compact || a.export_type === "compact",

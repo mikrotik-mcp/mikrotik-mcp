@@ -195,6 +195,22 @@ test("get_ppp_aaa, update_ppp_aaa, and get_ppp_active service_filter/detail", as
   expect(command).toHaveBeenCalledWith('/ppp active print detail where service="ovpn"', ctx);
 });
 
+test.each(["list_ppp_profiles", "list_ppp_secrets", "get_ppp_active"])(
+  "%s treats name punctuation literally and handles rejected reads",
+  async (name) => {
+    const tool = pppTools.find((t) => t.name === name)!;
+    const service = name !== "list_ppp_profiles";
+    const args = { name_filter: "lab.user+1[2]", ...(service ? { service_filter: "pppoe" } : {}) };
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("failure: denied");
+    await tool.handler(args as never, ctx);
+    const expected = String.raw`where name~"lab\\.user\\+1\\[2\\]"`;
+    expect(command.mock.calls[0]?.[0]).toContain(
+      expected + (service ? ' and service="pppoe"' : ""),
+    );
+    expect(await tool.handler(args as never, ctx)).toMatch(/^Error:/);
+  },
+);
+
 test("list_script_environment and remove_script_environment", async () => {
   const listEnv = schedulerTools.find((t) => t.name === "list_script_environment")!;
   const rmEnv = schedulerTools.find((t) => t.name === "remove_script_environment")!;

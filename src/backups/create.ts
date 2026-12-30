@@ -3,6 +3,7 @@
  * the `create_local_backup` tool and the dashboard's "Create backup" action so
  * both produce identically-named, identically-stamped files.
  */
+import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { deviceDateStamp } from "../core/datestamp";
@@ -86,10 +87,50 @@ function exportScope(opts: ExportOptions, section?: string) {
   return { menu, path: paths?.join(",") };
 }
 
+type ExportTarget = { section?: string; file?: string; legacy?: boolean };
+
+/** A where clause selects parent rows only. Exclude child menus before writing either destination. */
+export async function prepareExportCommand(
+  ctx: ToolContext,
+  opts: ExportOptions,
+  target: ExportTarget,
+) {
+  if (!opts.where?.length) return buildExportCommand(opts, target);
+  const { menu } = exportScope(opts, target.section);
+  const inspect = new Cmd("/console inspect request=child")
+    .set("path", menu.slice(1).replaceAll("/", ","))
+    .raw("as-value");
+  const unavailable = "Cannot verify the filtered export scope on this router.";
+  let children: string[];
+  try {
+    const raw = await executeMikrotikCommand(inspect.jsonResult(true), ctx, { maxMs: 10000 });
+    const nodes = z
+      .array(
+        z.object({
+          type: z.enum(["self", "child"]),
+          name: z.string().min(1),
+          "node-type": z.enum(["dir", "path", "cmd"]),
+        }),
+      )
+      .parse(JSON.parse(raw));
+    if (
+      !nodes.some((n) => n.type === "self" && n.name === menu.split("/").at(-1)) ||
+      !nodes.some((n) => n.type === "child" && n["node-type"] === "cmd" && n.name === "export")
+    )
+      throw new Error(unavailable);
+    children = nodes
+      .filter((n) => n.type === "child" && n["node-type"] !== "cmd")
+      .map((n) => n.name);
+  } catch {
+    throw new Error(unavailable);
+  }
+  return buildExportCommand(opts, { ...target, children });
+}
+
 /** Build the `/export` command from {@link ExportOptions} (pure, unit-tested). */
 export function buildExportCommand(
   opts: ExportOptions = {},
-  target: { section?: string; file?: string; legacy?: boolean } = {},
+  target: ExportTarget & { children?: string[] } = {},
 ): string {
   const { menu, path } = exportScope(opts, target.section);
   const base = menu ? `/${menu.slice(1).replaceAll("/", " ")} export` : "/export";
@@ -107,10 +148,21 @@ export function buildExportCommand(
           ? "show-sensitive"
           : undefined,
     );
-  cmd.opt("path", path);
+  if (opts.where?.length && !target.children)
+    throw new Error("Inspect child menus before filtering an export.");
+  const exclusions = target.children?.map((child) => {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(child))
+      throw new Error("Unsupported child menu in export scope.");
+    return `!/${child}`;
+  });
+  cmd.opt("path", exclusions?.length ? ["/", ...exclusions].join(",") : path);
   for (const [i, { field, value }] of (opts.where ?? []).entries()) {
     cmd.raw(i === 0 ? "where" : "and");
-    if (typeof value === "boolean") cmd.bool(field, value);
+    if (field === "HTTPS" || field === "DHCP") {
+      if (!["yes", "no", "true", "false"].includes(String(value)))
+        throw new Error(`Use a boolean for ${field}.`);
+      cmd.switch(field, value === true || value === "true" || value === "yes");
+    } else if (typeof value === "boolean") cmd.bool(field, value);
     // A bare string can be interpreted as another property in a where expression.
     else if (typeof value === "string") cmd.raw(`${field}=${quoted(value)}`);
     else cmd.set(field, value);
@@ -128,10 +180,17 @@ export async function createLocalBackup(
   opts: ExportOptions = {},
 ): Promise<CreateResult> {
   const device = resolveDeviceName(ctx.device);
-  const body = await executeMikrotikCommand(
-    buildExportCommand(opts, { legacy: await isRouterOS6(ctx) }),
-    ctx,
-  );
+  let command: string;
+  try {
+    command = await prepareExportCommand(ctx, opts, { legacy: await isRouterOS6(ctx) });
+  } catch (error) {
+    return {
+      ok: false,
+      device,
+      error: error instanceof Error ? error.message : "Invalid export settings.",
+    };
+  }
+  const body = await executeMikrotikCommand(command, ctx);
   if (invalidExport(body)) {
     return { ok: false, device, error: "Empty, rejected or incomplete RouterOS export." };
   }

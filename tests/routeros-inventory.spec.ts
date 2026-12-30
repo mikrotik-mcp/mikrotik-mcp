@@ -220,6 +220,28 @@ test.each([
   expect(command.mock.calls[0]?.[0]).not.toMatch(/[,=](?:url|key|direct-url)[, ]/);
 });
 
+test.each([
+  ["/ppp/active", ["name", "caller-id", "session-id"], "address"],
+  ["/ip/pool/used", ["info"], "owner"],
+  ["/ipv6/pool/used", ["info"], "owner"],
+] as const)(
+  "returns allocation and session identifiers only on request in %s",
+  async (menu, fields, visible) => {
+    const extra = Object.fromEntries(fields.map((key) => [key, "client"]));
+    const reply = JSON.stringify({
+      total: 1,
+      rows: [{ ".id": "*1", [visible]: "summary", ...extra }],
+    });
+    command.mockResolvedValueOnce(reply).mockResolvedValueOnce(reply);
+    const result = await run({ menu, filters: [{ field: visible, value: "summary" }] });
+    expect(result).not.toContain("client");
+    expect(result).toContain("summary");
+    const selected = await run({ menu, fields });
+    expect(JSON.parse(selected as string).rows).toEqual([{ ".id": "*1", ...extra }]);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`proplist=${fields.join(",")}`);
+  },
+);
+
 test("a populated Dot1X session retains its implicit ID and leading zeros without exposing identity", async () => {
   const menu = "/interface/dot1x/server/active";
   // CHR 7.25.3 returns a session ID as a string even when it looks numeric.

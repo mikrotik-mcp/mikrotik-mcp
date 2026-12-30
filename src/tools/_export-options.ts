@@ -17,6 +17,6 @@ export const exportFilters = {
     .min(1)
     .optional()
     .describe(
-      "Exact field matches joined with AND. Select one table with section or path, e.g. /ip/firewall/address-list with list=mylist. Root and multi-menu filters are rejected.",
+      "Exact field matches joined with AND. Select one table with section or path, e.g. /ip/firewall/address-list with list=mylist. Requires child menu inspection to exclude submenus. Root and multi-menu filters are rejected.",
     ),
 };

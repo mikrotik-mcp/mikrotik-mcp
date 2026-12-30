@@ -14,7 +14,7 @@ import {
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { yesno, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { redactSecrets } from "../utils";
 
 const Dhcpv6UseRadius = z.union([z.boolean(), z.enum(["yes", "no"])]);
@@ -25,6 +25,15 @@ const UseCompression = z.enum(["default", "yes", "no"]);
 const ChangeTcpMss = z.enum(["default", "yes", "no"]);
 const OnlyOne = z.enum(["default", "yes", "no"]);
 const Service = z.enum(["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]);
+
+/** PPP name filters are literal substrings. RouterOS ~ interprets patterns even inside quotes. */
+function pppListing(path: string, name?: string, service?: string, detail = false) {
+  const cmd = new Cmd(path).raw(detail ? "detail" : undefined);
+  const filters = [];
+  if (name) filters.push(`name~${quoted(name.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"))}`);
+  if (service) filters.push(`service=${quoted(service)}`);
+  return cmd.raw(filters.length ? `where ${filters.join(" and ")}` : undefined).build();
+}
 
 export const pppTools: ToolModule = [
   // ── PROFILE `/ppp profile` ────────────────────────────────────────────────
@@ -180,14 +189,15 @@ export const pppTools: ToolModule = [
       "For full detail on a single profile use get_ppp_profile. For VPN user accounts use list_ppp_secrets. " +
       "Supports optional partial-name filter. Returns a table of profiles with their address, DNS, rate-limit, and encryption settings.",
     inputSchema: {
-      name_filter: z.string().optional().describe("Partial name match"),
+      name_filter: z.string().optional().describe("Literal name substring, including punctuation."),
     },
     async handler(a, ctx) {
       ctx.info("Listing PPP profiles");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-
-      const result = await executeMikrotikCommand(`/ppp profile print${whereClause(filters)}`, ctx);
+      const result = await executeMikrotikCommand(
+        pppListing("/ppp profile print", a.name_filter),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: Unable to list PPP profiles.";
       return isEmpty(result)
         ? "No PPP profiles found matching the criteria."
         : `PPP PROFILES:\n\n${result}`;
@@ -477,16 +487,16 @@ export const pppTools: ToolModule = [
       "For full detail on a single user account use get_ppp_secret. For connection templates use list_ppp_profiles. " +
       "Returns a table of secrets with username, service, profile, and address assignments.",
     inputSchema: {
-      name_filter: z.string().optional().describe("Partial name match"),
+      name_filter: z.string().optional().describe("Literal name substring, including punctuation."),
       service_filter: Service.optional().describe("Exact service match"),
     },
     async handler(a, ctx) {
       ctx.info("Listing PPP secrets");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.service_filter) filters.push(`service=${quoted(a.service_filter)}`);
-
-      const result = await executeMikrotikCommand(`/ppp secret print${whereClause(filters)}`, ctx);
+      const result = await executeMikrotikCommand(
+        pppListing("/ppp secret print", a.name_filter, a.service_filter),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: Unable to list PPP accounts.";
       return isEmpty(result)
         ? "No PPP secrets found matching the criteria."
         : `PPP SECRETS:\n\n${redactSecrets(result)}`;
@@ -608,9 +618,12 @@ export const pppTools: ToolModule = [
       "Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. " +
       "Use this to monitor active VPN connections; supports optional partial-username filter (`name_filter`), exact service filter (`service_filter`), and `detail` output (includes session-id, caller-id, limit-bytes, uptime). " +
       "Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. " +
-      "Returns session entries showing username, service type, assigned IP, uptime, and encoding.",
+      "For IDs, exact filters or one field, use read_routeros_table with /ppp/active. Its id is the RouterOS row ID, distinct from session-id.",
     inputSchema: {
-      name_filter: z.string().optional().describe("Partial username match"),
+      name_filter: z
+        .string()
+        .optional()
+        .describe("Literal username substring, including punctuation."),
       service_filter: Service.optional().describe(
         "Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe'",
       ),
@@ -621,15 +634,11 @@ export const pppTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing active PPP sessions");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.service_filter) filters.push(`service=${quoted(a.service_filter)}`);
-
-      const detail = a.detail ? " detail" : "";
       const result = await executeMikrotikCommand(
-        `/ppp active print${detail}${whereClause(filters)}`,
+        pppListing("/ppp active print", a.name_filter, a.service_filter, a.detail),
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Unable to list PPP sessions.";
       return isEmpty(result)
         ? "No active PPP sessions found."
         : `ACTIVE PPP SESSIONS:\n\n${result}`;
