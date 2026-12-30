@@ -21,6 +21,10 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 100
+    },
+    "as_value": {
+      "description": "Return the radio's regulatory ranges as JSON.",
+      "type": "boolean"
     }
   },
   "required": ["radio", "country"]

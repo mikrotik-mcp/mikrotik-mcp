@@ -200,6 +200,7 @@ import {
   summaryFields,
   fixedReadFields,
   wifiHistoryFields,
+  wifiScanFields,
 } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, bridgeTimers, bridgeLimits } from "./bridge";
@@ -8489,7 +8490,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates, head, tail, read, rpki-query, rpki-check, profile, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates, head, tail, read, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8531,6 +8532,9 @@ export const routerConfigTools: ToolModule = [
         "tail",
         "show-clients",
         "show-logs",
+        "frequency-scan",
+        "spectral-scan",
+        "reg-info",
         "read",
         "rpki-query",
         "rpki-check",
@@ -8548,12 +8552,15 @@ export const routerConfigTools: ToolModule = [
       const summary =
         summaryFields[a.menu]?.operation === a.operation ? summaryFields[a.menu] : undefined;
       const history = wifiHistoryFields[path];
+      const scan = wifiScanFields[path];
+      const spectrum = scan?.selector === "id";
       const dashboard = !!history || summary?.operation === "show";
       const wifiDashboard = dashboard && a.menu === "/interface/wifi/dashboard";
       const monitoring =
         a.operation === "monitor" ||
         a.operation === "monitor-traffic" ||
         !!diagnostic ||
+        !!scan ||
         !!history ||
         !!summary ||
         !!fixed;
@@ -8603,7 +8610,7 @@ export const routerConfigTools: ToolModule = [
       const tool = creator ?? setter ?? directReset ?? variableReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (monitoring) spec = fixed ?? history ?? summary ?? diagnostic ?? monitor;
+      if (monitoring) spec = scan ?? fixed ?? history ?? summary ?? diagnostic ?? monitor;
       else if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
@@ -8744,11 +8751,13 @@ export const routerConfigTools: ToolModule = [
         monitor: monitoring
           ? {
               tool:
+                scan?.tool ??
                 dedicatedOperations.get(path) ??
                 (diagnostic || a.operation === "monitor-traffic"
                   ? "diagnose_routeros_item"
                   : "monitor_routeros_item"),
               action:
+                spectrum ||
                 diagnostic ||
                 dashboard ||
                 installation ||
@@ -8758,7 +8767,7 @@ export const routerConfigTools: ToolModule = [
                   : undefined,
               fixed_arguments: dashboard
                 ? { request: { action: path } }
-                : installation
+                : installation || spectrum
                   ? { action: path }
                   : fixed
                     ? { as_value: true, mode: fixed.mode }
@@ -8766,12 +8775,14 @@ export const routerConfigTools: ToolModule = [
               id_required:
                 summary || history
                   ? wifiDashboard
-                  : !fixed && !monitor?.singleton && !monitor?.selector,
+                  : scan
+                    ? spectrum
+                    : !fixed && !monitor?.singleton && !monitor?.selector,
               selector_key: wifiDashboard
                 ? "request.id"
                 : summary?.operation === "check"
                   ? "dst_ip"
-                  : (fixed?.selector ?? monitor?.selector),
+                  : (scan?.selector ?? fixed?.selector ?? monitor?.selector),
             }
           : undefined,
         alternative: !setter ? alternate : undefined,
@@ -8863,14 +8874,18 @@ export const routerConfigTools: ToolModule = [
                   "Use one properties entry with the value-name as key and the replacement as value. This uses set or comment without opening an editor.",
               }
             : undefined,
-        warning: history
-          ? [
-              warning,
-              "Wi-Fi history requires request.authorized_network=true. Client identifiers are opt-in.",
-            ]
-              .filter(Boolean)
-              .join(" ")
-          : warning,
+        warning: scan
+          ? spectrum
+            ? "Disruptive. Specify range in MHz and confirm_target with the action and id."
+            : "Disruptive. Confirm with confirm=true and put channel first in proplist."
+          : history
+            ? [
+                warning,
+                "Wi-Fi history requires request.authorized_network=true. Client identifiers are opt-in.",
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : warning,
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);

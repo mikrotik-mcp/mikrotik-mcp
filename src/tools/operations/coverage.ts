@@ -141,7 +141,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/ppp-client/at-chat": "number input",
   "/caps-man/remote-cap/set-identity": "numbers identity",
   "/interface/wifi/capsman/remote-cap/set-identity": "numbers name",
-  "/interface/wifi/radio/reg-info": "number country",
+  "/interface/wifi/radio/reg-info": "number country as-value",
   "/interface/wireless/align/test-audio": "test-value",
   "/interface/wireless/info/allowed-channels": legacyChannelFields,
   "/interface/wireless/info/country-info": "country",
@@ -241,7 +241,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/romon/ping": "id size interval count",
   "/interface/mesh/traceroute": "mesh address hoplimit",
   "/interface/wifi/frequency-scan":
-    "number duration frequency rounds save-file freeze-frame-interval proplist",
+    "number duration frequency rounds save-file freeze-frame-interval proplist as-value without-paging",
   "/interface/wireless/frequency-monitor": "number duration freeze-frame-interval proplist",
   "/interface/lte/esim/activate": "number",
   "/interface/lte/esim/deactivate": "number",
@@ -531,7 +531,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
           : [],
     );
   if (path === "/interface/wifi/devel")
-    add("sample_routeros_radio", ["number", ...wifiDevelFields, "without-paging"]);
+    add("sample_routeros_radio", ["number", ...wifiDevelFields]);
   if (Object.hasOwn(spectralFields, path))
     add("sample_routeros_radio", [
       "number",

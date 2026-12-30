@@ -20,6 +20,7 @@ import {
   defineTool,
 } from "../core/registry";
 import { z } from "zod";
+import { wifiSurveyColumns } from "../core/routeros-menus";
 import { runWifiSurvey } from "../core/wifi-survey";
 import {
   legacyBand,
@@ -570,19 +571,15 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
         .max(30000)
         .optional()
         .describe("Display refresh in milliseconds, at most the survey duration."),
+      without_paging: monitorOptions.without_paging,
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return native channel rows in JSON. A retained report contains JSON instead of CSV.",
+        ),
       proplist: z
-        .array(
-          z.enum([
-            "channel",
-            "networks",
-            "load",
-            "nf",
-            "max-signal",
-            "min-signal",
-            "srp-networks",
-            "srp-load",
-          ]),
-        )
+        .array(z.enum(wifiSurveyColumns))
         .min(1)
         .max(8)
         .refine((v) => v[0] === "channel" && new Set(v).size === v.length)
@@ -1362,15 +1359,29 @@ For legacy systems:
         .union([z.number().int().min(0), z.string().regex(/^\*[0-9a-fA-F]+$/)])
         .describe("Current radio number or stable ID"),
       country: z.string().trim().min(1).max(100),
+      as_value: z.boolean().optional().describe("Return the radio's regulatory ranges as JSON."),
     },
     async handler(a, ctx) {
       const cmd = new Cmd("/interface wifi radio reg-info")
         .set("number", a.radio)
         .set("country", a.country);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
-      if (looksLikeError(raw) || isEmpty(raw) || commandUnsupported(raw))
-        return "Error: Regulatory data unavailable. Check radio, driver and country.";
-      return raw;
+      const failure = "Error: Regulatory data unavailable. Check radio, driver and country.";
+      const raw = await executeMikrotikCommand(
+        a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 10000 },
+      ).catch(() => "");
+      if (looksLikeError(raw) || isEmpty(raw) || commandUnsupported(raw)) return failure;
+      if (!a.as_value) return raw;
+      try {
+        const range = z.string().min(1);
+        const result = z
+          .object({ ranges: z.union([range, z.array(range).min(1)]) })
+          .parse(JSON.parse(raw));
+        return JSON.stringify(result);
+      } catch {
+        return failure;
+      }
     },
   }),
   defineTool({

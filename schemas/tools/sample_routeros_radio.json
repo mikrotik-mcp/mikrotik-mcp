@@ -134,7 +134,11 @@
       "maxLength": 32
     },
     "as_value": {
-      "description": "Request spectral-scan or WiFi devel results as values.",
+      "description": "Request spectral-scan or WiFi devel results as values. Modern WiFi spectral-scan returns JSON.",
+      "type": "boolean"
+    },
+    "without_paging": {
+      "description": "WiFi spectral-scan and devel only. Defaults to true.",
       "type": "boolean"
     },
     "proplist": {

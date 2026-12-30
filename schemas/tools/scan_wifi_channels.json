@@ -35,6 +35,14 @@
       "minimum": 20,
       "maximum": 30000
     },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "as_value": {
+      "description": "Return native channel rows in JSON. A retained report contains JSON instead of CSV.",
+      "type": "boolean"
+    },
     "proplist": {
       "description": "Unique report columns with channel first.",
       "minItems": 1,

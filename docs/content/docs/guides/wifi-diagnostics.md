@@ -80,6 +80,14 @@ the router. The tool returns its filename. Otherwise it removes the temporary
 report after reading it. A lost SSH connection only triggers retries of the
 result reads. Modern surveys never tune the channel.
 
+For [frequency surveys](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/frequency-scan/), use `without_paging: true` to disable paging. Set `as_value: true` for JSON with a `rows` array. The router writes the native measurements as JSON in this mode. When `save_file` is set, `saved_report` names the retained file. Check `warnings` for any temporary files that need manual cleanup. Omit `as_value` for the standard CSV report.
+
+Use `get_wifi_radio_reg_info` with `radio`, `country` and `as_value: true` to read [regulatory ranges](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/radio/reg-info/) without starting a scan.
+
+For a [spectrum sample](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/spectral-scan/) on a supported radio, use `sample_routeros_radio` with `action="/interface/wifi/spectral-scan"`, the stable interface ID, a MHz range such as `2400-2500` and the matching `confirm_target`. This may interrupt clients. Use `as_value: true` to keep native numeric values. Choose a narrower range or fewer columns if JSON exceeds 4096 characters. Paging is disabled by default for this action and WiFi devel. Use `without_paging: false` to omit the switch.
+
+Use `describe_routeros_fields` with menu `/interface/wifi` and operation `frequency-scan` or `spectral-scan` to inspect allowed columns. Use `live: true` to query command completion without starting a scan.
+
 **Legacy callers must now pass `confirm=true` to `tune_wifi_channel`**, including
 when `apply=false`. The legacy monitor can interrupt clients even when the
 channel stays unchanged. Use a duration from `"1s"` to `"30s"` (bare seconds

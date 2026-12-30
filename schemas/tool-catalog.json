@@ -11851,7 +11851,11 @@
             "maxLength": 32
           },
           "as_value": {
-            "description": "Request spectral-scan or WiFi devel results as values.",
+            "description": "Request spectral-scan or WiFi devel results as values. Modern WiFi spectral-scan returns JSON.",
+            "type": "boolean"
+          },
+          "without_paging": {
+            "description": "WiFi spectral-scan and devel only. Defaults to true.",
             "type": "boolean"
           },
           "proplist": {
@@ -17163,7 +17167,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates, head, tail, read, rpki-query, rpki-check, profile, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates, head, tail, read, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17643,6 +17647,7 @@
               "/system/ntp",
               "/system/dashboard",
               "/interface/wifi/dashboard",
+              "/interface/wifi/radio",
               "/tool"
             ]
           },
@@ -17670,6 +17675,9 @@
               "tail",
               "show-clients",
               "show-logs",
+              "frequency-scan",
+              "spectral-scan",
+              "reg-info",
               "read",
               "rpki-query",
               "rpki-check",
@@ -24740,6 +24748,14 @@
             "minimum": 20,
             "maximum": 30000
           },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return native channel rows in JSON. A retained report contains JSON instead of CSV.",
+            "type": "boolean"
+          },
           "proplist": {
             "description": "Unique report columns with channel first.",
             "minItems": 1,
@@ -26573,6 +26589,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "as_value": {
+            "description": "Return the radio's regulatory ranges as JSON.",
+            "type": "boolean"
           }
         },
         "required": ["radio", "country"]

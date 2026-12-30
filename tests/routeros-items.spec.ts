@@ -481,6 +481,39 @@ test.each([
   },
 );
 
+test.each([
+  ["frequency-scan", "scan_wifi_channels", "interface", "channel", 8],
+  ["spectral-scan", "sample_routeros_radio", "id", "magn", 5],
+] as const)(
+  "discover WiFi %s without launching a scan",
+  async (operation, tool, selector, field, count) => {
+    const menu = "/interface/wifi";
+    const path = `${menu}/${operation}`;
+    const request = { menu, operation };
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
+    expect(doc.monitor).toEqual({
+      tool,
+      selector_key: selector,
+      id_required: selector === "id",
+      ...(selector === "id" ? { action: path, fixed_arguments: { action: path } } : {}),
+    });
+    expect(doc.warning).toContain("Disruptive");
+    expect(doc.fields).toHaveLength(count);
+    expect(cliToolForQuery(path)).toBe(tool);
+    expect(bindings(path, [])[0]?.fields).toEqual(
+      expect.arrayContaining(["without-paging", "as-value", "proplist"]),
+    );
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
+    const live = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { ...request, live: true, field })),
+    );
+    expect(live.fields).toEqual([{ name: field, advertised: true, input_key: "proplist" }]);
+    expect(command.mock.calls[0]?.[0]).toContain(`input="/interface wifi ${operation} proplist="`);
+    expect(command).toHaveBeenCalledTimes(1);
+  },
+);
+
 test("legacy profiles reject unsupported switches and byte reads verify the complete frame", async () => {
   for (const arg of ["as_value", "without_paging"]) {
     vi.mocked(isRouterOS6).mockResolvedValueOnce(true);
@@ -502,6 +535,7 @@ test("legacy profiles reject unsupported switches and byte reads verify the comp
 
 test("fixed read commands advertise only public fields and their native switches", async () => {
   for (const [menu, operation, tool, selector, fields] of [
+    ["/interface/wifi/radio", "reg-info", "get_wifi_radio_reg_info", "radio", "ranges"],
     ["/tool", "profile", "profile_cpu", "cpu", "name cpu usage"],
     ["/file", "head", "preview_router_file", "filename", "lines"],
     ["/file", "tail", "preview_router_file", "filename", "lines"],

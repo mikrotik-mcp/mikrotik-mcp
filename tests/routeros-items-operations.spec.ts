@@ -436,7 +436,9 @@ test("WiFi devel rejects incompatible options and unbound interfaces before samp
 });
 
 test("WiFi spectrum uses MHz endpoints, signal statistics and explicit projection", async () => {
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("freq=2412 magn=-70");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('[{"freq":2412,"magn":-70,"private":"omit"}]');
   expect(
     await spectrum(wifiScan, {
       range: "2400-2500",
@@ -450,9 +452,9 @@ test("WiFi spectrum uses MHz endpoints, signal statistics and explicit projectio
       proplist: ["freq", "magn"],
       as_value: true,
     }),
-  ).toContain("2412");
+  ).toBe('[{"freq":2412,"magn":-70}]');
   expect(command.mock.lastCall?.[0]).toBe(
-    ":put [/interface wifi spectral-scan number=*2 duration=2s proplist=freq,magn range=2400-2500 resolution=1.25mhz data=min peak-mode=max peak-hold-duration=5 show-interference=no freeze-frame-interval=20ms as-value without-paging]",
+    ":put [:serialize to=json options=json.no-string-conversion value=[/interface wifi spectral-scan number=*2 duration=2s proplist=freq,magn range=2400-2500 resolution=1.25mhz data=min peak-mode=max peak-hold-duration=5 show-interference=no freeze-frame-interval=20ms as-value without-paging]]",
   );
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("freq=5800");
   await spectrum(wifiHistory, {
@@ -466,6 +468,31 @@ test("WiFi spectrum uses MHz endpoints, signal statistics and explicit projectio
   );
 });
 
+test("WiFi spectrum controls paging and never truncates JSON into a partial result", async () => {
+  const opts = { range: "2400-2500", as_value: true, without_paging: false };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"freq":2412,"magn":0,"other":3}');
+  expect(await spectrum(wifiScan, opts)).toBe('{"freq":2412,"magn":0}');
+  expect(command.mock.lastCall?.[0]).not.toContain("without-paging");
+  for (const data of [
+    "null",
+    "[]",
+    "invalid",
+    '{"freq":2412,"ssid":"drop"}',
+    JSON.stringify(Array.from({ length: 400 }, () => ({ freq: 2412, magn: -60 }))),
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(data);
+    expect(await spectrum(wifiScan, opts)).toMatch(/^Error:/);
+  }
+  command.mockClear();
+  expect(await spectrum(wifiHistory, { range: "2400-2500", without_paging: true })).toMatch(
+    /^Error:/,
+  );
+  expect(
+    await spectrum(wifiScan, { ...opts, duration: "100ms", freeze_frame_interval: "200ms" }),
+  ).toMatch(/^Error:/);
+  expect(await spectrum(wifiScan, { ...opts, proplist: ["freq", "freq"] })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
 test("legacy history and scan use separate controls and output columns", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("signal -60");
   await spectrum(wirelessHistory, {

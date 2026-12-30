@@ -363,6 +363,8 @@ Runs a bounded /interface wifi (or wifiwave2) frequency-scan to measure channel 
 | `rounds`                   | No       | Passes over the channels within the duration limit. `{"type":"integer","minimum":1,"maximum":30}`                                                                                                              |
 | `save_file`                | No       | Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites. `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"}`                                 |
 | `freeze_frame_interval_ms` | No       | Display refresh in milliseconds, at most the survey duration. `{"type":"integer","minimum":20,"maximum":30000}`                                                                                                |
+| `without_paging`           | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                                                   |
+| `as_value`                 | No       | Return native channel rows in JSON. A retained report contains JSON instead of CSV. `{"type":"boolean"}`                                                                                                       |
 | `proplist`                 | No       | Unique report columns with channel first. `{"minItems":1,"maxItems":8,"type":"array","items":{"type":"string","enum":["channel","networks","load","nf","max-signal","min-signal","srp-networks","srp-load"]}}` |
 | `confirm`                  | No       | Explicit user approval to temporarily disconnect Wi-Fi clients. `{"default":false,"type":"boolean"}`                                                                                                           |
 
@@ -794,10 +796,11 @@ Lists all available regulatory country codes for wireless configuration (`<auto-
 
 Read the radio frequency ranges for a country on a specific modern Wi-Fi radio. Use list_wifi_radios first. This does not change the country or transmit settings.
 
-| Parameter | Required | Definition                                                                                                                                                |
-| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `radio`   | Yes      | Current radio number or stable ID `{"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}]}` |
-| `country` | Yes      | `{"type":"string","minLength":1,"maxLength":100}`                                                                                                         |
+| Parameter  | Required | Definition                                                                                                                                                |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `radio`    | Yes      | Current radio number or stable ID `{"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}]}` |
+| `country`  | Yes      | `{"type":"string","minLength":1,"maxLength":100}`                                                                                                         |
+| `as_value` | No       | Return the radio's regulatory ranges as JSON. `{"type":"boolean"}`                                                                                        |
 
 ## get_legacy_wireless_info
 

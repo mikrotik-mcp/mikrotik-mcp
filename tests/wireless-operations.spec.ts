@@ -27,6 +27,26 @@ test("reads regulatory data for radio zero and quotes the country", async () => 
   expect(await run("get_wifi_radio_reg_info", { radio: "*A", country: "test" })).toMatch(/^Error/);
 });
 
+test("structured regulatory lookup selects only nonempty ranges", async () => {
+  const input = { radio: "*A", country: "United Kingdom", as_value: true };
+  const name = "get_wifi_radio_reg_info";
+  const ranges = ["2402-2482", "5170-5250"];
+  command.mockResolvedValueOnce(JSON.stringify({ ranges, private: "drop" }));
+  expect(await run(name, input)).toBe(JSON.stringify({ ranges }));
+  expect(command.mock.calls[0]?.[0]).toContain(
+    '[/interface wifi radio reg-info number=*A country="United Kingdom" as-value]',
+  );
+  for (const invalid of [
+    "null",
+    "no such item",
+    '{"ranges":[]}',
+    '{"ranges":[1]}',
+    '{"other":"private"}',
+  ]) {
+    command.mockResolvedValueOnce(invalid);
+    expect(await run(name, input)).toMatch(/^Error:/);
+  }
+});
 test("legacy wireless information is a bounded info lookup, including zero antenna gain", async () => {
   const name = "get_legacy_wireless_info";
   for (const input of [

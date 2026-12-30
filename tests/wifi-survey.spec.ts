@@ -83,6 +83,62 @@ describe("router-owned Wi-Fi survey", () => {
       expect.stringContaining("-status.txt"),
     ]);
   });
+  test("structured surveys keep native counters, the report path and cleanup warnings after a lost acknowledgement", async () => {
+    replies({
+      data: '[{"channel":"2412","load":0,"private":"drop"},{"channel":5180,"load":10,"nf":-98}]',
+      lostLaunch: true,
+      failures: 1,
+      cleanup: true,
+    });
+    const output = runWifiSurvey("/interface wifi", "wifi1", 1, ctx, {
+      as_value: true,
+      without_paging: true,
+      proplist: ["channel", "load"],
+      save_file: "office",
+    });
+    await vi.advanceTimersByTimeAsync(68000);
+    const result = JSON.parse(await output);
+    expect(result).toEqual({
+      rows: [
+        { channel: "2412", load: 0 },
+        { channel: 5180, load: 10 },
+      ],
+      saved_report: expect.stringMatching(/^office-mcp-wifi-survey-[a-f0-9-]+\.txt$/),
+      warnings: [expect.stringContaining("-status.txt")],
+    });
+    const commands = run.mock.calls.map(([cmd]) => cmd);
+    expect(commands.filter((cmd) => cmd.startsWith(":execute"))).toHaveLength(1);
+    expect(commands[0]).toContain(
+      "frequency-scan number=wifi1 duration=1s proplist=channel,load without-paging as-value",
+    );
+    expect(commands[0]).toContain("contents=[:serialize to=json options=json.no-string-conversion");
+    expect(commands[0]).toContain(result.saved_report);
+    expect(commands[0]).not.toContain("save-file=");
+    expect(commands.filter((cmd) => cmd.startsWith("/file remove"))).toEqual([
+      expect.stringContaining("-status.txt"),
+    ]);
+  });
+  test("one structured channel is a row and disabling paging control omits the switch", async () => {
+    replies({ data: '{"channel":"915","nf":-96,".id":"*1"}' });
+    const output = runWifiSurvey("/interface wifi", "wifi1", 1, ctx, {
+      as_value: true,
+      without_paging: false,
+    });
+    await vi.advanceTimersByTimeAsync(68000);
+    expect(JSON.parse(await output)).toEqual({ rows: [{ channel: "915", nf: -96 }] });
+    expect(run.mock.calls[0]?.[0]).not.toContain("without-paging");
+    expect(run.mock.calls.filter(([cmd]) => cmd.startsWith("/file remove"))).toHaveLength(2);
+  });
+  test.each(["[]", "null", "not JSON", '{"load":12}', '[{"channel":"2412"},{}]'])(
+    "invalid structured report %s never triggers another survey",
+    async (data) => {
+      replies({ data });
+      const result = runWifiSurvey("/interface wifi", "wifi1", 1, ctx, { as_value: true });
+      await vi.advanceTimersByTimeAsync(68000);
+      expect(await result).toMatch(/^Failed .*no channel measurements/);
+      expect(run.mock.calls.filter(([cmd]) => cmd.startsWith(":execute"))).toHaveLength(1);
+    },
+  );
   test("deadline preserves files and never deletes or relaunches pending job", async () => {
     replies({ pending: true });
     const result = await invoke();

@@ -228,6 +228,8 @@ describe("runtime monitoring and bounded scans", () => {
       frequency: "2412,5180-5240:20",
       rounds: 2,
       save_file: "office",
+      as_value: true,
+      without_paging: true,
       proplist: ["channel", "load"],
       freeze_frame_interval_ms: 1000,
     };

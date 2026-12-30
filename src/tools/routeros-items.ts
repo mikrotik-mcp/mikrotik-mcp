@@ -742,7 +742,13 @@ const signalInput = {
   as_value: z
     .boolean()
     .optional()
-    .describe("Request spectral-scan or WiFi devel results as values."),
+    .describe(
+      "Request spectral-scan or WiFi devel results as values. Modern WiFi spectral-scan returns JSON.",
+    ),
+  without_paging: z
+    .boolean()
+    .optional()
+    .describe("WiFi spectral-scan and devel only. Defaults to true."),
   proplist: z
     .array(z.enum(["freq", "magn", "peak", "interference", "graph", "dbm", "avg", "min", "max"]))
     .min(1)
@@ -2233,8 +2239,22 @@ export const itemTools: ToolModule = [
       const columns = fields.split(",");
       if (allowed && !history && !devel) columns.push("graph");
       if (history && menu === "/interface/wireless") columns.push("interference");
-      if (options.proplist?.some((field) => !columns.includes(field)))
-        return "Error: Unsupported spectrum column for this action.";
+      if (
+        options.proplist &&
+        (new Set(options.proplist).size !== options.proplist.length ||
+          options.proplist.some((field) => !columns.includes(field)))
+      )
+        return "Error: Choose distinct supported spectrum columns for this action.";
+      if (options.freeze_frame_interval) {
+        const timing = monitorTiming(
+          options.duration ?? "3s",
+          undefined,
+          options.freeze_frame_interval,
+        );
+        if (typeof timing === "string") return timing;
+        if (timing.refreshMs! > timing.windowMs!)
+          return "Error: Refresh interval exceeds the sample duration.";
+      }
       if (
         !devel &&
         allowed &&
@@ -2271,7 +2291,7 @@ export const itemTools: ToolModule = [
           (field === "interval" && !history)
         )
           needsProbe.push(field);
-        if (field === "duration" || Array.isArray(value)) continue;
+        if (field === "duration" || field === "without-paging" || Array.isArray(value)) continue;
         if (field === "as-value") cmd.raw(options.as_value ? "as-value" : undefined);
         else if (typeof value === "boolean") cmd.bool(field, value);
         else cmd.set(field, value);
@@ -2290,9 +2310,14 @@ export const itemTools: ToolModule = [
         : undefined;
       if (check && (await executeMikrotikCommand(check, ctx)).trim() !== "0")
         return "Error: File prefix already exists or could not be checked. Choose a new name.";
-      if (!history) cmd.raw("without-paging");
+      if (!history && options.without_paging !== false) cmd.raw("without-paging");
+      const structured = action === "/interface/wifi/spectral-scan" && options.as_value;
       const raw = await executeMikrotikCommand(
-        options.as_value ? `:put [${cmd.build()}]` : cmd.build(),
+        structured
+          ? cmd.jsonResult(true)
+          : options.as_value
+            ? `:put [${cmd.build()}]`
+            : cmd.build(),
         ctx,
         { maxMs: 10000 },
       );
@@ -2306,6 +2331,14 @@ export const itemTools: ToolModule = [
       if (devel) return wifiDevelSample(raw);
       if (/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload)\b/i.test(raw))
         return "Error: Unexpected identifying fields in sample.";
+      if (structured) {
+        const failure = "Error: No spectrum measurements. Verify driver and device support.";
+        const result = monitorJSON(raw, options.proplist ?? fields.split(","), failure, "table");
+        if (result === "[]") return failure;
+        return result.length <= 4096
+          ? result
+          : "Error: Spectrum JSON exceeds 4096 characters. Narrow the range or select fewer columns.";
+      }
       return redactSecrets(raw).slice(0, 4096);
     },
   }),

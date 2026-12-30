@@ -878,12 +878,40 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
 export const fixedReadFields: Readonly<
   Record<string, { values: string; selector?: string; mode?: string }>
 > = {
+  "/interface/wifi/radio/reg-info": { values: "ranges", selector: "radio" },
   "/file/head": { values: "lines", selector: "filename", mode: "head" },
   "/file/tail": { values: "lines", selector: "filename", mode: "tail" },
   "/file/read": { values: "data", selector: "filename", mode: "read" },
   "/routing/rpki/rpki-query": { values: "results", selector: "prefix" },
   "/routing/rpki/rpki-check": { values: "result", selector: "origin_as" },
   "/tool/profile": { values: "name cpu usage", selector: "cpu" },
+};
+
+export const wifiSurveyColumns = [
+  "channel",
+  "networks",
+  "load",
+  "nf",
+  "max-signal",
+  "min-signal",
+  "srp-networks",
+  "srp-load",
+] as const;
+
+/** Discover scan columns without starting a disruptive radio measurement. */
+export const wifiScanFields: Readonly<
+  Record<string, { values: string; selector: string; tool: string }>
+> = {
+  "/interface/wifi/frequency-scan": {
+    values: wifiSurveyColumns.join(" "),
+    selector: "interface",
+    tool: "scan_wifi_channels",
+  },
+  "/interface/wifi/spectral-scan": {
+    values: "freq magn peak graph interference",
+    selector: "id",
+    tool: "sample_routeros_radio",
+  },
 };
 
 /** Preserve the historical counter and event views unless an authorized caller selects more. */
@@ -2666,7 +2694,7 @@ export const serviceActions = [
 // The history commands have different arguments from the scan commands, even on the same radio.
 export const spectralFields: Readonly<Record<string, string>> = {
   "/interface/wifi/spectral-scan":
-    "range resolution data peak-mode peak-hold-duration show-interference as-value interval",
+    "range resolution data peak-mode peak-hold-duration show-interference as-value interval without-paging",
   "/interface/wifi/spectral-history": "range resolution data show-interference interval",
   "/interface/wireless/spectral-scan":
     "range samples buckets peak-hold-time show-interference save-file-name as-value",
@@ -2674,7 +2702,13 @@ export const spectralFields: Readonly<Record<string, string>> = {
     "range samples average-samples classify-samples buckets value audible interval",
 };
 // The WiFi development command has no proplist or spectral range.
-export const wifiDevelFields = ["mode", "duration", "freeze-frame-interval", "as-value"];
+export const wifiDevelFields = [
+  "mode",
+  "duration",
+  "freeze-frame-interval",
+  "as-value",
+  "without-paging",
+];
 export const spectralCommonFields = ["duration", "freeze-frame-interval", "proplist"];
 
 // Only timed diagnostics expose proplist and console refresh controls.
