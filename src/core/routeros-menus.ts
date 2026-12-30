@@ -813,9 +813,12 @@ export const proxyMonitorFields = [
 ] as const;
 
 // Dedicated monitors resolve a name first. Generic monitors use stable row IDs.
-export const monitorFields: Readonly<
-  Record<string, { values: string; singleton?: true; selector?: "name" | "interface" }>
-> = {
+interface MonitorFields {
+  values: string;
+  singleton?: true;
+  selector?: "name" | "interface" | "interfaces";
+}
+export const monitorFields: Readonly<Record<string, MonitorFields>> = {
   ...itemMonitorFields,
   "/interface/ethernet": {
     selector: "name",
@@ -857,6 +860,18 @@ export const monitorFields: Readonly<
       "broken-requests unknown-requests access-requests access-failures accounting-requests accounting-failures disconnect-ack disconnect-nak coa-ack coa-nak sent-from-cache",
   },
   "/ip/proxy": { values: proxyMonitorFields.join(" "), singleton: true },
+};
+
+export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
+  "/interface": {
+    selector: "interfaces",
+    values:
+      "name rx-packets-per-second rx-bits-per-second fp-rx-packets-per-second fp-rx-bits-per-second rx-drops-per-second rx-errors-per-second tx-packets-per-second tx-bits-per-second fp-tx-packets-per-second fp-tx-bits-per-second tx-drops-per-second tx-queue-drops-per-second tx-errors-per-second",
+  },
+  "/disk": {
+    values:
+      "io-ops io-errors slot read-ops read-ops-per-second read-bytes read-rate read-merges read-time write-ops write-ops-per-second write-bytes write-rate write-merges write-time in-flight-ops active-time wait-time discard-ops discard-bytes discard-merges discard-time flush-ops flush-time",
+  },
 };
 
 export const counterMenus = [

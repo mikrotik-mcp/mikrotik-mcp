@@ -199,6 +199,142 @@ test("dedicated monitors reject unknown columns and ambiguous names before sampl
     expect(cmd).toBe(":put [/interface ethernet find where name=ether2]");
 });
 
+test.each([
+  ["/interface", "monitor_interface_traffic", "interfaces", "interface", 14],
+  ["/disk", "diagnose_routeros_item", "id", "numbers", 24],
+] as const)(
+  "discover traffic columns for %s without polling the target",
+  async (menu, tool, key, selector, count) => {
+    const operation = "monitor-traffic",
+      path = `${menu}/${operation}`;
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation })),
+    );
+    expect(doc.path).toBe(path);
+    expect(doc.fields).toHaveLength(count);
+    expect(doc.monitor).toEqual(
+      key === "id"
+        ? { tool, id_required: true, action: path }
+        : { tool, id_required: false, selector_key: key },
+    );
+    expect(command).not.toHaveBeenCalled();
+    expect(cliToolForQuery(path)).toBe(tool);
+    const routes = bindings(path, []);
+    expect(routes.map((b) => b.tool)).toEqual([tool]);
+    expect(routes[0]?.fields).toEqual([
+      selector,
+      "once",
+      "duration",
+      "interval",
+      "freeze-frame-interval",
+      "proplist",
+      "as-value",
+      "without-paging",
+    ]);
+    const field = doc.fields[0].name;
+    command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
+    const live = JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation, field, live: true })),
+    );
+    expect(live.fields).toEqual([{ name: field, advertised: true, input_key: "proplist" }]);
+    expect(command.mock.calls[0]?.[0]).toContain(`input="${menu} monitor-traffic proplist="`);
+  },
+);
+
+test("traffic JSON checks the selected interfaces before projecting numeric columns", async () => {
+  const tool = "monitor_interface_traffic",
+    field = "rx-bits-per-second";
+  const a = {
+    interfaces: ["ether2", "ether1"],
+    as_value: true,
+    proplist: [field],
+    duration: "900ms",
+    interval: "300ms",
+  };
+  const rows = [
+    { name: "ether2", [field]: 0, ".id": "*2" },
+    { name: "ether1", [field]: 5432 },
+  ];
+  command.mockResolvedValueOnce(JSON.stringify(rows));
+  expect(await run(tool, a)).toBe(JSON.stringify([{ [field]: 0 }, { [field]: 5432 }]));
+  expect(command.mock.calls[0]?.[0]).toContain(
+    '/interface monitor-traffic ("ether2","ether1") duration=900ms interval=300ms as-value proplist=name,rx-bits-per-second',
+  );
+  for (const bad of [rows[0], [rows[0]], [rows[1], rows[0]], [rows[0], { name: "ether1" }]]) {
+    command.mockResolvedValueOnce(JSON.stringify(bad));
+    expect(await run(tool, a)).toMatch(/^Error:/);
+  }
+  command.mockResolvedValueOnce(JSON.stringify(rows[0]));
+  expect(await run(tool, { ...a, interfaces: ["ether2"] })).toBe(JSON.stringify({ [field]: 0 }));
+});
+
+test("traffic accepts the unnamed RouterOS aggregate only for the combined view", async () => {
+  const tool = "monitor_interface_traffic",
+    field = "tx-bits-per-second";
+  const a = { interfaces: ["*a", "aggregate"], as_value: true, proplist: ["name", field] };
+  const row = { ".id": "*A", name: "ether2", [field]: 234 };
+  for (const id of ["*0", "*B"]) {
+    command.mockResolvedValueOnce(JSON.stringify([row, { ".id": id, [field]: 234 }]));
+    const result = await run(tool, a);
+    if (id === "*0")
+      expect(result).toBe(JSON.stringify([{ name: "ether2", [field]: 234 }, { [field]: 234 }]));
+    else expect(result).toMatch(/^Error:/);
+  }
+});
+
+test("disk traffic keeps sub-second I/O time and one verified target", async () => {
+  const a = {
+    action: "/disk/monitor-traffic",
+    id: "*A",
+    proplist: ["read-time", "io-errors"],
+    as_value: true,
+  };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(
+      JSON.stringify({ ".id": "*A", "read-time": "00:00:00.002", "write-bytes": 12 }),
+    );
+  expect(await run("diagnose_routeros_item", a)).toBe('{"read-time":"00:00:00.002"}');
+  expect(command.mock.calls[0]?.[0]).toBe("/disk print count-only where .id=*A");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "[/disk monitor-traffic numbers=*A once as-value proplist=read-time,io-errors]",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain("[:tostr $val]");
+  command.mockResolvedValueOnce("0");
+  expect(await run("diagnose_routeros_item", a)).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("traffic samples validate the target, operation and time bounds before device I/O", async () => {
+  const disk = { action: "/disk/monitor-traffic", id: "*A", duration: "1s" };
+  for (const input of [
+    { id: undefined },
+    { labels: "lab" },
+    { user_command: "AT+CSQ" },
+    { max_age_seconds: 1 },
+    { action: "/disk/smart-info" },
+    { action: "/interface/bonding/monitor-slaves" },
+    { proplist: ["name"] },
+    { once: true },
+    { interval: "20ms" },
+  ]) {
+    expect(await run("diagnose_routeros_item", { ...disk, ...input })).toMatch(/^Error:/);
+  }
+  for (const input of [
+    { interfaces: ["ether1", " ether1 "] },
+    { once: false },
+    { proplist: ["read-time"] },
+    { interval: "20ms" },
+  ]) {
+    expect(
+      await run("monitor_interface_traffic", { interfaces: ["ether1"], as_value: true, ...input }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("monitor distinguishes an L3HW error-code column from a console error after a sample", async () => {
   command
     .mockResolvedValueOnce("error-code: 0")

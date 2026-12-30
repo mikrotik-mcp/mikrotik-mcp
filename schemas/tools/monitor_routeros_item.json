@@ -73,7 +73,7 @@
       "type": "boolean"
     },
     "proplist": {
-      "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+      "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
       "minItems": 1,
       "maxItems": 66,
       "type": "array",
@@ -83,7 +83,7 @@
       }
     },
     "as_value": {
-      "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+      "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
       "type": "boolean"
     }
   },

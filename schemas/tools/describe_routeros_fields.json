@@ -477,7 +477,7 @@
     },
     "operation": {
       "type": "string",
-      "enum": ["add", "set", "comment", "unset", "edit", "reset", "monitor"]
+      "enum": ["add", "set", "comment", "unset", "edit", "reset", "monitor", "monitor-traffic"]
     },
     "field": {
       "type": "string"

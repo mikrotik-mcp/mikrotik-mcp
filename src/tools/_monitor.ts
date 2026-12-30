@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Cmd, hasConsoleError } from "../core/routeros";
-import { monitorFields } from "../core/routeros-menus";
+import { Cmd, hasConsoleError, quoted } from "../core/routeros";
+import { monitorFields, trafficMonitorFields } from "../core/routeros-menus";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { measurementTime } from "../core/schema";
@@ -32,13 +32,13 @@ export const monitorOptions = {
     .max(66)
     .optional()
     .describe(
-      "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+      "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
     ),
   as_value: z
     .boolean()
     .optional()
     .describe(
-      "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+      "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
     ),
 };
 const options = z.object(monitorOptions);
@@ -48,11 +48,23 @@ export function hasMonitorOptions(input: Record<string, unknown>) {
   return Object.keys(monitorOptions).some((key) => input[key] !== undefined);
 }
 
-/** Sample one verified target and return only the selected metrics. */
+/** RouterOS parses separately quoted interface names as one list only inside parentheses. */
+export function trafficTargets(names: string[]) {
+  const list = names.map(quoted).join(",");
+  return names.length > 1 ? `(${list})` : list;
+}
+
+/** Sample the requested targets and return only the selected metrics. */
 export async function readMonitor(
   menu: string,
-  input: z.infer<typeof options> & { id?: string; name?: string; interface?: string },
+  input: z.infer<typeof options> & {
+    id?: string;
+    name?: string;
+    interfaces?: string[];
+    interface?: string;
+  },
   ctx: ToolContext,
+  operation: "monitor" | "monitor-traffic" = "monitor",
 ) {
   const a = options.parse(input);
   const { proplist, as_value, duration, interval, freeze_frame_interval } = a;
@@ -62,22 +74,26 @@ export async function readMonitor(
       : menu === "/interface/wlan"
         ? "/interface/wireless"
         : menu;
-  const spec = monitorFields[canonical];
+  const spec = (operation === "monitor-traffic" ? trafficMonitorFields : monitorFields)[canonical];
   if (!spec) return "Error: Unsupported monitor menu.";
   let id = input.id;
-  const name = spec.selector && input[spec.selector];
+  const interfaces = spec.selector === "interfaces" ? input.interfaces : undefined;
+  const name = spec.selector && spec.selector !== "interfaces" ? input[spec.selector] : undefined;
   const allowed = spec.values.split(" ");
   if (
     proplist &&
     (new Set(proplist).size !== proplist.length || proplist.some((k) => !allowed.includes(k)))
   )
-    return "Error: Choose distinct public monitor fields from describe_routeros_fields with operation=monitor.";
+    return `Error: Choose distinct public monitor fields from describe_routeros_fields with operation=${operation}.`;
   if (duration ? a.once : a.once === false || interval !== undefined)
     return "Error: Supply duration for interval or once=false. Omit once=true with duration.";
   if (spec.singleton && id !== undefined) return "Error: This menu takes no item ID.";
-  if (spec.selector && (!name?.trim() || id !== undefined))
+  if (spec.selector === "interfaces") {
+    if (!interfaces?.length || new Set(interfaces).size !== interfaces.length || id !== undefined)
+      return "Error: Supply distinct interface names.";
+  } else if (spec.selector && (!name?.trim() || id !== undefined))
     return "Error: Supply one exact monitor target name.";
-  if (!spec.singleton && !id && !name) return "Error: A unique item ID is required.";
+  if (!spec.singleton && !id && !spec.selector) return "Error: A unique item ID is required.";
   const times = [duration, interval, freeze_frame_interval].map((v) =>
     v === undefined ? undefined : Number(routerOSDurationNanos(v)) / 1e6,
   );
@@ -102,7 +118,13 @@ export async function readMonitor(
     if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
       return "Error: A unique item ID is required.";
   }
-  const cmd = new Cmd(`${path} monitor`)
+  // Include names internally to verify each traffic row even for a numeric-only selection.
+  const columns =
+    interfaces && as_value && proplist && !proplist.includes("name")
+      ? ["name", ...proplist]
+      : proplist;
+  const cmd = new Cmd(`${path} ${operation}`)
+    .raw(interfaces ? trafficTargets(interfaces) : undefined)
     .opt("numbers", id)
     .raw(duration ? undefined : "once")
     .opt("duration", windowMs && `${windowMs}ms`)
@@ -110,10 +132,22 @@ export async function readMonitor(
     .opt("freeze-frame-interval", refreshMs && `${refreshMs}ms`)
     .raw(a.without_paging ? "without-paging" : undefined)
     .raw(as_value ? "as-value" : undefined)
-    .opt("proplist", proplist?.join(","));
+    .opt("proplist", columns?.join(","));
   const failure =
     "Error: RouterOS returned no usable monitor sample. Check the target and advertised fields.";
-  const result = await executeMikrotikCommand(as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+  // Native disk JSON truncates sub-second I/O times on both 7.25.3 and 7.26rc4.
+  const read =
+    as_value && menu === "/disk" && operation === "monitor-traffic"
+      ? new Cmd(`:local sample [${cmd.build()}];`)
+          .raw(
+            ':foreach key,val in=$sample do={ :if ([:typeof $val]="time") do={ :set ($sample->$key) [:tostr $val] } };',
+          )
+          .raw(":put [:serialize to=json options=json.no-string-conversion value=$sample]")
+          .build()
+      : as_value
+        ? cmd.jsonResult(true)
+        : cmd.build();
+  const result = await executeMikrotikCommand(read, ctx, {
     maxMs: 10000 + (windowMs ?? 0),
   }).catch(() => "");
   // A valid L3HW reading can start with "error-code: 0".
@@ -125,15 +159,33 @@ export async function readMonitor(
   }
   // RouterOS can include .id and other implicit fields even with proplist.
   try {
-    const sample = z.record(z.string(), z.unknown()).parse(JSON.parse(result));
-    const values = (proplist ?? allowed)
-      .filter((k) => Object.hasOwn(sample, k))
-      .map((k) => [k, sample[k]]);
-    return values.length
-      ? JSON.stringify(Object.fromEntries(values), (_, v: unknown) =>
-          typeof v === "string" ? redactSecrets(v) : v,
-        )
-      : failure;
+    const row = z.record(z.string(), z.unknown());
+    const many = interfaces && interfaces.length > 1;
+    const raw: unknown = JSON.parse(result);
+    const rows = many ? z.array(row).parse(raw) : [row.parse(raw)];
+    if (
+      interfaces &&
+      (rows.length !== interfaces.length ||
+        rows.some((r, i) => {
+          const target = interfaces[i]!;
+          // RouterOS returns the combined view as *0 without a name.
+          if (target === "aggregate") return r[".id"] !== "*0";
+          return (
+            r.name !== target &&
+            !(/^\*[0-9a-f]+$/i.test(target) && target.toUpperCase() === r[".id"])
+          );
+        }))
+    )
+      return failure;
+    const samples = rows.map((sample) =>
+      Object.fromEntries(
+        (proplist ?? allowed).filter((k) => Object.hasOwn(sample, k)).map((k) => [k, sample[k]]),
+      ),
+    );
+    if (samples.some((s) => !Object.keys(s).length)) return failure;
+    return JSON.stringify(many ? samples : samples[0], (_, v: unknown) =>
+      typeof v === "string" ? redactSecrets(v) : v,
+    );
   } catch {
     return failure;
   }

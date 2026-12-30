@@ -195,6 +195,7 @@ import {
   provisionMenus,
   nestedAddFields,
   monitorFields,
+  trafficMonitorFields,
 } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, bridgeTimers, bridgeLimits } from "./bridge";
@@ -8484,7 +8485,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor or monitor-traffic to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8495,14 +8496,28 @@ export const routerConfigTools: ToolModule = [
         ...dedicatedAddFields,
         ...nestedAddFields,
         ...monitorFields,
+        ...trafficMonitorFields,
       }),
-      operation: z.enum(["add", "set", "comment", "unset", "edit", "reset", "monitor"]),
+      operation: z.enum([
+        "add",
+        "set",
+        "comment",
+        "unset",
+        "edit",
+        "reset",
+        "monitor",
+        "monitor-traffic",
+      ]),
       field: z.string().optional(),
       live: z.boolean().default(false),
       reference: z.boolean().default(false),
     },
     async handler(a, ctx) {
       const path = `${a.menu}/${a.operation}`;
+      const monitoring = a.operation === "monitor" || a.operation === "monitor-traffic";
+      const monitor = (a.operation === "monitor-traffic" ? trafficMonitorFields : monitorFields)[
+        a.menu
+      ];
       const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
       const member =
         a.menu === "/zerotier/controller/member" &&
@@ -8541,7 +8556,7 @@ export const routerConfigTools: ToolModule = [
       const tool = creator ?? setter ?? directReset ?? variableReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (a.operation === "monitor") spec = monitorFields[a.menu];
+      if (monitoring) spec = monitor;
       else if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
@@ -8611,17 +8626,11 @@ export const routerConfigTools: ToolModule = [
         setter && a.menu === "/file" && (a.operation === "edit" || a.operation === "set");
       const fileAction = (name: string) => ({ action: name === "contents" ? "write" : "rename" });
       let available: Set<string> | undefined;
-      if (
-        a.live &&
-        (a.operation === "unset" || a.operation === "edit" || a.operation === "monitor")
-      ) {
+      if (a.live && (a.operation === "unset" || a.operation === "edit" || monitoring)) {
         // Only completion lists the fields accepted by value-name and proplist.
         const cmd = new Cmd("/console inspect")
           .set("request", "completion")
-          .set(
-            "input",
-            `${cli(a.menu)} ${a.operation} ${a.operation === "monitor" ? "proplist" : "value-name"}=`,
-          )
+          .set("input", `${cli(a.menu)} ${a.operation} ${monitoring ? "proplist" : "value-name"}=`)
           .raw("as-value")
           .jsonResult(true);
         try {
@@ -8666,8 +8675,8 @@ export const routerConfigTools: ToolModule = [
  WHERE e.source_path=? AND p.manual_version='7.25' AND f.field_kind=?`)
               .all(
                 path,
-                a.operation === "monitor" ? path.slice(1) : a.menu.slice(1),
-                a.operation === "monitor" ? "Read-only Argument" : "Argument",
+                monitoring ? path.slice(1) : a.menu.slice(1),
+                monitoring ? "Read-only Argument" : "Argument",
               ) as {
               name: string;
               type: string;
@@ -8683,14 +8692,18 @@ export const routerConfigTools: ToolModule = [
       }
       return JSON.stringify({
         path,
-        monitor:
-          a.operation === "monitor"
-            ? {
-                tool: dedicatedOperations.get(path) ?? "monitor_routeros_item",
-                id_required: !monitorFields[a.menu]?.singleton && !monitorFields[a.menu]?.selector,
-                selector_key: monitorFields[a.menu]?.selector,
-              }
-            : undefined,
+        monitor: monitoring
+          ? {
+              tool:
+                dedicatedOperations.get(path) ??
+                (a.operation === "monitor-traffic"
+                  ? "diagnose_routeros_item"
+                  : "monitor_routeros_item"),
+              action: path === "/disk/monitor-traffic" ? path : undefined,
+              id_required: !monitor?.singleton && !monitor?.selector,
+              selector_key: monitor?.selector,
+            }
+          : undefined,
         alternative: !setter ? alternate : undefined,
         reset: variableReset
           ? {
@@ -8784,7 +8797,7 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
-          if (a.operation === "monitor")
+          if (monitoring)
             return {
               name,
               input_key: "proplist",

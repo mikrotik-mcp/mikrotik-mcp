@@ -1,4 +1,10 @@
-import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
+import {
+  trafficTargets,
+  monitorHelp,
+  monitorOptions,
+  readMonitor,
+  hasMonitorOptions,
+} from "./_monitor";
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
 import { nativePrintModes, interfaceTypePattern } from "../core/routeros-menus";
 /** Generic interfaces — `/interface`. */
@@ -207,23 +213,26 @@ export const interfaceTools: ToolModule = [
     description:
       "Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and " +
       "drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). " +
-      "Bounded single snapshot (`once`) — never hangs the SSH channel.",
+      "Use duration for up to 5s of text samples. Discover proplist with describe_routeros_fields for /interface and operation=monitor-traffic. With as_value, receive one snapshot as an object for one interface or an array in request order for multiple interfaces.",
     inputSchema: {
+      ...monitorOptions,
       interfaces: z
         .array(z.string().min(1))
         .min(1)
         .max(10)
-        .describe("One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2']"),
+        .describe(
+          "One to ten interface names, stable .ids or aggregate for the combined view. The aggregate row can omit name.",
+        ),
     },
     async handler(a, ctx) {
       const cleaned = a.interfaces.map((n: string) => n.trim());
       if (!cleaned.length || cleaned.includes(""))
         return "Error: Provide at least one interface name and omit blank entries.";
       ctx.info(`Monitoring live traffic on: ${cleaned.join(", ")}`);
-      // RouterOS requires parentheses to parse separately quoted names as one array.
-      const names = cleaned.map(quoted).join(",");
+      if (hasMonitorOptions(a))
+        return readMonitor("/interface", { ...a, interfaces: cleaned }, ctx, "monitor-traffic");
       const cmd = new Cmd("/interface monitor-traffic")
-        .raw(cleaned.length > 1 ? `(${names})` : names)
+        .raw(trafficTargets(cleaned))
         .raw("once")
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);

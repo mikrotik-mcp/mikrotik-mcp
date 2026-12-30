@@ -10775,7 +10775,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -10785,7 +10785,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           }
         },
@@ -11257,18 +11257,55 @@
     },
     {
       "name": "diagnose_routeros_item",
-      "title": "Read one device diagnostic sample",
+      "title": "Read bounded device diagnostics",
       "risk": "read",
       "annotations": {
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. No scans. May require specific drivers.",
+      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. Only /disk/monitor-traffic supports duration, interval, freeze_frame_interval, proplist, without_paging and as_value. Discover columns with describe_routeros_fields for /disk and operation=monitor-traffic. No scans. May require specific drivers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "For bonding monitor-slaves use one snapshot or sample for up to one second. For disk traffic omit once when supplying duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "user_command": {
             "description": "PPP client info only. Request signal quality (AT+CSQ) or firmware revision (AT+CGMR).",
             "type": "string",
@@ -11303,10 +11340,6 @@
             "minLength": 1,
             "maxLength": 512,
             "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
-          },
-          "once": {
-            "description": "Bonding monitor-slaves only. Use one snapshot or sample for up to one second.",
-            "type": "boolean"
           },
           "max_age_seconds": {
             "description": "LTE cell-monitor only. Maximum sample age in seconds.",
@@ -16922,7 +16955,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor or monitor-traffic to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17401,7 +17434,16 @@
           },
           "operation": {
             "type": "string",
-            "enum": ["add", "set", "comment", "unset", "edit", "reset", "monitor"]
+            "enum": [
+              "add",
+              "set",
+              "comment",
+              "unset",
+              "edit",
+              "reset",
+              "monitor",
+              "monitor-traffic"
+            ]
           },
           "field": {
             "type": "string"
@@ -17663,7 +17705,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -17673,7 +17715,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           },
           "name": {
@@ -17718,11 +17760,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). Bounded single snapshot (`once`) — never hangs the SSH channel.",
+      "description": "Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). Use duration for up to 5s of text samples. Discover proplist with describe_routeros_fields for /interface and operation=monitor-traffic. With as_value, receive one snapshot as an object for one interface or an array in request order for multiple interfaces.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "interfaces": {
             "minItems": 1,
             "maxItems": 10,
@@ -17731,7 +17810,7 @@
               "type": "string",
               "minLength": 1
             },
-            "description": "One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2']"
+            "description": "One to ten interface names, stable .ids or aggregate for the combined view. The aggregate row can omit name."
           }
         },
         "required": ["interfaces"]
@@ -18598,7 +18677,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -18608,7 +18687,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           },
           "name": {
@@ -19393,7 +19472,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -19403,7 +19482,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           },
           "name": {
@@ -24243,7 +24322,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -24253,7 +24332,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           },
           "driver": {
@@ -27466,7 +27545,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -27476,7 +27555,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           },
           "name": {
@@ -62731,7 +62810,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -62741,7 +62820,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           },
           "name": {
@@ -65463,7 +65542,7 @@
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
             "minItems": 1,
             "maxItems": 66,
             "type": "array",
@@ -65473,7 +65552,7 @@
             }
           },
           "as_value": {
-            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
             "type": "boolean"
           },
           "name": {

@@ -69,16 +69,16 @@ Read per-interface traffic, drop, queue-drop, error, and FastPath counters (`/in
 
 Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <name> once`) — link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and advertised/link-partner capabilities. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.
 
-| Parameter               | Required | Definition                                                                                                                                                                                                          |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `once`                  | No       | Single snapshot by default. For repeated sampling omit once or use false and supply duration. `{"type":"boolean"}`                                                                                                  |
-| `duration`              | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                                                          |
-| `interval`              | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                                                                 |
-| `freeze_frame_interval` | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                                                                |
-| `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                                                        |
-| `proplist`              | No       | Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor. `{"minItems":1,"maxItems":66,"type":"array","items":{"type":"string","pattern":"^[a-z0-9.-]{1,64}$"}}` |
-| `as_value`              | No       | Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions. `{"type":"boolean"}`                                                                    |
-| `name`                  | Yes      | Exact Ethernet interface name, e.g. 'ether1' or 'ether3' `{"type":"string"}`                                                                                                                                        |
+| Parameter               | Required | Definition                                                                                                                                                                                                                           |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `once`                  | No       | Single snapshot by default. For repeated sampling omit once or use false and supply duration. `{"type":"boolean"}`                                                                                                                   |
+| `duration`              | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                                                                           |
+| `interval`              | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                                                                                  |
+| `freeze_frame_interval` | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                                                                                 |
+| `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                                                                         |
+| `proplist`              | No       | Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status. `{"minItems":1,"maxItems":66,"type":"array","items":{"type":"string","pattern":"^[a-z0-9.-]{1,64}$"}}` |
+| `as_value`              | No       | Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions. `{"type":"boolean"}`                                                       |
+| `name`                  | Yes      | Exact Ethernet interface name, e.g. 'ether1' or 'ether3' `{"type":"string"}`                                                                                                                                                         |
 
 ## get_ethernet_stats
 
@@ -95,11 +95,18 @@ Read Ethernet hardware NIC/switch-chip counters (`/interface ethernet print stat
 
 **Monitor Live Interface Traffic Rates** · Risk: **read**
 
-Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). Bounded single snapshot (`once`) — never hangs the SSH channel.
+Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). Use duration for up to 5s of text samples. Discover proplist with describe_routeros_fields for /interface and operation=monitor-traffic. With as_value, receive one snapshot as an object for one interface or an array in request order for multiple interfaces.
 
-| Parameter    | Required | Definition                                                                                                                                             |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `interfaces` | Yes      | One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2'] `{"minItems":1,"maxItems":10,"type":"array","items":{"type":"string","minLength":1}}` |
+| Parameter               | Required | Definition                                                                                                                                                                                                                           |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `once`                  | No       | Single snapshot by default. For repeated sampling omit once or use false and supply duration. `{"type":"boolean"}`                                                                                                                   |
+| `duration`              | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                                                                           |
+| `interval`              | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                                                                                  |
+| `freeze_frame_interval` | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                                                                                 |
+| `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                                                                         |
+| `proplist`              | No       | Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status. `{"minItems":1,"maxItems":66,"type":"array","items":{"type":"string","pattern":"^[a-z0-9.-]{1,64}$"}}` |
+| `as_value`              | No       | Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions. `{"type":"boolean"}`                                                       |
+| `interfaces`            | Yes      | One to ten interface names, stable .ids or aggregate for the combined view. The aggregate row can omit name. `{"minItems":1,"maxItems":10,"type":"array","items":{"type":"string","minLength":1}}`                                   |
 
 ## list_interface_lists
 

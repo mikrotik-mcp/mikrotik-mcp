@@ -19,7 +19,7 @@ import {
 } from "../core/routeros-menus";
 import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
-import { monitorOptions, readMonitor } from "./_monitor";
+import { monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -347,6 +347,7 @@ const cmrLabels = z
     "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use.",
   );
 const snapshotInput = {
+  ...monitorOptions,
   user_command: modemDiagnostic
     .optional()
     .describe(
@@ -363,7 +364,9 @@ const snapshotInput = {
   once: z
     .boolean()
     .optional()
-    .describe("Bonding monitor-slaves only. Use one snapshot or sample for up to one second."),
+    .describe(
+      "For bonding monitor-slaves use one snapshot or sample for up to one second. For disk traffic omit once when supplying duration.",
+    ),
   max_age_seconds: z
     .int()
     .min(0)
@@ -1827,20 +1830,30 @@ export const itemTools: ToolModule = [
   defineTool({
     name: "diagnose_routeros_item",
 
-    title: "Read one device diagnostic sample",
+    title: "Read bounded device diagnostics",
     annotations: READ,
     description:
-      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. No scans. May require specific drivers.",
+      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. Only /disk/monitor-traffic supports duration, interval, freeze_frame_interval, proplist, without_paging and as_value. Discover columns with describe_routeros_fields for /disk and operation=monitor-traffic. No scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
-      const { action, id, labels, max_age_seconds, once, user_command } = z
+      const { action, id, labels, max_age_seconds, once, user_command, ...sampling } = z
         .object(snapshotInput)
         .parse(input);
       const ppp = action === "/interface/ppp-client/info";
       if (user_command !== undefined && !ppp)
         return "Error: Only PPP client info accepts user_command.";
+      if (
+        action === "/disk/monitor-traffic" &&
+        (once !== undefined || hasMonitorOptions(sampling))
+      ) {
+        if (labels !== undefined || max_age_seconds !== undefined)
+          return "Error: Disk traffic requires one disk ID and sampling options only.";
+        return readMonitor("/disk", { id, once, ...sampling }, ctx, "monitor-traffic");
+      }
+      if (hasMonitorOptions(sampling))
+        return "Error: Sampling options require /disk/monitor-traffic.";
       if (once !== undefined && action !== "/interface/bonding/monitor-slaves")
-        return "Error: Only bonding monitor-slaves accepts once.";
+        return "Error: Only bonding monitor-slaves and disk traffic accept once.";
       if (max_age_seconds !== undefined && action !== "/interface/lte/cell-monitor")
         return "Error: Only LTE cell-monitor accepts max_age_seconds.";
       const [selector, flags] = snapshotCommands[action];

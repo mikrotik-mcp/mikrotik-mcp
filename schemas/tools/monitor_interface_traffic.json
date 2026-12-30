@@ -3,6 +3,43 @@
   "title": "monitor_interface_traffic",
   "type": "object",
   "properties": {
+    "once": {
+      "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+      "type": "boolean"
+    },
+    "duration": {
+      "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "interval": {
+      "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "freeze_frame_interval": {
+      "description": "Display refresh from 20ms to 30s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "proplist": {
+      "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
+      "minItems": 1,
+      "maxItems": 66,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]{1,64}$"
+      }
+    },
+    "as_value": {
+      "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
+      "type": "boolean"
+    },
     "interfaces": {
       "minItems": 1,
       "maxItems": 10,
@@ -11,7 +48,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2']"
+      "description": "One to ten interface names, stable .ids or aggregate for the combined view. The aggregate row can omit name."
     }
   },
   "required": ["interfaces"]

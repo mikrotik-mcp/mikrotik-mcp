@@ -158,6 +158,25 @@ On RouterOS 7, use whole milliseconds. Duration and interval each accept 20ms th
 
 Use `as_value: true` for one JSON object. RouterOS returns one object even with a duration. Values keep native types and units. In CHR tests, `free-memory` used KiB on 7.25.3 and bytes on 7.26rc4. The plain text includes units. Use the default single text sample on RouterOS 6. The monitor tool excludes script hooks and router file output.
 
+### Read interface and disk traffic
+
+Use `describe_routeros_fields` with `operation: "monitor-traffic"` and either `menu: "/interface"` or `menu: "/disk"`. Both tools support the same sampling bounds as status monitors. Omit `as_value` for repeated text readings.
+
+For [interface rates](https://manual.mikrotik.com/docs/cli-reference/interface/monitor-traffic/), pass up to ten distinct interface names or stable IDs to `monitor_interface_traffic`. Include `aggregate` for RouterOS's combined view. This row can omit `name`, so include at least one rate or counter. JSON contains one object for one interface or an array in request order for several interfaces. The tool checks the returned names or IDs even when you select only counters.
+
+```json
+{
+  "name": "monitor_interface_traffic",
+  "arguments": {
+    "interfaces": ["ether2", "ether1"],
+    "proplist": ["name", "rx-bits-per-second", "tx-bits-per-second"],
+    "as_value": true
+  }
+}
+```
+
+For [disk traffic](https://manual.mikrotik.com/docs/cli-reference/disk/monitor-traffic/), use `diagnose_routeros_item` with `action: "/disk/monitor-traffic"` and one fresh disk `id`. For example, select `["slot", "read-bytes", "read-time"]`. Disk times retain fractional seconds in JSON. A missing counter such as `io-errors` means the disk omitted the reading. Only an explicit zero confirms a zero reading.
+
 ## Back up one certificate
 
 For [certificate export](https://manual.mikrotik.com/docs/cli-reference/certificate/export-certificate/), use `export_certificate` for a public PEM certificate or a public PKCS#12 file from a row without a private key.

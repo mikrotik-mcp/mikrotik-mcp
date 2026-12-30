@@ -15,6 +15,7 @@ import {
   removableMenus,
   moveMenus,
   monitorFields,
+  trafficMonitorFields,
   stateMenus,
   accessStateMenus,
   allCounterMenus,
@@ -165,7 +166,6 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/file/read": "file chunk-size offset",
   "/file/tail": "number n numbered",
   "/interface/ethernet/poe/power-cycle": "duration numbers",
-  "/interface/monitor-traffic": "interface once",
   "/iot/mqtt/connect": "broker",
   "/iot/mqtt/disconnect": "broker",
   "/iot/mqtt/publish": "broker topic message qos retain disconnect-after force",
@@ -376,10 +376,15 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     op === "set" || path === "/routing/fantasy/reset" ? dedicatedSetFields(menu) : undefined;
   const create =
     op === "add" ? (dedicatedAddFields[menu]?.values ?? nestedAddFields[menu]?.values) : undefined;
-  const monitor = op === "monitor" ? monitorFields[menu] : undefined;
+  const monitor =
+    op === "monitor"
+      ? monitorFields[menu]
+      : op === "monitor-traffic"
+        ? trafficMonitorFields[menu]
+        : undefined;
   const fields = monitor
     ? [
-        ...(monitor.singleton ? [] : ["numbers"]),
+        ...(monitor.singleton ? [] : [monitor.selector === "interfaces" ? "interface" : "numbers"]),
         "once",
         "duration",
         "interval",
@@ -527,15 +532,22 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       ...spectralFields[path]!.split(" "),
     ]);
   if (Object.hasOwn(snapshotCommands, path))
-    add("diagnose_routeros_item", [
-      snapshotCommands[path as keyof typeof snapshotCommands][0],
-      ...(path === "/interface/ppp-client/info"
-        ? ["user-command", "duration", "interval", "proplist"]
-        : []),
-      ...(path === "/interface/lte/cell-monitor" ? ["max-age"] : []),
-      ...(path === "/interface/bonding/monitor-slaves" ? ["once"] : []),
-      ...(path === "/cmr/device/dashboard" || path === "/cmr/device/apptraffic" ? ["labels"] : []),
-    ]);
+    add(
+      "diagnose_routeros_item",
+      monitor
+        ? fields
+        : [
+            snapshotCommands[path as keyof typeof snapshotCommands][0],
+            ...(path === "/interface/ppp-client/info"
+              ? ["user-command", "duration", "interval", "proplist"]
+              : []),
+            ...(path === "/interface/lte/cell-monitor" ? ["max-age"] : []),
+            ...(path === "/interface/bonding/monitor-slaves" ? ["once"] : []),
+            ...(path === "/cmr/device/dashboard" || path === "/cmr/device/apptraffic"
+              ? ["labels"]
+              : []),
+          ],
+    );
   if (op === "reset-counters" && counterMenus.some((m) => m === menu))
     add("reset_routeros_counters", ["numbers"]);
   if (
@@ -611,7 +623,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   }
   if ((op === "comment" || op === "unset") && supportsRowEdit(menu, op))
     add("edit_routeros_item", ["numbers", op === "comment" ? "comment" : "value-name"]);
-  if (monitor && !dedicated) add("monitor_routeros_item", fields);
+  if (op === "monitor" && monitor && !dedicated) add("monitor_routeros_item", fields);
   if (op === "reset" && resetFields[menu]) {
     const { values, switches, bare } = resetFields[menu]!;
     add(
