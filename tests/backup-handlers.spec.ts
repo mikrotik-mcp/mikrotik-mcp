@@ -47,6 +47,7 @@ beforeEach(() => {
   download.mockReset().mockResolvedValue(state.downloaded);
   upload.mockReset().mockResolvedValue(undefined);
   command.mockImplementation(async (text) => {
+    if (text.includes(' :put "written"')) return "written";
     if (text.includes("count-only")) return "1";
     if (text.startsWith("/file print detail")) return "0 name=fixture.backup size=11";
     if (text.startsWith("/file print proplist=name,type,size where name="))
@@ -153,20 +154,20 @@ test("full export and section export use plain RouterOS script commands", async 
     ctx,
   );
   expect(full).toContain("Export created successfully");
-  expect(command.mock.calls.map(([text]) => text)).toContain("/export file=full");
+  expect(command.mock.calls[0]?.[0]).toContain("do={ /export file=full;");
   const section = await tool("export_section").handler(
     { section: "ip address", name: "addresses", hide_sensitive: true, compact: true },
     ctx,
   );
   expect(section).toContain("Section export created successfully");
-  expect(command.mock.calls.map(([text]) => text)).toContain(
-    "/ip address export file=addresses compact",
+  expect(command.mock.calls.map(([text]) => text)).toContainEqual(
+    expect.stringContaining("do={ /ip address export file=addresses compact;"),
   );
 });
 
 test("export_type selects a mode, keeps a single suffix and polls only the exact file", async () => {
   command
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("written")
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("name=lab.rsc");
@@ -182,7 +183,7 @@ test("export_type selects a mode, keeps a single suffix and polls only the exact
   );
   expect(result).toContain("name=lab.rsc");
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
-    "/export file=lab verbose terse path=/ip/firewall,!/ip/firewall/nat",
+    ':if ([:len [/file find where name=lab.rsc]]=0) do={ /export file=lab verbose terse path=/ip/firewall,!/ip/firewall/nat; :put "written" } else={ :put "conflict" }',
     "/file print count-only where name=lab.rsc",
     "/file print count-only where name=lab.rsc",
     "/file print proplist=name,type,size where name=lab.rsc",
@@ -193,11 +194,11 @@ test("export rejects unsupported formats, failed reads and incomplete sensitive 
   const create = tool("create_export");
   expect(await create.handler({ name: "lab", file_format: "json" }, ctx)).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("failure: denied");
+  command.mockResolvedValueOnce("written").mockResolvedValueOnce("failure: denied");
   expect(await create.handler({ name: "lab", export_type: "compact" }, ctx)).toContain(
     "unconfirmed",
   );
-  expect(command.mock.calls[0]?.[0]).toBe("/export file=lab compact");
+  expect(command.mock.calls[0]?.[0]).toContain("/export file=lab compact;");
   state.low = true;
   command.mockResolvedValueOnce("/user add password=secret\n#error exporting /system");
   const result = await create.handler({ name: "lab", hide_sensitive: false }, ctx);
@@ -214,7 +215,7 @@ test("section exports use the same options on disk and in the vault", async () =
     terse: true,
   };
   await tool("export_section").handler(input, ctx);
-  expect(command.mock.calls[0]?.[0]).toBe(
+  expect(command.mock.calls[0]?.[0]).toContain(
     '/ip firewall address-list export file=lab verbose terse where list="my list"',
   );
   state.low = true;
@@ -225,6 +226,51 @@ test("section exports use the same options on disk and in the vault", async () =
   );
 });
 
+test("export file alias checks the destination at execution and requires explicit replacement", async () => {
+  const create = tool("create_export");
+  const input = { file: "reports/site.rsc" };
+  for (const extra of [
+    { name: "other" },
+    { confirm_overwrite: "site.rsc" },
+    { file: "../site" },
+    { file: "site.auto.rsc" },
+    { file: "site.rsc.rsc" },
+  ])
+    expect(await create.handler({ ...input, ...extra }, ctx)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("conflict");
+  expect(await create.handler(input, ctx)).toContain("confirm_overwrite");
+  expect(command.mock.calls[0]?.[0]).toContain("[:len [/file find where name=reports/site.rsc]]=0");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(await create.handler({ ...input, confirm_overwrite: input.file }, ctx)).toContain(
+    "success",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "[:len [/file find where name=reports/site.rsc and type=script]]=1",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain("/export file=reports/site;");
+});
+test("where needs one exact table and can never fall back to a full export", async () => {
+  const where = [{ field: "list", value: "branch" }];
+  for (const input of [
+    { where },
+    { where, path: ["/ip/address", "/ip/firewall/address-list"] },
+    { path: "/ip/firewall/address-list", where: [{ field: "bogus", value: "unknown" }] },
+  ])
+    expect(await tool("create_export").handler({ name: "selected", ...input }, ctx)).toMatch(
+      /^Error/,
+    );
+  expect(command).not.toHaveBeenCalled();
+  state.low = true;
+  command.mockResolvedValueOnce("/ip firewall address-list add list=branch");
+  expect(
+    await tool("create_export").handler(
+      { file: "reports/Branch A", path: "/ip/firewall/address-list", where },
+      ctx,
+    ),
+  ).toContain("LOCAL VAULT");
+  expect(command.mock.calls[0]?.[0]).toBe('/ip firewall address-list export where list="branch"');
+});
 test("low disk exports stream text into the vault without writing a device file", async () => {
   state.low = true;
   command.mockResolvedValueOnce("/ip address\nadd address=192.0.2.1/24");

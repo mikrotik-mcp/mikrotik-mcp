@@ -1637,6 +1637,27 @@ Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and
 
 A copy can inherit the action. To replace it, send just the new action in `edit_routeros_item`. An edit that only changes the comment preserves the action. A reset requires both the chain and the action, and can enable the rule if you omit `disabled`.
 
+## Export selected configuration
+
+For a [RouterOS configuration export](https://manual.mikrotik.com/docs/getting-started/configuration-management/), use `create_export` at the root or `export_section` for a menu. Supply `file` or `name`, with or without the `.rsc` suffix. To replace a router script, first keep a separate backup and pass its exact relative filename including `.rsc` as `confirm_overwrite`. When the router is short of storage, the tools save a separate file in the local vault. Keep `hide_sensitive` enabled.
+
+Use `path` for one or more menus, with `!` for exclusions. In a section, use a relative child path or the full path starting with that section. For example, `section="/ip"` and `path="/ip/firewall/address-list"` select `firewall/address-list` within `ip`.
+
+For `where`, select one table. RouterOS 7.26rc4 lists `where` in the root completion but rejects it there. The tools apply the filter to the selected table instead. This example exports enabled entries in one list.
+
+```json
+{
+  "file": "branch-addresses",
+  "path": "/ip/firewall/address-list",
+  "where": [
+    { "field": "list", "value": "branch" },
+    { "field": "disabled", "value": false }
+  ]
+}
+```
+
+The same `path` and `where` selection works for `create_local_backup`. A filtered script contains only the requested portion of the configuration.
+
 ## List files in a directory
 
 Use `list_files` with `{"path":"flash/logs","relative":true,"size_bytes":true}` to read names, types and exact sizes. Omit `size_bytes` for the RouterOS table. Neither form reads file contents.

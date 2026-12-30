@@ -73,12 +73,29 @@ async function waitForFile(count: () => Promise<string>) {
 
 const exportInput = {
   ...exportFilters,
+  file: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("RouterOS file, with or without .rsc. Use file or name, never both."),
+  confirm_overwrite: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "To replace an existing router script, repeat its exact relative filename including .rsc. Verify a separate backup first.",
+    ),
   name: z
     .string()
     .min(1)
     .optional()
     .describe("Destination name, with or without the .rsc extension"),
-  hide_sensitive: z.boolean().default(true),
+  hide_sensitive: z
+    .boolean()
+    .default(true)
+    .describe(
+      "Keep secrets hidden by default. Maps to RouterOS hide-sensitive on v6 and the inverse of show-sensitive on v7.",
+    ),
   verbose: z.boolean().default(false),
   compact: z.boolean().default(false),
   terse: z.boolean().default(false).describe("One command per line with full menu paths"),
@@ -91,35 +108,60 @@ const exportSchema = z.object({
 
 async function runExport(input: z.input<typeof exportSchema>, ctx: ToolContext) {
   const a = exportSchema.parse(input);
+  if (a.name !== undefined && a.file !== undefined)
+    return "Error: Supply file or name, never both.";
   const section = a.section;
   const prefix = section === undefined ? "export" : `export_${section.replace(/[ /]/g, "_")}`;
-  const name = a.name?.replace(/\.rsc$/i, "") ?? `${prefix}_${await deviceDateStamp(ctx)}`;
+  const name =
+    (a.file ?? a.name)?.replace(/\.rsc$/i, "") ?? `${prefix}_${await deviceDateStamp(ctx)}`;
   if (!name) return "Error: Supply a filename before the .rsc extension.";
   const file = `${name}.rsc`;
+  if (
+    !dataPath.safeParse(file.replaceAll(" ", "_")).success ||
+    file.split("/").some((part) => part !== part.trim()) ||
+    reservedFile.test(file) ||
+    /\.rsc$/i.test(name)
+  )
+    return "Error: Use a relative .rsc file path without traversal, a repeated suffix or automatic import.";
+  if (a.confirm_overwrite !== undefined && (a.confirm_overwrite !== file || !(a.name || a.file)))
+    return "Error: Confirm replacement with the exact .rsc filename.";
   const disk = await checkDiskSpace(ctx);
   const legacy = await isRouterOS6(ctx);
-  const cmd = buildExportCommand(
-    {
-      verbose: a.verbose || a.export_type === "verbose",
-      compact: a.compact || a.export_type === "compact",
-      terse: a.terse,
-      showSensitive: !a.hide_sensitive,
-      path: a.path,
-      where: a.where,
-    },
-    { section, file: disk.low ? undefined : name, legacy },
-  );
-  const result = await executeMikrotikCommand(cmd, ctx);
+  let cmd: string;
+  try {
+    cmd = buildExportCommand(
+      {
+        verbose: a.verbose || a.export_type === "verbose",
+        compact: a.compact || a.export_type === "compact",
+        terse: a.terse,
+        showSensitive: !a.hide_sensitive,
+        path: a.path,
+        where: a.where,
+      },
+      { section, file: disk.low ? undefined : name, legacy },
+    );
+  } catch (error) {
+    return error instanceof Error ? `Error: ${error.message}` : "Error: Invalid export settings.";
+  }
   const failure = section ? "Failed to export section" : "Failed to create export";
+  if (!disk.low) {
+    const existing = new Cmd("/file find where").set("name", file);
+    if (a.confirm_overwrite) existing.raw("and type=script");
+    cmd = `:if ([:len [${existing.build()}]]=${a.confirm_overwrite ? 1 : 0}) do={ ${cmd}; :put "written" } else={ :put "conflict" }`;
+  }
+  const result = await executeMikrotikCommand(cmd, ctx);
   if (disk.low) {
     // A partial export may include secret material. Never echo the body on failure.
     if (invalidExport(result)) return `${failure}: empty, rejected or incomplete script.`;
     const device = resolveDeviceName(ctx.device);
-    const vaultName = writeBackup(`${deviceSlug(device)}_${file}`, result);
+    const vaultName = writeBackup(`${deviceSlug(device)}_${file.replaceAll(/[ /]/g, "_")}`, result);
     return `[LOW DISK — ${disk.usedPct?.toFixed(0)}% used] Export saved to LOCAL VAULT as '${vaultName}' (${Buffer.byteLength(result)} bytes) at ${backupDir()} — no file was written to the device.`;
   }
-  if (result.trim() && (invalidExport(result) || looksLikeError(result)))
-    return `${failure}: RouterOS rejected the export.`;
+  if (result.trim() === "conflict")
+    return a.confirm_overwrite
+      ? "Error: Expected one existing .rsc script."
+      : "Error: Destination already exists. Choose a new name or supply confirm_overwrite with the exact .rsc filename.";
+  if (result.trim() !== "written") return `${failure}: RouterOS did not confirm the export.`;
   const check = new Cmd("/file print count-only where").set("name", file).build();
   if (!(await waitForFile(async () => (await executeMikrotikCommand(check, ctx)).trim())))
     return `Error: Export '${file}' unconfirmed. Verify the file before retrying.`;
@@ -704,7 +746,7 @@ export const backupTools: ToolModule = [
     title: "Create Full Configuration Export",
     annotations: WRITE,
     description:
-      "Export a RouterOS .rsc script. Plain and compact exports omit defaults. Verbose includes defaults and takes precedence over compact. Use path for menu selection and where for exact item matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
+      "Export a RouterOS .rsc script. Plain and compact exports omit defaults. Verbose includes defaults and takes precedence over compact. Use path for menu selection. For exact item matches with where, specify one table path. Existing router scripts require confirm_overwrite. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
     inputSchema: {
       ...exportInput,
       file_format: z.literal("rsc").default("rsc").describe("RouterOS exports only .rsc scripts"),
@@ -722,7 +764,7 @@ export const backupTools: ToolModule = [
     title: "Export Configuration Section",
     annotations: WRITE,
     description:
-      "Export one menu, such as ip firewall address-list, to a RouterOS .rsc script. Use where for exact matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
+      "Export one menu, such as ip firewall address-list, to a RouterOS .rsc script. Use where for exact matches on one table. Existing router scripts require confirm_overwrite. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
     inputSchema: {
       ...exportInput,
       section: z.string().trim().min(1),

@@ -77949,13 +77949,13 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Export a RouterOS .rsc script. Plain and compact exports omit defaults. Verbose includes defaults and takes precedence over compact. Use path for menu selection and where for exact item matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
+      "description": "Export a RouterOS .rsc script. Plain and compact exports omit defaults. Verbose includes defaults and takes precedence over compact. Use path for menu selection. For exact item matches with where, specify one table path. Existing router scripts require confirm_overwrite. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "path": {
-            "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+            "description": "Menu paths, comma-separated or as a list. Prefix exclusions with !. Within a section use relative paths or include the full section prefix. With where, select one table.",
             "anyOf": [
               {
                 "type": "string",
@@ -77972,7 +77972,7 @@
             ]
           },
           "where": {
-            "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+            "description": "Exact field matches joined with AND. Select one table with section or path, e.g. /ip/firewall/address-list with list=mylist. Root and multi-menu filters are rejected.",
             "minItems": 1,
             "type": "array",
             "items": {
@@ -77980,7 +77980,7 @@
               "properties": {
                 "field": {
                   "type": "string",
-                  "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+                  "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9./-]*|\\.id)$"
                 },
                 "value": {
                   "type": ["string", "number", "boolean"]
@@ -77990,6 +77990,16 @@
               "additionalProperties": false
             }
           },
+          "file": {
+            "description": "RouterOS file, with or without .rsc. Use file or name, never both.",
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_overwrite": {
+            "description": "To replace an existing router script, repeat its exact relative filename including .rsc. Verify a separate backup first.",
+            "type": "string",
+            "minLength": 1
+          },
           "name": {
             "description": "Destination name, with or without the .rsc extension",
             "type": "string",
@@ -77997,6 +78007,7 @@
           },
           "hide_sensitive": {
             "default": true,
+            "description": "Keep secrets hidden by default. Maps to RouterOS hide-sensitive on v6 and the inverse of show-sensitive on v7.",
             "type": "boolean"
           },
           "verbose": {
@@ -78034,13 +78045,13 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Export one menu, such as ip firewall address-list, to a RouterOS .rsc script. Use where for exact matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
+      "description": "Export one menu, such as ip firewall address-list, to a RouterOS .rsc script. Use where for exact matches on one table. Existing router scripts require confirm_overwrite. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "path": {
-            "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+            "description": "Menu paths, comma-separated or as a list. Prefix exclusions with !. Within a section use relative paths or include the full section prefix. With where, select one table.",
             "anyOf": [
               {
                 "type": "string",
@@ -78057,7 +78068,7 @@
             ]
           },
           "where": {
-            "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+            "description": "Exact field matches joined with AND. Select one table with section or path, e.g. /ip/firewall/address-list with list=mylist. Root and multi-menu filters are rejected.",
             "minItems": 1,
             "type": "array",
             "items": {
@@ -78065,7 +78076,7 @@
               "properties": {
                 "field": {
                   "type": "string",
-                  "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+                  "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9./-]*|\\.id)$"
                 },
                 "value": {
                   "type": ["string", "number", "boolean"]
@@ -78075,6 +78086,16 @@
               "additionalProperties": false
             }
           },
+          "file": {
+            "description": "RouterOS file, with or without .rsc. Use file or name, never both.",
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_overwrite": {
+            "description": "To replace an existing router script, repeat its exact relative filename including .rsc. Verify a separate backup first.",
+            "type": "string",
+            "minLength": 1
+          },
           "name": {
             "description": "Destination name, with or without the .rsc extension",
             "type": "string",
@@ -78082,6 +78103,7 @@
           },
           "hide_sensitive": {
             "default": true,
+            "description": "Keep secrets hidden by default. Maps to RouterOS hide-sensitive on v6 and the inverse of show-sensitive on v7.",
             "type": "boolean"
           },
           "verbose": {
@@ -79235,13 +79257,13 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Captures the device's full configuration with `/export` and saves it as a timestamped plain-text `.rsc` file in the MCP server's LOCAL backup vault (default `~/.mikrotik-mcp/backups/`, override with the `MIKROTIK_BACKUP_DIR` env var) — NOT on the device and NOT in S3. The filename is `<device-slug>_<date_time>.rsc` — the device name is slugified (spaces/underscores/etc → dash) — stamped in the device's local clock (24-hour; Jalali for the Tehran timezone, Gregorian otherwise). This is a host-side, human-readable, diffable copy you can restore later with restore_local_backup. Compare: create_backup makes a binary `/system backup` file ON the device; capture_config_snapshot stores an export in the local snapshot database; upload_backup_to_s3 pushes to S3. ALWAYS default to a FULL backup of the complete configuration. A plain export omits default values. Use path or where only when the user requests a partial backup. Broaden it ONLY on request — set verbose to include every parameter (even defaults), show_sensitive to include secrets (keys/passwords), or use create_backup for a binary full-system snapshot. terse just changes the text to one machine-readable line per item. Returns the saved filename, byte size and vault path.",
+      "description": "Captures the device's full configuration with `/export` and saves it as a timestamped plain-text `.rsc` file in the MCP server's LOCAL backup vault (default `~/.mikrotik-mcp/backups/`, override with the `MIKROTIK_BACKUP_DIR` env var) — NOT on the device and NOT in S3. The filename is `<device-slug>_<date_time>.rsc` — the device name is slugified (spaces/underscores/etc → dash) — stamped in the device's local clock (24-hour; Jalali for the Tehran timezone, Gregorian otherwise). This is a host-side, human-readable, diffable copy you can restore later with restore_local_backup. Compare: create_backup makes a binary `/system backup` file ON the device; capture_config_snapshot stores an export in the local snapshot database; upload_backup_to_s3 pushes to S3. ALWAYS default to a FULL backup of the complete configuration. A plain export omits default values. Use path, optionally with where for one table, only when the user requests a partial backup. Broaden it ONLY on request — set verbose to include every parameter (even defaults), show_sensitive to include secrets (keys/passwords), or use create_backup for a binary full-system snapshot. terse just changes the text to one machine-readable line per item. Returns the saved filename, byte size and vault path.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "path": {
-            "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+            "description": "Menu paths, comma-separated or as a list. Prefix exclusions with !. Within a section use relative paths or include the full section prefix. With where, select one table.",
             "anyOf": [
               {
                 "type": "string",
@@ -79258,7 +79280,7 @@
             ]
           },
           "where": {
-            "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+            "description": "Exact field matches joined with AND. Select one table with section or path, e.g. /ip/firewall/address-list with list=mylist. Root and multi-menu filters are rejected.",
             "minItems": 1,
             "type": "array",
             "items": {
@@ -79266,7 +79288,7 @@
               "properties": {
                 "field": {
                   "type": "string",
-                  "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+                  "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9./-]*|\\.id)$"
                 },
                 "value": {
                   "type": ["string", "number", "boolean"]

@@ -53,10 +53,17 @@ export const auditRouterosCoverage = defineTool({
             { maxMs: 4000 },
           );
           if (!looksLikeError(out)) {
-            const names = Array.from(out.matchAll(/^\s*child\s+([\w.-]+)\s+(cmd|arg)\b/gm))
+            const names = Array.from(out.matchAll(/^\s*child\s+([\w./-]+)\s+(cmd|arg)\b/gm))
               .filter((m) => m[2] === kind)
               .map((m) => m[1]!);
             if (names.length) return names;
+            // Console inspect lists self even for commands without arguments.
+            if (
+              kind === "arg" &&
+              out.match(/^\s*self\s+(\S+)\s+cmd\b/m)?.[1] === path.split("/").at(-1) &&
+              !/^\s*child\s/m.test(out)
+            )
+              return [];
           }
         } catch {
           /* An unreachable menu is unknown. */

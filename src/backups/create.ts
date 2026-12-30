@@ -6,7 +6,9 @@
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { deviceDateStamp } from "../core/datestamp";
-import { Cmd, invalidExport, menuPath } from "../core/routeros";
+import { supportsRowEdit } from "../core/routeros-config-fields";
+import { tableQueryFields } from "../core/routeros-menus";
+import { Cmd, invalidExport, menuPath, quoted } from "../core/routeros";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
@@ -47,12 +49,50 @@ export interface ExportOptions {
   where?: { field: string; value: string | number | boolean }[];
 }
 
+/** RouterOS resolves path relative to the selected menu and where against a single table. */
+function exportScope(opts: ExportOptions, section?: string) {
+  const canonical = (s: string) => `/${menuPath(s).toLowerCase().replaceAll(" ", "/")}`;
+  let menu = section === undefined ? "" : canonical(section);
+  const items = typeof opts.path === "string" ? opts.path.split(",") : opts.path;
+  if (items?.length === 0) throw new Error("Specify at least one export path.");
+  const paths = items?.map((raw) => {
+    const item = raw.trim(),
+      exclude = item.startsWith("!");
+    const value = exclude ? item.slice(1) : item;
+    const full = value === "/" ? "/" : canonical(value);
+    const relative =
+      full === menu ? "/" : full.startsWith(`${menu}/`) ? full.slice(menu.length) : full;
+    return (exclude ? "!" : "") + relative;
+  });
+  if (opts.where?.length) {
+    if (paths && (paths.length !== 1 || paths[0]!.startsWith("!")))
+      throw new Error("Use one included table path with where.");
+    if (paths && paths[0] !== "/") menu += paths[0];
+    const fields = tableQueryFields[menu as keyof typeof tableQueryFields]?.split(",");
+    if (!fields)
+      throw new Error(
+        "Use where with one known table section or path, such as /ip/firewall/address-list.",
+      );
+    for (const { field } of opts.where) {
+      if (
+        field !== ".id" &&
+        !fields.includes(field) &&
+        !(field === "comment" && supportsRowEdit(menu, "comment"))
+      )
+        throw new Error(`Unsupported export filter field for ${menu}.`);
+    }
+    return { menu };
+  }
+  return { menu, path: paths?.join(",") };
+}
+
 /** Build the `/export` command from {@link ExportOptions} (pure, unit-tested). */
 export function buildExportCommand(
   opts: ExportOptions = {},
   target: { section?: string; file?: string; legacy?: boolean } = {},
 ): string {
-  const base = target.section === undefined ? "/export" : `/${menuPath(target.section)} export`;
+  const { menu, path } = exportScope(opts, target.section);
+  const base = menu ? `/${menu.slice(1).replaceAll("/", " ")} export` : "/export";
   const cmd = new Cmd(base)
     .opt("file", target.file)
     // RouterOS rejects verbose and compact together.
@@ -67,24 +107,12 @@ export function buildExportCommand(
           ? "show-sensitive"
           : undefined,
     );
-  if (opts.path !== undefined) {
-    const paths = typeof opts.path === "string" ? opts.path.split(",") : opts.path;
-    if (!paths.length) throw new Error("Specify at least one export path.");
-    cmd.set(
-      "path",
-      paths
-        .map((value) => {
-          const item = value.trim();
-          const exclude = item.startsWith("!");
-          const path = menuPath(exclude ? item.slice(1) : item).replaceAll(" ", "/");
-          return `${exclude ? "!" : ""}/${path}`;
-        })
-        .join(","),
-    );
-  }
+  cmd.opt("path", path);
   for (const [i, { field, value }] of (opts.where ?? []).entries()) {
     cmd.raw(i === 0 ? "where" : "and");
     if (typeof value === "boolean") cmd.bool(field, value);
+    // A bare string can be interpreted as another property in a where expression.
+    else if (typeof value === "string") cmd.raw(`${field}=${quoted(value)}`);
     else cmd.set(field, value);
   }
   return cmd.build();

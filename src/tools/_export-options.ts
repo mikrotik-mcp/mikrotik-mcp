@@ -5,16 +5,18 @@ export const exportFilters = {
     .union([z.string().min(1), z.array(z.string().min(1)).min(1)])
     .optional()
     .describe(
-      "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+      "Menu paths, comma-separated or as a list. Prefix exclusions with !. Within a section use relative paths or include the full section prefix. With where, select one table.",
     ),
   where: z
     .array(
       z.strictObject({
-        field: z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|\.id)$/),
+        field: z.string().regex(/^(?:[A-Za-z0-9][A-Za-z0-9./-]*|\.id)$/),
         value: z.union([z.string(), z.number().finite(), z.boolean()]),
       }),
     )
     .min(1)
     .optional()
-    .describe("Exact field matches joined with AND, e.g. list=mylist for an address list"),
+    .describe(
+      "Exact field matches joined with AND. Select one table with section or path, e.g. /ip/firewall/address-list with list=mylist. Root and multi-menu filters are rejected.",
+    ),
 };

@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "path": {
-      "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+      "description": "Menu paths, comma-separated or as a list. Prefix exclusions with !. Within a section use relative paths or include the full section prefix. With where, select one table.",
       "anyOf": [
         {
           "type": "string",
@@ -21,7 +21,7 @@
       ]
     },
     "where": {
-      "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+      "description": "Exact field matches joined with AND. Select one table with section or path, e.g. /ip/firewall/address-list with list=mylist. Root and multi-menu filters are rejected.",
       "minItems": 1,
       "type": "array",
       "items": {
@@ -29,7 +29,7 @@
         "properties": {
           "field": {
             "type": "string",
-            "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9./-]*|\\.id)$"
           },
           "value": {
             "type": ["string", "number", "boolean"]

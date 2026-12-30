@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  defaultScripts,
   filterById,
   tableQueryFields,
   menuPrintModes,
@@ -320,6 +321,26 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/ip/cloud/back-to-home-user/remove": "numbers",
 };
 
+// Only a table (or a parent with a selected table path) can scope a where filter.
+const exportTables = Object.keys(tableQueryFields);
+const exportMenus = new Set([
+  ...Object.keys(settingsQueryFields),
+  ...Object.keys(resetFields),
+  "/dude/settings",
+  "/interface/bridge/calea",
+  "/ip/firewall/calea",
+  "/tool/sniffer",
+  ...defaultScripts.map((name) => `/system/default-configuration/${name}`),
+]);
+const exportOptions = [
+  "compact",
+  "file",
+  "hide-sensitive",
+  "path",
+  "show-sensitive",
+  "terse",
+  "verbose",
+];
 export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const pos = path.lastIndexOf("/"),
     menu = path.slice(0, pos),
@@ -327,14 +348,23 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const result = supplied.filter((b) => b.path === path).map((b) => ({ ...b, source: "declared" }));
   const add = (tool: string, fields: string[] = []) =>
     result.push({ path, tool, fields, source: "generic" });
+  if (op === "export" && menu) {
+    const prefix = `${menu}/`;
+    const table = exportTables.some((path) => path === menu || path.startsWith(prefix));
+    if (table || exportMenus.has(menu) || [...exportMenus].some((path) => path.startsWith(prefix)))
+      add("export_section", table ? [...exportOptions, "where"] : [...exportOptions]);
+  }
   const dedicated = dedicatedOperations.get(path);
   const setter =
     op === "set" || path === "/routing/fantasy/reset" ? dedicatedSetFields(menu) : undefined;
   const create =
     op === "add" ? (dedicatedAddFields[menu]?.values ?? nestedAddFields[menu]?.values) : undefined;
-  const fields = setter?.values
-    ? [...(setter.selector ? ["numbers"] : []), ...setter.values.split(" ")]
-    : ((create ?? dedicatedFields[path])?.split(" ") ?? []);
+  const fields =
+    path === "/export"
+      ? [...exportOptions, "where"]
+      : setter?.values
+        ? [...(setter.selector ? ["numbers"] : []), ...setter.values.split(" ")]
+        : ((create ?? dedicatedFields[path])?.split(" ") ?? []);
   for (const alternate of alternateEditors(menu, op))
     result.push({
       path,

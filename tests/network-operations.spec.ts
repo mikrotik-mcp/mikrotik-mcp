@@ -78,6 +78,53 @@ test("audit_routeros_coverage handles scoped evidence", async () => {
   );
 });
 
+test("coverage distinguishes root and section exports and preserves rates-a/g fields", async () => {
+  const args = [
+    "compact",
+    "file",
+    "hide-sensitive",
+    "path",
+    "show-sensitive",
+    "terse",
+    "verbose",
+    "where",
+  ];
+  const paths = [
+    "/export",
+    "/ip/export",
+    "/ip/firewall/address-list/export",
+    "/system/identity/export",
+    "/unknown/export",
+  ];
+  const { report } = await json("audit_routeros_coverage", {
+    operations: paths.map((path) => ({ path, arguments: args })),
+  });
+  expect(report.map((r: { tools: { name: string }[] }) => r.tools[0]?.name)).toEqual([
+    "create_export",
+    "export_section",
+    "export_section",
+    "export_section",
+    undefined,
+  ]);
+  expect(report.map((r: { unmapped_arguments: string[] }) => r.unmapped_arguments)).toEqual([
+    [],
+    [],
+    [],
+    ["where"],
+    args,
+  ]);
+  command
+    .mockResolvedValueOnce("child set cmd\nchild test cmd")
+    .mockResolvedValueOnce("self set cmd\nchild basic-rates-a/g arg\nchild supported-rates-a/g arg")
+    .mockResolvedValueOnce("self test cmd");
+  const live = await json("audit_routeros_coverage", {
+    menus: ["/interface/wireless"],
+    snapshot_id: "rate",
+  });
+  expect(live.unknown).toEqual([]);
+  expect(live.snapshot.operations[0].arguments).toEqual(["basic-rates-a/g", "supported-rates-a/g"]);
+  expect(live.snapshot.operations[1].arguments).toEqual([]);
+});
 test("coverage maps filter commands to their CLI arguments, excluding MCP-only guards", async () => {
   const { report } = await json("audit_routeros_coverage", {
     operations: [

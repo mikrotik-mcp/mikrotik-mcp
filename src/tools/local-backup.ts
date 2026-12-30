@@ -37,7 +37,7 @@ export const localBackupTools: ToolModule = [
       "diffable copy you can restore later with restore_local_backup. Compare: create_backup makes " +
       "a binary `/system backup` file ON the device; capture_config_snapshot stores an export in " +
       "the local snapshot database; upload_backup_to_s3 pushes to S3. ALWAYS default to a FULL " +
-      "backup of the complete configuration. A plain export omits default values. Use path or where " +
+      "backup of the complete configuration. A plain export omits default values. Use path, optionally with where for one table, " +
       "only when the user requests a partial backup. Broaden it ONLY on " +
       "request — set verbose to include every parameter (even defaults), show_sensitive to include " +
       "secrets (keys/passwords), or use create_backup for a binary full-system snapshot. terse just " +

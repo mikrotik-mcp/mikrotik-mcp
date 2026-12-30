@@ -74,6 +74,37 @@ describe("buildExportCommand", () => {
   });
 });
 
+test("section exports use relative paths and scope where to one selected table", () => {
+  const section = "/ip/firewall",
+    where = [{ field: "list", value: "comment" }];
+  expect(
+    buildExportCommand({ path: ["/ip/firewall/address-list", "!/ip/firewall/nat"] }, { section }),
+  ).toBe("/ip firewall export path=/address-list,!/nat");
+  for (const path of ["address-list", "/ip/firewall/address-list"])
+    expect(buildExportCommand({ path, where }, { section })).toBe(
+      '/ip firewall address-list export where list="comment"',
+    );
+  expect(buildExportCommand({ path: "/ip/firewall/address-list", where })).toBe(
+    '/ip firewall address-list export where list="comment"',
+  );
+  expect(
+    buildExportCommand({ where: [{ field: ".id", value: "*1" }] }, { section: "ip address" }),
+  ).toBe('/ip address export where .id="*1"');
+  const byComment = [{ field: "comment", value: "verified" }];
+  expect(
+    buildExportCommand({ where: byComment }, { section: "ip firewall address-list" }),
+  ).toContain('where comment="verified"');
+  expect(() => buildExportCommand({ where: byComment }, { section: "ip neighbor" })).toThrow();
+  expect(() => buildExportCommand({ where, path: "!/ip/firewall/address-list" })).toThrow();
+  expect(() => buildExportCommand({ where }, { section: "system identity" })).toThrow();
+  expect(() =>
+    buildExportCommand(
+      { where: [{ field: "list;quit", value: "text" }] },
+      { section: "ip address" },
+    ),
+  ).toThrow();
+});
+
 test("rejects incomplete exports, not script output", () => {
   expect(invalidExport('/system script\nadd source=":put \\"Last failure: test\\""')).toBe(false);
   for (const body of [
