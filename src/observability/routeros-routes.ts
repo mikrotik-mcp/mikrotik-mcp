@@ -111,6 +111,7 @@ const changes = new Set([
   "test_lora_lab_transmitter",
   "fetch_from_router",
   "send_routeros_https_request",
+  "transfer_router_file",
   "update_netwatch",
   "quick_sniffer",
   "copy_lab_traffic_template",
@@ -139,6 +140,7 @@ const fileTools = new Set([
   "create_router_file",
   "fetch_from_router",
   "send_routeros_https_request",
+  "transfer_router_file",
 ]);
 const credentialMenus = new Map<string, Record<string, string[]>>();
 for (const [tool, fields] of [

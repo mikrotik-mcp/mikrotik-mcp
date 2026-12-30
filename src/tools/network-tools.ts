@@ -564,6 +564,10 @@ const fetchInput = z.object({
     .optional()
     .describe("HTTP/2 requires x86, CHR or ARM64. Use http2-forced to disallow fallback."),
 });
+const ordinaryFile = dataPath.refine(
+  (path) => !reservedFile.test(path) && !path.endsWith("."),
+  "Expected an ordinary data file.",
+);
 const httpsRequest = fetchInput
   .pick({
     duration_seconds: true,
@@ -587,11 +591,7 @@ const httpsRequest = fetchInput
       .enum(["none", "file"])
       .optional()
       .describe("Default none. File output requires a new dst_path. Omit when using keep_result."),
-    dst_path: dataPath
-      .refine(
-        (path) => !reservedFile.test(path) && !path.endsWith("."),
-        "Expected an ordinary data file.",
-      )
+    dst_path: ordinaryFile
       .optional()
       .describe(
         "Save the response at a new relative file path under an existing directory. Implies output=file. Check free space first.",
@@ -753,7 +753,15 @@ const fetchMetadata = z.object({
     .optional(),
 });
 
-async function fetchResult(cmd: Cmd, ctx: ToolContext, path?: string, structured = false) {
+const fileMetadata = fetchMetadata.partial({ code: true });
+
+async function fetchResult(
+  cmd: Cmd,
+  ctx: ToolContext,
+  path?: string,
+  structured = false,
+  fileGuard?: string,
+) {
   const parent = path?.slice(0, path.lastIndexOf("/") + 1) ?? "";
   const temp = path ? `${parent}fetch-${crypto.randomUUID()}.part` : undefined;
   const target = new Cmd("/file find where").opt("name", path).build();
@@ -763,6 +771,7 @@ async function fetchResult(cmd: Cmd, ctx: ToolContext, path?: string, structured
   if (temp) cmd.set("dst-path", temp);
   const request = cmd.raw("as-value").jsonResult(true);
   const transfer = new Cmd(":if (");
+  if (fileGuard) transfer.raw(fileGuard).raw(path ? "and" : undefined);
   if (path) {
     if (parent) {
       const dir = new Cmd("/file find where")
@@ -770,22 +779,24 @@ async function fetchResult(cmd: Cmd, ctx: ToolContext, path?: string, structured
         .raw("and (type=directory or type=disk)");
       transfer.raw(`([:len [${dir.build()}]]=1) and`);
     }
-    transfer
-      .raw(`([:len [${target}]]=0) and ([:len [${staged}]]=0)`)
-      .raw(") do={")
-      .raw(request)
-      .raw('} else={ :put "occupied" }');
+    transfer.raw(`([:len [${target}]]=0) and ([:len [${staged}]]=0)`);
   }
+  const guarded = path || fileGuard;
+  if (guarded) transfer.raw(") do={").raw(request).raw('} else={ :put "occupied" }');
   const uncertain = path
     ? `Error: Download unconfirmed. Inspect the destination and ${temp!.slice(parent.length)} in the same directory before retrying.`
-    : "Error: HTTPS request unconfirmed. Verify the destination before retrying.";
+    : fileGuard
+      ? "Error: Upload unconfirmed. Check the remote file before retrying."
+      : "Error: HTTPS request unconfirmed. Verify the destination before retrying.";
   try {
     const raw = (
-      await executeMikrotikCommand(path ? transfer.build() : request, ctx, { maxMs: 15000 })
+      await executeMikrotikCommand(guarded ? transfer.build() : request, ctx, { maxMs: 15000 })
     ).trim();
+    if (fileGuard && raw === "occupied")
+      return "Error: Check the file path, source size and any required SSH pin and host validation settings. No transfer started.";
     if (path && raw === "occupied")
       return "Error: Expected an existing parent and unused file path. No request sent.";
-    const meta = fetchMetadata.parse(JSON.parse(raw));
+    const meta = (fileGuard ? fileMetadata : fetchMetadata).parse(JSON.parse(raw));
     if (!path) return JSON.stringify(meta);
     // Fetch can overwrite a destination created during the request. Rename only
     // a finished sibling transfer and verify exact bytes, not rounded KiB.
@@ -877,7 +888,9 @@ async function fetchFromRouter(
   const dnsVrf = !url && !ip && vrf;
   if (dnsVrf && probe?.host && probe?.host.toLowerCase() !== address.toLowerCase())
     return "Error: Use IP@VRF with a separate virtual host.";
-  const endpoint = dnsVrf ? `${probe?.mode}://${address}${probe?.src_path ?? "/"}` : url?.href;
+  // 7.26rc4 rejects a separate src-path as a conflicting URI path, even without url.
+  const authority = probe?.host ?? (ip === 6 ? `[${address}]` : address);
+  const endpoint = url?.href ?? `${probe?.mode}://${authority}${probe?.src_path ?? "/"}`;
   const destination = ip || urlFamily;
   const source = a.src_address ? isIP(a.src_address) : 0;
   const family = a.ip_type === "ipv4" ? 4 : a.ip_type === "ipv6" ? 6 : 0;
@@ -888,11 +901,8 @@ async function fetchFromRouter(
   const cmd = new Cmd("/tool fetch")
     .opt("url", endpoint)
     .opt("mode", probe?.mode)
-    .opt("address", dnsVrf ? `@${vrf}` : a.address)
+    .opt("address", dnsVrf ? `@${vrf}` : url || ip || probe?.host ? a.address : undefined)
     .opt("port", probe?.port)
-    // Without a URL, RouterOS otherwise checks the resolved IP against the certificate.
-    .opt("host", endpoint ? undefined : (probe?.host ?? (https && !ip ? address : undefined)))
-    .opt("src-path", endpoint ? undefined : probe?.src_path)
     .bool("http-percent-encoding", probe?.http_percent_encoding)
     .set("http-method", a.method)
     .set("http-max-redirect-count", 0)
@@ -1440,16 +1450,141 @@ export const networkToolTools: ToolModule = [
   defineTool({
     name: "fetch_from_router",
     title: "Check an HTTP Endpoint From the Router",
-    annotations: WRITE,
+    annotations: { ...WRITE, openWorldHint: true },
     description:
       "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts by default. For public HTTPS GET endpoints use json_fields for selected diagnostic values. No file, full body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
     inputSchema: fetchInput.shape,
     handler: (input, ctx) => fetchFromRouter(fetchInput.parse(input), ctx),
   }),
   defineTool({
+    name: "transfer_router_file",
+    title: "Transfer one data file with RouterOS Fetch",
+    annotations: { ...DANGEROUS, openWorldHint: true },
+    description:
+      "Use /tool fetch for one authorized SFTP or FTP transfer or a TFTP download. Prefer SFTP with a verified host pin. FTP and TFTP are plaintext, including FTP credentials. Downloads require an unused destination. Uploads can overwrite remote files. Verify the remote file separately. Never put credentials in the reason or retry an uncertain transfer automatically.",
+    inputSchema: {
+      mode: z.enum(["sftp", "ftp", "tftp"]),
+      address: z
+        .union([z.ipv4(), z.ipv6()])
+        .describe("Exact server IP, without a scheme, port or VRF."),
+      port: fetchInput.shape.port,
+      src_path: ordinaryFile.describe(
+        "Relative path on the server for downloads, on the router for uploads.",
+      ),
+      dst_path: ordinaryFile.describe(
+        "Relative path on the router for downloads, on the server for uploads.",
+      ),
+      upload: z
+        .boolean()
+        .default(false)
+        .describe("Upload from RouterOS. May replace the remote file. Unsupported with TFTP."),
+      expected_size_bytes: z
+        .number()
+        .int()
+        .nonnegative()
+        .optional()
+        .describe("For uploads only. Confirm the current local source size in bytes."),
+      ascii: z.boolean().optional().describe("ASCII transfer for FTP or TFTP. Omit for SFTP."),
+      user: httpsRequest.shape.user,
+      password: httpsRequest.shape.password,
+      expected_fingerprint: z
+        .string()
+        .regex(/^SHA256:[A-Za-z0-9+/]{43}$/)
+        .optional()
+        .describe(
+          "Required for SFTP. Independently verified RouterOS known-hosts fingerprint for this server.",
+        ),
+      sftp_known_hosts_ignore: z
+        .literal(false)
+        .optional()
+        .describe("SFTP only. Host verification must stay enabled."),
+      acknowledge_plaintext: z
+        .boolean()
+        .optional()
+        .describe(
+          "Required true for FTP and TFTP. Use only non-sensitive data on a trusted network.",
+        ),
+      duration_seconds: fetchInput.shape.duration_seconds,
+      idle_timeout: fetchInput.shape.idle_timeout,
+      confirm_request: z
+        .string()
+        .describe(
+          "Repeat DOWNLOAD or UPLOAD-REPLACE followed by mode, IP, port, src_path and dst_path separated by spaces. Default ports are 22 for SFTP, 21 for FTP, 69 for TFTP.",
+        ),
+    },
+    async handler(a, ctx) {
+      const port = a.port ?? (a.mode === "sftp" ? 22 : a.mode === "ftp" ? 21 : 69);
+      if (
+        a.confirm_request !==
+        [
+          a.upload ? "UPLOAD-REPLACE" : "DOWNLOAD",
+          a.mode,
+          a.address,
+          port,
+          a.src_path,
+          a.dst_path,
+        ].join(" ")
+      )
+        return "Error: Confirm the exact direction, protocol, destination server, port and paths.";
+      if (a.upload !== (a.expected_size_bytes !== undefined))
+        return "Error: Confirm the exact local source size for uploads only.";
+      if (a.mode === "tftp" && (a.upload || a.user || a.password))
+        return "Error: TFTP supports unauthenticated downloads only.";
+      if (Boolean(a.user) !== Boolean(a.password))
+        return "Error: Supply both the transfer user and password.";
+      const checks: string[] = [];
+      if (a.mode === "sftp") {
+        if (!a.expected_fingerprint || !a.user || a.ascii !== undefined || a.acknowledge_plaintext)
+          return "Error: SFTP requires credentials and a verified host fingerprint. Omit ASCII and plaintext options.";
+        const pin = new Cmd("/ip ssh known-hosts find where")
+          .set("host", a.address)
+          .raw("and")
+          .set("fingerprint", a.expected_fingerprint);
+        // Trusted subnets bypass validation even when sftp-known-hosts-ignore=no.
+        checks.push(
+          "([/ip ssh get known-hosts-validation]=true)",
+          "([:len [/ip ssh get known-hosts-trusted-subnets]]=0)",
+          `([:len [${pin.build()}]]=1)`,
+        );
+      } else if (
+        !a.acknowledge_plaintext ||
+        a.expected_fingerprint ||
+        a.sftp_known_hosts_ignore !== undefined
+      )
+        return "Error: Acknowledge the plaintext transfer and omit SFTP options.";
+      if (a.upload) {
+        const source = new Cmd("/file find where")
+          .set("name", a.src_path)
+          .raw("and type!=directory and type!=disk and")
+          .set("size", a.expected_size_bytes!);
+        checks.push(`([:len [${source.build()}]]=1)`);
+      }
+      const host = isIP(a.address) === 6 ? `[${a.address}]` : a.address;
+      const remote = a.upload ? a.dst_path : a.src_path;
+      const cmd = new Cmd("/tool fetch")
+        .set("url", `${a.mode}://${host}:${port}/${remote}`)
+        .bool("upload", a.upload)
+        .opt("src-path", a.upload ? a.src_path : undefined)
+        .opt("output", a.upload ? undefined : "file")
+        .opt("user", a.user)
+        .opt("password", a.password)
+        .bool("ascii", a.ascii)
+        .bool("sftp-known-hosts-ignore", a.mode === "sftp" ? false : undefined)
+        .set("duration", `${a.duration_seconds}s`)
+        .set("idle-timeout", a.idle_timeout === "none" ? "none" : `${a.idle_timeout}s`);
+      return fetchResult(
+        cmd,
+        ctx,
+        a.upload ? undefined : a.dst_path,
+        true,
+        checks.join(" and ") || "true",
+      );
+    },
+  }),
+  defineTool({
     name: "send_routeros_https_request",
     title: "Send one confirmed HTTPS request from the router",
-    annotations: DANGEROUS,
+    annotations: { ...DANGEROUS, openWorldHint: true },
     description:
       "Use /tool fetch for one authorized HTTPS request with optional request headers, client certificate, authentication or text body. POST, PUT, PATCH and DELETE can change remote data. Confirm the exact method and destination. Never include secrets in the reason. No redirects or inline response bodies. To save the response, confirm a new dst_path under an existing directory. Allow space for the transfer. Failed downloads may leave a .part file. Check the destination before retrying. For an ordinary GET or HEAD probe use fetch_from_router.",
     inputSchema: httpsRequest.shape,

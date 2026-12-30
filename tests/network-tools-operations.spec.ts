@@ -104,13 +104,12 @@ test("fetch accepts separate endpoint fields and still bounds transfers without 
   });
   expect(reply).toBe("status: finished");
   const cmd = command.mock.calls[0]![0];
-  expect(cmd).not.toContain("url=");
+  expect(cmd).not.toMatch(/src-path=| host=/);
   for (const field of [
     "mode=http",
     "address=::1@main",
     "port=8080",
-    "host=example.org",
-    "src-path=/ready",
+    "http://example.org/ready",
     "http-percent-encoding=no",
     "http-max-redirect-count=0 duration=4s idle-timeout=none output=none",
   ])
@@ -124,8 +123,8 @@ test("fetch uses the URL hostname with a pinned address and verifies separate HT
     ],
     [{ url: "https://[::1]:443/", address: "0:0:0:0:0:0:0:1@main", port: 443 }, "port=443"],
     [{ url: "https://example.org", address: "@blue" }, "address=@blue"],
-    [{ mode: "https", address: "example.org", src_path: "/status" }, "host=example.org"],
-    [{ mode: "https", address: "127.0.0.1@main", host: "example.org" }, "host=example.org"],
+    [{ mode: "https", address: "example.org", src_path: "/status" }, "https://example.org/status"],
+    [{ mode: "https", address: "127.0.0.1@main", host: "example.org" }, "https://example.org/"],
   ] as const) {
     command.mockResolvedValueOnce("status: finished");
     expect(
@@ -214,7 +213,152 @@ test("fetch requires the last transfer status to be finished", async () => {
   );
 });
 
+test("separate IPv6 endpoints use a bracketed URI and keep the VRF outside it", async () => {
+  command.mockResolvedValueOnce("status: finished");
+  await run("fetch_from_router", { mode: "http", address: "2001:db8::1@main", src_path: "/ready" });
+  const line = command.mock.calls[0]![0];
+  expect(line).toContain("http://[2001:db8::1]/ready");
+  expect(line).toContain("address=2001:db8::1@main");
+  expect(line).not.toContain("src-path=");
+});
+
+const fileTool = "transfer_router_file";
+const fileArgs = {
+  mode: "sftp",
+  address: "192.0.2.1",
+  src_path: "sample.txt",
+  dst_path: "data/copy.txt",
+  user: "transfer",
+  password: "example-password",
+  expected_fingerprint: `SHA256:${"A".repeat(43)}`,
+  confirm_request: "DOWNLOAD sftp 192.0.2.1 22 sample.txt data/copy.txt",
+};
+test("SFTP checks the active pin inside the download guard and only promotes a finished file", async () => {
+  command
+    .mockResolvedValueOnce('{"status":"finished","downloaded":1,"data":"private"}')
+    .mockResolvedValueOnce("15");
+  const result = await run(fileTool, fileArgs);
+  expect(JSON.parse(z.string().parse(result))).toEqual({
+    status: "finished",
+    downloaded: 1,
+    size_bytes: 15,
+  });
+  const first = command.mock.calls[0]![0];
+  for (const field of [
+    "known-hosts-validation]=true",
+    "known-hosts-trusted-subnets]]=0",
+    "host=192.0.2.1",
+    "fingerprint=SHA256:",
+    "sftp-known-hosts-ignore=no",
+    "sftp://192.0.2.1:22/sample.txt",
+    "upload=no",
+    "dst-path=data/fetch-",
+    "duration=10s idle-timeout=5s",
+  ])
+    expect(first).toContain(field);
+  expect(first).not.toMatch(/src-path=|ascii=|dst-path=data\/copy/);
+  expect(command.mock.calls[1]![0]).toContain("name=data/copy.txt");
+});
+test("uploads require a matching source size and do not claim remote file verification", async () => {
+  command.mockResolvedValueOnce('{"status":"finished","uploaded":1,"password":"secret"}');
+  const result = await run(fileTool, {
+    ...fileArgs,
+    upload: true,
+    expected_size_bytes: 12,
+    confirm_request: fileArgs.confirm_request.replace("DOWNLOAD", "UPLOAD-REPLACE"),
+  });
+  expect(JSON.parse(z.string().parse(result))).toEqual({ status: "finished", uploaded: 1 });
+  const line = command.mock.calls[0]![0];
+  expect(line).toContain("name=sample.txt and type!=directory and type!=disk and size=12");
+  expect(line).toContain("sftp://192.0.2.1:22/data/copy.txt");
+  expect(line).toContain("upload=yes src-path=sample.txt");
+  expect(line).not.toMatch(/dst-path=|output=|file set/);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test.each([
+  ["ftp", 21, true],
+  ["tftp", 69, false],
+] as const)("explicit plaintext %s preserves ASCII mode", async (mode, port, ascii) => {
+  command.mockResolvedValueOnce('{"status":"finished"}').mockResolvedValueOnce("0");
+  const result = await run(fileTool, {
+    mode,
+    address: "192.0.2.1",
+    src_path: "one",
+    dst_path: "two",
+    acknowledge_plaintext: true,
+    ascii,
+    confirm_request: `DOWNLOAD ${mode} 192.0.2.1 ${port} one two`,
+  });
+  expect(JSON.parse(z.string().parse(result)).size_bytes).toBe(0);
+  const line = command.mock.calls[0]![0];
+  expect(line).toContain(`ascii=${ascii ? "yes" : "no"}`);
+  expect(line).not.toMatch(/sftp-known| user=| password=/);
+});
+test("misdirected transfers and incompatible options never reach the router", async () => {
+  for (const changes of [
+    { port: 2222 },
+    { src_path: "other" },
+    { expected_size_bytes: 1 },
+    { expected_fingerprint: undefined },
+    { ascii: false },
+    { password: undefined },
+    { user: undefined },
+    { acknowledge_plaintext: true },
+    {
+      upload: true,
+      confirm_request: fileArgs.confirm_request.replace("DOWNLOAD", "UPLOAD-REPLACE"),
+    },
+  ])
+    expect(await run(fileTool, { ...fileArgs, ...changes })).toMatch(/^Error/);
+  const plain = {
+    mode: "tftp",
+    address: "192.0.2.1",
+    src_path: "one",
+    dst_path: "two",
+    confirm_request: "DOWNLOAD tftp 192.0.2.1 69 one two",
+  };
+  for (const changes of [
+    {},
+    { acknowledge_plaintext: true, user: "guest", password: "unused" },
+    {
+      acknowledge_plaintext: true,
+      upload: true,
+      expected_size_bytes: 0,
+      confirm_request: plain.confirm_request.replace("DOWNLOAD", "UPLOAD-REPLACE"),
+    },
+  ])
+    expect(await run(fileTool, { ...plain, ...changes })).toMatch(/^Error/);
+  for (const invalid of [
+    { sftp_known_hosts_ignore: true },
+    { address: "bad;print" },
+    { src_path: "../key" },
+    { dst_path: "flash/auto.rsc" },
+    { dst_path: "flash/file.npk" },
+  ])
+    await expect(run(fileTool, { ...fileArgs, ...invalid })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test.each(["occupied", "failure: private", '{"status":"failed","data":"private"}'])(
+  "no rename or retry on transfer errors",
+  async (raw) => {
+    command.mockResolvedValueOnce(raw);
+    const result = await run(fileTool, fileArgs);
+    expect(result).toMatch(/^Error:/);
+    expect(result).not.toMatch(/private|sample.txt|example-password/);
+    expect(command).toHaveBeenCalledTimes(1);
+  },
+);
+
 const requestTool = "send_routeros_https_request";
+test("Fetch tools identify their external destinations and retain their risk levels", () => {
+  for (const name of [fileTool, requestTool, "fetch_from_router"]) {
+    const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name);
+    expect(tool?.annotations).toMatchObject({
+      openWorldHint: true,
+      destructiveHint: name !== "fetch_from_router",
+    });
+  }
+});
 const url = "https://example.org/ready";
 const post = { url, method: "post", confirm_request: `POST ${url}` };
 
@@ -446,10 +590,24 @@ test("fetch discovery routes explicit saves and advanced methods to the confirme
   ])
     expect(cliToolForQuery(`/tool/fetch url=https://example.org/data ${suffix}`)).toBe(requestTool);
   expect(cliToolForQuery("/tool fetch url=https://example.org/data")).toBe("fetch_from_router");
+  for (const variant of [
+    "mode=tftp ascii=yes",
+    "url=sftp://192.0.2.1/data user=file",
+    "mode=ftp dst-path=data",
+    "upload=yes",
+    "sftp-known-hosts-ignore=no",
+  ])
+    expect(cliToolForQuery(`/tool fetch ${variant}`)).toBe(fileTool);
 });
 
 test("fetch exposes the separate HTTPS binding for authenticated requests", async () => {
   const { bindings } = await import("../src/tools/operations/coverage");
+  expect(bindings("/tool/fetch", [])).toContainEqual(
+    expect.objectContaining({
+      tool: fileTool,
+      fields: expect.arrayContaining(["ascii", "upload", "sftp-known-hosts-ignore"]),
+    }),
+  );
   expect(bindings("/tool/fetch", [])).toContainEqual(
     expect.objectContaining({
       tool: requestTool,

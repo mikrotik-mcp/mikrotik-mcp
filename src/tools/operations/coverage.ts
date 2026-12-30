@@ -375,7 +375,23 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     ]);
   if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
   if (path === "/snmp/send-trap") add("check_snmp_health", ["oid", "type", "value"]);
-  if (path === "/tool/fetch")
+  if (path === "/tool/fetch") {
+    add("transfer_router_file", [
+      "mode",
+      "address",
+      "port",
+      "src-path",
+      "dst-path",
+      "user",
+      "password",
+      "upload",
+      "ascii",
+      "sftp-known-hosts-ignore",
+      "duration",
+      "idle-timeout",
+      "output",
+      "as-value",
+    ]);
     add("send_routeros_https_request", [
       "output",
       "dst-path",
@@ -398,6 +414,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       "password",
       "certificate",
     ]);
+  }
   if (path === "/tool/snmp-get" || path === "/tool/snmp-walk")
     add("check_snmp_health", [
       "address",

@@ -89,6 +89,21 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## Transfer a data file from or to a router
+
+Use `transfer_router_file` for one authorized [RouterOS Fetch](https://manual.mikrotik.com/docs/cli-reference/tool/fetch/) transfer. For HTTP checks, use `fetch_from_router`. On CHR 7.26rc4, RouterOS rejected a separate remote path even with only a mode and address. The tools put the remote path in the URL and keep the local path separate.
+
+For SFTP, verify the server fingerprint independently. Pin its key with `pin_router_ssh_host` if needed. The router must have [known host validation](https://manual.mikrotik.com/docs/cli-reference/ip/ssh/) enabled and an empty trusted subnet list. The tool checks the pin at transfer time and always sends `sftp-known-hosts-ignore=no`. Supply `user`, `password` and `expected_fingerprint` separately. Keep secrets out of the reason.
+
+| Direction | Source                   | Destination                                         | Example confirmation                                      |
+| --------- | ------------------------ | --------------------------------------------------- | --------------------------------------------------------- |
+| Download  | `src_path` on the server | Unused `dst_path` on the router                     | `DOWNLOAD sftp 192.0.2.2 22 public.txt files/copy.txt`    |
+| Upload    | `src_path` on the router | `dst_path` on the server, possibly replacing a file | `UPLOAD-REPLACE sftp 192.0.2.2 22 out.txt files/copy.txt` |
+
+Use relative paths without a leading slash. For downloads, check available space and the parent directory. The tool stages a temporary file before renaming it and reports the saved size in bytes. Check for a leftover `.part` file after a failure. For uploads, set `upload=true` and confirm `expected_size_bytes` from the local file. A successful response reports RouterOS transfer metadata in rounded KiB. Check the content on the destination server independently before retrying an uncertain upload.
+
+FTP (port 21) and TFTP (port 69) require `acknowledge_plaintext=true`. Reserve them for non-sensitive data on trusted networks. FTP transmits credentials in clear text. TFTP only downloads and takes no credentials. These protocols support `ascii` for text transfers. The RouterOS TFTP server in the test lab matched the request as `/public.txt`, including the leading slash.
+
 ## Save an HTTPS response on the router
 
 For a status check, use `fetch_from_router`. To store a response, use `send_routeros_https_request` with a reviewed HTTPS URL, a new relative `dst_path` under an existing directory and sufficient free space. For example, use the following arguments after creating the `reports` directory and substituting an authorized endpoint.

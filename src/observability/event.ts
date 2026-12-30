@@ -232,7 +232,9 @@ function auditInputFor(tool: string, args: unknown): unknown {
     return { ...args, content_base64: REDACTED };
   if (tool === "test_doh_endpoint") return { url: REDACTED, name: REDACTED };
   if (
-    (tool === "fetch_from_router" || tool === "send_routeros_https_request") &&
+    (tool === "transfer_router_file" ||
+      tool === "fetch_from_router" ||
+      tool === "send_routeros_https_request") &&
     args &&
     typeof args === "object"
   ) {
@@ -244,6 +246,7 @@ function auditInputFor(tool: string, args: unknown): unknown {
       "src_path",
       "dst_path",
       "confirm_request",
+      "expected_fingerprint",
       "http_data",
       "http_header_field",
       "user",
@@ -312,7 +315,8 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
       ? "File transfer failed. Details omitted from activity history."
       : "File transfer response omitted from activity history.";
   if (
-    (name === "fetch_from_router" ||
+    (name === "transfer_router_file" ||
+      name === "fetch_from_router" ||
       name === "send_routeros_https_request" ||
       name === "test_doh_endpoint") &&
     isError

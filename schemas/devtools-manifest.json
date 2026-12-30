@@ -2401,6 +2401,7 @@
         "get_netwatch",
         "remove_netwatch",
         "fetch_from_router",
+        "transfer_router_file",
         "send_routeros_https_request",
         "update_netwatch"
       ]
@@ -14163,6 +14164,14 @@
     },
     {
       "name": "fetch_from_router",
+      "module": "network-tools",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "transfer_router_file",
       "module": "network-tools",
       "group": "System & Ops",
       "noDevice": false,

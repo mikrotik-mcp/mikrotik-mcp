@@ -907,6 +907,13 @@ export function cliToolForQuery(query: string): string | undefined {
     return "backup_certificate";
   if (
     /^\/tool[ \t/]+fetch[ \t]/.test(q) &&
+    /[ \t](?:mode="?(?:sftp|ftp|tftp)"?(?:\s|$)|url="?(?:sftp|ftp|tftp):\/\/|(?:ascii|upload|sftp-known-hosts-ignore)=)/.test(
+      q,
+    )
+  )
+    return "transfer_router_file";
+  if (
+    /^\/tool[ \t/]+fetch[ \t]/.test(q) &&
     /[ \t](?:(?:dst-path|keep-result|certificate|http-auth-scheme|http-data|http-content-encoding|http-header-field|user|password)=|output=file(?:\s|$)|http-method=(?:post|put|patch|delete)(?:\s|$)|as-value(?:\s|$))/.test(
       q,
     )

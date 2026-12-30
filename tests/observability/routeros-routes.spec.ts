@@ -159,7 +159,7 @@ test("protects the review of high-impact operations and never echoes credentials
 });
 test("all reviewed operations expose a live schema with an audit reason when required", async () => {
   const catalog = await call();
-  expect(catalog.operations).toHaveLength(104);
+  expect(catalog.operations).toHaveLength(105);
   for (const op of catalog.operations) {
     const url = new URL(`https://lab.invalid/api/routeros/schema?tool=${op.name}`);
     const res = await routerosRoutes(new Request(url), url);
@@ -296,6 +296,32 @@ test("confirmed HTTPS review masks secrets and binds the exact body", async () =
   expect(JSON.stringify(summary)).not.toMatch(/private|alice/);
   expect(
     (await call({ ...body, confirmation, args: { ...args, http_data: "changed" } })).status,
+  ).toBe(409);
+  configure({ dashboard: { files: false } });
+  expect((await call()).operations).not.toContainEqual(expect.objectContaining({ name: tool }));
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("file transfers require file access and review binds both paths", async () => {
+  const tool = "transfer_router_file";
+  const args = {
+    mode: "sftp",
+    address: "192.0.2.1",
+    src_path: "private.txt",
+    dst_path: "copy.txt",
+    user: "alice",
+    password: "private",
+    expected_fingerprint: `SHA256:${"A".repeat(43)}`,
+    confirm_request: "DOWNLOAD sftp 192.0.2.1 22 private.txt copy.txt",
+    reason: "Receive one fixture",
+  };
+  const body = { device: "lab", tool, args };
+  const { confirmation, summary } = await review(body);
+  expect(confirmation).toBeTruthy();
+  expect(summary.mode).toBe("sftp");
+  expect(JSON.stringify(summary)).not.toMatch(/private|alice|192\.0|copy\.txt|SHA256/);
+  expect(
+    (await call({ ...body, confirmation, args: { ...args, dst_path: "changed.txt" } })).status,
   ).toBe(409);
   configure({ dashboard: { files: false } });
   expect((await call()).operations).not.toContainEqual(expect.objectContaining({ name: tool }));

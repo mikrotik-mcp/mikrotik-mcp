@@ -32,6 +32,33 @@ test.each([true, false])(
   },
 );
 
+test.each([true, false])("omits server and file details even when broad=%s", (broad) => {
+  const name = "transfer_router_file";
+  const args = {
+    mode: "sftp",
+    address: "192.0.2.1",
+    src_path: "private",
+    dst_path: "private.txt",
+    confirm_request: "private",
+    user: "alice",
+    password: "private",
+    expected_fingerprint: "private",
+  };
+  const expected = Object.fromEntries(
+    Object.keys(args).map((k) => [k, k === "mode" ? "sftp" : REDACTED]),
+  );
+  expect(auditArguments(name, args, broad)).toEqual(expected);
+  expect(auditArguments("invoke_tool", { name, arguments: args }, broad)).toEqual({
+    name,
+    arguments: expected,
+  });
+  expect(auditOutput(name, args, "private", true)).not.toContain("private");
+  expect(
+    redactSecrets(
+      ':if (true) do={ :put [/tool fetch url="sftp://192.0.2.1/private" user=alice password=private] }',
+    ),
+  ).toBe("/tool fetch [request omitted]");
+});
 test.each([true, false])("omits confirmed HTTPS request data even when broad=%s", (broad) => {
   const name = "send_routeros_https_request";
   const args = {
