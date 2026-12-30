@@ -33604,7 +33604,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix. Does not list leases or DHCP clients.",
+      "description": "Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix or gateway. Does not list leases or DHCP clients.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -33613,6 +33613,20 @@
             "type": "string",
             "format": "cidrv4",
             "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+          },
+          "gateway": {
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+            "type": "boolean"
           }
         }
       }
@@ -33754,7 +33768,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. Returns stable IDs, lease status and addressing without client scripts.",
+      "description": "Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. By default returns stable IDs, lease status and addressing without client scripts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -33782,11 +33796,22 @@
               "offered",
               "bound",
               "authorizing",
-              "conflict",
-              "busy"
+              "conflict"
             ]
           },
+          "print_mode": {
+            "description": "Default detail. Active changes columns and keeps waiting rows. Terse shows up to 100 matches and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list", "active"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+            "type": "boolean"
+          },
           "dynamic": {
+            "type": "boolean"
+          },
+          "disabled": {
             "type": "boolean"
           }
         }
@@ -36796,7 +36821,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv6 DHCPv6 server bindings (`/ipv6 dhcp-server binding`) — both static (manually created via add_ipv6_dhcp_binding) and dynamic (auto-leased) client prefix/address assignments. Use to audit which clients have received delegated prefixes and inspect DUID-to-prefix mappings. For server configuration detail use get_ipv6_dhcp_server; to delete a binding use remove_ipv6_dhcp_binding. Returns all matching bindings; filterable by server name, DUID substring, or dynamic-only.",
+      "description": "Lists IPv6 DHCPv6 server bindings (`/ipv6 dhcp-server binding`) — both static (manually created via add_ipv6_dhcp_binding) and dynamic (auto-leased) client prefix/address assignments. Use to audit which clients have received delegated prefixes and inspect DUID-to-prefix mappings. For server configuration detail use get_ipv6_dhcp_server; to delete a binding use remove_ipv6_dhcp_binding. Use duid and iaid together for an exact association. Use duid_filter alone for a pattern.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36809,6 +36834,61 @@
           },
           "dynamic_only": {
             "default": false,
+            "type": "boolean"
+          },
+          "duid": {
+            "description": "Exact DUID including the 0x prefix. Omit duid_filter.",
+            "type": "string",
+            "pattern": "^0x(?:[\\da-fA-F]{2})+$"
+          },
+          "iaid": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:[0-9]+|0x[0-9a-fA-F]+)$"
+              }
+            ]
+          },
+          "ia_type": {
+            "type": "string",
+            "enum": ["pd", "na"]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["waiting", "offered", "bound"]
+          },
+          "print_mode": {
+            "description": "Default detail. Active changes columns and keeps waiting rows. Terse shows up to 100 matches and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list", "active"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+            "type": "boolean"
+          },
+          "dynamic": {
+            "type": "boolean"
+          },
+          "disabled": {
             "type": "boolean"
           }
         }

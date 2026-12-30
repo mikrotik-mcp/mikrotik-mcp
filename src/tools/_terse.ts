@@ -4,7 +4,13 @@ import { containerColumns } from "./_container-safety";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, hasConsoleError, isEmpty, whereClause, quoted, quoteValue } from "../core/routeros";
-import { nativePrintModes, routePrintModes, bridgePortPrintModes } from "../core/routeros-menus";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import {
+  dhcpPrintModes,
+  nativePrintModes,
+  routePrintModes,
+  bridgePortPrintModes,
+} from "../core/routeros-menus";
 import { redactSecrets } from "../utils";
 import { redactContainerText } from "../utils/container-redaction";
 
@@ -77,6 +83,61 @@ export const addressPrintInput = {
     .describe("Exact address and prefix. Omit address_filter."),
 };
 
+export const dhcpPrintInput = {
+  print_mode: z
+    .enum(dhcpPrintModes)
+    .optional()
+    .describe(
+      "Default detail. Active changes columns and keeps waiting rows. Terse shows up to 100 matches and 16 KiB.",
+    ),
+  show_ids: addressPrintInput.show_ids,
+  dynamic: z.boolean().optional(),
+  disabled: z.boolean().optional(),
+};
+
+type DhcpMenu = "/ip dhcp-server lease" | "/ip dhcp-server network" | "/ipv6 dhcp-server binding";
+const leaseFields =
+  "address,mac-address,server,host-name,status,dynamic,disabled,expires-after,rate-limit,comment";
+
+/** Keep IPv4 lease projections fixed across native layouts and the RouterOS 6 fallback. */
+export async function printDhcp(
+  menu: DhcpMenu,
+  where: Cmd,
+  options: { print_mode?: (typeof dhcpPrintModes)[number]; show_ids?: boolean },
+  ctx: ToolContext,
+) {
+  const mode = options.print_mode ?? "detail";
+  const ids = options.show_ids ?? mode !== "value-list";
+  if (mode === "value-list" && ids)
+    return "Error: RouterOS omits IDs in value-list. Choose brief, detail or terse with show_ids.";
+  const legacy = menu !== "/ipv6 dhcp-server binding" && (await isRouterOS6(ctx));
+  if (legacy && (mode !== "detail" || !ids))
+    return "Error: Native DHCP layouts require RouterOS 7. Use the default read on RouterOS 6.";
+  const filter = where.build();
+  const clause = filter === "where" ? "" : ` ${filter}`;
+  if (mode === "terse") return tersePrint(menu, clause, ctx, ids);
+  const lease = menu === "/ip dhcp-server lease";
+  const fields =
+    mode === "active"
+      ? "status,active-address,active-mac-address,active-server,expires-after,last-seen"
+      : leaseFields;
+  const cmd = new Cmd(`${menu} print`)
+    .raw(mode)
+    .raw(ids ? "show-ids" : undefined)
+    .raw(lease ? "without-paging" : undefined);
+  if (lease && !legacy) cmd.set("proplist", fields);
+  cmd.raw(clause.trim());
+  const read = legacy ? legacyPrint(cmd.build(), lease ? `.id,${fields}` : undefined) : cmd.build();
+  const output = await executeMikrotikCommand(read, ctx, { maxMs: 15000 });
+  if (hasConsoleError(output)) return "Error: Failed to list DHCP entries.";
+  if (menu === "/ipv6 dhcp-server binding")
+    return isEmpty(output)
+      ? "No DHCPv6 bindings found matching the criteria."
+      : `DHCPV6 BINDINGS:\n\n${redactSecrets(output)}`;
+  if (isEmpty(output)) return lease ? "No matching leases." : "No matching DHCP networks.";
+  return redactSecrets(output);
+}
+
 export const routePrintInput = {
   print_mode: z
     .enum(routePrintModes)
@@ -139,13 +200,18 @@ export const terse = z
   .optional()
   .describe("Return redacted native terse layout for the first 100 matches, capped at 16 KiB.");
 export async function tersePrint(
-  menu: keyof typeof inventoryLabels | "/container" | "/system health",
+  menu: keyof typeof inventoryLabels | DhcpMenu | "/container" | "/system health",
   where: string,
   ctx: ToolContext,
   showIds = false,
 ) {
   // Use the console so REST cannot normalize field names or quoting.
-  const columns = menu === "/container" ? ` proplist=${containerColumns(ctx)}` : "";
+  const columns =
+    menu === "/container"
+      ? ` proplist=${containerColumns(ctx)}`
+      : menu === "/ip dhcp-server lease"
+        ? ` proplist=${leaseFields}`
+        : "";
   const cmd = `:do { :local ids [${menu} find${where}]; :if ([:len $ids]>0) do={ ${menu} print terse without-paging${showIds ? " show-ids" : ""} from=[:pick $ids 0 100]${columns} }; :if ([:len $ids]>100) do={:put "# more rows omitted"} }`;
   const raw = await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 });
   if (hasConsoleError(raw)) return "Error: Terse inventory read failed.";

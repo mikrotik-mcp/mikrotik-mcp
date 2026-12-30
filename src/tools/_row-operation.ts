@@ -21,8 +21,9 @@ export function peerHintWrite(cmd: Cmd, id: string) {
 }
 
 // Shared leases can omit the server property entirely on RouterOS 7.25.3.
+export const sharedLeaseCondition = "(!server or server=all)";
 export function matchLeaseServer(cmd: Cmd, server?: string) {
-  return server === "all" ? cmd.raw("(!server or server=all)") : cmd.opt("server", server);
+  return server === "all" ? cmd.raw(sharedLeaseCondition) : cmd.opt("server", server);
 }
 
 /** Never replay a name or MAC search inside a write. New matches could join between calls. */

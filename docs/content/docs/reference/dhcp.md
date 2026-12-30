@@ -164,11 +164,14 @@ Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by n
 
 **List IPv4 DHCP Networks** · Risk: **read**
 
-Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix. Does not list leases or DHCP clients.
+Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix or gateway. Does not list leases or DHCP clients.
 
-| Parameter | Required | Definition                                                                                                                                                                                             |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `network` | No       | `{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}` |
+| Parameter    | Required | Definition                                                                                                                                                                                             |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `network`    | No       | `{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}` |
+| `gateway`    | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                           |
+| `print_mode` | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                             |
+| `show_ids`   | No       | Include RouterOS IDs. Defaults to true except in value-list, which omits IDs. `{"type":"boolean"}`                                                                                                     |
 
 ## add_dhcp_alert
 
@@ -212,15 +215,18 @@ Change the interface, timeout, trusted server MACs or on_alert script. Confirm a
 
 **List DHCP leases** · Risk: **read**
 
-Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. Returns stable IDs, lease status and addressing without client scripts.
+Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. By default returns stable IDs, lease status and addressing without client scripts.
 
-| Parameter     | Required | Definition                                                                                                                                                                   |
-| ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server`      | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
-| `address`     | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `mac_address` | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                            |
-| `status`      | No       | `{"type":"string","enum":["waiting","testing","declined","offered","bound","authorizing","conflict","busy"]}`                                                                |
-| `dynamic`     | No       | `{"type":"boolean"}`                                                                                                                                                         |
+| Parameter     | Required | Definition                                                                                                                                                                           |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server`      | No       | `{"type":"string","minLength":1}`                                                                                                                                                    |
+| `address`     | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`         |
+| `mac_address` | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                    |
+| `status`      | No       | `{"type":"string","enum":["waiting","testing","declined","offered","bound","authorizing","conflict"]}`                                                                               |
+| `print_mode`  | No       | Default detail. Active changes columns and keeps waiting rows. Terse shows up to 100 matches and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list","active"]}` |
+| `show_ids`    | No       | Include RouterOS IDs. Defaults to true except in value-list, which omits IDs. `{"type":"boolean"}`                                                                                   |
+| `dynamic`     | No       | `{"type":"boolean"}`                                                                                                                                                                 |
+| `disabled`    | No       | `{"type":"boolean"}`                                                                                                                                                                 |
 
 ## update_dhcp_lease
 

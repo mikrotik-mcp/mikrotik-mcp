@@ -19,18 +19,21 @@
     },
     "status": {
       "type": "string",
-      "enum": [
-        "waiting",
-        "testing",
-        "declined",
-        "offered",
-        "bound",
-        "authorizing",
-        "conflict",
-        "busy"
-      ]
+      "enum": ["waiting", "testing", "declined", "offered", "bound", "authorizing", "conflict"]
+    },
+    "print_mode": {
+      "description": "Default detail. Active changes columns and keeps waiting rows. Terse shows up to 100 matches and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list", "active"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+      "type": "boolean"
     },
     "dynamic": {
+      "type": "boolean"
+    },
+    "disabled": {
       "type": "boolean"
     }
   }

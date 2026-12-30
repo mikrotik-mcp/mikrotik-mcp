@@ -12,6 +12,75 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test("DHCP print preserves exact scope and does not turn active columns into a status filter", async () => {
+  command.mockResolvedValue("*1 waiting");
+  await run("list_dhcp_leases", {
+    server: "all",
+    print_mode: "active",
+    dynamic: false,
+    disabled: false,
+  });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/ip dhcp-server lease print active show-ids without-paging proplist=status,active-address,active-mac-address,active-server,expires-after,last-seen where (!server or server=all) dynamic=no disabled=no",
+  );
+  await run("list_dhcp_networks", { print_mode: "value-list", gateway: "192.0.2.1" });
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/ip dhcp-server network print value-list where gateway=192.0.2.1",
+  );
+  await run("list_dhcp_leases", { print_mode: "terse", server: "Lab" });
+  expect(command.mock.calls[2]?.[0]).toContain("find where server=Lab");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "from=[:pick $ids 0 100] proplist=address,mac-address,server,host-name,status,dynamic,disabled,expires-after,rate-limit,comment",
+  );
+});
+test("DHCPv6 matches a single association including IAID zero and keeps pattern reads", async () => {
+  command.mockResolvedValue("*3 waiting");
+  const duid = "0x00030001020000000011";
+  await run("list_ipv6_dhcp_bindings", {
+    duid,
+    iaid: 0,
+    ia_type: "na",
+    address: "2001:db8::5",
+    status: "waiting",
+    dynamic: false,
+    show_ids: false,
+  });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/ipv6 dhcp-server binding print detail where duid=0x00030001020000000011 iaid=0 ia-type=na address=2001:db8::5 status=waiting dynamic=no",
+  );
+  await run("list_ipv6_dhcp_bindings", { duid_filter: "0011", dynamic_only: true });
+  expect(command.mock.calls[1]?.[0]).toContain('where duid~"0011" dynamic=yes');
+  command.mockResolvedValueOnce("failure: no permission");
+  expect(await run("list_ipv6_dhcp_bindings")).toContain("Error:");
+});
+test("invalid lease filters stop before reading the router", async () => {
+  for (const args of [
+    { status: "declined" },
+    { duid: "0003" },
+    { iaid: "0x100000000" },
+    { ia_type: "invalid" },
+  ])
+    await expect(run("list_ipv6_dhcp_bindings", args)).rejects.toThrow();
+  await expect(run("list_dhcp_leases", { status: "busy" })).rejects.toThrow();
+  for (const args of [
+    { duid: "0x0003", duid_filter: "00" },
+    { dynamic: false, dynamic_only: true },
+    { show_ids: true, print_mode: "value-list" },
+  ])
+    expect(await run("list_ipv6_dhcp_bindings", args)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+test("generic lease filters include omitted server properties and reject unsupported statuses", async () => {
+  const menu = "/ip/dhcp-server/lease";
+  command.mockResolvedValue('{"total":1,"rows":[{".id":"*1","status":"waiting"}]}');
+  await run("read_routeros_table", { menu, filters: [{ field: "server", value: "all" }] });
+  expect(command.mock.calls[0]?.[0]).toContain("where (!server or server=all)");
+  expect(
+    await run("read_routeros_table", { menu, filters: [{ field: "status", value: "busy" }] }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("filters DHCP networks by exact prefix", async () => {
   command.mockResolvedValueOnce("address=192.0.2.0/24");
   expect(await run("list_dhcp_networks", { network: "192.0.2.0/24" })).toContain("192.0.2.0/24");

@@ -101,6 +101,20 @@ test("positional and named get selectors preserve every public property and row 
   }
 });
 
+test("DHCP layout suggestions reject unsupported predicates without dropping them", () => {
+  for (const query of [
+    "/ip dhcp-server lease print brief where status=busy",
+    "/ip dhcp-server lease print active where status=busy",
+    "/ipv6 dhcp-server binding print terse where status=testing",
+    "/ipv6 dhcp-server binding print brief where duid=00",
+    "/ipv6 dhcp-server binding print detail where iaid=4294967296",
+    "/ip dhcp-server network print detail where disabled",
+    "/ip dhcp-server network print value-list show-ids",
+    "/ip dhcp-server lease print terse where dynamic and !dynamic",
+  ])
+    expect(printSelection(query)).toBeUndefined();
+});
+
 test("bridge selection rejects partial, conflicting or invalid conditions", () => {
   for (const query of [
     "/interface bridge print detail where vlan-filtering=no and vlan-filtering=yes",

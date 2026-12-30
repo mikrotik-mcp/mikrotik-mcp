@@ -12,6 +12,61 @@
     "dynamic_only": {
       "default": false,
       "type": "boolean"
+    },
+    "duid": {
+      "description": "Exact DUID including the 0x prefix. Omit duid_filter.",
+      "type": "string",
+      "pattern": "^0x(?:[\\da-fA-F]{2})+$"
+    },
+    "iaid": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[0-9]+|0x[0-9a-fA-F]+)$"
+        }
+      ]
+    },
+    "ia_type": {
+      "type": "string",
+      "enum": ["pd", "na"]
+    },
+    "address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        },
+        {
+          "type": "string",
+          "format": "cidrv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["waiting", "offered", "bound"]
+    },
+    "print_mode": {
+      "description": "Default detail. Active changes columns and keeps waiting rows. Terse shows up to 100 matches and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list", "active"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+      "type": "boolean"
+    },
+    "dynamic": {
+      "type": "boolean"
+    },
+    "disabled": {
+      "type": "boolean"
     }
   }
 }

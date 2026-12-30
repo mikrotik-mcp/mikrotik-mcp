@@ -1852,6 +1852,11 @@ Start without `fields` to discover the OID names available on this device. Then 
 
 For [DHCP leases](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/lease/) and [IPv6 bindings](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/binding/), `print_mode: "active"` changes the displayed columns. Waiting rows remain visible. Add `filters: [{"field":"status","value":"bound"}]` to select bound rows.
 
+Use `list_dhcp_networks`, `list_dhcp_leases` or `list_ipv6_dhcp_bindings` for native `brief`, `detail`, `terse` and `value-list` layouts. The default is `detail` with IDs. RouterOS omits IDs in `value-list`. Terse output stops at 100 matches or 16 KiB.
+
+- For IPv4 use `{"server":"all","dynamic":false,"print_mode":"active"}` to show active columns for shared static leases, including rows without a stored server. Omit `server` to include leases assigned to specific servers too. Use `status: "bound"` to select bound leases.
+- For DHCPv6 use `{"duid":"0x00030001020000000011","iaid":"0x11","ia_type":"pd"}` to select a delegated prefix when one client has several associations. Use `ia_type: "na"` for an address. `iaid: 0` is valid. Use `duid_filter` instead of `duid` for a pattern.
+
 For `/certificate` use `entry_type: "active"` or `entry_type: "inactive"`. RouterOS selects the certificates before counting, grouping or paging. Both selections exclude unsigned templates. Omit `entry_type` to include templates.
 
 ## Read OpenFlow counters and interrupt distribution

@@ -3,7 +3,16 @@ import { z } from "zod";
 import { copyDhcpRow } from "./_checked-write";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
-import { dhcp6LeaseTime, routeDistance } from "../core/schema";
+import { printDhcp, dhcpPrintInput } from "./_terse";
+import {
+  dhcpIaid,
+  dhcpDuid,
+  dhcpIaType,
+  dhcpBindingAddress,
+  dhcpBindingStatus,
+  dhcp6LeaseTime,
+  routeDistance,
+} from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -218,17 +227,7 @@ export const ipv6DhcpServerTools: ToolModule = [
       prefix_pool: z.string().trim().min(1).optional(),
       prefix: z.string().optional().describe("Delegated prefix, e.g. '2001:db8:1::/64'"),
       duid: z.string().trim().min(1).describe("Client DUID the binding matches"),
-      iaid: z
-        .union([
-          z.uint32(),
-          z
-            .string()
-            .trim()
-            .regex(/^(?:[0-9]+|0x[0-9a-fA-F]+)$/)
-            .refine((v) => Number(v) <= 4294967295, "Expected a 32-bit IAID"),
-        ])
-        .optional()
-        .describe("Identity association ID. Required unless copying."),
+      iaid: dhcpIaid.optional().describe("Identity association ID. Required unless copying."),
       server: z.string().optional().describe("DHCPv6 server name, or 'all'"),
       life_time: z.string().optional(),
       comment: z.string().optional(),
@@ -288,26 +287,35 @@ export const ipv6DhcpServerTools: ToolModule = [
       "and dynamic (auto-leased) client prefix/address assignments. " +
       "Use to audit which clients have received delegated prefixes and inspect DUID-to-prefix mappings. " +
       "For server configuration detail use get_ipv6_dhcp_server; to delete a binding use remove_ipv6_dhcp_binding. " +
-      "Returns all matching bindings; filterable by server name, DUID substring, or dynamic-only.",
+      "Use duid and iaid together for an exact association. Use duid_filter alone for a pattern.",
     inputSchema: {
       server_filter: z.string().optional(),
       duid_filter: z.string().optional(),
       dynamic_only: z.boolean().default(false),
+      duid: dhcpDuid.optional().describe("Exact DUID including the 0x prefix. Omit duid_filter."),
+      iaid: dhcpIaid.optional(),
+      ia_type: dhcpIaType.optional(),
+      address: dhcpBindingAddress.optional(),
+      status: dhcpBindingStatus.optional(),
+      ...dhcpPrintInput,
     },
     async handler(a, ctx) {
       ctx.info("Listing DHCPv6 bindings");
-      const filters: string[] = [];
-      if (a.server_filter) filters.push(`server=${quoted(a.server_filter)}`);
-      if (a.duid_filter) filters.push(`duid~${quoted(a.duid_filter)}`);
-      if (a.dynamic_only) filters.push("dynamic=yes");
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server binding print detail show-ids${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No DHCPv6 bindings found matching the criteria."
-        : `DHCPV6 BINDINGS:\n\n${result}`;
+      if (a.duid && a.duid_filter) return "Error: Choose duid or duid_filter.";
+      if (a.dynamic_only && a.dynamic === false)
+        return "Error: dynamic_only conflicts with dynamic=false.";
+      const where = new Cmd("where");
+      if (a.server_filter) where.raw(`server=${quoted(a.server_filter)}`);
+      if (a.duid_filter) where.raw(`duid~${quoted(a.duid_filter)}`);
+      where
+        .opt("duid", a.duid)
+        .opt("iaid", a.iaid)
+        .opt("ia-type", a.ia_type)
+        .opt("address", a.address)
+        .opt("status", a.status)
+        .bool("dynamic", a.dynamic_only ? true : a.dynamic)
+        .bool("disabled", a.disabled);
+      return printDhcp("/ipv6 dhcp-server binding", where, a, ctx);
     },
   }),
 

@@ -11,7 +11,8 @@ import {
 import { z } from "zod";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
-import { accountingStatus } from "../core/schema";
+import { sharedLeaseCondition } from "./_row-operation";
+import { accountingStatus, validDhcpStatus } from "../core/schema";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
@@ -785,6 +786,8 @@ export const inventoryTools: ToolModule = [
           !profilePrice.safeParse(value).success
         )
           return `Error: ${profilePrice.description}`;
+        if (field === "status" && !validDhcpStatus(a.menu, value))
+          return "Error: Invalid DHCP status for this menu.";
         if (filePrefix && field === "name" && typeof value === "string") {
           filters.push({ field, value: filePrefix + value });
           continue;
@@ -822,12 +825,14 @@ export const inventoryTools: ToolModule = [
       const conditions = filters.map(({ field, value }) =>
         typeof value === "boolean"
           ? new Cmd("").switch(column(field), value).build().trim()
-          : session && field === "status"
-            ? `(${quoted(value)} in status)`
-            : // Bare file= is also a print output option. Keep it inside the predicate.
-              field === "file"
-              ? `(file=${quoted(value)})`
-              : `${column(field)}=${quoted(value)}`,
+          : a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all"
+            ? sharedLeaseCondition
+            : session && field === "status"
+              ? `(${quoted(value)} in status)`
+              : // Bare file= is also a print output option. Keep it inside the predicate.
+                field === "file"
+                ? `(file=${quoted(value)})`
+                : `${column(field)}=${quoted(value)}`,
       );
       const nativeOrder = a.order_scope === "table";
       const protocolIds = (read: string) =>

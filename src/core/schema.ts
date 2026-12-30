@@ -49,6 +49,37 @@ export const flowCache = z
   .describe("Flow cache size. Use a power of two from 1k through 32M.");
 export const flowTimeout = wholeSecondTimer("30m", 1);
 export const accountingInterval = wholeSecondTimer("0s");
+export const dhcpIaid = z.union([
+  z.uint32(),
+  z
+    .string()
+    .trim()
+    .regex(/^(?:[0-9]+|0x[0-9a-fA-F]+)$/)
+    .refine((v) => Number(v) <= 4294967295, "Expected a 32-bit IAID"),
+]);
+export const dhcpDuid = z
+  .string()
+  .regex(/^0x(?:[\da-fA-F]{2})+$/, "Use a 0x-prefixed DUID in hexadecimal octets");
+export const dhcpBindingAddress = z.union([z.ipv6(), z.cidrv6()]);
+export const dhcpIaType = z.enum(["pd", "na"]);
+export const dhcpLeaseStatus = z.enum([
+  "waiting",
+  "testing",
+  "declined",
+  "offered",
+  "bound",
+  "authorizing",
+  "conflict",
+]);
+export const dhcpBindingStatus = z.enum(["waiting", "offered", "bound"]);
+
+/** Invalid statuses fail the entire print or find on RouterOS. */
+export function validDhcpStatus(menu: string, value: unknown) {
+  if (menu === "/ip/dhcp-server/lease") return dhcpLeaseStatus.safeParse(value).success;
+  if (menu === "/ipv6/dhcp-server/binding") return dhcpBindingStatus.safeParse(value).success;
+  return true;
+}
+
 export const dhcpLeaseTime = wholeSecondTimer("30m", 1);
 export const dhcp6LeaseTime = wholeSecondTimer("3d");
 export const dhcpBootpTime = wholeSecondTimer("lease-time")

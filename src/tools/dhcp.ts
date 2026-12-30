@@ -1,6 +1,7 @@
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
+  dhcpLeaseStatus,
   dhcpLeaseTime,
   dhcpBootpTime,
   dhcpDelay,
@@ -11,7 +12,7 @@ import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-wri
 import { createPool } from "./ip-pool";
 import { setupDhcpServer } from "./_dhcp-setup";
 import { rowOperation, matchLeaseServer } from "./_row-operation";
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { printDhcp, dhcpPrintInput, addressPrintInput } from "./_terse";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
@@ -349,17 +350,16 @@ export const dhcpTools: ToolModule = [
     title: "List IPv4 DHCP Networks",
     annotations: READ,
     description:
-      "Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix. Does not list leases or DHCP clients.",
-    inputSchema: { network: z.cidrv4().optional() },
+      "Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix or gateway. Does not list leases or DHCP clients.",
+    inputSchema: {
+      network: z.cidrv4().optional(),
+      gateway: z.ipv4().optional(),
+      print_mode: addressPrintInput.print_mode,
+      show_ids: addressPrintInput.show_ids,
+    },
     async handler(a, ctx) {
-      const cmd = new Cmd("/ip dhcp-server network print detail show-ids");
-      if (a.network) cmd.raw("where").set("address", a.network);
-      const result = await executeMikrotikCommand(
-        (await isRouterOS6(ctx)) ? legacyPrint(cmd.build()) : cmd.build(),
-        ctx,
-      );
-      if (looksLikeError(result)) return "Error: Failed to list DHCP networks.";
-      return isEmpty(result) ? "No matching DHCP networks." : result;
+      const where = new Cmd("where").opt("address", a.network).opt("gateway", a.gateway);
+      return printDhcp("/ip dhcp-server network", where, a, ctx);
     },
   }),
   defineTool({
@@ -479,48 +479,22 @@ export const dhcpTools: ToolModule = [
     title: "List DHCP leases",
     annotations: READ,
     description:
-      "Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. Returns stable IDs, lease status and addressing without client scripts.",
+      "Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. By default returns stable IDs, lease status and addressing without client scripts.",
     inputSchema: {
       server: z.string().trim().min(1).optional(),
       address: z.ipv4().optional(),
       mac_address: z.mac().optional(),
-      status: z
-        .enum([
-          "waiting",
-          "testing",
-          "declined",
-          "offered",
-          "bound",
-          "authorizing",
-          "conflict",
-          "busy",
-        ])
-        .optional(),
-      dynamic: z.boolean().optional(),
+      status: dhcpLeaseStatus.optional(),
+      ...dhcpPrintInput,
     },
     async handler(a, ctx) {
-      const legacy = await isRouterOS6(ctx);
-      const cmd = new Cmd("/ip dhcp-server lease print detail show-ids without-paging");
-      const fields =
-        "address,mac-address,server,host-name,status,dynamic,disabled,expires-after,rate-limit,comment";
-      if (!legacy) cmd.set("proplist", fields);
       const where = matchLeaseServer(new Cmd("where"), a.server)
         .opt("address", a.address)
         .opt("mac-address", a.mac_address)
         .opt("status", a.status)
         .bool("dynamic", a.dynamic)
-        .build();
-      if (where !== "where") cmd.raw(where);
-      const out = await executeMikrotikCommand(
-        legacy ? legacyPrint(cmd.build(), `.id,${fields}`) : cmd.build(),
-        ctx,
-        { maxMs: 15000 },
-      );
-      return looksLikeError(out)
-        ? "Error: Unable to read leases."
-        : isEmpty(out)
-          ? "No matching leases."
-          : out;
+        .bool("disabled", a.disabled);
+      return printDhcp("/ip dhcp-server lease", where, a, ctx);
     },
   }),
   rowOperation({

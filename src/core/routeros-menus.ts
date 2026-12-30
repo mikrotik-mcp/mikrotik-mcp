@@ -1113,6 +1113,7 @@ export const settingsOidMenus = new Set([
 // RouterOS reports device-dependent type labels such as bond, macvlan and vxlan.
 export const interfaceTypePattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 export const nativePrintModes = ["brief", "detail", "terse", "value-list"] as const;
+export const dhcpPrintModes = [...nativePrintModes, "active"] as const;
 export const routePrintModes = [...nativePrintModes, "stats"] as const;
 export const bridgePortPrintModes = [...nativePrintModes, "stats", "debug"] as const;
 const bridgeMemberSelectors = { bridge: "bridge_filter", dynamic: "dynamic_only" };
@@ -1142,6 +1143,40 @@ export const tablePrintViews = new Map<
   string,
   { modes: readonly string[]; filters: Record<string, string> }
 >([
+  [
+    "/ip/dhcp-server/network",
+    { modes: nativePrintModes, filters: { address: "network", gateway: "gateway" } },
+  ],
+  [
+    "/ip/dhcp-server/lease",
+    {
+      modes: dhcpPrintModes,
+      filters: {
+        server: "server",
+        address: "address",
+        "mac-address": "mac_address",
+        status: "status",
+        dynamic: "dynamic",
+        disabled: "disabled",
+      },
+    },
+  ],
+  [
+    "/ipv6/dhcp-server/binding",
+    {
+      modes: dhcpPrintModes,
+      filters: {
+        server: "server_filter",
+        address: "address",
+        duid: "duid",
+        iaid: "iaid",
+        "ia-type": "ia_type",
+        status: "status",
+        dynamic: "dynamic",
+        disabled: "disabled",
+      },
+    },
+  ],
   [
     "/interface/bridge",
     {
@@ -2835,6 +2870,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/ip/dhcp-relay/remove", "remove_ip_dhcp_relay"],
   ["/ip/dhcp-relay/set", "update_ip_dhcp_relay"],
   ["/ip/dhcp-server/add", "create_dhcp_server"],
+  ["/ip/dhcp-server/network/print", "list_dhcp_networks"],
   ["/ip/dhcp-server/lease/print", "list_dhcp_leases"],
   ["/ip/dhcp-server/print", "list_dhcp_servers"],
   ["/ip/dhcp-server/remove", "remove_dhcp_server"],

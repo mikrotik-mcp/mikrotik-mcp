@@ -457,6 +457,26 @@ describe("find_tools", () => {
       "count_container_file_references",
       { file: "usb1/app.tar" },
     ],
+    [
+      "/ip dhcp-server lease print active show-ids where server=all and !dynamic and status=waiting",
+      "list_dhcp_leases",
+      { print_mode: "active", show_ids: true, server: "all", dynamic: false, status: "waiting" },
+    ],
+    [
+      "/ipv6/dhcp-server/binding/print detail where duid=0x00030001020000000011 and iaid=0x11 and ia-type=pd",
+      "list_ipv6_dhcp_bindings",
+      { print_mode: "detail", duid: "0x00030001020000000011", iaid: "0x11", ia_type: "pd" },
+    ],
+    [
+      "/ip dhcp-server network print value-list where address=192.0.2.0/24 and gateway=192.0.2.1",
+      "list_dhcp_networks",
+      { print_mode: "value-list", network: "192.0.2.0/24", gateway: "192.0.2.1" },
+    ],
+    [
+      "/ipv6 dhcp-server binding print where iaid=0 and ia-type=na",
+      "list_ipv6_dhcp_bindings",
+      { print_mode: "detail", iaid: "0", ia_type: "na" },
+    ],
     ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
     [
       "/interface bridge port print debug show-ids where bridge=Lab and pvid=41",

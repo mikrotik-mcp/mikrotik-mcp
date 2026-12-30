@@ -16,7 +16,17 @@
  * and calls {@link searchToolIndex}; this file knows nothing about the catalog.
  */
 import type { InvocationExample } from "./registry";
-import { bridgeHostMac, vlanId, vlanRanges } from "./schema";
+import { z } from "zod";
+import {
+  validDhcpStatus,
+  dhcpIaid,
+  dhcpDuid,
+  dhcpBindingAddress,
+  dhcpIaType,
+  bridgeHostMac,
+  vlanId,
+  vlanRanges,
+} from "./schema";
 import { filePrintInput } from "./file-print";
 import { catalogTerms } from "./tool-vocabulary";
 import {
@@ -527,7 +537,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["ip firewall filter print", "list_filter_rules"],
   ["ip firewall nat print", "list_nat_rules"],
   ["ip firewall raw print", "list_raw_rules"],
-  ["ip dhcp-server network print", "list_dhcp_networks"],
   ["user-manager profile-limitation print", "list_user_manager_profile_limitations"],
 ]);
 
@@ -715,6 +724,7 @@ function tableFilters(where: string, allowed: readonly string[], menu: string) {
       continue;
     }
     if (!allowed.includes(pair[1]!) || value.length > 512) return;
+    if (pair[1] === "status" && !validDhcpStatus(menu, value)) return;
     filters.push({ field: pair[1]!, value });
   }
   if (filters.length <= 8) return { id, filters };
@@ -787,10 +797,19 @@ export function lookupSelection(
 /** Use equality inputs for exact CLI matches. Never turn a prefix into a regex. */
 function nativePrintSelection(menu: string, flags: string[], where: string | undefined) {
   const modes = flags.filter((flag) => flag !== "show-ids");
+  // The generic binding projection excludes client identity fields.
+  if (
+    !flags.length &&
+    menu === "/ipv6/dhcp-server/binding" &&
+    where &&
+    /(?:^|\s)(?:duid|iaid|ia-type)=/.test(where)
+  )
+    modes.push("detail");
   const [mode] = modes;
   if (!mode || modes.length !== 1 || flags.length > 2) return;
   const ids = flags.includes("show-ids");
   if (mode === "value-list" && ids) return;
+  if (mode === "active" && !ids && where === undefined) return;
   const args: InvocationExample = {};
   if (ids) args.show_ids = true;
   let tool: string;
@@ -811,6 +830,7 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     if (!target) return;
     tool = target;
     args.print_mode = mode;
+    if (menu === "/ip/dhcp-server/network") delete keys.disabled;
     Object.assign(keys, view.filters);
   }
   if (where !== undefined) {
@@ -819,14 +839,28 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     for (const { field, value } of match.filters) {
       const key = keys[field]!;
       if (args[key] !== undefined) return;
-      if (field === "vlan-filtering") {
-        if (value !== "yes" && value !== "no" && value !== true) return;
-        args[key] = value !== "no";
+      if (field === "vlan-filtering" || key === "dynamic" || key === "disabled") {
+        if (value !== "yes" && value !== "no" && typeof value !== "boolean") return;
+        args[key] = value === true || value === "yes";
       } else if (key.endsWith("_only")) {
         if (value !== true && value !== "yes") return;
         args[key] = true;
       } else {
         if (typeof value !== "string" || !value) return;
+        if (field === "duid" && !dhcpDuid.safeParse(value).success) return;
+        if (field === "iaid" && !dhcpIaid.safeParse(value).success) return;
+        if (field === "ia-type" && !dhcpIaType.safeParse(value).success) return;
+        if (
+          key === "address" &&
+          !(menu === "/ipv6/dhcp-server/binding" ? dhcpBindingAddress : z.ipv4()).safeParse(value)
+            .success
+        )
+          return;
+        if (
+          menu === "/ip/dhcp-server/network" &&
+          !(key === "network" ? z.cidrv4() : z.ipv4()).safeParse(value).success
+        )
+          return;
         if (field === "type" && !interfaceTypePattern.test(value)) return;
         if (field === "mac-address" && !bridgeHostMac.safeParse(value).success) return;
         if (field === "vlan-ids" && !vlanRanges.safeParse(value).success) return;
