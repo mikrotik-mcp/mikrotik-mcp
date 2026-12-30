@@ -524,6 +524,36 @@ describe("find_tools", () => {
       { file: "usb1/app.tar" },
     ],
     [
+      '/ip dhcp-client print brief show-ids where interface="wan 1" and status=bound',
+      "list_dhcp_clients",
+      { print_mode: "brief", show_ids: true, exact_interface: "wan 1", status_filter: "bound" },
+    ],
+    [
+      "/ipv6 dhcp-client print value-list where status=requesting-info... and !dynamic",
+      "list_ipv6_dhcp_clients",
+      { print_mode: "value-list", status_filter: "requesting-info...", dynamic: false },
+    ],
+    [
+      "/ip dhcp-server print detail where name=Lab and disabled=no",
+      "list_dhcp_servers",
+      { print_mode: "detail", exact_name: "Lab", disabled: "no" },
+    ],
+    [
+      "/ipv6 dhcp-server print terse show-ids where interface=Lab and !invalid",
+      "list_ipv6_dhcp_servers",
+      { print_mode: "terse", show_ids: true, interface_filter: "Lab", invalid: false },
+    ],
+    [
+      "/ip dhcp-relay print detail where disabled and name=Lab",
+      "list_ip_dhcp_relays",
+      { print_mode: "detail", disabled: true, exact_name: "Lab" },
+    ],
+    [
+      "/ipv6 dhcp-relay print brief where invalid=yes",
+      "list_ipv6_dhcp_relays",
+      { print_mode: "brief", invalid: "yes" },
+    ],
+    [
       "/ip dhcp-server lease print active show-ids where server=all and !dynamic and status=waiting",
       "list_dhcp_leases",
       { print_mode: "active", show_ids: true, server: "all", dynamic: false, status: "waiting" },

@@ -57,14 +57,19 @@ prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 
 **List IPv6 DHCP Clients** · Risk: **read**
 
-Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — each entry is an interface on which the router requests an IPv6 address or delegated prefix from an upstream DHCPv6 server. Supports filtering by interface name, status (e.g. 'bound', 'searching', 'stopped'), disabled state, or invalid state. Returns all matching client entries with current status and lease/prefix info.
+Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — each entry is an interface on which the router requests an IPv6 address or delegated prefix from an upstream DHCPv6 server. Supports filtering by interface name, status (e.g. 'bound', 'searching', 'stopped'), disabled state, or invalid state. Returns all matching client entries with current status and lease/prefix info. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.
 
-| Parameter          | Required | Definition                                                             |
-| ------------------ | -------- | ---------------------------------------------------------------------- |
-| `interface_filter` | No       | `{"type":"string"}`                                                    |
-| `status_filter`    | No       | Match status, e.g. 'bound', 'searching', 'stopped' `{"type":"string"}` |
-| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                   |
-| `invalid_only`     | No       | `{"default":false,"type":"boolean"}`                                   |
+| Parameter          | Required | Definition                                                                                                                                                                                                                                                                                        |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                                                                                                                        |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                                                                                                                                 |
+| `interface_filter` | No       | Exact interface name. `{"type":"string"}`                                                                                                                                                                                                                                                         |
+| `disabled`         | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}`                                                                                                      |
+| `invalid`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}`                                                                                                      |
+| `dynamic`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}`                                                                                                      |
+| `status_filter`    | No       | `{"type":"string","enum":["stopped","searching...","requesting...","bound","renewing...","rebinding...","error","searching","requesting","renewing","rebinding","idle","stopping...","declining...","requesting-info...","confirming...","stopping","declining","requesting-info","confirming"]}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                              |
+| `invalid_only`     | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                              |
 
 ## get_ipv6_dhcp_client
 

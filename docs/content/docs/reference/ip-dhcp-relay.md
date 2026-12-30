@@ -34,12 +34,17 @@ Creates an IPv4 DHCP relay agent (`/ip dhcp-relay add`) that forwards DHCP reque
 
 **List IPv4 DHCP Relays** · Risk: **read**
 
-Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`).
+Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`). Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.
 
-| Parameter          | Required | Definition          |
-| ------------------ | -------- | ------------------- |
-| `name_filter`      | No       | `{"type":"string"}` |
-| `interface_filter` | No       | `{"type":"string"}` |
+| Parameter          | Required | Definition                                                                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                   |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                            |
+| `interface_filter` | No       | Exact interface name. `{"type":"string"}`                                                                                                                                                    |
+| `disabled`         | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `invalid`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `exact_name`       | No       | Exact name. Omit name_filter. `{"type":"string","minLength":1}`                                                                                                                              |
+| `name_filter`      | No       | RouterOS name pattern. Omit exact_name. `{"type":"string"}`                                                                                                                                  |
 
 ## update_ip_dhcp_relay
 

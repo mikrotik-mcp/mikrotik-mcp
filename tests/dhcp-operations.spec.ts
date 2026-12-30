@@ -12,6 +12,90 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test.each([
+  ["list_dhcp_clients", "/ip dhcp-client"],
+  ["list_ipv6_dhcp_clients", "/ipv6 dhcp-client"],
+  ["list_dhcp_servers", "/ip dhcp-server"],
+  ["list_ipv6_dhcp_servers", "/ipv6 dhcp-server"],
+  ["list_ip_dhcp_relays", "/ip dhcp-relay"],
+  ["list_ipv6_dhcp_relays", "/ipv6 dhcp-relay"],
+])("%s scopes public DHCP layouts and preserves flag semantics", async (name, menu) => {
+  command.mockResolvedValue("*A interface=Lab");
+  const args = {
+    [name === "list_dhcp_clients" ? "exact_interface" : "interface_filter"]: "lab 1",
+    invalid: false,
+    disabled: "yes",
+  };
+  for (const print_mode of ["brief", "detail", "terse", "value-list"]) {
+    const ids = print_mode !== "value-list";
+    expect(await run(name, { ...args, print_mode, show_ids: ids })).toContain("interface=Lab");
+    const cmd = command.mock.lastCall![0];
+    expect(cmd).toContain(`${menu} print ${print_mode}`);
+    expect(cmd).toContain('where ([:tostr $"interface"]="lab 1") and disabled=yes and !invalid');
+    expect(cmd.includes("show-ids")).toBe(ids);
+    expect(cmd).toContain("proplist=");
+    expect(cmd).not.toMatch(/script|reconfigure-key|cmr-address|dns-none/);
+    if (menu === "/ip dhcp-relay") expect(cmd).not.toContain("comment");
+    if (print_mode === "terse") expect(cmd).toContain("from=[:pick $ids 0 100]");
+  }
+  expect(await run(name, { print_mode: "value-list", show_ids: true })).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(4);
+});
+test("DHCP service readers retain patterns separately from exact selectors", async () => {
+  command.mockResolvedValue("*A");
+  await run("list_dhcp_clients", { interface_filter: "wan", status_filter: "bound" });
+  expect(command.mock.lastCall?.[0]).toContain('where interface~"wan" and status="bound"');
+  await run("list_dhcp_servers", { exact_name: "Lab.*", dynamic: "no", disabled_only: true });
+  expect(command.mock.lastCall?.[0]).toContain(
+    'where name="Lab.*" and disabled=yes and dynamic=no',
+  );
+  await run("list_ipv6_dhcp_servers", { name_filter: "Lab.*", invalid_only: true });
+  expect(command.mock.lastCall?.[0]).toContain('where name~"Lab.*" and invalid=yes');
+  await run("list_ipv6_dhcp_clients", { status_filter: "requesting-info...", dynamic: false });
+  expect(command.mock.lastCall?.[0]).toContain('where status="requesting-info..." and !dynamic');
+  await run("list_ipv6_dhcp_clients", { dynamic: "no" });
+  expect(command.mock.lastCall?.[0]).toContain("where dynamic=no");
+  await run("list_ip_dhcp_relays");
+  expect(command.mock.lastCall?.[0]).toContain("print detail proplist=");
+});
+test("requesting cannot match stopped when DHCPv6 also has requesting-info...", async () => {
+  command.mockResolvedValue("0");
+  await run("list_ipv6_dhcp_clients", { status_filter: "requesting" });
+  expect(command.mock.lastCall?.[0]).toContain('where status="requesting..."');
+  const menu = "/ipv6/dhcp-client";
+  await run("read_routeros_table", { menu, where: "status!=requesting", count_only: true });
+  expect(command.mock.lastCall?.[0]).toContain('where status!="requesting..."');
+  await run("read_routeros_table", { menu, where: "status~requesting", count_only: true });
+  expect(command.mock.lastCall?.[0]).toContain('where status~"requesting"');
+});
+test("bad DHCP client states and mixed selectors cannot silently widen a read", async () => {
+  for (const name of ["list_dhcp_clients", "list_ipv6_dhcp_clients"])
+    await expect(run(name, { status_filter: "bogus" })).rejects.toThrow();
+  await expect(run("list_dhcp_clients", { status_filter: "idle" })).rejects.toThrow();
+  expect(
+    await run("list_dhcp_clients", { exact_interface: "lan", interface_filter: "x" }),
+  ).toContain("Error:");
+  for (const extra of [
+    { disabled_only: true, disabled: false },
+    { invalid_only: true, invalid: "yes" },
+    { exact_name: "Lab", name_filter: "Lab" },
+  ])
+    expect(await run("list_dhcp_servers", extra)).toContain("Error:");
+  for (const menu of ["/ip/dhcp-client", "/ipv6/dhcp-client"]) {
+    expect(await run("read_routeros_table", { menu, where: "status=bogus" })).toContain("Error:");
+    expect(
+      await run("read_routeros_table", { menu, filters: [{ field: "status", value: "bogus" }] }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("generic DHCP lookups never match an interface by a shorter prefix", async () => {
+  command.mockResolvedValue("0");
+  for (const menu of ["/ip/dhcp-client", "/ipv6/dhcp-server", "/ip/dhcp-relay"]) {
+    await run("read_routeros_table", { menu, where: "interface=lab", count_only: true });
+    expect(command.mock.lastCall?.[0]).toContain('where ([:tostr $"interface"]="lab")');
+  }
+});
 test("DHCP print preserves exact scope and does not turn active columns into a status filter", async () => {
   command.mockResolvedValue("*1 waiting");
   await run("list_dhcp_leases", {

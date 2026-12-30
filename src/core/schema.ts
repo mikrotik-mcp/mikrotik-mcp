@@ -73,8 +73,42 @@ export const dhcpLeaseStatus = z.enum([
 ]);
 export const dhcpBindingStatus = z.enum(["waiting", "offered", "bound"]);
 
-/** Invalid statuses fail the entire print or find on RouterOS. */
+const clientStates = [
+  "stopped",
+  "searching...",
+  "requesting...",
+  "bound",
+  "renewing...",
+  "rebinding...",
+  "error",
+  "searching",
+  "requesting",
+  "renewing",
+  "rebinding",
+] as const;
+export const dhcpClientStatus = z.enum(clientStates);
+export const dhcp6ClientStatus = z.enum([
+  ...clientStates,
+  "idle",
+  "stopping...",
+  "declining...",
+  "requesting-info...",
+  "confirming...",
+  "stopping",
+  "declining",
+  "requesting-info",
+  "confirming",
+]);
+
+/** Expand shorthand before RouterOS can interpret requesting as an ambiguous DHCPv6 state. */
+export function dhcpClientWireStatus(value: string) {
+  return dhcp6ClientStatus.options.find((state) => state === `${value}...`) ?? value;
+}
+
+/** Unknown client states can match stopped clients. Lease and binding menus can reject the command. */
 export function validDhcpStatus(menu: string, value: unknown) {
+  if (menu === "/ip/dhcp-client") return dhcpClientStatus.safeParse(value).success;
+  if (menu === "/ipv6/dhcp-client") return dhcp6ClientStatus.safeParse(value).success;
   if (menu === "/ip/dhcp-server/lease") return dhcpLeaseStatus.safeParse(value).success;
   if (menu === "/ipv6/dhcp-server/binding") return dhcpBindingStatus.safeParse(value).success;
   return true;

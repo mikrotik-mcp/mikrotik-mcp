@@ -59,14 +59,20 @@ dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option
 
 **List IPv6 DHCP Servers** · Risk: **read**
 
-Lists all IPv6 DHCPv6 server instances (`/ipv6 dhcp-server`) configured on the device. Use to discover which interfaces have DHCPv6 service, their associated pools, and enabled/invalid status. For full detail on a single server use get_ipv6_dhcp_server; for client prefix assignments use list_ipv6_dhcp_bindings. Returns all matching server entries; filterable by name, interface, disabled-only, or invalid-only.
+Lists all IPv6 DHCPv6 server instances (`/ipv6 dhcp-server`) configured on the device. Use to discover which interfaces have DHCPv6 service, their associated pools, and enabled/invalid status. For full detail on a single server use get_ipv6_dhcp_server; for client prefix assignments use list_ipv6_dhcp_bindings. Returns all matching server entries; filterable by name, interface, disabled-only, or invalid-only. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.
 
-| Parameter          | Required | Definition                           |
-| ------------------ | -------- | ------------------------------------ |
-| `name_filter`      | No       | `{"type":"string"}`                  |
-| `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
-| `invalid_only`     | No       | `{"default":false,"type":"boolean"}` |
+| Parameter          | Required | Definition                                                                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                   |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                            |
+| `interface_filter` | No       | Exact interface name. `{"type":"string"}`                                                                                                                                                    |
+| `disabled`         | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `invalid`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `exact_name`       | No       | Exact name. Omit name_filter. `{"type":"string","minLength":1}`                                                                                                                              |
+| `name_filter`      | No       | RouterOS name pattern. Omit exact_name. `{"type":"string"}`                                                                                                                                  |
+| `dynamic`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                         |
+| `invalid_only`     | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                         |
 
 ## get_ipv6_dhcp_server
 

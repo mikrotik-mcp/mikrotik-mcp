@@ -3,7 +3,7 @@ import { z } from "zod";
 import { copyDhcpRow } from "./_checked-write";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
-import { printDhcp, dhcpPrintInput } from "./_terse";
+import { printDhcpService, dhcpServerInput, printDhcp, dhcpPrintInput } from "./_terse";
 import {
   dhcpIaid,
   dhcpDuid,
@@ -120,28 +120,10 @@ export const ipv6DhcpServerTools: ToolModule = [
       "Lists all IPv6 DHCPv6 server instances (`/ipv6 dhcp-server`) configured on the device. " +
       "Use to discover which interfaces have DHCPv6 service, their associated pools, and enabled/invalid status. " +
       "For full detail on a single server use get_ipv6_dhcp_server; for client prefix assignments use list_ipv6_dhcp_bindings. " +
-      "Returns all matching server entries; filterable by name, interface, disabled-only, or invalid-only.",
-    inputSchema: {
-      name_filter: z.string().optional(),
-      interface_filter: z.string().optional(),
-      disabled_only: z.boolean().default(false),
-      invalid_only: z.boolean().default(false),
-    },
+      "Returns all matching server entries; filterable by name, interface, disabled-only, or invalid-only. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
+    inputSchema: dhcpServerInput,
     async handler(a, ctx) {
-      ctx.info("Listing DHCPv6 servers");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      if (a.disabled_only) filters.push("disabled=yes");
-      if (a.invalid_only) filters.push("invalid=yes");
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No DHCPv6 servers found matching the criteria."
-        : `DHCPV6 SERVERS:\n\n${result}`;
+      return printDhcpService("/ipv6 dhcp-server", a, ctx);
     },
   }),
 

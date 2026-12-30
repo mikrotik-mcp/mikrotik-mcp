@@ -103,6 +103,12 @@ test("positional and named get selectors preserve every public property and row 
 
 test("DHCP layout suggestions reject unsupported predicates without dropping them", () => {
   for (const query of [
+    "/ip dhcp-client print brief where status=idle",
+    "/ipv6 dhcp-client print detail where status=bogus",
+    "/ip dhcp-client print detail where interface~wan",
+    "/ip dhcp-relay print terse where dynamic",
+    "/ipv6 dhcp-server print terse where invalid=no and invalid",
+    "/ipv6 dhcp-client print value-list show-ids",
     "/ip dhcp-server lease print brief where status=busy",
     "/ip dhcp-server lease print active where status=busy",
     "/ipv6 dhcp-server binding print terse where status=testing",

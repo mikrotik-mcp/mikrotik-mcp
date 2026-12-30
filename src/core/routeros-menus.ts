@@ -1133,6 +1133,20 @@ const addressSelectors = {
   interface: "interface_filter",
   address: "exact_address",
 };
+const dhcpRelaySelectors = {
+  name: "exact_name",
+  interface: "interface_filter",
+  disabled: "disabled",
+  invalid: "invalid",
+};
+const dhcpServerSelectors = { ...dhcpRelaySelectors, dynamic: "dynamic" };
+const dhcpClientSelectors = {
+  interface: "interface_filter",
+  status: "status_filter",
+  disabled: "disabled",
+  invalid: "invalid",
+  dynamic: "dynamic",
+};
 const routeSelectors = {
   dynamic: "dynamic_only",
   "dst-address": "exact_dst",
@@ -1148,6 +1162,18 @@ export const tablePrintViews = new Map<
   string,
   { modes: readonly string[]; filters: Record<string, string> }
 >([
+  [
+    "/ip/dhcp-client",
+    {
+      modes: nativePrintModes,
+      filters: { ...dhcpClientSelectors, name: "exact_name", interface: "exact_interface" },
+    },
+  ],
+  ["/ipv6/dhcp-client", { modes: nativePrintModes, filters: dhcpClientSelectors }],
+  ["/ip/dhcp-server", { modes: nativePrintModes, filters: dhcpServerSelectors }],
+  ["/ipv6/dhcp-server", { modes: nativePrintModes, filters: dhcpServerSelectors }],
+  ["/ip/dhcp-relay", { modes: nativePrintModes, filters: dhcpRelaySelectors }],
+  ["/ipv6/dhcp-relay", { modes: nativePrintModes, filters: dhcpRelaySelectors }],
   [
     "/ip/dhcp-server/network",
     { modes: nativePrintModes, filters: { address: "network", gateway: "gateway" } },

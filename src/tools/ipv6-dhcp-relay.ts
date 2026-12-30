@@ -1,11 +1,12 @@
 /** DHCPv6 relay — `/ipv6 dhcp-relay`. */
 import { z } from "zod";
+import { printDhcpService, dhcpRelayInput } from "./_terse";
 import { dhcpRelayDelay, dhcpv6Servers } from "../core/schema";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 export const ipv6DhcpRelayTools: ToolModule = [
   defineTool({
@@ -73,26 +74,10 @@ export const ipv6DhcpRelayTools: ToolModule = [
       "Use to enumerate all DHCPv6 relay forwarders or to find a relay's `name` for use with " +
       "get_ipv6_dhcp_relay, enable_ipv6_dhcp_relay, disable_ipv6_dhcp_relay, or " +
       "remove_ipv6_dhcp_relay. Supports optional filtering by name substring, interface, or " +
-      "disabled state. Returns all matching relay entries.",
-    inputSchema: {
-      name_filter: z.string().optional(),
-      interface_filter: z.string().optional(),
-      disabled_only: z.boolean().default(false),
-    },
+      "disabled state. Returns all matching relay entries. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
+    inputSchema: { ...dhcpRelayInput, disabled_only: z.boolean().default(false) },
     async handler(a, ctx) {
-      ctx.info("Listing DHCPv6 relays");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      if (a.disabled_only) filters.push("disabled=yes");
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-relay print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No DHCPv6 relays found matching the criteria."
-        : `DHCPV6 RELAYS:\n\n${result}`;
+      return printDhcpService("/ipv6 dhcp-relay", a, ctx);
     },
   }),
 

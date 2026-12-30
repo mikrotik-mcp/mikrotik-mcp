@@ -3,12 +3,79 @@
   "title": "list_ipv6_dhcp_clients",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
     "interface_filter": {
+      "description": "Exact interface name.",
       "type": "string"
     },
+    "disabled": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "invalid": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "dynamic": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
     "status_filter": {
-      "description": "Match status, e.g. 'bound', 'searching', 'stopped'",
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "stopped",
+        "searching...",
+        "requesting...",
+        "bound",
+        "renewing...",
+        "rebinding...",
+        "error",
+        "searching",
+        "requesting",
+        "renewing",
+        "rebinding",
+        "idle",
+        "stopping...",
+        "declining...",
+        "requesting-info...",
+        "confirming...",
+        "stopping",
+        "declining",
+        "requesting-info",
+        "confirming"
+      ]
     },
     "disabled_only": {
       "default": false,

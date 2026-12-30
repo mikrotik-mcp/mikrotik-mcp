@@ -1,17 +1,16 @@
 /** DHCPv6 client — `/ipv6 dhcp-client`. */
 import { z } from "zod";
+import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
 import { copyDhcpRow } from "./_checked-write";
-import { routeDistance } from "../core/schema";
+import { dhcp6ClientStatus, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
-  whereClause,
   looksLikeError,
   isEmpty,
   Cmd,
-  quoted,
   extractCreatedId,
   readBackUnavailable,
 } from "../core/routeros";
@@ -27,11 +26,9 @@ const clientId = z
   .min(1)
   .describe("Stable .id such as *A or exact interface name. ID syntax always addresses the row.");
 const fields = `comment,${tableQueryFields["/ipv6/dhcp-client"]}`;
-async function readClients(ctx: ToolContext, where: string, detail = false) {
+async function readClients(ctx: ToolContext, where: string) {
   const legacy = await isRouterOS6(ctx);
-  const print = new Cmd(
-    detail ? "/ipv6 dhcp-client print detail show-ids" : "/ipv6 dhcp-client print show-ids",
-  );
+  const print = new Cmd("/ipv6 dhcp-client print detail show-ids");
   if (!legacy) print.set("proplist", fields);
   const cmd = print.raw(where.trim()).build();
   return executeMikrotikCommand(legacy ? legacyPrint(cmd, `.id,${fields}`) : cmd, ctx);
@@ -167,7 +164,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       const id = extractCreatedId(result);
       if (!id) return "DHCPv6 client creation unverified. Inspect the interface before retrying.";
       const filter = new Cmd("where").set(".id", id).raw("and").set("interface", a.interface);
-      const details = await readClients(ctx, filter.build(), true).catch(() => "");
+      const details = await readClients(ctx, filter.build()).catch(() => "");
       return readBackUnavailable(details)
         ? `DHCPv6 client ${id} added but read-back unverified. Do not retry creation.`
         : `DHCPv6 client added successfully (.id=${id}):\n\n${details}`;
@@ -181,28 +178,15 @@ export const ipv6DhcpClientTools: ToolModule = [
     description:
       "Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — each entry is an interface on which the router requests an IPv6 address or delegated prefix from an upstream DHCPv6 server. " +
       "Supports filtering by interface name, status (e.g. 'bound', 'searching', 'stopped'), disabled state, or invalid state. " +
-      "Returns all matching client entries with current status and lease/prefix info.",
+      "Returns all matching client entries with current status and lease/prefix info. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
     inputSchema: {
-      interface_filter: z.string().optional(),
-      status_filter: z
-        .string()
-        .optional()
-        .describe("Match status, e.g. 'bound', 'searching', 'stopped'"),
+      ...dhcpClientInput,
+      status_filter: dhcp6ClientStatus.optional(),
       disabled_only: z.boolean().default(false),
       invalid_only: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      ctx.info("Listing DHCPv6 clients");
-      const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      if (a.status_filter) filters.push(`status=${quoted(a.status_filter)}`);
-      if (a.disabled_only) filters.push("disabled=yes");
-      if (a.invalid_only) filters.push("invalid=yes");
-
-      const result = await readClients(ctx, whereClause(filters));
-      return isEmpty(result)
-        ? "No DHCPv6 clients found matching the criteria."
-        : `DHCPV6 CLIENTS:\n\n${result}`;
+      return printDhcpService("/ipv6 dhcp-client", a, ctx);
     },
   }),
 
@@ -222,7 +206,7 @@ export const ipv6DhcpClientTools: ToolModule = [
         rowId.test(a.client_id) ? ".id" : "interface",
         a.client_id,
       );
-      const result = await readClients(ctx, filter.build(), true);
+      const result = await readClients(ctx, filter.build());
       return isEmpty(result)
         ? `DHCPv6 client '${a.client_id}' not found.`
         : `DHCPV6 CLIENT DETAILS:\n\n${result}`;

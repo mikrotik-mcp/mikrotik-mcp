@@ -878,7 +878,11 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     for (const { field, value } of match.filters) {
       const key = keys[field]!;
       if (args[key] !== undefined) return;
-      if (field === "vlan-filtering" || key === "dynamic" || key === "disabled") {
+      if (keys.invalid && (key === "invalid" || key === "dynamic" || key === "disabled")) {
+        // A missing flag can match !dynamic but not dynamic=no.
+        if (value !== "yes" && value !== "no" && typeof value !== "boolean") return;
+        args[key] = value;
+      } else if (field === "vlan-filtering" || key === "dynamic" || key === "disabled") {
         if (value !== "yes" && value !== "no" && typeof value !== "boolean") return;
         args[key] = value === true || value === "yes";
       } else if (key.endsWith("_only")) {

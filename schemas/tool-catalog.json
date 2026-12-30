@@ -30844,15 +30844,55 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`).",
+      "description": "Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`). Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "name_filter": {
-            "type": "string"
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
           },
           "interface_filter": {
+            "description": "Exact interface name.",
+            "type": "string"
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "exact_name": {
+            "description": "Exact name. Omit name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name_filter": {
+            "description": "RouterOS name pattern. Omit exact_name.",
             "type": "string"
           }
         }
@@ -33420,16 +33460,68 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all IPv4 DHCP server instances (`/ip dhcp-server`) — returns name, interface, address-pool, lease-time, authoritative mode, and enabled/disabled state for each. Optionally filter by name substring (`name_filter`), exact interface (`interface_filter`), disabled-only, or invalid-only. To inspect a single server in full detail use `get_dhcp_server`. To configure the subnet/gateway/DNS parameters pushed to clients use `create_dhcp_network`; to configure the IP address ranges use `create_dhcp_pool`.",
+      "description": "Lists all IPv4 DHCP server instances (`/ip dhcp-server`) — returns name, interface, address-pool, lease-time, authoritative mode, and enabled/disabled state for each. Optionally filter by name substring (`name_filter`), exact interface (`interface_filter`), disabled-only, or invalid-only. To inspect a single server in full detail use `get_dhcp_server`. To configure the subnet/gateway/DNS parameters pushed to clients use `create_dhcp_network`; to configure the IP address ranges use `create_dhcp_pool`. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "name_filter": {
-            "type": "string"
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
           },
           "interface_filter": {
+            "description": "Exact interface name.",
             "type": "string"
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "exact_name": {
+            "description": "Exact name. Omit name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name_filter": {
+            "description": "RouterOS name pattern. Omit exact_name.",
+            "type": "string"
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           },
           "disabled_only": {
             "default": false,
@@ -33982,14 +34074,84 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv4 DHCP clients (`/ip dhcp-client print`) — each interface configured to obtain its address/gateway/DNS from an upstream DHCP server (typically a WAN port). Shows the bound address, status, and whether a default route / peer DNS is used. Optional `interface_filter`. For one client's detail use get_dhcp_client; to add one use add_dhcp_client.",
+      "description": "Lists IPv4 DHCP clients (`/ip dhcp-client print`) — each interface configured to obtain its address/gateway/DNS from an upstream DHCP server (typically a WAN port). Shows the bound address, status, and whether a default route / peer DNS is used. Optional `interface_filter`. For one client's detail use get_dhcp_client; to add one use add_dhcp_client. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
           "interface_filter": {
-            "description": "Substring match on interface",
+            "description": "RouterOS interface pattern. Omit exact_interface.",
             "type": "string"
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "exact_interface": {
+            "description": "Complete interface name. Omit interface_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "exact_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status_filter": {
+            "type": "string",
+            "enum": [
+              "stopped",
+              "searching...",
+              "requesting...",
+              "bound",
+              "renewing...",
+              "rebinding...",
+              "error",
+              "searching",
+              "requesting",
+              "renewing",
+              "rebinding"
+            ]
           }
         }
       }
@@ -36188,17 +36350,84 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — each entry is an interface on which the router requests an IPv6 address or delegated prefix from an upstream DHCPv6 server. Supports filtering by interface name, status (e.g. 'bound', 'searching', 'stopped'), disabled state, or invalid state. Returns all matching client entries with current status and lease/prefix info.",
+      "description": "Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — each entry is an interface on which the router requests an IPv6 address or delegated prefix from an upstream DHCPv6 server. Supports filtering by interface name, status (e.g. 'bound', 'searching', 'stopped'), disabled state, or invalid state. Returns all matching client entries with current status and lease/prefix info. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
           "interface_filter": {
+            "description": "Exact interface name.",
             "type": "string"
           },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
           "status_filter": {
-            "description": "Match status, e.g. 'bound', 'searching', 'stopped'",
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "stopped",
+              "searching...",
+              "requesting...",
+              "bound",
+              "renewing...",
+              "rebinding...",
+              "error",
+              "searching",
+              "requesting",
+              "renewing",
+              "rebinding",
+              "idle",
+              "stopping...",
+              "declining...",
+              "requesting-info...",
+              "confirming...",
+              "stopping",
+              "declining",
+              "requesting-info",
+              "confirming"
+            ]
           },
           "disabled_only": {
             "default": false,
@@ -36458,15 +36687,55 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv6 DHCP relay agents (`/ipv6 dhcp-relay`) configured on the device. Use to enumerate all DHCPv6 relay forwarders or to find a relay's `name` for use with get_ipv6_dhcp_relay, enable_ipv6_dhcp_relay, disable_ipv6_dhcp_relay, or remove_ipv6_dhcp_relay. Supports optional filtering by name substring, interface, or disabled state. Returns all matching relay entries.",
+      "description": "Lists IPv6 DHCP relay agents (`/ipv6 dhcp-relay`) configured on the device. Use to enumerate all DHCPv6 relay forwarders or to find a relay's `name` for use with get_ipv6_dhcp_relay, enable_ipv6_dhcp_relay, disable_ipv6_dhcp_relay, or remove_ipv6_dhcp_relay. Supports optional filtering by name substring, interface, or disabled state. Returns all matching relay entries. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "name_filter": {
-            "type": "string"
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
           },
           "interface_filter": {
+            "description": "Exact interface name.",
+            "type": "string"
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "exact_name": {
+            "description": "Exact name. Omit name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name_filter": {
+            "description": "RouterOS name pattern. Omit exact_name.",
             "type": "string"
           },
           "disabled_only": {
@@ -36684,16 +36953,68 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all IPv6 DHCPv6 server instances (`/ipv6 dhcp-server`) configured on the device. Use to discover which interfaces have DHCPv6 service, their associated pools, and enabled/invalid status. For full detail on a single server use get_ipv6_dhcp_server; for client prefix assignments use list_ipv6_dhcp_bindings. Returns all matching server entries; filterable by name, interface, disabled-only, or invalid-only.",
+      "description": "Lists all IPv6 DHCPv6 server instances (`/ipv6 dhcp-server`) configured on the device. Use to discover which interfaces have DHCPv6 service, their associated pools, and enabled/invalid status. For full detail on a single server use get_ipv6_dhcp_server; for client prefix assignments use list_ipv6_dhcp_bindings. Returns all matching server entries; filterable by name, interface, disabled-only, or invalid-only. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "name_filter": {
-            "type": "string"
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
           },
           "interface_filter": {
+            "description": "Exact interface name.",
             "type": "string"
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "exact_name": {
+            "description": "Exact name. Omit name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name_filter": {
+            "description": "RouterOS name pattern. Omit exact_name.",
+            "type": "string"
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           },
           "disabled_only": {
             "default": false,

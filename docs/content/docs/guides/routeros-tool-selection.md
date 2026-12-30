@@ -1931,6 +1931,21 @@ Use `read_routeros_table` with `{"menu":"/interface","print_mode":"oid","filters
 
 Start without `fields` to discover the OID names available on this device. Then select names such as `bytes-in` or `used-memory`. Filters and `order_scope: "table"` use ordinary table fields before paging. A row with only `.id` has no matching OIDs.
 
+For [DHCP clients, servers and relays](https://manual.mikrotik.com/docs/network-management/dhcp/), request a native layout with `print_mode` set to `brief`, `detail`, `terse` or `value-list`. Use `show_ids=true` to see stable IDs, except with `value-list`. Terse output stops at 100 matches or 16 KiB. On RouterOS 6 omit both layout options. Lists omit event scripts and reconfiguration keys.
+
+| Menu        | Tool                     | Example arguments                                                                          |
+| ----------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| IPv4 client | `list_dhcp_clients`      | `{"exact_interface":"ether1","status_filter":"bound","print_mode":"brief"}`                |
+| IPv6 client | `list_ipv6_dhcp_clients` | `{"interface_filter":"ether1","status_filter":"requesting-info...","print_mode":"detail"}` |
+| IPv4 server | `list_dhcp_servers`      | `{"exact_name":"office","print_mode":"terse","show_ids":true}`                             |
+| IPv6 server | `list_ipv6_dhcp_servers` | `{"dynamic":false,"print_mode":"value-list"}`                                              |
+| IPv4 relay  | `list_ip_dhcp_relays`    | `{"interface_filter":"bridge","disabled":"no","print_mode":"brief"}`                       |
+| IPv6 relay  | `list_ipv6_dhcp_relays`  | `{"exact_name":"uplink","invalid":true,"print_mode":"detail"}`                             |
+
+Client filters accept the complete RouterOS status or its spelling without the trailing dots. For example, `requesting` selects `requesting...` and `requesting-info` selects `requesting-info...`. RouterOS can match a stopped client when given an ambiguous status directly.
+
+The IPv4 client keeps `interface_filter` for RouterOS patterns. Use `exact_interface` there and `interface_filter` on the other five tools for a complete interface name. For servers and relays use `exact_name` or a `name_filter` pattern. A boolean flag uses the native bare or negated form. For example, `dynamic=false` matches `!dynamic`, including rows where the flag is absent. The string `"no"` asks for `dynamic=no` and can exclude those rows. Omit the corresponding `*_only` switch when passing an explicit flag.
+
 For [DHCP leases](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/lease/) and [IPv6 bindings](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/binding/), `print_mode: "active"` changes the displayed columns. Waiting rows remain visible. Add `filters: [{"field":"status","value":"bound"}]` to select bound rows.
 
 Use `list_dhcp_networks`, `list_dhcp_leases` or `list_ipv6_dhcp_bindings` for native `brief`, `detail`, `terse` and `value-list` layouts. The default is `detail` with IDs. RouterOS omits IDs in `value-list`. Terse output stops at 100 matches or 16 KiB.

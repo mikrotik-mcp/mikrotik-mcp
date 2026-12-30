@@ -16,11 +16,19 @@ description: "IPv4 DHCP client - obtain address/gateway/DNS on an interface (`/i
 
 **List DHCP Clients** · Risk: **read**
 
-Lists IPv4 DHCP clients (`/ip dhcp-client print`) — each interface configured to obtain its address/gateway/DNS from an upstream DHCP server (typically a WAN port). Shows the bound address, status, and whether a default route / peer DNS is used. Optional `interface_filter`. For one client's detail use get_dhcp_client; to add one use add_dhcp_client.
+Lists IPv4 DHCP clients (`/ip dhcp-client print`) — each interface configured to obtain its address/gateway/DNS from an upstream DHCP server (typically a WAN port). Shows the bound address, status, and whether a default route / peer DNS is used. Optional `interface_filter`. For one client's detail use get_dhcp_client; to add one use add_dhcp_client. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.
 
-| Parameter          | Required | Definition                                       |
-| ------------------ | -------- | ------------------------------------------------ |
-| `interface_filter` | No       | Substring match on interface `{"type":"string"}` |
+| Parameter          | Required | Definition                                                                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                   |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                            |
+| `interface_filter` | No       | RouterOS interface pattern. Omit exact_interface. `{"type":"string"}`                                                                                                                        |
+| `disabled`         | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `invalid`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `dynamic`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `exact_interface`  | No       | Complete interface name. Omit interface_filter. `{"type":"string","minLength":1}`                                                                                                            |
+| `exact_name`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                            |
+| `status_filter`    | No       | `{"type":"string","enum":["stopped","searching...","requesting...","bound","renewing...","rebinding...","error","searching","requesting","renewing","rebinding"]}`                           |
 
 ## get_dhcp_client
 

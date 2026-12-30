@@ -3,9 +3,79 @@
   "title": "list_dhcp_clients",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
     "interface_filter": {
-      "description": "Substring match on interface",
+      "description": "RouterOS interface pattern. Omit exact_interface.",
       "type": "string"
+    },
+    "disabled": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "invalid": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "dynamic": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "exact_interface": {
+      "description": "Complete interface name. Omit interface_filter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "exact_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status_filter": {
+      "type": "string",
+      "enum": [
+        "stopped",
+        "searching...",
+        "requesting...",
+        "bound",
+        "renewing...",
+        "rebinding...",
+        "error",
+        "searching",
+        "requesting",
+        "renewing",
+        "rebinding"
+      ]
     }
   }
 }

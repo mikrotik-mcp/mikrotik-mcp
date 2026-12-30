@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { vlanId } from "../core/schema";
+import { vlanId, dhcpClientWireStatus } from "../core/schema";
 import { containerColumns } from "./_container-safety";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, hasConsoleError, isEmpty, whereClause, quoted, quoteValue } from "../core/routeros";
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, routerOSVersion } from "../core/routeros-v6";
 import {
+  tableQueryFields,
   dhcpPrintModes,
   nativePrintModes,
   routePrintModes,
@@ -82,6 +83,113 @@ export const addressPrintInput = {
     .optional()
     .describe("Exact address and prefix. Omit address_filter."),
 };
+
+const dhcpFlag = z
+  .union([z.boolean(), z.enum(["yes", "no"])])
+  .optional()
+  .describe(
+    "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+  );
+const dhcpServiceInput = {
+  print_mode: addressPrintInput.print_mode,
+  show_ids: bridgePrintInput.show_ids,
+  interface_filter: z.string().optional().describe("Exact interface name."),
+  disabled: dhcpFlag,
+  invalid: dhcpFlag,
+};
+export const dhcpClientInput = { ...dhcpServiceInput, dynamic: dhcpFlag };
+export const dhcpRelayInput = {
+  ...dhcpServiceInput,
+  exact_name: z.string().min(1).optional().describe("Exact name. Omit name_filter."),
+  name_filter: z.string().optional().describe("RouterOS name pattern. Omit exact_name."),
+};
+export const dhcpServerInput = {
+  ...dhcpRelayInput,
+  dynamic: dhcpFlag,
+  disabled_only: z.boolean().default(false),
+  invalid_only: z.boolean().default(false),
+};
+const dhcpLabels = {
+  "/ip dhcp-client": "DHCP clients",
+  "/ip dhcp-server": "DHCP servers",
+  "/ip dhcp-relay": "IPv4 DHCP relays",
+  "/ipv6 dhcp-client": "DHCPv6 clients",
+  "/ipv6 dhcp-server": "DHCPv6 servers",
+  "/ipv6 dhcp-relay": "DHCPv6 relays",
+};
+type ServiceMenu = keyof typeof dhcpLabels;
+
+/** Native interface= resolves unique prefixes. Compare the complete interface name instead. */
+export function dhcpInterfaceCondition(value: string, operator: "=" | "!=" = "=") {
+  return `([:tostr $"interface"]${operator}${quoted(value)})`;
+}
+
+/** Preserve existing default layouts and keep event scripts and keys off the console. */
+export async function printDhcpService(
+  menu: ServiceMenu,
+  a: Partial<z.infer<z.ZodObject<typeof dhcpServerInput>>> & {
+    exact_interface?: string;
+    status_filter?: string;
+  },
+  ctx: ToolContext,
+) {
+  if ((a.name_filter && a.exact_name) || (a.interface_filter && a.exact_interface))
+    return "Error: Choose one exact name or pattern per field.";
+  if ((a.disabled_only && a.disabled !== undefined) || (a.invalid_only && a.invalid !== undefined))
+    return "Error: Omit disabled_only or invalid_only when using the corresponding flag.";
+  const mode = a.print_mode ?? (menu === "/ip dhcp-relay" ? "detail" : undefined);
+  const ids = a.show_ids ?? (menu === "/ipv6 dhcp-client" && mode !== "value-list");
+  if (mode === "value-list" && ids) return "Error: RouterOS omits IDs in value-list.";
+  const filters: string[] = [];
+  if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+  if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
+  if (a.interface_filter && menu === "/ip dhcp-client")
+    filters.push(`interface~${quoted(a.interface_filter)}`);
+  else if (a.exact_interface || a.interface_filter)
+    filters.push(dhcpInterfaceCondition(a.exact_interface || a.interface_filter!));
+  if (a.status_filter) filters.push(`status=${quoted(dhcpClientWireStatus(a.status_filter))}`);
+  for (const key of ["disabled", "invalid", "dynamic"] as const) {
+    const value =
+      a[key] ??
+      ((key === "disabled" && a.disabled_only) || (key === "invalid" && a.invalid_only)
+        ? "yes"
+        : undefined);
+    if (value !== undefined)
+      filters.push(
+        typeof value === "boolean"
+          ? new Cmd("").switch(key, value).build().trim()
+          : `${key}=${value}`,
+      );
+  }
+  const where = filters.length ? ` where ${filters.join(" and ")}` : "";
+  const version = await routerOSVersion(ctx.device);
+  const legacy = version?.major === 6;
+  if (legacy && (a.print_mode || a.show_ids !== undefined))
+    return "Error: Native DHCP layouts require RouterOS 7. Use the default read on RouterOS 6.";
+  const columns =
+    tableQueryFields[menu.replace(" ", "/") as keyof typeof tableQueryFields].split(",");
+  if (menu !== "/ip dhcp-relay") columns.unshift("comment");
+  const fields = columns
+    .filter(
+      (k) =>
+        (k !== "cmr-address" && k !== "dns-none") ||
+        (version && (version.major > 7 || (version.major === 7 && version.minor >= 26))),
+    )
+    .join(",");
+  if (mode === "terse") return tersePrint(menu, where, ctx, ids, fields);
+  const cmd = new Cmd(`${menu} print`).raw(mode).raw(ids || legacy ? "show-ids" : undefined);
+  if (!legacy) cmd.set("proplist", fields);
+  cmd.raw(where.trim());
+  const output = await executeMikrotikCommand(
+    legacy ? legacyPrint(cmd.build(), `.id,${fields}`) : cmd.build(),
+    ctx,
+  );
+  const label = dhcpLabels[menu];
+  if (hasConsoleError(output)) return `Error: Failed to list ${label}.`;
+  return isEmpty(output)
+    ? `No ${label} found${menu === "/ip dhcp-client" || menu === "/ip dhcp-relay" ? "" : " matching the criteria"}.`
+    : `${label.toUpperCase()}:\n\n${redactSecrets(output)}`;
+}
 
 export const dhcpPrintInput = {
   print_mode: z
@@ -200,14 +308,16 @@ export const terse = z
   .optional()
   .describe("Return redacted native terse layout for the first 100 matches, capped at 16 KiB.");
 export async function tersePrint(
-  menu: keyof typeof inventoryLabels | DhcpMenu | "/container" | "/system health",
+  menu: keyof typeof inventoryLabels | ServiceMenu | DhcpMenu | "/container" | "/system health",
   where: string,
   ctx: ToolContext,
   showIds = false,
+  fields?: string,
 ) {
   // Use the console so REST cannot normalize field names or quoting.
-  const columns =
-    menu === "/container"
+  const columns = fields
+    ? ` proplist=${fields}`
+    : menu === "/container"
       ? ` proplist=${containerColumns(ctx)}`
       : menu === "/ip dhcp-server lease"
         ? ` proplist=${leaseFields}`

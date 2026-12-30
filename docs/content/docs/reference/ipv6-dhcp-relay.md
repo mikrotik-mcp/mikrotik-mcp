@@ -40,13 +40,18 @@ interface: the interface facing the DHCPv6 clients.
 
 **List IPv6 DHCP Relays** · Risk: **read**
 
-Lists IPv6 DHCP relay agents (`/ipv6 dhcp-relay`) configured on the device. Use to enumerate all DHCPv6 relay forwarders or to find a relay's `name` for use with get_ipv6_dhcp_relay, enable_ipv6_dhcp_relay, disable_ipv6_dhcp_relay, or remove_ipv6_dhcp_relay. Supports optional filtering by name substring, interface, or disabled state. Returns all matching relay entries.
+Lists IPv6 DHCP relay agents (`/ipv6 dhcp-relay`) configured on the device. Use to enumerate all DHCPv6 relay forwarders or to find a relay's `name` for use with get_ipv6_dhcp_relay, enable_ipv6_dhcp_relay, disable_ipv6_dhcp_relay, or remove_ipv6_dhcp_relay. Supports optional filtering by name substring, interface, or disabled state. Returns all matching relay entries. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.
 
-| Parameter          | Required | Definition                           |
-| ------------------ | -------- | ------------------------------------ |
-| `name_filter`      | No       | `{"type":"string"}`                  |
-| `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
+| Parameter          | Required | Definition                                                                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                   |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                            |
+| `interface_filter` | No       | Exact interface name. `{"type":"string"}`                                                                                                                                                    |
+| `disabled`         | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `invalid`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `exact_name`       | No       | Exact name. Omit name_filter. `{"type":"string","minLength":1}`                                                                                                                              |
+| `name_filter`      | No       | RouterOS name pattern. Omit exact_name. `{"type":"string"}`                                                                                                                                  |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                         |
 
 ## get_ipv6_dhcp_relay
 

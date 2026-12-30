@@ -1,10 +1,11 @@
 /** IPv4 DHCP Relay — `/ip dhcp-relay`. */
 import { z } from "zod";
+import { printDhcpService, dhcpRelayInput } from "./_terse";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import { unsetProperties, dhcpRelayDelay } from "../core/schema";
 import { prepareRename, replacementName } from "./_checked-write";
 
@@ -87,21 +88,11 @@ export const ipDhcpRelayTools: ToolModule = [
     name: "list_ip_dhcp_relays",
     title: "List IPv4 DHCP Relays",
     annotations: READ,
-    description: "Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`).",
-    inputSchema: {
-      name_filter: z.string().optional(),
-      interface_filter: z.string().optional(),
-    },
+    description:
+      "Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`). Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
+    inputSchema: dhcpRelayInput,
     async handler(a, ctx) {
-      ctx.info("Listing IPv4 DHCP relays");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-relay print detail${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result) ? "No IPv4 DHCP relays found." : `IPV4 DHCP RELAYS:\n\n${result}`;
+      return printDhcpService("/ip dhcp-relay", a, ctx);
     },
   }),
 

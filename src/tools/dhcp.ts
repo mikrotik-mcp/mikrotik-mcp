@@ -12,13 +12,19 @@ import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-wri
 import { createPool } from "./ip-pool";
 import { setupDhcpServer } from "./_dhcp-setup";
 import { rowOperation, matchLeaseServer } from "./_row-operation";
-import { printDhcp, dhcpPrintInput, addressPrintInput } from "./_terse";
+import {
+  printDhcpService,
+  dhcpServerInput,
+  printDhcp,
+  dhcpPrintInput,
+  addressPrintInput,
+} from "./_terse";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 const validServer = z
   .string()
@@ -162,31 +168,10 @@ export const dhcpTools: ToolModule = [
       "Lists all IPv4 DHCP server instances (`/ip dhcp-server`) — returns name, interface, address-pool, lease-time, authoritative mode, and enabled/disabled state for each. " +
       "Optionally filter by name substring (`name_filter`), exact interface (`interface_filter`), disabled-only, or invalid-only. " +
       "To inspect a single server in full detail use `get_dhcp_server`. " +
-      "To configure the subnet/gateway/DNS parameters pushed to clients use `create_dhcp_network`; to configure the IP address ranges use `create_dhcp_pool`.",
-    inputSchema: {
-      name_filter: z.string().optional(),
-      interface_filter: z.string().optional(),
-      disabled_only: z.boolean().default(false),
-      invalid_only: z.boolean().default(false),
-    },
+      "To configure the subnet/gateway/DNS parameters pushed to clients use `create_dhcp_network`; to configure the IP address ranges use `create_dhcp_pool`. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
+    inputSchema: dhcpServerInput,
     async handler(a, ctx) {
-      ctx.info(
-        `Listing DHCP servers with filters: name=${a.name_filter}, interface=${a.interface_filter}`,
-      );
-
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      if (a.disabled_only) filters.push("disabled=yes");
-      if (a.invalid_only) filters.push("invalid=yes");
-
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-server print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No DHCP servers found matching the criteria."
-        : `DHCP SERVERS:\n\n${result}`;
+      return printDhcpService("/ip dhcp-server", a, ctx);
     },
   }),
 

@@ -1,13 +1,14 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors, addWithDetails } from "./_create-rule";
 import { copyDhcpRow, prepareEventChange, replacementInterface } from "./_checked-write";
-import { routeDistance } from "../core/schema";
+import { dhcpClientStatus, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { yesno, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 const DefaultRoute = z.union([z.boolean(), z.enum(["yes", "no", "special-classless"])]);
 
@@ -20,19 +21,23 @@ export const ipDhcpClientTools: ToolModule = [
       "Lists IPv4 DHCP clients (`/ip dhcp-client print`) — each interface configured to obtain its " +
       "address/gateway/DNS from an upstream DHCP server (typically a WAN port). Shows the bound address, " +
       "status, and whether a default route / peer DNS is used. Optional `interface_filter`. For one " +
-      "client's detail use get_dhcp_client; to add one use add_dhcp_client.",
+      "client's detail use get_dhcp_client; to add one use add_dhcp_client. Native print_mode accepts brief, detail, terse and value-list. Omit show_ids in value-list.",
     inputSchema: {
-      interface_filter: z.string().optional().describe("Substring match on interface"),
+      ...dhcpClientInput,
+      interface_filter: z
+        .string()
+        .optional()
+        .describe("RouterOS interface pattern. Omit exact_interface."),
+      exact_interface: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Complete interface name. Omit interface_filter."),
+      exact_name: z.string().min(1).optional(),
+      status_filter: dhcpClientStatus.optional(),
     },
     async handler(a, ctx) {
-      ctx.info("Listing DHCP clients");
-      const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interface~${quoted(a.interface_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-client print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result) ? "No DHCP clients found." : `DHCP CLIENTS:\n\n${result}`;
+      return printDhcpService("/ip dhcp-client", a, ctx);
     },
   }),
 
