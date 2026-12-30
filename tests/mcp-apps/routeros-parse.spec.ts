@@ -107,6 +107,15 @@ describe("parseFlagLegend", () => {
 });
 
 describe("parseRecords — detail (key=value) format", () => {
+  it("joins spaced flags without consuming fields or changing mixed-case route flags", () => {
+    const { rows } = parseRecords(
+      '5  D R  name="tunnel" type=ovpn-in\n6  D  X  ;;; disabled\n    name=other\n7 DAd+ dst-address=192.0.2.0/24',
+    );
+    expect(rows[0]).toMatchObject({ flags: "DR", name: "tunnel" });
+    expect(rows[1]).toMatchObject({ flags: "DX", name: "other", comment: "disabled" });
+    expect(rows[2]?.flags).toBe("DAd+");
+  });
+
   it("parses indexed records with flags and quoted values, wrapping continuations", () => {
     const text = [
       "Flags: X - disabled, R - running ",
@@ -244,6 +253,11 @@ describe("parseDisks", () => {
 });
 
 describe("parseRecords — columnar format", () => {
+  it("retains spaced RouterOS flags in the index column", () => {
+    const { rows } = parseRecords("#      NAME    TYPE\n5 D R  tunnel  ovpn-in");
+    expect(rows[0]).toMatchObject({ "#": "5", flags: "DR", name: "tunnel", type: "ovpn-in" });
+  });
+
   it("slices rows at the header column positions, keeping spaced values intact", () => {
     const text = [
       "Flags: X - disabled, R - running ",

@@ -11,6 +11,11 @@
  * unmodified, so these tests cover the path a client actually takes.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ResourceUpdatedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { LIVE_RESOURCE_URIS, registerLiveResources } from "../src/core/live-resources";
 import { EventEmitter } from "node:events";
 import { MikrotikConfigSchema } from "../src/config";
 import { executeMikrotikCommand } from "../src/core/connector";
@@ -340,4 +345,37 @@ test("declines the optional CHR license display only during shell setup", async 
   });
   expect(await settle(ready)).toBe("verified");
   expect(home.shellWrites.slice(0, 2)).toEqual(["n", "\x18"]);
+});
+
+test("an idle shell drop updates Safe Mode subscribers without another tool call", async () => {
+  const server = new McpServer(
+    { name: "test", version: "1" },
+    { capabilities: { resources: { subscribe: true } } },
+  );
+  registerLiveResources(server);
+  const client = new Client({ name: "watch", version: "1" });
+  const updates: string[] = [];
+  client.setNotificationHandler(ResourceUpdatedNotificationSchema, ({ params }) => {
+    updates.push(params.uri);
+  });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const uri = LIVE_RESOURCE_URIS.safeMode;
+  try {
+    await server.connect(b);
+    await client.connect(a);
+    await client.subscribeResource({ uri });
+    await client.subscribeResource({ uri: LIVE_RESOURCE_URIS.status });
+    await settle(getSafeModeManager("home").enable());
+    home.channel!.emit("close");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(updates.filter((u) => u === uri)).toHaveLength(2);
+    expect(updates.filter((u) => u === LIVE_RESOURCE_URIS.status)).toHaveLength(2);
+    const [content] = (await client.readResource({ uri })).contents;
+    if (!content || !("text" in content)) throw new Error("Expected JSON text");
+    const data = JSON.parse(content.text);
+    expect(data.activeCount).toBe(0);
+    expect(data.events.map((row: { state: string }) => row.state)).toEqual(["enabled", "dropped"]);
+  } finally {
+    await server.close();
+  }
 });

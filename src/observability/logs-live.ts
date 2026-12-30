@@ -1,3 +1,4 @@
+import { hasLiveSubscribers, publishLiveEvent } from "../core/live-events";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
 import { Cmd } from "../core/routeros";
@@ -61,6 +62,17 @@ class LogFeed {
   }
   broadcast(type: "snapshot" | "append", data: Snapshot) {
     if (!this.allowed()) return this.stop(1008);
+    if (type === "append" && hasLiveSubscribers()) {
+      const count = (topic: string) => data.rows.filter((row) => row.topics.includes(topic)).length;
+      publishLiveEvent({
+        kind: "logs",
+        device: this.device,
+        total: data.rows.length,
+        warnings: count("warning"),
+        errors: count("error"),
+        critical: count("critical"),
+      });
+    }
     const frame = JSON.stringify({ type, ...data });
     for (const ws of this.viewers) this.send(ws, frame);
   }

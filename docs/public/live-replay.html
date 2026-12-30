@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Network replay · MikroTik MCP</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --base: #092532;
+        --glass: #103747;
+        --ink: #e4faf5;
+        --dim: #9ec1ce;
+        --sea: #52e0c3;
+        --warn: #ff9878;
+        --line: #295161;
+        --mono: "SFMono-Regular", Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--base);
+        color: var(--ink);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(1120px, 93%);
+        margin: auto;
+        padding: 30px 0;
+      }
+      header,
+      nav,
+      .control,
+      .row,
+      .heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        margin-bottom: 34px;
+      }
+      .brand,
+      small,
+      time,
+      .num,
+      .label,
+      code {
+        font: 13px/1.5 var(--mono);
+        letter-spacing: 0.02em;
+      }
+      .brand,
+      .label,
+      small {
+        color: var(--dim);
+      }
+      .brand {
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .brand svg {
+        vertical-align: middle;
+        margin-right: 8px;
+        color: var(--sea);
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-family: "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 56px);
+        line-height: 1.12;
+        letter-spacing: -0.05em;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 21px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        color: var(--dim);
+        margin-top: 5px;
+      }
+      button,
+      input {
+        font: inherit;
+        cursor: pointer;
+      }
+      button {
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--glass);
+        padding: 9px 16px;
+        font-weight: 550;
+      }
+      button:hover {
+        border-color: var(--sea);
+      }
+      :focus-visible {
+        outline: 3px solid var(--sea);
+        outline-offset: 3px;
+      }
+      #demo {
+        background: transparent;
+        border-color: transparent;
+        color: var(--dim);
+      }
+      #mode {
+        color: var(--sea);
+        text-align: right;
+        font: 14px var(--mono);
+      }
+      #error {
+        color: var(--warn);
+      }
+      .panel {
+        margin: 24px 0 28px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: var(--glass);
+        padding: 20px 24px;
+      }
+      .control {
+        justify-content: flex-start;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 18px;
+      }
+      #play {
+        background: var(--sea);
+        color: var(--base);
+        width: 112px;
+        flex-shrink: 0;
+      }
+      #clock {
+        font-size: 18px;
+        white-space: nowrap;
+        letter-spacing: 0.02em;
+      }
+      input[type="range"] {
+        width: 100%;
+        min-width: 40px;
+        accent-color: var(--sea);
+      }
+      #tracks {
+        padding-top: 15px;
+        --position: 100%;
+      }
+      .lane {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr) 80px;
+        gap: 14px;
+        align-items: center;
+      }
+      .lane strong,
+      .lane small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .lane .num {
+        text-align: right;
+        color: var(--sea);
+      }
+      .plot {
+        position: relative;
+        background: linear-gradient(to right, var(--line) 1px, transparent 1px);
+        background-size: 10% 100%;
+      }
+      .plot:after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 var(--position);
+        width: 2px;
+        background: var(--ink);
+        opacity: 0.85;
+      }
+      .plot svg {
+        display: block;
+        width: 100%;
+        height: 76px;
+      }
+      .axis {
+        display: flex;
+        justify-content: space-between;
+        margin: 6px 94px 0 204px;
+        font: 12px var(--mono);
+        color: var(--dim);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 40px;
+        align-items: start;
+      }
+      .grid > * {
+        min-width: 0;
+      }
+      #events {
+        margin-top: 12px;
+      }
+      .event {
+        display: grid;
+        grid-template-columns: 78px 1fr auto;
+        width: 100%;
+        align-items: center;
+        gap: 10px;
+        background: none;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        border-radius: 0;
+        text-align: left;
+        padding: 13px 10px;
+        overflow-wrap: anywhere;
+      }
+      .event:hover,
+      .event.selected {
+        background: var(--glass);
+      }
+      .event.selected {
+        box-shadow: inset 3px 0 var(--sea);
+      }
+      .event time,
+      .event small {
+        font-size: 12px;
+      }
+      .event span:before {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--dim);
+        margin: 0 10px 1px 0;
+      }
+      .event.warn span:before {
+        background: var(--warn);
+      }
+      .event.ok span:before {
+        background: var(--sea);
+      }
+      aside {
+        position: sticky;
+        top: 20px;
+      }
+      #detail {
+        border-top: 1px solid var(--line);
+        margin-top: 12px;
+        padding: 18px 0;
+        overflow-wrap: anywhere;
+      }
+      #detail h2 {
+        color: var(--sea);
+        margin: 7px 0;
+      }
+      #detail code {
+        display: block;
+        margin: 10px 0;
+        white-space: pre-wrap;
+      }
+      #detail button {
+        margin: 12px 6px 0 0;
+        font-size: 13px;
+      }
+      footer {
+        padding-top: 34px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      @media (max-width: 730px) {
+        main {
+          padding-top: 18px;
+        }
+        header,
+        .heading {
+          align-items: flex-start;
+          flex-direction: column;
+          margin-bottom: 18px;
+        }
+        .heading {
+          gap: 7px;
+        }
+        .panel {
+          padding: 14px;
+          margin: 12px 0 20px;
+        }
+        .lane {
+          grid-template-columns: 95px minmax(0, 1fr) 56px;
+          gap: 6px;
+          font-size: 12px;
+        }
+        .lane small,
+        .lane .num {
+          font-size: 11px;
+        }
+        .axis {
+          margin: 6px 62px 0 101px;
+          font-size: 10px;
+        }
+        #clock {
+          font-size: 13px;
+        }
+        #play {
+          width: auto;
+          padding: 7px 10px;
+        }
+        .grid {
+          display: flex;
+          flex-direction: column-reverse;
+          gap: 12px;
+        }
+        .grid > * {
+          width: 100%;
+        }
+        aside {
+          position: static;
+        }
+        .event {
+          grid-template-columns: 62px 1fr;
+          gap: 3px 7px;
+        }
+        .event small {
+          grid-column: 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg width="37" height="25" viewBox="0 0 37 25" aria-hidden="true">
+            <path
+              d="M1 18h8V6h7v12h6V6h6v12h8"
+              stroke="currentColor"
+              stroke-width="3"
+              fill="none"
+            /></svg
+          >MikroTik MCP
+        </div>
+        <nav>
+          <button id="demo">Load demo</button><button id="open">Open timeline JSON</button
+          ><input id="file" type="file" accept=".json,application/json" hidden />
+        </nav>
+      </header>
+      <div class="heading">
+        <div>
+          <h1>Network replay</h1>
+          <p id="summary"></p>
+        </div>
+        <div id="mode"></div>
+      </div>
+      <p role="alert" id="error"></p>
+      <section class="panel" aria-label="Incident timing">
+        <div class="control">
+          <button id="play">▶ Replay</button
+          ><input id="scrub" aria-label="Observation time" type="range" min="0" step="1" /><time
+            id="clock"
+          ></time>
+        </div>
+        <div id="tracks"></div>
+      </section>
+      <div class="grid">
+        <section>
+          <div class="row">
+            <h2>Event log</h2>
+            <small>UTC</small>
+          </div>
+          <div id="events"></div>
+        </section>
+        <aside>
+          <h2>Selected event</h2>
+          <div id="detail" aria-live="polite"></div>
+        </aside>
+      </div>
+      <footer>
+        Open the JSON text from a timeline, incident or device resource. Files stay in this tab. The
+        trace shows observed transitions within the retained window. An earlier change alone does
+        not establish cause.
+      </footer>
+    </main>
+    <script type="application/json" id="fixture">
+      {
+        "timestamp": "2026-12-30T21:12:56.954Z",
+        "subscribed": true,
+        "revision": 11,
+        "dropped": 0,
+        "incidents": [
+          {
+            "device": "edge-west",
+            "signal": "reachability",
+            "openedBy": 4,
+            "precedingChange": {
+              "sequence": 3,
+              "tool": "set_safe_mode_timeout",
+              "elapsedMs": 5000
+            },
+            "closedBy": 9,
+            "durationMs": 33000
+          },
+          {
+            "device": "edge-west",
+            "signal": "alert",
+            "name": "uplink-offline",
+            "openedBy": 5,
+            "precedingChange": {
+              "sequence": 3,
+              "tool": "set_safe_mode_timeout",
+              "elapsedMs": 5000
+            },
+            "closedBy": 10,
+            "durationMs": 33000
+          },
+          {
+            "device": "core-east",
+            "signal": "drift",
+            "openedBy": 6,
+            "closedBy": 8,
+            "durationMs": 14000
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "at": 1798623720000,
+            "kind": "tool",
+            "tool": "list_mikrotik_devices",
+            "risk": "READ",
+            "device": "edge-west",
+            "ok": true,
+            "durationMs": 0,
+            "module": "devices"
+          },
+          {
+            "sequence": 2,
+            "at": 1798623724000,
+            "kind": "tool",
+            "tool": "safe_mode_status",
+            "risk": "READ",
+            "device": "core-east",
+            "ok": true,
+            "durationMs": 0,
+            "module": "safe-mode"
+          },
+          {
+            "sequence": 3,
+            "at": 1798623728000,
+            "kind": "tool",
+            "tool": "set_safe_mode_timeout",
+            "risk": "WRITE",
+            "device": "edge-west",
+            "ok": true,
+            "durationMs": 0,
+            "module": "safe-mode"
+          },
+          {
+            "sequence": 4,
+            "at": 1798623733000,
+            "kind": "reachability",
+            "device": "edge-west",
+            "state": "offline"
+          },
+          {
+            "sequence": 5,
+            "at": 1798623733000,
+            "kind": "alert",
+            "device": "edge-west",
+            "ruleId": "uplink-offline",
+            "severity": "high",
+            "state": "fire"
+          },
+          {
+            "sequence": 6,
+            "at": 1798623741000,
+            "kind": "drift",
+            "device": "core-east",
+            "state": "detected"
+          },
+          {
+            "sequence": 7,
+            "at": 1798623748000,
+            "kind": "tool",
+            "tool": "safe_mode_status",
+            "risk": "READ",
+            "device": "edge-west",
+            "ok": true,
+            "durationMs": 0,
+            "module": "safe-mode"
+          },
+          {
+            "sequence": 8,
+            "at": 1798623755000,
+            "kind": "drift",
+            "device": "core-east",
+            "state": "resolved"
+          },
+          {
+            "sequence": 9,
+            "at": 1798623766000,
+            "kind": "reachability",
+            "device": "edge-west",
+            "state": "online"
+          },
+          {
+            "sequence": 10,
+            "at": 1798623766000,
+            "kind": "alert",
+            "device": "edge-west",
+            "ruleId": "uplink-offline",
+            "severity": "high",
+            "state": "resolve"
+          },
+          {
+            "sequence": 11,
+            "at": 1798623771000,
+            "kind": "tool",
+            "tool": "list_mikrotik_devices",
+            "risk": "READ",
+            "device": "core-east",
+            "ok": true,
+            "durationMs": 0,
+            "module": "devices"
+          }
+        ]
+      }
+    </script>
+    <script>
+      const el = (id) => document.getElementById(id);
+      const sample = JSON.parse(el("fixture").textContent);
+      const scrub = el("scrub");
+      const seconds = (ms) => (ms / 1000).toFixed(ms % 1000 ? 1 : 0) + "s";
+      const clock = (ms) => new Date(ms).toISOString().slice(11, 19);
+      const labels = {
+        reachability: "Reachability",
+        drift: "Config drift",
+        alert: "Alert",
+        link: "Interface",
+        "safe-mode": "Safe Mode",
+      };
+      const title = (e) =>
+        e.tool || [labels[e.kind] || e.kind, e.state || e.action].filter(Boolean).join(" · ");
+      let events, incidents, start, end, selected, timer, replayFromStart;
+      function add(parent, tag, text, cls = "") {
+        const item = document.createElement(tag);
+        item.textContent = text;
+        item.className = cls;
+        parent.append(item);
+        return item;
+      }
+      function stop() {
+        clearInterval(timer);
+        timer = undefined;
+        el("play").textContent = "▶ Replay";
+      }
+      function load(data, demo = false) {
+        const rows = data?.events;
+        if (
+          !Array.isArray(rows) ||
+          !rows.length ||
+          rows.length > 1000 ||
+          !rows.every(
+            (e) =>
+              e &&
+              Number.isSafeInteger(e.sequence) &&
+              typeof e.kind === "string" &&
+              Number.isSafeInteger(e.at) &&
+              Math.abs(e.at) < 8.64e15 &&
+              Object.values(e).every(
+                (v) => v == null || ["string", "number", "boolean"].includes(typeof v),
+              ),
+          )
+        )
+          throw new Error("Open a nonempty MCP timeline snapshot with timestamped events.");
+        const bySeq = new Map(rows.map((e) => [e.sequence, e]));
+        if (
+          data.incidents &&
+          (!Array.isArray(data.incidents) || data.incidents.length > rows.length)
+        )
+          throw new Error();
+        const lanes = (data.incidents || [])
+          .map((i) => ({
+            first: bySeq.get(i.openedBy),
+            last: bySeq.get(i.closedBy),
+            before: bySeq.get(i.precedingChange?.sequence),
+          }))
+          .filter((l) => l.first);
+        stop();
+        events = rows;
+        incidents = lanes;
+        start = Math.min(...events.map((e) => e.at));
+        end = Math.max(start + 1, ...events.map((e) => e.at));
+        scrub.max = end - start;
+        el("mode").textContent = demo ? "Simulated network · SDK capture" : "Local capture";
+        const routers = new Set(events.map((e) => e.device).filter(Boolean));
+        el("summary").textContent =
+          [
+            routers.size + " routers",
+            events.length + " events",
+            incidents.length + " incidents",
+            seconds(end - start) + " recorded",
+          ].join("   /   ") +
+          (Number.isSafeInteger(data.dropped) && data.dropped > 0
+            ? "   /   " + data.dropped + " older events omitted"
+            : "");
+        el("error").textContent = "";
+        el("events").replaceChildren();
+        for (const e of events) {
+          const status =
+            ["offline", "down", "detected", "fire", "dropped"].includes(e.state) || e.ok === false
+              ? "warn"
+              : ["online", "up", "resolved", "resolve"].includes(e.state)
+                ? "ok"
+                : "";
+          const button = add(el("events"), "button", "", "event " + status);
+          add(button, "time", clock(e.at));
+          add(button, "span", title(e));
+          add(button, "small", e.device || "server");
+          button.onclick = () => jump(e);
+        }
+        const tracks = el("tracks");
+        tracks.replaceChildren();
+        if (!incidents.length)
+          add(
+            tracks,
+            "p",
+            "No opening transition was observed in this window. Select an event to inspect its details.",
+          );
+        for (const lane of incidents) {
+          const { first, last } = lane;
+          const row = add(tracks, "div", "", "lane");
+          const id = add(row, "div", "");
+          add(id, "strong", first.ruleId || first.name || labels[first.kind] || first.kind);
+          add(id, "small", first.device || "server");
+          const plot = add(row, "div", "", "plot");
+          const x = (t) => (1000 * (t - start)) / (end - start);
+          const a = x(first.at),
+            b = last ? x(last.at) : 1000;
+          const path = "M0 54H" + a + "V18H" + b + (last ? "V54H1000" : "");
+          plot.innerHTML =
+            '<svg viewBox="0 0 1000 76" preserveAspectRatio="none" aria-hidden="true"><rect x="' +
+            a +
+            '" y="18" width="' +
+            Math.max(1, b - a) +
+            '" height="36" fill="var(--warn)" opacity=".16"/><path d="' +
+            path +
+            '" stroke="var(--sea)" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/><path d="M' +
+            a +
+            " 18H" +
+            b +
+            '" stroke="var(--warn)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>';
+          lane.label = add(row, "span", "", "num");
+        }
+        if (incidents.length) {
+          const ticks = add(tracks, "div", "", "axis");
+          for (const n of [0, 0.5, 1]) add(ticks, "span", "+" + seconds((end - start) * n));
+        }
+        const focus = lanes.find((l) => l.before) || lanes[0];
+        selected = null;
+        replayFromStart = true;
+        seek(focus?.last?.at ?? end, focus?.last || events.at(-1));
+      }
+      function jump(e) {
+        stop();
+        replayFromStart = false;
+        seek(e.at, e);
+      }
+      function seek(at, entry) {
+        scrub.value = at - start;
+        el("clock").textContent = clock(at);
+        el("tracks").style.setProperty("--position", (100 * (at - start)) / (end - start) + "%");
+        for (const { first, last, label } of incidents) {
+          const closed = last && at >= last.at;
+          label.textContent = at < first.at ? "—" : closed ? seconds(last.at - first.at) : "Open";
+          label.style.color = !closed && at >= first.at ? "var(--warn)" : "var(--sea)";
+        }
+        const e = entry || events.filter((r) => r.at <= at).at(-1) || events[0];
+        if (selected === e) return;
+        selected = e;
+        [...el("events").children].forEach((btn, i) => {
+          btn.classList.toggle("selected", events[i] === e);
+          btn.setAttribute("aria-pressed", String(events[i] === e));
+        });
+        const detail = el("detail");
+        detail.replaceChildren();
+        add(
+          detail,
+          "small",
+          "#" + e.sequence + "   /   " + clock(e.at) + " UTC   /   " + (e.device || "server"),
+        );
+        add(detail, "h2", title(e));
+        const lane = incidents.find((l) => l.first === e || l.last === e);
+        if (lane) {
+          const { first, last, before } = lane;
+          add(
+            detail,
+            "p",
+            last
+              ? "Observed for " +
+                  seconds(last.at - first.at) +
+                  " from " +
+                  clock(first.at) +
+                  " to " +
+                  clock(last.at) +
+                  "."
+              : "No closing event in this capture.",
+          );
+          if (before) {
+            add(
+              detail,
+              "p",
+              "Last successful write call on this router, " +
+                seconds(first.at - before.at) +
+                " before the opening event",
+            );
+            add(detail, "code", before.tool);
+            add(detail, "button", "View change").onclick = () => jump(before);
+          }
+          const other = e === first ? last : first;
+          if (other)
+            add(detail, "button", other === first ? "View start" : "View end").onclick = () =>
+              jump(other);
+        } else {
+          add(
+            detail,
+            "code",
+            Object.entries(e)
+              .filter(([k]) => !["device", "kind", "at", "sequence", "tool"].includes(k))
+              .map(([k, v]) => k + "  " + v)
+              .join("\n"),
+          );
+        }
+      }
+      scrub.oninput = () => {
+        stop();
+        replayFromStart = false;
+        seek(start + Number(scrub.value));
+      };
+      el("play").onclick = () => {
+        if (timer) {
+          stop();
+          return;
+        }
+        if (replayFromStart || Number(scrub.value) >= end - start) seek(start);
+        replayFromStart = false;
+        el("play").textContent = "Ⅱ Pause";
+        const offset = Number(scrub.value),
+          begin = performance.now();
+        timer = setInterval(() => {
+          const at = Math.min(
+            end,
+            start + offset + Math.round(((performance.now() - begin) * (end - start)) / 12000),
+          );
+          seek(at);
+          if (at >= end) stop();
+        }, 50);
+      };
+      el("open").onclick = () => el("file").click();
+      el("demo").onclick = () => load(sample, true);
+      el("file").onchange = async () => {
+        const file = el("file").files[0];
+        if (!file) return;
+        try {
+          if (file.size > 2_000_000) throw new Error();
+          const data = JSON.parse(await file.text());
+          load(data.contents ? JSON.parse(data.contents[0].text) : data);
+        } catch {
+          el("error").textContent =
+            "Choose a valid timeline JSON under 2 MB with at least one event.";
+        }
+        el("file").value = "";
+      };
+      load(sample, true);
+    </script>
+  </body>
+</html>

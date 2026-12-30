@@ -12,6 +12,7 @@
  * action lands). Nothing here can fail a transaction — publishing is fire and
  * forget.
  */
+import { publishLiveEvent } from "../core/live-events";
 import type { Participant, TerminalState, TxnPhase } from "../txn/model";
 
 /** One broadcast frame: the transaction as it stands after an action. */
@@ -36,6 +37,14 @@ const lastByTxn = new Map<string, TxnUpdate>();
 
 /** Broadcast one update. Never throws — a dead subscriber is skipped. */
 export function publishTxn(update: TxnUpdate): void {
+  publishLiveEvent({
+    kind: "transaction",
+    id: update.txnId,
+    device: update.device,
+    phase: update.phase,
+    action: update.action,
+    ok: update.ok,
+  });
   lastByTxn.set(update.txnId, update);
   if (update.state !== undefined) {
     // Terminal: keep the final frame briefly for anyone connecting right after,

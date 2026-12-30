@@ -9,6 +9,7 @@
  * Not probed: MAC-Telnet routers (no IP) and routers behind a jump host (this
  * machine cannot reach their address).
  */
+import { publishLiveEvent } from "../core/live-events";
 import { noteSshProbe } from "../core/device-endpoints";
 import { connect } from "node:net";
 import type { DeviceConfig } from "../config";
@@ -169,6 +170,7 @@ export async function sampleLoss(probe: typeof tcpProbe = tcpProbe): Promise<voi
         if (!list) return;
         list.push({ ts: now, ms });
         while (list.length && list[0]!.ts < now - LOSS_WINDOW_MS) list.shift();
+        publishLiveEvent({ kind: "loss", device: name });
       });
     }),
   );

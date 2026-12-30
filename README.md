@@ -120,7 +120,9 @@ Open `http://127.0.0.1:9090`. The dashboard brings together:
 - **Investigation:** client paths, packet and flow evidence, service checks, site activity and incident timelines.
 - **Controlled changes:** plans, Safe Mode, access scope, transactions, rollouts, snapshots and recovery workflows.
 - **MCP workspace:** tool-call tracing, configuration, memory, prompts and module controls.
-- **Enterprise MCP & observability:** live `notifications/progress` updates, interactive MCP Elicitation approvals, subscribable `mikrotik://live/*` resources, OAuth 2.1/OIDC JWT + JWKS authentication with RBAC roles (`viewer`, `vpn-operator`, `firewall-admin`, `operator`, `admin`) and sliding-window rate limiting on Streamable HTTP, native RouterOS 6.43+ Binary API/API-SSL (`8728`/`8729`) client, GitOps config history/diff/revision tools, and zero-dependency OpenTelemetry OTLP/HTTP tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+- **Enterprise MCP & observability:** live `notifications/progress` updates, interactive MCP Elicitation approvals, [live resource subscriptions](docs/content/docs/guides/live-subscriptions.md), OAuth 2.1/OIDC JWT + JWKS authentication with RBAC roles (`viewer`, `vpn-operator`, `firewall-admin`, `operator`, `admin`) and sliding-window rate limiting on Streamable HTTP, native RouterOS 6.43+ Binary API/API-SSL (`8728`/`8729`) client, GitOps config history/diff/revision tools, and zero-dependency OpenTelemetry OTLP/HTTP tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+
+Subscribe to `mikrotik://live/timeline` to follow calls and network events on one MCP connection. Open [Network replay](docs/public/live-replay.html) locally to explore a simulated two-router outage or load a saved timeline. The viewer works offline.
 
 Use [operational memory](docs/content/docs/dashboard/memory.md#operational-memory) to search recorded tasks, trace a change to its verification, compare explicitly shared outcomes and export anonymized ATIF trajectories.
 

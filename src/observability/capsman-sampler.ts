@@ -17,6 +17,7 @@
  * This module is only ever imported by the dashboard server, never by the tool/
  * registry/test graph, so it may freely pull in the device I/O layer.
  */
+import { publishLiveEvent } from "../core/live-events";
 import { capsmanOverview } from "../core/capsman";
 import { createContext } from "../core/context";
 import { getConfig, onConfigChanged } from "../core/runtime";
@@ -71,6 +72,12 @@ async function sampleDevice(store: CapsmanStore, device: string, ts: number): Pr
     clients: r.clientCount,
   }));
   store.recordRadioSamples(device, ts, samples);
+  publishLiveEvent({
+    kind: "wifi",
+    device,
+    radios: samples.length,
+    clients: samples.reduce((n, r) => n + r.clients, 0),
+  });
 }
 
 /** One sampling pass across every SSH device (reentrancy-guarded). */

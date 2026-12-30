@@ -9,6 +9,7 @@
  * Only started when the dashboard is enabled, so the SSH client (and `ssh2`) is
  * never exercised by the offline test runner.
  */
+import { publishLiveEvent } from "../core/live-events";
 import type { DeviceConfig } from "../config";
 import { deviceEndpoints } from "../core/device-endpoints";
 import { getConfig, onConfigChanged } from "../core/runtime";
@@ -265,6 +266,7 @@ export async function probeDevice(
   const previous = statuses.get(name)?.reachable ?? null;
   status = withSessionEvidence(status, dc);
   statuses.set(name, status);
+  publishLiveEvent({ kind: "health", device: name });
   if (previous !== null && previous !== status.reachable) {
     emitAlertEvent({
       kind: "device_state",

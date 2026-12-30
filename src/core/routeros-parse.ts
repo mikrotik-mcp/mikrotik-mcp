@@ -383,11 +383,11 @@ const UNNUMBERED_FLAGS_LINE = /^\s*[A-Z][A-Za-z]*\+?\s+[A-Za-z][\w.-]*=/;
 /**
  * Leading flag letters on a record line. RouterOS v6 flags are uppercase only
  * (R, X, D); v7 mixes upper and lower case — routes use `As` (active+static),
- * `DAd` (dynamic+active+dynamic-route), etc. The flag token is a contiguous run
- * of ASCII letters starting with an uppercase letter, optionally followed by
- * the ECMP marker (+). Keep the marker so route checks can reject ambiguous paths.
+ * `DAd` (dynamic+active+dynamic-route), etc. RouterOS can pad individual
+ * flag columns (e.g. D R on an active OpenVPN session). Keep the ECMP marker
+ * (+) so route checks can reject ambiguous paths.
  */
-const LEADING_FLAGS = /^([A-Z][A-Za-z]*\+?)(?=\s|$)/;
+const LEADING_FLAGS = /^([A-Z][A-Za-z]*\+?(?:[ \t]+[A-Z]+)*)(?=\s|$)/;
 
 /** Build the ordered union of keys seen across rows (first-seen order). */
 export function unionColumns(rows: Record<string, string>[]): string[] {
@@ -428,7 +428,7 @@ function parseDetailRecords(lines: string[]): Record<string, string>[] {
       let flags = "";
       const fm = rest.match(LEADING_FLAGS);
       if (fm) {
-        flags = fm[1];
+        flags = fm[1].replace(/[ \t]/g, "");
         rest = rest.slice(fm[0].length).trimStart();
       }
       // Pull a RouterOS `;;; comment` (runs to end of this line) out of the
@@ -524,10 +524,10 @@ function parseColumnarRecords(lines: string[]): Record<string, string>[] {
       const key = starts[i].key;
       // The `#` column carries `<index> <flags>` (e.g. "0 XR") — split them.
       if (key === "#") {
-        const m = cell.match(/^(\d+)\s*([A-Za-z]*)$/);
+        const m = cell.match(/^(\d+)\s*([A-Za-z][A-Za-z \t]*)?$/);
         if (m) {
           row["#"] = m[1];
-          if (m[2]) row.flags = m[2];
+          if (m[2]) row.flags = m[2].replace(/[ \t]/g, "");
           continue;
         }
       }

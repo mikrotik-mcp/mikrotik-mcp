@@ -1,3 +1,4 @@
+import { publishLiveEvent } from "../core/live-events";
 import { createContext } from "../core/context";
 import { listOpenVpnSessions } from "../core/openvpn-sessions";
 import { getConfig, onConfigChanged } from "../core/runtime";
@@ -27,6 +28,7 @@ export function startOpenVpnHistorySampler(store: OpenVpnHistoryStore) {
             sourceGeo: getIpGeo(s.callerId),
           })),
         });
+        publishLiveEvent({ kind: "vpn", device, sessions: snapshot.sessions.length });
         retries.delete(device);
       } catch {
         const delay = Math.min(300_000, (retries.get(device)?.delay ?? 15000) * 2);

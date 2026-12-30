@@ -110,7 +110,7 @@ export function interfaceRates(
   };
 }
 
-async function readInterfaces(device: string): Promise<InterfaceSample> {
+async function readInterfaces(device: string, active: () => boolean): Promise<InterfaceSample> {
   const ctx = createContext(undefined, device);
   const read = async (mode: string) => {
     const output = await executeMikrotikCommand(
@@ -122,6 +122,7 @@ async function readInterfaces(device: string): Promise<InterfaceSample> {
   };
   // Sequential reads also work when commands share an interactive Safe Mode session.
   const detail = await read("detail");
+  if (!active()) throw new Error("Interface watch ended");
   const stats = await read("stats-detail");
   const interfaces = parseInterfaceStats(detail, stats);
   if (!interfaces.length && detail.trim())
@@ -131,21 +132,36 @@ async function readInterfaces(device: string): Promise<InterfaceSample> {
 
 type Listener = (sample: InterfaceSample) => void;
 interface Hub {
-  listeners: Set<Listener>;
+  listeners: Map<Listener, () => boolean>;
   timer?: ReturnType<typeof setTimeout>;
   last?: InterfaceSample;
 }
 const hubs = new Map<string, Hub>();
 
 /** One non-overlapping bulk reader per router; stop when the last viewer leaves. */
-export function subscribeInterfaces(target: string, listener: Listener): () => void {
+export function subscribeInterfaces(
+  target: string,
+  listener: Listener,
+  authorized: () => boolean = () => true,
+): () => void {
   const device = resolveDeviceName(target);
   let hub = hubs.get(device);
   if (!hub) {
-    hub = { listeners: new Set() };
+    hub = { listeners: new Map([[listener, authorized]]) };
     hubs.set(device, hub);
     const active = hub;
+    // Revalidate long-lived MCP subscriptions before each read, including between commands.
+    const hasViewers = () => {
+      for (const [fn, allowed] of active.listeners) {
+        if (!allowed()) active.listeners.delete(fn);
+      }
+      if (hubs.get(device) !== active) return false;
+      if (active.listeners.size) return true;
+      hubs.delete(device);
+      return false;
+    };
     const poll = async () => {
+      if (!hasViewers()) return;
       let sample: InterfaceSample;
       if (getConfig()?.devices?.[device]?.disabled) {
         sample = {
@@ -156,20 +172,22 @@ export function subscribeInterfaces(target: string, listener: Listener): () => v
         };
       } else {
         try {
-          sample = interfaceRates(await readInterfaces(device), active.last);
+          sample = interfaceRates(await readInterfaces(device, hasViewers), active.last);
         } catch (error) {
           sample = { device, ts: Date.now(), interfaces: [], error: clientError(error) };
         }
       }
-      if (hubs.get(device) !== active) return;
+      if (!hasViewers()) return;
       active.last = sample;
-      for (const fn of active.listeners) fn(sample);
+      for (const fn of active.listeners.keys()) fn(sample);
+      if (!active.listeners.size) return;
       active.timer = setTimeout(() => void poll(), INTERVAL);
     };
     void poll();
+  } else {
+    hub.listeners.set(listener, authorized);
+    if (hub.last && authorized()) listener(hub.last);
   }
-  hub.listeners.add(listener);
-  if (hub.last) listener(hub.last);
   const active = hub;
   return () => {
     active.listeners.delete(listener);

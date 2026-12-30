@@ -11,6 +11,7 @@
  * Safe-Mode state, so commands issued while Safe Mode is active are funnelled
  * through the single persistent shell held here.
  */
+import { publishLiveEvent } from "../core/live-events";
 import type { ClientChannel } from "ssh2";
 import { decodeOutput, MikroTikSSHClient } from "./client";
 import { getDevice } from "../core/runtime";
@@ -164,6 +165,8 @@ export class SafeModeManager {
     }
     this.commandTimeoutMs = commandTimeoutMs;
     this.idleTimeoutMs = idleTimeoutMs;
+    if (this.active)
+      publishLiveEvent({ kind: "safe-mode", device: this.deviceName, state: "timeouts" });
     return `Safe Mode command timeout: ${commandTimeoutMs}ms; idle timeout: ${idleTimeoutMs}ms. Applies to subsequent commands only; does not change RouterOS rollback timing.`;
   }
 
@@ -269,6 +272,7 @@ export class SafeModeManager {
       }
 
       this.active = true;
+      publishLiveEvent({ kind: "safe-mode", device: this.deviceName, state: "enabled" });
       return (
         "Safe mode ENABLED. RouterOS tracks reversible changes while protection remains active. " +
         "Keep a backup; disconnect requests rollback but does not prove restoration. " +
@@ -380,7 +384,7 @@ export class SafeModeManager {
       const after = await this.probeMode();
       switch (after) {
         case "released":
-          this.cleanup();
+          this.cleanup("committed");
           return { ok: true, message: "Changes committed successfully. Safe mode DISABLED." };
         case "safe":
           return {
@@ -414,7 +418,7 @@ export class SafeModeManager {
         return "Safe Mode session had already dropped. Rollback is unverified; compare device state with the backup. Do not blindly reapply writes.";
       }
       if (!this.active) return "Safe mode is not active. Nothing to roll back.";
-      this.cleanup();
+      this.cleanup("rollback-requested");
       return "Safe mode session closed to request automatic rollback. Rollback is unverified and may be delayed; compare device state with the backup before retrying writes.";
     });
   }
@@ -447,7 +451,7 @@ export class SafeModeManager {
   private readonly handleUnexpectedDrop = (): void => {
     if (!this.active) return;
     this.droppedUnexpectedly = true;
-    this.cleanup();
+    this.cleanup("dropped");
   };
 
   /**
@@ -580,8 +584,12 @@ export class SafeModeManager {
     return result.join("\n").trim();
   }
 
-  private cleanup(): void {
+  private cleanup(
+    state: "committed" | "rollback-requested" | "dropped" | "failed" = "failed",
+  ): void {
+    const wasActive = this.active;
     this.active = false;
+    if (wasActive) publishLiveEvent({ kind: "safe-mode", device: this.deviceName, state });
     if (this.channel) {
       try {
         this.channel.end();

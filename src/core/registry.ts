@@ -1,6 +1,7 @@
 /**
  * Tool declaration + registration layer.
  */
+import { publishLiveEvent } from "./live-events";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
@@ -1103,6 +1104,19 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
           .map((c) => c.text)
           .join("\n");
         const { device: _device, reason, ...input } = args;
+        if (!def.dispatcher) {
+          publishLiveEvent(
+            {
+              kind: "tool",
+              tool: def.name,
+              risk,
+              device: recordedDevice,
+              ok: result.isError !== true,
+              durationMs: Date.now() - ts,
+            },
+            server,
+          );
+        }
         const recorded = recordToolCall(
           {
             tool: def.name,

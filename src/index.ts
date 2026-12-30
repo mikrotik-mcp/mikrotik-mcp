@@ -17,6 +17,11 @@ export {
 } from "./config";
 export { executeMikrotikCommand } from "./core/connector";
 export { type ToolContext } from "./core/context";
+export {
+  LIVE_RESOURCE_URIS,
+  type LiveResourceUri,
+  getSubscribedResources,
+} from "./core/live-resources";
 export { defineTool, type RegisterableTool, registerTools, type ToolModule } from "./core/registry";
 export { getConfig, getDevice, listDevices, resolveDeviceName, setConfig } from "./core/runtime";
 export { createServer } from "./server";

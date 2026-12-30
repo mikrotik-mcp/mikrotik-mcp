@@ -10,6 +10,7 @@
  * channel adapter can slow down or fail a tool call — which
  * `tests/alerts/isolation.spec.ts` asserts directly.
  */
+import { publishLiveEvent } from "../core/live-events";
 import { logger } from "../logger";
 import { deliver } from "./channels";
 import type { AlertNotification, ChannelConfig, DeliveryResult } from "./channels";
@@ -149,7 +150,13 @@ export class AlertEngine {
   notify(event: AlertEvent): void {
     try {
       for (const rule of this.rules) {
+        // Unrelated activity cannot clear an offline or drift incident.
         if (!isEventTrigger(rule.when)) continue;
+        if (
+          (rule.when.event === "device_state" || rule.when.event === "drift") &&
+          rule.when.event !== event.kind
+        )
+          continue;
         this.advance(rule, eventMet(rule.when, event), event);
       }
     } catch (e) {
@@ -248,6 +255,13 @@ export class AlertEngine {
       device: event?.device,
       at: this.now(),
     };
+    publishLiveEvent({
+      kind: "alert",
+      device: n.device,
+      ruleId: n.ruleId,
+      severity: n.severity,
+      state: n.kind,
+    });
     this.opts.onAlert?.(n);
     this.queue.push({ notification: n, channels: rule.channels });
     // Deferred, not merely un-awaited. Calling `drain()` directly would run
@@ -357,5 +371,12 @@ export function getAlertEngine(): AlertEngine | undefined {
  * unconditionally without knowing whether alerting is configured.
  */
 export function emitAlertEvent(event: AlertEvent): void {
+  const { kind, device, to } = event;
+  if (kind === "device_state" && (to === "offline" || to === "online"))
+    publishLiveEvent({ kind: "reachability", device, state: to });
+  if (kind === "drift" && (to === "detected" || to === "resolved"))
+    publishLiveEvent({ kind, device, state: to });
+  if (kind === "audit" || kind === "attack")
+    publishLiveEvent({ kind, device, flagged: event.isError === true });
   engine?.notify(event);
 }

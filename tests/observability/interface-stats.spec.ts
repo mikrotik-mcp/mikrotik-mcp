@@ -44,6 +44,14 @@ afterEach(() => {
   setConfig(original);
 });
 
+test("dynamic OpenVPN sessions retain the separate running flag across detail and stats", () => {
+  const [row] = parseInterfaceStats(
+    '5  D R  name="<ovpn-test>" type="ovpn-in"',
+    '5  D R  name="<ovpn-test>" rx-byte=400 tx-byte=30',
+  );
+  expect(row).toMatchObject({ dynamic: true, running: true, disabled: false, rxBytes: 400 });
+});
+
 test("merges stats by name, preserves grouped digits, states, metadata and unavailable counters", () => {
   const rows = parseInterfaceStats(detail, stats);
   expect(rows).toHaveLength(3);

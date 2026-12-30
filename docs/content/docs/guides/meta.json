@@ -12,6 +12,7 @@
     "multi-device",
     "endpoint-failover",
     "transports",
+    "live-subscriptions",
     "raycast",
     "docker",
     "---Configuration & access---",

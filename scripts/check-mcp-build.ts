@@ -30,9 +30,14 @@ for (const file of files.filter((name) => name.endsWith(".js"))) {
   }
 }
 
-const { createServer, setConfig, MikrotikConfigSchema, allToolModules } = (await import(
-  pathToFileURL(join(dist, "index.js")).href
-)) as typeof import("../src/index");
+const {
+  createServer,
+  setConfig,
+  MikrotikConfigSchema,
+  allToolModules,
+  LIVE_RESOURCE_URIS,
+  getSubscribedResources,
+} = (await import(pathToFileURL(join(dist, "index.js")).href)) as typeof import("../src/index");
 const expected = allToolModules
   .flat()
   .map((tool) => tool.name)
@@ -122,6 +127,21 @@ for (const { capabilityGating, toolPageSize } of cases) {
     for (const name of ["find_tools", "describe_tool", "invoke_tool"])
       assert(names.includes(name), `The default list must have ${name}`);
     process.stdout.write(`✓ Built MCP: ${names.length} tools in the default list\n`);
+    // Hidden tools on the core surface must still have subscribable activity feeds.
+    assert.equal(client.getServerCapabilities()?.resources?.subscribe, true);
+    const live = Object.values(LIVE_RESOURCE_URIS);
+    const listed = new Set((await client.listResources()).resources.map((r) => r.uri));
+    for (const uri of live) assert(listed.has(uri), `Missing live resource ${uri}`);
+    for (const uri of [...live, ...expected.map((name) => `mikrotik://live/tool/${name}`)]) {
+      await client.subscribeResource({ uri });
+      const [item] = (await client.readResource({ uri })).contents;
+      assert(item && "text" in item && item.uri === uri && JSON.parse(item.text).subscribed);
+      await client.unsubscribeResource({ uri });
+    }
+    assert.deepEqual(getSubscribedResources(server), []);
+    process.stdout.write(
+      `✓ Built MCP: ${live.length} live resources and ${expected.length} tool feeds\n`,
+    );
   } finally {
     await client.close();
     await server.close();

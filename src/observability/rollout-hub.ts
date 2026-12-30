@@ -10,6 +10,7 @@
  * rollout (replayed to a newcomer so a page opened mid-run isn't blank), and
  * publishing can never fail a rollout.
  */
+import { publishLiveEvent } from "../core/live-events";
 import type { DeviceState, GateResult, RolloutOutcome } from "../rollout/model";
 
 export interface RolloutUpdate {
@@ -33,6 +34,14 @@ const lastByRollout = new Map<string, RolloutUpdate>();
 
 /** Broadcast one update. Never throws — a dead subscriber is skipped. */
 export function publishRollout(update: RolloutUpdate): void {
+  publishLiveEvent({
+    kind: "rollout",
+    id: update.rolloutId,
+    device: update.device,
+    phase: update.phase,
+    action: update.action,
+    ok: update.ok,
+  });
   lastByRollout.set(update.rolloutId, update);
   if (update.outcome !== undefined) {
     // Keep the final frame briefly for anyone connecting right after, then let

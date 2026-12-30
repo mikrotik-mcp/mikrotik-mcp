@@ -12,6 +12,7 @@
  * A device's poller starts when its first subscriber arrives and stops when the
  * last leaves, so an idle dashboard touches no router.
  */
+import { hasLiveSubscribers, publishLiveEvent } from "../core/live-events";
 import { createContext } from "../core/context";
 import { getConfig, resolveDeviceName } from "../core/runtime";
 import { sampleAllTraffic } from "../tools/connected-devices";
@@ -76,6 +77,20 @@ export function subscribeTraffic(target: string, fn: Listener): () => void {
         return;
       }
       active.last = sample;
+      if (hasLiveSubscribers()) {
+        const hosts = Object.values(sample.hosts);
+        const total = (key: "rxRate" | "txRate") =>
+          hosts.length && hosts.every((h) => h[key] != null)
+            ? hosts.reduce((n, h) => n + h[key]!, 0)
+            : null;
+        publishLiveEvent({
+          kind: "traffic",
+          device,
+          hosts: sample.source === "none" ? null : hosts.length,
+          rxBps: total("rxRate"),
+          txBps: total("txRate"),
+        });
+      }
       for (const listener of active.listeners) listener(sample);
       if (active.listeners.size) active.timer = setTimeout(() => void poll(), POLL_MS);
     };

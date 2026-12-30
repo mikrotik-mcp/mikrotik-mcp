@@ -91,6 +91,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     transport: WebStandardStreamableHTTPServerTransport;
     server: { close: () => Promise<void> };
     lastSeen: number;
+    auth: { expires: number };
     /** Set when the cause is known before the transport reports its close. */
     closeReason?: string;
   }
@@ -144,9 +145,12 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     rbacRoles?: RbacRole[],
     taskOwner?: string,
     requester?: string,
+    expires = Infinity,
   ): Promise<Response> {
     const local = ["localhost", "127.0.0.1", "::1"].includes(mcp.host);
+    const auth = { expires };
     const { server } = createServer({
+      liveExpiresAt: () => auth.expires,
       rbacRoles,
       requester,
       taskOwner: taskOwner ?? (local ? undefined : randomUUID()),
@@ -157,7 +161,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
         enableJsonResponse: true,
         ...security,
         onsessioninitialized: (id) => {
-          sessions.set(id, { transport, server, taskOwner, lastSeen: Date.now() });
+          sessions.set(id, { transport, server, taskOwner, auth, lastSeen: Date.now() });
           logger.info(`MCP session ${id} created; ${sessions.size} open`);
         },
       });
@@ -248,6 +252,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
       const session = sessions.get(sid);
       if (!session || session.taskOwner !== taskOwner)
         return jsonError(404, -32001, "Session not found", cors);
+      session.auth.expires = expires;
       session.lastSeen = Date.now();
       // The SDK closes the transport on DELETE, which evicts the session.
       if (req.method === "DELETE") session.closeReason = "deleted by client";
@@ -266,7 +271,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     );
     if (!isInitialize)
       return jsonError(400, -32000, "Bad Request: Mcp-Session-Id header is required", cors);
-    return openSession(req, body, rbacRoles, taskOwner, requester);
+    return openSession(req, body, rbacRoles, taskOwner, requester, expires);
   }
 
   const mcpPath = "/mcp";
