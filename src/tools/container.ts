@@ -8,8 +8,7 @@ import { diagnosticPath, fileProbe, fileReport } from "./_container-file";
 import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
-import { routerOSDurationNanos } from "../core/routeros-time";
-import { wholeSecondTimer, interfaceName } from "../core/schema";
+import { wholeSecondTimer, wholeMillisecondTimer, interfaceName } from "../core/schema";
 import { z } from "zod";
 import { addSelectors } from "./_create-rule";
 import { Cmd, quoted, quoteValue } from "../core/routeros";
@@ -148,23 +147,6 @@ const temporaryMounts = compositeList
     "Use 64M@/tmp or /tmp:64M:01777 with a whole size and leading-zero octal mode.",
   );
 
-/** Healthcheck timers are unsigned milliseconds. Stop and restart timers store whole seconds. */
-function probeTimer(minimum: number) {
-  const hint = `Use a duration in whole milliseconds from ${minimum} to 4294967295 ms.`;
-  return z
-    .string()
-    .trim()
-    .refine((v) => {
-      const ns = routerOSDurationNanos(v);
-      return (
-        ns !== null &&
-        ns >= BigInt(minimum) * 1000000n &&
-        ns <= 4294967295000000n &&
-        ns % 1000000n === 0n
-      );
-    }, hint)
-    .describe(hint);
-}
 const scheduleTimer = wholeSecondTimer("0s");
 function byteLimit(small = false) {
   return z
@@ -203,11 +185,11 @@ const runtimeSettings = {
   restart_policy: restartPolicy.optional(),
   restart_interval: scheduleTimer.optional(),
   restart_max_count: z.number().int().min(0).max(4294967295).optional(),
-  healthcheck_interval: probeTimer(1000).optional(),
+  healthcheck_interval: wholeMillisecondTimer(1000).optional(),
   healthcheck_retries: z.int().min(1).max(4294967295).optional(),
-  healthcheck_timeout: probeTimer(1000).optional(),
-  healthcheck_start_interval: probeTimer(1000).optional(),
-  healthcheck_start_period: probeTimer(0).optional(),
+  healthcheck_timeout: wholeMillisecondTimer(1000).optional(),
+  healthcheck_start_interval: wholeMillisecondTimer(1000).optional(),
+  healthcheck_start_period: wholeMillisecondTimer(0).optional(),
   stop_on_unhealthy: z.boolean().optional(),
   shm_size: byteLimit(true).optional(),
   swap_max: byteLimit(true).optional(),

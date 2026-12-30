@@ -82,6 +82,127 @@ test("Peer edits preserve configured client ports unless explicitly changed or c
   expect(command.mock.calls[1]![0]).toBe("/interface wireguard peers enable *A");
 });
 
+test.each(["create_bonding_interface", "update_bonding_interface"])(
+  "%s enforces versioned bond limits and exact timers",
+  async (tool) => {
+    const base = { name: "bond", slaves: "ether2", link_monitoring: "mii", mii_interval: "1ms" };
+    for (const patch of [
+      { mii_interval: "1500us" },
+      { arp_interval: "4294967296ms" },
+      { up_delay: "0.1ms" },
+      { down_delay: "-1s" },
+      { arp_timeout: "500ms" },
+      { lacp_system_priority: 0 },
+      { min_links: 4294967296 },
+      { mtu: 65537 },
+      { arp_ip_targets: "::1" },
+      {
+        arp_ip_targets: Array.from({ length: 17 }, (_, index) => `192.0.2.${index + 1}`).join(","),
+      },
+    ]) {
+      await expect(run(tool, { ...base, ...patch })).rejects.toThrow();
+    }
+    expect(await run(tool, { ...base, mlag_id: 1024 })).toContain("0..1023");
+    expect(await run(tool, { ...base, mii_interval: "0s" })).toContain("at least 1ms");
+    expect(await run(tool, { ...base, link_monitoring: "arp", arp_interval: "0s" })).toContain(
+      "at least 1ms",
+    );
+    expect(command).not.toHaveBeenCalled();
+    await run(tool, {
+      ...base,
+      mlag_id: 1023,
+      lacp_system_priority: 1,
+      min_links: 4294967295,
+      arp_interval: "0s",
+      up_delay: "4294967295ms",
+      down_delay: "0s",
+      mtu: 65536,
+    });
+    for (const setting of [
+      "mlag-id=1023",
+      "min-links=4294967295",
+      "up-delay=4294967295ms",
+      "down-delay=0s",
+      "arp-interval=0s",
+      "lacp-system-priority=1",
+      "mtu=65536",
+    ])
+      expect(command.mock.calls[0]?.[0]).toContain(setting);
+    version.minor = 25;
+    command.mockClear();
+    await run(tool, { ...base, mlag_id: 4294967295 });
+    expect(command.mock.calls[0]?.[0]).toContain("mlag-id=4294967295");
+  },
+);
+test("Bond edits and copies preserve the active monitor and clear inactive ARP targets explicitly", async () => {
+  const tool = "update_bonding_interface",
+    name = "bond";
+  expect(
+    await run("create_bonding_interface", { name, slaves: "ether2", link_monitoring: "arp" }),
+  ).toContain("IPv4 target");
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/interface/bonding",
+      id: "*A",
+      properties: { "mlag-id": 1024 },
+    }),
+  ).toContain("0..1023");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("arp");
+  expect(await run(tool, { name, unset: ["arp_ip_targets"] })).toContain("IPv4 target");
+  expect(command.mock.calls[0]?.[0]).toContain("value-name=link-monitoring");
+  command.mockResolvedValueOnce("00:00:00");
+  expect(
+    await run("create_bonding_interface", {
+      name,
+      slaves: "ether2",
+      copy_from: "*B",
+      link_monitoring: "mii",
+    }),
+  ).toContain("1ms");
+  expect(command.mock.calls[1]?.[0]).toContain("number=*B value-name=mii-interval");
+  command.mockResolvedValueOnce("mii");
+  await run(tool, { name, arp_ip_targets: "" });
+  expect(command.mock.calls[3]?.[0]).toContain('arp-ip-targets=""');
+  await run(tool, { name, link_monitoring: "none", unset: ["arp-ip-targets"] });
+  expect(command.mock.calls[5]?.[0]).toContain('arp-ip-targets=""');
+});
+test("Bond copies require a free MLAG ID or explicit zero when the source has one", async () => {
+  const tool = "create_bonding_interface",
+    base = { name: "copy", copy_from: "*B", slaves: "ether3" };
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+  expect(await run(tool, base)).toContain("unused mlag_id");
+  expect(command.mock.calls[0]?.[0]).toContain(".id=*B and !mlag-id");
+  expect(await run(tool, { ...base, mlag_id: 10 })).toContain("unused mlag_id");
+  expect(command.mock.calls[1]?.[0]).toContain("where mlag-id=10");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(tool, { ...base, mlag_id: 0 })).toContain("verified *F");
+  expect(command.mock.calls[3]?.[0]).toContain("mlag-id=0");
+});
+test("VRRP interval checks use the new, current or copied protocol version", async () => {
+  const name = "branch",
+    create = "create_vrrp_interface",
+    edit = "update_vrrp_interface";
+  const input = { name, interface: "ether2", disabled: true };
+  expect(await run(create, { ...input, interval: "40970ms" })).toContain("40.96s");
+  expect(await run(edit, { name, version: "3", interval: "41s" })).toContain("40.96s");
+  expect(command).not.toHaveBeenCalled();
+  await run(create, { ...input, interval: "40960ms" });
+  expect(command.mock.calls[0]?.[0]).toContain("interval=40960ms");
+  command.mockClear();
+  command.mockResolvedValueOnce("3").mockResolvedValueOnce("00:04:15").mockResolvedValueOnce("3");
+  expect(await run(edit, { name, interval: "41s" })).toContain("40.96s");
+  expect(await run(edit, { name, version: "3" })).toContain("40.96s");
+  expect(await run(create, { ...input, copy_from: "*B", interval: "255s" })).toContain("40.96s");
+  expect(command.mock.calls[2]?.[0]).toContain("number=*B value-name=version");
+  expect(command).toHaveBeenCalledTimes(3);
+  command.mockResolvedValueOnce("2");
+  await run(edit, { name, interval: "255s" });
+  expect(command.mock.calls[4]?.[0]).toContain("interval=255s");
+  command.mockRejectedValueOnce(new Error("offline"));
+  expect(await run(edit, { name, interval: "45s" })).toContain("Cannot verify");
+});
+
 test("VRRP rejects lossy intervals and redacts passwords from readbacks and failures", async () => {
   const name = "update_vrrp_interface";
   await expect(run(name, { name: "lab", interval: "123ms" })).rejects.toThrow();
@@ -2986,9 +3107,10 @@ test.each([
   ["create_lte_apn_profile", { name: "apn", apn: "example.test" }, "use-peer-dns"],
   ["add_bridge_vlan", { bridge: "br", vlan_ids: "200,202-204" }, "tagged"],
 ] as const)("%s copies without default overrides", async (tool, input, key) => {
+  if (tool === "create_bonding_interface") command.mockResolvedValueOnce("1"); // Source has no MLAG ID.
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   expect(await run(tool, { ...input, copy_from: "*A" })).toContain("verified *F");
-  const write = command.mock.calls[1]?.[0];
+  const write = command.mock.calls.find(([cmd]) => cmd.includes(" add "))?.[0];
   expect(write).toContain("copy-from=*A]");
   for (const field of [key, "disabled", "add-default-route"])
     expect(write).not.toContain(` ${field}=`);

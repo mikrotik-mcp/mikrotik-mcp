@@ -8,10 +8,6 @@
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
-    "arp_timeout": {
-      "type": "string",
-      "minLength": 1
-    },
     "arp": {
       "type": "string",
       "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
@@ -30,6 +26,51 @@
       "description": "Count only collecting and distributing slaves towards min-links",
       "type": "boolean"
     },
+    "arp_timeout": {
+      "type": "string",
+      "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
+    },
+    "lacp_system_priority": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "min_links": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "mlag_id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "0..1023 on RouterOS 7.26, 0..4294967295 on 7.25.3. Zero clears the ID."
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": 68,
+      "maximum": 65536
+    },
+    "arp_ip_targets": {
+      "type": "string",
+      "description": "Up to 16 comma-separated IPv4 addresses. Empty text clears targets when ARP monitoring is off."
+    },
+    "mii_interval": {
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
+    },
+    "arp_interval": {
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
+    },
+    "up_delay": {
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
+    },
+    "down_delay": {
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
+    },
     "lacp_mode": {
       "type": "string",
       "enum": ["passive", "active"]
@@ -38,33 +79,6 @@
       "type": "string",
       "format": "mac",
       "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
-    },
-    "lacp_system_priority": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
-    },
-    "min_links": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
-    },
-    "mlag_id": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
-    },
-    "up_delay": {
-      "type": "string",
-      "minLength": 1
-    },
-    "down_delay": {
-      "type": "string",
-      "minLength": 1
-    },
-    "arp_interval": {
-      "type": "string",
-      "minLength": 1
     },
     "forced_mac_address": {
       "type": "string",
@@ -108,22 +122,9 @@
       "type": "string",
       "enum": ["mii", "arp", "none"]
     },
-    "mii_interval": {
-      "description": "MII polling interval, e.g. '100ms'",
-      "type": "string"
-    },
-    "arp_ip_targets": {
-      "description": "Comma-separated ARP monitor target IPs",
-      "type": "string"
-    },
     "primary": {
       "description": "Primary slave interface for active-backup mode",
       "type": "string"
-    },
-    "mtu": {
-      "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
     },
     "comment": {
       "type": "string"

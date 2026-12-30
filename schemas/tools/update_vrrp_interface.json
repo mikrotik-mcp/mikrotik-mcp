@@ -56,7 +56,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
-      "description": "Advertisement interval, 10ms to 255s in 10ms increments."
+      "description": "Advertisement interval in 10ms increments, 10ms to 40.96s for VRRPv3 or 255s for VRRPv2. Values below 1s can cause unintended failover."
     },
     "preemption_mode": {
       "type": "boolean"

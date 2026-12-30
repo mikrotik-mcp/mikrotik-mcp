@@ -27,6 +27,24 @@ export function wholeSecondTimer(keyword: string, minimum = 0, maximum = 4294967
     .describe(hint);
 }
 
+/** Reject fractions that RouterOS would truncate in an unsigned millisecond timer. */
+export function wholeMillisecondTimer(minimum: number) {
+  const hint = `Use a duration in whole milliseconds from ${minimum} to 4294967295 ms.`;
+  return z
+    .string()
+    .trim()
+    .refine((v) => {
+      const ns = routerOSDurationNanos(v);
+      return (
+        ns !== null &&
+        ns >= BigInt(minimum) * 1000000n &&
+        ns <= 4294967295000000n &&
+        ns % 1000000n === 0n
+      );
+    }, hint)
+    .describe(hint);
+}
+
 export const flowCache = z
   .enum([
     "1k",

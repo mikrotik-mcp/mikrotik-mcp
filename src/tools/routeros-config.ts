@@ -236,7 +236,8 @@ import {
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
-import { vrrpInterval } from "./vrrp";
+import { bondError, bondTimers, bondTargets, bondMtu, bondPriority, bondMlagId } from "./bonding";
+import { vrrpInterval, vrrpTimingError } from "./vrrp";
 import { wireguardKeepalive, wireguardMtu, clientMtu, preservePeerPort } from "./wireguard";
 import { dot1xTimer } from "./dot1x-server";
 import { lteFields, ltePin, legacyLte } from "./lte";
@@ -1190,17 +1191,12 @@ const capsInterfaceFields = {
   "configuration.ssid": wifiTiming.ssid,
 };
 const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
-// Generic edits accept numeric seconds as well as native RouterOS duration strings.
-const timeProperty = (schema: z.ZodString) =>
-  z
-    .preprocess((v) => (typeof v === "number" ? String(v) : v), schema)
-    .describe(schema.description!);
 const timeProperties = (fields: Record<string, z.ZodString>) =>
-  Object.fromEntries(Object.entries(fields).map(([field, timer]) => [field, timeProperty(timer)]));
+  Object.fromEntries(Object.entries(fields).map(([field, timer]) => [field, scalarText(timer)]));
 const portTimes = timeProperties(interfaceTimers);
 const tunnelProperties = {
   mtu: numericField(tunnelMtu).describe(tunnelMtu.description!),
-  keepalive: timeProperty(tunnelKeepalive),
+  keepalive: scalarText(tunnelKeepalive),
 };
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
   "/interface/gre6": tunnelProperties,
@@ -1211,6 +1207,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/vlan": portTimes,
   "/interface/vxlan": portTimes,
   "/interface/bridge": timeProperties(bridgeTimers),
+  "/interface/bonding": timeProperties(bondTimers),
   "/interface/bridge/host": { vid: bridgeVid },
   "/interface/bridge/mdb": { vid: bridgeVid },
   "/interface/bridge/port": { pvid: bridgeVid },
@@ -3076,7 +3073,11 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/bonding": z
     .object({
       "lacp-user-key": integer(0, 1023),
-      "mlag-id": integer(0, 65535),
+      "mlag-id": numericField(bondMlagId),
+      "lacp-system-priority": numericField(bondPriority),
+      "min-links": uint32Field,
+      "arp-ip-targets": bondTargets,
+      mtu: numericField(bondMtu),
       esi: z.string().regex(/^(?:[0-9a-fA-F]{2}:){9}[0-9a-fA-F]{2}$/),
     })
     .partial(),
@@ -5406,6 +5407,20 @@ export const routerConfigTools: ToolModule = [
       if (menu === userProfile) {
         properties["on-login"] ??= "";
         properties["on-logout"] ??= "";
+      }
+      if (menu === "/interface/vrrp") {
+        const issue = await vrrpTimingError(ctx, properties.version, properties.interval);
+        if (issue) return issue;
+      }
+      if (menu === "/interface/bonding") {
+        const issue = await bondError(ctx, {
+          mlag_id: properties["mlag-id"],
+          link_monitoring: properties["link-monitoring"],
+          mii_interval: properties["mii-interval"],
+          arp_interval: properties["arp-interval"],
+          arp_ip_targets: properties["arp-ip-targets"],
+        });
+        if (issue) return issue;
       }
       if (menu === "/interface/vrrp" && properties["group-master"] !== undefined) {
         if (properties["group-authority"] !== undefined)

@@ -7916,6 +7916,12 @@ test.each([
   ["/interface/bridge", { "region-name": "é".repeat(17) }],
   ["/interface/bridge", { "ageing-time": "9s" }],
   ["/interface/bonding", { "lacp-user-key": 1024 }],
+  ["/interface/bonding", { "lacp-system-priority": 0 }],
+  ["/interface/bonding", { "link-monitoring": "arp", "arp-interval": "0s" }],
+  ["/interface/bonding", { "mii-interval": "0s" }],
+  ["/interface/bonding", { "up-delay": "500us" }],
+  ["/interface/bonding", { "arp-ip-targets": "192.0.2.1,::1" }],
+  ["/interface/vrrp", { version: 3, interval: "41s" }],
   ["/ip/dns", { "max-udp-packet-size": 511 }],
 ] as const)("reset validates %s before inspecting live properties", async (menu, properties) => {
   const args = resetSettingsFields[menu] ? { menu } : { menu, id: "*2" };

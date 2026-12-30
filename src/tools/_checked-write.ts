@@ -14,6 +14,27 @@ import {
 } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 
+/** Read only the setting needed to validate a partial interface edit or a copy. */
+export async function inheritedInterfaceValue(
+  ctx: ToolContext,
+  path: "/interface bonding" | "/interface vrrp",
+  source: { name: string } | { id: string },
+  field:
+    | "interval"
+    | "version"
+    | "link-monitoring"
+    | "mii-interval"
+    | "arp-interval"
+    | "arp-ip-targets",
+) {
+  const get = new Cmd(`${path} get`);
+  if ("id" in source) get.set("number", source.id);
+  else get.raw(`number=[find where name=${quoted(source.name)}]`);
+  get.set("value-name", field);
+  const result = await executeMikrotikCommand(`:put [${get.build()}]`, ctx).catch(() => undefined);
+  return result === undefined || looksLikeError(result) ? undefined : result.trim();
+}
+
 export const replacementName = z
   .string()
   .trim()

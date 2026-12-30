@@ -219,6 +219,7 @@ function clearsWithEmptyString(name: string) {
     name === "comment" ||
     name === "log-prefix" ||
     name === "region-name" ||
+    name === "arp-ip-targets" ||
     name === "cake-overhead-scheme" ||
     name === "pcq-classifier"
   );

@@ -1,12 +1,16 @@
 /** Link Aggregation / Bonding — `/interface bonding`. */
-import { Arp } from "./_interface-options";
+import { inheritedInterfaceValue } from "./_checked-write";
+import { routerOSVersion } from "../core/routeros-v6";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import type { ToolContext } from "../core/context";
+import { Arp, interfaceTimers } from "./_interface-options";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
+import { interfaceName, wholeMillisecondTimer, unsetProperties } from "../core/schema";
 
 const BondingMode = z.enum([
   "802.3ad",
@@ -33,6 +37,98 @@ const lacpOptions = {
 
 const LinkMonitoring = z.enum(["mii", "arp", "none"]);
 
+const bondTimer = wholeMillisecondTimer(0);
+const address = z.ipv4();
+export const bondTargets = z
+  .string()
+  .refine((value) => {
+    if (value === "") return true;
+    const targets = value.split(",");
+    return targets.length <= 16 && targets.every((ip) => address.safeParse(ip).success);
+  }, "Use up to 16 comma-separated IPv4 addresses.")
+  .describe(
+    "Up to 16 comma-separated IPv4 addresses. Empty text clears targets when ARP monitoring is off.",
+  );
+export const bondTimers = {
+  "arp-timeout": interfaceTimers["arp-timeout"],
+  "mii-interval": bondTimer,
+  "arp-interval": bondTimer,
+  "up-delay": bondTimer,
+  "down-delay": bondTimer,
+};
+export const bondMtu = z.int().min(68).max(65536);
+export const bondMlagId = z
+  .int()
+  .min(0)
+  .max(4294967295)
+  .describe("0..1023 on RouterOS 7.26, 0..4294967295 on 7.25.3. Zero clears the ID.");
+export const bondPriority = z.int().min(1).max(65535);
+const bondOptions = {
+  ...lacpOptions,
+  arp_timeout: bondTimers["arp-timeout"].optional(),
+  lacp_system_priority: bondPriority.optional(),
+  min_links: z.int().min(0).max(4294967295).optional(),
+  mlag_id: bondMlagId.optional(),
+  mtu: bondMtu.optional(),
+  arp_ip_targets: bondTargets.optional(),
+  mii_interval: bondTimer.optional(),
+  arp_interval: bondTimer.optional(),
+  up_delay: bondTimer.optional(),
+  down_delay: bondTimer.optional(),
+};
+
+/** A new or reset bond defaults to MII. Edits and copies keep omitted monitor settings. */
+export async function bondError(
+  ctx: ToolContext,
+  input: {
+    mlag_id?: unknown;
+    link_monitoring?: unknown;
+    mii_interval?: unknown;
+    arp_interval?: unknown;
+    arp_ip_targets?: unknown;
+  },
+  source?: { name: string } | { id: string },
+) {
+  if (Number(input.mlag_id) > 1023) {
+    const version = await routerOSVersion(ctx.device);
+    if (version && (version.major > 7 || (version.major === 7 && version.minor >= 26)))
+      return "Error: RouterOS 7.26 limits mlag-id to 0..1023.";
+  }
+  let monitor = input.link_monitoring;
+  const zero = (v: unknown) =>
+    v === 0 || (typeof v === "string" && routerOSDurationNanos(v.trim()) === 0n);
+  if (!monitor && source) {
+    if (!zero(input.mii_interval) && !zero(input.arp_interval) && input.arp_ip_targets !== "")
+      return;
+    monitor = await inheritedInterfaceValue(ctx, "/interface bonding", source, "link-monitoring");
+    if (!LinkMonitoring.safeParse(monitor).success)
+      return "Error: Cannot verify the current link monitor.";
+  }
+  monitor ??= "mii";
+  if (monitor !== "arp" && monitor !== "mii") return;
+  let interval = monitor === "mii" ? input.mii_interval : input.arp_interval;
+  if (source && interval === undefined && input.link_monitoring !== undefined) {
+    interval = await inheritedInterfaceValue(
+      ctx,
+      "/interface bonding",
+      source,
+      monitor === "mii" ? "mii-interval" : "arp-interval",
+    );
+    if (!bondTimer.safeParse(interval).success)
+      return "Error: Cannot verify the inherited monitoring interval.";
+  }
+  if (zero(interval))
+    return `Error: ${monitor}-interval must be at least 1ms for ${monitor} monitoring.`;
+  if (monitor === "arp") {
+    const targets =
+      input.arp_ip_targets ??
+      (source
+        ? await inheritedInterfaceValue(ctx, "/interface bonding", source, "arp-ip-targets")
+        : undefined);
+    if (!targets) return "Error: ARP monitoring requires at least one IPv4 target.";
+  }
+}
+
 export const bondingTools: ToolModule = [
   defineTool({
     name: "create_bonding_interface",
@@ -43,18 +139,11 @@ export const bondingTools: ToolModule = [
       "supports 802.3ad (LACP), active-backup, balance-rr, balance-xor, broadcast, balance-tlb, and balance-alb.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      arp_timeout: z.string().trim().min(1).optional(),
       arp: Arp.optional(),
 
-      ...lacpOptions,
+      ...bondOptions,
       lacp_mode: z.enum(["passive", "active"]).optional(),
       lacp_system_id: z.mac().optional(),
-      lacp_system_priority: z.number().int().min(0).max(65535).optional(),
-      min_links: z.number().int().min(0).max(255).optional(),
-      mlag_id: z.number().int().min(0).max(65535).optional(),
-      up_delay: z.string().trim().min(1).optional(),
-      down_delay: z.string().trim().min(1).optional(),
-      arp_interval: z.string().trim().min(1).optional(),
       forced_mac_address: z.mac().optional(),
 
       name: interfaceName("Bonding interface name, e.g. 'bond-uplink'"),
@@ -68,14 +157,21 @@ export const bondingTools: ToolModule = [
         .describe("Transmit hash policy for 802.3ad / balance-xor"),
       lacp_rate: z.enum(["1sec", "30secs"]).optional().describe("LACPDU rate for 802.3ad"),
       link_monitoring: LinkMonitoring.optional().describe("Link monitoring method: mii, arp, none"),
-      mii_interval: z.string().optional().describe("MII polling interval, e.g. '100ms'"),
-      arp_ip_targets: z.string().optional().describe("Comma-separated ARP monitor target IPs"),
       primary: z.string().optional().describe("Primary slave interface for active-backup mode"),
-      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const error = await bondError(ctx, a, a.copy_from ? { id: a.copy_from } : undefined);
+      if (error) return error;
+      if (a.copy_from && a.mlag_id !== 0) {
+        const match = new Cmd("/interface bonding print count-only where");
+        if (a.mlag_id === undefined) match.set(".id", a.copy_from).raw("and !mlag-id");
+        else match.set("mlag-id", a.mlag_id);
+        const count = await executeMikrotikCommand(match.build(), ctx).catch(() => "");
+        if (count.trim() !== (a.mlag_id === undefined ? "1" : "0"))
+          return "Error: Cannot confirm a unique MLAG ID for the copy. Supply an unused mlag_id or 0 to clear it.";
+      }
       const mode = a.mode ?? (a.copy_from ? undefined : "802.3ad");
       if (
         mode !== "802.3ad" &&
@@ -181,18 +277,11 @@ export const bondingTools: ToolModule = [
     description:
       "Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.",
     inputSchema: {
-      arp_timeout: z.string().trim().min(1).optional(),
       arp: Arp.optional(),
 
-      ...lacpOptions,
+      ...bondOptions,
       lacp_mode: z.enum(["passive", "active"]).optional(),
       lacp_system_id: z.mac().optional(),
-      lacp_system_priority: z.number().int().min(0).max(65535).optional(),
-      min_links: z.number().int().min(0).max(255).optional(),
-      mlag_id: z.number().int().min(0).max(65535).optional(),
-      up_delay: z.string().trim().min(1).optional(),
-      down_delay: z.string().trim().min(1).optional(),
-      arp_interval: z.string().trim().min(1).optional(),
       forced_mac_address: z.mac().optional(),
 
       name: z.string().describe("Current bonding interface name"),
@@ -204,10 +293,7 @@ export const bondingTools: ToolModule = [
         .optional(),
       lacp_rate: z.enum(["1sec", "30secs"]).optional(),
       link_monitoring: LinkMonitoring.optional(),
-      mii_interval: z.string().optional(),
-      arp_ip_targets: z.string().optional(),
       primary: z.string().optional(),
-      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -219,6 +305,14 @@ export const bondingTools: ToolModule = [
         (a.esi || a.lacp_strict !== undefined || a.lacp_user_key !== undefined)
       )
         return "Error: ESI, lacp_strict and lacp_user_key require 802.3ad.";
+      const clearTargets =
+        a.unset?.includes("arp_ip_targets") || a.unset?.includes("arp-ip-targets");
+      if (clearTargets && a.arp_ip_targets !== undefined)
+        return "Error: Set or clear arp_ip_targets only once.";
+      const error = await bondError(ctx, clearTargets ? { ...a, arp_ip_targets: "" } : a, {
+        name: a.name,
+      });
+      if (error) return error;
       ctx.info(`Updating bonding interface: name=${a.name}`);
       const base = `/interface bonding set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)

@@ -1,7 +1,8 @@
 /** VRRP High Availability — `/interface vrrp`. */
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
-import { prepareEventChange } from "./_checked-write";
+import type { ToolContext } from "../core/context";
+import { inheritedInterfaceValue, prepareEventChange } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -20,7 +21,34 @@ export const vrrpInterval = z
     const ns = routerOSDurationNanos(value);
     return ns !== null && ns >= 10000000n && ns <= 255000000000n && ns % 10000000n === 0n;
   }, "Supply 10ms to 255s in 10ms increments.")
-  .describe("Advertisement interval, 10ms to 255s in 10ms increments.");
+  .describe(
+    "Advertisement interval in 10ms increments, 10ms to 40.96s for VRRPv3 or 255s for VRRPv2. Values below 1s can cause unintended failover.",
+  );
+
+/** Check the protocol limit against the effective version and interval, including copied values. */
+export async function vrrpTimingError(
+  ctx: ToolContext,
+  version: unknown,
+  interval: unknown,
+  source?: { name: string } | { id: string },
+) {
+  if (String(version) === "2") return;
+  if (interval === undefined) {
+    if (!source || String(version) !== "3") return;
+    interval = await inheritedInterfaceValue(ctx, "/interface vrrp", source, "interval");
+    if (!vrrpInterval.safeParse(interval).success)
+      return "Error: Cannot verify the inherited VRRP interval. Supply interval explicitly.";
+  }
+  const duration = routerOSDurationNanos(String(interval));
+  if (duration === null || duration <= 40_960_000_000n) return;
+  if (source && version === undefined) {
+    const current = await inheritedInterfaceValue(ctx, "/interface vrrp", source, "version");
+    if (current === "2") return;
+    if (current !== "3")
+      return "Error: Cannot verify the inherited VRRP version. Supply version explicitly.";
+  }
+  return "Error: VRRPv3 accepts intervals up to 40.96s. VRRPv2 supports up to 255s.";
+}
 export const vrrpPassword = z
   .string()
   .max(16)
@@ -93,6 +121,13 @@ export const vrrpTools: ToolModule = [
     async handler(a, ctx) {
       if (a.group_authority !== undefined && a.group_master !== undefined)
         return "Error: Supply group_authority or its legacy alias, not both.";
+      const error = await vrrpTimingError(
+        ctx,
+        a.version,
+        a.interval,
+        a.copy_from ? { id: a.copy_from } : undefined,
+      );
+      if (error) return error;
       if (a.copy_from && !a.disabled) {
         const check = new Cmd("/interface vrrp print count-only where")
           .set(".id", a.copy_from)
@@ -202,6 +237,8 @@ export const vrrpTools: ToolModule = [
     async handler(a, ctx) {
       if (a.group_authority !== undefined && a.group_master !== undefined)
         return "Error: Supply group_authority or its legacy alias, not both.";
+      const error = await vrrpTimingError(ctx, a.version, a.interval, { name: a.name });
+      if (error) return error;
       ctx.info(`Updating VRRP interface: name=${a.name}`);
       const events = await prepareEventChange(
         ctx,
