@@ -89,6 +89,102 @@ test("eSIM provisioning defaults to no activation and never echoes secrets or re
   );
 });
 
+test.each(["lte", "ppp-client"])(
+  "%s AT queries return only the allowed JSON reply and detect modem errors",
+  async (interface_type) => {
+    const name = "inspect_lte_modem";
+    const input = { id: "*A", interface_type, metric: "signal", as_value: true };
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(
+        JSON.stringify({ output: "+CSQ: 0,0\n123456789012345", eid: "hidden" }),
+      );
+    expect(await run(name, input)).toBe(JSON.stringify({ output: "+CSQ: 0,0\n[redacted]" }));
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `/interface ${interface_type} at-chat number=*A input="AT+CSQ"${interface_type === "lte" ? " wait=yes" : ""} as-value]]`,
+    );
+    for (const raw of [
+      '{"output":"OK\\r\\n+CME ERROR: unavailable"}',
+      '{"output":0}',
+      "not JSON",
+    ]) {
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce(raw);
+      expect(await run(name, input)).toBe("Error: Modem diagnostic unavailable.");
+    }
+  },
+);
+
+test("eSIM ID reads only the native eid and projects a four digit suffix", async () => {
+  const input = { id: "*A", metric: "eid_suffix", as_value: true };
+  const eid = `${"9".repeat(28)}0010`;
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(JSON.stringify({ eid, ".id": "private" }));
+  expect(await run("inspect_lte_modem", input)).toBe('{"eid_suffix":"0010"}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "/interface lte esim esim-id interface=*A as-value]]",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(JSON.stringify({ note: eid }));
+  expect(await run("inspect_lte_modem", input)).toMatch(/^Error/);
+});
+
+test("provisioning checks hidden status, masks identifiers and never replays a carrier token", async () => {
+  const name = "provision_lte_profile";
+  const base = {
+    id: "*A",
+    confirm_modem: "*A",
+    activation_secret: "LPA:1$server.example.org$PRIVATE",
+    confirmation_secret: "98765",
+    as_value: true,
+    proplist: ["spn", "name", "iccid"],
+  };
+  for (const options of [
+    { once: true, interval: "1s" },
+    { proplist: ["name", "name"] },
+    { interval: "20.5ms" },
+  ])
+    expect(await run(name, { ...base, ...options })).toMatch(/^Error/);
+  await expect(run(name, { ...base, proplist: ["activation-code"] })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const reply = (value: object) =>
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(JSON.stringify(value));
+  reply({
+    status: "completed",
+    spn: "Example",
+    name: "PRIVATE 98765",
+    iccid: "1234567890123456789",
+    extra: "ignored",
+  });
+  const result = await run(name, {
+    ...base,
+    interval: "0.5s",
+    freeze_frame_interval: "200ms",
+    without_paging: true,
+  });
+  expect(JSON.parse(z.string().parse(result))).toEqual({
+    spn: "Example",
+    name: "[redacted]",
+    iccid: "[redacted]",
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "activate=no interval=500ms freeze-frame-interval=200ms without-paging as-value proplist=spn,name,iccid,status]]",
+  );
+  const { redactAuditText } = await import("../src/observability/event");
+  expect(redactAuditText(command.mock.calls.at(-1)![0])).not.toMatch(/PRIVATE|98765/);
+  reply({ status: "completed", name: "Example", spn: "private" });
+  expect(await run(name, { ...base, once: true, as_value: false, proplist: ["name"] })).toBe(
+    "name: Example",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("once as-value proplist=name,status");
+  for (const status of ["failed PRIVATE", "could not download", undefined]) {
+    reply({ status, spn: "example" });
+    const message = await run(name, base);
+    expect(message).toMatch(/^Error/);
+    expect(message).not.toContain("PRIVATE");
+  }
+  expect(command).toHaveBeenCalledTimes(10);
+});
+
 test("eSIM deletion with deactivation requires its own target and approval", async () => {
   const input = {
     action: "delete",

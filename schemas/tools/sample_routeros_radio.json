@@ -124,31 +124,48 @@
       "maxLength": 32
     },
     "duration": {
-      "description": "Spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+      "description": "Cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
       "type": "string",
       "maxLength": 32
     },
     "freeze_frame_interval": {
-      "description": "Spectrum or WiFi devel display refresh from 20ms to 30s.",
+      "description": "Cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
       "type": "string",
       "maxLength": 32
     },
     "as_value": {
-      "description": "Request spectral-scan or WiFi devel results as values. Modern WiFi spectral-scan returns JSON.",
+      "description": "Request spectral-scan or WiFi devel results as values. Cellular scan and modern WiFi spectral-scan return JSON.",
       "type": "boolean"
     },
     "without_paging": {
-      "description": "WiFi spectral-scan and devel only. Defaults to true.",
+      "description": "Cellular scan, WiFi spectral-scan and devel. Defaults to true.",
       "type": "boolean"
     },
     "proplist": {
-      "description": "Spectrum output columns supported by this action. Omit for signal metrics without the graph.",
+      "description": "Spectrum or cellular scan columns. Operator and mcc-mnc require explicit selection.",
       "minItems": 1,
       "maxItems": 6,
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["freq", "magn", "peak", "interference", "graph", "dbm", "avg", "min", "max"]
+        "enum": [
+          "freq",
+          "magn",
+          "peak",
+          "interference",
+          "graph",
+          "dbm",
+          "avg",
+          "min",
+          "max",
+          "operator",
+          "mcc-mnc",
+          "access-technology",
+          "rssi",
+          "rsrp",
+          "rsrq",
+          "signal-strength"
+        ]
       }
     },
     "reason": {

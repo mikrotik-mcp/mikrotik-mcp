@@ -31,6 +31,7 @@ import {
   diagnosticFields,
   spectralFields,
   spectralCommonFields,
+  cellularScanFields,
   wifiDevelFields,
 } from "../../core/routeros-menus";
 import {
@@ -137,9 +138,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/import": "file-name from-line verbose dry-run",
   "/system/reset-configuration":
     "keep-users keep-apps no-defaults caps-mode wps-sync-mode skip-backup force-v6-to-v7-configuration-upgrade shutdown run-after-reset",
-  "/interface/lte/esim/esim-id": "interface",
-  "/interface/lte/at-chat": "number input wait",
-  "/interface/ppp-client/at-chat": "number input",
+  "/interface/lte/esim/esim-id": "interface as-value",
+  "/interface/lte/at-chat": "number input wait as-value",
+  "/interface/ppp-client/at-chat": "number input as-value",
   "/caps-man/remote-cap/set-identity": "numbers identity",
   "/interface/wifi/capsman/remote-cap/set-identity": "numbers name",
   "/interface/wifi/radio/reg-info": "number country as-value",
@@ -253,7 +254,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/lte/esim/refresh-profile-list": "interface",
   "/interface/lte/esim/send-notifications": "interface",
   "/interface/lte/esim/provision":
-    "interface activation-code activate sm-dp-plus matching-id confirmation-code sm-dp-plus-oid force-confirmation",
+    "interface activation-code activate sm-dp-plus matching-id confirmation-code sm-dp-plus-oid force-confirmation once interval freeze-frame-interval as-value without-paging proplist",
   "/system/backup/cloud/upload-file": "action name replace src-file password",
   "/system/backup/cloud/download-file": "number secret-download-key action dst-file password",
   "/system/backup/cloud/remove-file": "number",
@@ -543,6 +544,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
           ? ["as-value"]
           : [],
     );
+  if (Object.hasOwn(cellularScanFields, path))
+    add("sample_routeros_radio", ["number", ...spectralCommonFields, "as-value", "without-paging"]);
   if (path === "/interface/wifi/devel")
     add("sample_routeros_radio", ["number", ...wifiDevelFields]);
   if (Object.hasOwn(spectralFields, path))
@@ -558,9 +561,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         ? fields
         : [
             snapshotCommands[path as keyof typeof snapshotCommands][0],
-            ...(path === "/interface/ppp-client/info"
-              ? ["user-command", "duration", "interval", "proplist"]
-              : []),
+            ...(path === "/interface/ppp-client/info" ? ["user-command", "interval", "once"] : []),
             ...(diagnosticFields[path] ? ["as-value"] : []),
             ...(diagnosticFields[path]?.durationMs
               ? ["duration", "freeze-frame-interval", "proplist", "without-paging"]

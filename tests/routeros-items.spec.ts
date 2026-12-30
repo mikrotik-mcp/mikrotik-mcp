@@ -1381,6 +1381,65 @@ test.each([
   },
 );
 
+test.each([
+  ["/interface/lte", "scan", "sample_routeros_radio", "operator", 6],
+  ["/interface/ppp-client", "scan", "sample_routeros_radio", "mcc-mnc", 4],
+  ["/interface/lte", "at-chat", "inspect_lte_modem", "output", 1],
+  ["/interface/ppp-client", "at-chat", "inspect_lte_modem", "output", 1],
+  ["/interface/lte/esim", "esim-id", "inspect_lte_modem", "eid", 1],
+  ["/interface/lte/esim", "provision", "provision_lte_profile", "spn", 4],
+  ["/interface/ppp-client", "info", "diagnose_routeros_item", "signal-strength", 20],
+] as const)(
+  "discover %s %s without contacting the carrier",
+  async (menu, operation, tool, field, total) => {
+    const path = `${menu}/${operation}`;
+    const { bindings } = await import("../src/tools/operations/coverage");
+    const { cliToolForQuery } = await import("../src/core/tool-search");
+    expect(cliToolForQuery(path)).toBe(tool);
+    const fixed = tool === "inspect_lte_modem";
+    const fields = fixed
+      ? ["as-value"]
+      : [
+          "as-value",
+          "without-paging",
+          "freeze-frame-interval",
+          "proplist",
+          ...(operation === "scan" ? ["duration", "number"] : ["interval", "once"]),
+        ];
+    expect(bindings(path, [])).toContainEqual(
+      expect.objectContaining({ tool, fields: expect.arrayContaining(fields) }),
+    );
+    const args = { menu, operation };
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", args)));
+    expect(doc.monitor).toMatchObject({ tool, id_required: true, selector_key: "id" });
+    expect(doc.fields).toHaveLength(total);
+    expect(doc.fields).toContainEqual(
+      fixed ? { name: field } : { name: field, input_key: "proplist" },
+    );
+    expect(doc.warning).toBeTruthy();
+    expect(command).not.toHaveBeenCalled();
+    if (fixed) {
+      expect(doc.monitor.fixed_arguments).toEqual({
+        as_value: true,
+        interface_type: menu.endsWith("ppp-client") ? "ppp-client" : "lte",
+        ...(operation === "esim-id" ? { metric: "eid_suffix" } : {}),
+      });
+      expect(await run("describe_routeros_fields", { ...args, live: true })).toMatch(/no proplist/);
+      expect(command).not.toHaveBeenCalled();
+      return;
+    }
+    command.mockResolvedValueOnce(JSON.stringify([{ completion: field, type: "completion" }]));
+    const live = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { ...args, live: true })),
+    );
+    expect(live.fields).toContainEqual({ name: field, input_key: "proplist", advertised: true });
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `input="/${path.slice(1).replaceAll("/", " ")} proplist="`,
+    );
+  },
+);
+
 test("disk test columns come from completion without starting disk I/O", async () => {
   const input = { menu: "/disk", operation: "test", live: true };
   const fields = [

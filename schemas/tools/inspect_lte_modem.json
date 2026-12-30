@@ -16,6 +16,10 @@
       "type": "string",
       "enum": ["signal", "firmware", "eid_suffix"]
     },
+    "as_value": {
+      "description": "Return JSON with output for an AT query or only eid_suffix for the eSIM ID.",
+      "type": "boolean"
+    },
     "input": {
       "type": "string",
       "enum": ["AT+CSQ", "AT+CGMR"]

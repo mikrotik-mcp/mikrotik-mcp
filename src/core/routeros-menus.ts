@@ -881,6 +881,9 @@ export const fixedReadFields: Readonly<
     { values: string; selector?: string; mode?: string; operation?: "test" | "wizard" }
   >
 > = {
+  "/interface/lte/at-chat": { values: "output", selector: "id" },
+  "/interface/ppp-client/at-chat": { values: "output", selector: "id" },
+  "/interface/lte/esim/esim-id": { values: "eid", selector: "id" },
   "/routing/discourse": { values: "text", selector: "dsts" },
   "/routing/filter/test-as-path-regexp": {
     values: "result",
@@ -913,9 +916,20 @@ export const wifiSurveyColumns = [
 ] as const;
 
 /** Discover scan columns without starting a disruptive radio measurement. */
-export const wifiScanFields: Readonly<
+export const cellularScanFields = {
+  "/interface/lte/scan": ["operator", "mcc-mnc", "access-technology", "rssi", "rsrp", "rsrq"],
+  "/interface/ppp-client/scan": ["operator", "mcc-mnc", "access-technology", "signal-strength"],
+} as const;
+
+export const radioScanFields: Readonly<
   Record<string, { values: string; selector: string; tool: string }>
 > = {
+  ...Object.fromEntries(
+    Object.entries(cellularScanFields).map(([path, fields]) => [
+      path,
+      { values: fields.join(" "), selector: "id", tool: "sample_routeros_radio" },
+    ]),
+  ),
   "/interface/wifi/frequency-scan": {
     values: wifiSurveyColumns.join(" "),
     selector: "interface",
@@ -951,6 +965,7 @@ export const summaryFields: Readonly<
         | "check"
         | "inspect"
         | "test"
+        | "provision"
         | "cable-test"
         | "firmware-upgrade"
         | "align"
@@ -967,6 +982,7 @@ export const summaryFields: Readonly<
     values:
       "type name node-type completion style offset preference show highlight symbol symbol-type nested nonorm text",
   },
+  "/interface/lte/esim": { operation: "provision", values: "iccid spn name status" },
   "/interface/ethernet": { operation: "cable-test", values: "name status cable-pairs" },
   "/interface/lte": { operation: "firmware-upgrade", values: "installed latest note status" },
   "/interface/ppp-client": {
@@ -2766,6 +2782,11 @@ export const spectralCommonFields = ["duration", "freeze-frame-interval", "propl
 export const diagnosticFields: Readonly<
   Record<string, { values: string; durationMs?: number; flags?: string }>
 > = {
+  "/interface/ppp-client/info": {
+    durationMs: 3000,
+    values:
+      "modem-status pin-status functionality manufacturer model revision serial-number current-operator phy-cellid current-cellid access-technology imsi iccid signal-strength frame-error-rate user-command rsrp rsrq sinr earfcn",
+  },
   "/interface/bonding/monitor-slaves": {
     durationMs: 1000,
     flags: "active partner",

@@ -4,6 +4,7 @@ import {
   diagnosticFields,
   spectralFields,
   spectralCommonFields,
+  cellularScanFields,
   wifiDevelFields,
   wifiHistoryFields,
   serviceActions,
@@ -363,14 +364,14 @@ const cmrLabels = z
 const snapshotInput = {
   ...monitorOptions,
   duration: monitorOptions.duration.describe(
-    "20ms through 5s. Disk traffic allows at most 25 intervals.",
+    "20ms through 5s. Disk traffic and PPP info allow at most 25 intervals.",
   ),
   proplist: monitorOptions.proplist.describe(
     "Distinct diagnostic columns from describe_routeros_fields using the command verb as operation. Unavailable for show-capabilities.",
   ),
-  interval: monitorOptions.interval.describe("Disk traffic only. Set with duration."),
+  interval: monitorOptions.interval.describe("Disk traffic and PPP info. Set with duration."),
   as_value: monitorOptions.as_value.describe(
-    "Return native JSON values for disk traffic, bonding members, LTE cells or capabilities and Wi-Fi mesh paths. A table may contain multiple rows.",
+    "Return native JSON values for disk traffic, bonding members, PPP modem info, LTE cells or capabilities and Wi-Fi mesh paths. A table may contain multiple rows.",
   ),
   user_command: modemDiagnostic
     .optional()
@@ -389,7 +390,7 @@ const snapshotInput = {
     .boolean()
     .optional()
     .describe(
-      "For bonding monitor-slaves choose a single snapshot or a timed series. Default duration is 1s. For disk traffic omit once when supplying duration.",
+      "For PPP info (default 3s) or bonding monitor-slaves (default 1s) choose a single snapshot or a timed series. For disk traffic omit once when supplying duration.",
     ),
   max_age: wholeMillisecondTimer(0)
     .optional()
@@ -807,28 +808,41 @@ const signalInput = {
     "Spectral history line interval from 20ms to 5s. Also accepted on WiFi spectral-scan if advertised.",
   ),
   duration: measurementTime(1, 3000).describe(
-    "Spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+    "Cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
   ),
   freeze_frame_interval: measurementTime(20, 30000).describe(
-    "Spectrum or WiFi devel display refresh from 20ms to 30s.",
+    "Cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
   ),
   as_value: z
     .boolean()
     .optional()
     .describe(
-      "Request spectral-scan or WiFi devel results as values. Modern WiFi spectral-scan returns JSON.",
+      "Request spectral-scan or WiFi devel results as values. Cellular scan and modern WiFi spectral-scan return JSON.",
     ),
   without_paging: z
     .boolean()
     .optional()
-    .describe("WiFi spectral-scan and devel only. Defaults to true."),
+    .describe("Cellular scan, WiFi spectral-scan and devel. Defaults to true."),
   proplist: z
-    .array(z.enum(["freq", "magn", "peak", "interference", "graph", "dbm", "avg", "min", "max"]))
+    .array(
+      z.enum([
+        "freq",
+        "magn",
+        "peak",
+        "interference",
+        "graph",
+        "dbm",
+        "avg",
+        "min",
+        "max",
+        ...new Set(Object.values(cellularScanFields).flat()),
+      ]),
+    )
     .min(1)
     .max(6)
     .optional()
     .describe(
-      "Spectrum output columns supported by this action. Omit for signal metrics without the graph.",
+      "Spectrum or cellular scan columns. Operator and mcc-mnc require explicit selection.",
     ),
 };
 // Check the public bootstrap key and any explicit MAC before opening a pairing window.
@@ -2090,7 +2104,7 @@ export const itemTools: ToolModule = [
     title: "Read bounded device diagnostics",
     annotations: READ,
     description:
-      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. For monitor-traffic, monitor-slaves, cell-monitor and meshpoint-paths use duration, freeze_frame_interval, proplist, without_paging or as_value. Only disk traffic accepts interval. LTE show-capabilities accepts as_value only. Discover columns with describe_routeros_fields using the verb as operation. No scans. May require specific drivers.",
+      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. For monitor-traffic, monitor-slaves, cell-monitor and meshpoint-paths use duration, freeze_frame_interval, proplist, without_paging or as_value. Disk traffic and PPP info accept interval. PPP info masks IMSI, ICCID and serial numbers. LTE show-capabilities accepts as_value only. Discover columns with describe_routeros_fields using the verb as operation. No scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
       const { action, id, labels, max_age, max_age_seconds, once, user_command, ...sampling } = z
@@ -2119,8 +2133,8 @@ export const itemTools: ToolModule = [
       const { duration, interval, freeze_frame_interval, as_value, without_paging, proplist } =
         sampling;
       if (samplingRequested) {
-        if (!diagnostic || interval !== undefined)
-          return "Error: Check supported sampling options for this diagnostic. Only disk traffic accepts interval.";
+        if (!diagnostic || (interval !== undefined && !ppp))
+          return "Error: Check supported sampling options for this diagnostic. Only disk traffic and PPP info accept interval.";
         if (
           !diagnostic.durationMs &&
           (duration || freeze_frame_interval || proplist || without_paging !== undefined)
@@ -2133,13 +2147,15 @@ export const itemTools: ToolModule = [
         )
           return "Error: Choose distinct public columns for this diagnostic.";
       }
-      const [durationMs, refreshMs] = [duration, freeze_frame_interval].map((v) =>
-        v === undefined ? undefined : Number(routerOSDurationNanos(v)) / 1e6,
-      );
-      if ([durationMs, refreshMs].some((v) => v !== undefined && !Number.isInteger(v)))
-        return "Error: Use whole milliseconds for diagnostic timings.";
-      if (once !== undefined && action !== "/interface/bonding/monitor-slaves")
-        return "Error: Only bonding monitor-slaves and disk traffic accept once.";
+      if (ppp && (once ? duration || interval : !duration && (once === false || interval)))
+        return "Error: Choose once or set duration for repeated PPP information.";
+      if (ppp && !user_command && proplist?.includes("user-command"))
+        return "Error: Select a diagnostic user_command for that reply.";
+      const timing = monitorTiming(duration, interval, freeze_frame_interval);
+      if (typeof timing === "string") return timing;
+      const { windowMs: durationMs, refreshMs, stepMs } = timing;
+      if (once !== undefined && !ppp && action !== "/interface/bonding/monitor-slaves")
+        return "Error: Only bonding monitor-slaves, PPP info and disk traffic accept once.";
       const [selector, flags] = snapshotCommands[action];
       const cmd = new Cmd(cliMenu(action));
       if (labels !== undefined) {
@@ -2159,6 +2175,68 @@ export const itemTools: ToolModule = [
         if ((await countById(menu, id, ctx)) !== 1)
           return "Error: Expected one diagnostic target. Refresh the table.";
         cmd.set(selector, id);
+      }
+      if (ppp) {
+        const fields = ["manufacturer", "model", "revision"];
+        const required = user_command ? ["user-command"] : [];
+        if (user_command === "AT+CSQ") required.push("signal-strength", "frame-error-rate");
+        const selected = proplist ?? [...fields, ...required];
+        if (once) cmd.raw("once");
+        else if (durationMs)
+          cmd.set("duration", `${durationMs}ms`).opt("interval", stepMs && `${stepMs}ms`);
+        else cmd.raw(flags);
+        cmd
+          .opt("user-command", user_command)
+          .opt("freeze-frame-interval", refreshMs && `${refreshMs}ms`)
+          .raw(without_paging ? "without-paging" : undefined)
+          .raw(as_value ? "as-value" : undefined)
+          .set("proplist", [...new Set([...selected, ...required])].join(","));
+        const raw = await executeMikrotikCommand(
+          as_value ? cmd.jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 12000 },
+        ).catch(() => "");
+        const failure = "Error: Modem diagnostic unavailable.";
+        if (!raw.trim() || looksLikeError(raw)) return failure;
+        // The first sample can be empty. CSQ may populate native fields instead of user-command.
+        try {
+          const last: Record<string, string | number> = as_value
+            ? z.record(z.string(), z.union([z.string(), z.number()])).parse(JSON.parse(raw))
+            : parseKeyValues(
+                raw
+                  .trim()
+                  .split(/\r?\n\r?\n/)
+                  .at(-1) ?? "",
+              );
+          const reply = last["user-command"];
+          if (
+            /^\s*(?:ERROR\b|\+CM[ES] ERROR:)/im.test(String(reply ?? "")) ||
+            (user_command &&
+              !reply &&
+              !(user_command === "AT+CSQ" && last["signal-strength"] !== undefined))
+          )
+            return failure;
+          const result: Record<string, string | number> = {};
+          for (const key of selected) {
+            const value = last[key];
+            if (value === undefined || value === "") continue;
+            result[key] = ["imsi", "iccid", "serial-number"].includes(key)
+              ? "[redacted]"
+              : typeof value === "number"
+                ? value
+                : redactSecrets(value).replace(/\d{12,}/g, "[redacted]");
+          }
+          if (!Object.keys(result).length) return "Error: No modem information returned.";
+          if (!as_value)
+            return Object.entries(result)
+              .map(([k, v]) => `${k}: ${v}`)
+              .join("\n")
+              .slice(0, 1024);
+          const json = JSON.stringify(result);
+          return json.length <= 4096 ? json : failure;
+        } catch {
+          return failure;
+        }
       }
       cmd.bool("once", once);
       cmd.opt("max-age", age);
@@ -2189,38 +2267,6 @@ export const itemTools: ToolModule = [
           return monitorJSON(raw, columns, failure, "table");
         }
       } else if (flags) cmd.raw(flags);
-      if (ppp) {
-        const fields = ["manufacturer", "model", "revision"];
-        if (user_command) fields.push("user-command");
-        if (user_command === "AT+CSQ") fields.push("signal-strength", "frame-error-rate");
-        cmd.opt("user-command", user_command).set("proplist", fields.join(","));
-        const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 }).catch(
-          () => "",
-        );
-        // The first sample can be empty. RouterOS may report CSQ as native fields instead of user-command.
-        const last = parseKeyValues(
-          raw
-            .trim()
-            .split(/\r?\n\r?\n/)
-            .at(-1) ?? "",
-        );
-        const reply = last["user-command"];
-        if (
-          looksLikeError(raw) ||
-          /^(?:ERROR|\+CM[ES] ERROR:)/i.test(reply ?? "") ||
-          (user_command && !reply && !(user_command === "AT+CSQ" && last["signal-strength"]))
-        )
-          return "Error: Modem diagnostic unavailable.";
-        const result = fields
-          .filter((key) => last[key])
-          .map((key) => `${key}: ${last[key]}`)
-          .join("\n");
-        return result
-          ? redactSecrets(result)
-              .replace(/\d{12,}/g, "[redacted]")
-              .slice(0, 1024)
-          : "Error: No modem information returned.";
-      }
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
       if (!raw.trim() || looksLikeError(raw))
         return "Error: No usable diagnostic sample. Check device support.";
@@ -2482,7 +2528,7 @@ export const itemTools: ToolModule = [
     title: "Sample spectrum or signal quality on one radio",
     annotations: DANGEROUS,
     description:
-      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
     inputSchema: signalInput,
     async handler(input, ctx) {
       const { action, id, confirm_target, ...options } = z.object(signalInput).parse(input);
@@ -2493,19 +2539,22 @@ export const itemTools: ToolModule = [
       const devel = action === "/interface/wifi/devel";
       if (options.unset_mode && options.mode !== undefined)
         return "Error: Supply mode or unset_mode, not both.";
-      const allowed = devel
-        ? wifiDevelFields
-        : spectralFields[action]?.split(" ").concat(spectralCommonFields);
+      const cellular = action === "/interface/lte/scan" || action === "/interface/ppp-client/scan";
+      const allowed = cellular
+        ? [...spectralCommonFields, "as-value", "without-paging"]
+        : devel
+          ? wifiDevelFields
+          : spectralFields[action]?.split(" ").concat(spectralCommonFields);
       const history = action.endsWith("spectral-history");
-      const columns = fields.split(",");
-      if (allowed && !history && !devel) columns.push("graph");
+      const columns: string[] = cellular ? [...cellularScanFields[action]] : fields.split(",");
+      if (allowed && !history && !devel && !cellular) columns.push("graph");
       if (history && menu === "/interface/wireless") columns.push("interference");
       if (
         options.proplist &&
         (new Set(options.proplist).size !== options.proplist.length ||
           options.proplist.some((field) => !columns.includes(field)))
       )
-        return "Error: Choose distinct supported spectrum columns for this action.";
+        return "Error: Choose distinct supported radio columns for this action.";
       if (options.freeze_frame_interval) {
         const timing = monitorTiming(
           options.duration ?? "3s",
@@ -2572,7 +2621,8 @@ export const itemTools: ToolModule = [
       if (check && (await executeMikrotikCommand(check, ctx)).trim() !== "0")
         return "Error: File prefix already exists or could not be checked. Choose a new name.";
       if (!history && options.without_paging !== false) cmd.raw("without-paging");
-      const structured = action === "/interface/wifi/spectral-scan" && options.as_value;
+      const structured =
+        (cellular || action === "/interface/wifi/spectral-scan") && options.as_value;
       const raw = await executeMikrotikCommand(
         structured
           ? cmd.jsonResult(true)
@@ -2593,12 +2643,14 @@ export const itemTools: ToolModule = [
       if (/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload)\b/i.test(raw))
         return "Error: Unexpected identifying fields in sample.";
       if (structured) {
-        const failure = "Error: No spectrum measurements. Verify driver and device support.";
+        const failure = cellular
+          ? "Error: No cellular measurements. Verify driver and device support."
+          : "Error: No spectrum measurements. Verify driver and device support.";
         const result = monitorJSON(raw, options.proplist ?? fields.split(","), failure, "table");
         if (result === "[]") return failure;
         return result.length <= 4096
           ? result
-          : "Error: Spectrum JSON exceeds 4096 characters. Narrow the range or select fewer columns.";
+          : "Error: Radio JSON exceeds 4096 characters. Select fewer columns.";
       }
       return redactSecrets(raw).slice(0, 4096);
     },

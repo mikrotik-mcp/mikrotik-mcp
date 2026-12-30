@@ -1,5 +1,12 @@
 /** Cellular LTE / 5G — `/interface lte` & `/interface lte apn`. */
-import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
+import {
+  monitorHelp,
+  monitorOptions,
+  readMonitor,
+  hasMonitorOptions,
+  monitorTiming,
+} from "./_monitor";
+import { summaryFields } from "../core/routeros-menus";
 import {
   defineTool,
   DANGEROUS,
@@ -405,6 +412,10 @@ export const lteTools: ToolModule = [
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       interface_type: z.enum(["lte", "ppp-client"]).default("lte"),
       metric: z.enum(["signal", "firmware", "eid_suffix"]).optional(),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return JSON with output for an AT query or only eid_suffix for the eSIM ID."),
       input: modemDiagnostic.optional(),
       wait: z
         .boolean()
@@ -431,20 +442,37 @@ export const lteTools: ToolModule = [
             .set("number", a.id)
             .set("input", a.input === "AT+CSQ" || a.metric === "signal" ? "AT+CSQ" : "AT+CGMR")
             .bool("wait", ppp ? undefined : (a.wait ?? true));
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 }).catch(() => "");
-      if (
-        looksLikeError(raw) ||
-        !raw.trim() ||
-        /^(?:output:\s*)?(?:ERROR|\+CM[ES] ERROR:.*)$/im.test(raw.trim())
-      )
-        return "Error: Modem diagnostic unavailable.";
-      if (eid) {
-        const digits = raw.match(/\b\d{32}\b/);
-        return digits ? `EID ending in ${digits[0].slice(-4)}` : "Error: No recognizable EID.";
+      const raw = await executeMikrotikCommand(
+        a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 10000 },
+      ).catch(() => "");
+      const failure = "Error: Modem diagnostic unavailable.";
+      let value = raw;
+      if (a.as_value) {
+        try {
+          const field = eid ? "eid" : "output";
+          value = z.string().parse(JSON.parse(raw)?.[field]);
+        } catch {
+          return failure;
+        }
       }
-      return redactSecrets(raw)
+      if (
+        looksLikeError(value) ||
+        !value.trim() ||
+        /^\s*(?:output:\s*)?(?:ERROR\b|\+CM[ES] ERROR:)/im.test(value)
+      )
+        return failure;
+      if (eid) {
+        const digits = value.match(/\b\d{32}\b/);
+        if (!digits) return "Error: No recognizable EID.";
+        const suffix = digits[0].slice(-4);
+        return a.as_value ? JSON.stringify({ eid_suffix: suffix }) : `EID ending in ${suffix}`;
+      }
+      const output = redactSecrets(value)
         .replace(/\d{12,}/g, "[redacted]")
         .slice(0, 512);
+      return a.as_value ? JSON.stringify({ output }) : output;
     },
   }),
   defineTool({
@@ -473,6 +501,29 @@ export const lteTools: ToolModule = [
       activate: z.boolean().optional(),
       force_confirmation: z.boolean().optional(),
       confirmation_secret: z.string().min(1).max(128).optional(),
+      once: z
+        .boolean()
+        .optional()
+        .describe("Request one progress sample. The carrier may still be processing the profile."),
+      interval: monitorOptions.interval.describe(
+        "Progress refresh interval from 20ms through 5s. Do not combine with once=true.",
+      ),
+      freeze_frame_interval: monitorOptions.freeze_frame_interval,
+      without_paging: monitorOptions.without_paging,
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return a JSON progress sample, with status by default. This does not confirm registration.",
+        ),
+      proplist: z
+        .array(z.enum(summaryFields["/interface/lte/esim"]!.values.split(" ")))
+        .min(1)
+        .max(4)
+        .optional()
+        .describe(
+          "Distinct progress columns. ICCID is masked and status is checked even if omitted.",
+        ),
       confirm_modem: z
         .string()
         .describe(
@@ -488,6 +539,11 @@ export const lteTools: ToolModule = [
           : !a.sm_dp_plus || !a.matching_id
       )
         return "Error: Supply the full carrier code or the server hostname and matching ID, never both.";
+      if (a.once && a.interval) return "Error: Choose one sample or an interval.";
+      if (a.proplist && new Set(a.proplist).size !== a.proplist.length)
+        return "Error: Choose distinct progress columns.";
+      const timing = monitorTiming(undefined, a.interval, a.freeze_frame_interval);
+      if (typeof timing === "string") return timing;
       const target = [a.id, a.activate && "activate", a.force_confirmation && "force-confirmation"]
         .filter(Boolean)
         .join(" ");
@@ -497,6 +553,9 @@ export const lteTools: ToolModule = [
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: LTE modem not found.";
       try {
+        const selected = a.proplist ?? ["status"];
+        // Request a structured receipt for projection without submitting the carrier code twice.
+        const structured = a.as_value || !!a.proplist;
         const cmd = new Cmd("/interface lte esim provision")
           .set("interface", a.id)
           .opt("activation-code", a.activation_secret)
@@ -506,13 +565,60 @@ export const lteTools: ToolModule = [
           .opt("confirmation-code", a.confirmation_secret)
           .bool("activate", a.activate ?? false)
           .bool("force-confirmation", a.force_confirmation)
-          .set("proplist", "status");
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+          .raw(a.once ? "once" : undefined)
+          .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
+          .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
+          .raw(a.without_paging ? "without-paging" : undefined)
+          .raw(structured ? "as-value" : undefined)
+          .set("proplist", [...new Set([...selected, "status"])].join(","));
+        const result = await executeMikrotikCommand(
+          structured ? cmd.jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 60000 },
+        );
+        const failure = "Error: Provisioning rejected. Check with the carrier before retrying.";
+        if (looksLikeError(result)) return failure;
+        const receipt = structured
+          ? z
+              .object({
+                status: z.string().trim().min(1),
+                iccid: z.string().optional(),
+                spn: z.string().optional(),
+                name: z.string().optional(),
+              })
+              .parse(JSON.parse(result))
+          : undefined;
         if (
-          looksLikeError(result) ||
-          /status[:=]\s*"?(?:error|failed|failure|rejected)\b/i.test(result)
+          /\b(?:error|failed|failure|rejected|could not|unable to|cancelled)\b/i.test(
+            receipt?.status ?? result,
+          )
         )
-          return "Error: Provisioning rejected. Check with the carrier before retrying.";
+          return failure;
+        if (receipt) {
+          const visible: Record<string, string> = {};
+          const secrets = [
+            a.activation_secret,
+            a.matching_id,
+            a.confirmation_secret,
+            ...(a.activation_secret?.split("$").slice(2) ?? []),
+          ];
+          for (const [key, value] of Object.entries(receipt)) {
+            if (!selected.includes(key) || !value) continue;
+            visible[key] =
+              key === "iccid" || secrets.some((s) => s && value.includes(s))
+                ? "[redacted]"
+                : redactSecrets(value)
+                    .replace(/\d{12,}/g, "[redacted]")
+                    .slice(0, 256);
+          }
+          if (!Object.keys(visible).length)
+            return "Error: No selected progress fields. Verify profiles before reusing a code.";
+          return a.as_value
+            ? JSON.stringify(visible)
+            : Object.entries(visible)
+                .map(([k, v]) => `${k}: ${v}`)
+                .join("\n");
+        }
         return a.activate
           ? "Provisioning and activation requested. Verify profile status and registration."
           : "Request submitted without activation. Refresh the profile list.";

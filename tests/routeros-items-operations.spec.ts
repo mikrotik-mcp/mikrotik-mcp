@@ -113,7 +113,17 @@ test("PPP info uses the last modem sample and limits the response to requested f
   const { bindings } = await import("../src/tools/operations/coverage");
   expect(bindings(action, [])[0]).toMatchObject({
     tool: name,
-    fields: ["number", "user-command", "duration", "interval", "proplist"],
+    fields: [
+      "number",
+      "user-command",
+      "interval",
+      "once",
+      "as-value",
+      "duration",
+      "freeze-frame-interval",
+      "proplist",
+      "without-paging",
+    ],
   });
   for (const [user_command, reply, expected, extraFields] of [
     [undefined, "revision: REV-17", "revision: REV-17", ""],
@@ -145,6 +155,81 @@ test("PPP info uses the last modem sample and limits the response to requested f
       `/interface ppp-client info number=*5 duration=3s interval=1s${user_command ? ` user-command="${user_command}"` : ""} proplist=manufacturer,model,revision${extraFields}`,
     );
   }
+});
+
+test("PPP modem samples mask SIM and device identifiers, keep zero and validate hidden AT replies", async () => {
+  const name = "diagnose_routeros_item";
+  const base = { action: "/interface/ppp-client/info", id: "*2", as_value: true };
+  for (const options of [
+    { once: true, duration: "1s" },
+    { once: false },
+    { interval: "1s" },
+    { proplist: ["model", "model"] },
+    { proplist: ["user-command"] },
+    { proplist: ["status"] },
+    { duration: "5s", interval: "100ms" },
+  ])
+    expect(await run(name, { ...base, ...options })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const row = {
+    imsi: "123456789012345",
+    iccid: "1234567890123456789",
+    "serial-number": "private",
+    "phy-cellid": 0,
+    ".id": "*2",
+    model: "ignored",
+  };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(JSON.stringify(row));
+  const result = await run(name, {
+    ...base,
+    once: true,
+    proplist: ["phy-cellid", "serial-number", "imsi", "iccid"],
+  });
+  expect(JSON.parse(z.string().parse(result))).toEqual({
+    "phy-cellid": 0,
+    "serial-number": "[redacted]",
+    imsi: "[redacted]",
+    iccid: "[redacted]",
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "number=*2 once as-value proplist=phy-cellid,serial-number,imsi,iccid",
+  );
+  const sampled = {
+    ...base,
+    duration: "0.5s",
+    interval: "200ms",
+    freeze_frame_interval: "100ms",
+    without_paging: true,
+    user_command: "AT+CSQ",
+    proplist: ["rsrp"],
+  };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"rsrp":-95,"signal-strength":0}');
+  expect(await run(name, sampled)).toBe('{"rsrp":-95}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    'duration=500ms interval=200ms user-command="AT+CSQ" freeze-frame-interval=100ms without-paging as-value proplist=rsrp,user-command,signal-strength,frame-error-rate',
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"rsrp":-95,"user-command":"+CMS ERROR: private"}');
+  expect(await run(name, sampled)).toBe("Error: Modem diagnostic unavailable.");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("imsi: private\r\nmodel: Example");
+  expect(await run(name, { ...base, as_value: false, proplist: ["imsi", "model"] })).toBe(
+    "imsi: [redacted]\nmodel: Example",
+  );
+});
+
+test("PPP once rejects a blank first sample even when the requested keys exist", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"model":"","signal-strength":""}');
+  expect(
+    await run("diagnose_routeros_item", {
+      action: "/interface/ppp-client/info",
+      id: "*3",
+      once: true,
+      as_value: true,
+      proplist: ["model", "signal-strength"],
+    }),
+  ).toBe("Error: No modem information returned.");
+  expect(command).toHaveBeenCalledTimes(2);
 });
 
 test("PPP commands reject unsupported requests and empty or failed modem replies", async () => {
@@ -676,6 +761,37 @@ test.each([
 
 const spectrum = (action: string, opts: Record<string, unknown> = {}) =>
   run("sample_routeros_radio", { action, id: "*2", confirm_target: `${action} *2`, ...opts });
+
+test.each([
+  ["/interface/lte/scan", "rsrp", "signal-strength"],
+  ["/interface/ppp-client/scan", "signal-strength", "rsrp"],
+])("cellular scan %s keeps carrier details opt-in", async (action, field, other) => {
+  const base = { duration: "0.5s", freeze_frame_interval: "200ms", as_value: true };
+  for (const options of [
+    { proplist: [other] },
+    { proplist: ["graph"] },
+    { interval: "1s" },
+    { proplist: [field, field] },
+  ])
+    expect(await spectrum(action, { ...base, ...options })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const sample = JSON.stringify([
+    { [field]: 0, operator: "Example", "mcc-mnc": 12345, ".id": "*2" },
+  ]);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(sample);
+  expect(await spectrum(action, { ...base, proplist: [field, "mcc-mnc"] })).toBe(
+    JSON.stringify([{ [field]: 0, "mcc-mnc": 12345 }]),
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    `scan number=*2 duration=0.5s proplist=${field},mcc-mnc freeze-frame-interval=200ms as-value without-paging`,
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(sample);
+  expect(await spectrum(action, { as_value: true, without_paging: false })).toBe(
+    JSON.stringify([{ [field]: 0 }]),
+  );
+  expect(command.mock.calls.at(-1)?.[0]).not.toMatch(/operator|mcc-mnc|without-paging/);
+});
+
 const wifiScan = "/interface/wifi/spectral-scan";
 const wifiHistory = "/interface/wifi/spectral-history";
 const wirelessScan = "/interface/wireless/spectral-scan";

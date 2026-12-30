@@ -4,16 +4,16 @@
   "type": "object",
   "properties": {
     "once": {
-      "description": "For bonding monitor-slaves choose a single snapshot or a timed series. Default duration is 1s. For disk traffic omit once when supplying duration.",
+      "description": "For PPP info (default 3s) or bonding monitor-slaves (default 1s) choose a single snapshot or a timed series. For disk traffic omit once when supplying duration.",
       "type": "boolean"
     },
     "duration": {
-      "description": "20ms through 5s. Disk traffic allows at most 25 intervals.",
+      "description": "20ms through 5s. Disk traffic and PPP info allow at most 25 intervals.",
       "type": "string",
       "maxLength": 32
     },
     "interval": {
-      "description": "Disk traffic only. Set with duration.",
+      "description": "Disk traffic and PPP info. Set with duration.",
       "type": "string",
       "maxLength": 32
     },
@@ -37,7 +37,7 @@
       }
     },
     "as_value": {
-      "description": "Return native JSON values for disk traffic, bonding members, LTE cells or capabilities and Wi-Fi mesh paths. A table may contain multiple rows.",
+      "description": "Return native JSON values for disk traffic, bonding members, PPP modem info, LTE cells or capabilities and Wi-Fi mesh paths. A table may contain multiple rows.",
       "type": "boolean"
     },
     "user_command": {

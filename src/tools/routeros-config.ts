@@ -200,7 +200,7 @@ import {
   summaryFields,
   fixedReadFields,
   wifiHistoryFields,
-  wifiScanFields,
+  radioScanFields,
 } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, bridgeTimers, bridgeLimits } from "./bridge";
@@ -8490,7 +8490,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8540,6 +8540,11 @@ export const routerConfigTools: ToolModule = [
         "show-logs",
         "frequency-scan",
         "spectral-scan",
+        "scan",
+        "at-chat",
+        "esim-id",
+        "provision",
+        "info",
         "reg-info",
         "read",
         "rpki-query",
@@ -8561,8 +8566,10 @@ export const routerConfigTools: ToolModule = [
       const summary =
         summaryFields[a.menu]?.operation === a.operation ? summaryFields[a.menu] : undefined;
       const history = wifiHistoryFields[path];
-      const scan = wifiScanFields[path];
-      const spectrum = scan?.selector === "id";
+      const scan = radioScanFields[path];
+      const radio = scan?.selector === "id";
+      const provisioning = summary?.operation === "provision";
+      const modemRead = a.operation === "at-chat" || a.operation === "esim-id";
       const dashboard = !!history || summary?.operation === "show";
       const wifiDashboard = dashboard && a.menu === "/interface/wifi/dashboard";
       const monitoring =
@@ -8773,10 +8780,23 @@ export const routerConfigTools: ToolModule = [
       else if (fixed?.operation === "wizard")
         guidance =
           "The wizard creates a rule. Confirm an unused, unreferenced review chain and inspect the stored rule before attaching it.";
+      else if (provisioning)
+        guidance =
+          "Carrier codes may be single-use. Confirm the modem and activation choices. ICCID is masked. Never retry automatically.";
+      else if (modemRead)
+        guidance =
+          a.operation === "esim-id"
+            ? "Only eid_suffix is returned."
+            : "Choose signal or firmware, or one allowed diagnostic input.";
+      else if (a.operation === "info" && diagnostic)
+        guidance = "Serial, IMSI and ICCID are masked. Select user-command only with user_command.";
       else if (scan)
-        guidance = spectrum
-          ? "Disruptive. Specify range in MHz and confirm_target with the action and id."
-          : "Disruptive. Confirm with confirm=true and put channel first in proplist.";
+        guidance =
+          a.operation === "scan"
+            ? "Scanning can interrupt service. Repeat the action and id in confirm_target. Carrier details are opt-in."
+            : radio
+              ? "Disruptive. Specify range in MHz and confirm_target with the action and id."
+              : "Disruptive. Confirm with confirm=true and put channel first in proplist.";
       else if (history)
         guidance =
           "Wi-Fi history requires request.authorized_network=true. Client identifiers are opt-in.";
@@ -8792,7 +8812,7 @@ export const routerConfigTools: ToolModule = [
                   ? "diagnose_routeros_item"
                   : "monitor_routeros_item"),
               action:
-                spectrum ||
+                radio ||
                 diagnostic ||
                 dashboard ||
                 installation ||
@@ -8806,28 +8826,35 @@ export const routerConfigTools: ToolModule = [
                   ? { request: { action: path } }
                   : mesh
                     ? { request: { action: "mesh-status" } }
-                    : installation || spectrum || hardware
+                    : installation || radio || hardware
                       ? {
                           action: path,
                           upgrade: summary?.operation === "firmware-upgrade" ? false : undefined,
                         }
-                      : fixed?.operation
-                        ? { request: { operation: fixed.operation, as_value: true } }
-                        : fixed
-                          ? { as_value: true, mode: fixed.mode }
-                          : undefined,
+                      : modemRead
+                        ? {
+                            as_value: true,
+                            interface_type:
+                              a.menu === "/interface/ppp-client" ? "ppp-client" : "lte",
+                            metric: a.operation === "esim-id" ? "eid_suffix" : undefined,
+                          }
+                        : fixed?.operation
+                          ? { request: { operation: fixed.operation, as_value: true } }
+                          : fixed
+                            ? { as_value: true, mode: fixed.mode }
+                            : undefined,
               id_required:
                 summary || history
-                  ? wifiDashboard || hardware || mesh
+                  ? wifiDashboard || hardware || mesh || provisioning
                   : scan
-                    ? spectrum
-                    : !fixed && !monitor?.singleton && !monitor?.selector,
+                    ? radio
+                    : modemRead || (!fixed && !monitor?.singleton && !monitor?.selector),
               selector_key:
                 wifiDashboard || mesh
                   ? "request.id"
                   : pairing
                     ? "request.interface"
-                    : hardware
+                    : hardware || provisioning || a.operation === "info"
                       ? "id"
                       : summary?.operation === "check"
                         ? "dst_ip"

@@ -931,6 +931,29 @@ For an inline pair, provide one PEM certificate followed by its matching private
 
 Use `as_value=true` to get JSON import counters. The default response is text. For a public export, supply an unused filename stem. The default `type=pem` creates a `.crt` file. Use `type=pkcs12` only with a certificate that has no private key. RouterOS 7.26rc4 produced a public `.p12` archive without an integrity MAC. Verify the SHA-256 certificate fingerprint independently after download.
 
+## Inspect a cellular modem or provision an eSIM
+
+Use a fresh LTE interface ID or serial PPP client ID. To check available columns without starting a scan or consuming a carrier code, call `describe_routeros_fields` with `operation="scan"`, `"info"` or `"provision"` and the corresponding menu. Add `live=true` for device completion. The fixed replies for `at-chat` and `esim-id` have no `proplist` completion.
+
+- `inspect_lte_modem` accepts `metric="signal"` or `"firmware"`. For serial PPP, set `interface_type="ppp-client"` and omit `wait`. With `as_value=true`, the tool returns `output`. The LTE-only `metric="eid_suffix"` returns the last four digits as `eid_suffix`.
+- `diagnose_routeros_item` with `action="/interface/ppp-client/info"` returns the final sample. Request `once=true` or use a timed window such as `duration="2s"` and `interval="500ms"`. The first sample can be empty during modem initialization. Use a timed window for the final reading. The default columns are manufacturer, model and revision. IMSI, ICCID and serial numbers are masked. Only `AT+CSQ` and `AT+CGMR` are allowed for `user_command`.
+- `sample_routeros_radio` can interrupt the connection. For [LTE](https://manual.mikrotik.com/docs/cli-reference/interface/lte/scan/) or [serial PPP](https://manual.mikrotik.com/docs/cli-reference/interface/ppp-client/scan/), repeat the action and ID in `confirm_target`. Select `operator` and `mcc-mnc` explicitly for carrier details. For instance, on a separate management connection you can request
+
+```json
+{
+  "action": "/interface/lte/scan",
+  "id": "*A",
+  "confirm_target": "/interface/lte/scan *A",
+  "duration": "2s",
+  "as_value": true,
+  "proplist": ["access-technology", "rsrp", "rsrq"]
+}
+```
+
+For [eSIM provisioning](https://manual.mikrotik.com/docs/cli-reference/interface/lte/esim/provision/), pass the carrier code in `activation_secret` or use `sm_dp_plus` and `matching_id`. Keep codes out of `reason`. Activation defaults to off. Repeat the modem ID in `confirm_modem`, appending `activate` and `force-confirmation` in that order for each enabled option. Use `once=true` or an `interval` to sample progress. With `as_value=true` you get `status` by default. Choose `name` or `spn` explicitly to display them. ICCID stays masked. A progress sample can arrive before registration. Check the profile list before retrying a single-use code.
+
+CHR 7.17.2 advertised `switch` instead of `activate` for provisioning and lacked `proplist` for both provisioning and PPP info. Use a compatible driver and version. The tool does not translate activation flags or retry on failure.
+
 ## Sample a port, modem or mesh link
 
 Use `describe_routeros_fields` with a menu and operation, for example `menu="/interface/ethernet"` and `operation="cable-test"`. Add `live=true` to check column completion on the target without running a test. Older drivers can lack `proplist` or `freeze_frame_interval`.

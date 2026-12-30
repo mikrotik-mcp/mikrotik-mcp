@@ -11519,22 +11519,22 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. For monitor-traffic, monitor-slaves, cell-monitor and meshpoint-paths use duration, freeze_frame_interval, proplist, without_paging or as_value. Only disk traffic accepts interval. LTE show-capabilities accepts as_value only. Discover columns with describe_routeros_fields using the verb as operation. No scans. May require specific drivers.",
+      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. PPP client info also accepts user_command for signal quality or firmware revision. For monitor-traffic, monitor-slaves, cell-monitor and meshpoint-paths use duration, freeze_frame_interval, proplist, without_paging or as_value. Disk traffic and PPP info accept interval. PPP info masks IMSI, ICCID and serial numbers. LTE show-capabilities accepts as_value only. Discover columns with describe_routeros_fields using the verb as operation. No scans. May require specific drivers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "once": {
-            "description": "For bonding monitor-slaves choose a single snapshot or a timed series. Default duration is 1s. For disk traffic omit once when supplying duration.",
+            "description": "For PPP info (default 3s) or bonding monitor-slaves (default 1s) choose a single snapshot or a timed series. For disk traffic omit once when supplying duration.",
             "type": "boolean"
           },
           "duration": {
-            "description": "20ms through 5s. Disk traffic allows at most 25 intervals.",
+            "description": "20ms through 5s. Disk traffic and PPP info allow at most 25 intervals.",
             "type": "string",
             "maxLength": 32
           },
           "interval": {
-            "description": "Disk traffic only. Set with duration.",
+            "description": "Disk traffic and PPP info. Set with duration.",
             "type": "string",
             "maxLength": 32
           },
@@ -11558,7 +11558,7 @@
             }
           },
           "as_value": {
-            "description": "Return native JSON values for disk traffic, bonding members, LTE cells or capabilities and Wi-Fi mesh paths. A table may contain multiple rows.",
+            "description": "Return native JSON values for disk traffic, bonding members, PPP modem info, LTE cells or capabilities and Wi-Fi mesh paths. A table may contain multiple rows.",
             "type": "boolean"
           },
           "user_command": {
@@ -11793,7 +11793,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11929,31 +11929,48 @@
             "maxLength": 32
           },
           "duration": {
-            "description": "Spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+            "description": "Cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
             "type": "string",
             "maxLength": 32
           },
           "freeze_frame_interval": {
-            "description": "Spectrum or WiFi devel display refresh from 20ms to 30s.",
+            "description": "Cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
             "type": "string",
             "maxLength": 32
           },
           "as_value": {
-            "description": "Request spectral-scan or WiFi devel results as values. Modern WiFi spectral-scan returns JSON.",
+            "description": "Request spectral-scan or WiFi devel results as values. Cellular scan and modern WiFi spectral-scan return JSON.",
             "type": "boolean"
           },
           "without_paging": {
-            "description": "WiFi spectral-scan and devel only. Defaults to true.",
+            "description": "Cellular scan, WiFi spectral-scan and devel. Defaults to true.",
             "type": "boolean"
           },
           "proplist": {
-            "description": "Spectrum output columns supported by this action. Omit for signal metrics without the graph.",
+            "description": "Spectrum or cellular scan columns. Operator and mcc-mnc require explicit selection.",
             "minItems": 1,
             "maxItems": 6,
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["freq", "magn", "peak", "interference", "graph", "dbm", "avg", "min", "max"]
+              "enum": [
+                "freq",
+                "magn",
+                "peak",
+                "interference",
+                "graph",
+                "dbm",
+                "avg",
+                "min",
+                "max",
+                "operator",
+                "mcc-mnc",
+                "access-technology",
+                "rssi",
+                "rsrp",
+                "rsrq",
+                "signal-strength"
+              ]
             }
           },
           "reason": {
@@ -17287,7 +17304,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17763,6 +17780,7 @@
               "/queue",
               "/system/resource",
               "/console",
+              "/interface/lte/esim",
               "/interface/w60g",
               "/system",
               "/system/ntp",
@@ -17806,6 +17824,11 @@
               "show-logs",
               "frequency-scan",
               "spectral-scan",
+              "scan",
+              "at-chat",
+              "esim-id",
+              "provision",
+              "info",
               "reg-info",
               "read",
               "rpki-query",
@@ -20190,6 +20213,10 @@
             "type": "string",
             "enum": ["signal", "firmware", "eid_suffix"]
           },
+          "as_value": {
+            "description": "Return JSON with output for an AT query or only eid_suffix for the eSIM ID.",
+            "type": "boolean"
+          },
           "input": {
             "type": "string",
             "enum": ["AT+CSQ", "AT+CGMR"]
@@ -20253,6 +20280,38 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "once": {
+            "description": "Request one progress sample. The carrier may still be processing the profile.",
+            "type": "boolean"
+          },
+          "interval": {
+            "description": "Progress refresh interval from 20ms through 5s. Do not combine with once=true.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return a JSON progress sample, with status by default. This does not confirm registration.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct progress columns. ICCID is masked and status is checked even if omitted.",
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["iccid", "spn", "name", "status"]
+            }
           },
           "confirm_modem": {
             "type": "string",
