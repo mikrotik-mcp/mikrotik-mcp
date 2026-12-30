@@ -12,7 +12,12 @@ import { z } from "zod";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { tableFilters } from "../core/table-where";
-import { interfaceCondition, jobScriptCondition, sharedLeaseCondition } from "./_row-operation";
+import {
+  referenceCondition,
+  interfaceCondition,
+  jobScriptCondition,
+  sharedLeaseCondition,
+} from "./_row-operation";
 import {
   inventoryItemName,
   accountingStatus,
@@ -925,6 +930,13 @@ export const inventoryTools: ToolModule = [
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
         if (typeof value === "boolean") return new Cmd("").switch(key, value).build().trim();
+        if (
+          (operator === "=" || operator === "!=") &&
+          value &&
+          ((a.menu === "/ip/pool" && field === "next-pool") ||
+            ((a.menu === "/ip/pool/used" || a.menu === "/ipv6/pool/used") && field === "pool"))
+        )
+          return referenceCondition(field, value, operator);
         if (
           a.menu === "/system/script/job" &&
           field === "script" &&

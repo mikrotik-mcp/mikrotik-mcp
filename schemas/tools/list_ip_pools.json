@@ -3,6 +3,44 @@
   "title": "list_ip_pools",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
+    "exact_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "next_pool": {
+      "description": "Exact name of the next pool.",
+      "type": "string",
+      "minLength": 1
+    },
+    "exact_ranges": {
+      "description": "RouterOS ranges equality. Omit ranges_filter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "available": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967296
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967296
+    },
+    "used": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967296
+    },
     "name_filter": {
       "type": "string"
     },

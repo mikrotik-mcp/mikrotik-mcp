@@ -1168,6 +1168,59 @@ export const tablePrintViews = new Map<
   { modes: readonly string[]; filters: Record<string, string> }
 >([
   [
+    "/ip/pool",
+    {
+      modes: nativePrintModes,
+      filters: {
+        name: "exact_name",
+        "next-pool": "next_pool",
+        ranges: "exact_ranges",
+        available: "available",
+        total: "total",
+        used: "used",
+      },
+    },
+  ],
+  [
+    "/ipv6/pool",
+    {
+      modes: nativePrintModes,
+      filters: {
+        name: "exact_name",
+        "from-pool": "from_pool",
+        "prefix-length": "prefix_length",
+        prefix: "exact_prefix",
+        "actual-prefix": "actual_prefix",
+        dynamic: "dynamic",
+        inactive: "inactive",
+      },
+    },
+  ],
+  [
+    "/ip/pool/used",
+    {
+      modes: nativePrintModes,
+      filters: {
+        pool: "pool_name",
+        address: "exact_address",
+        owner: "owner_filter",
+        info: "exact_info",
+      },
+    },
+  ],
+  [
+    "/ipv6/pool/used",
+    {
+      modes: nativePrintModes,
+      filters: {
+        pool: "pool_name",
+        prefix: "exact_prefix",
+        owner: "owner_filter",
+        info: "exact_info",
+      },
+    },
+  ],
+  [
     "/ip/dhcp-client",
     {
       modes: nativePrintModes,

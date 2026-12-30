@@ -33,13 +33,14 @@ test("update does not send a no-op and can clear the next-pool chain", async () 
   expect(execute).not.toHaveBeenCalled();
   execute
     .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce("*F name=clients");
   expect(
     await call("update_ip_pool", { name: "clients", next_pool: "", comment: "managed" }),
   ).toContain("updated successfully");
-  expect(execute.mock.calls[1][0]).toBe("/ip pool set numbers=*F next-pool=none comment=managed");
-  expect(execute.mock.calls[2][0]).toContain("where .id=*F and name=clients");
+  expect(execute.mock.calls[2][0]).toBe("/ip pool set numbers=*F next-pool=none comment=managed");
+  expect(execute.mock.calls[3][0]).toContain("where .id=*F and name=clients and !next-pool");
 });
 
 test("remove refuses an occupied pool before any delete", async () => {
@@ -75,22 +76,25 @@ test("expansion appends to the native range array without interpreting comments 
 test.each(["create_ip_pool", "create_dhcp_pool"])(
   "%s verifies the returned ID and name",
   async (tool) => {
-    execute.mockResolvedValueOnce("*F").mockResolvedValueOnce("*FF name=clients");
+    execute
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("*FF name=clients");
     expect(await call(tool, { name: "clients", ranges: "192.0.2.1", next_pool: "" })).toContain(
       "unverified",
     );
-    expect(execute.mock.calls[0][0]).toContain("next-pool=none");
-    expect(execute.mock.calls[1][0]).toContain("where .id=*F and name=clients");
+    expect(execute.mock.calls[1][0]).toContain("next-pool=none");
+    expect(execute.mock.calls[2][0]).toContain("where .id=*F and name=clients and !next-pool");
   },
 );
 test("pool update rejects conflicting resets and ambiguous rows", async () => {
   const input = { name: "clients", unset: ["next_pool", "comment"] };
   expect(await call("update_ip_pool", { ...input, comment: "x" })).toContain("same property");
   expect(execute).not.toHaveBeenCalled();
-  execute.mockResolvedValueOnce("*1;*2").mockResolvedValueOnce("*1");
+  execute.mockResolvedValueOnce("*1;*2").mockResolvedValueOnce("*1").mockResolvedValueOnce("0");
   expect(await call("update_ip_pool", input)).toContain("ambiguous");
   expect(await call("update_ip_pool", input)).toContain("unverified");
-  expect(execute.mock.calls[2][0]).toBe('/ip pool set numbers=*1 next-pool=none comment=""');
+  expect(execute.mock.calls[3][0]).toBe('/ip pool set numbers=*1 next-pool=none comment=""');
 });
 test("removal checks linked pools and confirms the same ID is gone", async () => {
   for (const next of ["1", "0"]) {
@@ -135,4 +139,93 @@ test("allocation filters use owner and info on IPv4 and IPv6", async () => {
   expect(execute.mock.calls[1][0]).toBe(
     '/ipv6 pool used print where pool~"pd" and prefix~"2001:db8" and owner="Address" and info~"ether3"',
   );
+});
+
+test.each(["create_ip_pool", "create_dhcp_pool"])(
+  "%s resolves exact pool links and rejects shadowed clears",
+  async (tool) => {
+    const base = { name: "clients", ranges: "192.0.2.0/28" };
+    execute
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*C")
+      .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("*B name=clients");
+    expect(await call(tool, { ...base, next_pool: "Back" })).toContain("complete name");
+    expect(await call(tool, { ...base, next_pool: "" })).toContain("pool named none");
+    expect(execute.mock.calls.map(([s]) => s)).toEqual([
+      ":put [/ip pool find where name=Back]",
+      "/ip pool print count-only where name=none",
+    ]);
+    expect(await call(tool, { ...base, next_pool: "Backup" })).toContain("success");
+    expect(execute.mock.calls[3][0]).toContain("next-pool=*C");
+    expect(execute.mock.calls[4][0]).toContain("and next-pool=*C");
+  },
+);
+test("a pool cannot point to itself and a stale IPv6 pool read cannot confirm a write", async () => {
+  execute.mockResolvedValueOnce("*A").mockResolvedValueOnce("*A");
+  expect(await call("update_ip_pool", { name: "p", next_pool: "*a" })).toContain("itself");
+  expect(execute).toHaveBeenCalledTimes(2);
+  execute.mockResolvedValueOnce("*1").mockResolvedValueOnce("*10 name=child");
+  expect(
+    await call("create_ipv6_pool", { name: "child", from_pool: "pending", prefix_length: 64 }),
+  ).toMatch(/^Error:/);
+  expect(execute.mock.lastCall?.[0]).toContain(
+    "show-ids where .id=*1 and name=child and prefix-length=64 and from-pool=pending",
+  );
+});
+test.each(["ip", "ipv6"])(
+  "%s pool allocation terse uses bounded IDs without unsupported from",
+  async (family) => {
+    const tool = `list_${family}_pool_used`;
+    await call(tool, { print_mode: "terse", pool_name: "Home", exact_info: "Lease" });
+    expect(execute.mock.lastCall?.[0]).toContain(
+      'find where ([:tostr $"pool"]="Home") and info="Lease"',
+    );
+    expect(execute.mock.lastCall?.[0]).toContain(
+      "print terse without-paging where .id in [:pick $ids 0 100]",
+    );
+    expect(await call(tool, { exact_info: "x", info_filter: "y" })).toMatch(/^Error:/);
+    expect(execute).toHaveBeenCalledOnce();
+  },
+);
+test("stable pool IDs stay native in both allocation menus and pool links", async () => {
+  for (const tool of ["list_ip_pool_used", "list_ipv6_pool_used"]) {
+    await call(tool, { pool_name: "*C" });
+    expect(execute.mock.lastCall?.[0]).toContain('where pool="*C"');
+  }
+  await call("list_ip_pools", { next_pool: "*A" });
+  expect(execute.mock.lastCall?.[0]).toContain('where next-pool="*A"');
+});
+test("pool layouts keep zero counters, upstream filters and the assigned prefix separate", async () => {
+  await call("list_ip_pools", {
+    print_mode: "brief",
+    show_ids: true,
+    used: 0,
+    next_pool: "Backup",
+    exact_name: "First",
+  });
+  expect(execute.mock.lastCall?.[0]).toBe(
+    '/ip pool print brief show-ids where name="First" ([:tostr $"next-pool"]="Backup") used=0',
+  );
+  await call("list_ipv6_pools", {
+    print_mode: "detail",
+    from_pool: "wan",
+    actual_prefix: "2001:db8::/56",
+    inactive: false,
+    dynamic: "no",
+  });
+  expect(execute.mock.lastCall?.[0]).toBe(
+    '/ipv6 pool print detail where actual-prefix="2001:db8::/56" from-pool="wan" dynamic=no !inactive',
+  );
+  expect(await call("list_ip_pools", { include_used: true, print_mode: "brief" })).toMatch(
+    /^Error:/,
+  );
+  expect(await call("list_ipv6_pools", { name_filter: "lab", exact_name: "lab" })).toMatch(
+    /^Error:/,
+  );
+  expect(await call("list_ipv6_pool_used", { pool_filter: "p", pool_name: "p" })).toMatch(
+    /^Error:/,
+  );
+  expect(execute).toHaveBeenCalledTimes(2);
 });

@@ -3,8 +3,26 @@
   "title": "list_ip_pool_used",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "exact_info": {
+      "description": "Exact allocation info. Omit info_filter.",
+      "type": "string",
+      "minLength": 1
+    },
     "pool_name": {
-      "type": "string"
+      "description": "Exact pool name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "exact_address": {
+      "description": "Exact allocated IPv4 address. Omit address_filter.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "address_filter": {
       "type": "string"

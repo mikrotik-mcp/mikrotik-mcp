@@ -354,6 +354,12 @@ Changing an [IS-IS instance](https://manual.mikrotik.com/docs/cli-reference/rout
 
 ## IP pool allocations
 
+Use `print_mode` on `list_ip_pools`, `list_ipv6_pools` and their two allocation lists for `brief`, `detail`, `terse` or `value-list`. Pool definitions support `show_ids` except in `value-list`. Allocation tables omit IDs in all four layouts. Their terse view uses the first 100 matching IDs internally and caps output at 16 KiB.
+
+For [IPv4 pools](https://manual.mikrotik.com/docs/cli-reference/ip/pool/), use `exact_name`, `exact_ranges`, `next_pool`, `used`, `available` or `total`. Use `include_used=true` with the default layout or detail with IDs. When chaining pools, supply the complete name or stable ID. A pool named `none` makes clearing ambiguous. Rename that pool before clearing the chain.
+
+For [IPv6 pools](https://manual.mikrotik.com/docs/cli-reference/ipv6/pool/), `exact_prefix` matches the configured block and `actual_prefix` matches the assigned block. Filter by `from_pool`, `prefix_length`, `dynamic` and `inactive` to check a child pool while its upstream prefix is pending. A saved parent name does not guarantee a delegation. Both allocation lists accept exact `pool_name` and `exact_info`. Use `exact_address` for IPv4 and `exact_prefix` for IPv6.
+
 Use `list_ip_pool_used` with `pool_name` and `owner_filter` to select an IPv4 pool and service. For DHCP, `mac_filter` matches the MAC in `info`. For PPP, `info` may hold a username. Use `list_ipv6_pool_used` with `prefix_filter`, `owner_filter` and `info_filter` to identify a delegated prefix. Owner names are case-sensitive.
 
 On CHR 7.26rc4, `/ip pool used set` failed for every field on an active DHCP allocation. Change the pool or the service that owns the allocation. Use `expand_ip_pool` to append addresses, ranges or CIDRs and `update_ip_pool` to replace the entire list. An empty `next_pool` clears the chain. Check the allocation counts with `list_ip_pools` and `include_used=true` before removal.

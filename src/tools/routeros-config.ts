@@ -335,7 +335,13 @@ import {
 } from "./_wifi-options";
 import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
 import { listEntryError, listResetCheck } from "./_address-list";
-import { peerHintWrite, interfaceCondition, interfaceNameError } from "./_row-operation";
+import {
+  resolveNextPool,
+  nextPoolError,
+  peerHintWrite,
+  interfaceCondition,
+  interfaceNameError,
+} from "./_row-operation";
 import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues, scaledValue } from "../core/routeros-parse";
@@ -3551,7 +3557,12 @@ async function applyFields(
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
       if (menu === isisTemplate && key === "interfaces") continue;
-      if (menu === systemDashboard && key === "uplink-interfaces" && scalar !== "") {
+      if (menu === "/ip/pool" && key === "next-pool") {
+        const next = await resolveNextPool(ctx, String(scalar));
+        if (!next) return nextPoolError;
+        if (next === row) return "Error: A pool cannot point to itself.";
+        cmd.set(key, next);
+      } else if (menu === systemDashboard && key === "uplink-interfaces" && scalar !== "") {
         const uplinks = await resolveInterfaceRefs(ctx, String(scalar));
         if (!uplinks)
           return "Error: Supply exact existing interface or interface list names or stable IDs for uplink-interfaces.";
@@ -5418,7 +5429,7 @@ export const routerConfigTools: ToolModule = [
           spec,
           properties,
           [],
-          menu === flowMenu ? id : undefined,
+          menu === flowMenu || menu === "/ip/pool" ? id : undefined,
         );
         if (problem) return problem;
       }

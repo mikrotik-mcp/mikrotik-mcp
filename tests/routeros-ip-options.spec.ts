@@ -504,7 +504,7 @@ test("IPv6 pool writes follow one stable id and clear preferred prefix, parent a
   command
     .mockResolvedValueOnce("child address-lists arg")
     .mockResolvedValueOnce("*F")
-    .mockResolvedValueOnce("name=lan");
+    .mockResolvedValueOnce("*F name=lan");
   expect(
     await run("create_ipv6_pool", {
       name,
@@ -514,7 +514,10 @@ test("IPv6 pool writes follow one stable id and clear preferred prefix, parent a
     }),
   ).toContain(".id=*F");
   expect(issued()).toContain("address-lists=leases");
-  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("name=lan");
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*F name=lan");
   await run("update_ipv6_pool", { name, unset: ["prefix", "comment"] });
   expect(issued()).toContain('/ipv6 pool set prefix=::/0 comment="" numbers=*F');
   command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("");

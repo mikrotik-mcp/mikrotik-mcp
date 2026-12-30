@@ -31,13 +31,21 @@ Creates a named IPv4 address pool (`/ip pool`) — a set of IP ranges that DHCP 
 
 **List IP Pools** · Risk: **read**
 
-Lists all configured IPv4 address pools (`/ip pool print`) — the named range sets used by DHCP and PPP/tunnel services as address sources. Supports substring filtering by name or ranges. Set `include_used=true` to append a used-address count per pool (counted by pool ID on the router). For the full per-lease allocation detail (with MAC and lease owner) use `list_ip_pool_used`. Returns all matching pool entries.
+Choose brief, detail, terse or value-list. Use exact_name for equality. Lists all configured IPv4 address pools (`/ip pool print`) — the named range sets used by DHCP and PPP/tunnel services as address sources. Supports substring filtering by name or ranges. Set `include_used=true` to append a used-address count per pool (counted by pool ID on the router). For the full per-lease allocation detail (with MAC and lease owner) use `list_ip_pool_used`. Returns all matching pool entries.
 
-| Parameter       | Required | Definition                           |
-| --------------- | -------- | ------------------------------------ |
-| `name_filter`   | No       | `{"type":"string"}`                  |
-| `ranges_filter` | No       | `{"type":"string"}`                  |
-| `include_used`  | No       | `{"default":false,"type":"boolean"}` |
+| Parameter       | Required | Definition                                                                                                                 |
+| --------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`    | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}` |
+| `show_ids`      | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                          |
+| `exact_name`    | No       | `{"type":"string","minLength":1}`                                                                                          |
+| `next_pool`     | No       | Exact name of the next pool. `{"type":"string","minLength":1}`                                                             |
+| `exact_ranges`  | No       | RouterOS ranges equality. Omit ranges_filter. `{"type":"string","minLength":1}`                                            |
+| `available`     | No       | `{"type":"integer","minimum":0,"maximum":4294967296}`                                                                      |
+| `total`         | No       | `{"type":"integer","minimum":0,"maximum":4294967296}`                                                                      |
+| `used`          | No       | `{"type":"integer","minimum":0,"maximum":4294967296}`                                                                      |
+| `name_filter`   | No       | `{"type":"string"}`                                                                                                        |
+| `ranges_filter` | No       | `{"type":"string"}`                                                                                                        |
+| `include_used`  | No       | `{"default":false,"type":"boolean"}`                                                                                       |
 
 ## get_ip_pool
 
@@ -78,15 +86,18 @@ Deletes a named IPv4 pool (`/ip pool remove`). Before removing, pre-checks that 
 
 **List IP Pool Allocated Addresses** · Risk: **read**
 
-Lists currently allocated (in-use) addresses from IPv4 pools (`/ip pool used print`), showing pool name, IP address, service owner and info (DHCP MAC or PPP username). Filter by exact pool and owner, address, DHCP MAC or info. Use to diagnose address exhaustion or find which client holds a specific IP. For pool configuration (ranges, next-pool) use `list_ip_pools` or `get_ip_pool`.
+Choose brief, detail, terse or value-list. RouterOS does not display allocation IDs. Lists currently allocated (in-use) addresses from IPv4 pools (`/ip pool used print`), showing pool name, IP address, service owner and info (DHCP MAC or PPP username). Filter by exact pool and owner, address, DHCP MAC or info. Use to diagnose address exhaustion or find which client holds a specific IP. For pool configuration (ranges, next-pool) use `list_ip_pools` or `get_ip_pool`.
 
-| Parameter        | Required | Definition                                                                                               |
-| ---------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `pool_name`      | No       | `{"type":"string"}`                                                                                      |
-| `address_filter` | No       | `{"type":"string"}`                                                                                      |
-| `owner_filter`   | No       | Exact case-sensitive owner, e.g. DHCP. `{"type":"string","minLength":1}`                                 |
-| `mac_filter`     | No       | DHCP MAC substring, e.g. 02:AB. Matches the info field. `{"type":"string","pattern":"^[\\da-fA-F:-]+$"}` |
-| `info_filter`    | No       | `{"type":"string"}`                                                                                      |
+| Parameter        | Required | Definition                                                                                                                                                                                                                      |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`     | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                                                      |
+| `exact_info`     | No       | Exact allocation info. Omit info_filter. `{"type":"string","minLength":1}`                                                                                                                                                      |
+| `pool_name`      | No       | Exact pool name. `{"type":"string","minLength":1}`                                                                                                                                                                              |
+| `exact_address`  | No       | Exact allocated IPv4 address. Omit address_filter. `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `address_filter` | No       | `{"type":"string"}`                                                                                                                                                                                                             |
+| `owner_filter`   | No       | Exact case-sensitive owner, e.g. DHCP. `{"type":"string","minLength":1}`                                                                                                                                                        |
+| `mac_filter`     | No       | DHCP MAC substring, e.g. 02:AB. Matches the info field. `{"type":"string","pattern":"^[\\da-fA-F:-]+$"}`                                                                                                                        |
+| `info_filter`    | No       | `{"type":"string"}`                                                                                                                                                                                                             |
 
 ## expand_ip_pool
 

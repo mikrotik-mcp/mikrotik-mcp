@@ -305,6 +305,7 @@ beforeEach(() => {
         ? "1"
         : "0";
     }
+    if (text === ":put [/ip pool find where name=backup]") return "*B";
     if (text.startsWith(":put [:len [/disk find where ")) return "1";
     if (text.includes("/disk set numbers=*2 self-encryption-password=")) return "sent";
     if (text.includes("count-only")) {
@@ -478,6 +479,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
         memory_stop_on_full: true,
       });
     }
+    if (tool.name === "update_ip_pool") args.next_pool = "backup";
     if (tool.name === "create_ipv6_pool" || tool.name === "update_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64, unset: undefined });
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";

@@ -3,6 +3,27 @@
   "title": "list_ipv6_pool_used",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "exact_info": {
+      "description": "Exact allocation info. Omit info_filter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "pool_name": {
+      "description": "Exact pool name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "exact_prefix": {
+      "description": "Exact delegated prefix. Omit prefix_filter.",
+      "type": "string",
+      "format": "cidrv6",
+      "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+    },
     "pool_filter": {
       "description": "Partial pool-name match",
       "type": "string"

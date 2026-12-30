@@ -1,6 +1,7 @@
 /** IPv6 address/prefix pools — `/ipv6 pool`. */
 import { inspectArguments } from "./_checked-write";
-import { resolveSingleRowId } from "./_row-operation";
+import { referenceCondition, resolveSingleRowId } from "./_row-operation";
+import { bridgePrintInput, printInventory, nativeFlag } from "./_terse";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -8,7 +9,6 @@ import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
-  whereClause,
   extractCreatedId,
   readBackUnavailable,
   looksLikeError,
@@ -41,14 +41,17 @@ async function poolResult(
   expectedName: string,
   action: "created" | "updated",
   ctx: ToolContext,
+  input: { prefix_length?: number; from_pool?: string },
 ) {
-  const read = new Cmd("/ipv6 pool print detail where")
+  const read = new Cmd("/ipv6 pool print detail show-ids where")
     .set(".id", id)
     .raw("and")
     .set("name", expectedName);
+  if (input.prefix_length !== undefined) read.raw("and").set("prefix-length", input.prefix_length);
+  if (input.from_pool) read.raw("and").set("from-pool", input.from_pool);
   const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
-  return readBackUnavailable(details)
-    ? `IPv6 pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
+  return readBackUnavailable(details) || details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1] !== id
+    ? `Error: IPv6 pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
     : `IPv6 pool ${action} successfully (.id=${id}):\n\n${details}`;
 }
 
@@ -65,7 +68,7 @@ export const ipv6PoolTools: ToolModule = [
       "Use `prefix` for a static block (e.g. `2001:db8::/48`) or `from_pool` to acquire it dynamically. " +
       "`prefix_length` is the size of each carved delegation (e.g. 64) and must be " +
       "equal to or longer than the pool prefix length. When both prefix and from_pool are supplied, prefix requests a specific parent allocation. " +
-      "Returns the created pool's full detail including name and prefix configuration.",
+      "Returns the saved pool. A pending upstream pool can leave it inactive. Check actual-prefix before assigning clients.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       name,
@@ -82,7 +85,7 @@ export const ipv6PoolTools: ToolModule = [
     },
     async handler(a, ctx) {
       if ((!a.prefix || a.prefix === "::/0") && !a.from_pool)
-        return "Specify prefix or from_pool to create an IPv6 pool.";
+        return "Error: Specify prefix or from_pool to create an IPv6 pool.";
       const error = lengthError(a.prefix, a.prefix_length);
       if (error) return error;
       if (a.address_lists && !(await supportsLists("add", ctx)))
@@ -101,8 +104,8 @@ export const ipv6PoolTools: ToolModule = [
       const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
       if (looksLikeError(result)) return `Failed to create IPv6 pool: ${result}`;
       const id = extractCreatedId(result);
-      if (!id) return "IPv6 pool creation unverified. Inspect pools before retrying.";
-      return poolResult(id, a.name, "created", ctx);
+      if (!id) return "Error: IPv6 pool creation unverified. Inspect pools before retrying.";
+      return poolResult(id, a.name, "created", ctx, a);
     },
   }),
 
@@ -111,6 +114,7 @@ export const ipv6PoolTools: ToolModule = [
     title: "List IPv6 Prefix Pools",
     annotations: READ,
     description:
+      "Choose brief, detail, terse or value-list. Use exact_name for equality. " +
       "Lists IPv6 prefix pools (`/ipv6 pool print`) — returns all defined pools, " +
       "optionally filtered by name or prefix substring. " +
       "For full detail on a single pool use `get_ipv6_pool`. " +
@@ -118,19 +122,45 @@ export const ipv6PoolTools: ToolModule = [
       "For IPv4 address pools use `list_ip_pools`. " +
       "Returns pool names, prefixes, prefix-lengths, and comments.",
     inputSchema: {
+      print_mode: bridgePrintInput.print_mode,
+      show_ids: bridgePrintInput.show_ids,
+      exact_name: z.string().min(1).optional(),
+      from_pool: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact upstream pool name, including pending parents."),
+      prefix_length: z.number().int().min(1).max(128).optional(),
+      exact_prefix: z.cidrv6().optional().describe("Configured prefix. Omit prefix_filter."),
+      actual_prefix: z.cidrv6().optional().describe("Effective prefix acquired from the parent."),
+      dynamic: nativeFlag,
+      inactive: nativeFlag,
       name_filter: z.string().optional(),
       prefix_filter: z.string().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Listing IPv6 pools");
+      if (a.exact_name && a.name_filter) return "Error: Choose exact_name or name_filter.";
       const filters: string[] = [];
+      if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
 
-      const result = await executeMikrotikCommand(`/ipv6 pool print${whereClause(filters)}`, ctx);
-      return isEmpty(result)
-        ? "No IPv6 pools found matching the criteria."
-        : `IPV6 POOLS:\n\n${result}`;
+      if (a.exact_prefix && a.prefix_filter) return "Error: Choose exact_prefix or prefix_filter.";
+      if (a.exact_prefix) filters.push(`prefix=${quoted(a.exact_prefix)}`);
+      if (a.actual_prefix) filters.push(`actual-prefix=${quoted(a.actual_prefix)}`);
+      if (a.from_pool) filters.push(`from-pool=${quoted(a.from_pool)}`);
+      if (a.prefix_length !== undefined) filters.push(`prefix-length=${a.prefix_length}`);
+      for (const key of ["dynamic", "inactive"] as const) {
+        const value = a[key];
+        if (value !== undefined)
+          filters.push(
+            typeof value === "boolean"
+              ? new Cmd("").switch(key, value).build().trim()
+              : `${key}=${value}`,
+          );
+      }
+      return printInventory(menu, filters, a, ctx);
     },
   }),
 
@@ -151,6 +181,7 @@ export const ipv6PoolTools: ToolModule = [
         `/ipv6 pool print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Unable to read the IPv6 pool.";
       return isEmpty(result)
         ? `IPv6 pool '${a.name}' not found.`
         : `IPV6 POOL DETAILS:\n\n${result}`;
@@ -162,6 +193,7 @@ export const ipv6PoolTools: ToolModule = [
     title: "List IPv6 Pool Delegated Prefixes",
     annotations: READ,
     description:
+      "Choose brief, detail, terse or value-list. RouterOS does not display allocation IDs. " +
       "Lists actively delegated prefixes from IPv6 pools (`/ipv6 pool used print`) — " +
       "shows which sub-prefixes have been handed out (e.g. via DHCPv6 prefix delegation) " +
       "and to which clients. This is the runtime usage view, not the pool definitions. " +
@@ -169,6 +201,10 @@ export const ipv6PoolTools: ToolModule = [
       "Filter by pool, delegated prefix, exact owner or allocation info. " +
       "Returns delegated prefix entries with pool name, prefix, and binding information.",
     inputSchema: {
+      print_mode: bridgePrintInput.print_mode,
+      exact_info: z.string().min(1).optional().describe("Exact allocation info. Omit info_filter."),
+      pool_name: z.string().min(1).optional().describe("Exact pool name."),
+      exact_prefix: z.cidrv6().optional().describe("Exact delegated prefix. Omit prefix_filter."),
       pool_filter: z.string().optional().describe("Partial pool-name match"),
       prefix_filter: z
         .string()
@@ -186,22 +222,19 @@ export const ipv6PoolTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing IPv6 pool usage");
+      if (a.exact_info && a.info_filter) return "Error: Choose exact_info or info_filter.";
       const filters: string[] = [];
+      if (a.pool_name) filters.push(referenceCondition("pool", a.pool_name));
+      if (a.exact_info) filters.push(`info=${quoted(a.exact_info)}`);
+      if (a.pool_name && a.pool_filter) return "Error: Choose pool_name or pool_filter.";
+      if (a.exact_prefix && a.prefix_filter) return "Error: Choose exact_prefix or prefix_filter.";
+      if (a.exact_prefix) filters.push(`prefix=${quoted(a.exact_prefix)}`);
       if (a.pool_filter) filters.push(`pool~${quoted(a.pool_filter)}`);
 
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
       if (a.owner_filter) filters.push(`owner=${quoted(a.owner_filter)}`);
       if (a.info_filter) filters.push(`info~${quoted(a.info_filter)}`);
-      const result = await executeMikrotikCommand(
-        new Cmd("/ipv6 pool used print")
-          .raw(filters.length ? `where ${filters.join(" and ")}` : undefined)
-          .build(),
-        ctx,
-      );
-      if (looksLikeError(result)) return "Error: Unable to read IPv6 pool allocations.";
-      return isEmpty(result)
-        ? "No IPv6 pool usage found matching the criteria."
-        : `IPV6 POOL USAGE:\n\n${result}`;
+      return printInventory("/ipv6 pool used", filters, a, ctx);
     },
   }),
 
@@ -256,7 +289,7 @@ export const ipv6PoolTools: ToolModule = [
       cmd.set("numbers", id);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update IPv6 pool: ${result}`;
-      return poolResult(id, a.new_name ?? a.name, "updated", ctx);
+      return poolResult(id, a.new_name ?? a.name, "updated", ctx, a);
     },
   }),
 

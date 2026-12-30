@@ -600,6 +600,44 @@ describe("find_tools", () => {
       { print_mode: "stats", exact_dst: "2001:db8:411::/64", static_only: true },
     ],
     [
+      "/ip pool print detail show-ids where name=Branch and next-pool=Backup and used=0 and total=16",
+      "list_ip_pools",
+      {
+        print_mode: "detail",
+        show_ids: true,
+        exact_name: "Branch",
+        next_pool: "Backup",
+        used: 0,
+        total: 16,
+      },
+    ],
+    [
+      "/ip pool used print terse where address=192.0.2.20 and pool=LabComplete and owner=DHCP",
+      "list_ip_pool_used",
+      {
+        print_mode: "terse",
+        exact_address: "192.0.2.20",
+        pool_name: "LabComplete",
+        owner_filter: "DHCP",
+      },
+    ],
+    [
+      "/ipv6 pool print brief where !inactive and dynamic=no and prefix-length=64 and actual-prefix=2001:db8::/56",
+      "list_ipv6_pools",
+      {
+        print_mode: "brief",
+        inactive: false,
+        dynamic: "no",
+        prefix_length: 64,
+        actual_prefix: "2001:db8::/56",
+      },
+    ],
+    [
+      "/ipv6 pool used print value-list where prefix=2001:db8::/64 and info=Lab",
+      "list_ipv6_pool_used",
+      { print_mode: "value-list", exact_prefix: "2001:db8::/64", exact_info: "Lab" },
+    ],
+    [
       "/ip/address/print terse where address=192.0.2.1/24",
       "list_ip_addresses",
       { print_mode: "terse", exact_address: "192.0.2.1/24" },

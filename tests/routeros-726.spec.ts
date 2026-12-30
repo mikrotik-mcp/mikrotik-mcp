@@ -8549,6 +8549,17 @@ test("invalid table predicates fail before a device read", async () => {
   ).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+test.each([
+  ["/ip/pool", "next-pool"],
+  ["/ip/pool/used", "pool"],
+  ["/ipv6/pool/used", "pool"],
+])("%s compares pool names literally for both equality operators", async (menu, field) => {
+  for (const op of ["=", "!="]) {
+    command.mockResolvedValueOnce("0");
+    await run("read_routeros_table", { menu, count_only: true, where: `${field}${op}Back` });
+    expect(command.mock.lastCall?.[0]).toContain(`([:tostr $"${field}"]${op}"Back")`);
+  }
+});
 test("get resolves a unique match before reading the property by stable ID", async () => {
   const menu = "/ip/address";
   command.mockResolvedValueOnce("1\r\n*2\r\n").mockResolvedValueOnce("value=192.0.2.10/24\r\n");

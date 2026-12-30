@@ -24,6 +24,10 @@ const inventoryLabels = {
   "/interface bridge host": "bridge hosts",
   "/interface bridge mdb": "bridge multicast database",
   "/interface vlan": "VLAN interfaces",
+  "/ip pool": "IP pools",
+  "/ipv6 pool": "IPv6 pools",
+  "/ip pool used": "used IP pool addresses",
+  "/ipv6 pool used": "IPv6 pool usage",
   "/ip address": "IP addresses",
   "/ipv6 address": "IPv6 addresses",
   "/ip route": "routes",
@@ -85,7 +89,7 @@ export const addressPrintInput = {
     .describe("Exact address and prefix. Omit address_filter."),
 };
 
-const nativeFlag = z
+export const nativeFlag = z
   .union([z.boolean(), z.enum(["yes", "no"])])
   .optional()
   .describe(
@@ -372,7 +376,10 @@ export async function printInventory(
   const ids = options.show_ids ?? (menu.endsWith(" address") && layout !== "value-list");
   if (layout === "value-list" && ids)
     return "Error: RouterOS omits IDs in value-list. Choose brief, detail or terse with show_ids.";
-  const where = whereClause(filters);
+  const where =
+    menu.endsWith(" pool used") && filters.length
+      ? whereClause([filters.join(" and ")])
+      : whereClause(filters);
   if (layout === "terse") return tersePrint(menu, where, ctx, ids);
   const cmd = new Cmd(`${menu} print`)
     .raw(layout)
@@ -406,7 +413,11 @@ export async function tersePrint(
       : menu === "/ip dhcp-server lease"
         ? ` proplist=${leaseFields}`
         : "";
-  const cmd = `:do { :local ids [${menu} find${where}]; :if ([:len $ids]>0) do={ ${menu} print terse without-paging${showIds ? " show-ids" : ""} from=[:pick $ids 0 100]${columns} }; :if ([:len $ids]>100) do={:put "# more rows omitted"} }`;
+  // Pool allocations have IDs in find but neither allocation menu accepts print from=.
+  const selection = menu.endsWith(" pool used")
+    ? "where .id in [:pick $ids 0 100]"
+    : "from=[:pick $ids 0 100]";
+  const cmd = `:do { :local ids [${menu} find${where}]; :if ([:len $ids]>0) do={ ${menu} print terse without-paging${showIds ? " show-ids" : ""} ${selection}${columns} }; :if ([:len $ids]>100) do={:put "# more rows omitted"} }`;
   const raw = await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 });
   if (hasConsoleError(raw)) return "Error: Terse inventory read failed.";
   const clean = redactSecrets(menu === "/container" ? redactContainerText(raw) : raw);

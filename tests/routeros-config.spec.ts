@@ -7584,6 +7584,20 @@ test("reset needs an exact live command, matching arguments and a unique readabl
   expect(await run(resetTool, poolReset)).toMatch(/^Error:/);
   expect(command.mock.calls.some(([s]) => s.startsWith("/ip pool reset"))).toBe(false);
 });
+test("pool reset pins the exact overflow target in the reviewed command", async () => {
+  const args = { ...poolReset, properties: { ...poolReset.properties, "next-pool": "Backup" } };
+  command.mockResolvedValueOnce("");
+  expect(await run(resetTool, args)).toContain("complete name");
+  expect(command.mock.calls[0][0]).toBe(":put [/ip pool find where name=Backup]");
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce(`${inspectReset}\nchild next-pool arg`)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=old");
+  const preview = JSON.parse((await run(resetTool, args)) as string);
+  expect(preview.command).toContain("next-pool=*B");
+  expect(command.mock.calls.some(([s]) => s.startsWith("/ip pool reset"))).toBe(false);
+});
 test("reset binds reviewed state, command and device before one write and readback", async () => {
   readPool();
   const plan = JSON.parse((await run(resetTool, poolReset)) as string);

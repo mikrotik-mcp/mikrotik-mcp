@@ -1,5 +1,11 @@
 /** IP address pools — `/ip pool`. */
-import { resolveSingleRowId } from "./_row-operation";
+import {
+  nextPoolError,
+  resolveNextPool,
+  referenceCondition,
+  resolveSingleRowId,
+} from "./_row-operation";
+import { bridgePrintInput, printInventory } from "./_terse";
 import type { ToolContext } from "../core/context";
 import { addressInterval } from "../core/address-interval";
 import { z } from "zod";
@@ -17,16 +23,29 @@ import {
   quoted,
 } from "../core/routeros";
 
+const poolCount = z
+  .number()
+  .int()
+  .min(0)
+  .max(2 ** 32)
+  .optional();
+
 async function poolResult(
   id: string,
   name: string,
   action: "created" | "updated",
   ctx: ToolContext,
+  next?: string,
 ) {
   const read = new Cmd("/ip pool print detail show-ids where")
     .set(".id", id)
     .raw("and")
     .set("name", name);
+  if (next) {
+    read.raw("and");
+    if (next === "none") read.switch("next-pool", false);
+    else read.set("next-pool", next);
+  }
   const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
   return readBackUnavailable(details) || details.trim().split(/\s+/, 1)[0] !== id
     ? `Error: IP pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
@@ -37,17 +56,19 @@ export async function createPool(
   a: { name: string; ranges: string; copy_from?: string; next_pool?: string; comment?: string },
   ctx: ToolContext,
 ) {
+  const next = a.next_pool === undefined ? undefined : await resolveNextPool(ctx, a.next_pool);
+  if (a.next_pool !== undefined && !next) return nextPoolError;
   const builder = new Cmd("/ip pool add")
     .set("name", a.name)
     .set("ranges", a.ranges)
-    .opt("next-pool", a.next_pool === "" ? "none" : a.next_pool)
+    .opt("next-pool", next)
     .opt("comment", a.comment);
   if (a.copy_from) return addVerifiedRow("/ip pool", builder, ctx, a);
   const result = await executeMikrotikCommand(`:put [${builder.build()}]`, ctx);
   if (looksLikeError(result)) return `Failed to create IP pool: ${result}`;
   const id = extractCreatedId(result);
   return id
-    ? poolResult(id, a.name, "created", ctx)
+    ? poolResult(id, a.name, "created", ctx, next)
     : "Error: IP pool creation unconfirmed. Inspect the list before retrying.";
 }
 
@@ -84,6 +105,7 @@ export const ipPoolTools: ToolModule = [
     title: "List IP Pools",
     annotations: READ,
     description:
+      "Choose brief, detail, terse or value-list. Use exact_name for equality. " +
       "Lists all configured IPv4 address pools (`/ip pool print`) — the named range sets" +
       " used by DHCP and PPP/tunnel services as address sources. Supports substring filtering" +
       " by name or ranges. Set `include_used=true` to append a used-address count per pool" +
@@ -91,21 +113,42 @@ export const ipPoolTools: ToolModule = [
       " per-lease allocation detail (with MAC and lease owner) use `list_ip_pool_used`." +
       " Returns all matching pool entries.",
     inputSchema: {
+      print_mode: bridgePrintInput.print_mode,
+      show_ids: bridgePrintInput.show_ids,
+      exact_name: z.string().min(1).optional(),
+      next_pool: z.string().min(1).optional().describe("Exact name of the next pool."),
+      exact_ranges: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("RouterOS ranges equality. Omit ranges_filter."),
+      available: poolCount,
+      total: poolCount,
+      used: poolCount,
       name_filter: z.string().optional(),
       ranges_filter: z.string().optional(),
       include_used: z.boolean().default(false),
     },
     async handler(a, ctx) {
       ctx.info(`Listing IP pools with filters: name=${a.name_filter}, ranges=${a.ranges_filter}`);
+      if (a.exact_name && a.name_filter) return "Error: Choose exact_name or name_filter.";
       const filters: string[] = [];
+      if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.ranges_filter) filters.push(`ranges~${quoted(a.ranges_filter)}`);
+      if (a.exact_ranges && a.ranges_filter) return "Error: Choose exact_ranges or ranges_filter.";
+      if (a.exact_ranges) filters.push(`ranges=${quoted(a.exact_ranges)}`);
+      if (a.next_pool) filters.push(referenceCondition("next-pool", a.next_pool));
+      for (const field of ["available", "total", "used"] as const) {
+        if (a[field] !== undefined) filters.push(`${field}=${a[field]}`);
+      }
+      if (!a.include_used) return printInventory("/ip pool", filters, a, ctx);
+      if ((a.print_mode && a.print_mode !== "detail") || a.show_ids === false)
+        return "Error: include_used requires detail with IDs. Omit include_used for other layouts.";
       const where = whereClause(filters);
-      const cmd = a.include_used
-        ? new Cmd(
-            `:foreach id in=[/ip pool find${where}] do={ /ip pool print detail show-ids from=$id; :put ("      used-addresses=" . [:len [/ip pool used find where pool=$id]]) }`,
-          )
-        : new Cmd("/ip pool print").raw(where.trim() || undefined);
+      const cmd = new Cmd(
+        `:foreach id in=[/ip pool find${where}] do={ /ip pool print detail show-ids from=$id; :put ("      used-addresses=" . [:len [/ip pool used find where pool=$id]]) }`,
+      );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: IP pool listing failed.";
       if (isEmpty(result)) return "No IP pools found matching the criteria.";
@@ -134,7 +177,7 @@ export const ipPoolTools: ToolModule = [
       if (isEmpty(result)) return `IP pool '${a.name}' not found.`;
 
       const usedCount = await executeMikrotikCommand(
-        `/ip pool used print count-only where pool=${quoted(a.name)}`,
+        `/ip pool used print count-only where ${referenceCondition("pool", a.name)}`,
         ctx,
       );
       if (/^\d+$/.test(usedCount.trim())) {
@@ -186,15 +229,19 @@ export const ipPoolTools: ToolModule = [
         return "No updates specified.";
       const id = await resolveSingleRowId("/ip pool", "name", a.name, undefined, ctx);
       if (!id) return "Error: IP pool missing or ambiguous. No changes made.";
+      const requested = unset.has("next-pool") ? "none" : a.next_pool;
+      const next = requested === undefined ? undefined : await resolveNextPool(ctx, requested);
+      if (requested !== undefined && !next) return nextPoolError;
+      if (next === id) return "Error: A pool cannot point to itself.";
       const cmd = new Cmd("/ip pool set")
         .set("numbers", id)
         .opt("name", a.new_name)
         .opt("ranges", a.ranges)
-        .opt("next-pool", unset.has("next-pool") || a.next_pool === "" ? "none" : a.next_pool)
+        .opt("next-pool", next)
         .opt("comment", unset.has("comment") ? "" : a.comment);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update IP pool: ${result}`;
-      return poolResult(id, a.new_name ?? a.name, "updated", ctx);
+      return poolResult(id, a.new_name ?? a.name, "updated", ctx, next);
     },
   }),
 
@@ -241,13 +288,20 @@ export const ipPoolTools: ToolModule = [
     title: "List IP Pool Allocated Addresses",
     annotations: READ,
     description:
+      "Choose brief, detail, terse or value-list. RouterOS does not display allocation IDs. " +
       "Lists currently allocated (in-use) addresses from IPv4 pools (`/ip pool used print`)," +
       " showing pool name, IP address, service owner and info (DHCP MAC or PPP username)." +
       " Filter by exact pool and owner, address, DHCP MAC or info." +
       " Use to diagnose address exhaustion or find which client holds a specific IP." +
       " For pool configuration (ranges, next-pool) use `list_ip_pools` or `get_ip_pool`.",
     inputSchema: {
-      pool_name: z.string().optional(),
+      print_mode: bridgePrintInput.print_mode,
+      exact_info: z.string().min(1).optional().describe("Exact allocation info. Omit info_filter."),
+      pool_name: z.string().min(1).optional().describe("Exact pool name."),
+      exact_address: z
+        .ipv4()
+        .optional()
+        .describe("Exact allocated IPv4 address. Omit address_filter."),
       address_filter: z.string().optional(),
       owner_filter: z.string().min(1).optional().describe("Exact case-sensitive owner, e.g. DHCP."),
       mac_filter: z
@@ -259,8 +313,13 @@ export const ipPoolTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Listing used IP pool addresses: pool=${a.pool_name}, address=${a.address_filter}`);
+      if (a.exact_info && a.info_filter) return "Error: Choose exact_info or info_filter.";
       const filters: string[] = [];
-      if (a.pool_name) filters.push(`pool=${quoted(a.pool_name)}`);
+      if (a.pool_name) filters.push(referenceCondition("pool", a.pool_name));
+      if (a.exact_info) filters.push(`info=${quoted(a.exact_info)}`);
+      if (a.exact_address && a.address_filter)
+        return "Error: Choose exact_address or address_filter.";
+      if (a.exact_address) filters.push(`address=${quoted(a.exact_address)}`);
       if (a.address_filter)
         filters.push(
           `address~${quoted(/^[0-9.]+$/.test(a.address_filter) ? a.address_filter.replaceAll(".", "[.]") : a.address_filter)}`,
@@ -275,16 +334,7 @@ export const ipPoolTools: ToolModule = [
         );
       if (a.info_filter) filters.push(`info~${quoted(a.info_filter)}`);
 
-      const result = await executeMikrotikCommand(
-        new Cmd("/ip pool used print")
-          .raw(filters.length ? `where ${filters.join(" and ")}` : undefined)
-          .build(),
-        ctx,
-      );
-      if (looksLikeError(result)) return "Error: Unable to read IPv4 pool allocations.";
-      return isEmpty(result)
-        ? "No used addresses found matching the criteria."
-        : `USED IP POOL ADDRESSES:\n\n${result}`;
+      return printInventory("/ip pool used", filters, a, ctx);
     },
   }),
 

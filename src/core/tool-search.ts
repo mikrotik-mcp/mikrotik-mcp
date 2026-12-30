@@ -847,7 +847,7 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
   const [mode] = modes;
   if (!mode || modes.length !== 1 || flags.length > 2) return;
   const ids = flags.includes("show-ids");
-  if (mode === "value-list" && ids) return;
+  if (ids && (mode === "value-list" || menu.endsWith("/pool/used"))) return;
   if (mode === "active" && !ids && where === undefined) return;
   const args: InvocationExample = {};
   if (ids) args.show_ids = true;
@@ -869,7 +869,8 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     if (!target) return;
     tool = target;
     args.print_mode = mode;
-    if (menu === "/ip/dhcp-server/network") delete keys.disabled;
+    if (menu === "/ip/dhcp-server/network" || menu.endsWith("/pool") || menu.endsWith("/pool/used"))
+      delete keys.disabled;
     Object.assign(keys, view.filters);
   }
   if (where !== undefined) {
@@ -879,8 +880,9 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
       const key = keys[field]!;
       if (args[key] !== undefined) return;
       if (
-        keys.invalid &&
+        (keys.invalid || keys.inactive) &&
         [
+          "inactive",
           "invalid",
           "dynamic",
           "disabled",
@@ -905,6 +907,13 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
         args[key] = true;
       } else {
         if (typeof value !== "string" || !value) return;
+        if (menu === "/ip/pool/used" && field === "address" && !z.ipv4().safeParse(value).success)
+          return;
+        if (
+          (key === "exact_prefix" || key === "actual_prefix") &&
+          !z.cidrv6().safeParse(value).success
+        )
+          return;
         if (field === "duid" && !dhcpDuid.safeParse(value).success) return;
         if (field === "iaid" && !dhcpIaid.safeParse(value).success) return;
         if (field === "ia-type" && !dhcpIaType.safeParse(value).success) return;
@@ -925,6 +934,12 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
         if (field === "vid" || field === "pvid" || field === "vlan-id") {
           if (!/^[1-9][0-9]{0,3}$/.test(value) || !vlanId().safeParse(Number(value)).success)
             return;
+          args[key] = Number(value);
+        } else if (menu === "/ip/pool" && ["available", "total", "used"].includes(field)) {
+          if (!/^(?:0|[1-9][0-9]*)$/.test(value) || Number(value) > 2 ** 32) return;
+          args[key] = Number(value);
+        } else if (menu === "/ipv6/pool" && field === "prefix-length") {
+          if (!/^[1-9][0-9]{0,2}$/.test(value) || Number(value) > 128) return;
           args[key] = Number(value);
         } else if (field === "distance") {
           if (!/^(?:0|[1-9][0-9]{0,2})$/.test(value) || Number(value) > 255) return;

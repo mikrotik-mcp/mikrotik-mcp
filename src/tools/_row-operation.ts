@@ -22,7 +22,7 @@ export function peerHintWrite(cmd: Cmd, id: string) {
 
 /** Compare the saved name as text because RouterOS resolves script= to a unique prefix. */
 export function jobScriptCondition(name: string, operator: "=" | "!=" = "=") {
-  return `([:tostr $"script"]${operator}${quoted(name)})`;
+  return referenceCondition("script", name, operator);
 }
 
 /** RouterOS accepts unique prefixes for interface and VRF references. Compare the saved name as text. */
@@ -31,6 +31,17 @@ export function interfaceCondition(
   operator: "=" | "!=" = "=",
   field: "interface" | "actual-interface" | "vrf" = "interface",
 ) {
+  return referenceCondition(field, value, operator);
+}
+
+export function referenceCondition(
+  field: "interface" | "actual-interface" | "vrf" | "script" | "pool" | "next-pool",
+  value: string,
+  operator: "=" | "!=" = "=",
+) {
+  // Pool lookups also accept a stable ID, which is not the displayed name.
+  if ((field === "pool" || field === "next-pool") && rowId.safeParse(value).success)
+    return `${field}${operator}${quoted(value)}`;
   return `([:tostr $"${field}"]${operator}${quoted(value)})`;
 }
 
@@ -99,6 +110,25 @@ export async function resolveSingleRowId(
     return undefined;
   return id;
 }
+
+/** Pin chained pools by ID. A real pool named "none" shadows the CLI clear value. */
+export async function resolveNextPool(ctx: ToolContext, value: string) {
+  if (value === "" || value === "none") {
+    const count = await executeMikrotikCommand("/ip pool print count-only where name=none", ctx);
+    return count.trim() === "0" ? "none" : undefined;
+  }
+  const byId = rowId.safeParse(value).success;
+  return resolveSingleRowId(
+    "/ip pool",
+    "name",
+    byId ? undefined : value,
+    byId ? value : undefined,
+    ctx,
+  );
+}
+
+export const nextPoolError =
+  "Error: Use the complete name or stable ID of an existing next pool. Clearing requires no pool named none.";
 
 export function resolveAddressId(
   menu: "/ip address" | "/ipv6 address",
