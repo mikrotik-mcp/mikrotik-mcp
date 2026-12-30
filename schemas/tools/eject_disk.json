@@ -5,7 +5,8 @@
   "properties": {
     "slot": {
       "type": "string",
-      "description": "Disk slot to eject, e.g. 'usb1'"
+      "minLength": 1,
+      "description": "Exact hardware disk slot to eject, e.g. 'usb1'"
     }
   },
   "required": ["slot"]

@@ -533,6 +533,10 @@ export const systemLoggingTools: ToolModule = [
       "Clear only a dedicated synthetic memory action marked MCP test fixture. For mcp-fixture require no attached rules. For RouterOS requiring alphanumeric names, mcpfixture must be full, stop on full and have exactly one rule restricted to the test message. Verify the count before clearing.",
     inputSchema: {
       expected_lines: z.number().int().min(1).max(100),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return the verified remaining fixture line count as JSON."),
       confirm_fixture: z.enum(["mcp-fixture", "mcpfixture"]),
     },
     async handler(a, ctx) {
@@ -571,12 +575,17 @@ export const systemLoggingTools: ToolModule = [
         if ((await executeMikrotikCommand(query, ctx)).trim() !== expected)
           return "Error: Expected a protected fixture with only the confirmed synthetic messages.";
       const raw = await executeMikrotikCommand(
-        new Cmd("/system logging action clear").set("action", target).build(),
+        new Cmd("/system logging action clear")
+          .set("action", target)
+          .raw(a.as_value ? "as-value" : undefined)
+          .build(),
         ctx,
       );
       if (looksLikeError(raw) || (await executeMikrotikCommand(count, ctx)).trim() !== "0")
         return "Error: Could not verify the diagnostic fixture reset.";
-      return "Verified the synthetic logging fixture is empty.";
+      return a.as_value
+        ? JSON.stringify({ remaining: 0 })
+        : "Verified the synthetic logging fixture is empty.";
     },
   }),
 ];

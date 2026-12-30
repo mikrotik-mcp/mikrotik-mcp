@@ -249,11 +249,29 @@ test("property and share updates skip no-ops and verify successful writes", asyn
   );
 });
 
+test("eject refuses ambiguous slots and explicitly binds numbers to the requested slot", async () => {
+  for (const count of ["2", "failure: inaccessible", ""]) {
+    execute.mockResolvedValueOnce(count);
+    expect(await call("eject_disk", { slot: "usb1" })).toMatch(/^Error:/);
+  }
+  expect(execute).toHaveBeenCalledTimes(3);
+  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: busy");
+  expect(await call("eject_disk", { slot: "usb 1" })).toContain("Failed to eject");
+  expect(execute.mock.calls.at(-1)?.[0]).toBe(
+    '/disk eject numbers=[find where slot="usb 1" and type=hardware and empty=no]',
+  );
+});
+
 test("eject and remove verify a slot exists before changing disk state", async () => {
   execute.mockResolvedValueOnce("0");
   expect(await call("eject_disk", { slot: "missing" })).toContain("not found");
-  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await call("eject_disk", { slot: "usb1" })).toContain("Ejection unconfirmed");
+  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
   expect(await call("eject_disk", { slot: "usb1" })).toContain("safe to remove");
+  expect(execute.mock.calls.at(-1)?.[0]).toBe(
+    "/disk print count-only where slot=usb1 and type=hardware and empty=yes and mounted=no",
+  );
   execute.mockResolvedValueOnce("0");
   expect(await call("remove_disk", { slot: "missing" })).toContain("not found");
   execute.mockResolvedValueOnce("1").mockResolvedValueOnce("");

@@ -38,7 +38,7 @@
       "type": "boolean"
     },
     "as_value": {
-      "description": "Return installation status as JSON or the empty result of a supported nexthop dump. CHR may reject dump-dot.",
+      "description": "Return installation status as JSON or the empty result of a disk scan or supported nexthop dump. CHR may reject dump-dot.",
       "type": "boolean"
     },
     "filename": {

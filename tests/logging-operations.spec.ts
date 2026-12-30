@@ -67,6 +67,22 @@ test("fixture cleanup refuses other buffers, attached rules and mixed messages",
   expect(command.mock.calls[10]?.[0]).toBe("/system logging action clear action=mcp-fixture");
 });
 
+test("structured logging cleanup verifies the remaining count even on silent acceptance", async () => {
+  for (const remaining of ["1", "0"]) {
+    for (const value of ["1", "0", "2", "2", "", remaining]) command.mockResolvedValueOnce(value);
+    const out = await run("reset_diagnostic_log_fixture", {
+      expected_lines: 2,
+      confirm_fixture: "mcp-fixture",
+      as_value: true,
+    });
+    if (remaining === "0") expect(out).toBe('{"remaining":0}');
+    else expect(out).toMatch(/^Error:/);
+    expect(command.mock.calls.at(-2)?.[0]).toBe(
+      "/system logging action clear action=mcp-fixture as-value",
+    );
+  }
+});
+
 test("alphanumeric fixture requires a frozen buffer and a single literal test filter", async () => {
   for (const failure of [0, 1, 2, 3, 4, 5]) {
     command.mockReset();

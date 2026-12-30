@@ -157,5 +157,6 @@ Clear only a dedicated synthetic memory action marked MCP test fixture. For mcp-
 | Parameter         | Required | Definition                                                                                                                                                                        |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `expected_lines`  | Yes      | `{"type":"integer","minimum":1,"maximum":100}`                                                                                                                                    |
+| `as_value`        | No       | Return the verified remaining fixture line count as JSON. `{"type":"boolean"}`                                                                                                    |
 | `confirm_fixture` | Yes      | `{"type":"string","enum":["mcp-fixture","mcpfixture"]}`                                                                                                                           |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

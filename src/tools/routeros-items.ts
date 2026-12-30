@@ -7,6 +7,8 @@ import {
   wifiDevelFields,
   wifiHistoryFields,
   serviceActions,
+  structuredServiceActions,
+  summaryFields,
   itemActions,
   itemSelector,
   removableMenus,
@@ -35,7 +37,7 @@ import { ip } from "./operations/read";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { createPublicKey } from "node:crypto";
-import { Cmd, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, looksLikeError, quoted, emptyActionResult } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -331,7 +333,7 @@ const serviceActionInput = {
     .boolean()
     .optional()
     .describe(
-      "Return the verified Netinstall remaining count or the empty routing filter sync result as JSON.",
+      `Return a verified remaining count for Netinstall, or [] for supported actions. Verify the effect separately. Supported paths: ${[...structuredServiceActions].join(", ")}.`,
     ),
   download_beta: z.boolean().optional().describe("Local download-all only. Include beta releases."),
   reboot_after_download: z
@@ -523,7 +525,73 @@ const modemUrl = z
     const url = URL.parse(value);
     return !!url && !url.username && !url.password && url.pathname !== "/";
   }, "Use a public HTTPS firmware URL without credentials, query or fragment.");
+const diskTestColumns = summaryFields["/disk"]!.values.split(" ");
+
+/** A failed reader can report zero throughput. Older builds only expose the reason in state. */
+function diskTestResult(raw: string, columns: string[]) {
+  const failure =
+    "Error: Disk test failed or returned no running sample. Verify available space and disk status.";
+  try {
+    const data: unknown = JSON.parse(raw);
+    const rows = z
+      .array(z.looseObject({ state: z.string().optional(), failed: z.boolean().optional() }))
+      .parse(Array.isArray(data) ? data : [data]);
+    if (
+      !rows.some((row) => row.state === "run") ||
+      rows.some((row) => row.failed || (row.state && row.state !== "run"))
+    )
+      return failure;
+    const result = monitorJSON(raw, columns, failure, "table");
+    return result.length <= 4096
+      ? result
+      : "Error: Disk JSON exceeds 4096 characters. Select fewer columns or entries.";
+  } catch {
+    return failure;
+  }
+}
+
+/** A blink response identifies the selected slots but cannot confirm physical LED activity. */
+function diskBlinkResult(raw: string, ids: string[]) {
+  const failure = "Error: Could not verify disk blink targets. Check the physical slots.";
+  try {
+    const value: unknown = JSON.parse(raw);
+    const rows = z
+      .array(z.object({ ".id": stableId }))
+      .parse(Array.isArray(value) ? value : [value]);
+    const canonical = (id: string) => id.toUpperCase().replace(/^\*0+(?=[0-9A-F])/, "*");
+    if (
+      rows.length !== ids.length ||
+      rows.some((row, i) => canonical(row[".id"]) !== canonical(ids[i]!))
+    )
+      return failure;
+    return JSON.stringify(Array.isArray(value) ? rows : rows[0]);
+  } catch {
+    return failure;
+  }
+}
+
 const hardwareInput = {
+  as_value: monitorOptions.as_value.describe(
+    "Disk test returns JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
+  ),
+  proplist: z
+    .array(z.enum(diskTestColumns))
+    .min(1)
+    .max(diskTestColumns.length)
+    .optional()
+    .describe(
+      "Distinct disk test columns. See describe_routeros_fields for /disk and operation=test.",
+    ),
+  freeze_frame_interval: monitorOptions.freeze_frame_interval.describe(
+    "Disk test and blink display refresh.",
+  ),
+  without_paging: monitorOptions.without_paging.describe(
+    "Disk test and blink only. Disable console paging.",
+  ),
+  once: monitorOptions.once.describe(
+    "Disk blink only. Run once instead of a timed identification.",
+  ),
+  interval: monitorOptions.interval.describe("Disk blink only. Set with a timed identification."),
   action: z.enum(
     Object.keys(hardwareCommands) as [
       keyof typeof hardwareCommands,
@@ -1898,9 +1966,8 @@ export const itemTools: ToolModule = [
         .object(serviceActionInput)
         .parse(input);
       const clearDevices = action === "/tool/netinstall/devices/clear";
-      const sync = action === "/routing/filter/sync";
-      if (!clearDevices && !sync && as_value !== undefined)
-        return "Error: as_value applies only to Netinstall devices clear or routing filter sync.";
+      if (as_value !== undefined && !structuredServiceActions.has(action))
+        return "Error: This service operation does not support as_value.";
       const download = action === "/system/package/local-update/download-all";
       if (!download && (download_beta !== undefined || reboot_after_download !== undefined))
         return "Error: Package download options apply only to local-update/download-all.";
@@ -1910,13 +1977,14 @@ export const itemTools: ToolModule = [
       if (confirm_action === undefined)
         return `Preview only. ${action} applies to the whole service on the selected device. Settings or records may be lost. Verify backups, scope and maintenance window before confirming.${download ? ` Include beta = ${download_beta ?? false}. Reboot = ${reboot_after_download ?? false}. Set confirm_action to "${target}".` : ""}`;
       if (confirm_action !== target) return `Error: Repeat the exact target "${target}".`;
-      const cmd = new Cmd(cliMenu(action)).raw(as_value ? "as-value" : undefined);
+      const cmd = new Cmd(cliMenu(action));
       if (download)
         cmd
           .bool("download-beta", download_beta ?? false)
           .bool("reboot-after-download", reboot_after_download ?? false);
+      if (as_value) cmd.raw("as-value");
       const raw = await executeMikrotikCommand(
-        sync && as_value ? cmd.jsonResult(true) : cmd.build(),
+        !clearDevices && as_value ? cmd.jsonResult(true) : cmd.build(),
         ctx,
         {
           maxMs: 30000,
@@ -1924,10 +1992,7 @@ export const itemTools: ToolModule = [
       );
       if (looksLikeError(raw))
         return "Error: RouterOS rejected the service operation. Verify device support and permissions.";
-      if (sync && as_value)
-        return raw.trim() === "[]"
-          ? "[]"
-          : "Error: Unexpected sync result. Inspect the router before retrying.";
+      if (!clearDevices && as_value) return emptyActionResult(raw);
       if (clearDevices) {
         const count = await executeMikrotikCommand(
           "/tool netinstall devices print count-only",
@@ -2108,6 +2173,12 @@ export const itemTools: ToolModule = [
         duration_seconds,
         additional_disk_ids,
         disk_test,
+        as_value,
+        proplist,
+        freeze_frame_interval,
+        without_paging,
+        once,
+        interval,
         disks_safe,
         upgrade,
         update_channel,
@@ -2117,6 +2188,26 @@ export const itemTools: ToolModule = [
       const power = action === "/system/resource/hardware/power-cycle";
       const benchmark = action === "/disk/test";
       const blink = action === "/disk/blink";
+      if (as_value !== undefined && !blink && !benchmark && !action.startsWith("/system/ups/"))
+        return "Error: Only disk test, disk blink and UPS actions support as_value.";
+      if (!blink && (once !== undefined || interval !== undefined))
+        return "Error: Only disk blink accepts once or interval.";
+      if (once && (duration_seconds !== undefined || interval !== undefined))
+        return "Error: Choose once or timed disk identification.";
+      if (
+        !blink &&
+        !benchmark &&
+        (freeze_frame_interval !== undefined || without_paging !== undefined)
+      )
+        return "Error: Display options apply only to disk test or blink.";
+      if (proplist && (!benchmark || new Set(proplist).size !== proplist.length))
+        return "Error: Select distinct disk test columns only.";
+      const timing = monitorTiming(
+        blink && !once ? `${duration_seconds ?? 5}s` : undefined,
+        interval,
+        freeze_frame_interval,
+      );
+      if (typeof timing === "string") return timing;
       if (additional_disk_ids && !blink && !benchmark)
         return "Error: Only /disk/blink and /disk/test accept additional disk IDs.";
       const ids = [id, ...(additional_disk_ids ?? [])];
@@ -2151,7 +2242,7 @@ export const itemTools: ToolModule = [
         action,
         selection,
         action === "/interface/w60g/align" ? "interrupt-link" : undefined,
-        disk_test ? readOptions : duration_seconds,
+        disk_test ? readOptions : once ? "once" : duration_seconds,
         hid_test_type,
         custom ? (install ? "upgrade" : "check") : undefined,
         custom ? source : undefined,
@@ -2200,7 +2291,17 @@ export const itemTools: ToolModule = [
           .set(firmware_file ? "firmware-file" : "update-channel", source);
       }
       if (readOptions) cmd.raw(readOptions);
+      else if (once) cmd.raw("once");
       else if (blink || power) cmd.set("duration", `${duration_seconds ?? 5}s`);
+      // A filtered result on 7.17.2 omits the failure flag. Always request state internally.
+      const fields =
+        as_value && proplist && !proplist.includes("state") ? [...proplist, "state"] : proplist;
+      cmd
+        .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
+        .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
+        .raw(without_paging ? "without-paging" : undefined)
+        .raw(as_value ? "as-value" : undefined)
+        .opt("proplist", fields?.join(","));
       if (!fixed) {
         const syntax = new Cmd(`:put [:typeof [:parse ${quoted(cmd.build())}]]`);
         if ((await executeMikrotikCommand(syntax.build(), ctx)).trim() !== "code")
@@ -2208,11 +2309,18 @@ export const itemTools: ToolModule = [
       }
       if (!confirm_target)
         return `Preview only. ${cmd.build()}. Confirm ${target} during a maintenance window.${requiresBackup ? " Backups and recovery plan required." : ""}`;
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      const raw = await executeMikrotikCommand(as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+        maxMs: 60000,
+      });
       if (looksLikeError(raw) || /status[:=]\s*"?(?:failed|error|interrupted)\b/i.test(raw))
         return "Error: Hardware task rejected. Inspect status and prerequisites.";
+      if (as_value) {
+        if (benchmark) return diskTestResult(raw, proplist ?? diskTestColumns);
+        if (blink) return diskBlinkResult(raw, ids);
+        return emptyActionResult(raw);
+      }
       if (benchmark) {
-        if (!raw.trim() || /^[ \t]*[NR]*F[NR]*\s+(?:TOT|\d+)\s/m.test(raw))
+        if (!raw.trim() || /^[ \t]*[NR]*F[NR]*(?:[ \t]|$)/m.test(raw))
           return "Error: Disk test failed or returned no sample. Check disk status.";
         const output = redactSecrets(raw);
         return output.length > 4096
@@ -2362,6 +2470,12 @@ export const itemTools: ToolModule = [
       "Pause DNS adlist processing globally or pause access for one selected Kid Control entry. Confirm the different effects before use. Choose minutes, duration (up to 1h, or 0 to resume DNS blocking), or till (Kid Control only, within the next hour on the router clock). Never pauses other rows by a filter.",
     inputSchema: {
       action: z.enum(["/ip/kid-control/pause", "/ip/dns/adlist/pause"]),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "DNS adlist only. Return [] when accepted. Verify effective blocking separately.",
+        ),
       minutes: z.number().int().min(1).max(60).optional(),
       duration: z
         .string()
@@ -2388,6 +2502,7 @@ export const itemTools: ToolModule = [
     },
     async handler(a, ctx) {
       const kid = a.action === "/ip/kid-control/pause";
+      if (kid && a.as_value !== undefined) return "Error: Only DNS adlist pause accepts as_value.";
       if (
         [a.minutes, a.duration, a.till].filter((v) => v !== undefined).length !== 1 ||
         (kid ? a.duration === "0" : a.till !== undefined) ||
@@ -2414,8 +2529,12 @@ export const itemTools: ToolModule = [
         .opt("numbers", a.id)
         .opt("duration", a.minutes !== undefined ? `${a.minutes}m` : a.duration)
         .opt("till", a.till);
-      if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
-        return "Error: Pause rejected.";
+      const raw = await executeMikrotikCommand(
+        a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+        ctx,
+      );
+      if (looksLikeError(raw)) return "Error: Pause rejected.";
+      if (a.as_value) return emptyActionResult(raw);
       if (a.duration === "0") return "DNS adlist resume accepted. Verify effective blocking.";
       return "Pause accepted. Verify effective status and policy resumption after the interval.";
     },

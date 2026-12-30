@@ -11391,7 +11391,7 @@
         "type": "object",
         "properties": {
           "as_value": {
-            "description": "Return the verified Netinstall remaining count or the empty routing filter sync result as JSON.",
+            "description": "Return a verified remaining count for Netinstall, or [] for supported actions. Verify the effect separately. Supported paths: /interface/wifi/easymesh/dpp-trigger, /interface/wifi/easymesh/wps-push-button, /cmr/client/forget, /tool/apptraffic/stats/clear, /system/package/local-update/download-all, /ip/dns/adlist/reload, /routing/filter/sync, /system/package/update/cancel, /tool/netinstall/devices/clear.",
             "type": "boolean"
           },
           "download_beta": {
@@ -11572,6 +11572,50 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "as_value": {
+            "description": "Disk test returns JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct disk test columns. See describe_routeros_fields for /disk and operation=test.",
+            "minItems": 1,
+            "maxItems": 11,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "seq",
+                "rate",
+                "iops",
+                "bytes",
+                "disk",
+                "thread",
+                "type",
+                "pattern",
+                "dir",
+                "bsize",
+                "state"
+              ]
+            }
+          },
+          "freeze_frame_interval": {
+            "description": "Disk test and blink display refresh.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disk test and blink only. Disable console paging.",
+            "type": "boolean"
+          },
+          "once": {
+            "description": "Disk blink only. Run once instead of a timed identification.",
+            "type": "boolean"
+          },
+          "interval": {
+            "description": "Disk blink only. Set with a timed identification.",
+            "type": "string",
+            "maxLength": 32
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -11892,6 +11936,10 @@
           "action": {
             "type": "string",
             "enum": ["/ip/kid-control/pause", "/ip/dns/adlist/pause"]
+          },
+          "as_value": {
+            "description": "DNS adlist only. Return [] when accepted. Verify effective blocking separately.",
+            "type": "boolean"
           },
           "minutes": {
             "type": "integer",
@@ -17167,7 +17215,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17671,6 +17719,7 @@
               "monitor-peers",
               "check",
               "inspect",
+              "test",
               "check-installation",
               "check-for-updates",
               "head",
@@ -69403,7 +69452,7 @@
             "type": "boolean"
           },
           "as_value": {
-            "description": "Return installation status as JSON or the empty result of a supported nexthop dump. CHR may reject dump-dot.",
+            "description": "Return installation status as JSON or the empty result of a disk scan or supported nexthop dump. CHR may reject dump-dot.",
             "type": "boolean"
           },
           "filename": {
@@ -71712,6 +71761,10 @@
                   "action": {
                     "type": "string",
                     "const": "/beep"
+                  },
+                  "as_value": {
+                    "description": "Return [] when accepted. Verify the sound locally.",
+                    "type": "boolean"
                   },
                   "frequency": {
                     "type": "integer",
@@ -80445,6 +80498,10 @@
             "minimum": 1,
             "maximum": 100
           },
+          "as_value": {
+            "description": "Return the verified remaining fixture line count as JSON.",
+            "type": "boolean"
+          },
           "confirm_fixture": {
             "type": "string",
             "enum": ["mcp-fixture", "mcpfixture"]
@@ -83241,7 +83298,8 @@
         "properties": {
           "slot": {
             "type": "string",
-            "description": "Disk slot to eject, e.g. 'usb1'"
+            "minLength": 1,
+            "description": "Exact hardware disk slot to eject, e.g. 'usb1'"
           }
         },
         "required": ["slot"]

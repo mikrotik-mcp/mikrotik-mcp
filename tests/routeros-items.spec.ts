@@ -1307,7 +1307,8 @@ test.each([
 test.each([
   ["run_routeros_service_action", "/routing/filter/sync", "confirm_action"],
   ["run_routeros_health_check", "/routing/nexthop/dump-dot", "confirm_target"],
-])("empty routing result from %s still needs confirmation", async (tool, action, key) => {
+  ["run_routeros_health_check", "/disk/scan", "confirm_target"],
+])("empty result from %s still needs confirmation", async (tool, action, key) => {
   const args = { action, as_value: true, [key]: action };
   expect(await run(tool, { ...args, [key]: "wrong" })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
@@ -1323,6 +1324,66 @@ test.each([
   expect(command).toHaveBeenCalledTimes(3);
 });
 
+test("disk test columns come from completion without starting disk I/O", async () => {
+  const input = { menu: "/disk", operation: "test", live: true };
+  const fields = [
+    "seq",
+    "rate",
+    "iops",
+    "bytes",
+    "disk",
+    "thread",
+    "type",
+    "pattern",
+    "dir",
+    "bsize",
+    "state",
+  ];
+  command.mockResolvedValueOnce(
+    JSON.stringify(fields.map((completion) => ({ completion, type: "completion" }))),
+  );
+  const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", input)));
+  expect(doc.monitor).toEqual({
+    tool: "run_routeros_hardware_task",
+    id_required: true,
+    action: "/disk/test",
+    selector_key: "id",
+    fixed_arguments: { action: "/disk/test" },
+  });
+  expect(doc.fields).toEqual(
+    fields.map((name) => ({ name, input_key: "proplist", advertised: true })),
+  );
+  expect(command.mock.calls[0]![0]).toContain('input="/disk test proplist="');
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  "/cmr/client/forget",
+  "/interface/wifi/easymesh/wps-push-button",
+  "/interface/wifi/easymesh/dpp-trigger",
+  "/tool/apptraffic/stats/clear",
+  "/system/package/local-update/download-all",
+  "/system/package/update/cancel",
+  "/ip/dns/adlist/reload",
+])("service %s supports structured acknowledgement only after confirmation", async (action) => {
+  const tool = "run_routeros_service_action",
+    opts = { action, as_value: true };
+  expect(await run(tool, opts)).toContain("Preview only");
+  expect(await run(tool, { ...opts, confirm_action: "other" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  expect(bindings(action, [])[0]?.fields).toContain("as-value");
+  command
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce('{"private":true}')
+    .mockResolvedValueOnce("failure: no service");
+  const submit = () => run(tool, { ...opts, confirm_action: action });
+  expect(await submit()).toBe("[]");
+  expect(command.mock.calls[0]![0]).toContain(" as-value]]");
+  expect(await submit()).toMatch(/^Error:/);
+  expect(await submit()).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
 test("Netinstall clear as-value checks for new requests and never forwards device output", async () => {
   const action = "/tool/netinstall/devices/clear";
   const clear = () =>
@@ -1332,7 +1393,7 @@ test("Netinstall clear as-value checks for new requests and never forwards devic
   );
   expect(
     await run("run_routeros_service_action", {
-      action: "/system/package/local-update/download-all",
+      action: "/dude/vacuum-db",
       as_value: true,
     }),
   ).toContain("Error:");

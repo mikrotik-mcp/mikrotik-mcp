@@ -24,6 +24,7 @@ import {
   itemActions,
   itemSelector,
   serviceActions,
+  structuredServiceActions,
   dedicatedOperations,
   nestedAddFields,
   snapshotCommands,
@@ -172,7 +173,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/iot/mqtt/publish": "broker topic message qos retain disconnect-after force",
   "/iot/mqtt/subscribe": "broker topic qos force",
   "/iot/mqtt/unsubscribe": "broker topic",
-  "/ip/dns/adlist/pause": "duration",
+  "/ip/dns/adlist/pause": "duration as-value",
   "/ip/hotspot/host/make-binding": "numbers comment type",
   "/ip/kid-control/pause": "numbers duration till",
   "/ip/route/check":
@@ -187,7 +188,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/device-mode/update":
     "mode flagged flagging-enabled scheduler socks fetch pptp l2tp bandwidth-test traffic-gen sniffer ipsec romon proxy hotspot smb email zerotier container install-any-version partitions routerboard activation-timeout",
   "/system/license/renew": "account password level",
-  "/system/logging/action/clear": "action",
+  "/system/logging/action/clear": "action as-value",
   "/system/package/apply-changes": "ignore-missing",
   "/system/check-installation":
     "once duration interval freeze-frame-interval as-value without-paging",
@@ -264,12 +265,16 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "address first-ping-size second-ping-size time-between-pings duration interval",
   "/interface/lte/firmware-upgrade": "number upgrade firmware-file update-channel",
   "/interface/ppp-client/firmware-upgrade": "number upgrade firmware-file update-channel",
-  "/system/ups/self-test": "number hid-test-type",
-  "/disk/test": "disk block-size thread-count direction type pattern entries-to-show duration",
+  "/system/ups/self-test": "number hid-test-type as-value",
+  "/disk/test":
+    "disk block-size thread-count direction type pattern entries-to-show duration freeze-frame-interval without-paging proplist as-value",
+  "/disk/scan": "as-value",
+  "/disk/eject": "numbers",
+  "/system/ups/beep": "number as-value",
   "/disk/repair": "numbers",
   "/disk/check": "numbers",
-  "/disk/blink": "slots duration",
-  "/system/ups/rtc": "number",
+  "/disk/blink": "slots duration once interval freeze-frame-interval without-paging as-value",
+  "/system/ups/rtc": "number as-value",
   "/interface/ethernet/cable-test": "numbers once",
   "/caps-man/interface/reselect-channel": "interface",
   "/ip/ssh/export-host-key": "key-file-prefix passphrase",
@@ -278,7 +283,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/wireguard/peers/show-client-config": "number file",
   "/ip/ssh/import-host-key": "private-key-file passphrase",
   "/app/check-update": "numbers check-certificate",
-  "/beep": "frequency length",
+  "/beep": "frequency length as-value",
   "/blink": "duration",
   "/certificate/scep-server/requests/grant": "numbers",
   "/certificate/sign": "number name ca ca-crl-host ca-on-smart-card",
@@ -526,8 +531,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     add(
       "run_routeros_service_action",
       path === "/system/package/local-update/download-all"
-        ? ["download-beta", "reboot-after-download"]
-        : path === "/tool/netinstall/devices/clear" || path === "/routing/filter/sync"
+        ? ["download-beta", "reboot-after-download", "as-value"]
+        : structuredServiceActions.has(path)
           ? ["as-value"]
           : [],
     );

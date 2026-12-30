@@ -3,6 +3,50 @@
   "title": "run_routeros_hardware_task",
   "type": "object",
   "properties": {
+    "as_value": {
+      "description": "Disk test returns JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
+      "type": "boolean"
+    },
+    "proplist": {
+      "description": "Distinct disk test columns. See describe_routeros_fields for /disk and operation=test.",
+      "minItems": 1,
+      "maxItems": 11,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "seq",
+          "rate",
+          "iops",
+          "bytes",
+          "disk",
+          "thread",
+          "type",
+          "pattern",
+          "dir",
+          "bsize",
+          "state"
+        ]
+      }
+    },
+    "freeze_frame_interval": {
+      "description": "Disk test and blink display refresh.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "without_paging": {
+      "description": "Disk test and blink only. Disable console paging.",
+      "type": "boolean"
+    },
+    "once": {
+      "description": "Disk blink only. Run once instead of a timed identification.",
+      "type": "boolean"
+    },
+    "interval": {
+      "description": "Disk blink only. Set with a timed identification.",
+      "type": "string",
+      "maxLength": 32
+    },
     "action": {
       "type": "string",
       "enum": [

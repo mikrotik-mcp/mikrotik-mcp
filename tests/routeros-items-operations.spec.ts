@@ -279,6 +279,133 @@ test.each([
   },
 );
 
+test("disk test verifies state even for older builds without failure flags", async () => {
+  const input = {
+    action: "/disk/test",
+    id: "*1",
+    confirm_target: "/disk/test *1",
+    as_value: true,
+    proplist: ["rate"],
+    freeze_frame_interval: "0.5s",
+    without_paging: true,
+  };
+  const read = (raw: string) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(raw);
+    return run("run_routeros_hardware_task", input);
+  };
+  expect(await read('{"rate":0,"state":"run","failed":false}')).toBe('{"rate":0}');
+  expect(command.mock.calls[1]![0]).toContain(
+    "/disk test disk=*1 direction=read type=device thread-count=1 duration=3s freeze-frame-interval=500ms without-paging as-value proplist=rate,state]]",
+  );
+  expect(await read('[{".id":"*2","rate":45},{"rate":45,"state":"run","private":true}]')).toBe(
+    '[{"rate":45},{"rate":45}]',
+  );
+  for (const bad of [
+    "[]",
+    "{}",
+    '{"rate":0,"state":"free space less than 10MB"}',
+    '[{"state":"run","rate":2},{"failed":true,"rate":0}]',
+    '{"rate":22}',
+    "garbled",
+  ])
+    expect(await read(bad)).toMatch(/^Error:/);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("Flags: F - FAILED\r\nColumns: RATE\r\nF 0bps");
+  expect(await run("run_routeros_hardware_task", { ...input, as_value: false })).toMatch(/^Error:/);
+});
+
+test("disk identification binds once, limits samples and keeps options off unrelated devices", async () => {
+  const tool = "run_routeros_hardware_task",
+    action = "/disk/blink",
+    base = { action, id: "*A", as_value: true };
+  for (const options of [
+    { once: true, duration_seconds: 2 },
+    { once: true, interval: "1s" },
+    { interval: "20ms" },
+    { proplist: ["state"] },
+    { once: true, confirm_target: "/disk/blink *A" },
+    { action: "/disk/test", interval: "1s" },
+    { action: "/disk/test", proplist: ["rate", "rate"] },
+    { action: "/disk/check" },
+    { action: "/system/ups/rtc", without_paging: true },
+  ])
+    expect(await run(tool, { ...base, ...options })).toMatch(/^Error:/);
+  await expect(
+    run(tool, { ...base, action: "/disk/test", proplist: ["rate;quit"] }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{".id":"*A"}')
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{".id":"*A"}');
+  expect(await run(tool, { ...base, once: true, confirm_target: "/disk/blink *A once" })).toBe(
+    '{".id":"*A"}',
+  );
+  expect(command.mock.calls[1]![0]).toContain("/disk blink slots=*A once as-value]]");
+  expect(
+    await run(tool, {
+      ...base,
+      interval: "0.5s",
+      freeze_frame_interval: "1s",
+      without_paging: true,
+      confirm_target: "/disk/blink *A",
+    }),
+  ).toBe('{".id":"*A"}');
+  expect(command.mock.calls[3]![0]).toContain(
+    "/disk blink slots=*A duration=5s interval=500ms freeze-frame-interval=1000ms without-paging as-value]]",
+  );
+});
+test("disk blink requires all returned IDs in the requested order", async () => {
+  const args = {
+    action: "/disk/blink",
+    id: "*0a",
+    additional_disk_ids: ["*B"],
+    confirm_target: "/disk/blink *0a,*B",
+    as_value: true,
+  };
+  const rows = [{ ".id": "*A" }, { ".id": "*B" }];
+  for (const reply of [[], [rows[0]], [rows[1], rows[0]], [rows[0], rows[0]], rows]) {
+    command.mockResolvedValueOnce("2").mockResolvedValueOnce(JSON.stringify(reply));
+    const result = await run("run_routeros_hardware_task", args);
+    if (reply === rows) expect(result).toBe(JSON.stringify(rows));
+    else expect(result).toMatch(/^Error:/);
+  }
+});
+
+test.each(["beep", "self-test", "rtc"])(
+  "UPS %s still checks the exact target in structured mode",
+  async (verb) => {
+    const action = `/system/ups/${verb}`;
+    const args = { id: "*A", as_value: true, action, confirm_target: `${action} *A` };
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("1").mockResolvedValueOnce("[]");
+    expect(await run("run_routeros_hardware_task", args)).toMatch(/^Error:/);
+    expect(await run("run_routeros_hardware_task", args)).toBe("[]");
+    expect(command.mock.calls[2]![0]).toContain(
+      `/system ups ${verb} number=*A${verb === "self-test" ? " hid-test-type=quick" : ""} as-value]]`,
+    );
+  },
+);
+
+test("structured DNS pause supports zero without applying the switch to Kid Control", async () => {
+  const action = "/ip/dns/adlist/pause",
+    tool = "pause_routeros_policy";
+  const args = { action, duration: "0", as_value: true, confirm_target: `${action} global 0` };
+  expect(
+    await run(tool, {
+      ...args,
+      action: "/ip/kid-control/pause",
+      id: "*1",
+      duration: "1s",
+      confirm_target: "/ip/kid-control/pause *1 1s",
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("[]");
+  expect(await run(tool, args)).toBe("[]");
+  expect(command.mock.calls[0]![0]).toContain("/ip dns adlist pause duration=0 as-value]]");
+});
 test("disk test detects failed threads and keeps recent samples when the table grows", async () => {
   const input = { action: "/disk/test", id: "*1", confirm_target: "/disk/test *1" };
   const runTest = (raw: string) => {

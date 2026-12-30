@@ -947,6 +947,12 @@ Use `run_routeros_hardware_task` with [`/disk/blink`](https://manual.mikrotik.co
 
 Check the preview and repeat the request with its exact `confirm_target`. Each ID must resolve to a different disk. The read test can increase storage latency. Use `type: "filesystem"` inside `disk_test` only for mounted filesystems. A low `entries_to_show` can leave only the aggregate `TOT` row. Omit `additional_disk_ids` for a single target and for all other actions.
 
+Use `describe_routeros_fields` with `menu="/disk"` and `operation="test"` to list the eleven public benchmark columns. Set `live=true` to check completion without starting a benchmark. Pass `proplist`, `as_value`, `freeze_frame_interval` and `without_paging` at the top level, alongside `disk_test`.
+
+For example, `"proplist": ["disk", "rate", "iops"]` with `"as_value": true` returns one sample or an array of samples. The tool also requests `state` to detect a failed test on versions that omit the failure flag. On CHR 7.17.2, a filesystem with less than 10 MB free reported zero throughput and a space error. The tool rejects a failed or incomplete sample. Choose fewer entries or columns if the JSON exceeds 4096 characters.
+
+For disk identification, choose `once=true` or a timed run with `duration_seconds` and an optional `interval`. A timed run defaults to five seconds and accepts up to 25 intervals. Disk identification accepts the same display options as the benchmark except `proplist`. Use an LED-capable physical slot. With `as_value=true`, the tool checks the returned `.id` values against the requested slots in order. Verify the LEDs physically.\n\nBefore unplugging a disk, use `eject_disk` with the hardware slot name. The tool checks that one nonempty hardware slot matches and verifies `empty=yes` and `mounted=no` afterward. If the check fails, inspect the slot before unplugging or retrying.
+
 ## Reset one disk entry
 
 Use `set_disk` for a targeted change. To reset [disk properties](https://manual.mikrotik.com/docs/cli-reference/disk/), back up the data and review consumers first. Call `reset_routeros_properties` with `menu="/disk"` to list the supported fields. Use the existing row `id`, `slot`, `type` and `disabled=true`. The entry must already be disabled, unmounted, idle, outside active swap and free of dependent disks. A hardware disk needs a serial number. Opal-enabled disks are excluded.
@@ -1036,6 +1042,10 @@ Some actions can interrupt traffic, invalidate a certificate, replace settings o
 ## Router-wide service operations
 
 Use `run_routeros_service_action` with an enumerated action such as `/ip/dns/adlist/reload`. Omitting `confirm_action` previews the scope locally without contacting the router. To proceed, select the device again, provide the reason and repeat the complete path in `confirm_action`. Use a service-specific tool when only one item should change.
+
+On supported builds, `as_value=true` requests an empty array for DNS adlist reload, update cancellation, local package download, CMR forget, EasyMesh pairing, routing filter sync or clearing application traffic statistics. The existing confirmation still applies, including the separate reboot acknowledgement for local downloads. Check service status after acceptance. For Netinstall device clearing, the tool returns the verified remaining count.
+
+To resume DNS blocking after a [pause](https://manual.mikrotik.com/docs/cli-reference/ip/dns/adlist/pause/), call `pause_routeros_policy` with `action="/ip/dns/adlist/pause"`, `duration="0"` and `confirm_target="/ip/dns/adlist/pause global 0"`. Its optional `as_value` switch applies only to DNS. Check effective policy separately.
 
 Clearing an IoT buffer affects all stored entries in that buffer. Reset operations can restore defaults across the selected service. Back up configurations before resets. Limit system tracing to an approved diagnostic window, stop it explicitly with `/system/rtrace/stop` and keep any trace files private. A timeout leaves completion uncertain.
 

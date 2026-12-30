@@ -7,6 +7,10 @@
       "type": "string",
       "enum": ["/ip/kid-control/pause", "/ip/dns/adlist/pause"]
     },
+    "as_value": {
+      "description": "DNS adlist only. Return [] when accepted. Verify effective blocking separately.",
+      "type": "boolean"
+    },
     "minutes": {
       "type": "integer",
       "minimum": 1,

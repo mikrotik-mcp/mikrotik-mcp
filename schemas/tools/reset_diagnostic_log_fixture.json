@@ -8,6 +8,10 @@
       "minimum": 1,
       "maximum": 100
     },
+    "as_value": {
+      "description": "Return the verified remaining fixture line count as JSON.",
+      "type": "boolean"
+    },
     "confirm_fixture": {
       "type": "string",
       "enum": ["mcp-fixture", "mcpfixture"]

@@ -466,6 +466,13 @@ export function looksLikeError(result: string): boolean {
   );
 }
 
+/** Only an empty native response is public for actions with no result columns. */
+export function emptyActionResult(raw: string): string {
+  return raw.trim() === "[]"
+    ? "[]"
+    : "Error: Unexpected action result. Check status before retrying.";
+}
+
 /**
  * When an ordered-rule `add` failed because its `place-before` referenced an
  * item that does not exist, return actionable guidance; otherwise `undefined`.

@@ -1146,18 +1146,30 @@ export const diskTools: ToolModule = [
       "loss — flushes caches and unmounts the device. Use for USB drives and other hot-pluggable media before " +
       "removal. Identify by `slot` from list_disks. This does not erase data; to delete a virtual disk entry " +
       "use remove_disk.",
-    inputSchema: { slot: z.string().describe("Disk slot to eject, e.g. 'usb1'") },
+    inputSchema: {
+      slot: z.string().min(1).describe("Exact hardware disk slot to eject, e.g. 'usb1'"),
+    },
     async handler(a, ctx) {
       ctx.info(`Ejecting disk: slot=${a.slot}`);
+      const match = new Cmd("where").set("slot", a.slot).raw("and type=hardware").build();
       const count = await executeMikrotikCommand(
-        `/disk print count-only where slot=${quoted(a.slot)}`,
+        new Cmd("/disk print count-only").raw(match).raw("and empty=no").build(),
         ctx,
       );
       if (commandUnsupported(count)) return NOT_AVAILABLE;
-      if (count.trim() === "0") return `Disk '${a.slot}' not found.`;
-      const result = await executeMikrotikCommand(`/disk eject [find slot=${quoted(a.slot)}]`, ctx);
+      if (count.trim() === "0")
+        return `Error: Hardware disk '${a.slot}' not found or already ejected.`;
+      if (count.trim() !== "1")
+        return "Error: Expected one removable hardware disk. Refresh the disk list.";
+      const eject = new Cmd("/disk eject").raw(`numbers=[find ${match} and empty=no]`);
+      const result = await executeMikrotikCommand(eject.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to eject disk: ${redactSecrets(result)}`;
+      if (looksLikeError(result)) return `Error: Failed to eject disk: ${redactSecrets(result)}`;
+      const check = new Cmd("/disk print count-only")
+        .raw(match)
+        .raw("and empty=yes and mounted=no");
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+        return "Error: Ejection unconfirmed. Verify the slot is empty and unmounted before removing the disk.";
       return `Disk '${a.slot}' ejected — safe to remove.`;
     },
   }),

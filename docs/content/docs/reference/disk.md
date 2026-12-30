@@ -258,9 +258,9 @@ Create a RouterOS virtual disk. Use tmpfs_max_size for tmpfs (for example 256M),
 
 Safely eject / unmount a removable disk (`/disk eject`) so it can be physically unplugged without data loss — flushes caches and unmounts the device. Use for USB drives and other hot-pluggable media before removal. Identify by `slot` from list_disks. This does not erase data; to delete a virtual disk entry use remove_disk.
 
-| Parameter | Required | Definition                                          |
-| --------- | -------- | --------------------------------------------------- |
-| `slot`    | Yes      | Disk slot to eject, e.g. 'usb1' `{"type":"string"}` |
+| Parameter | Required | Definition                                                                       |
+| --------- | -------- | -------------------------------------------------------------------------------- |
+| `slot`    | Yes      | Exact hardware disk slot to eject, e.g. 'usb1' `{"type":"string","minLength":1}` |
 
 ## remove_disk
 

@@ -502,6 +502,7 @@
         "monitor-peers",
         "check",
         "inspect",
+        "test",
         "check-installation",
         "check-for-updates",
         "head",

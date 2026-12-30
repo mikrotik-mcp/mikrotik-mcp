@@ -12,6 +12,10 @@
               "type": "string",
               "const": "/beep"
             },
+            "as_value": {
+              "description": "Return [] when accepted. Verify the sound locally.",
+              "type": "boolean"
+            },
             "frequency": {
               "type": "integer",
               "minimum": 20,

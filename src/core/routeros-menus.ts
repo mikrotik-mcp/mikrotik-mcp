@@ -950,6 +950,7 @@ export const summaryFields: Readonly<
         | "monitor-peers"
         | "check"
         | "inspect"
+        | "test"
         | "check-installation"
         | "check-for-updates";
       values: string;
@@ -960,6 +961,10 @@ export const summaryFields: Readonly<
     operation: "inspect",
     values:
       "type name node-type completion style offset preference show highlight symbol symbol-type nested nonorm text",
+  },
+  "/disk": {
+    operation: "test",
+    values: "seq rate iops bytes disk thread type pattern dir bsize state",
   },
   "/system": { operation: "check-installation", values: "status" },
   "/system/package/update": {
@@ -2704,6 +2709,19 @@ export const serviceActions = [
   "/tr069-client/reset-tr069-config",
   "/user-manager/database/optimize-db",
 ] as const;
+
+/** Router-wide operations that advertise as-value on supported builds. */
+export const structuredServiceActions: ReadonlySet<string> = new Set([
+  "/interface/wifi/easymesh/dpp-trigger",
+  "/interface/wifi/easymesh/wps-push-button",
+  "/cmr/client/forget",
+  "/tool/apptraffic/stats/clear",
+  "/system/package/local-update/download-all",
+  "/ip/dns/adlist/reload",
+  "/routing/filter/sync",
+  "/system/package/update/cancel",
+  "/tool/netinstall/devices/clear",
+]);
 
 // The history commands have different arguments from the scan commands, even on the same radio.
 export const spectralFields: Readonly<Record<string, string>> = {

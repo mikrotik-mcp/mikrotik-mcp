@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "as_value": {
-      "description": "Return the verified Netinstall remaining count or the empty routing filter sync result as JSON.",
+      "description": "Return a verified remaining count for Netinstall, or [] for supported actions. Verify the effect separately. Supported paths: /interface/wifi/easymesh/dpp-trigger, /interface/wifi/easymesh/wps-push-button, /cmr/client/forget, /tool/apptraffic/stats/clear, /system/package/local-update/download-all, /ip/dns/adlist/reload, /routing/filter/sync, /system/package/update/cancel, /tool/netinstall/devices/clear.",
       "type": "boolean"
     },
     "download_beta": {

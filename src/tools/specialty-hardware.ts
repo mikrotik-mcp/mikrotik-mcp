@@ -14,12 +14,23 @@ import {
   defineTool,
 } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../core/routeros";
+import {
+  Cmd,
+  commandUnsupported,
+  isEmpty,
+  looksLikeError,
+  quoted,
+  emptyActionResult,
+} from "../core/routeros";
 
 const panelInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({
       action: z.literal("/beep"),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return [] when accepted. Verify the sound locally."),
       frequency: z.number().int().min(20).max(20000),
       length_ms: z.number().int().min(1).max(5000),
     }),
@@ -267,6 +278,7 @@ export const specialtyHardwareTools: ToolModule = [
     async handler(input, ctx) {
       const { request: r, confirm_action } = z.object(panelInput).parse(input);
       const cmd = new Cmd(`/${r.action.slice(1).replaceAll("/", " ")}`);
+      const structured = r.action === "/beep" && r.as_value;
       switch (r.action) {
         case "/beep":
           cmd.set("frequency", r.frequency).set("length", `${r.length_ms}ms`);
@@ -288,6 +300,7 @@ export const specialtyHardwareTools: ToolModule = [
           cmd.raw(r.id);
           break;
       }
+      if (structured) cmd.raw("as-value");
       if (confirm_action === undefined) return `Preview only. ${cmd.build()}`;
       if (confirm_action !== r.action) return "Error: Confirm the requested panel operation.";
       if ("id" in r) {
@@ -300,9 +313,14 @@ export const specialtyHardwareTools: ToolModule = [
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
           return "Error: Cannot verify an unused screenshot filename.";
       }
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
-      return looksLikeError(result)
-        ? "Error: Panel action rejected. Verify hardware support."
+      const result = await executeMikrotikCommand(
+        structured ? cmd.jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 10000 },
+      );
+      if (looksLikeError(result)) return "Error: Panel action rejected. Verify hardware support.";
+      return structured
+        ? emptyActionResult(result)
         : "Panel action accepted. Check the physical device or file list.";
     },
   }),

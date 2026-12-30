@@ -6071,6 +6071,18 @@ test("routing discourse accepts mixed destinations and bounds redacted JSON with
   expect(await run(tool, input)).toMatch(/^Error:/);
 });
 
+test("panel beep accepts only an empty structured reply and keeps preview local", async () => {
+  const request = { action: "/beep", frequency: 1000, length_ms: 50, as_value: true };
+  const tool = "control_routerboard_panel";
+  expect(await run(tool, { request })).toContain("length=50ms as-value");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("[]").mockResolvedValueOnce("unexpected");
+  const args = { request, confirm_action: request.action };
+  expect(await run(tool, args)).toBe("[]");
+  expect(command.mock.calls[0]![0]).toContain("/beep frequency=1000 length=50ms as-value]]");
+  expect(await run(tool, args)).toMatch(/^Error:/);
+});
+
 test("routing discourse validates one destination and bounds the response", async () => {
   await expect(run("get_routing_discourse", { dsts: "198.51.100.1;quit" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();

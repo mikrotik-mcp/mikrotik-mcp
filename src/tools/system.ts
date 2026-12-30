@@ -24,7 +24,14 @@ import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { commandUnsupported, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import {
+  commandUnsupported,
+  looksLikeError,
+  isEmpty,
+  Cmd,
+  quoted,
+  emptyActionResult,
+} from "../core/routeros";
 
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { projectedRows } from "./_projected-rows";
@@ -693,7 +700,7 @@ export const systemTools: ToolModule = [
       action: diagnostics,
       ...checkOptions,
       as_value: checkOptions.as_value.describe(
-        "Return installation status as JSON or the empty result of a supported nexthop dump. CHR may reject dump-dot.",
+        "Return installation status as JSON or the empty result of a disk scan or supported nexthop dump. CHR may reject dump-dot.",
       ),
       filename: z
         .string()
@@ -715,10 +722,10 @@ export const systemTools: ToolModule = [
     },
     async handler(a, ctx) {
       const action = diagnostics.parse(a.action);
-      const dump = action === "/routing/nexthop/dump-dot";
+      const emptyResult = action === "/routing/nexthop/dump-dot" || action === "/disk/scan";
       if (
         action !== "/system/check-installation" &&
-        hasMonitorOptions(dump ? { ...a, as_value: undefined } : a)
+        hasMonitorOptions(emptyResult ? { ...a, as_value: undefined } : a)
       )
         return "Error: Sampling options apply only to /system/check-installation.";
       if (action === "/system/license/output") {
@@ -781,10 +788,7 @@ export const systemTools: ToolModule = [
       );
       if (looksLikeError(raw))
         return "Error: Diagnostic rejected. Check permissions and package support.";
-      if (a.as_value)
-        return raw.trim() === "[]"
-          ? "[]"
-          : "Error: Unexpected dump result. Inspect the router before retrying.";
+      if (a.as_value) return emptyActionResult(raw);
       if (file) {
         if ((await executeMikrotikCommand(file.build(), ctx)).trim() !== "1")
           return "Error: Support file unconfirmed. Verify files before retrying.";
