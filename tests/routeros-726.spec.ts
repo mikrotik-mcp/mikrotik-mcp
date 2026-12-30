@@ -632,6 +632,67 @@ test("projecting time preserves milliseconds for Wi-Fi beacons and singleton tim
   }
 });
 
+test("DNS expiry and BFD timers survive inventory result formatting", async () => {
+  command
+    .mockResolvedValueOnce('{"cache-max-ttl":"1w00:00:00"}')
+    .mockResolvedValueOnce(
+      '{"total":1,"rows":[{".id":"*1","min-rx":"00:00:00.135","min-tx":"00:00:00.241"}]}',
+    );
+  expect(
+    await run("read_routeros_settings", { menu: "/ip/dns", fields: ["cache-max-ttl"] }),
+  ).toContain("1w00:00:00");
+  const reply = await run("read_routeros_table", {
+    menu: "/routing/bfd/configuration",
+    fields: ["min-rx", "min-tx"],
+  });
+  expect(reply).toContain("00:00:00.135");
+  expect(reply).toContain("00:00:00.241");
+});
+
+test.each([
+  ["/ip/dns", ["cache-max-ttl", "address-list-extra-time"]],
+  ["/ip/proxy", ["max-fresh-time"]],
+  ["/system/watchdog", ["ping-start-after-boot"]],
+  ["/ip/dns/static", ["ttl"]],
+  ["/ip/dhcp-server/lease", ["lease-time", "last-seen"]],
+  ["/interface/bridge", ["ageing-time", "hello-time", "max-message-age"]],
+  ["/routing/bfd/configuration", ["min-rx", "min-tx"]],
+  ["/routing/bgp/session", ["remote.hold-time", "keepalive-timer"]],
+  ["/routing/rip/neighbor", ["last-update"]],
+  ["/routing/rpki/session", ["expires"]],
+  ["/interface/wireguard/peers", ["last-handshake"]],
+  ["/tool/netwatch", ["thr-avg", "thr-jitter", "rtt-max"]],
+  ["/disk", ["read-time", "power-on-time"]],
+] as const)(
+  "preserves long and subsecond intervals from %s before serialization",
+  async (menu, fields) => {
+    const settings = Object.hasOwn(settingsQueryFields, menu);
+    await run(settings ? "read_routeros_settings" : "read_routeros_table", { menu, fields });
+    const cmd = command.mock.calls[0]![0];
+    expect(cmd).toContain(
+      `:foreach duration in={${fields.map((k) => JSON.stringify(k)).join(";")}}`,
+    );
+    expect(cmd).toContain('[:typeof ($selected->$duration)]="time"');
+    expect(cmd).toContain("[:tostr ($selected->$duration)]");
+  },
+);
+
+test.each([
+  ["/ip/cloud/back-to-home-file", "expires"],
+  ["/interface/wifi/security/multi-passphrase", "expires"],
+  ["/certificate/crl", "last-update"],
+  ["/iot/bluetooth/peripheral-devices", "last-seen"],
+  ["/tool/netwatch", "ttl"],
+  ["/tool/sms/inbox", "timestamp"],
+  ["/interface", "last-link-up-time"],
+  ["/ip/firewall/address-list", "creation-time"],
+])("keeps calendar and non-duration fields intact on %s", async (menu, key) => {
+  await run("read_routeros_table", { menu, fields: [key] });
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain(`proplist=${key}`);
+  expect(cmd).not.toContain("foreach duration");
+});
+
 test("Wi-Fi profile and radio inputs reject lossy timers and long UTF-8 SSIDs before SSH", async () => {
   const edit = (path: string, properties: Record<string, unknown>) => {
     const menu = `/interface/wifi/${path}`;

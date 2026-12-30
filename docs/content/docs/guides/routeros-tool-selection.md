@@ -72,6 +72,12 @@ For a [WiFi registration](https://manual.mikrotik.com/docs/cli-reference/interfa
 
 `read_routeros_settings` reads a single settings menu. For example, choose `/user-manager/database` for the database path, size and free disk space, or `/ip/proxy/lookups` for lookup totals. The router selects named properties before sending the response. The MCP server checks the returned keys again. A missing property may be unavailable on this version or excluded from the projection.
 
+### Read durations without losing precision
+
+Use `read_routeros_settings` for the [DNS cache limit](https://manual.mikrotik.com/docs/cli-reference/ip/dns/) and `read_routeros_table` for a [static record's TTL](https://manual.mikrotik.com/docs/cli-reference/ip/dns/static/). On CHR 7.26rc4 the default one-week cache limit appears as `1w00:00:00`. A 135 ms BFD receive interval appears as `00:00:00.135`. The inventory tools convert duration values to RouterOS text before JSON encoding, which can otherwise turn a week into a January 1970 date and round milliseconds down to zero.
+
+Interpret each field in its menu. For example, `expires` is time remaining for an RPKI session and a calendar deadline for a Back to Home file. Values such as `never` stay unchanged.
+
 ## Configure a settings menu
 
 `configure_routeros_settings` uses the selected menu's field list. Omit `properties` to see the accepted names without sending a command. For example, `/user/settings` exposes the category and length requirements for new passwords. A settings change requires a reason and a matching `confirm_menu`. Provide booleans for `switches` and scalar strings or numbers for `values`. The server rejects the entire request if any field is invalid. The router validates device-specific values and combinations. Read the settings again after the change. Never include secret material or script source in property values.

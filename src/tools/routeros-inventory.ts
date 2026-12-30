@@ -451,15 +451,65 @@ function parseInventory(raw: string): unknown {
   );
 }
 
-function projectFields(fields: string[], source: "item" | "values") {
+// RouterOS 7.26 time fields without a standard duration suffix. A generic
+// "-time" match would include build, creation and last-link timestamps.
+const durationNames = new Set(
+  `age idle-time host-dead-time dhcpv6-lease-time wifi-log-time expires-after status-autorefresh
+  cache-max-ttl address-list-extra-time store-leases-disk lease-time bootp-lease-time delay-threshold
+  preferred valid validity life-time reachable-time dhcpv4-expires-after expires-in max-fresh-time
+  channel-time connected-time last-activity on-fail-retry-time disconnected-more-than starts-in run-time
+  pause-left session-time-left trial-uptime-limit trial-uptime-reset uptime-limit from-time till-time
+  rate-limit-burst-time-rx rate-limit-burst-time-tx loop-protect-disable-time hwmp-preq-waiting-time
+  ageing-time hello-time max-message-age last-topology-change mlag-heartbeat lldp-ttl cloud-rtt
+  last-handshake persistent-keepalive client-keepalive refresh-time keepalive-time keepalive-timer
+  hold-time remote.hold-time restart-timer adjacency min-rx min-tx remote-min-rx remote-min-tx required-min-rx
+  process-time kernel-time cur-busy cur-calc cur-time max-busy max-calc max-time sched stop-time
+  active-time controller-busy-time critical-temperature-time warning-temperature-time power-on-time
+  discard-time flush-time read-time wait-time write-time offline-time offline-after min-runtime
+  ping-start-after-boot reformat-hold-button reformat-hold-button-max preboot-etherboot
+  route-index-delay-max route-index-delay-min latency-distribution-max
+  rtt-avg rtt-jitter rtt-max rtt-min rtt-stdev http-resp-time resolve-time tcp-connect-time
+  thr-avg thr-http-time thr-jitter thr-max thr-resolve-time thr-stdev thr-tcp-conn-time`.split(
+    /\s+/,
+  ),
+);
+
+/** The same key can be a duration, date or packet header in different menus. */
+function isDurationField(menu: string, key: string) {
+  switch (key) {
+    case "expires":
+      return menu === "/certificate/scep-server/otp" || menu === "/routing/rpki/session";
+    case "last-update":
+      return menu === "/routing/rip/neighbor";
+    case "last-seen":
+      return [
+        "/ip/dhcp-server/lease",
+        "/dude/ros/lease",
+        "/ip/ipsec/active-peers",
+        "/ipv6/dhcp-relay/routes",
+        "/ipv6/dhcp-server/binding",
+        "/zerotier/controller/member",
+      ].includes(menu);
+    case "ttl":
+      return menu.startsWith("/ip/dns/");
+    case "timestamp":
+      return menu === "/routing/stats/pcap";
+    case "latency":
+      return menu === "/zerotier/peer";
+  }
+  return (
+    durationNames.has(key) ||
+    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range|burst-time|codel-target|codel-ce-threshold|cake-rtt)$/.test(
+      key,
+    )
+  );
+}
+
+function projectFields(menu: string, fields: string[], source: "item" | "values") {
   const names = fields.map(quoted).join(";");
   // RouterOS JSON drops fractional seconds and renders long durations as dates in January 1970.
   // Leave calendar timestamps and non-time values (e.g. "disabled") alone.
-  const durations = fields.filter((key) =>
-    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range|burst-time|codel-target|codel-ce-threshold|cake-rtt)$|^(?:age|idle-time|host-dead-time|dhcpv6-lease-time|wifi-log-time|expires-after|status-autorefresh)$/.test(
-      key,
-    ),
-  );
+  const durations = fields.filter((key) => isDurationField(menu, key));
   const formatTime = durations.length
     ? `; :foreach duration in={${durations.map(quoted).join(";")}} do={ :if ([:typeof ($selected->$duration)]="time") do={ :set ($selected->$duration) [:tostr ($selected->$duration)] } }`
     : "";
@@ -909,7 +959,7 @@ export const inventoryTools: ToolModule = [
         a.menu === "/container" && columns.includes("healthcheck-status")
           ? `${healthSummary('($item->"healthcheck-status")')}; :set ($selected->"healthcheck-status") $brief; `
           : "";
-      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${formattedFields}${health}:set ($rows->$idx) $selected }`;
+      const project = `:foreach idx,item in=$rows do={ ${projectFields(a.menu, keys, "item")}; ${formattedFields}${health}:set ($rows->$idx) $selected }`;
       const command = new Cmd(
         `:do { ${prelude}${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
@@ -1048,7 +1098,7 @@ export const inventoryTools: ToolModule = [
       // Project on the device so unselected settings never cross the transport.
       const read = new Cmd(`${path} print as-value`).raw(a.config ? "config" : undefined).build();
       const command = new Cmd(
-        `:do { :local values [${read}]; ${projectFields(fields, "values")}; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
+        `:do { :local values [${read}]; ${projectFields(menu, fields, "values")}; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
       );
       const legacy = await isRouterOS6(ctx);
       const raw = await executeMikrotikCommand(
@@ -1183,7 +1233,7 @@ export const inventoryTools: ToolModule = [
         : "";
       // :pick on an empty RouterOS array serializes as null, not [].
       const sample = new Cmd(
-        `:local rows [${cmd.build()}]; :if ([:len $rows]=0) do={ :put "[]" } else={ ${normalizePeer}:set rows [:pick $rows 0 ${limit}]; :foreach idx,item in=$rows do={ ${projectFields(fields.split(","), "item")}; :set ($rows->$idx) $selected }; :put [:serialize to=json options=json.no-string-conversion value=$rows] }`,
+        `:local rows [${cmd.build()}]; :if ([:len $rows]=0) do={ :put "[]" } else={ ${normalizePeer}:set rows [:pick $rows 0 ${limit}]; :foreach idx,item in=$rows do={ ${projectFields(action, fields.split(","), "item")}; :set ($rows->$idx) $selected }; :put [:serialize to=json options=json.no-string-conversion value=$rows] }`,
       );
       const raw = await executeMikrotikCommand(sample.build(), ctx, { maxMs: 10000 });
       try {
