@@ -850,6 +850,10 @@ export const inventoryTools: ToolModule = [
       const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
+      // IP CALEA rejects print flags including as-value and count-only even on 7.26rc4.
+      const ipCalea = a.menu === "/ip/firewall/calea";
+      if (ipCalea && (a.group_by || nativeOrder))
+        return "Error: IP CALEA supports page sorting only. Omit group_by and table ordering.";
       const needsStats =
         a.menu === "/ip/ipsec/active-peers" &&
         [...columns, ...order.map((o) => o.field)].some((k) => /^(tx|rx)-(bytes|packets)$/.test(k));
@@ -868,7 +872,11 @@ export const inventoryTools: ToolModule = [
         return groupedPage(a, base, where, ctx, column(a.group_by), prelude, view, filePrefix);
       if (a.count_only) {
         const count = await executeMikrotikCommand(
-          new Cmd(`${prelude}${base} print count-only${view}${where}`).build(),
+          new Cmd(
+            ipCalea
+              ? `:put [:len [${base} find${where}]]`
+              : `${prelude}${base} print count-only${view}${where}`,
+          ).build(),
           ctx,
           { maxMs: 10000 },
         );
@@ -1002,11 +1010,15 @@ export const inventoryTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && nativeOrder)
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
-      const request = legacy
+      const request = ipCalea
         ? new Cmd(
-            `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${byId ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
+            `${pageSelection}; :put [:len $ids]; :foreach ref in=$page do={ :local row [${base} get $ref]; ${legacyProjection(keys)} }`,
           ).build()
-        : command;
+        : legacy
+          ? new Cmd(
+              `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${byId ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
+            ).build()
+          : command;
       const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
       if (raw.trim() === "interrupted")
         return a.menu === "/system/backup/cloud"
@@ -1022,7 +1034,7 @@ export const inventoryTools: ToolModule = [
             rows: z.array(z.record(z.string(), z.unknown())).max(a.limit),
           })
           .parse(
-            legacy
+            legacy || ipCalea
               ? {
                   total: raw.split(/\r?\n/, 1)[0],
                   rows: legacyRows(raw.replace(/^\d+(?:\r?\n|$)/, ""), keys),

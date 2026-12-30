@@ -152,6 +152,8 @@ test.each([
   ["/tool/sniffer/host", "address"],
   ["/tool/sniffer/connection", "src-address"],
   ["/tool/sniffer/connection", "dst-address"],
+  ["/interface/bridge/calea", "sniff-target"],
+  ["/ip/firewall/calea", "src-address"],
   ["/system/script", "source"],
   ["/system/script", "comment"],
   ["/user/ssh-keys/private", "key"],
@@ -167,6 +169,26 @@ test.each([
   expect(await run({ menu, filters: [{ field, value: "test" }] })).toMatch(/^Error:/);
   expect(await run({ menu, id: "*1", value_name: field })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
+});
+test("IP CALEA counts and pages only matching IDs without unsupported print flags", async () => {
+  const menu = "/ip/firewall/calea";
+  const filters = [{ field: "disabled", value: true }];
+  command.mockResolvedValueOnce("2").mockResolvedValueOnce("2\r\n2:*B,\r\n1:0,\r\n2:14,");
+  expect(await run({ menu, filters, count_only: true })).toBe("2");
+  expect(command.mock.calls[0][0]).toBe(":put [:len [/ip firewall calea find where disabled]]");
+  const result = await run({ menu, filters, offset: 1, limit: 1, fields: ["bytes", "packets"] });
+  expect(JSON.parse(z.string().parse(result)).rows).toEqual([
+    { ".id": "*B", bytes: "0", packets: "14" },
+  ]);
+  const cmd = command.mock.calls[1][0];
+  expect(cmd).toContain("[/ip firewall calea find where disabled]");
+  expect(cmd).toContain("[:pick $ids 1 2]");
+  expect(cmd).toContain("[/ip firewall calea get $ref]");
+  expect(cmd).toContain('".id";"bytes";"packets"');
+  expect(cmd).not.toContain(" print");
+  expect(await run({ menu, group_by: "disabled", count_only: true })).toMatch(/^Error:/);
+  expect(await run({ menu, order_by: "bytes", order_scope: "table" })).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(2);
 });
 test("pages on-device and drops unexpected response fields", async () => {
   command.mockResolvedValueOnce(

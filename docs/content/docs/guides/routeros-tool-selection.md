@@ -64,6 +64,8 @@ Use `read_routeros_table` for read-only inventory of [Traffic Generator ports](h
 
 ## Read existing traffic statistics
 
+To check whether recording is active, use `read_routeros_settings` with `{"menu":"/tool/sniffer","value_name":"running"}`. The settings reader excludes filenames, capture filters and streaming destinations.
+
 Use `read_routeros_table` for the last capture already in memory. The reader does not start or stop recording. An empty table can mean the data expired. The reader excludes packet contents, endpoint addresses and MAC addresses.
 
 | RouterOS table                                                                        | Example fields                                                 |
@@ -74,6 +76,12 @@ Use `read_routeros_table` for the last capture already in memory. The reader doe
 | [Packet](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/packet/)         | `num`, `time`, `direction`, `size`, `dscp`                     |
 
 For example, `/tool sniffer protocol print proplist=protocol,ip-protocol,bytes,share` maps to `{"menu":"/tool/sniffer/protocol","fields":["protocol","ip-protocol","bytes","share"]}`. One packet can contribute to multiple protocol and port rows, so adding every row's share can exceed 100%.
+
+## Audit CALEA rule counters
+
+`list_calea_rules` reads up to 128 rules per table. For larger tables use `read_routeros_table` with `{"menu":"/ip/firewall/calea","fields":["disabled","bytes","packets"],"limit":25}`. Pass the returned `next` as `offset` until it is null. The same fields are available on `/interface/bridge/calea`. Both readers omit match conditions and destinations.
+
+On CHR 7.26rc4 the IP table rejected `print count-only` and `print as-value`. The reader counts matching IDs and reads the requested page by ID. Use page sorting on this table. Grouping and table-wide sorting are unavailable.
 
 ## Remove one row
 

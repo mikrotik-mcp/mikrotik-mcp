@@ -1212,6 +1212,8 @@ export const filterById = new Set([
 // Additional menus already have dedicated summaries. Allow explicit public projections.
 export const tableSummaryFields = {
   ...inventoryFields,
+  "/interface/bridge/calea": "disabled,dynamic,invalid,bytes,packets",
+  "/ip/firewall/calea": "disabled,dynamic,invalid,bytes,packets",
   "/certificate": "name,dynamic,state,status,expires-after,key-size,trusted,revoked,fingerprint",
   "/container":
     "name,running,interface,arch,healthcheck-status,cpu-usage,memory-current,restart-count",
@@ -1949,6 +1951,8 @@ export const tableQueryFields = {
 
 export const settingsQueryFields = {
   ...settingsFields,
+  "/tool/sniffer":
+    "running,only-headers,memory-limit,memory-scroll,file-limit,streaming-enabled,max-packet-size,quick-rows,quick-show-frame",
   "/interface/ethernet/switch/stats": Array.from(
     new Set([
       ...settingsFields["/interface/ethernet/switch/stats"].split(","),

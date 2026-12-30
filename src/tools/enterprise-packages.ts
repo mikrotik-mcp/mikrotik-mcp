@@ -6,6 +6,8 @@ import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
+import { tableSummaryFields } from "../core/routeros-menus";
+import { table } from "./operations/read";
 
 export const enterprisePackagesTools: ToolModule = [
   // ── The Dude — `/dude` ───────────────────────────────────────────────────
@@ -123,20 +125,27 @@ export const enterprisePackagesTools: ToolModule = [
     title: "List IP & Bridge CALEA Rules",
     annotations: READ,
     description:
-      "Inspect rule state and counters on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations.",
+      "Inspect state and counters for up to 128 rules per table on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations. Use read_routeros_table with explicit fields for larger tables.",
     async handler(_a, ctx) {
       ctx.info("Listing CALEA rules");
       const results: string[] = [];
       for (const [label, menu] of [
-        ["IP", "/ip firewall calea"],
-        ["BRIDGE", "/interface bridge calea"],
+        ["IP", "/ip/firewall/calea"],
+        ["BRIDGE", "/interface/bridge/calea"],
       ] as const) {
-        // The v6 IP CALEA menu accepts only a bare print.
-        const cmd = new Cmd(menu).raw("print");
-        const raw = await executeMikrotikCommand(cmd.build(), ctx);
-        if (looksLikeError(raw))
-          return `Error: Unable to inspect ${label} CALEA rules. Check package support and permissions.`;
-        results.push(`${label} CALEA RULES:\n\n${isEmpty(raw) ? "(none)" : raw}`);
+        const rows = await table(
+          ctx,
+          `/${menu.slice(1).replaceAll("/", " ")}`,
+          tableSummaryFields[menu],
+        );
+        if (!rows)
+          return `Error: Unable to inspect ${label} CALEA rules. Check package support and permissions or page through read_routeros_table with explicit fields.`;
+        const lines = rows.map((row) =>
+          Object.entries(row)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(";"),
+        );
+        results.push(`${label} CALEA RULES:\n\n${lines.join("\n") || "(none)"}`);
       }
       return results.join("\n\n");
     },

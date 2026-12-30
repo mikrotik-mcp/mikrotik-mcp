@@ -12,11 +12,22 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 test("CALEA inspection uses firewall and bridge state fields and detects unavailable packages", async () => {
-  command.mockResolvedValueOnce("bytes=0").mockResolvedValueOnce("");
-  expect(await run("list_calea_rules")).toContain("bytes=0");
-  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual(
-    ["/ip firewall calea", "/interface bridge calea"].map((menu) => `${menu} print`),
-  );
+  command
+    .mockResolvedValueOnce('[{".id":"*A","bytes":0,"comment":"hidden","sniff-target":"hidden"}]')
+    .mockResolvedValueOnce("[]");
+  const result = await run("list_calea_rules");
+  expect(result).toContain("bytes=0");
+  expect(result).toContain("BRIDGE CALEA RULES:\n\n(none)");
+  expect(result).not.toContain("hidden");
+  for (const [i, menu] of ["/ip firewall calea", "/interface bridge calea"].entries()) {
+    const cmd = command.mock.calls[i]![0];
+    expect(cmd).toContain(`[${menu} find]`);
+    expect(cmd).toContain(`[${menu} get $i]`);
+    expect(cmd).toContain('".id";"disabled";"dynamic";"invalid";"bytes";"packets"');
+    expect(cmd).not.toMatch(/print|comment|target/);
+  }
   command.mockResolvedValueOnce("bad command name calea");
   expect(await run("list_calea_rules")).toMatch(/^Error/);
+  command.mockResolvedValueOnce("overflow");
+  expect(await run("list_calea_rules")).toContain("read_routeros_table");
 });

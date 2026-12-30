@@ -66,6 +66,6 @@ Configures `/tr069-client set` — ACS URL, credentials, periodic inform interva
 
 **List IP & Bridge CALEA Rules** · Risk: **read**
 
-Inspect rule state and counters on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations.
+Inspect state and counters for up to 128 rules per table on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations. Use read_routeros_table with explicit fields for larger tables.
 
 No tool-specific parameters.

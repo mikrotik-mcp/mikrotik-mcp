@@ -466,6 +466,8 @@
         "/tool/traffic-generator/stats/raw",
         "/tool/traffic-generator/stats/stream",
         "/user-manager/attribute",
+        "/interface/bridge/calea",
+        "/ip/firewall/calea",
         "/certificate",
         "/container",
         "/container/envs",

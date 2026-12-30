@@ -9058,6 +9058,8 @@
               "/tool/traffic-generator/stats/raw",
               "/tool/traffic-generator/stats/stream",
               "/user-manager/attribute",
+              "/interface/bridge/calea",
+              "/ip/firewall/calea",
               "/certificate",
               "/container",
               "/container/envs",
@@ -9393,6 +9395,7 @@
               "/tool/traffic-generator",
               "/user-manager/advanced",
               "/user-manager/database",
+              "/tool/sniffer",
               "/certificate/settings",
               "/container/config",
               "/dude",
@@ -68881,7 +68884,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspect rule state and counters on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations.",
+      "description": "Inspect state and counters for up to 128 rules per table on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations. Use read_routeros_table with explicit fields for larger tables.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

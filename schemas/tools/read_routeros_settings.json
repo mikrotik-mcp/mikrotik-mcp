@@ -109,6 +109,7 @@
         "/tool/traffic-generator",
         "/user-manager/advanced",
         "/user-manager/database",
+        "/tool/sniffer",
         "/certificate/settings",
         "/container/config",
         "/dude",

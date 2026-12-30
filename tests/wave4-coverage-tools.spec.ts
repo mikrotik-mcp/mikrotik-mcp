@@ -1046,10 +1046,10 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       ),
     ).toContain("https://acs");
 
-    command.mockResolvedValueOnce("ip-calea").mockResolvedValueOnce("br-calea");
+    command.mockResolvedValueOnce("[]").mockResolvedValueOnce('[{"packets":42}]');
     expect(
       await getTool(enterprisePackagesTools, "list_calea_rules").handler({} as never, ctx),
-    ).toContain("br-calea");
+    ).toContain("packets=42");
 
     command
       .mockResolvedValueOnce("wlan60-1")

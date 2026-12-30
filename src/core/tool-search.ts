@@ -929,6 +929,7 @@ export function printSelection(
     if (filters.length) args.filters = filters;
   }
   if (Object.keys(args).length === 1) return;
+  if (menu === "/ip/firewall/calea" && (args.group_by || args.order_by)) return;
   // Prefer existing hardware and firewall summaries unless the query selects a projection.
   if (
     typeof args.print_mode === "string" &&
