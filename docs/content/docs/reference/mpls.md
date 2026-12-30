@@ -99,8 +99,8 @@ Adds an interface to LDP discovery (`/mpls ldp interface add`).
 | `afi`                      | No       | `{"type":"string","enum":["ip","ipv6","ip,ipv6","ipv6,ip"]}`                                                                                                         |
 | `interface`                | Yes      | Interface name `{"type":"string"}`                                                                                                                                   |
 | `accept_dynamic_neighbors` | No       | `{"type":"boolean"}`                                                                                                                                                 |
-| `hello_interval`           | No       | `{"type":"string"}`                                                                                                                                                  |
-| `hold_time`                | No       | `{"type":"string"}`                                                                                                                                                  |
+| `hello_interval`           | No       | Use 5s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                  |
+| `hold_time`                | No       | Use 15s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                 |
 | `comment`                  | No       | `{"type":"string"}`                                                                                                                                                  |
 | `disabled`                 | No       | `{"type":"boolean"}`                                                                                                                                                 |
 

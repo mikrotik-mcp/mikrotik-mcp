@@ -316,6 +316,20 @@ Check `radius-mac-format` for the selected menu using `describe_routeros_fields`
 
 For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
 
+## Configure RPKI validators and inspect synchronization
+
+Use `add_rpki_session` with a group, an IPv4 or IPv6 address and the TCP port of the [RTR validator](https://manual.mikrotik.com/docs/cli-reference/routing/rpki/). Supply the port explicitly. If omitted, MCP sends 8282 for a new entry or inherits the source port on copy.
+
+| Input              | Whole seconds | Equivalent input |
+| ------------------ | ------------- | ---------------- |
+| `refresh_interval` | 1–86400       | `10m` sends 600  |
+| `retry_interval`   | 1–7200        | `30s` sends 30   |
+| `expire_interval`  | 600–172800    | `2h` sends 7200  |
+
+The same ranges apply to `update_rpki_session` and to the hyphenated fields in `reset_routeros_properties`. RouterOS expects numbers on the wire. The tools convert durations to whole seconds and reject fractional results.
+
+Use `list_rpki_sessions` for configuration IDs. Pass the stable ID to `update_rpki_session` as `session_id`. To inspect [live session state](https://manual.mikrotik.com/docs/cli-reference/routing/rpki/session/), set `view` to `state`. Both views support `group_filter`. Disabled entries have no runtime session. If RouterOS reports an internal group ID, MCP looks for a unique group among enabled validators at the same address and port. When the match is ambiguous, omit the filter to see `group_ref`.
+
 ## BGP connections and templates
 
 Use AS-Plain or AS-Dot for `as` and `remote_as`. The string `"1.2"` denotes AS 65538. Use `"1.2/1.3"` for a confederation on the BGP instance or for `remote_as`. CHR 7.26rc4 rejected the slash form on local connection and template overrides. For a local confederation, set the instance AS and omit the override.
@@ -1606,6 +1620,8 @@ Coordinate authentication changes with the peer. Use a disabled static row and r
 The router checks that the local field is absent. Verify the effective authentication settings before enabling a row.
 
 ## Reset OSPF, RIP or LDP entries
+
+For [LDP interfaces](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/interface/), use whole seconds from 0 to 4294967295. Use `hello_interval` and `hold_time` on creation and `hello-interval` and `hold-time` in the generic edit and reset tools. A fractional value can be silently truncated on the router.
 
 Use `reset_routeros_properties` on a disabled static entry. Read the row first and repeat the identity and selectors. Omitted settings can return to defaults. RouterOS can retain a previous comment or key validity boundary. To preview a [targeted LDP neighbor](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/neighbor/) without authentication, substitute the actual row ID and transport address.
 

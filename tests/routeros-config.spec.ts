@@ -7848,6 +7848,12 @@ test.each([
   ["/ipv6/route", { "target-scope": -1 }],
   ["/routing/bfd/configuration", { multiplier: 0 }],
   ["/routing/rpki", { port: 65536 }],
+  ["/routing/rpki", { address: "cache.example" }],
+  ["/routing/rpki", { "refresh-interval": "86401s" }],
+  ["/routing/rpki", { "expire-interval": 599 }],
+  ["/routing/rpki", { "retry-interval": "500ms" }],
+  ["/mpls/ldp/interface", { "hello-interval": "500ms" }],
+  ["/mpls/ldp/interface", { "hold-time": "4294967296s" }],
   ["/queue/type", { "cake-mpu": 257 }],
   ["/routing/ospf/instance", { "use-dn": "yes" }],
   ["/routing/isis/interface-template", { ptp: "auto" }],
@@ -7941,6 +7947,19 @@ test.each([
 ] as const)("reset validates %s before inspecting live properties", async (menu, properties) => {
   const args = resetSettingsFields[menu] ? { menu } : { menu, id: "*2" };
   expect(await run(resetTool, { ...args, properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("LDP rejects truncated seconds on creation and edit", async () => {
+  const menu = "/mpls/ldp/interface";
+  for (const field of ["hello-interval", "hold-time"]) {
+    await expect(
+      run("add_mpls_ldp_interface", { interface: "ether2", [field.replace("-", "_")]: "1500ms" }),
+    ).rejects.toThrow("whole seconds");
+    const properties = { [field]: "1500ms" };
+    expect(
+      await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+    ).toContain("whole seconds");
+  }
   expect(command).not.toHaveBeenCalled();
 });
 test("VPLS creation needs one tunnel ID and compatible default MTUs", async () => {

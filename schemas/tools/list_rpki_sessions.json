@@ -6,6 +6,11 @@
     "group_filter": {
       "description": "Show only sessions in this group",
       "type": "string"
+    },
+    "view": {
+      "description": "Default configuration. Select state for runtime sessions.",
+      "type": "string",
+      "enum": ["configuration", "state"]
     }
   }
 }

@@ -1,23 +1,77 @@
 /** RPKI — `/routing rpki` (BGP origin-validation sessions) — RouterOS v7. */
-import { portNumber, unsetProperties } from "../core/schema";
+import {
+  peerAddress,
+  portNumber,
+  rpkiIntervals,
+  rpkiSeconds,
+  unsetProperties,
+} from "../core/schema";
+import { rowId } from "./_row-operation";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import {
-  yesno,
-  whereClause,
-  looksLikeError,
-  isEmpty,
-  commandUnsupported,
-  Cmd,
-  quoted,
-  quoteValue,
-} from "../core/routeros";
+import { looksLikeError, isEmpty, commandUnsupported, Cmd } from "../core/routeros";
 
 const UNSUPPORTED =
   "RPKI is not available on this device (requires RouterOS v7 with the routing package).";
+
+const validatorAddress = peerAddress.describe("IPv4 or IPv6 address of the RTR validator.");
+const validatorFields = {
+  preference: z.int().min(0).max(4294967295).optional(),
+  refresh_interval: rpkiIntervals["refresh-interval"].optional(),
+  expire_interval: rpkiIntervals["expire-interval"].optional(),
+  retry_interval: rpkiIntervals["retry-interval"].optional(),
+  vrf: z.string().trim().min(1).optional(),
+  comment: z.string().optional(),
+  disabled: z.boolean().optional(),
+};
+
+const validator = z.object({ address: z.string(), port: z.number(), group: z.string() });
+const runtime = z.object({
+  config: z.array(validator.partial()),
+  sessions: z.array(
+    validator.extend({
+      state: z.string(),
+      version: z.number().optional(),
+      session: z.number().optional(),
+      serial: z.number().optional(),
+      expires: z.string().optional(),
+    }),
+  ),
+});
+
+/** RouterOS can expose a group reference instead of its name after a validator is enabled. */
+function sessionState(raw: string, filter?: string) {
+  let snapshot: z.infer<typeof runtime>;
+  try {
+    snapshot = runtime.parse(JSON.parse(raw));
+  } catch {
+    return "Error: Could not read RPKI session state.";
+  }
+  const rows = [];
+  for (const { group, ...row } of snapshot.sessions) {
+    if (!rowId.safeParse(group).success) {
+      if (!filter || group === filter) rows.push({ group, ...row });
+      continue;
+    }
+    const names = new Set(
+      snapshot.config
+        .filter((c) => c.address === row.address && c.port === row.port)
+        .map((c) => c.group),
+    );
+    const [name] = names;
+    if (names.size === 1 && name) {
+      if (!filter || name === filter) rows.push({ group: name, ...row });
+    } else if (!filter) {
+      rows.push({ group_ref: group, ...row });
+    } else if (!names.size || names.has(filter) || names.has(undefined)) {
+      return "Error: Cannot resolve an RPKI session group uniquely. Omit group_filter to inspect group_ref.";
+    }
+  }
+  return rows.length ? JSON.stringify({ sessions: rows }) : "No RPKI sessions found.";
+}
 
 export const routingRpkiTools: ToolModule = [
   defineTool({
@@ -25,23 +79,35 @@ export const routingRpkiTools: ToolModule = [
     title: "List RPKI Sessions",
     annotations: READ,
     description:
-      "Lists all RPKI RTR sessions (`/routing rpki print detail`) — each session is a connection to a validator " +
-      "cache that streams Validated ROA Payloads (VRPs) for BGP Route Origin Validation. BGP route-policy filters " +
-      "reference the session `group` name to mark prefixes valid/invalid/unknown. Use `add_rpki_session` to create " +
-      "a session; for BGP peer configuration use `add_bgp_connection`. Returns connection status, group, address, " +
-      "port, VRP counts, and refresh/expire state for each session; filtered to `group_filter` when supplied.",
+      "List configured RPKI validators and stable IDs for editing. Use view=state for current RTR sessions " +
+      "in /routing rpki session. Disabled validators have no session. Use configuration IDs for changes.",
     inputSchema: {
       group_filter: z.string().optional().describe("Show only sessions in this group"),
+      view: z
+        .enum(["configuration", "state"])
+        .optional()
+        .describe("Default configuration. Select state for runtime sessions."),
     },
     async handler(a, ctx) {
       ctx.info("Listing RPKI sessions");
-      const filters: string[] = [];
-      if (a.group_filter) filters.push(`group=${quoted(a.group_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/routing rpki print detail${whereClause(filters)}`,
-        ctx,
-      );
+      if (a.view === "state") {
+        // Filtering on the router silently loses sessions whose group is an internal ID.
+        const cmd = new Cmd(":do { :local sessions [/routing rpki session print as-value];")
+          .raw(
+            ':foreach i,r in=$sessions do={ :if ([:typeof ($r->"expires")]="time") do={ :set ($sessions->$i->"expires") [:tostr ($r->"expires")] } };',
+          )
+          .raw(
+            ':put [:serialize to=json options=json.no-string-conversion value={"sessions"=$sessions;"config"=[/routing rpki print as-value proplist=group,address,port where disabled=no]}] }',
+          );
+        const raw = await executeMikrotikCommand(cmd.build(), ctx);
+        if (commandUnsupported(raw)) return UNSUPPORTED;
+        return sessionState(raw, a.group_filter);
+      }
+      const cmd = new Cmd("/routing rpki print detail show-ids");
+      if (a.group_filter) cmd.raw("where").set("group", a.group_filter);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
+      if (looksLikeError(result)) return "Error: RPKI listing failed.";
       return isEmpty(result) ? "No RPKI sessions found." : `RPKI SESSIONS:\n\n${result}`;
     },
   }),
@@ -51,25 +117,15 @@ export const routingRpkiTools: ToolModule = [
     title: "Add RPKI Session",
     annotations: WRITE,
     description:
-      "Adds an RPKI RTR session (`/routing rpki add`) connecting to a validator cache for BGP Route Origin " +
-      "Validation. The `group` name is what BGP route-policy filters match against to mark prefixes " +
-      "valid/invalid/unknown; `address`/`port` identify the RTR cache (port 8282 is the common default, 323 for " +
-      'RTR-over-TLS). Tune `refresh_interval`, `retry_interval`, and `expire_interval` (e.g. "10m", "30s", ' +
-      '"2h") to control how frequently VRPs are pulled and when stale data is dropped. For BGP peer configuration ' +
-      "use `add_bgp_connection`; to inspect existing sessions use `list_rpki_sessions`. Returns the new session `.id`.",
+      "Add an RTR validator for BGP origin validation. Supply a group, IP address and the validator's TCP port. " +
+      "The tool supplies port 8282 for new entries when omitted. Copies inherit their source port. " +
+      "Intervals are converted to integer seconds. Returns the new configuration row ID.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      preference: z.number().int().min(0).max(4294967295).optional(),
-
-      group: z.string().describe("RPKI group name referenced by BGP route filters"),
-      address: z.string().describe("Validator (RTR cache) IP address or hostname"),
-      port: portNumber().optional().describe("RTR port, e.g. 8282 or 323"),
-      refresh_interval: z.string().optional().describe('e.g. "10m"'),
-      expire_interval: z.string().optional().describe('e.g. "2h"'),
-      retry_interval: z.string().optional().describe('e.g. "30s"'),
-      vrf: z.string().optional(),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      group: z.string().trim().min(1).describe("RPKI group name referenced by BGP route filters"),
+      address: validatorAddress,
+      port: portNumber().optional().describe("RTR TCP port. Defaults to 8282 unless copied."),
+      ...validatorFields,
     },
     async handler(a, ctx) {
       const port = a.port ?? (a.copy_from ? undefined : 8282);
@@ -79,21 +135,14 @@ export const routingRpkiTools: ToolModule = [
         .set("address", a.address)
         .opt("port", port)
         .opt("preference", a.preference)
-        .opt("refresh-interval", a.refresh_interval)
-        .opt("expire-interval", a.expire_interval)
-        .opt("retry-interval", a.retry_interval)
+        .opt("refresh-interval", rpkiSeconds(a.refresh_interval))
+        .opt("expire-interval", rpkiSeconds(a.expire_interval))
+        .opt("retry-interval", rpkiSeconds(a.retry_interval))
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
 
-      if (a.copy_from) return addVerifiedRow("/routing rpki", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add RPKI session: ${result}`;
-      const t = result.trim();
-      return t
-        ? `RPKI session added (id ${t}).`
-        : `RPKI session for group '${a.group}' added successfully.`;
+      return addVerifiedRow("/routing rpki", cmd, ctx, a);
     },
   }),
 
@@ -109,32 +158,25 @@ export const routingRpkiTools: ToolModule = [
       "detail.",
     inputSchema: {
       group: z.string().trim().min(1).optional(),
-      vrf: z.string().trim().min(1).optional(),
-
-      preference: z.number().int().min(0).max(4294967295).optional(),
-
       unset: unsetProperties,
-      session_id: z.string().describe('Session id, e.g. "*1"'),
-      address: z.string().optional(),
+      session_id: rowId,
+      address: validatorAddress.optional(),
       port: portNumber().optional(),
-      refresh_interval: z.string().optional(),
-      expire_interval: z.string().optional(),
-      retry_interval: z.string().optional(),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      ...validatorFields,
     },
     async handler(a, ctx) {
       ctx.info(`Updating RPKI session ${a.session_id}`);
-      const base = `/routing rpki set ${quoteValue(a.session_id)}`;
-      const cmd = new Cmd(base)
+      const cmd = new Cmd("/routing rpki set").set("numbers", a.session_id);
+      const base = cmd.build();
+      cmd
         .opt("address", a.address)
         .opt("port", a.port)
         .opt("preference", a.preference)
         .opt("group", a.group)
         .opt("vrf", a.vrf)
-        .opt("refresh-interval", a.refresh_interval)
-        .opt("expire-interval", a.expire_interval)
-        .opt("retry-interval", a.retry_interval);
+        .opt("refresh-interval", rpkiSeconds(a.refresh_interval))
+        .opt("expire-interval", rpkiSeconds(a.expire_interval))
+        .opt("retry-interval", rpkiSeconds(a.retry_interval));
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
@@ -145,9 +187,11 @@ export const routingRpkiTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update RPKI session: ${result}`;
       const details = await executeMikrotikCommand(
-        `/routing rpki print detail where .id=${quoteValue(a.session_id)}`,
+        new Cmd("/routing rpki print detail where").set(".id", a.session_id).build(),
         ctx,
       );
+      if (looksLikeError(details) || isEmpty(details))
+        return "Error: Update unconfirmed. Refresh the RPKI configuration before retrying.";
       return `RPKI session updated successfully:\n\n${details}`;
     },
   }),
@@ -157,15 +201,13 @@ export const routingRpkiTools: ToolModule = [
     title: "Remove RPKI Session",
     annotations: DESTRUCTIVE,
     description:
-      "Permanently removes an RPKI RTR session (`/routing rpki remove`) by its `.id`. Use `list_rpki_sessions` " +
-      'to obtain the `session_id` (e.g. "*1"). After removal, BGP routes that matched this session\'s `group` ' +
-      "fall back to validation state 'unknown'; ensure BGP filters are updated before removing. To deactivate " +
-      "without deleting, use `set_rpki_session_enabled` instead.",
-    inputSchema: { session_id: z.string().describe('Session id, e.g. "*1"') },
+      "Remove one configured validator using its stable ID from list_rpki_sessions. " +
+      "Check for another available validator in the group before removal. To keep the settings, use set_rpki_session_enabled.",
+    inputSchema: { session_id: rowId },
     async handler(a, ctx) {
       ctx.info(`Removing RPKI session ${a.session_id}`);
       const result = await executeMikrotikCommand(
-        `/routing rpki remove ${quoteValue(a.session_id)}`,
+        new Cmd("/routing rpki remove").set("numbers", a.session_id).build(),
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -179,19 +221,19 @@ export const routingRpkiTools: ToolModule = [
     title: "Enable or Disable RPKI Session",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Toggles an RPKI RTR session active or inactive (`/routing rpki set disabled=yes/no`) by its `.id`. Use " +
-      '`list_rpki_sessions` to obtain the `session_id` (e.g. "*1"). Disabling suspends the RTR connection and ' +
-      "stops VRP updates without deleting the session; BGP routes referencing its group fall back to 'unknown' " +
-      "while disabled. To change address, port, or intervals use `update_rpki_session`; to delete the session " +
-      "permanently use `remove_rpki_session`.",
+      "Enable or disable a configured RPKI validator by its stable ID from list_rpki_sessions. " +
+      "Disabling the current validator lets the group select another available entry. Use view=state to check active sessions.",
     inputSchema: {
-      session_id: z.string().describe('Session id, e.g. "*1"'),
+      session_id: rowId,
       enabled: z.boolean(),
     },
     async handler(a, ctx) {
       ctx.info(`Setting RPKI session ${a.session_id} enabled=${a.enabled}`);
       const result = await executeMikrotikCommand(
-        `/routing rpki set ${quoteValue(a.session_id)} disabled=${yesno(!a.enabled)}`,
+        new Cmd("/routing rpki set")
+          .set("numbers", a.session_id)
+          .bool("disabled", !a.enabled)
+          .build(),
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

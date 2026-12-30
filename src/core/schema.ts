@@ -249,6 +249,31 @@ export const watchdogAddress = z
     "Use a single IPv4 or IPv6 address (optional %interface) or none. Six failed pings can trigger repeated reboots.",
   );
 
+export const ldpTimers = {
+  "hello-interval": wholeSecondTimer("5s"),
+  "hold-time": wholeSecondTimer("15s"),
+};
+
+/** The RTR CLI accepts integer seconds. Keep earlier duration inputs without rounding them. */
+export function rpkiSeconds(value: string | number | undefined) {
+  if (typeof value !== "string") return value;
+  const nanos = routerOSDurationNanos(value);
+  if (nanos === null || nanos % 1000000000n !== 0n) throw new Error("Expected whole seconds.");
+  return Number(nanos / 1000000000n);
+}
+
+function rpkiInterval(min: number, max: number, example: string) {
+  return z
+    .union([z.int().min(min).max(max), wholeSecondTimer(example, min, max)])
+    .describe(`Use ${min}..${max} whole seconds or an equivalent duration such as ${example}.`);
+}
+
+export const rpkiIntervals = {
+  "refresh-interval": rpkiInterval(1, 86400, "10m"),
+  "retry-interval": rpkiInterval(1, 7200, "30s"),
+  "expire-interval": rpkiInterval(600, 172800, "2h"),
+};
+
 export const ospfLinkTimer = z
   .string()
   .refine((value) => {
@@ -257,7 +282,7 @@ export const ospfLinkTimer = z
   }, "Expected a whole number of seconds from 1 to 65535.")
   .describe("OSPF interval from 1 to 65535 whole seconds, e.g. 10s.");
 
-const peerAddress = z.union([z.ipv4(), z.ipv6()]);
+export const peerAddress = z.union([z.ipv4(), z.ipv6()]);
 export const zerotierNetwork = z.string().regex(/^[a-fA-F0-9]{16}$/);
 export const zerotierPriorities = z
   .string()

@@ -8,39 +8,82 @@
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "description": "RPKI group name referenced by BGP route filters"
+    },
+    "address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ],
+      "description": "IPv4 or IPv6 address of the RTR validator."
+    },
+    "port": {
+      "description": "RTR TCP port. Defaults to 8282 unless copied.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
     "preference": {
       "type": "integer",
       "minimum": 0,
       "maximum": 4294967295
     },
-    "group": {
-      "type": "string",
-      "description": "RPKI group name referenced by BGP route filters"
-    },
-    "address": {
-      "type": "string",
-      "description": "Validator (RTR cache) IP address or hostname"
-    },
-    "port": {
-      "description": "RTR port, e.g. 8282 or 323",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
-    },
     "refresh_interval": {
-      "description": "e.g. \"10m\"",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        {
+          "type": "string",
+          "description": "Use 10m or a RouterOS duration in whole seconds (1..86400)."
+        }
+      ],
+      "description": "Use 1..86400 whole seconds or an equivalent duration such as 10m."
     },
     "expire_interval": {
-      "description": "e.g. \"2h\"",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 600,
+          "maximum": 172800
+        },
+        {
+          "type": "string",
+          "description": "Use 2h or a RouterOS duration in whole seconds (600..172800)."
+        }
+      ],
+      "description": "Use 600..172800 whole seconds or an equivalent duration such as 2h."
     },
     "retry_interval": {
-      "description": "e.g. \"30s\"",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7200
+        },
+        {
+          "type": "string",
+          "description": "Use 30s or a RouterOS duration in whole seconds (1..7200)."
+        }
+      ],
+      "description": "Use 1..7200 whole seconds or an equivalent duration such as 30s."
     },
     "vrf": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "comment": {
       "type": "string"

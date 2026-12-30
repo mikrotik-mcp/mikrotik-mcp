@@ -5,7 +5,8 @@
   "properties": {
     "session_id": {
       "type": "string",
-      "description": "Session id, e.g. \"*1\""
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
   },
   "required": ["session_id"]

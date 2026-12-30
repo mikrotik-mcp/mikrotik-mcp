@@ -310,6 +310,9 @@ import {
   watchdogTimeout,
   watchdogDelay,
   accountingInterval,
+  ldpTimers,
+  rpkiIntervals,
+  rpkiSeconds,
   ospfLinkTimer,
 } from "../core/schema";
 import {
@@ -1853,6 +1856,8 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/routing/rip/interface-template": { cost: uint32Field },
   "/routing/rip/keys": { "valid-from": routerDateTime, "valid-till": routerDateTime },
+  "/mpls/ldp/interface": timeProperties(ldpTimers),
+  "/routing/rpki": { ...rpkiIntervals, address: serviceAddress },
   "/routing/ospf/interface": ospfLinkFields,
   "/routing/ospf/interface-template": ospfLinkFields,
   "/routing/ospf/static-neighbor": { "instance-id": byteField },
@@ -3621,7 +3626,9 @@ async function applyFields(
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
       if (menu === isisTemplate && key === "interfaces") continue;
-      if (menu === "/ip/pool" && key === "next-pool") {
+      if (menu === "/routing/rpki" && Object.hasOwn(rpkiIntervals, key)) {
+        cmd.set(key, rpkiSeconds(scalar)!);
+      } else if (menu === "/ip/pool" && key === "next-pool") {
         const next = await resolveNextPool(ctx, String(scalar));
         if (!next) return nextPoolError;
         if (next === row) return "Error: A pool cannot point to itself.";

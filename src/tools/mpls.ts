@@ -8,7 +8,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { mtuBytes, unsetProperties } from "../core/schema";
+import { ldpTimers, mtuBytes, unsetProperties } from "../core/schema";
 
 const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
 
@@ -210,8 +210,8 @@ export const mplsTools: ToolModule = [
 
       interface: z.string().describe("Interface name"),
       accept_dynamic_neighbors: z.boolean().optional(),
-      hello_interval: z.string().optional(),
-      hold_time: z.string().optional(),
+      hello_interval: ldpTimers["hello-interval"].optional(),
+      hold_time: ldpTimers["hold-time"].optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
