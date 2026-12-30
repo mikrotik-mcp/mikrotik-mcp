@@ -238,6 +238,10 @@ test("each singleton previews its exact field set and emits only the confirmed p
         ? { properties: { "pckt-limit": 128 }, expected: "pckt-limit=128" }
         : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
+    if (menu === "/user-manager/database") {
+      expect(JSON.parse(preview as string).warning).toContain(".umb");
+      continue; // Database changes wrap the write in a service guard and verify the selected path below.
+    }
     if (menu === "/system/health/settings")
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
@@ -5587,6 +5591,76 @@ function profileRead(
   });
 }
 
+test.each(["set", "reset"])(
+  "User Manager database %s requires a verified backup and checks the chosen path",
+  async (operation) => {
+    const menu = "/user-manager/database",
+      properties = { "db-path": "disk1/Branch Office" };
+    const tool = operation === "reset" ? resetTool : "configure_routeros_settings";
+    const req = { menu, properties, ...(operation === "set" ? { confirm_menu: menu } : {}) };
+    const current = { enabled: false, payments: false, path: "/user-manager5" };
+    let before = current,
+      after = { ...current, path: properties["db-path"] },
+      written = false;
+    command.mockImplementation(async (cmd) => {
+      if (cmd.includes("/console inspect")) return "self reset cmd\nchild db-path arg";
+      if (cmd.includes(" do={ /user-manager database ")) {
+        written = true;
+        return "";
+      }
+      if (cmd.startsWith(":put [:serialize")) return JSON.stringify(written ? after : before);
+      throw new Error("Unexpected command");
+    });
+    for (const path of ["", "/", "/disk/../test", "disk//test", "file;quit", 1]) {
+      expect(
+        await run(tool, { ...req, properties: { "db-path": path }, backup_verified: true }),
+      ).toContain("Error:");
+    }
+    expect(command).not.toHaveBeenCalled();
+    let confirm_target;
+    if (operation === "reset") {
+      const plan = JSON.parse(z.string().parse(await run(tool, req)));
+      expect(plan.command).toContain('/user-manager database reset db-path="disk1/Branch Office"');
+      expect(plan.warning).toContain("backup_verified");
+      confirm_target = plan.confirm_target;
+      expect(confirm_target).toBeTruthy();
+    }
+    const apply = { ...req, confirm_target, backup_verified: true };
+    expect(await run(tool, { ...req, confirm_target })).toContain("backup_verified");
+    for (const change of [{ enabled: true }, { payments: true }]) {
+      before = { ...current, ...change };
+      expect(await run(tool, apply)).toContain("inactive");
+    }
+    if (operation === "reset") {
+      before = { ...current, path: "other" };
+      expect(await run(tool, apply)).toContain("changed");
+    }
+    expect(written).toBe(false);
+    before = current;
+    expect(await run(tool, apply)).toContain("verified");
+    const cmd = command.mock.calls.find(([c]) => c.includes(" do={ /user-manager database "))?.[0];
+    expect(cmd).toContain('[/user-manager database get db-path]="/user-manager5"');
+    expect(cmd).toContain("[/user-manager get enabled]=false");
+    expect(cmd).toContain("[/user-manager advanced get paypal-allow]=false");
+    expect(cmd).toContain(`/user-manager database ${operation} db-path="disk1/Branch Office"`);
+    for (const change of [{ path: "wrong" }, { enabled: true }, { payments: true }]) {
+      written = false;
+      after = { ...current, path: properties["db-path"], ...change };
+      expect(await run(tool, apply)).toContain("unconfirmed");
+      expect(written).toBe(true);
+    }
+  },
+);
+test("an extra unknown reset argument blocks a User Manager database switch", async () => {
+  command.mockResolvedValueOnce("self reset cmd\nchild db-path arg\nchild extra arg");
+  expect(
+    await run(resetTool, {
+      menu: "/user-manager/database",
+      properties: { "db-path": "/user-manager5" },
+    }),
+  ).toContain("Unexpected database");
+  expect(command).toHaveBeenCalledTimes(1);
+});
 test("CMR resets keep disabled rules bound to the reviewed device and port labels", async () => {
   const menu = "/cmr/vlan",
     id = "*A";

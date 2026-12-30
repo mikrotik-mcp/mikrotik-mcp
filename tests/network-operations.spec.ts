@@ -130,7 +130,7 @@ test("coverage distinguishes CLI names, fixed safety options and operation-speci
     ["offset"],
     ["interval"],
     ["qos"],
-    ["overwrite"],
+    [],
     ["slot"],
     [],
   ]);

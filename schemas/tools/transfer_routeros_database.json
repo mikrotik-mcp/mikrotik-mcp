@@ -14,7 +14,13 @@
     },
     "path": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db|umb))?$"
+      "maxLength": 240,
+      "pattern": "^\\/?[\\p{L}\\p{N}_-][\\p{L}\\p{N}_. -]*(?:\\/[\\p{L}\\p{N}_-][\\p{L}\\p{N}_. -]*)*$",
+      "description": "Trusted local .db or .umb root file, or the legacy User Manager directory."
+    },
+    "overwrite": {
+      "description": "Legacy migration only. Deletes current data first, even if migration then fails. Requires a separate verified backup and a fresh preview.",
+      "type": "boolean"
     },
     "confirm_target": {
       "type": "string"

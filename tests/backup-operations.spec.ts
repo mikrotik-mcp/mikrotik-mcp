@@ -347,6 +347,79 @@ test.each([
   expect(command.mock.calls[1]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")} ${options}`);
 });
 
+test("legacy overwrite binds approval to the detected source, destination and operation", async () => {
+  const tool = "transfer_routeros_database",
+    action = "/user-manager/database/migrate-legacy-db",
+    path = "/disk1/Old Manager";
+  const req = { action, path, overwrite: true };
+  const state = { path: "/user-manager5", enabled: false, payments: false };
+  let current = state,
+    detected = path,
+    id = "**Example",
+    reply = "";
+  const writes: string[] = [];
+  command.mockImplementation(async (c) => {
+    if (c.startsWith(":put [:serialize")) return JSON.stringify(current);
+    if (c.includes("/console inspect"))
+      return "self migrate-legacy-db cmd\nchild database-path arg\nchild overwrite arg";
+    if (c.startsWith(":put [/user-manager database get")) return detected;
+    if (c.startsWith(":put [:tostr [/file find")) return id;
+    if (c.includes(" do={ /user-manager database migrate-legacy-db")) {
+      writes.push(c);
+      return reply;
+    }
+    throw new Error("Unexpected request");
+  });
+  expect(
+    await run(tool, { ...req, action: "/user-manager/database/load", path: "file.umb" }),
+  ).toContain("Only legacy");
+  expect(await run(tool, { ...req, confirm_target: "anything" })).toContain("backup");
+  expect(command).not.toHaveBeenCalled();
+  const plan = JSON.parse(z.string().parse(await run(tool, req)));
+  expect(plan).toMatchObject({ source: path, current: state.path, overwrite: true });
+  expect(plan.warning).toContain("Deletes");
+  const apply = { ...req, backup_verified: true, confirm_target: plan.confirm_target };
+  expect(await run(tool, { ...apply, confirm_target: `${action} ${path}` })).toContain("changed");
+  current = { ...state, path: "elsewhere" };
+  expect(await run(tool, apply)).toContain("changed");
+  current = { ...state, enabled: true };
+  expect(await run(tool, apply)).toContain("disable");
+  current = state;
+  detected = "other";
+  expect(await run(tool, apply)).toContain("found-legacy-db-path");
+  detected = path;
+  id = "**Changed";
+  expect(await run(tool, apply)).toContain("changed");
+  expect(writes).toEqual([]);
+  id = "**Example";
+  expect(await run(tool, apply)).toContain("accepted");
+  expect(writes[0]).toContain('name="disk1/Old Manager" and type=directory');
+  expect(writes[0]).toContain(
+    '[/user-manager database get found-legacy-db-path]="/disk1/Old Manager"',
+  );
+  expect(writes[0]).toContain('migrate-legacy-db database-path="/disk1/Old Manager" overwrite=yes');
+  reply = "changed";
+  expect(await run(tool, apply)).toContain("skipped");
+  reply = "failure: legacy database not found";
+  expect(await run(tool, apply)).toContain("may have been deleted");
+  expect(writes).toHaveLength(3);
+});
+test("non-destructive migration accepts a nested source and checks its relative file name", async () => {
+  const action = "/user-manager/database/migrate-legacy-db",
+    path = "/disk1/Old Manager";
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(
+    await run("transfer_routeros_database", {
+      action,
+      path,
+      overwrite: false,
+      backup_verified: true,
+      confirm_target: `${action} ${path}`,
+    }),
+  ).toContain("accepted");
+  expect(command.mock.calls[0]?.[0]).toContain('name="disk1/Old Manager" and type=directory');
+  expect(command.mock.calls[1]?.[0]).toContain('database-path="/disk1/Old Manager" overwrite=no');
+});
 const vpnTool = "transfer_local_vpn_profile";
 const wgText =
   "[Interface]\r\nPrivateKey = never-print-this\r\n# [Peer]\r\n[Peer]\r\nAllowedIPs = 192.0.2.0/24\r\n";

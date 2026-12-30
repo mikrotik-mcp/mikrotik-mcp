@@ -234,15 +234,16 @@ Upload an encrypted .backup or create-and-upload the current configuration. Repl
 
 **Transfer a local Dude or User Manager database** · Risk: **dangerous**
 
-Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a legacy directory without overwrite. Use only a trusted local root file or directory. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.
+Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a trusted local legacy directory. Use a root file for import or export. Migration defaults to overwrite=no. With overwrite=true the router deletes current data before migration. Use the detected legacy directory, disable User Manager and payments and review the new confirmation token. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.
 
-| Parameter         | Required | Definition                                                                                                                                                                        |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`          | Yes      | `{"type":"string","enum":["/dude/export-db","/dude/import-db","/user-manager/database/load","/user-manager/database/migrate-legacy-db"]}`                                         |
-| `path`            | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db\|umb))?$"}`                                                                                               |
-| `confirm_target`  | No       | `{"type":"string"}`                                                                                                                                                               |
-| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter         | Required | Definition                                                                                                                                                                                                      |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`          | Yes      | `{"type":"string","enum":["/dude/export-db","/dude/import-db","/user-manager/database/load","/user-manager/database/migrate-legacy-db"]}`                                                                       |
+| `path`            | Yes      | Trusted local .db or .umb root file, or the legacy User Manager directory. `{"type":"string","maxLength":240,"pattern":"^\\/?[\\p{L}\\p{N}_-][\\p{L}\\p{N}_. -]*(?:\\/[\\p{L}\\p{N}_-][\\p{L}\\p{N}_. -]*)*$"}` |
+| `overwrite`       | No       | Legacy migration only. Deletes current data first, even if migration then fails. Requires a separate verified backup and a fresh preview. `{"type":"boolean"}`                                                  |
+| `confirm_target`  | No       | `{"type":"string"}`                                                                                                                                                                                             |
+| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                                                                                            |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                               |
 
 ## transfer_local_vpn_profile
 

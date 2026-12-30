@@ -12229,6 +12229,11 @@
             "type": "string",
             "pattern": "^[^\\p{Cc}]+$"
           },
+          "backup_verified": {
+            "description": "For /user-manager/database writes only. Confirm a separate verified .umb backup and review the destination service settings.",
+            "type": "boolean",
+            "const": true
+          },
           "confirm_routerboot": {
             "description": "Confirm physical recovery access, a backup and board compatibility. Boot changes may prevent remote access. Network boot may reinstall the OS. Reformat thresholds control irreversible erasure on a physical reset. Overclocking can damage hardware.",
             "type": "boolean"
@@ -12642,6 +12647,7 @@
               "/system/ntp/key",
               "/system/package/local-update/update-package-source",
               "/snmp/community",
+              "/user-manager/database",
               "/system/routerboard/mode-button",
               "/system/routerboard/reset-button",
               "/system/routerboard/wps-button",
@@ -13028,6 +13034,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512
+          },
+          "backup_verified": {
+            "description": "For /user-manager/database writes only. Confirm a separate verified .umb backup and review the destination service settings.",
+            "type": "boolean",
+            "const": true
           },
           "confirm_routerboot": {
             "description": "Confirm physical recovery access, a backup and board compatibility. Boot changes may prevent remote access. Network boot may reinstall the OS. Reformat thresholds control irreversible erasure on a physical reset. Overclocking can damage hardware.",
@@ -16865,6 +16876,7 @@
               "/system/ntp/key",
               "/system/package/local-update/update-package-source",
               "/snmp/community",
+              "/user-manager/database",
               "/system/routerboard/mode-button",
               "/system/routerboard/reset-button",
               "/system/routerboard/wps-button",
@@ -17187,7 +17199,6 @@
               "/interface/wireless/snooper",
               "/interface/bridge/settings",
               "/tool/traffic-generator",
-              "/user-manager/database",
               "/interface/ethernet/switch/acl/policer",
               "/interface/ethernet/switch/egress-vlan-tag",
               "/interface/ethernet/switch/ingress-port-policer",
@@ -78467,7 +78478,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a legacy directory without overwrite. Use only a trusted local root file or directory. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.",
+      "description": "Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a trusted local legacy directory. Use a root file for import or export. Migration defaults to overwrite=no. With overwrite=true the router deletes current data before migration. Use the detected legacy directory, disable User Manager and payments and review the new confirmation token. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -78483,7 +78494,13 @@
           },
           "path": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db|umb))?$"
+            "maxLength": 240,
+            "pattern": "^\\/?[\\p{L}\\p{N}_-][\\p{L}\\p{N}_. -]*(?:\\/[\\p{L}\\p{N}_-][\\p{L}\\p{N}_. -]*)*$",
+            "description": "Trusted local .db or .umb root file, or the legacy User Manager directory."
+          },
+          "overwrite": {
+            "description": "Legacy migration only. Deletes current data first, even if migration then fails. Requires a separate verified backup and a fresh preview.",
+            "type": "boolean"
           },
           "confirm_target": {
             "type": "string"

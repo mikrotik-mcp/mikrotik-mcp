@@ -183,7 +183,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/sms/send": "port channel phone-number smsc message type status-report-request",
   "/tool/wol": "interface mac",
   "/user-manager/database/load": "name",
-  "/user-manager/database/migrate-legacy-db": "database-path",
+  "/user-manager/database/migrate-legacy-db": "database-path overwrite",
   "/routing/filter/test-as-path-regexp": "regexp as-path",
   "/routing/filter/filter-wizard": wizardFields,
   "/special-login/remove": "numbers",

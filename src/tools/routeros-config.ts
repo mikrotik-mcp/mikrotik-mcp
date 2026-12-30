@@ -1,4 +1,5 @@
 import { inactivitySettings, resetGroupPolicy } from "./users";
+import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
 import { gpsInit, gpsCommands } from "./iot-telemetry";
 import { serviceSessions } from "./ip-service";
 import { schedulerReset } from "./scheduler";
@@ -342,6 +343,15 @@ const resetPemHelp =
   "Error: RouterOS 7.26rc4 ignores pem on reset. Use create_certificate to import a public certificate.";
 const certificatePemHelp =
   "Error: RouterOS 7.26rc4 accepts /certificate set pem without replacing the certificate. Use create_certificate for a new public certificate or import_certificate for a certificate and key.";
+const databaseMenu = "/user-manager/database";
+const databaseWarning =
+  "Switching db-path can replace users, RADIUS and payment settings. Verify a separate .umb backup, stop User Manager and disable payments first. Supply db-path and backup_verified=true to apply. Review the selected database and both services immediately afterwards.";
+const databaseBackup = z
+  .literal(true)
+  .optional()
+  .describe(
+    "For /user-manager/database writes only. Confirm a separate verified .umb backup and review the destination service settings.",
+  );
 const properties = z
   .record(
     z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\/g)$/),
@@ -394,6 +404,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
     ...(menu === macsec && {
       macsec: macsecHint,
     }),
+    ...(menu === databaseMenu && { warning: databaseWarning }),
     ...(menu === "/user-manager/payment" &&
       creating && {
         warning:
@@ -1347,6 +1358,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
         .describe("Use 300..4294967295 whole seconds, e.g. 1d."),
     ),
   },
+  [databaseMenu]: { "db-path": managerDirectory },
   "/user-manager": {
     "accounting-port": listenPort,
     "authentication-port": listenPort,
@@ -3695,6 +3707,19 @@ async function applyFields(
     return wifiVersionError(ctx, changes, unset);
 }
 
+/** Read the new path and service flags before reporting a database change as verified. */
+async function writeManagerPath(ctx: ToolContext, command: string, destination: string) {
+  try {
+    const result = (await executeMikrotikCommand(command, ctx)).trim();
+    if (result === "changed")
+      return "Error: User Manager state changed. No database switch attempted.";
+    if (!result && (await inactiveManagerPath(ctx)) === destination)
+      return "Database path accepted and verified. User Manager and payments are disabled. Check accounts, RADIUS ports and advanced settings before enabling.";
+  } catch {
+    // A transport failure can occur after RouterOS has selected the database.
+  }
+  return "Error: Database switch unconfirmed. Immediately check the active path, RADIUS and payment settings before retrying.";
+}
 const settingsCredential = z.string().min(1).max(512).optional();
 const settingsInput = {
   web_private_password: settingsCredential.describe(
@@ -3706,6 +3731,7 @@ const settingsInput = {
   paypal_signature: settingsCredential.describe(
     "User Manager PayPal API signature. Requires paypal-allow=no. May accompany paypal_password.",
   ),
+  backup_verified: databaseBackup,
   confirm_routerboot: confirmRouterBoot,
   confirm_scripts: confirmScripts,
   cmr_identity_secret: cmrIdentity,
@@ -3898,6 +3924,7 @@ const resetInput = {
   hkdf_secret: hkdfSecret,
   ...diskResetInputs,
   ...ponInputs,
+  backup_verified: databaseBackup,
   confirm_routerboot: confirmRouterBoot,
   mtik_key: tagKey.describe(
     "Replacement key for a persistent Bluetooth tag. Disable scanners and repeat the current address, address-type, name and persist=true.",
@@ -4972,6 +4999,8 @@ export const routerConfigTools: ToolModule = [
       const monitor = menu === "/tool/traffic-monitor";
       const eventRow = schedule || monitor;
       const button = fieldChecks[menu] === buttonFields;
+      if (parsed.backup_verified && (menu !== databaseMenu || !properties))
+        return "Error: Supply backup_verified only with User Manager database properties.";
       if (parsed.confirm_routerboot && (menu !== routerBootMenu || !properties))
         return "Error: Supply confirm_routerboot only with RouterBOOT reset properties.";
       if (parsed.confirm_files && (menu !== netinstallRule || !properties))
@@ -5080,6 +5109,7 @@ export const routerConfigTools: ToolModule = [
         (menu === systemDashboard
           ? "Omit uplink-interfaces to clear the dashboard override. An empty string explicitly selects no uplinks."
           : undefined) ??
+        (menu === databaseMenu ? databaseWarning : undefined) ??
         cmrResetWarnings[menu] ??
         tunnelWarning ??
         hardwareResetWarning(menu) ??
@@ -5344,6 +5374,11 @@ export const routerConfigTools: ToolModule = [
         resetArgs = await inspectArguments("/disk/reset", ctx, true);
         if (!resetArgs?.has("parent")) return "Error: Cannot verify disk reset dependencies.";
       }
+      if (
+        menu === databaseMenu &&
+        (!properties["db-path"] || (confirm_target !== undefined && !parsed.backup_verified))
+      )
+        return `Error: ${databaseWarning}`;
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
       if (queue) {
@@ -5604,6 +5639,8 @@ export const routerConfigTools: ToolModule = [
       const args = resetArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
+      if (menu === databaseMenu && args.size !== 1)
+        return "Error: Unexpected database reset fields. Check this RouterOS version.";
       if (menu === routerBootMenu || Object.hasOwn(switchResetFields, menu)) {
         const { values, switches } = fieldsOf(spec);
         if ([...args].some((k) => k !== "numbers" && !values.includes(k) && !switches.includes(k)))
@@ -5687,6 +5724,7 @@ export const routerConfigTools: ToolModule = [
           .raw("and")
           .set("user", properties.user!);
       const snapshot = async () => {
+        if (menu === databaseMenu) return inactiveManagerPath(ctx);
         if (guarded) return guarded.snapshot();
         if (firewall && id) return firewallSnapshot(ctx, path, id);
         if (menu === logActionMenu && id) return logResetState(ctx, id);
@@ -5775,6 +5813,8 @@ export const routerConfigTools: ToolModule = [
         menu === routerBootMenu ? await routerBootResetState(ctx, properties, args) : undefined;
       if (typeof boot === "string") return boot;
       const before = boot?.state ?? (await snapshot());
+      if (!before && menu === databaseMenu)
+        return `Error: Cannot verify the inactive database. ${databaseWarning}`;
       if (!before && cmrRow) return `Error: Check the CMR row ID and current selection. ${warning}`;
       if (!before && (button || menu === healthMenu))
         return `Error: Cannot verify current hardware settings. ${warning}`;
@@ -5854,6 +5894,7 @@ export const routerConfigTools: ToolModule = [
       const circuit = id && isis ? isisReset(menu, id, cmd, before, properties) : undefined;
       if (typeof circuit === "string") return circuit;
       const command =
+        (menu === databaseMenu ? guardManagerDatabase(before, cmd.build()) : undefined) ??
         circuit?.command ??
         route?.command ??
         account?.preview ??
@@ -5885,6 +5926,8 @@ export const routerConfigTools: ToolModule = [
         return JSON.stringify({ menu, id, command, warning, confirm_target: approval });
       if (confirm_target !== approval)
         return "Error: Device, command or target state changed. Preview again.";
+      if (menu === databaseMenu)
+        return writeManagerPath(ctx, command, String(properties["db-path"]));
       if (button) return applyButton(path, command, properties, ctx);
       if (menu === routerBootMenu) return applyRouterBoot(command, properties, ctx);
       if (menu === healthMenu) return applyThermal(command, properties, ctx);
@@ -6193,7 +6236,10 @@ export const routerConfigTools: ToolModule = [
         cmr_identity_secret,
         confirm_scripts,
         confirm_routerboot,
+        backup_verified,
       } = z.object(settingsInput).parse(input);
+      if (backup_verified && (menu !== databaseMenu || !properties))
+        return "Error: Supply backup_verified only with User Manager database properties.";
       const spec = globalSetFields[menu]!;
       const paypal = paypal_password || paypal_signature;
       const cmr = cmrSettings(menu);
@@ -6302,6 +6348,16 @@ export const routerConfigTools: ToolModule = [
       }
       if (trap_community_id && !(await exists("/snmp community", trap_community_id, ctx)))
         return "Error: Refresh /snmp/community and select an existing stable ID.";
+      if (menu === databaseMenu) {
+        if (!backup_verified) return `Error: ${databaseWarning}`;
+        const current = await inactiveManagerPath(ctx);
+        if (!current) return `Error: Cannot verify the inactive database. ${databaseWarning}`;
+        return writeManagerPath(
+          ctx,
+          guardManagerDatabase(current, cmd.build()),
+          String(changes["db-path"]),
+        );
+      }
       const verifySnmp = menu === "/snmp" && (await isRouterOS725OrLater(ctx));
       if (trap_community_id && !verifySnmp) {
         const path = "/snmp community";
@@ -8260,6 +8316,8 @@ export const routerConfigTools: ToolModule = [
                   tool: "reset_routeros_properties",
                   id_required: !Object.hasOwn(resetSettingsFields, a.menu),
                   warning:
+                    (a.menu === databaseMenu ? databaseWarning : undefined) ??
+                    cmrResetWarnings[a.menu] ??
                     resetWarnings[a.menu] ??
                     hardwareResetWarning(a.menu) ??
                     accessWarnings[a.menu] ??

@@ -1318,6 +1318,14 @@ Use an empty `layer-dir` only when unset. For a registry source repeat `remote-i
 
 For `/container/envs` and `/container/mounts`, select a disabled row and repeat `list` and `disabled=true`. For an environment variable repeat `key` and supply the replacement in `env_secret` outside `properties`. An empty string explicitly clears it. For a mount repeat `src` and `dst` and specify `mode` explicitly. Omitting the mode in RouterOS can restore write access. Check every consumer before re-enabling a shared entry. Older versions with `name` in place of `list` or without `disabled` cannot use these resets.
 
+## Switch or migrate a User Manager database
+
+A system backup excludes the [User Manager database](https://manual.mikrotik.com/docs/cli-reference/user-manager/database/). Use `save_user_manager_database` first and verify a separate copy of the sensitive `.umb` file. Schedule downtime, stop User Manager and disable payments. Switching folders can select different users, RADIUS settings and payment settings.
+
+For `/user-manager/database`, specify `properties` with an explicit `db-path` such as `/user-manager5` or `disk1/Branch Office`. Use `configure_routeros_settings` with `confirm_menu`, or preview `reset_routeros_properties` and repeat its `confirm_target`. Both writes require `backup_verified=true`. The path selects a database. It does not copy the existing records. Check the active path, service status, accounts, RADIUS ports and advanced settings immediately after the switch.
+
+To [migrate a v6 database](https://manual.mikrotik.com/docs/cli-reference/user-manager/database/migrate-legacy-db/), preview `transfer_routeros_database` with `action="/user-manager/database/migrate-legacy-db"` and the source directory in `path`. The default `overwrite=false` stops if the current database already contains data. **Setting `overwrite=true` deletes current data before migration.** For replacement, supply the detected `found-legacy-db-path` from `read_routeros_settings`. Verify the destination and an independent backup, then repeat the request with `backup_verified=true` and the preview's `confirm_target`. Check the migrated records before restarting service. If the result is uncertain, inspect both databases before retrying.
+
 ## Reset User Manager entries
 
 Use `reset_routeros_properties` in a maintenance window with User Manager disabled. The tool checks the service state at preview, execution and readback. It never stops the service itself. Disabling User Manager can interrupt authentication. Check all dependent subscribers before enabling it again.

@@ -7,6 +7,7 @@
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
+import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
 import { inspectArguments } from "./_checked-write";
 import { listItemIds } from "./_resolve-rule-id";
 import { projectedRecords } from "./_projected-rows";
@@ -1369,7 +1370,7 @@ export const backupTools: ToolModule = [
     title: "Transfer a local Dude or User Manager database",
     annotations: DANGEROUS,
     description:
-      "Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a legacy directory without overwrite. Use only a trusted local root file or directory. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.",
+      "Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a trusted local legacy directory. Use a root file for import or export. Migration defaults to overwrite=no. With overwrite=true the router deletes current data before migration. Use the detected legacy directory, disable User Manager and payments and review the new confirmation token. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.",
     inputSchema: {
       action: z.enum([
         "/dude/export-db",
@@ -1377,7 +1378,15 @@ export const backupTools: ToolModule = [
         "/user-manager/database/load",
         "/user-manager/database/migrate-legacy-db",
       ]),
-      path: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\.(?:db|umb))?$/),
+      path: managerDirectory.describe(
+        "Trusted local .db or .umb root file, or the legacy User Manager directory.",
+      ),
+      overwrite: z
+        .boolean()
+        .optional()
+        .describe(
+          "Legacy migration only. Deletes current data first, even if migration then fails. Requires a separate verified backup and a fresh preview.",
+        ),
       confirm_target: z.string().optional(),
       backup_verified: z.boolean().optional(),
     },
@@ -1392,17 +1401,78 @@ export const backupTools: ToolModule = [
         .parse(a.action);
       const exporting = action === "/dude/export-db";
       const migrate = action.endsWith("/migrate-legacy-db");
+      if (!migrate && a.overwrite !== undefined)
+        return "Error: Only legacy User Manager migration accepts overwrite.";
       if (
-        migrate ? a.path.includes(".") : !a.path.endsWith(action.endsWith("/load") ? ".umb" : ".db")
+        !migrate &&
+        (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}\.(?:db|umb)$/.test(a.path) ||
+          !a.path.endsWith(action.endsWith("/load") ? ".umb" : ".db"))
       )
         return "Error: Check the database file type.";
+      if (migrate && /\.(?:db|umb)$/i.test(a.path))
+        return "Error: Supply the legacy database directory.";
       const target = `${action} ${a.path}`;
+      if (a.overwrite) {
+        if (a.confirm_target !== undefined && !a.backup_verified)
+          return "Error: Verify a separate .umb backup before replacing current data.";
+        const current = await inactiveManagerPath(ctx);
+        const source = a.path.replace(/^\//, "");
+        if (!current || current.replace(/^\//, "") === source)
+          return "Error: Verify a distinct legacy directory and disable User Manager and payments.";
+        const args = await inspectArguments(action, ctx, true);
+        if (!args?.has("overwrite") || !args.has("database-path"))
+          return "Error: Cannot verify migration overwrite support.";
+        const detected = (
+          await executeMikrotikCommand(
+            ":put [/user-manager database get found-legacy-db-path]",
+            ctx,
+          )
+        ).trim();
+        if (detected.replace(/^\//, "") !== source)
+          return "Error: Select the router's detected found-legacy-db-path to overwrite.";
+        const find = new Cmd("/file find where")
+          .set("name", source)
+          .raw("and type=directory")
+          .build();
+        const id = (await executeMikrotikCommand(`:put [:tostr [${find}]]`, ctx)).trim();
+        if (!validId("/file", id)) return "Error: Verify the detected legacy directory.";
+        const cmd = new Cmd("/user-manager database migrate-legacy-db")
+          .set("database-path", a.path)
+          .bool("overwrite", true);
+        const command = guardManagerDatabase(
+          current,
+          cmd.build(),
+          ` and ([/user-manager database get found-legacy-db-path]=${quoted(detected)}) and ([:tostr [${find}]]=${quoted(id)})`,
+        );
+        const token = fingerprintOf("transfer_routeros_database", ctx.device, [action, command]);
+        if (a.confirm_target === undefined)
+          return JSON.stringify({
+            action,
+            source: a.path,
+            current,
+            overwrite: true,
+            warning:
+              "Deletes current data before migration. Verify an independent .umb backup and set backup_verified=true.",
+            confirm_target: token,
+          });
+        if (a.confirm_target !== token)
+          return "Error: Database, source or confirmation changed. Preview the overwrite again.";
+        try {
+          const reply = (await executeMikrotikCommand(command, ctx, { maxMs: 60000 })).trim();
+          if (reply === "changed") return "Error: Database state changed. Migration skipped.";
+          if (!looksLikeError(reply) && (await inactiveManagerPath(ctx)) === current)
+            return "Migration request accepted. Verify migrated records, RADIUS and payment settings before enabling.";
+        } catch {
+          // RouterOS can delete the previous data before failing to migrate.
+        }
+        return "Error: Migration unconfirmed. Current data may have been deleted. Check records and backup before retrying.";
+      }
       if (
         a.confirm_target !== undefined &&
         (a.confirm_target !== target || (!exporting && !a.backup_verified))
       )
         return "Error: Verify the backup and confirm the exact transfer.";
-      const count = new Cmd("/file print count-only where").set("name", a.path);
+      const count = new Cmd("/file print count-only where").set("name", a.path.replace(/^\//, ""));
       if (migrate) count.raw("and type=directory");
       if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== (exporting ? "0" : "1"))
         return "Error: Path absent or occupied.";

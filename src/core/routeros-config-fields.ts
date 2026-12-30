@@ -1476,6 +1476,7 @@ export const serviceResetFields: FieldMap = {
   "/tool/mac-server/ping": { switches: "enabled" },
 };
 export const resetSettingsFields: FieldMap = {
+  "/user-manager/database": globalSetFields["/user-manager/database"]!,
   "/system/routerboard/mode-button": globalSetFields["/system/routerboard/mode-button"]!,
   "/system/routerboard/reset-button": globalSetFields["/system/routerboard/reset-button"]!,
   "/system/routerboard/wps-button": globalSetFields["/system/routerboard/wps-button"]!,

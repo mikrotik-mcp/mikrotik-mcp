@@ -32,6 +32,7 @@ import {
 import { accountingStatus, portNumber, radiusProtocol, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
+import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import {
   whereClause,
@@ -46,6 +47,36 @@ import { editUmRecord, publicUserFields } from "./um-user-profile";
 import { provisionUserManagerRouter } from "./user-manager-nas";
 
 const NOT_AVAILABLE = "User Manager is not available on this device (package not installed).";
+
+export const managerDirectory = z
+  .string()
+  .max(240)
+  .regex(/^\/?[\p{L}\p{N}_-][\p{L}\p{N}_. -]*(?:\/[\p{L}\p{N}_-][\p{L}\p{N}_. -]*)*$/u)
+  .refine((path) => path.split("/").every((p) => p === p.trim()))
+  .describe(
+    "Use a local directory such as /user-manager5 or disk1/User Manager. Omit trailing slashes and relative path segments.",
+  );
+
+/** A different database can restore different RADIUS and payment settings. Never fetch the credentials. */
+export async function inactiveManagerPath(ctx: ToolContext) {
+  try {
+    const state = JSON.parse(
+      await executeMikrotikCommand(
+        ':put [:serialize to=json options=json.no-string-conversion value={"path"=[/user-manager database get db-path];"enabled"=[/user-manager get enabled];"payments"=[/user-manager advanced get paypal-allow]}]',
+        ctx,
+      ),
+    );
+    if (state?.enabled === false && state.payments === false)
+      return managerDirectory.safeParse(state.path).data;
+  } catch {
+    // Do not infer a stopped service from an absent package or an unreadable database.
+  }
+}
+
+/** Recheck both services and the active database on the router immediately before changing records. */
+export function guardManagerDatabase(current: string, command: string, extra = "") {
+  return `:if (([/user-manager get enabled]=false) and ([/user-manager advanced get paypal-allow]=false) and ([/user-manager database get db-path]=${quoted(current)})${extra}) do={ ${command} } else={ :put "changed" }`;
+}
 
 const accountingId = z
   .string()
