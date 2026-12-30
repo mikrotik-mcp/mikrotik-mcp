@@ -48,6 +48,8 @@ import {
   statusOnlyFlags,
   defaultScripts,
   menuPrintModes,
+  interfacePrintModes,
+  interfaceTypePattern,
   isisPrintModes,
   settingsOidMenus,
   printSelectors,
@@ -780,6 +782,45 @@ export function lookupSelection(
   return { tool: table ? "read_routeros_table" : "read_routeros_settings", args };
 }
 
+/** Retain the native interface layout only when every filter has an exact tool equivalent. */
+function interfacePrintSelection(flags: string[], where: string | undefined) {
+  const args: InvocationExample = {};
+  const modes = flags.filter((flag) => flag !== "show-ids");
+  const [mode] = modes;
+  if (!mode || modes.length !== 1 || flags.length > 2) return;
+  const stats = mode === "stats" || mode === "stats-detail";
+  if (stats) args.detail = mode === "stats-detail";
+  else if (interfacePrintModes.some((format) => format === mode)) args.print_mode = mode;
+  else return;
+  if (flags.includes("show-ids")) {
+    if (mode === "value-list") return;
+    args.show_ids = true;
+  }
+  if (where !== undefined) {
+    const match = tableFilters(where, ["name", "type", "running", "disabled"], "/interface");
+    if (!match || match.id) return;
+    const name = stats ? "name" : "exact_name";
+    for (const { field, value } of match.filters) {
+      if (field === "name" && typeof value === "string" && value && !args[name]) args[name] = value;
+      else if (
+        field === "type" &&
+        typeof value === "string" &&
+        interfaceTypePattern.test(value) &&
+        !args.type_filter
+      )
+        args.type_filter = value;
+      else if (
+        (field === "running" || field === "disabled") &&
+        (value === true || value === "yes") &&
+        !args[`${field}_only`]
+      )
+        args[`${field}_only`] = true;
+      else return;
+    }
+  }
+  return { tool: stats ? "get_interface_stats" : "list_interfaces", args };
+}
+
 /** Preserve exact IS-IS table, layout and filters in the suggested invocation. */
 function isisPrintSelection(
   menu: string,
@@ -820,6 +861,10 @@ export function printSelection(
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
+  if (menu === "/interface") {
+    const selection = interfacePrintSelection(tokens.slice(pos + 1), where);
+    if (selection) return selection;
+  }
   if (dedicatedOperations.get(`${menu}/print`) === "list_isis_instances") {
     const selection = isisPrintSelection(menu, tokens.slice(pos + 1), where);
     if (selection) return { tool: "list_isis_instances", args: selection };

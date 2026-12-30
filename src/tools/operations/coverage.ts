@@ -4,6 +4,7 @@ import {
   filterById,
   tableQueryFields,
   menuPrintModes,
+  interfacePrintModes,
   isisPrintModes,
   settingsOidMenus,
   printSelectors,
@@ -65,7 +66,6 @@ export type Operation = z.infer<typeof operation>;
 // Exact read operations only. A matching menu does not imply support for arbitrary arguments.
 const reads = new Map(
   Object.entries({
-    "/interface": "list_interfaces",
     "/interface/bridge/port": "list_bridge_ports",
     "/interface/bridge/vlan": "list_bridge_vlans",
     "/ip/address": "list_ip_addresses",
@@ -520,7 +520,23 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   }
   if (op === "print") {
     const tool = reads.get(menu);
-    if (tool && tool !== dedicated) result.push({ path, tool, source: "dedicated", fields: [] });
+    if (menu === "/interface") {
+      result.push(
+        {
+          path,
+          tool: "list_interfaces",
+          source: "dedicated",
+          fields: [...interfacePrintModes, "show-ids", "where"],
+        },
+        {
+          path,
+          tool: "get_interface_stats",
+          source: "dedicated",
+          fields: ["stats", "stats-detail", "show-ids", "where"],
+        },
+      );
+    } else if (tool && tool !== dedicated)
+      result.push({ path, tool, source: "dedicated", fields: [] });
     const file = menu === "/file" ? ["path", "recursive", "relative", "show-hidden"] : [];
     if (file.length) add("list_files", [...file, "where"]);
     const config = valueSourceMenus.has(menu) ? ["config"] : [];

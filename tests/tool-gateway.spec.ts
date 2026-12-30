@@ -459,6 +459,21 @@ describe("find_tools", () => {
     ],
     ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
     [
+      "/interface print show-ids brief where type=macvlan and disabled",
+      "list_interfaces",
+      { print_mode: "brief", show_ids: true, type_filter: "macvlan", disabled_only: true },
+    ],
+    [
+      "/interface/print value-list where name=Office",
+      "list_interfaces",
+      { print_mode: "value-list", exact_name: "Office" },
+    ],
+    [
+      "/interface print stats-detail show-ids where type=vxlan and running=yes",
+      "get_interface_stats",
+      { detail: true, show_ids: true, type_filter: "vxlan", running_only: true },
+    ],
+    [
       "/interface print stats where name=wan",
       "get_interface_stats",
       { name: "wan", detail: false },

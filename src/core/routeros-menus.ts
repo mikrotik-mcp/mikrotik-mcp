@@ -1110,6 +1110,9 @@ export const settingsOidMenus = new Set([
   "/system/health/settings",
 ]);
 
+// RouterOS reports device-dependent type labels such as bond, macvlan and vxlan.
+export const interfaceTypePattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+export const interfacePrintModes = ["brief", "detail", "terse", "value-list"] as const;
 export const isisPrintModes = ["detail", "terse", "value-list"] as const;
 export const printModes = [
   "basic",

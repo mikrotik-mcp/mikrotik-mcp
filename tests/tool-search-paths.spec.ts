@@ -101,6 +101,22 @@ test("positional and named get selectors preserve every public property and row 
   }
 });
 
+test("interface layout selection keeps exact filters or declines the whole example", () => {
+  expect(printSelection('/interface print terse where name="WAN A" and running')).toEqual({
+    tool: "list_interfaces",
+    args: { print_mode: "terse", exact_name: "WAN A", running_only: true },
+  });
+  for (const suffix of [
+    "detail terse",
+    "value-list show-ids",
+    "brief where type=ether and type=bond",
+    "terse where running=no",
+    "detail where name=test and !disabled",
+    "brief where .id=*A",
+  ])
+    expect(printSelection(`/interface print ${suffix}`)).toBeUndefined();
+});
+
 test("show-ids keeps public columns with their rows on every inventory table", () => {
   for (const [menu, fields] of Object.entries(tableQueryFields)) {
     const field = fields.split(",")[0]!;

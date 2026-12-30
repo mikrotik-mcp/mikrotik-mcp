@@ -7,29 +7,15 @@
       "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
       "type": "boolean"
     },
-    "type_filter": {
-      "description": "RouterOS interface type, e.g. 'ether', 'bridge'",
+    "print_mode": {
+      "description": "Native layout. Omit the detail and terse flags when choosing a layout. Terse is limited to 100 rows and 16 KiB.",
       "type": "string",
-      "enum": [
-        "ether",
-        "wg",
-        "bridge",
-        "vlan",
-        "pppoe-out",
-        "pppoe-server",
-        "ovpn-in",
-        "ovpn-out",
-        "gre-tunnel",
-        "ipip-tunnel",
-        "eoip-tunnel",
-        "veth",
-        "wifi",
-        "wireless",
-        "lte",
-        "loopback",
-        "sfp",
-        "sfp-sfpplus"
-      ]
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "type_filter": {
+      "description": "Exact RouterOS type label, e.g. ether, wg, bond, macvlan, vxlan or vrrp.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
     },
     "exact_name": {
       "description": "Exact interface name. Use instead of name_filter.",

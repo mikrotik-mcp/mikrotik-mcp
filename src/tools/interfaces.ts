@@ -1,4 +1,5 @@
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
+import { interfacePrintModes, interfaceTypePattern } from "../core/routeros-menus";
 /** Generic interfaces — `/interface`. */
 import { terse, tersePrint } from "./_terse";
 import { redactSecrets } from "../utils/redact-secrets";
@@ -19,26 +20,11 @@ const flagTargets = z
   .min(1)
   .max(16);
 
-const InterfaceType = z.enum([
-  "ether",
-  "wg",
-  "bridge",
-  "vlan",
-  "pppoe-out",
-  "pppoe-server",
-  "ovpn-in",
-  "ovpn-out",
-  "gre-tunnel",
-  "ipip-tunnel",
-  "eoip-tunnel",
-  "veth",
-  "wifi",
-  "wireless",
-  "lte",
-  "loopback",
-  "sfp",
-  "sfp-sfpplus",
-]);
+const interfaceType = z
+  .string()
+  .regex(interfaceTypePattern)
+  .optional()
+  .describe("Exact RouterOS type label, e.g. ether, wg, bond, macvlan, vxlan or vrrp.");
 
 async function verify(name: string, ctx: Parameters<typeof executeMikrotikCommand>[1]) {
   return redactSecrets(
@@ -53,14 +39,18 @@ export const interfaceTools: ToolModule = [
     annotations: READ,
     description:
       "List all interfaces (`/interface print`) — the primary discovery tool for every interface name, type, and running state on the device (ethernet, bridge, WireGuard, PPPoE, VLAN, WiFi, SFP, LTE, loopback). " +
-      "Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. Use exact_name to avoid partial matches, detail for properties and show_ids for stable IDs. " +
+      "Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. Use exact_name for equality, print_mode for the layout and show_ids for stable IDs except in value-list. " +
       "For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. " +
       "Returns name, type, MAC, MTU, and running/disabled state for each matched interface.",
     inputSchema: {
       terse,
-      type_filter: InterfaceType.optional().describe(
-        "RouterOS interface type, e.g. 'ether', 'bridge'",
-      ),
+      print_mode: z
+        .enum(interfacePrintModes)
+        .optional()
+        .describe(
+          "Native layout. Omit the detail and terse flags when choosing a layout. Terse is limited to 100 rows and 16 KiB.",
+        ),
+      type_filter: interfaceType,
       exact_name: z
         .string()
         .min(1)
@@ -82,9 +72,14 @@ export const interfaceTools: ToolModule = [
       if (a.running_only) filters.push("running=yes");
       if (a.disabled_only) filters.push("disabled=yes");
 
-      if (a.terse) return tersePrint("/interface", whereClause(filters), ctx, a.show_ids);
-      const cmd = new Cmd("/interface print");
-      if (a.detail) cmd.raw("detail");
+      if (a.print_mode && (a.terse || a.detail))
+        return "Error: Choose print_mode or the legacy detail and terse flags.";
+      const layout = a.print_mode ?? (a.terse ? "terse" : a.detail ? "detail" : undefined);
+      if (layout === "value-list" && a.show_ids)
+        return "Error: RouterOS omits IDs in value-list. Choose brief, detail or terse with show_ids.";
+      if (layout === "terse")
+        return tersePrint("/interface", whereClause(filters), ctx, a.show_ids);
+      const cmd = new Cmd("/interface print").raw(layout);
       if (a.show_ids) cmd.raw("show-ids");
       const result = await executeMikrotikCommand(
         cmd.raw(whereClause(filters).trim()).build().trim(),
@@ -131,10 +126,13 @@ export const interfaceTools: ToolModule = [
     inputSchema: {
       name: z.string().optional().describe("Exact interface name, e.g. 'ether3' or 'gre-nl2'"),
       name_filter: z.string().optional().describe("Partial interface name regex/substring match"),
-      type_filter: InterfaceType.optional().describe(
-        "RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in'",
-      ),
+      type_filter: interfaceType,
       running_only: z.boolean().default(false),
+      disabled_only: z.boolean().default(false),
+      show_ids: z
+        .boolean()
+        .default(false)
+        .describe("Show stable RouterOS row IDs with the counters."),
       detail: z
         .boolean()
         .default(true)
@@ -150,14 +148,16 @@ export const interfaceTools: ToolModule = [
       if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
       if (a.running_only) filters.push("running=yes");
 
-      const mode = a.detail ? "stats-detail" : "stats";
-      const result = await executeMikrotikCommand(
-        `/interface print ${mode}${whereClause(filters)}`,
-        ctx,
-      );
+      if (a.disabled_only) filters.push("disabled=yes");
+      const cmd = new Cmd("/interface print")
+        .raw(a.detail ? "stats-detail" : "stats")
+        .raw(a.show_ids ? "show-ids" : undefined)
+        .raw(whereClause(filters).trim());
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Interface statistics unavailable.";
       return isEmpty(result)
         ? "No interface statistics found matching the criteria."
-        : `INTERFACE STATS:\n\n${result}`;
+        : `INTERFACE STATS:\n\n${redactSecrets(result)}`;
     },
   }),
 

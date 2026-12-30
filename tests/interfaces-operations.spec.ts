@@ -12,6 +12,40 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test("native interface layouts retain type, row scope and redaction", async () => {
+  command.mockResolvedValue('name=lab password="hidden"');
+  for (const print_mode of ["brief", "detail", "value-list", "terse"]) {
+    const result = await run("list_interfaces", {
+      print_mode,
+      type_filter: "macvlan",
+      disabled_only: true,
+    });
+    expect(result).not.toContain("hidden");
+    const cmd = command.mock.lastCall![0];
+    expect(cmd).toContain(`/interface print ${print_mode}`);
+    expect(cmd).toContain('where type="macvlan" disabled=yes');
+    if (print_mode === "terse") expect(cmd).toContain("[:pick $ids 0 100]");
+  }
+  await run("get_interface_stats", { type_filter: "bond", show_ids: true, disabled_only: true });
+  expect(command.mock.lastCall![0]).toBe(
+    '/interface print stats-detail show-ids where type="bond" disabled=yes',
+  );
+  command.mockResolvedValue("failure: no such interface");
+  expect(await run("get_interface_stats")).toMatch(/^Error:/);
+});
+
+test("incompatible interface formats and invalid type labels never reach RouterOS", async () => {
+  for (const args of [
+    { print_mode: "value-list", show_ids: true },
+    { print_mode: "brief", detail: true },
+    { print_mode: "detail", terse: true },
+  ])
+    expect(await run("list_interfaces", args)).toMatch(/^Error:/);
+  for (const tool of ["list_interfaces", "get_interface_stats"])
+    await expect(run(tool, { type_filter: 'ether"; /quit' })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("interface exact match, detail and IDs are opt in", async () => {
   command.mockResolvedValue("0 ether1");
   await run("list_interfaces");

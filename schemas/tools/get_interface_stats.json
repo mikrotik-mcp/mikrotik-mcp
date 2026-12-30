@@ -12,31 +12,21 @@
       "type": "string"
     },
     "type_filter": {
-      "description": "RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in'",
+      "description": "Exact RouterOS type label, e.g. ether, wg, bond, macvlan, vxlan or vrrp.",
       "type": "string",
-      "enum": [
-        "ether",
-        "wg",
-        "bridge",
-        "vlan",
-        "pppoe-out",
-        "pppoe-server",
-        "ovpn-in",
-        "ovpn-out",
-        "gre-tunnel",
-        "ipip-tunnel",
-        "eoip-tunnel",
-        "veth",
-        "wifi",
-        "wireless",
-        "lte",
-        "loopback",
-        "sfp",
-        "sfp-sfpplus"
-      ]
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
     },
     "running_only": {
       "default": false,
+      "type": "boolean"
+    },
+    "disabled_only": {
+      "default": false,
+      "type": "boolean"
+    },
+    "show_ids": {
+      "default": false,
+      "description": "Show stable RouterOS row IDs with the counters.",
       "type": "boolean"
     },
     "detail": {

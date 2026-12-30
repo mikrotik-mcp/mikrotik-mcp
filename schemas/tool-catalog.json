@@ -17377,7 +17377,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all interfaces (`/interface print`) — the primary discovery tool for every interface name, type, and running state on the device (ethernet, bridge, WireGuard, PPPoE, VLAN, WiFi, SFP, LTE, loopback). Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. Use exact_name to avoid partial matches, detail for properties and show_ids for stable IDs. For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. Returns name, type, MAC, MTU, and running/disabled state for each matched interface.",
+      "description": "List all interfaces (`/interface print`) — the primary discovery tool for every interface name, type, and running state on the device (ethernet, bridge, WireGuard, PPPoE, VLAN, WiFi, SFP, LTE, loopback). Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. Use exact_name for equality, print_mode for the layout and show_ids for stable IDs except in value-list. For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. Returns name, type, MAC, MTU, and running/disabled state for each matched interface.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17386,29 +17386,15 @@
             "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
             "type": "boolean"
           },
-          "type_filter": {
-            "description": "RouterOS interface type, e.g. 'ether', 'bridge'",
+          "print_mode": {
+            "description": "Native layout. Omit the detail and terse flags when choosing a layout. Terse is limited to 100 rows and 16 KiB.",
             "type": "string",
-            "enum": [
-              "ether",
-              "wg",
-              "bridge",
-              "vlan",
-              "pppoe-out",
-              "pppoe-server",
-              "ovpn-in",
-              "ovpn-out",
-              "gre-tunnel",
-              "ipip-tunnel",
-              "eoip-tunnel",
-              "veth",
-              "wifi",
-              "wireless",
-              "lte",
-              "loopback",
-              "sfp",
-              "sfp-sfpplus"
-            ]
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "type_filter": {
+            "description": "Exact RouterOS type label, e.g. ether, wg, bond, macvlan, vxlan or vrrp.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
           },
           "exact_name": {
             "description": "Exact interface name. Use instead of name_filter.",
@@ -17484,31 +17470,21 @@
             "type": "string"
           },
           "type_filter": {
-            "description": "RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in'",
+            "description": "Exact RouterOS type label, e.g. ether, wg, bond, macvlan, vxlan or vrrp.",
             "type": "string",
-            "enum": [
-              "ether",
-              "wg",
-              "bridge",
-              "vlan",
-              "pppoe-out",
-              "pppoe-server",
-              "ovpn-in",
-              "ovpn-out",
-              "gre-tunnel",
-              "ipip-tunnel",
-              "eoip-tunnel",
-              "veth",
-              "wifi",
-              "wireless",
-              "lte",
-              "loopback",
-              "sfp",
-              "sfp-sfpplus"
-            ]
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
           },
           "running_only": {
             "default": false,
+            "type": "boolean"
+          },
+          "disabled_only": {
+            "default": false,
+            "type": "boolean"
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Show stable RouterOS row IDs with the counters.",
             "type": "boolean"
           },
           "detail": {
