@@ -8,7 +8,7 @@
       "enum": ["head", "tail", "read", "tree"]
     },
     "as_value": {
-      "description": "Read mode only. Return untrusted data without CLI formatting. Preserves whitespace and numeric strings. RouterOS 6 supports files up to 4095 bytes.",
+      "description": "Return untrusted lines for head or tail, or data for read. Preserves whitespace and numeric strings. Legacy previews require files up to 4095 bytes.",
       "type": "boolean"
     },
     "filename": {

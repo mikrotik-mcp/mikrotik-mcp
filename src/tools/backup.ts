@@ -524,6 +524,30 @@ async function resetRouterFile(
   return uncertain;
 }
 
+/** Older releases have no head or tail. Select lines only from a complete, bounded file. */
+async function legacyFileLines(
+  find: string,
+  count: number,
+  tail: boolean,
+  numbered: boolean,
+  ctx: ToolContext,
+) {
+  const cmd = new Cmd(`:local f [${find}]; :local size [/file get $f size];`)
+    .raw(':if ($size>4095) do={ :error "File exceeds preview limit" };')
+    .raw(
+      ':local v [/file get $f contents]; :if ([:len $v]!=$size) do={ :error "Incomplete file" };',
+    )
+    .raw(':put ([:len $v] . ":" . $v . ",")');
+  const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+  const [file] = z.tuple([z.object({ data: z.string() })]).parse(legacyRows(raw, ["data"]));
+  const lines = file.data.split(/\r\n?|\n/);
+  if (lines.at(-1) === "") lines.pop();
+  const start = tail ? Math.max(0, lines.length - count) : 0;
+  return lines
+    .slice(start, start + count)
+    .map((line, i) => (numbered ? `${start + i + 1}: ${line}` : line));
+}
+
 export const backupTools: ToolModule = [
   defineTool({
     name: "list_files",
@@ -1186,7 +1210,7 @@ export const backupTools: ToolModule = [
         .boolean()
         .optional()
         .describe(
-          "Read mode only. Return untrusted data without CLI formatting. Preserves whitespace and numeric strings. RouterOS 6 supports files up to 4095 bytes.",
+          "Return untrusted lines for head or tail, or data for read. Preserves whitespace and numeric strings. Legacy previews require files up to 4095 bytes.",
         ),
       filename: z
         .string()
@@ -1211,12 +1235,14 @@ export const backupTools: ToolModule = [
     async handler(a, ctx) {
       const tree = a.mode === "tree";
       const chunk = a.mode === "read";
+      const lineMode = !tree && !chunk;
       if (
         tree === (a.filename !== undefined) ||
         ((tree || chunk) && (a.lines !== undefined || a.numbered !== undefined)) ||
-        (!chunk && (a.bytes !== undefined || a.offset !== undefined || a.as_value !== undefined))
+        (tree && a.as_value !== undefined) ||
+        (!chunk && (a.bytes !== undefined || a.offset !== undefined))
       )
-        return "Error: Provide a text filename except in tree mode. Use lines and numbered for head or tail and bytes, offset or as_value for read.";
+        return "Error: Provide a text filename except in tree mode. Use lines and numbered for head or tail and bytes or offset for read. Tree has no as_value.";
       const cmd = new Cmd(
         tree
           ? "/file recursive-print"
@@ -1243,11 +1269,11 @@ export const backupTools: ToolModule = [
             .set("n", a.lines ?? 10)
             .switch("numbered", a.numbered);
       }
-      const legacy = chunk && (await isRouterOS6(ctx));
+      const legacy = !tree && (await isRouterOS6(ctx));
       const offset = a.offset ?? 0;
       const file = new Cmd("/file find where").set("name", a.filename).build();
       let request = a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build();
-      if (legacy) {
+      if (legacy && chunk) {
         const read = `[:pick [/file get $f contents] ${offset} ${offset + (a.bytes ?? 1024)}]`;
         request = new Cmd(`:local f [${file}]; :local size [/file get $f size];`)
           .raw(
@@ -1258,9 +1284,27 @@ export const backupTools: ToolModule = [
       }
       const failure = "Error: File preview failed. Verify version, file and offset.";
       let result: string;
+      let lines: string[] | undefined;
       try {
-        result = await executeMikrotikCommand(request, ctx, { maxMs: 10000 });
-        if (a.as_value) {
+        result =
+          legacy && lineMode ? "" : await executeMikrotikCommand(request, ctx, { maxMs: 10000 });
+        if (lineMode) {
+          const count = a.lines ?? 10;
+          if (
+            legacy ||
+            /^bad command name (?:head|tail) \(line \d+ column \d+\)$/i.test(result.trim())
+          ) {
+            lines = await legacyFileLines(file, count, a.mode === "tail", !!a.numbered, ctx);
+          } else if (a.as_value) {
+            const value: unknown = JSON.parse(result);
+            // RouterOS returns [] for an empty file and {lines:[""]} for a blank line.
+            lines =
+              Array.isArray(value) && !value.length
+                ? []
+                : z.object({ lines: z.array(z.string()).max(count) }).parse(value).lines;
+          }
+          if (lines) result = lines.join("\n");
+        } else if (a.as_value) {
           const chunkResult = z.object({ data: z.string() });
           result = legacy
             ? z.tuple([chunkResult]).parse(legacyRows(result, ["data"]))[0].data
@@ -1287,15 +1331,26 @@ export const backupTools: ToolModule = [
         omitted = Number(count) > 100;
         result = lines.join("\n");
       }
-      if (!a.as_value && looksLikeError(result)) return failure;
+      if (!a.as_value && !lines && looksLikeError(result)) return failure;
       if (/-----BEGIN [^-]*PRIVATE KEY-----/.test(result))
         return "Error: Refusing to display private material.";
-      const safe = redactSecrets(result);
+      // Number prefixes hide labels such as "password:" from anchored redaction rules.
+      const safe = a.numbered
+        ? redactSecrets(result).replace(
+            /^([ \t]*\d+: )([^\r\n]*)/gm,
+            (_, prefix: string, body: string) => prefix + redactSecrets(body),
+          )
+        : redactSecrets(result);
       const text = safe.slice(0, 4096);
       const truncated = omitted || safe.length > 4096;
       if (a.as_value) {
         // Validated file text may itself contain RouterOS error messages.
-        const data = { mode: a.mode, data: text, untrusted: true, truncated };
+        const data = {
+          mode: a.mode,
+          ...(lines ? { lines: lines.length ? text.split("\n") : [] } : { data: text }),
+          untrusted: true,
+          truncated,
+        };
         return { text: JSON.stringify(data), structuredContent: data, isError: false };
       }
       return JSON.stringify({ mode: a.mode, untrusted_text: text, truncated });

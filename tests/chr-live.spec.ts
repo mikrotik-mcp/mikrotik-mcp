@@ -1206,6 +1206,17 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
         as_value: true,
       }),
     ).toContain("chr");
+    for (const mode of ["head", "tail"]) {
+      expect(
+        await call("preview_router_file", {
+          mode,
+          filename,
+          lines: 1,
+          numbered: true,
+          as_value: true,
+        }),
+      ).toContain("1: testchr");
+    }
     await call("manage_router_file", {
       action: "rename",
       source: filename,

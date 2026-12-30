@@ -503,6 +503,8 @@ test("legacy profiles reject unsupported switches and byte reads verify the comp
 test("fixed read commands advertise only public fields and their native switches", async () => {
   for (const [menu, operation, tool, selector, fields] of [
     ["/tool", "profile", "profile_cpu", "cpu", "name cpu usage"],
+    ["/file", "head", "preview_router_file", "filename", "lines"],
+    ["/file", "tail", "preview_router_file", "filename", "lines"],
     ["/file", "read", "preview_router_file", "filename", "data"],
     ["/routing/rpki", "rpki-query", "query_rpki_prefix", "prefix", "results"],
     ["/routing/rpki", "rpki-check", "query_rpki_prefix", "origin_as", "result"],
@@ -514,7 +516,7 @@ test("fixed read commands advertise only public fields and their native switches
       tool,
       selector_key: selector,
       id_required: false,
-      fixed_arguments: operation === "read" ? { mode: "read", as_value: true } : { as_value: true },
+      fixed_arguments: menu === "/file" ? { mode: operation, as_value: true } : { as_value: true },
     });
     expect(doc.fields).toEqual(fields.split(" ").map((name) => ({ name })));
     expect(cliToolForQuery(path)).toBe(tool);
@@ -699,6 +701,47 @@ test("dashboard show uses the verified Wi-Fi selection before sampling", async (
   expect(command.mock.calls[3]?.[0]).not.toContain("interface=");
 });
 
+test.each([
+  ["show-clients", 7, "dhcp-hostname"],
+  ["show-logs", 9, "auth-type"],
+] as const)(
+  "discover Wi-Fi %s columns and the required network authorization",
+  async (operation, count, field) => {
+    const menu = "/interface/wifi/dashboard",
+      action = `${menu}/${operation}`;
+    const describe = (live: boolean) => run("describe_routeros_fields", { menu, operation, live });
+    const doc = JSON.parse(z.string().parse(await describe(false)));
+    expect(doc.monitor).toEqual({
+      tool: "read_routeros_dashboard",
+      action,
+      id_required: true,
+      selector_key: "request.id",
+      fixed_arguments: { request: { action } },
+    });
+    expect(doc.warning).toContain("authorized_network=true");
+    expect(doc.fields).toHaveLength(count);
+    expect(bindings(action, [])[0]?.fields).toEqual(
+      expect.arrayContaining([
+        "freeze-frame-interval",
+        "duration",
+        "as-value",
+        "without-paging",
+        "proplist",
+      ]),
+    );
+    command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
+    const live = JSON.parse(z.string().parse(await describe(true)));
+    expect(live.fields).toContainEqual({
+      name: field,
+      advertised: true,
+      input_key: "request.proplist",
+    });
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `/interface wifi dashboard ${operation} proplist=`,
+    );
+  },
+);
+
 test("system dashboard preserves formatted usage and uptime and rejects cross-menu controls", async () => {
   const tool = "read_routeros_dashboard",
     action = "/system/dashboard/show";
@@ -715,7 +758,7 @@ test("system dashboard preserves formatted usage and uptime and rejects cross-me
       request: {
         action: "/interface/wifi/dashboard/show-logs",
         id: "all",
-        duration: "2s",
+        interval: "2s",
         authorized_network: true,
       },
     }),

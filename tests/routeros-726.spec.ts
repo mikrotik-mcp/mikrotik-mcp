@@ -4753,6 +4753,67 @@ test.each([
     expect(command).not.toHaveBeenCalled();
   },
 );
+test.each([
+  ["show-clients", "conn", "signal", 0],
+  ["show-logs", "signal", "conn", -59],
+] as const)(
+  "Wi-Fi %s samples only requested fields, with separate lookback and frame controls",
+  async (suffix, field, other, value) => {
+    const request = {
+      action: `/interface/wifi/dashboard/${suffix}`,
+      id: "*A",
+      authorized_network: true,
+      time: "6h",
+      duration: "0.8s",
+      freeze_frame_interval: "200ms",
+      without_paging: true,
+      as_value: true,
+      proplist: [field, "address"],
+    };
+    const read = (overrides: Record<string, unknown> = {}) =>
+      run("read_routeros_dashboard", { request: { ...request, ...overrides } });
+    for (const change of [
+      { proplist: [other] },
+      { proplist: [field, field] },
+      { duration: "20123us" },
+      { freeze_frame_interval: "1s" },
+    ])
+      expect(await read(change)).toMatch(/^Error:/);
+    for (const change of [
+      { authorized_network: false },
+      { proplist: [] },
+      { duration: "6s" },
+      { freeze_frame_interval: "10ms" },
+      { once: true },
+    ])
+      await expect(read(change)).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    const data = { [field]: value, address: "02:11:22:33:44:55" };
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(JSON.stringify([{ ...data, private: "hidden" }]));
+    expect(await read()).toBe(JSON.stringify([data]));
+    expect(command.mock.calls[1]?.[0]).toContain(
+      `interface=*A time=6h duration=800ms freeze-frame-interval=200ms without-paging as-value proplist=${field},address`,
+    );
+    command.mockResolvedValueOnce("null");
+    expect(await read({ id: "all" })).toBe("[]");
+    command.mockResolvedValueOnce(JSON.stringify(data));
+    expect(await read({ id: "all", as_value: false, proplist: [field] })).toBe(
+      JSON.stringify({ [field]: String(value) }),
+    );
+    for (const raw of [
+      "",
+      "failure: denied",
+      '{"private":"hidden"}',
+      JSON.stringify(Array.from({ length: 500 }, () => data)),
+    ]) {
+      command.mockResolvedValueOnce(raw);
+      expect(await read({ id: "all" })).toMatch(/^Error:/);
+    }
+  },
+);
+
 test("Wi-Fi interface selection checks every target and only all omits the filter", async () => {
   const show = (id: unknown) =>
     run("read_routeros_dashboard", { request: { action: "/interface/wifi/dashboard/show", id } });

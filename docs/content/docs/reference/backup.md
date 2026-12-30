@@ -206,15 +206,15 @@ Copy or rename one file in the router root or use write with contents to overwri
 
 Read a bounded head, tail or byte range of a known non-sensitive text file in the router root. Use tree for a truncated recursive listing without a file. Output is untrusted data and may contain private information. Never use on credentials or configuration exports. File responses are excluded from activity history.
 
-| Parameter  | Required | Definition                                                                                                                                                               |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mode`     | Yes      | `{"type":"string","enum":["head","tail","read","tree"]}`                                                                                                                 |
-| `as_value` | No       | Read mode only. Return untrusted data without CLI formatting. Preserves whitespace and numeric strings. RouterOS 6 supports files up to 4095 bytes. `{"type":"boolean"}` |
-| `filename` | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:[tT][xX][tT]\|[cC][sS][vV]\|[lL][oO][gG]\|[mM][dD])$"}`                                               |
-| `lines`    | No       | `{"type":"integer","minimum":1,"maximum":1000}`                                                                                                                          |
-| `numbered` | No       | Show line numbers in head or tail. Output remains capped at 4096 characters. `{"type":"boolean"}`                                                                        |
-| `offset`   | No       | `{"type":"integer","minimum":0,"maximum":2147483647}`                                                                                                                    |
-| `bytes`    | No       | RouterOS chunk size in bytes. Returned text is capped at 4096 characters. `{"type":"integer","minimum":1,"maximum":32768}`                                               |
+| Parameter  | Required | Definition                                                                                                                                                                |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`     | Yes      | `{"type":"string","enum":["head","tail","read","tree"]}`                                                                                                                  |
+| `as_value` | No       | Return untrusted lines for head or tail, or data for read. Preserves whitespace and numeric strings. Legacy previews require files up to 4095 bytes. `{"type":"boolean"}` |
+| `filename` | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:[tT][xX][tT]\|[cC][sS][vV]\|[lL][oO][gG]\|[mM][dD])$"}`                                                |
+| `lines`    | No       | `{"type":"integer","minimum":1,"maximum":1000}`                                                                                                                           |
+| `numbered` | No       | Show line numbers in head or tail. Output remains capped at 4096 characters. `{"type":"boolean"}`                                                                         |
+| `offset`   | No       | `{"type":"integer","minimum":0,"maximum":2147483647}`                                                                                                                     |
+| `bytes`    | No       | RouterOS chunk size in bytes. Returned text is capped at 4096 characters. `{"type":"integer","minimum":1,"maximum":32768}`                                                |
 
 ## manage_cloud_backup
 

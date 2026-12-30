@@ -299,10 +299,71 @@ test("structured chunks keep file whitespace and error-like text without leaking
     expect(await run("preview_router_file", input)).toMatch(/^Error/);
   }
   command.mockClear();
-  expect(
-    await run("preview_router_file", { mode: "head", filename: "stats.txt", as_value: true }),
-  ).toMatch(/^Error/);
+  expect(await run("preview_router_file", { mode: "tree", as_value: true })).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
+});
+
+test.each(["head", "tail"])(
+  "structured %s preserves lines and masks numbered secrets",
+  async (mode) => {
+    const request = { mode, filename: "stats.txt", lines: 3, as_value: true };
+    for (const lines of [[], [""], [" 001 ", "", "رشت"], ["failure: example"]]) {
+      command
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(lines.length ? JSON.stringify({ lines, ignore: "private" }) : "[]");
+      const result = await run("preview_router_file", request);
+      expect(result).toMatchObject({
+        isError: false,
+        structuredContent: { mode, lines, untrusted: true, truncated: false },
+      });
+      expect(JSON.stringify(result)).not.toContain("private");
+    }
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce('{"lines":["8: password: hidden","9: password=hidden","10: ok"]}');
+    const safe = await run("preview_router_file", { ...request, numbered: true });
+    expect(safe).toMatchObject({
+      structuredContent: { lines: ["8: password: ***", '9: password="***"', "10: ok"] },
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `[/file ${mode} number=stats.txt n=3 numbered as-value]`,
+    );
+    expect(JSON.stringify(safe)).not.toContain("hidden");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(JSON.stringify({ lines: ["x".repeat(4095), "y"] }));
+    expect(await run("preview_router_file", request)).toMatchObject({
+      structuredContent: { lines: ["x".repeat(4095), ""], truncated: true },
+    });
+    for (const raw of [
+      "null",
+      "[{}]",
+      '{"lines":[1]}',
+      '{"lines":["a","b","c","d"]}',
+      '{"lines":["1: -----BEGIN PRIVATE KEY-----"]}',
+    ]) {
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce(raw);
+      expect(await run("preview_router_file", request)).toMatch(/^Error:/);
+    }
+  },
+);
+
+test("older routers select and number complete files only when the verb is absent", async () => {
+  const input = { mode: "tail", filename: "stats.txt", lines: 2, numbered: true, as_value: true };
+  const missing = "bad command name tail (line 1 column 73)";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(missing)
+    .mockResolvedValueOnce("8:a\r\n\nxyz\n,");
+  expect(await run("preview_router_file", input)).toMatchObject({
+    structuredContent: { lines: ["2: ", "3: xyz"] },
+  });
+  expect(command.mock.calls[2]?.[0]).toContain("$size>4095");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(missing).mockResolvedValueOnce("8:abc,");
+  expect(await run("preview_router_file", input)).toMatch(/^Error:/);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: no permissions");
+  expect(await run("preview_router_file", input)).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(8);
 });
 
 test("file preview refuses traversal and unrelated mode arguments", async () => {

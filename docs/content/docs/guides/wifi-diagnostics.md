@@ -41,12 +41,21 @@ For an authorized network, [`show-logs`](https://manual.mikrotik.com/docs/cli-re
     "id": ["*3", "*5"],
     "authorized_network": true,
     "event": "failed",
-    "time": "6h"
+    "time": "6h",
+    "duration": "1s",
+    "freeze_frame_interval": "250ms",
+    "without_paging": true,
+    "proplist": ["time", "reason", "signal"],
+    "as_value": true
   }
 }
 ```
 
-`time` sets the lookback period. For a fixed range use `time_start` and `time_end` in router-local time, such as `2026-03-01 09:00:00`. The tool samples the dashboard for one second. An empty history means no matching entries were returned. For a count alone, use `check_local_link_health` with `request.action="wifi-count"`, the same `request.id` selection and `authorized_network=true` at the top level.
+`time` sets the lookback period. For a fixed range use `time_start` and `time_end` in router-local time, such as `2026-03-01 09:00:00`. The dashboard samples for one second by default. Choose a `duration` between 20ms and 5s and an optional `freeze_frame_interval` from 20ms up to the sample duration. Use whole milliseconds. Set `without_paging` to disable console paging. The result is the final snapshot. With `as_value: true`, counters and signal readings retain native numeric types and an empty history returns `[]`. Narrow the range or select fewer columns if JSON exceeds 8192 characters.
+
+By default, the tool returns counters for clients or event details for logs. To include identifiers, explicitly request the relevant columns in `request.proplist`. Use `describe_routeros_fields` with menu `/interface/wifi/dashboard` and operation `show-clients` or `show-logs` to check the list for that action. Use `live: true` for completion on your router.
+
+For a count alone, use `check_local_link_health` with `request.action="wifi-count"`, the same `request.id` selection and `authorized_network=true` at the top level.
 
 ### Wi-Fi history limits
 

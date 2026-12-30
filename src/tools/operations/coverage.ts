@@ -163,9 +163,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/dude/import-db": "backup-file",
   "/file/copy": "number name",
   "/file/reset": "numbers name contents",
-  "/file/head": "number n numbered",
+  "/file/head": "number n numbered as-value",
   "/file/read": "file chunk-size offset as-value",
-  "/file/tail": "number n numbered",
+  "/file/tail": "number n numbered as-value",
   "/interface/ethernet/poe/power-cycle": "duration numbers",
   "/iot/mqtt/connect": "broker",
   "/iot/mqtt/disconnect": "broker",
@@ -310,8 +310,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/pwr-line/upgrade-firmware": "firmware-file pib-file",
   "/interface/wifi/dashboard/show":
     "interface once duration interval freeze-frame-interval without-paging proplist as-value",
-  "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters} duration as-value proplist`,
-  "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters} duration as-value proplist`,
+  "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters} duration freeze-frame-interval without-paging as-value proplist`,
+  "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters} duration freeze-frame-interval without-paging as-value proplist`,
   "/ip/hotspot/setup":
     "interface address masq pool ssl-cert passphrase smtp-server use-dnscache dns-server dns-name username password",
   "/ip/dhcp-server/setup": "interface network gateway relay ippool send-dns dns-servers lease-time",

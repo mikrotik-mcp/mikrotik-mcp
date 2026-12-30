@@ -189,6 +189,34 @@
               "minLength": 1,
               "maxLength": 40,
               "description": "Router-local date or time, e.g. 2026-03-01 09:00:00."
+            },
+            "duration": {
+              "description": "Capture a final history snapshot over 20ms to 5s. Default 1s. Use time for the lookback period.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Return a JSON snapshot with native values. An empty history returns [].",
+              "type": "boolean"
+            },
+            "proplist": {
+              "description": "Distinct columns for this action from describe_routeros_fields. Client identifiers require explicit selection.",
+              "minItems": 1,
+              "maxItems": 66,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9.-]{1,64}$"
+              }
             }
           },
           "required": ["action", "id", "authorized_network"],
@@ -259,6 +287,34 @@
               "minLength": 1,
               "maxLength": 40,
               "description": "Router-local date or time, e.g. 2026-03-01 09:00:00."
+            },
+            "duration": {
+              "description": "Capture a final history snapshot over 20ms to 5s. Default 1s. Use time for the lookback period.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Return a JSON snapshot with native values. An empty history returns [].",
+              "type": "boolean"
+            },
+            "proplist": {
+              "description": "Distinct columns for this action from describe_routeros_fields. Client identifiers require explicit selection.",
+              "minItems": 1,
+              "maxItems": 66,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9.-]{1,64}$"
+              }
             }
           },
           "required": ["action", "id", "authorized_network"],

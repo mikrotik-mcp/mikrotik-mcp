@@ -5,6 +5,7 @@ import {
   spectralFields,
   spectralCommonFields,
   wifiDevelFields,
+  wifiHistoryFields,
   serviceActions,
   itemActions,
   itemSelector,
@@ -21,7 +22,13 @@ import {
 import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
 import { isRouterOS6 } from "../core/routeros-v6";
-import { monitorOptions, readMonitor, hasMonitorOptions, monitorJSON } from "./_monitor";
+import {
+  monitorOptions,
+  monitorTiming,
+  readMonitor,
+  hasMonitorOptions,
+  monitorJSON,
+} from "./_monitor";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -1019,6 +1026,17 @@ const wifiTimeBound = z
   .optional();
 const wifiDashboardFilters = {
   ...wifiLogFilters,
+  duration: monitorOptions.duration.describe(
+    "Capture a final history snapshot over 20ms to 5s. Default 1s. Use time for the lookback period.",
+  ),
+  freeze_frame_interval: monitorOptions.freeze_frame_interval,
+  without_paging: monitorOptions.without_paging,
+  as_value: monitorOptions.as_value.describe(
+    "Return a JSON snapshot with native values. An empty history returns [].",
+  ),
+  proplist: monitorOptions.proplist.describe(
+    "Distinct columns for this action from describe_routeros_fields. Client identifiers require explicit selection.",
+  ),
   time: z
     .string()
     .trim()
@@ -1560,11 +1578,32 @@ export const itemTools: ToolModule = [
     title: "Read a RouterOS dashboard or CMR device list",
     annotations: READ,
     description:
-      "Read system or Wi-Fi summaries, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. For dashboard show, read once by default or set duration for up to 5s of text samples. Set proplist or as_value inside request. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
+      "Read system or Wi-Fi summaries, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. For Wi-Fi history use duration to sample for up to 5s (default 1s) and time to filter past events. For dashboard show, read once by default or set duration for up to 5s of text samples. Set proplist or as_value inside request. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
     inputSchema: dashboardInput,
     async handler(input, ctx) {
       const { request: r } = z.object(dashboardInput).parse(input);
       const cmd = new Cmd(cliMenu(r.action));
+      const history =
+        r.action === "/interface/wifi/dashboard/show-clients" ||
+        r.action === "/interface/wifi/dashboard/show-logs"
+          ? r
+          : undefined;
+      const timing =
+        history && monitorTiming(history.duration, undefined, history.freeze_frame_interval);
+      if (typeof timing === "string") return timing;
+      let columns: string[] = [];
+      if (history && timing) {
+        const spec = wifiHistoryFields[history.action]!;
+        columns = history.proplist ?? spec.defaults.split(" ");
+        const allowed = spec.values.split(" ");
+        if (
+          new Set(columns).size !== columns.length ||
+          columns.some((key) => !allowed.includes(key))
+        )
+          return "Error: Choose distinct Wi-Fi history columns for this action.";
+        if (timing.refreshMs && timing.refreshMs > (timing.windowMs ?? 1000))
+          return "Error: Frame interval exceeds the history sampling duration.";
+      }
       if ("time_start" in r && r.action !== "/cmr/device/wifi-logs" && r.time_start && r.time_end) {
         const start = wifiLogDate(r.time_start),
           end = wifiLogDate(r.time_end);
@@ -1621,16 +1660,27 @@ export const itemTools: ToolModule = [
             .opt("time-end", r.time_end?.replace(/(\d)T(\d)/, "$1 $2"));
           break;
       }
-      if (
-        r.action === "/interface/wifi/dashboard/show-clients" ||
-        r.action === "/interface/wifi/dashboard/show-logs"
-      ) {
-        const fields = r.action.endsWith("show-clients")
-          ? ["conn", "disconn", "fail"]
-          : ["time", "event", "reason", "signal", "rx-bytes", "tx-bytes"];
+      if (history && timing) {
         // These dashboards stream even on an empty table. The time filter does not stop them.
-        const rows = await projectedRows(cmd.set("duration", "1s"), fields, ctx);
-        if (!rows) return "Error: Dashboard unavailable. Verify package and target.";
+        cmd
+          .set("duration", timing.windowMs ? `${timing.windowMs}ms` : "1s")
+          .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
+          .raw(history.without_paging ? "without-paging" : undefined);
+        const failure = "Error: Dashboard unavailable. Verify package and target.";
+        if (history.as_value) {
+          const raw = await executeMikrotikCommand(
+            cmd.raw("as-value").set("proplist", columns.join(",")).jsonResult(true),
+            ctx,
+            { maxMs: 10000 },
+          ).catch(() => "");
+          if (raw.trim() === "null") return "[]";
+          const sample = monitorJSON(raw, columns, failure, "table");
+          return sample.length <= 8192
+            ? sample
+            : "Error: Dashboard JSON exceeds 8192 characters. Narrow the history range or select fewer columns.";
+        }
+        const rows = await projectedRows(cmd, columns, ctx);
+        if (!rows) return failure;
         if (!rows.length) return "No matching Wi-Fi dashboard entries.";
         const notice = "[truncated]";
         let text = "";

@@ -878,10 +878,24 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
 export const fixedReadFields: Readonly<
   Record<string, { values: string; selector?: string; mode?: string }>
 > = {
+  "/file/head": { values: "lines", selector: "filename", mode: "head" },
+  "/file/tail": { values: "lines", selector: "filename", mode: "tail" },
   "/file/read": { values: "data", selector: "filename", mode: "read" },
   "/routing/rpki/rpki-query": { values: "results", selector: "prefix" },
   "/routing/rpki/rpki-check": { values: "result", selector: "origin_as" },
   "/tool/profile": { values: "name cpu usage", selector: "cpu" },
+};
+
+/** Preserve the historical counter and event views unless an authorized caller selects more. */
+export const wifiHistoryFields: Readonly<Record<string, { values: string; defaults: string }>> = {
+  "/interface/wifi/dashboard/show-clients": {
+    values: "address dhcp-address dhcp-hostname last-ap conn disconn fail",
+    defaults: "conn disconn fail",
+  },
+  "/interface/wifi/dashboard/show-logs": {
+    values: "time address event bssid signal auth-type tx-bytes rx-bytes reason",
+    defaults: "time event reason signal rx-bytes tx-bytes",
+  },
 };
 
 // Each diagnostic verb exposes its own public columns and selection rules.
