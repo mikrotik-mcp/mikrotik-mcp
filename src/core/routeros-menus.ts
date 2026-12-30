@@ -676,44 +676,128 @@ export const gpsMonitorFields = [
   "data-age",
 ] as const;
 
-export const monitorMenus = [
-  "/interface/ethernet/switch/l3hw-settings/advanced",
-  "/interface/pwr-line",
-  "/interface/w60g/station",
-  "/system/ptp",
-  "/interface/ethernet/pon",
-  "/system/ups",
-  "/interface/ethernet/switch/l3hw-settings",
-  "/interface/ethernet/switch/qos",
-  "/interface/bridge",
-  "/interface/bridge/msti",
-  "/interface/bridge/port",
-  "/interface/bridge/port/mst-override",
-  "/interface/l2tp-client",
-  "/interface/l2tp-ether",
-  "/interface/l2tp-server",
-  "/interface/macsec",
-  "/interface/ovpn-server",
-  "/interface/ppp-client",
-  "/interface/ppp-server",
-  "/interface/pppoe-server",
-  "/interface/pptp-client",
-  "/interface/pptp-server",
-  "/interface/sstp-client",
-  "/interface/sstp-server",
-  "/interface/vpls",
-  "/interface/wireless/nstreme-dual",
-  "/interface/wireless/wds",
-  "/ip/dhcp-relay",
-  "/ip/traffic-flow",
-  "/ipv6/dhcp-relay",
-  "/queue",
-  "/radius",
-  "/radius/incoming",
-  "/system/resource",
-  "/user-manager",
-  "/user-manager/user",
-] as const;
+// Public 7.26 monitor columns. Exclude the PLC network key and per-user RADIUS attributes.
+export const monitorFields: Readonly<Record<string, { values: string; singleton?: true }>> = {
+  "/interface/ethernet/switch/l3hw-settings/advanced": {
+    values:
+      "error-code state ipv4-routes-total ipv4-routes-hw ipv4-routes-cpu ipv4-shortest-hw-prefix ipv4-hosts ipv6-routes-total ipv6-routes-hw ipv6-routes-cpu ipv6-shortest-hw-prefix ipv6-hosts route-queue-size route-queue-rate route-process-rate nexthop-cap nexthop-usage vxlan-mtu-packet-drop fasttrack-ipv4-conns fasttrack-queue-size fasttrack-queue-rate fasttrack-process-rate fasttrack-hw-min-speed fasttrack-hw-offloaded fasttrack-hw-unloaded lpm-cap lpm-usage lpm-bank-cap lpm-bank-usage pbr-cap pbr-usage pbr-lpm-bank nat-usage",
+    singleton: true,
+  },
+  "/interface/pwr-line": {
+    values:
+      "name connection-to-plc tx-flow-control rx-flow-control phy-regs plc-hw-platform plc-sw-platform plc-fw-version plc-line-freq plc-zero-crossing plc-role plc-station-count plc-mac plc-cco-mac plc-station-info",
+  },
+  "/interface/w60g/station": {
+    values:
+      "connected remote tx-mode tx-mcs tx-phy-rate signal rssi tx-sector tx-sector-info distance",
+  },
+  "/system/ptp": {
+    values:
+      "name clock-id priority1 priority2 i-am-gm gm-clock-id gm-priority1 gm-priority2 master-clock-id slave-port freq-drift offset slave-port-delay",
+  },
+  "/interface/ethernet/pon": { values: "name status olt-max-mtu" },
+  "/system/ups": {
+    values:
+      "on-line on-battery transfer-cause rtc-running runtime-left offline-after battery-charge battery-voltage line-voltage output-voltage load temperature frequency replace-battery smart-boost smart-trim overload low-battery self-test hid-self-test",
+  },
+  "/interface/ethernet/switch/l3hw-settings": {
+    values:
+      "state ipv4-routes-total ipv4-routes-hw ipv4-routes-cpu ipv4-shortest-hw-prefix ipv4-hosts ipv6-routes-total ipv6-routes-hw ipv6-routes-cpu ipv6-shortest-hw-prefix ipv6-hosts route-queue-size nexthop-cap nexthop-usage vxlan-mtu-packet-drop fasttrack-ipv4-conns fasttrack-hw-min-speed",
+    singleton: true,
+  },
+  "/interface/ethernet/switch/qos": {
+    values:
+      "total-packet-cap total-packet-use total-byte-cap total-byte-use multicast-packet-cap multicast-packet-use multicast-packet-drop multicast-byte-cap multicast-byte-use mirror-ingress-packet-cap mirror-ingress-packet-use mirror-ingress-byte-cap mirror-ingress-byte-use mirror-egress-packet-cap mirror-egress-packet-use mirror-egress-byte-cap mirror-egress-byte-use shared-packet-cap shared-packet-use shared-byte-cap shared-byte-use lossy-pool-packet-cap lossy-pool-packet-use lossless-pool-packet-cap lossless-pool-packet-use lossy-pool-byte-cap lossy-pool-byte-use lossless-pool-byte-cap lossless-pool-byte-use wred-packet-cap wred-byte-cap",
+    singleton: true,
+  },
+  "/interface/bridge": {
+    values:
+      "state current-mac-address bridge-id root-bridge root-bridge-id regional-root-bridge-id root-path-cost root-port port-count designated-port-count topology-changes last-topology-change max-age hello-time forward-delay mst-config-digest fast-forward multicast-router igmp-querier mld-querier declared-vlan-ids registered-vlan-ids mlag-state mlag-active-role",
+  },
+  "/interface/bridge/msti": {
+    values:
+      "state identifier current-mac-address bridge-id root-bridge regional-root-bridge-id root-path-cost root-port port-count designated-port-count topology-changes last-topology-change",
+  },
+  "/interface/bridge/port": {
+    values:
+      "interface status port-id role edge-port edge-port-discovery point-to-point-port external-fdb sending-rstp learning forwarding actual-path-cost root-path-cost internal-root-path-cost designated-bridge-id designated-cost designated-internal-cost designated-port-id designated-message-age designated-max-age designated-remaining-hops tx-rx-bpdu discard-transitions forward-transitions tx-rx-tc topology-changes last-topology-change host-moves multicast-router hw-offload-group declared-vlan-ids registered-vlan-ids",
+  },
+  "/interface/bridge/port/mst-override": {
+    values:
+      "port status identifier port-id role learning forwarding internal-root-path-cost designated-bridge-id designated-cost designated-internal-cost designated-port-id designated-remaining-hops tx-rx-bpdu discard-transitions forward-transitions tx-rx-tc topology-changes last-topology-change",
+  },
+  "/interface/l2tp-client": {
+    values:
+      "status uptime encoding mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/l2tp-ether": {
+    values:
+      "status circuit-id cookie-length header-format l2-sublayer remote-sess-id local-sess-id control-conn-id peer-address encoding uptime",
+  },
+  "/interface/l2tp-server": {
+    values:
+      "status uptime user caller-id encoding mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/macsec": { values: "key-server cipher-suite" },
+  "/interface/ovpn-server": {
+    values: "status uptime user caller-id encoding mtu local-address remote-address",
+  },
+  "/interface/ppp-client": {
+    values:
+      "status uptime encoding connect-speed mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/ppp-server": {
+    values:
+      "status uptime user caller-id encoding connect-speed mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/pppoe-server": {
+    values:
+      "status uptime user caller-id encoding service interface mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/pptp-client": {
+    values:
+      "status uptime encoding mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/pptp-server": {
+    values:
+      "status uptime user caller-id encoding mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/sstp-client": {
+    values:
+      "status uptime encoding mtu local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/sstp-server": {
+    values:
+      "status uptime user caller-id encoding mtu local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/vpls": {
+    values: "remote-label local-label remote-status remote-group te-tunnel nexthops",
+  },
+  "/interface/wireless/nstreme-dual": {
+    values:
+      "rx-signal-strength tx-signal-strength rx-rate tx-rate connected packets bytes frames frame-bytes hw-frames hw-frame-bytes tx-retries-timeout tx-retries-lost rx-bad-seqs rx-duplicates",
+  },
+  "/interface/wireless/wds": { values: "active" },
+  "/ip/dhcp-relay": { values: "requests responses" },
+  "/ip/traffic-flow": {
+    values: "finished-flows active-flows unmanaged-packets unmanaged-bytes",
+    singleton: true,
+  },
+  "/ipv6/dhcp-relay": { values: "requests responses" },
+  "/queue": { values: "queued-packets queued-bytes", singleton: true },
+  "/radius": {
+    values:
+      "pending requests accepts rejects challenges accounting-responses other-replies resends timeouts bad-replies last-request-rtt",
+  },
+  "/radius/incoming": { values: "requests bad-requests acks naks", singleton: true },
+  "/system/resource": { values: "cpu-used cpu-used-per-core free-memory", singleton: true },
+  "/user-manager": { values: "active-sessions", singleton: true },
+  "/user-manager/user": {
+    values:
+      "total-uptime total-download total-upload active-sessions active-sub-sessions actual-profile",
+  },
+};
+export const monitorMenus = Object.keys(monitorFields);
 
 export const counterMenus = [
   "/interface/ethernet/switch/qos/port",

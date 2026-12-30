@@ -10693,14 +10693,14 @@
     },
     {
       "name": "monitor_routeros_item",
-      "title": "Read one RouterOS monitor snapshot",
+      "title": "Read RouterOS monitor samples",
       "risk": "read",
       "annotations": {
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one bounded monitor once sample. Omit id for /interface/ethernet/switch/l3hw-settings and its advanced submenu, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
+      "description": "Read once by default, or supply duration for up to 5s of text samples on RouterOS 7. Use as_value for one JSON object. Use describe_routeros_fields with operation=monitor to choose proplist. Omit id for /interface/ethernet/switch/l3hw-settings and its advanced submenu, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10750,6 +10750,43 @@
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
           }
         },
         "required": ["menu"]
@@ -16885,7 +16922,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor to list public output columns for monitor_routeros_item. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17353,12 +17390,18 @@
               "/user-manager/session",
               "/user-manager/user-profile",
               "/ip/ipsec/key/psk",
-              "/tool/netinstall/cache"
+              "/tool/netinstall/cache",
+              "/interface/pwr-line",
+              "/interface/w60g/station",
+              "/system/ptp",
+              "/interface/ethernet/switch/qos",
+              "/queue",
+              "/system/resource"
             ]
           },
           "operation": {
             "type": "string",
-            "enum": ["add", "set", "comment", "unset", "edit", "reset"]
+            "enum": ["add", "set", "comment", "unset", "edit", "reset", "monitor"]
           },
           "field": {
             "type": "string"

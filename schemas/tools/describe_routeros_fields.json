@@ -466,12 +466,18 @@
         "/user-manager/session",
         "/user-manager/user-profile",
         "/ip/ipsec/key/psk",
-        "/tool/netinstall/cache"
+        "/tool/netinstall/cache",
+        "/interface/pwr-line",
+        "/interface/w60g/station",
+        "/system/ptp",
+        "/interface/ethernet/switch/qos",
+        "/queue",
+        "/system/resource"
       ]
     },
     "operation": {
       "type": "string",
-      "enum": ["add", "set", "comment", "unset", "edit", "reset"]
+      "enum": ["add", "set", "comment", "unset", "edit", "reset", "monitor"]
     },
     "field": {
       "type": "string"

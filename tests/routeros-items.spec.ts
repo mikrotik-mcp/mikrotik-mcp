@@ -2,6 +2,7 @@ import {
   stateMenus,
   accessStateMenus,
   moveMenus,
+  monitorMenus,
   serviceActions,
   itemActions,
   removableMenus,
@@ -11,6 +12,8 @@ import {
   allCounterMenus,
 } from "../src/core/routeros-menus";
 import { cliToolForQuery } from "../src/core/tool-search";
+import { bindings } from "../src/tools/operations/coverage";
+import { isRouterOS6 } from "../src/core/routeros-v6";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
@@ -18,6 +21,10 @@ import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+vi.mock("../src/core/routeros-v6", async (load) => ({
+  ...(await load<typeof import("../src/core/routeros-v6")>()),
+  isRouterOS6: vi.fn(async () => false),
+}));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
@@ -72,6 +79,168 @@ test("monitor once distinguishes a global sample from a table row", async () => 
 test("rejects a missing row selector or extraneous global selector before device access", async () => {
   for (const item of [{ menu: "/interface/bridge" }, { menu: "/queue", id: "*2" }])
     expect(await run("monitor_routeros_item", item)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("monitor discovery, binding and sample selectors agree for all public menus", async () => {
+  let total = 0;
+  for (const menu of monitorMenus) {
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "monitor" })),
+    );
+    total += doc.fields.length;
+    expect(doc.monitor.tool).toBe("monitor_routeros_item");
+    const binding = bindings(`${menu}/monitor`, []).find((b) => b.tool === doc.monitor.tool);
+    expect(binding?.fields.includes("numbers"), menu).toBe(doc.monitor.id_required);
+    expect(binding?.fields).toEqual(
+      expect.arrayContaining([
+        "duration",
+        "interval",
+        "once",
+        "as-value",
+        "without-paging",
+        "freeze-frame-interval",
+        "proplist",
+      ]),
+    );
+    const column = doc.fields[0].name;
+    if (doc.monitor.id_required) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce(`${column}: 0`);
+    expect(
+      await run("monitor_routeros_item", {
+        menu,
+        proplist: [column],
+        ...(doc.monitor.id_required ? { id: "*A" } : {}),
+      }),
+    ).toContain(column);
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      `/${menu.slice(1).replaceAll("/", " ")} monitor${
+        doc.monitor.id_required ? " numbers=*A" : ""
+      } once proplist=${column}`,
+    );
+  }
+  expect(total).toBe(400);
+});
+
+test("monitor distinguishes an L3HW error-code column from a console error after a sample", async () => {
+  command
+    .mockResolvedValueOnce("error-code: 0")
+    .mockResolvedValueOnce("error-code: 0\r\nfailure: device unavailable");
+  const input = {
+    menu: "/interface/ethernet/switch/l3hw-settings/advanced",
+    proplist: ["error-code"],
+  };
+  expect(await run("monitor_routeros_item", input)).toBe("error-code: 0");
+  expect(await run("monitor_routeros_item", input)).toMatch(/^Error:/);
+});
+
+test("selected columns use live proplist completion without reading the monitored row", async () => {
+  command.mockResolvedValueOnce(
+    JSON.stringify([
+      { type: "completion", completion: "cpu-used" },
+      { type: "completion", completion: "unlisted" },
+    ]),
+  );
+  const result = JSON.parse(
+    z.string().parse(
+      await run("describe_routeros_fields", {
+        menu: "/system/resource",
+        operation: "monitor",
+        live: true,
+      }),
+    ),
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]?.[0]).toContain('input="/system resource monitor proplist="');
+  expect(result.fields).toEqual([
+    { name: "cpu-used", input_key: "proplist", advertised: true },
+    { name: "cpu-used-per-core", input_key: "proplist", advertised: false },
+    { name: "free-memory", input_key: "proplist", advertised: false },
+  ]);
+});
+
+test("bounded monitoring preserves the text series and projects numeric JSON without implicit fields", async () => {
+  const a = {
+    menu: "/system/resource",
+    duration: "0.8s",
+    interval: "200ms",
+    freeze_frame_interval: "00:00:00.050",
+    without_paging: true,
+    proplist: ["cpu-used"],
+  };
+  const text = "cpu-used: 34%\n\ncpu-used: 0%";
+  command
+    .mockResolvedValueOnce(text)
+    .mockResolvedValueOnce('{".id":"*1","cpu-used":0,"free-memory":999}');
+  expect(await run("monitor_routeros_item", { ...a, once: false })).toBe(text);
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/system resource monitor duration=800ms interval=200ms freeze-frame-interval=50ms without-paging proplist=cpu-used",
+  );
+  expect(await run("monitor_routeros_item", { ...a, as_value: true })).toBe('{"cpu-used":0}');
+  expect(command.mock.calls[1]?.[0]).toContain("without-paging as-value proplist=cpu-used]]");
+});
+
+test("selected monitor text omits wrapped row comments from every sample", async () => {
+  const row = "    ;;; first line\r\n    ;;; second line\r\n    role: designated-port\r\n\r\n";
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(row.repeat(2));
+  expect(
+    await run("monitor_routeros_item", {
+      menu: "/interface/bridge/port",
+      id: "*1",
+      duration: "2s",
+      proplist: ["role"],
+    }),
+  ).toBe("    role: designated-port\r\n\r\n".repeat(2));
+});
+
+test("monitor JSON omits unlisted and sensitive fields and rejects malformed replies", async () => {
+  for (const response of [
+    '{"plc-role":"station","plc-actual-network-key":"hidden"}',
+    '{"plc-actual-network-key":"hidden"}',
+    "bad reply",
+    "[]",
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(response);
+    const out = await run("monitor_routeros_item", {
+      menu: "/interface/pwr-line",
+      id: "*A",
+      as_value: true,
+    });
+    if (response.includes("station")) expect(out).toBe('{"plc-role":"station"}');
+    else expect(out).toMatch(/^Error:/);
+    expect(out).not.toContain("hidden");
+  }
+});
+
+test("monitor options reject conflicting durations and invalid fields before any command", async () => {
+  for (const args of [
+    { once: false },
+    { once: true, duration: "1s" },
+    { interval: "2s" },
+    { duration: "5s", interval: "20ms" },
+    { duration: "20.1ms" },
+    { proplist: ["state"] },
+    { proplist: ["cpu-used", "cpu-used"] },
+    { menu: "/interface/pwr-line", id: "*A", proplist: ["plc-actual-network-key"] },
+    { menu: "/user-manager/user", id: "*A", proplist: ["attributes-details"] },
+  ])
+    expect(await run("monitor_routeros_item", { menu: "/system/resource", ...args })).toMatch(
+      /^Error:/,
+    );
+  for (const args of [
+    { interval: "19ms" },
+    { duration: "5001ms" },
+    { duration: "0s" },
+    { freeze_frame_interval: "31s" },
+    { proplist: ["cpu-used;quit"] },
+  ])
+    await expect(
+      run("monitor_routeros_item", { menu: "/system/resource", ...args }),
+    ).rejects.toThrow();
+  vi.mocked(isRouterOS6).mockResolvedValueOnce(true);
+  expect(
+    await run("monitor_routeros_item", { menu: "/system/resource", as_value: true }),
+  ).toContain("RouterOS 6");
   expect(command).not.toHaveBeenCalled();
 });
 

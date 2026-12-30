@@ -96,7 +96,7 @@ The zero distance is a read filter. It does not change static route creation rul
 
 The [item tools](/docs/reference/routeros-items) have separate menu lists. A readable table may not support changing its rows. Obtain a fresh stable `.id` from the device and check the row before acting. A printed row number can refer to a different item after sorting.
 
-- `monitor_routeros_item` returns a single sample. Omit the ID for global monitors, including `/system/resource` and `/queue`. For outbound OpenVPN use `monitor_ovpn_client` with the exact interface name.
+- `monitor_routeros_item` reads one sample by default. Omit the ID for global monitors, including `/system/resource` and `/queue`. For outbound OpenVPN use `monitor_ovpn_client` with the exact interface name.
 - `set_routeros_item_enabled` takes an ID and a desired state. It checks the current state and reads it back. For `/dude/ros` records, verify the downstream device. Review service dependencies before enabling sync, provisioning or remote access. The item tool does not schedule RouterOS package changes.
 - `move_routeros_item` takes an ID and a distinct `before_id`. It checks that both exist and verifies the resulting order.
 
@@ -119,6 +119,29 @@ The two changes require `confirm: true`. Confirm with the operator before any di
 | User Manager           | `list_user_manager_profile_limitations` and `add_user_manager_profile_limitation` handle links between profiles and limitations.                                                                                                                                                                                                                     |
 
 These mappings describe supported operations, not every possible CLI argument. Check the [tool reference](/docs/reference) for exact parameters and risk annotations. When a package or permission is missing, a raw command does not supply it.
+
+### Select monitor fields and sampling time
+
+Call `describe_routeros_fields` with `{"menu":"/interface/bridge","operation":"monitor","live":true}` to check the device's available columns. Use the names marked `advertised: true` in `proplist`. A column can be absent from an individual sample. The monitor selector `id` takes one stable row ID when `monitor.id_required` is true.
+
+For a short text series from [system resources](https://manual.mikrotik.com/docs/cli-reference/system/resource/monitor/), call `invoke_tool` with the following input.
+
+```json
+{
+  "name": "monitor_routeros_item",
+  "arguments": {
+    "menu": "/system/resource",
+    "proplist": ["cpu-used", "free-memory"],
+    "duration": "2s",
+    "interval": "500ms",
+    "without_paging": true
+  }
+}
+```
+
+On RouterOS 7, use whole milliseconds. Duration and interval each accept 20ms through 5s. Omit `once` when using duration. Interval defaults to 1s. Choose at most 25 intervals. The actual sample count depends on router timing. The optional `freeze_frame_interval` controls console refresh from 20ms to 30s.
+
+Use `as_value: true` for one JSON object. RouterOS returns one object even with a duration. Values keep native types and units. In CHR tests, `free-memory` used KiB on 7.25.3 and bytes on 7.26rc4. The plain text includes units. Use the default single text sample on RouterOS 6. The monitor tool excludes script hooks and router file output.
 
 ## Back up one certificate
 

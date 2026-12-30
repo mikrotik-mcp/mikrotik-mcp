@@ -14,7 +14,7 @@ import {
   valueSourceMenus,
   removableMenus,
   moveMenus,
-  monitorMenus,
+  monitorFields,
   stateMenus,
   accessStateMenus,
   allCounterMenus,
@@ -604,6 +604,17 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   }
   if ((op === "comment" || op === "unset") && supportsRowEdit(menu, op))
     add("edit_routeros_item", ["numbers", op === "comment" ? "comment" : "value-name"]);
+  if (op === "monitor" && monitorFields[menu])
+    add("monitor_routeros_item", [
+      ...(monitorFields[menu].singleton ? [] : ["numbers"]),
+      "once",
+      "duration",
+      "interval",
+      "freeze-frame-interval",
+      "proplist",
+      "as-value",
+      "without-paging",
+    ]);
   if (op === "reset" && resetFields[menu]) {
     const { values, switches, bare } = resetFields[menu]!;
     add(
@@ -652,7 +663,6 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     );
   for (const [verb, menus, tool] of [
     ["remove", removableMenus, "remove_routeros_item"],
-    ["monitor", monitorMenus, "monitor_routeros_item"],
     ["move", moveMenus, "move_routeros_item"],
     ["disable", stateMenus, "set_routeros_item_enabled"],
     ["disable", accessStateMenus, "set_routeros_access_enabled"],
@@ -660,10 +670,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     ["enable", accessStateMenus, "set_routeros_access_enabled"],
   ] as const) {
     if (op === verb && menus.some((m) => m === menu))
-      add(
-        tool,
-        verb === "move" ? ["numbers", "destination"] : verb === "monitor" ? ["once"] : ["numbers"],
-      );
+      add(tool, verb === "move" ? ["numbers", "destination"] : ["numbers"]);
   }
   return result;
 }

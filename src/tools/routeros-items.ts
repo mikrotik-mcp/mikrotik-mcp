@@ -16,16 +16,18 @@ import {
   accessStateMenus,
   moveMenus,
   monitorMenus,
+  monitorFields,
 } from "../core/routeros-menus";
 import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
+import { isRouterOS6 } from "../core/routeros-v6";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { createPublicKey } from "node:crypto";
-import { Cmd, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, hasConsoleError, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -133,17 +135,35 @@ const moveSchema = z.object(moveInput);
 const monitorInput = {
   menu: z.enum(monitorMenus),
   id: stableId.optional(),
+  once: z
+    .boolean()
+    .optional()
+    .describe(
+      "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+    ),
+  duration: measurementTime(20, 5000).describe(
+    "Read samples for 20ms through 5s. At most 25 intervals.",
+  ),
+  interval: measurementTime(20, 5000).describe(
+    "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+  ),
+  freeze_frame_interval: measurementTime(20, 30000).describe("Display refresh from 20ms to 30s."),
+  without_paging: z.boolean().optional().describe("Disable paging in the RouterOS console."),
+  proplist: z
+    .array(z.string().regex(/^[a-z0-9-]{1,64}$/))
+    .min(1)
+    .max(40)
+    .optional()
+    .describe(
+      "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+    ),
+  as_value: z
+    .boolean()
+    .optional()
+    .describe(
+      "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+    ),
 };
-const singletonMenus = new Set<string>([
-  "/interface/ethernet/switch/l3hw-settings/advanced",
-  "/interface/ethernet/switch/l3hw-settings",
-  "/interface/ethernet/switch/qos",
-  "/ip/traffic-flow",
-  "/queue",
-  "/radius/incoming",
-  "/system/resource",
-  "/user-manager",
-]);
 
 const counterInput = {
   menu: z.enum([...counterMenus, ...globalCounterMenus]),
@@ -1678,25 +1698,78 @@ export const itemTools: ToolModule = [
   defineTool({
     name: "monitor_routeros_item",
 
-    title: "Read one RouterOS monitor snapshot",
+    title: "Read RouterOS monitor samples",
     annotations: READ,
     description:
-      "Read one bounded monitor once sample. Omit id for /interface/ethernet/switch/l3hw-settings and its advanced submenu, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
+      "Read once by default, or supply duration for up to 5s of text samples on RouterOS 7. Use as_value for one JSON object. Use describe_routeros_fields with operation=monitor to choose proplist. Omit id for /interface/ethernet/switch/l3hw-settings and its advanced submenu, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
     inputSchema: monitorInput,
-    async handler({ menu, id }, ctx) {
+    async handler(input, ctx) {
+      const a = z.object(monitorInput).parse(input);
+      const { menu, id, proplist, as_value, duration, interval, freeze_frame_interval } = a;
+      const spec = monitorFields[menu]!;
+      const allowed = spec.values.split(" ");
+      if (
+        proplist &&
+        (new Set(proplist).size !== proplist.length || proplist.some((k) => !allowed.includes(k)))
+      )
+        return "Error: Choose distinct public monitor fields from describe_routeros_fields with operation=monitor.";
+      if (duration ? a.once : a.once === false || interval !== undefined)
+        return "Error: Supply duration for interval or once=false. Omit once=true with duration.";
+      if (spec.singleton && id !== undefined) return "Error: This menu takes no item ID.";
+      if (!spec.singleton && !id) return "Error: A unique item ID is required.";
+      const times = [duration, interval, freeze_frame_interval].map((v) =>
+        v === undefined ? undefined : Number(routerOSDurationNanos(v)) / 1e6,
+      );
+      if (times.some((v) => v !== undefined && !Number.isInteger(v)))
+        return "Error: Use whole milliseconds for monitor timings.";
+      const [windowMs, stepMs, refreshMs] = times;
+      if (windowMs && windowMs > (stepMs ?? 1000) * 25)
+        return "Error: Choose a shorter duration or a longer interval for at most 25 samples.";
+      if (
+        (duration || freeze_frame_interval || as_value || proplist || a.without_paging) &&
+        (await isRouterOS6(ctx))
+      )
+        return "Error: Use a single plain monitor sample on RouterOS 6.";
       const path = cliMenu(menu);
-      const cmd = new Cmd(`${path} monitor`);
-      if (singletonMenus.has(menu)) {
-        if (id !== undefined) return "Error: This menu takes no item ID.";
-      } else {
-        if (!id || (await countById(path, id, ctx)) !== 1)
-          return "Error: A unique item ID is required.";
-        cmd.set("numbers", id);
+      if (id && (await countById(path, id, ctx)) !== 1)
+        return "Error: A unique item ID is required.";
+      const cmd = new Cmd(`${path} monitor`)
+        .opt("numbers", id)
+        .raw(duration ? undefined : "once")
+        .opt("duration", windowMs && `${windowMs}ms`)
+        .opt("interval", stepMs && `${stepMs}ms`)
+        .opt("freeze-frame-interval", refreshMs && `${refreshMs}ms`)
+        .raw(a.without_paging ? "without-paging" : undefined)
+        .raw(as_value ? "as-value" : undefined)
+        .opt("proplist", proplist?.join(","));
+      const failure =
+        "Error: RouterOS returned no usable monitor sample. Check the target and advertised fields.";
+      const result = await executeMikrotikCommand(
+        as_value ? cmd.jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 10000 + (windowMs ?? 0) },
+      ).catch(() => "");
+      // A valid L3HW reading can start with "error-code: 0".
+      if (!result.trim() || hasConsoleError(result)) return failure;
+      if (!as_value) {
+        // RouterOS repeats the row comment on each sample, even with proplist.
+        const text = proplist ? result.replace(/^[ \t]*;;;[^\r\n]*(?:\r?\n)?/gm, "") : result;
+        return text.trim() ? redactSecrets(text) : failure;
       }
-      const result = await executeMikrotikCommand(cmd.raw("once").build(), ctx, { maxMs: 10000 });
-      return looksLikeError(result) || !result.trim()
-        ? "Error: RouterOS returned no usable monitor sample."
-        : redactSecrets(result);
+      // RouterOS can include .id and other implicit fields even with proplist.
+      try {
+        const sample = z.record(z.string(), z.unknown()).parse(JSON.parse(result));
+        const values = (proplist ?? allowed)
+          .filter((k) => Object.hasOwn(sample, k))
+          .map((k) => [k, sample[k]]);
+        return values.length
+          ? JSON.stringify(Object.fromEntries(values), (_, v: unknown) =>
+              typeof v === "string" ? redactSecrets(v) : v,
+            )
+          : failure;
+      } catch {
+        return failure;
+      }
     },
   }),
   defineTool({
