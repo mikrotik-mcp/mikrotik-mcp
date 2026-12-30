@@ -1,4 +1,5 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
+import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import { prepareRename, replacementName } from "./_checked-write";
 import { tlsVersionError, routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { tunnelMacError } from "./ipv6-tunnels";
@@ -795,12 +796,17 @@ export const openvpnTools: ToolModule = [
   }),
   defineTool({
     name: "monitor_ovpn_client",
-    title: "Monitor an OpenVPN Client Once",
+    title: "Monitor an OpenVPN Client",
     annotations: READ,
-    description:
-      "Read one live /interface ovpn-client monitor once snapshot for a named outbound OpenVPN client, including status and negotiated connection details. Use get_ovpn_client for configuration or list_ovpn_sessions for inbound clients.",
-    inputSchema: { name: interfaceName("Existing OpenVPN client interface name") },
+    description: `Read live /interface ovpn-client monitor data for a named outbound OpenVPN client, including status and negotiated connection details. Use get_ovpn_client for configuration or list_ovpn_sessions for inbound clients.${
+      monitorHelp
+    }`,
+    inputSchema: {
+      ...monitorOptions,
+      name: interfaceName("Existing OpenVPN client interface name"),
+    },
     async handler(a, ctx) {
+      if (hasMonitorOptions(a)) return readMonitor("/interface/ovpn-client", a, ctx);
       const find = new Cmd("find").set("name", a.name).build();
       const count = new Cmd("/interface ovpn-client print count-only where")
         .set("name", a.name)

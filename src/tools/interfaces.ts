@@ -1,3 +1,4 @@
+import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
 import { nativePrintModes, interfaceTypePattern } from "../core/routeros-menus";
 /** Generic interfaces — `/interface`. */
@@ -150,13 +151,15 @@ export const interfaceTools: ToolModule = [
     title: "Monitor Ethernet Link Status",
     annotations: READ,
     description:
-      "Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <name> once`) — " +
-      "link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and " +
-      "advertised/link-partner capabilities. Bounded single snapshot (`once`).",
+      `Inspect live negotiated Ethernet link properties (\`/interface ethernet monitor <name> once\`) — ` +
+      `link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and ` +
+      `advertised/link-partner capabilities.${monitorHelp}`,
     inputSchema: {
+      ...monitorOptions,
       name: z.string().describe("Exact Ethernet interface name, e.g. 'ether1' or 'ether3'"),
     },
     async handler(a, ctx) {
+      if (hasMonitorOptions(a)) return readMonitor("/interface/ethernet", a, ctx);
       ctx.info(`Monitoring ethernet interface: name=${a.name}`);
       const result = redactSecrets(
         await executeMikrotikCommand(`/interface ethernet monitor ${quoted(a.name)} once`, ctx),

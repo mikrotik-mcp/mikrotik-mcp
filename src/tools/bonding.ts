@@ -1,4 +1,5 @@
 /** Link Aggregation / Bonding — `/interface bonding`. */
+import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import { inheritedInterfaceValue } from "./_checked-write";
 import { routerOSVersion } from "../core/routeros-v6";
 import { routerOSDurationNanos } from "../core/routeros-time";
@@ -253,12 +254,11 @@ export const bondingTools: ToolModule = [
     title: "Monitor Bonding Interface Status",
     annotations: READ,
     description:
-      "Reads live bonding link status (`/interface bonding monitor ... once`) — active/inactive slaves, " +
-      "LACP state, and partner info.",
-    inputSchema: {
-      name: z.string().describe("Bonding interface name"),
-    },
+      `Reads live bonding link status (\`/interface bonding monitor ... once\`) — active/inactive slaves, ` +
+      `LACP state, and partner info.${monitorHelp}`,
+    inputSchema: { ...monitorOptions, name: z.string().describe("Bonding interface name") },
     async handler(a, ctx) {
+      if (hasMonitorOptions(a)) return readMonitor("/interface/bonding", a, ctx);
       ctx.info(`Monitoring bonding interface: name=${a.name}`);
       const result = await executeMikrotikCommand(
         `/interface bonding monitor [find name=${quoted(a.name)}] once`,

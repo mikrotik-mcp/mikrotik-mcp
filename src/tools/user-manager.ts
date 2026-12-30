@@ -1,3 +1,4 @@
+import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import {
   managerRate,
@@ -755,10 +756,12 @@ const userManagerToolsDefs: ToolModule = [
     name: "monitor_user_manager_router",
     title: "Monitor User Manager NAS Request Counters",
     annotations: READ,
-    description:
-      "Read a single sample of Access-Request, authentication failure, accounting, CoA and disconnect counters for an exact User Manager NAS (router) name using /user-manager router monitor once.",
-    inputSchema: { name: z.string().min(1) },
+    description: `Read Access-Request, authentication failure, accounting, CoA and disconnect counters for an exact User Manager NAS (router) name using /user-manager router monitor.${
+      monitorHelp
+    }`,
+    inputSchema: { ...monitorOptions, name: z.string().min(1) },
     async handler(a, ctx) {
+      if (hasMonitorOptions(a)) return readMonitor("/user-manager/router", a, ctx);
       const lookup = new Cmd("/user-manager router find where").set("name", a.name);
       const id = (await executeMikrotikCommand(`:put [${lookup.build()}]`, ctx)).trim();
       if (commandUnsupported(id)) return { isError: true, text: NOT_AVAILABLE };

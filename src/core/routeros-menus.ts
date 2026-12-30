@@ -677,7 +677,7 @@ export const gpsMonitorFields = [
 ] as const;
 
 // Public 7.26 monitor columns. Exclude the PLC network key and per-user RADIUS attributes.
-export const monitorFields: Readonly<Record<string, { values: string; singleton?: true }>> = {
+const itemMonitorFields = {
   "/interface/ethernet/switch/l3hw-settings/advanced": {
     values:
       "error-code state ipv4-routes-total ipv4-routes-hw ipv4-routes-cpu ipv4-shortest-hw-prefix ipv4-hosts ipv6-routes-total ipv6-routes-hw ipv6-routes-cpu ipv6-shortest-hw-prefix ipv6-hosts route-queue-size route-queue-rate route-process-rate nexthop-cap nexthop-usage vxlan-mtu-packet-drop fasttrack-ipv4-conns fasttrack-queue-size fasttrack-queue-rate fasttrack-process-rate fasttrack-hw-min-speed fasttrack-hw-offloaded fasttrack-hw-unloaded lpm-cap lpm-usage lpm-bank-cap lpm-bank-usage pbr-cap pbr-usage pbr-lpm-bank nat-usage",
@@ -796,8 +796,68 @@ export const monitorFields: Readonly<Record<string, { values: string; singleton?
     values:
       "total-uptime total-download total-upload active-sessions active-sub-sessions actual-profile",
   },
+} as const;
+export const monitorMenus = Object.keys(itemMonitorFields);
+export const proxyMonitorFields = [
+  "status",
+  "uptime",
+  "client-connections",
+  "server-connections",
+  "requests",
+  "hits",
+  "cache-used",
+  "total-ram-used",
+  "received-from-servers",
+  "sent-to-clients",
+  "hits-sent-to-clients",
+] as const;
+
+// Dedicated monitors resolve a name first. Generic monitors use stable row IDs.
+export const monitorFields: Readonly<
+  Record<string, { values: string; singleton?: true; selector?: "name" | "interface" }>
+> = {
+  ...itemMonitorFields,
+  "/interface/ethernet": {
+    selector: "name",
+    values:
+      "name status auto-negotiation rate full-duplex tx-flow-control rx-flow-control fec supported sfp-supported advertising link-partner-advertising default-cable-setting combo-state sfp-module-present sfp-rx-loss sfp-tx-fault sfp-type sfp-cmis-revision sfp-cmis-module-state sfp-connector-type sfp-encoding sfp-link-length-sm sfp-link-length-om1 sfp-link-length-om2 sfp-link-length-om3 sfp-link-length-om4 sfp-link-length-om5 sfp-link-length-cable-assembly sfp-link-length-copper-active-om4 sfp-vendor-name sfp-vendor-part-number sfp-vendor-revision sfp-vendor-serial sfp-manufacturing-date sfp-power-class sfp-max-power sfp-wavelength sfp-dwdm-channel-spacing sfp-temperature sfp-supply-voltage sfp-tx-bias-current sfp-tx-power sfp-rx-power sfp-mac phy-regs eeprom-checksum eeprom",
+  },
+  "/interface/bonding": {
+    selector: "name",
+    values:
+      "mode active-ports inactive-ports lacp-system-id lacp-system-priority lacp-partner-system-id",
+  },
+  "/interface/lte": {
+    selector: "name",
+    values:
+      "status pin-status registration-status functionality manufacturer model revision current-operator roaming psc lac current-cellid enb-id sector-id phy-cellid data-class session-uptime imei imsi iccid subscriber-number earfcn primary-band ca-band ul-ca-band frame-error-rate dl-modulation dl-mimo cqi ri mcs ecio rscp rssi rsrp rsrq sinr nr-dl-modulation nr-rsrp nr-rsrq nr-sinr",
+  },
+  "/interface/pppoe-client": {
+    selector: "name",
+    values:
+      "status uptime active-links encoding service-name ac-name ac-mac mtu mru local-address remote-address local-ipv6-address remote-ipv6-address",
+  },
+  "/interface/ovpn-client": {
+    selector: "name",
+    values: "status uptime encoding mtu local-address remote-address",
+  },
+  "/interface/wifi": {
+    selector: "interface",
+    values:
+      "state channel ap-address registered-peers authorized-peers tx-power channel-priorities afc-status afc-sp-rules hw-protection-mode mld-link-id",
+  },
+  "/interface/wireless": {
+    selector: "interface",
+    values:
+      "status status-reason channel wireless-protocol nstreme-status tx-rate rx-rate ssid bssid radio-name signal-strength signal-strength-ch0 signal-strength-ch1 signal-strength-ch2 signal-strength-ch3 tx-signal-strength tx-signal-strength-ch0 tx-signal-strength-ch1 tx-signal-strength-ch2 tx-signal-strength-ch3 noise-floor signal-to-noise tx-ccq rx-ccq p-throughput overall-tx-ccq registered-clients authenticated-clients current-ack-timeout current-distance wds-link bridge nstreme polling csma-disabled framing-mode framing-limit framing-current-size routeros-version last-ip 802.1x-port-enabled authentication-type encryption group-encryption management-protection compression wmm-enabled nv2-sync-state nv2-sync-master nv2-sync-distance nv2-sync-period-size nv2-sync-downlink-ratio current-tx-powers current-ofdm-errors current-cck-errors 1s-frames 1s-compressed-frames 1s-bytes 1s-length-of-orig total-frames total-compressed-frames total-bytes total-length-of-orig notify-external-fdb cloned-mac-address searching-for-address-to-clone",
+  },
+  "/user-manager/router": {
+    selector: "name",
+    values:
+      "broken-requests unknown-requests access-requests access-failures accounting-requests accounting-failures disconnect-ack disconnect-nak coa-ack coa-nak sent-from-cache",
+  },
+  "/ip/proxy": { values: proxyMonitorFields.join(" "), singleton: true },
 };
-export const monitorMenus = Object.keys(monitorFields);
 
 export const counterMenus = [
   "/interface/ethernet/switch/qos/port",

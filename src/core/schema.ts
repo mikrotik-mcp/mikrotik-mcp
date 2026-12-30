@@ -11,6 +11,17 @@ import ipaddr from "ipaddr.js";
 import { addressInterval, numeric } from "./address-interval";
 import { routerOSDurationNanos } from "./routeros-time";
 
+export function measurementTime(minMs: number, maxMs: number) {
+  return z
+    .string()
+    .max(32)
+    .refine((value) => {
+      const ns = routerOSDurationNanos(value);
+      return ns !== null && ns >= BigInt(minMs) * 1000000n && ns <= BigInt(maxMs) * 1000000n;
+    }, "Time outside the supported measurement interval")
+    .optional();
+}
+
 // Subsecond values can silently turn into "disabled", "always" or "none" on RouterOS.
 export function wholeSecondTimer(keyword: string, minimum = 0, maximum = 4294967295) {
   const hint = `Use ${keyword} or a RouterOS duration in whole seconds (${minimum}..${maximum}).`;

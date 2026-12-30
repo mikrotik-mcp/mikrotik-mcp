@@ -1,4 +1,5 @@
 /** PPPoE client and server — `/interface pppoe-client` & `/interface pppoe-server`. */
+import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import { redactSecrets } from "../utils/redact-secrets";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
@@ -141,12 +142,13 @@ export const pppoeTools: ToolModule = [
     title: "Monitor PPPoE Client Status",
     annotations: READ,
     description:
-      "Reads live PPPoE client session status (`/interface pppoe-client monitor ... once`) — " +
-      "status (connected/dialing/disconnected), uptime, AC name, AC MAC, local/remote IP, and MTU.",
-    inputSchema: {
-      name: z.string().describe("PPPoE client interface name"),
-    },
+      `Reads live PPPoE client session status (\`/interface pppoe-client monitor ... once\`) — ` +
+      `status (connected/dialing/disconnected), uptime, AC name, AC MAC, local/remote IP, and MTU.${
+        monitorHelp
+      }`,
+    inputSchema: { ...monitorOptions, name: z.string().describe("PPPoE client interface name") },
     async handler(a, ctx) {
+      if (hasMonitorOptions(a)) return readMonitor("/interface/pppoe-client", a, ctx);
       ctx.info(`Monitoring PPPoE client: name=${a.name}`);
       const result = await executeMikrotikCommand(
         `/interface pppoe-client monitor [find name=${quoted(a.name)}] once`,

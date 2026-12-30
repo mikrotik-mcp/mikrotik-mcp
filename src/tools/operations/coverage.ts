@@ -90,12 +90,8 @@ const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
   "/container/start": "numbers",
   "/container/stop": "numbers",
-  "/interface/ethernet/monitor": "numbers once",
-  "/interface/ovpn-client/monitor": "numbers once",
   "/interface/reset-counters": "numbers",
-  "/interface/wifi/monitor": "numbers once",
   "/interface/wifi/wps-push-button": "numbers",
-  "/interface/wireless/monitor": "numbers once",
   "/interface/wireless/wps-push-button": "numbers",
   "/iot/mqtt/subscriptions/monitor-data": "as-value proplist once",
   "/ip/cloud/back-to-home-user/show-client-config": "number as-value",
@@ -380,8 +376,19 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     op === "set" || path === "/routing/fantasy/reset" ? dedicatedSetFields(menu) : undefined;
   const create =
     op === "add" ? (dedicatedAddFields[menu]?.values ?? nestedAddFields[menu]?.values) : undefined;
-  const fields =
-    path === "/export"
+  const monitor = op === "monitor" ? monitorFields[menu] : undefined;
+  const fields = monitor
+    ? [
+        ...(monitor.singleton ? [] : ["numbers"]),
+        "once",
+        "duration",
+        "interval",
+        "freeze-frame-interval",
+        "proplist",
+        "as-value",
+        "without-paging",
+      ]
+    : path === "/export"
       ? [...exportOptions, "where"]
       : setter?.values
         ? [...(setter.selector ? ["numbers"] : []), ...setter.values.split(" ")]
@@ -604,17 +611,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   }
   if ((op === "comment" || op === "unset") && supportsRowEdit(menu, op))
     add("edit_routeros_item", ["numbers", op === "comment" ? "comment" : "value-name"]);
-  if (op === "monitor" && monitorFields[menu])
-    add("monitor_routeros_item", [
-      ...(monitorFields[menu].singleton ? [] : ["numbers"]),
-      "once",
-      "duration",
-      "interval",
-      "freeze-frame-interval",
-      "proplist",
-      "as-value",
-      "without-paging",
-    ]);
+  if (monitor && !dedicated) add("monitor_routeros_item", fields);
   if (op === "reset" && resetFields[menu]) {
     const { values, switches, bare } = resetFields[menu]!;
     add(

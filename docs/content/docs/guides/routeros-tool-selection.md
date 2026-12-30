@@ -124,6 +124,21 @@ These mappings describe supported operations, not every possible CLI argument. C
 
 Call `describe_routeros_fields` with `{"menu":"/interface/bridge","operation":"monitor","live":true}` to check the device's available columns. Use the names marked `advertised: true` in `proplist`. A column can be absent from an individual sample. The monitor selector `id` takes one stable row ID when `monitor.id_required` is true.
 
+Use the tool named by `monitor.tool`. When `monitor.selector_key` is present, pass the exact target name in that argument. Wi-Fi uses `interface` and accepts `driver` to select the installed package. The other named monitors use `name`. Global monitors such as `monitor_web_proxy` need no target.
+
+For example, to read [bond members](https://manual.mikrotik.com/docs/cli-reference/interface/bonding/monitor/) as arrays, call `invoke_tool` with this input.
+
+```json
+{
+  "name": "monitor_bonding_interface",
+  "arguments": {
+    "name": "bond1",
+    "proplist": ["active-ports", "inactive-ports"],
+    "as_value": true
+  }
+}
+```
+
 For a short text series from [system resources](https://manual.mikrotik.com/docs/cli-reference/system/resource/monitor/), call `invoke_tool` with the following input.
 
 ```json

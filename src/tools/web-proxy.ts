@@ -1,6 +1,8 @@
 /** RouterOS HTTP/HTTPS CONNECT web proxy and its ordered access policy. */
+import { monitorOptions, readMonitor } from "./_monitor";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { proxyMonitorFields } from "../core/routeros-menus";
 import { portNumber } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -44,19 +46,7 @@ export function kibibytes(minimum: number) {
 export const cacheSize = z
   .union([z.enum(["none", "unlimited"]), kibibytes(0)])
   .describe("Cache limit in KiB. 0 means none and 4294967295 means unlimited.");
-const monitorFields = z.enum([
-  "status",
-  "uptime",
-  "client-connections",
-  "server-connections",
-  "requests",
-  "hits",
-  "cache-used",
-  "total-ram-used",
-  "received-from-servers",
-  "sent-to-clients",
-  "hits-sent-to-clients",
-]);
+const monitorFields = z.enum(proxyMonitorFields);
 // A zero port silently removes the condition. Keep an explicit range starting at zero.
 const portPattern = (multiple: boolean) =>
   z
@@ -196,8 +186,9 @@ export const webProxyTools: ToolModule = [
     title: "Monitor Web Proxy",
     annotations: READ,
     description:
-      "Read one /ip proxy monitor once sample. Select counters with proplist or request JSON using as_value.",
+      "Read /ip proxy monitor once or sample for up to 5s with duration. Select counters with proplist or request one JSON object using as_value.",
     inputSchema: {
+      ...monitorOptions,
       proplist: z
         .array(monitorFields)
         .min(1)
@@ -207,12 +198,7 @@ export const webProxyTools: ToolModule = [
       as_value: z.boolean().default(false).describe("Serialize the RouterOS sample as JSON."),
     },
     async handler(a, ctx) {
-      if ((a.as_value || a.proplist) && (await isRouterOS6(ctx)))
-        return "Error: Selected counters and JSON require RouterOS 7. Omit proplist and as_value on RouterOS 6.";
-      const cmd = new Cmd("/ip proxy monitor once")
-        .raw(a.as_value ? "as-value" : undefined)
-        .opt("proplist", a.proplist?.join(","));
-      return executeMikrotikCommand(a.as_value ? cmd.jsonResult(true) : cmd.build(), ctx);
+      return readMonitor("/ip/proxy", a, ctx);
     },
   }),
   defineTool({

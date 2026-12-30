@@ -53,12 +53,17 @@ Configure RouterOS `/ip proxy`. Enabling a listener does not restrict who may co
 
 **Monitor Web Proxy** · Risk: **read**
 
-Read one /ip proxy monitor once sample. Select counters with proplist or request JSON using as_value.
+Read /ip proxy monitor once or sample for up to 5s with duration. Select counters with proplist or request one JSON object using as_value.
 
-| Parameter  | Required | Definition                                                                                                                                                                                                                                                    |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `proplist` | No       | `{"minItems":1,"maxItems":11,"type":"array","items":{"type":"string","enum":["status","uptime","client-connections","server-connections","requests","hits","cache-used","total-ram-used","received-from-servers","sent-to-clients","hits-sent-to-clients"]}}` |
-| `as_value` | No       | Serialize the RouterOS sample as JSON. `{"default":false,"type":"boolean"}`                                                                                                                                                                                   |
+| Parameter               | Required | Definition                                                                                                                                                                                                                                                    |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `once`                  | No       | Single snapshot by default. For repeated sampling omit once or use false and supply duration. `{"type":"boolean"}`                                                                                                                                            |
+| `duration`              | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                                                                                                    |
+| `interval`              | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                                                                                                           |
+| `freeze_frame_interval` | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                                                                                                          |
+| `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                                                                                                  |
+| `proplist`              | No       | `{"minItems":1,"maxItems":11,"type":"array","items":{"type":"string","enum":["status","uptime","client-connections","server-connections","requests","hits","cache-used","total-ram-used","received-from-servers","sent-to-clients","hits-sent-to-clients"]}}` |
+| `as_value`              | No       | Serialize the RouterOS sample as JSON. `{"default":false,"type":"boolean"}`                                                                                                                                                                                   |
 
 ## list_web_proxy_access_rules
 

@@ -1,4 +1,5 @@
 /** Cellular LTE / 5G — `/interface lte` & `/interface lte apn`. */
+import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import {
   defineTool,
   DANGEROUS,
@@ -91,12 +92,16 @@ export const lteTools: ToolModule = [
     title: "Monitor LTE / 5G Signal & Modem Info",
     annotations: READ,
     description:
-      "Reads live cellular metrics (`/interface lte monitor ... once`) — RSRP, RSRQ, SINR, RSSI, " +
-      "CQI, primary/CA bands, cell-id, operator PLMN, IMEI, IMSI, and registration status.",
+      `Reads live cellular metrics (\`/interface lte monitor ... once\`) — RSRP, RSRQ, SINR, RSSI, ` +
+      `CQI, primary/CA bands, cell-id, operator PLMN, IMEI, IMSI, and registration status.${
+        monitorHelp
+      }`,
     inputSchema: {
+      ...monitorOptions,
       name: z.string().default("lte1").describe("LTE interface name, e.g. 'lte1'"),
     },
     async handler(a, ctx) {
+      if (hasMonitorOptions(a)) return readMonitor("/interface/lte", a, ctx);
       ctx.info(`Monitoring LTE interface: name=${a.name}`);
       const result = await executeMikrotikCommand(
         `/interface lte monitor [find name=${quoted(a.name)}] once`,

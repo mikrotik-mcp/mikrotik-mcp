@@ -75,11 +75,11 @@
     "proplist": {
       "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
       "minItems": 1,
-      "maxItems": 40,
+      "maxItems": 66,
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z0-9-]{1,64}$"
+        "pattern": "^[a-z0-9.-]{1,64}$"
       }
     },
     "as_value": {

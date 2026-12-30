@@ -122,6 +122,83 @@ test("monitor discovery, binding and sample selectors agree for all public menus
   expect(total).toBe(400);
 });
 
+test.each([
+  ["/interface/ethernet", "monitor_ethernet_interface", "name", "full-duplex", false],
+  ["/interface/bonding", "monitor_bonding_interface", "name", "active-ports", ["ether3"]],
+  ["/interface/lte", "monitor_lte_interface", "name", "nr-rsrp", -85],
+  ["/interface/pppoe-client", "monitor_pppoe_client", "name", "status", "disabled"],
+  ["/interface/ovpn-client", "monitor_ovpn_client", "name", "status", "disabled"],
+  ["/interface/wifi", "get_wireless_interface_status", "interface", "state", "running"],
+  [
+    "/interface/wireless",
+    "get_wireless_interface_status",
+    "interface",
+    "802.1x-port-enabled",
+    false,
+  ],
+  ["/user-manager/router", "monitor_user_manager_router", "name", "coa-ack", 0],
+  ["/ip/proxy", "monitor_web_proxy", undefined, "hits", 0],
+] as const)(
+  "dedicated %s monitor resolves the documented selector and preserves native values",
+  async (menu, tool, key, field, value) => {
+    const path = `${menu}/monitor`;
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "monitor" })),
+    );
+    expect(doc.monitor).toEqual({ tool, id_required: false, selector_key: key });
+    expect(cliToolForQuery(path)).toBe(tool);
+    const fields = bindings(path, []).find((b) => b.tool === tool)?.fields;
+    expect(fields?.includes("numbers")).toBe(Boolean(key));
+    expect(fields).toEqual(
+      expect.arrayContaining([
+        "duration",
+        "interval",
+        "once",
+        "as-value",
+        "without-paging",
+        "freeze-frame-interval",
+        "proplist",
+      ]),
+    );
+    const driver = key === "interface" ? menu.split("/").pop() : undefined;
+    if (driver) command.mockResolvedValueOnce("1");
+    if (key) command.mockResolvedValueOnce("*F");
+    const sample = { [field]: value };
+    command.mockResolvedValueOnce(JSON.stringify({ ".id": "*F", ...sample, extra: "hidden" }));
+    expect(
+      await run(tool, {
+        ...(key ? { [key]: "target1" } : {}),
+        driver,
+        proplist: [field],
+        duration: "800ms",
+        interval: "200ms",
+        freeze_frame_interval: "0.1s",
+        without_paging: true,
+        as_value: true,
+      }),
+    ).toBe(JSON.stringify(sample));
+    const cli = `/${menu.slice(1).replaceAll("/", " ")}`;
+    if (key) expect(command.mock.calls.at(-2)?.[0]).toBe(`:put [${cli} find where name=target1]`);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `[${cli} monitor${key ? " numbers=*F" : ""} duration=800ms interval=200ms freeze-frame-interval=100ms without-paging as-value proplist=${field}]`,
+    );
+  },
+);
+
+test("dedicated monitors reject unknown columns and ambiguous names before sampling", async () => {
+  const read = (field: string) =>
+    run("monitor_ethernet_interface", { name: "ether2", proplist: [field] });
+  expect(await read("active-ports")).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  for (const ids of ["", "*1;*2", "*A\n*B"]) {
+    command.mockResolvedValueOnce(ids);
+    expect(await read("status")).toMatch(/^Error:/);
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const [cmd] of command.mock.calls)
+    expect(cmd).toBe(":put [/interface ethernet find where name=ether2]");
+});
+
 test("monitor distinguishes an L3HW error-code column from a console error after a sample", async () => {
   command
     .mockResolvedValueOnce("error-code: 0")

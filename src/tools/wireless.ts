@@ -6,6 +6,7 @@
  * around a lot between v6 and v7, so every tool first auto-detects which wireless
  * command path the device speaks before issuing its real command.
  */
+import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
 import { addSelectors, addVerifiedRow, executeRuleCreate, rulePreview } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
@@ -162,7 +163,7 @@ export const wirelessTools: ToolModule = [
         "registered-peers",
         "authorized-peers",
       ];
-      const readMonitor = (fields: string[]) =>
+      const readSignal = (fields: string[]) =>
         projectedRows(
           new Cmd("/interface wifi monitor").set("numbers", a.interface).raw("once"),
           fields,
@@ -170,8 +171,8 @@ export const wirelessTools: ToolModule = [
         );
       // Drivers can reject the entire property list when optional telemetry is absent.
       const monitor =
-        (await readMonitor([...monitorFields, "signal", "noise-floor"])) ??
-        (await readMonitor(monitorFields));
+        (await readSignal([...monitorFields, "signal", "noise-floor"])) ??
+        (await readSignal(monitorFields));
       const stations = await projectedRows(
         new Cmd("/interface wifi registration-table print"),
         ["signal", "rx-rate", "tx-rate", "uptime", "last-activity", "band", "bytes", "packets"],
@@ -379,15 +380,18 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
     title: "Get Actual Wi-Fi Channel and Runtime Status",
     annotations: READ,
     description:
-      "Reads one non-disruptive runtime snapshot (`<auto-detected Wi-Fi path> monitor <interface> once`). " +
-      "Supports modern /interface wifi, older wifiwave2 and legacy wireless. Returns actual channel/frequency/width, " +
-      "state and radio statistics when reported by the driver; disabled/inactive radios may not have a current channel. " +
-      "Does NOT scan, disconnect clients or change settings. Pair with get_wireless_interface and get_wireless_security_profile " +
-      "for SSID and configured WPA2/WPA3 security; never invent unavailable runtime fields.",
-    inputSchema: { driver, interface: z.string().trim().min(1) },
+      `Read non-disruptive runtime data (\`<auto-detected Wi-Fi path> monitor <interface> once\`). ` +
+      `Supports modern /interface wifi, older wifiwave2 and legacy wireless. Returns actual channel/frequency/width, ` +
+      `state and radio statistics when reported by the driver; disabled/inactive radios may not have a current channel. ` +
+      `Does NOT scan, disconnect clients or change settings. Pair with get_wireless_interface and get_wireless_security_profile ` +
+      `for SSID and configured WPA2/WPA3 security; never invent unavailable runtime fields.${
+        monitorHelp
+      }`,
+    inputSchema: { ...monitorOptions, driver, interface: z.string().trim().min(1) },
     async handler(a, ctx) {
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
+      if (hasMonitorOptions(a)) return readMonitor(path.replaceAll(" ", "/"), a, ctx);
       const result = await executeMikrotikCommand(
         new Cmd(`${path} monitor`).raw(quoteValue(a.interface)).raw("once").build(),
         ctx,

@@ -10777,11 +10777,11 @@
           "proplist": {
             "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
             "minItems": 1,
-            "maxItems": 40,
+            "maxItems": 66,
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z0-9-]{1,64}$"
+              "pattern": "^[a-z0-9.-]{1,64}$"
             }
           },
           "as_value": {
@@ -16922,7 +16922,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor to list public output columns for monitor_routeros_item. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17634,11 +17634,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <name> once`) — link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and advertised/link-partner capabilities. Bounded single snapshot (`once`).",
+      "description": "Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <name> once`) — link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and advertised/link-partner capabilities. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "description": "Exact Ethernet interface name, e.g. 'ether1' or 'ether3'"
@@ -18532,11 +18569,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads live bonding link status (`/interface bonding monitor ... once`) — active/inactive slaves, LACP state, and partner info.",
+      "description": "Reads live bonding link status (`/interface bonding monitor ... once`) — active/inactive slaves, LACP state, and partner info. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "description": "Bonding interface name"
@@ -19290,11 +19364,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads live cellular metrics (`/interface lte monitor ... once`) — RSRP, RSRQ, SINR, RSSI, CQI, primary/CA bands, cell-id, operator PLMN, IMEI, IMSI, and registration status.",
+      "description": "Reads live cellular metrics (`/interface lte monitor ... once`) — RSRP, RSRQ, SINR, RSSI, CQI, primary/CA bands, cell-id, operator PLMN, IMEI, IMSI, and registration status. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "name": {
             "default": "lte1",
             "description": "LTE interface name, e.g. 'lte1'",
@@ -24103,11 +24214,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads one non-disruptive runtime snapshot (`<auto-detected Wi-Fi path> monitor <interface> once`). Supports modern /interface wifi, older wifiwave2 and legacy wireless. Returns actual channel/frequency/width, state and radio statistics when reported by the driver; disabled/inactive radios may not have a current channel. Does NOT scan, disconnect clients or change settings. Pair with get_wireless_interface and get_wireless_security_profile for SSID and configured WPA2/WPA3 security; never invent unavailable runtime fields.",
+      "description": "Read non-disruptive runtime data (`<auto-detected Wi-Fi path> monitor <interface> once`). Supports modern /interface wifi, older wifiwave2 and legacy wireless. Returns actual channel/frequency/width, state and radio statistics when reported by the driver; disabled/inactive radios may not have a current channel. Does NOT scan, disconnect clients or change settings. Pair with get_wireless_interface and get_wireless_security_profile for SSID and configured WPA2/WPA3 security; never invent unavailable runtime fields. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "driver": {
             "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
             "type": "string",
@@ -27289,11 +27437,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads live PPPoE client session status (`/interface pppoe-client monitor ... once`) — status (connected/dialing/disconnected), uptime, AC name, AC MAC, local/remote IP, and MTU.",
+      "description": "Reads live PPPoE client session status (`/interface pppoe-client monitor ... once`) — status (connected/dialing/disconnected), uptime, AC name, AC MAC, local/remote IP, and MTU. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "description": "PPPoE client interface name"
@@ -50279,11 +50464,34 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one /ip proxy monitor once sample. Select counters with proplist or request JSON using as_value.",
+      "description": "Read /ip proxy monitor once or sample for up to 5s with duration. Select counters with proplist or request one JSON object using as_value.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
           "proplist": {
             "minItems": 1,
             "maxItems": 11,
@@ -62487,18 +62695,55 @@
     },
     {
       "name": "monitor_ovpn_client",
-      "title": "Monitor an OpenVPN Client Once",
+      "title": "Monitor an OpenVPN Client",
       "risk": "read",
       "annotations": {
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one live /interface ovpn-client monitor once snapshot for a named outbound OpenVPN client, including status and negotiated connection details. Use get_ovpn_client for configuration or list_ovpn_sessions for inbound clients.",
+      "description": "Read live /interface ovpn-client monitor data for a named outbound OpenVPN client, including status and negotiated connection details. Use get_ovpn_client for configuration or list_ovpn_sessions for inbound clients. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "pattern": "^\\S+$",
@@ -65189,11 +65434,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read a single sample of Access-Request, authentication failure, accounting, CoA and disconnect counters for an exact User Manager NAS (router) name using /user-manager router monitor once.",
+      "description": "Read Access-Request, authentication failure, accounting, CoA and disconnect counters for an exact User Manager NAS (router) name using /user-manager router monitor. Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "once": {
+            "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct public columns for this monitor. Discover them with describe_routeros_fields and operation=monitor.",
+            "minItems": 1,
+            "maxItems": 66,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,64}$"
+            }
+          },
+          "as_value": {
+            "description": "Return one RouterOS JSON object even with duration. Omit for a text sample series. Native units can differ across versions.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "minLength": 1
