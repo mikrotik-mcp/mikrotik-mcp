@@ -5,7 +5,7 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["add", "set", "enable", "disable", "remove"]
+      "enum": ["add", "set", "reset", "enable", "disable", "remove"]
     },
     "id": {
       "type": "string",
@@ -13,7 +13,7 @@
       "description": "Stable .id from a fresh listing"
     },
     "disabled": {
-      "description": "Add accepts true only. For set, use false alone with expected_count to enable, or true alone to disable. Other edits require a disabled rule.",
+      "description": "Add and reset force true. For set, use false alone with expected_count to enable, or true alone to disable. Other edits require a disabled rule.",
       "type": "boolean"
     },
     "copy_from": {
@@ -131,7 +131,8 @@
     "offset": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 4294967295
+      "maximum": 4294967295,
+      "description": "Route sequence offset. CHR 7.26rc4 accepts this input but omits it from readback. The change may apply without verification."
     },
     "priv_offs": {
       "anyOf": [

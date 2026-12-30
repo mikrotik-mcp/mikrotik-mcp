@@ -40910,14 +40910,14 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "For isolated labs only. Generated routes may affect forwarding, consume memory and be redistributed. Read /routing/fantasy via read_routeros_table first. Add requires name, dst_address, gateway and count and starts disabled. Edit or remove disabled entries only. Enable requires expected_count from the listing. Disable withdraws generated routes. Omit confirm_target to preview locally.",
+      "description": "For isolated labs only. Generated routes may affect forwarding, consume memory and be redistributed. Read /routing/fantasy via read_routeros_table first. Add requires name, dst_address, gateway and count and starts disabled. Edit, reset or remove disabled entries only. Reset keeps the rule disabled and can retain omitted settings. Check the saved fields before enabling. CHR 7.26rc4 does not return offset. Enable requires expected_count from the listing. Changing one of dst_address and prefix_length checks the other on the device. Disable withdraws generated routes. Omit confirm_target to preview locally.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["add", "set", "enable", "disable", "remove"]
+            "enum": ["add", "set", "reset", "enable", "disable", "remove"]
           },
           "id": {
             "type": "string",
@@ -40925,7 +40925,7 @@
             "description": "Stable .id from a fresh listing"
           },
           "disabled": {
-            "description": "Add accepts true only. For set, use false alone with expected_count to enable, or true alone to disable. Other edits require a disabled rule.",
+            "description": "Add and reset force true. For set, use false alone with expected_count to enable, or true alone to disable. Other edits require a disabled rule.",
             "type": "boolean"
           },
           "copy_from": {
@@ -41043,7 +41043,8 @@
           "offset": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4294967295
+            "maximum": 4294967295,
+            "description": "Route sequence offset. CHR 7.26rc4 accepts this input but omits it from readback. The change may apply without verification."
           },
           "priv_offs": {
             "anyOf": [

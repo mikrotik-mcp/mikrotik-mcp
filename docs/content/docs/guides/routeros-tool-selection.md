@@ -89,6 +89,25 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## Reset an isolated Fantasy routing rule
+
+Use `read_routeros_table` for `/routing/fantasy` with `show_ids=true`. Inspect the device with `describe_routeros_fields`, `operation=reset` and `live=true`. Preview a disabled lab rule with `manage_fantasy_routes` and repeat the returned `confirm_target` to apply the change.
+
+```json
+{
+  "action": "reset",
+  "id": "*A",
+  "dst_address": "192.0.2.0/24",
+  "prefix_length": "28-30",
+  "gateway": "ether1",
+  "count": 2
+}
+```
+
+Replace the example ID and gateway with the values from your lab. The command keeps the rule disabled. CHR 7.26rc4 retained omitted fields, even an IPv6 prefix range after a change to an IPv4 destination. Supply both fields together when changing address families. The tool checks the retained value on partial edits and validates both before activation. Send empty strings to clear `comment` and `seed`. The router accepted `offset` but did not return it on readback. An unconfirmed result can mean other changes already applied. Inspect the returned ID before retrying.
+
+Keep activation separate. Generated routes can affect forwarding and redistribution. On CHR 7.25.3 even `count=0` generated one route when enabled.
+
 ## Transfer a data file from or to a router
 
 Use `transfer_router_file` for one authorized [RouterOS Fetch](https://manual.mikrotik.com/docs/cli-reference/tool/fetch/) transfer. For HTTP checks, use `fetch_from_router`. On CHR 7.26rc4, RouterOS rejected a separate remote path even with only a mode and address. The tools put the remote path in the URL and keep the local path separate.

@@ -7681,10 +7681,12 @@ export const routerConfigTools: ToolModule = [
         a.operation === "add" && (nested || Object.hasOwn(dedicatedAddFields, a.menu))
           ? dedicatedOperations.get(path)
           : undefined;
-      const fileReset = path === "/file/reset" ? dedicatedOperations.get(path) : undefined;
+      const fantasyReset = path === "/routing/fantasy/reset";
+      const directReset =
+        fantasyReset || path === "/file/reset" ? dedicatedOperations.get(path) : undefined;
       const variableReset =
         path === "/system/script/environment/reset" ? dedicatedOperations.get(path) : undefined;
-      const tool = creator ?? setter ?? fileReset ?? variableReset;
+      const tool = creator ?? setter ?? directReset ?? variableReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
       if (selected) spec = { values: selected.fields.join(" ") };
@@ -7693,8 +7695,10 @@ export const routerConfigTools: ToolModule = [
       else if (a.operation === "reset")
         spec = variableReset
           ? { values: "value" }
-          : fileReset
-            ? dedicatedEditFields[a.menu]
+          : directReset
+            ? fantasyReset
+              ? dedicatedSetFields(a.menu)
+              : dedicatedEditFields[a.menu]
             : resetFields[a.menu];
       else if (a.operation === "comment") {
         if (setter || supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
@@ -7826,14 +7830,15 @@ export const routerConfigTools: ToolModule = [
               warning:
                 "Confirm reset-variable, ID, exact name and new non-secret scalar separated by spaces. RouterOS infers the type. Comments are ignored.",
             }
-          : fileReset
+          : directReset
             ? {
-                tool: fileReset,
-                selector_key: "source",
+                tool: directReset,
+                selector_key: fantasyReset ? "id" : "source",
                 fixed_arguments: { action: "reset" },
-                id_required: false,
-                warning:
-                  "Supply source and destination, contents or both. Omit contents to preserve them. Empty text truncates the file. Type changes are ignored by RouterOS. Preview before confirming.",
+                id_required: fantasyReset,
+                warning: fantasyReset
+                  ? "Use a disabled lab rule only. Reset forces disabled=true. Omitted settings can remain unchanged. CHR 7.26rc4 does not return offset. Preview before confirming."
+                  : "Supply source and destination, contents or both. Omit contents to preserve them. Empty text truncates the file. Type changes are ignored by RouterOS. Preview before confirming.",
               }
             : a.operation === "reset"
               ? {
@@ -7945,7 +7950,7 @@ export const routerConfigTools: ToolModule = [
                 : creator
                   ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
                     (name === "blackhole" ? "type" : key))
-                  : setter || fileReset
+                  : setter || directReset
                     ? a.operation === "unset"
                       ? "unset"
                       : editorInputName(a.menu, name)
@@ -8023,7 +8028,7 @@ export const routerConfigTools: ToolModule = [
                                                       validator?.description),
             fixed_arguments: variableReset
               ? { request: { action: "variable", reset: true } }
-              : fileReset
+              : directReset
                 ? { action: "reset" }
                 : fileEdit
                   ? fileAction(name)

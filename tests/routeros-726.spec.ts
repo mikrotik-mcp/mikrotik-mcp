@@ -1446,6 +1446,190 @@ test("IS-IS keeps the copied switches unless explicitly cleared and blocks ignor
   }
 });
 
+const fantasyTool = "manage_fantasy_routes";
+const fantasyKeys =
+  "comment count dealer-id disabled dst-address gateway instance-id name offset prefix-length priv-offs priv-size scope seed target-scope use-hold".split(
+    " ",
+  );
+const fantasyInspect = [
+  "self reset cmd",
+  "child numbers arg",
+  ...fantasyKeys.map((key) => `child ${key} arg`),
+].join("\n");
+test("Fantasy reset discovery binds CLI fields to the disabled lab action", async () => {
+  const menu = "/routing/fantasy",
+    path = `${menu}/reset`;
+  expect(cliToolForQuery(path)).toBe(fantasyTool);
+  const contract = bindings(path, []).find((b) => b.tool === fantasyTool);
+  expect(contract?.fields?.slice().sort()).toEqual(["numbers", ...fantasyKeys].sort());
+  command.mockResolvedValueOnce(fantasyInspect);
+  const info = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { menu, operation: "reset", live: true })),
+  );
+  expect(info.reset).toMatchObject({
+    tool: fantasyTool,
+    selector_key: "id",
+    id_required: true,
+    fixed_arguments: { action: "reset" },
+  });
+  expect(info.fields).toHaveLength(fantasyKeys.length);
+  for (const name of fantasyKeys)
+    expect(info.fields).toContainEqual(
+      expect.objectContaining({
+        name,
+        input_key: name.replaceAll("-", "_"),
+        advertised: true,
+        fixed_arguments: { action: "reset" },
+      }),
+    );
+});
+
+test("Fantasy reset binds the exact command, inspects the target and checks every change", async () => {
+  const args = {
+    action: "reset",
+    id: "*A",
+    name: "lab",
+    dst_address: "192.0.2.0/24",
+    prefix_length: "28-30",
+    gateway: "ether1",
+    scope: "40-50",
+    target_scope: 30,
+    instance_id: 0,
+    dealer_id: 0,
+    seed: "",
+    count: 0,
+    priv_offs: 0,
+    priv_size: 0,
+    use_hold: false,
+    comment: "",
+  };
+  const preview = z.string().parse(await run(fantasyTool, args));
+  const confirm_target = preview.split("confirm_target: ")[1];
+  expect(await run(fantasyTool, { ...args, disabled: true })).toBe(preview);
+  for (const change of [
+    { disabled: false },
+    { id: undefined },
+    { copy_from: "*2" },
+    { prefix_length: 33 },
+    { id: "*B" },
+    { count: 1 },
+    { expected_count: 1 },
+    { action: "set" },
+  ])
+    expect(await run(fantasyTool, { ...args, ...change, confirm_target })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const reset = () => run(fantasyTool, { ...args, confirm_target });
+  for (const reply of [
+    fantasyInspect.replace("self reset", "self set"),
+    fantasyInspect.replace("child disabled arg", ""),
+    fantasyInspect.replace("child seed arg", ""),
+  ]) {
+    command.mockResolvedValueOnce(reply);
+    expect(await reset()).toContain("No changes made");
+  }
+  expect(command.mock.calls.map(([text]) => text).join("\n")).not.toContain("numbers=*A");
+  command.mockResolvedValueOnce(fantasyInspect).mockResolvedValueOnce("skipped");
+  expect(await reset()).toContain("Skipped");
+  command
+    .mockResolvedValueOnce(fantasyInspect)
+    .mockResolvedValueOnce("changed")
+    .mockResolvedValueOnce("1");
+  expect(await reset()).toContain("is disabled");
+  expect(command.mock.calls.at(-3)?.[0]).toContain("path=routing,fantasy,reset");
+  const write = command.mock.calls.at(-2)![0];
+  expect(write).toContain("find where .id=*A and disabled=yes");
+  expect(write).toContain("/routing fantasy reset numbers=*A disabled=yes name=lab");
+  const check = command.mock.calls.at(-1)![0];
+  expect(check).toContain("find where .id=*A and disabled=yes and count=0");
+  expect(check).toContain("and !comment");
+  for (const pair of [
+    "dst-address=192.0.2.0/24",
+    "prefix-length=28-30",
+    "gateway=ether1",
+    "scope=40-50",
+    "target-scope=30",
+    "instance-id=0",
+    "dealer-id=0",
+    "count=0",
+    "priv-offs=0",
+    "priv-size=0",
+    "use-hold=no",
+    'seed=""',
+    "name=lab",
+  ]) {
+    expect(write).toContain(pair);
+    expect(check).toContain(`and ${pair}`);
+  }
+  expect(write).toContain('comment=""');
+});
+
+test.each(["add", "set", "reset"])(
+  "Fantasy %s does not report success for a missing offset",
+  async (action) => {
+    const args = {
+      action,
+      offset: 7,
+      ...(action === "add"
+        ? { name: "lab", dst_address: "192.0.2.0/24", gateway: "ether1", count: 1 }
+        : { id: "*A" }),
+    };
+    const confirm_target = z
+      .string()
+      .parse(await run(fantasyTool, args))
+      .split("confirm_target: ")[1];
+    if (action === "reset") command.mockResolvedValueOnce(fantasyInspect);
+    command.mockResolvedValueOnce(action === "add" ? "*A" : "changed").mockResolvedValueOnce("0");
+    expect(await run(fantasyTool, { ...args, confirm_target })).toMatch(
+      /unconfirmed for \*A.*offset/,
+    );
+    expect(command.mock.calls.at(-2)?.[0]).toContain("offset=7");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("and offset=7");
+  },
+);
+
+test("Fantasy partial edits and activation reject incompatible retained prefixes before writing", async () => {
+  for (const [input, saved] of [
+    [{ action: "set", prefix_length: 40 }, "192.0.2.0/24|"],
+    [{ action: "reset", dst_address: "192.0.2.0/24" }, "2001:db8::/64|80-96"],
+    [{ action: "enable", expected_count: 0 }, "192.0.2.0/24|22-44"],
+    [{ action: "set", prefix_length: 16 }, "192.0.2.0/24|32"],
+    [{ action: "set", disabled: false, expected_count: 1 }, "not a row"],
+  ] as const) {
+    command.mockReset();
+    const args = { id: "*A", ...input };
+    const confirm_target = z
+      .string()
+      .parse(await run(fantasyTool, args))
+      .split("confirm_target: ")[1];
+    if (input.action === "reset") command.mockResolvedValueOnce(fantasyInspect);
+    command.mockResolvedValueOnce(saved);
+    expect(await run(fantasyTool, { ...args, confirm_target })).toMatch(/^Error:/);
+    expect(command.mock.calls.at(-1)?.[0]).toContain("get number=*A");
+  }
+});
+
+test("Fantasy guards partial edits against changes to the retained value", async () => {
+  for (const [update, saved, guard] of [
+    [{ dst_address: "192.0.2.0/24" }, "198.51.100.0/24|", "and !prefix-length"],
+    [{ prefix_length: 80 }, "2001:db8::/64|64", "and dst-address=2001:db8::/64"],
+  ] as const) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce(saved)
+      .mockResolvedValueOnce("changed")
+      .mockResolvedValueOnce("1");
+    const args = { action: "set", id: "*A", ...update };
+    const confirm_target = z
+      .string()
+      .parse(await run(fantasyTool, args))
+      .split("confirm_target: ")[1];
+    expect(await run(fantasyTool, { ...args, confirm_target })).toContain("is disabled");
+    for (const [text] of command.mock.calls.slice(1)) expect(text).toContain(guard);
+  }
+});
+
 test("Fantasy copies bind the source to the preview and always start disabled", async () => {
   const args = {
     action: "add",

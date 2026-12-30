@@ -328,7 +328,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const add = (tool: string, fields: string[] = []) =>
     result.push({ path, tool, fields, source: "generic" });
   const dedicated = dedicatedOperations.get(path);
-  const setter = op === "set" ? dedicatedSetFields(menu) : undefined;
+  const setter =
+    op === "set" || path === "/routing/fantasy/reset" ? dedicatedSetFields(menu) : undefined;
   const create =
     op === "add" ? (dedicatedAddFields[menu]?.values ?? nestedAddFields[menu]?.values) : undefined;
   const fields = setter?.values

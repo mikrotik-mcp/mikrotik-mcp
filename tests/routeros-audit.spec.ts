@@ -2647,24 +2647,25 @@ test.each([
     .parse(await run(tool, args))
     .split("confirm_target: ")[1];
   expect(command).not.toHaveBeenCalled();
-  command
-    .mockResolvedValueOnce("skipped")
-    .mockResolvedValueOnce("changed")
-    .mockResolvedValueOnce(input.action === "remove" ? "0" : "1");
-  expect(await run(tool, { ...args, confirm_target })).toContain("Skipped");
-  expect(command).toHaveBeenCalledTimes(1);
-  expect(await run(tool, { ...args, confirm_target })).toContain(expected);
-  expect(command.mock.calls[0]?.[0]).toContain(
-    `[:len [/routing fantasy find where .id=*C and ${guard}]]`,
+  const activation = expected === "enabled";
+  const responses = ["skipped", "changed", input.action === "remove" ? "0" : "1"];
+  command.mockImplementation(async (text) =>
+    text.startsWith(":local rule") ? "192.0.2.0/24|28-30" : responses.shift()!,
   );
-  expect(command.mock.calls[0]?.[0]).toContain(`/routing fantasy ${input.action} numbers=*C`);
+  expect(await run(tool, { ...args, confirm_target })).toContain("Skipped");
+  expect(command).toHaveBeenCalledTimes(activation ? 2 : 1);
+  expect(await run(tool, { ...args, confirm_target })).toContain(expected);
+  const calls = command.mock.calls.filter(([text]) => !text.startsWith(":local rule"));
+  const retained = activation ? " and dst-address=192.0.2.0/24 and prefix-length=28-30" : "";
+  expect(calls[0]?.[0]).toContain(
+    `[:len [/routing fantasy find where .id=*C and ${guard}${retained}]]`,
+  );
+  expect(calls[0]?.[0]).toContain(`/routing fantasy ${input.action} numbers=*C`);
   if ("disabled" in input) {
-    expect(command.mock.calls[0]?.[0]).toContain(
-      `set numbers=*C disabled=${input.disabled ? "yes" : "no"}`,
-    );
-    expect(command.mock.calls[2]?.[0]).toContain(`disabled=${input.disabled ? "yes" : "no"}`);
+    expect(calls[0]?.[0]).toContain(`set numbers=*C disabled=${input.disabled ? "yes" : "no"}`);
+    expect(calls[2]?.[0]).toContain(`disabled=${input.disabled ? "yes" : "no"}`);
   }
-  expect(command.mock.calls[2]?.[0]).toContain(":put [:len [/routing fantasy find where .id=*C");
+  expect(calls[2]?.[0]).toContain(":put [:len [/routing fantasy find where .id=*C");
 });
 
 test("Fantasy set cannot combine activation with edits or reuse a preview for another count", async () => {
@@ -2700,12 +2701,14 @@ test("Fantasy activation rejects absent count and fails closed on uncertain outc
     .parse(await run(tool, data))
     .split("confirm_target: ")[1];
   command
+    .mockResolvedValueOnce("192.0.2.0/24|")
     .mockResolvedValueOnce("changed")
     .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("192.0.2.0/24|")
     .mockResolvedValueOnce("ambiguous");
   expect(await run(tool, { ...data, confirm_target })).toContain("unconfirmed");
   expect(await run(tool, { ...data, confirm_target })).toContain("Unconfirmed");
-  expect(command).toHaveBeenCalledTimes(3);
+  expect(command).toHaveBeenCalledTimes(5);
 });
 
 test.each([

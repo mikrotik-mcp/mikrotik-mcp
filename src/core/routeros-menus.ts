@@ -3174,6 +3174,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/routing/filter/rule/enable", "set_routing_filter_rule_enabled"],
   ["/routing/fantasy/add", "manage_fantasy_routes"],
   ["/routing/fantasy/set", "manage_fantasy_routes"],
+  ["/routing/fantasy/reset", "manage_fantasy_routes"],
   ["/routing/fantasy/enable", "manage_fantasy_routes"],
   ["/routing/fantasy/disable", "manage_fantasy_routes"],
   ["/routing/fantasy/remove", "manage_fantasy_routes"],
