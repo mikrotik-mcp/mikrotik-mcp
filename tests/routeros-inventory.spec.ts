@@ -1,6 +1,7 @@
 import { expect, test, vi, beforeEach } from "vite-plus/test";
 import { z } from "zod";
-import { cliToolForQuery } from "../src/core/tool-search";
+import { tableQueryFields, statusOnlyFlags } from "../src/core/routeros-menus";
+import { cliToolForQuery, lookupSelection } from "../src/core/tool-search";
 import { inventoryFields, inventoryTools } from "../src/tools/routeros-inventory";
 import type { ToolContext } from "../src/core/context";
 const command = vi.hoisted(() => vi.fn());
@@ -10,6 +11,150 @@ const schema = z.object(tool.inputSchema!);
 const ctx: ToolContext = { device: "inventory", info: vi.fn(), error: vi.fn() };
 const run = async (input: unknown) => tool.handler(schema.parse(input) as never, ctx);
 beforeEach(() => command.mockReset());
+test("get_all preserves the public projection for every table and strips unexpected data", async () => {
+  for (const [menu, projection] of Object.entries(tableQueryFields)) {
+    const id = menu === "/file" ? "**AbCD" : "*A";
+    const args = { menu, id, get_all: true };
+    expect(lookupSelection(`${menu}/get number=${id}`), menu).toEqual({
+      tool: "read_routeros_table",
+      args,
+    });
+    const key = projection.split(",")[0]!;
+    command.mockResolvedValueOnce(
+      JSON.stringify({
+        total: 1,
+        rows: [
+          {
+            ".id": id,
+            [key]: false,
+            password: "private",
+            "private-key": "hidden",
+            "tls-auth": "hidden",
+            unexpected: "hidden",
+          },
+        ],
+      }),
+    );
+    const result = JSON.parse((await run(args)) as string);
+    expect(result.id, menu).toBe(id);
+    expect(Object.keys(result.values), menu).toEqual([key]);
+    const query = command.mock.calls.at(-1)![0] as string;
+    expect(query).toContain(`find where .id=${id}`);
+    expect(query).toContain(":if ([:len $ids]=1) do={ :set page $ids }");
+    expect(query).toContain('[:tostr ($row->".id")]!=[:tostr $ref]');
+    expect(query).toContain(":set ($rows->$idx) $selected");
+    for (const hidden of statusOnlyFlags[menu] ?? [])
+      expect(query).not.toContain(JSON.stringify(hidden));
+  }
+});
+test("get_all resolves a unique name or find condition before reading the matching ID", async () => {
+  for (const [selector, condition] of [
+    [{ item_name: 'Lab "A"' }, String.raw`name="Lab \"A\""`],
+    [{ where: "disabled or name=Lab" }, '(disabled or name="Lab")'],
+    [{ filters: [{ field: "disabled", value: false }] }, "!disabled"],
+  ] as const) {
+    const args = { menu: "/interface", get_all: true, ...selector };
+    command.mockResolvedValueOnce(
+      JSON.stringify({
+        total: 1,
+        rows: [{ ".id": "*2", name: 'Lab "A"', mtu: 1500, comment: "private" }],
+      }),
+    );
+    expect(JSON.parse((await run(args)) as string)).toEqual({
+      menu: args.menu,
+      id: "*2",
+      values: { name: 'Lab "A"', mtu: 1500 },
+    });
+    const query = command.mock.calls.at(-1)![0] as string;
+    expect(query).toContain(`/interface find where ${condition}`);
+    expect(query).toContain("/interface get number=$ref]");
+    expect(query).not.toContain("[:pick $ids");
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+});
+test("get_all refuses missing, ambiguous or mismatched rows and case-changed file IDs", async () => {
+  const args = { menu: "/interface", id: "*a", get_all: true };
+  const item = { ".id": "*A", name: "Lab" };
+  for (const [selector, total, rows] of [
+    [{}, 0, []],
+    [{}, 2, [item]],
+    [{}, 1, []],
+    [{}, 1, [item, item]],
+    [{}, 1, [{ name: "Lab" }]],
+    [{}, 1, [{ ".id": "*A", password: "secret" }]],
+    [{}, 1, [{ ...item, ".id": "*B" }]],
+    [{ id: undefined, item_name: "Other" }, 1, [item]],
+    [{ menu: "/file", id: "**ab" }, 1, [{ ...item, ".id": "**AB" }]],
+  ] as const) {
+    command.mockResolvedValueOnce(JSON.stringify({ total, rows }));
+    expect(await run({ ...args, ...selector })).toMatch(/^Error:/);
+  }
+  command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [item] }));
+  expect(JSON.parse((await run(args)) as string).id).toBe("*A");
+});
+test("get_all rejects missing selectors, format flags, named properties and print modifiers", async () => {
+  const args = { menu: "/interface", id: "*A", get_all: true };
+  for (const other of [
+    { id: undefined },
+    { item_name: "Lab" },
+    { where: "running" },
+    { filters: [{ field: "running", value: true }] },
+    { id: undefined, menu: "/ip/address", item_name: "Lab" },
+    { id: undefined, where: "password=private" },
+    { value_name: "name" },
+    { fields: ["name"] },
+    { as_string: true },
+    { as_string_value: false },
+    { values: "all" },
+    { ids_only: true },
+    { count_only: true },
+    { offset: 1 },
+    { limit: 1 },
+    { order_by: "name" },
+    { print_mode: "stats" },
+    { from: ["*A"] },
+    { menu: "/interface/wifi", config: true },
+    { menu: "/file", path: "disk" },
+    { menu: "/ip/firewall/filter", chain: "forward" },
+    { menu: "/certificate", entry_type: "active" },
+  ]) {
+    expect(await run({ ...args, ...other }), JSON.stringify(other)).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("get_all scopes values to get and reduces container health before serialization", async () => {
+  command.mockResolvedValueOnce('{"total":1,"rows":[{".id":"*2","name":"Lab"}]}');
+  await run({
+    menu: "/interface/wifi/configuration",
+    item_name: "Lab",
+    get_all: true,
+    values: "config",
+  });
+  expect(command.mock.calls[0][0]).toContain("get number=$ref values=config");
+  expect(command.mock.calls[0][0]).not.toContain("find values=");
+  command.mockResolvedValueOnce(
+    '{"total":1,"rows":[{".id":"*A","healthcheck-status":"failed private","env":"secret"}]}',
+  );
+  const out = await run({ menu: "/container", id: "*A", get_all: true });
+  expect(JSON.parse(out as string).values).toEqual({ "healthcheck-status": "unknown" });
+  expect(command.mock.calls[1][0]).toContain(':set ($selected->"healthcheck-status") $brief');
+});
+test("latency bucket get uses the same ID for displayed counters", async () => {
+  const menu = "/tool/traffic-generator/stats/latency-distribution";
+  command
+    .mockResolvedValueOnce("value=0")
+    .mockResolvedValueOnce(
+      '{"total":1,"rows":[{".id":"*0","count":0,"latency":"0-1.00ns","share":0}]}',
+    );
+  await run({ menu, id: "*0", value_name: "count" });
+  expect(command.mock.calls[0][0]).toContain("print as-value proplist=count where .id=*0");
+  const out = await run({ menu, id: "*0", get_all: true });
+  expect(JSON.parse(out as string).values).toEqual({ count: 0, latency: "0-1.00ns", share: 0 });
+  expect(command.mock.calls[1][0]).toContain(
+    "print as-value proplist=count,latency,share where .id=$ref",
+  );
+});
+
 test.each(["/container", "/disk/btrfs/transfer"])(
   "keeps file inside the %s predicate",
   async (menu) => {

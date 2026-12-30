@@ -427,6 +427,24 @@ describe("find_tools", () => {
       "/interface/wireless/print proplist=basic-rates-a/g,supported-rates-a/g",
       { menu: "/interface/wireless", fields: ["basic-rates-a/g", "supported-rates-a/g"] },
     ],
+    ["/interface/get *A", { menu: "/interface", id: "*A", get_all: true }],
+    ["/file get number=**AbCD", { menu: "/file", id: "**AbCD", get_all: true }],
+    [
+      '/interface bridge get number="Bridge Lab"',
+      { menu: "/interface/bridge", item_name: "Bridge Lab", get_all: true },
+    ],
+    [
+      ":put [/ip address get [find where interface=ether1]]",
+      { menu: "/ip/address", where: "interface=ether1", get_all: true },
+    ],
+    [
+      "/interface wifi configuration get Lab values=config",
+      { menu: "/interface/wifi/configuration", item_name: "Lab", values: "config", get_all: true },
+    ],
+    [
+      "/routing stats memory get *A page-cell-count",
+      { menu: "/routing/stats/memory", id: "*A", value_name: "page-cell-count" },
+    ],
     [
       "/interface wireless nstreme-dual get *5 rates-a/g",
       { menu: "/interface/wireless/nstreme-dual", id: "*5", value_name: "rates-a/g" },
@@ -785,6 +803,10 @@ describe("find_tools", () => {
       "/file get number=*A value-name=name values=config",
       "/file get number=1 value-name=name",
       "/user get admin password",
+      "/interface get *A as-string",
+      "/file get *A as-string-value",
+      "/interface get number=1",
+      "/ip address get [find where password=secret]",
       "/interface get number=ether1 number=*1 value-name=name",
       "/ip address get number=lab value-name=address",
       "/user get number=$account value-name=group",

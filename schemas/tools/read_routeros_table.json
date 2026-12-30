@@ -43,6 +43,10 @@
       "description": "Include hidden entries in /file listings.",
       "type": "boolean"
     },
+    "get_all": {
+      "description": "Get one row without value-name. Supply id, item_name or a unique find condition. Returns public fields only. Omit print options and string formatting.",
+      "type": "boolean"
+    },
     "ids_only": {
       "description": "Use find to return one page of stable row IDs and total count without reading row contents.",
       "type": "boolean"
@@ -118,7 +122,7 @@
       }
     },
     "item_name": {
-      "description": "For get, resolve one exact, unique name on a table with a public name column. Supply value_name and omit id.",
+      "description": "For get, resolve one exact, unique name on a table with a public name column. Supply value_name or get_all and omit id.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512,

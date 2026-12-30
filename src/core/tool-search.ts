@@ -56,6 +56,7 @@ import {
   monitorMenus,
   inventoryFields,
   tableQueryFields,
+  lookupColumns,
   tableSummaryFields,
   statusOnlyFlags,
   defaultScripts,
@@ -759,7 +760,7 @@ export function lookupSelection(
   const table = Object.hasOwn(tableQueryFields, menu);
   const queries: Readonly<Record<string, string>> = table ? tableQueryFields : settingsGetFields;
   if (!Object.hasOwn(queries, menu)) return;
-  const allowed = queries[menu]!.split(",").filter(Boolean);
+  const allowed = lookupColumns(menu, queries[menu]!).filter(Boolean);
   const find = tokens[op]!.toLowerCase() === "find";
   if (
     (find && !table) ||
@@ -818,7 +819,11 @@ export function lookupSelection(
     }
   } else {
     if (!valueName) {
-      if (table || args.as_string || args.as_string_value) return;
+      if (args.as_string || args.as_string_value) return;
+      if (table) {
+        if (!args.id && !args.item_name && !args.where) return;
+        return { tool: "read_routeros_table", args: { ...args, get_all: true } };
+      }
       // Preserve the clock, NTP and resource summaries for bare unwrapped commands.
       if (!wrapped && !args.values && CLI_TOOLS.has(`${menu.slice(1).replaceAll("/", " ")} get`))
         return;
@@ -1041,7 +1046,7 @@ export function printSelection(
   if (!table && !Object.hasOwn(settingsQueryFields, menu)) return;
   const columns: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;
   const args: InvocationExample = { menu };
-  const allowed = columns[menu]!.split(",");
+  const allowed = lookupColumns(menu, columns[menu]!);
   for (const token of tokens.slice(pos + 1)) {
     if (token === "as-value" || token === "without-paging") continue;
     if (menu === "/file" && token.startsWith("path=")) {

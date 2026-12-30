@@ -1832,6 +1832,17 @@ export const statusOnlyFlags: Readonly<Record<string, readonly string[]>> = {
   "/ip/ipsec/key/rsa": ["private-key"],
 };
 
+export const legacyMemoryFields =
+  "name,object-size,objects,pages,procid,unused,used,page-cell-count,page-slack,unused-objects";
+
+/** Discovery spans both memory layouts. The device version selects the permitted columns at execution. */
+export function lookupColumns(menu: string, fields: string) {
+  const keys = fields.split(",");
+  return menu === "/routing/stats/memory"
+    ? [...new Set([...keys, ...legacyMemoryFields.split(",")])]
+    : keys;
+}
+
 export const tableQueryFields = {
   ...tableSummaryFields,
   "/ip/neighbor/lldp": `${tableSummaryFields["/ip/neighbor/lldp"]},address4,address6,lldp-chassis-id-subtype,lldp-port-description,lldp-port-id-subtype,lldp-system-caps,lldp-system-caps-enabled,lldp-system-description,lldp-system-name,lldp-ttl`,

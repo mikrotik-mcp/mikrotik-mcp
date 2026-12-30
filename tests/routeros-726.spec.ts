@@ -5512,6 +5512,32 @@ test("7.25 and 7.26 select compatible metadata", async () => {
   }
 });
 
+test("routing memory get uses the public counters for the connected RouterOS release", async () => {
+  const menu = "/routing/stats/memory";
+  for (const minor of [25, 26]) {
+    version.minor = minor;
+    const values = {
+      name: "routing",
+      free: 100,
+      "unused-objects": 1,
+      "page-cell-count": 12,
+      "page-slack": 2,
+    };
+    command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [{ ".id": "*2", ...values }] }));
+    const out = await run("read_routeros_table", { menu, id: "*2", get_all: true });
+    const result = JSON.parse(out as string).values;
+    expect(result.free).toBe(minor === 26 ? 100 : undefined);
+    for (const key of ["unused-objects", "page-cell-count", "page-slack"]) {
+      expect(Object.hasOwn(result, key)).toBe(minor === 25);
+      expect(printSelection(`${menu}/print proplist=${key}`)?.args.fields).toEqual([key]);
+      if (minor === 25) command.mockResolvedValueOnce("value=12");
+      const one = await run("read_routeros_table", { menu, id: "*2", value_name: key });
+      if (minor === 26) expect(one).toMatch(/^Error:/);
+      else expect(JSON.parse(z.string().parse(one)).values).toEqual({ [key]: "12" });
+    }
+  }
+});
+
 test("image checks and restart bind the right identifier and require an existing target", async () => {
   for (const menu of ["/app", "/container"]) {
     await run("check_routeros_image_update", { menu, id: "*F" });

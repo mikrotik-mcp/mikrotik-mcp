@@ -32,6 +32,8 @@ import {
   inventoryFields,
   valueSourceMenus,
   tableQueryFields,
+  lookupColumns,
+  legacyMemoryFields,
   statusOnlyFlags,
   tableSummaryFields,
   defaultScripts,
@@ -53,7 +55,7 @@ export { inventoryFields };
 type Menu = keyof typeof tableQueryFields;
 const legacyFields: Partial<Record<Menu, string>> = {
   "/interface/ethernet/pon": "name,status",
-  "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
+  "/routing/stats/memory": legacyMemoryFields,
 };
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
@@ -169,6 +171,17 @@ function healthState(value: unknown) {
   return value === "good" || value === "failed" || value === "" ? value : "unknown";
 }
 
+// CHR get omits inherited CAPsMAN properties, proxy cache values and latency counters.
+async function usePrintedRow(a: ValueInput, ctx: ToolContext) {
+  if (a.menu === "/caps-man/actual-interface-configuration")
+    return a.as_string === undefined && a.as_string_value === undefined;
+  return (
+    (a.menu === "/ip/proxy/cache-contents" ||
+      a.menu === "/tool/traffic-generator/stats/latency-distribution") &&
+    !(await isRouterOS6(ctx))
+  );
+}
+
 async function readValue(a: ValueInput, available: string[], ctx: ToolContext, column?: string) {
   const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
   const find = a.id ? new Cmd(`${path} find where`).set(".id", a.id) : undefined;
@@ -213,14 +226,8 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
   const read = health
     ? `${healthSummary(`[${get.build()}]`)}; :put ("value=" . $brief)`
     : `:put ("value=" . [:tostr [${get.build()}]])`;
-  // CHR get omits inherited CAPsMAN settings and populated proxy cache values.
-  // An explicit CAPsMAN formatting option still requests the underlying get.
-  const effective =
-    a.menu === "/caps-man/actual-interface-configuration" &&
-    a.as_string === undefined &&
-    a.as_string_value === undefined;
   const printedRow =
-    a.id && (effective || (a.menu === "/ip/proxy/cache-contents" && !(await isRouterOS6(ctx))))
+    a.id && (await usePrintedRow(a, ctx))
       ? new Cmd(`${path} print as-value`)
           .set("proplist", a.value_name)
           .raw("where")
@@ -291,6 +298,12 @@ async function resolveInventoryItems(menu: Menu, selectors: string[], ctx: ToolC
 const inventoryInput = {
   ...valueInput,
   ...filePrintInput,
+  get_all: z
+    .boolean()
+    .optional()
+    .describe(
+      "Get one row without value-name. Supply id, item_name or a unique find condition. Returns public fields only. Omit print options and string formatting.",
+    ),
   value_name: valueInput.value_name.describe(
     "Read one public CLI field via get. Supply id, item_name or a single-match where or filters selector. Omit fields.",
   ),
@@ -335,7 +348,7 @@ const inventoryInput = {
   item_name: inventoryItemName
     .optional()
     .describe(
-      "For get, resolve one exact, unique name on a table with a public name column. Supply value_name and omit id.",
+      "For get, resolve one exact, unique name on a table with a public name column. Supply value_name or get_all and omit id.",
     ),
   id: idInput
     .optional()
@@ -653,17 +666,27 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. Select owner on /system/scheduler, by on /system/history or script and policy on /system/script/job. Job script equality uses the complete name or a saved script ID. For get supply value_name with id, item_name or a find condition (where or filters) matching exactly one row. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. Select owner on /system/scheduler, by on /system/history or script and policy on /system/script/job. Job script equality uses the complete name or a saved script ID. For get supply value_name for one field or get_all for the public row, with id, item_name or a find condition (where or filters) matching exactly one row. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
       if (a.filter_logic && !a.filters) return "Error: Supply filters with filter_logic.";
-      const filteredGet = Boolean(a.value_name && (a.where || a.filters));
+      const get = Boolean(a.value_name || a.get_all);
+      if (
+        a.get_all &&
+        (a.value_name ||
+          a.fields ||
+          a.config ||
+          a.as_string !== undefined ||
+          a.as_string_value !== undefined)
+      )
+        return "Error: Use get_all without value_name, fields, config or string formatting.";
+      const filteredGet = Boolean(get && (a.where || a.filters));
       if (filteredGet && (a.id || a.item_name))
         return "Error: Use a find condition without id or item_name for get.";
       const expression =
         a.where !== undefined
-          ? tableFilters(a.where, tableQueryFields[a.menu].split(","), a.menu)
+          ? tableFilters(a.where, lookupColumns(a.menu, tableQueryFields[a.menu]), a.menu)
           : undefined;
       if (a.where !== undefined) {
         if (!expression || a.filters || a.filter_logic || (expression.id && (a.id || a.from)))
@@ -686,7 +709,7 @@ export const inventoryTools: ToolModule = [
       if (
         fileOptions &&
         (a.menu !== "/file" ||
-          a.value_name ||
+          get ||
           a.as_string !== undefined ||
           a.as_string_value !== undefined ||
           a.values)
@@ -695,14 +718,14 @@ export const inventoryTools: ToolModule = [
       if (fileOptions && (await isRouterOS6(ctx)))
         return "Error: File listing options require RouterOS 7.";
       if (a.id && !validId(a.menu, a.id)) return "Error: Invalid ID for this menu.";
-      if (a.item_name && (!a.value_name || a.id || a.from))
-        return "Error: Use item_name only with value_name, without id or from.";
+      if (a.item_name && (!get || a.id || a.from))
+        return "Error: Use item_name with value_name or get_all, without id or from.";
       const from = a.from?.map(inventorySelectorKey);
       if (
         from &&
         (a.id ||
           (a.ids_only && !a.group_by) ||
-          a.value_name ||
+          get ||
           filterById.has(a.menu) ||
           from.some((item) => item.startsWith("*") && !validId(a.menu, item)) ||
           new Set(from).size !== from.length)
@@ -715,7 +738,7 @@ export const inventoryTools: ToolModule = [
         (!menuPrintModes[a.menu]?.includes(a.print_mode) ||
           a.as_string !== undefined ||
           a.as_string_value !== undefined ||
-          a.value_name ||
+          get ||
           a.config ||
           a.ids_only ||
           a.count_only ||
@@ -736,7 +759,7 @@ export const inventoryTools: ToolModule = [
             (a.menu !== "/certificate" && a.filters?.some((f) => f.field === "dynamic")))) ||
         (a.chain &&
           (!selectors?.includes("chain") || a.filters?.some((f) => f.field === "chain"))) ||
-        ((a.entry_type || a.chain) && (a.value_name || (a.ids_only && !a.group_by)))
+        ((a.entry_type || a.chain) && (get || (a.ids_only && !a.group_by)))
       )
         return "Error: Use supported entry_type and chain selectors only with print. Omit duplicate filters.";
       const previous = legacyFields[a.menu];
@@ -788,7 +811,7 @@ export const inventoryTools: ToolModule = [
         !available.includes("name")
       )
         return "Error: This menu has no public name column. Use stable IDs.";
-      if (a.value_name || a.as_string || a.as_string_value) {
+      if (get || a.as_string || a.as_string_value) {
         if (
           (!a.id && !a.item_name && !filteredGet) ||
           a.ids_only ||
@@ -800,6 +823,7 @@ export const inventoryTools: ToolModule = [
         )
           return "Error: Table get requires a single id, item_name or unique find condition without sorting, pagination or count options.";
         if (
+          !a.get_all &&
           (a.item_name || filteredGet) &&
           (!a.value_name ||
             a.fields ||
@@ -807,16 +831,18 @@ export const inventoryTools: ToolModule = [
             (!available.includes(a.value_name) && !statusOnlyFlags[a.menu]?.includes(a.value_name)))
         )
           return "Error: Select one public field for get.";
-        if (a.item_name) {
+        if (a.item_name && !a.get_all) {
           const ids = await resolveInventoryItems(a.menu, [a.item_name], ctx);
           if (!ids)
             return "Error: Expected exactly one item for this name. Check spelling or use its stable ID.";
           a.id = ids[0]!;
         }
-        if (!filteredGet) return readValue(a, available, ctx, a.value_name && column(a.value_name));
+        if (!a.get_all && !filteredGet)
+          return readValue(a, available, ctx, a.value_name && column(a.value_name));
       }
       if (
         !a.ids_only &&
+        !get &&
         !a.fields &&
         !a.count_only &&
         !a.order_by &&
@@ -830,7 +856,7 @@ export const inventoryTools: ToolModule = [
         !Object.hasOwn(inventoryFields, a.menu)
       )
         return `Error: Select fields for print, ids_only for find or id with value_name for get. Public fields: ${available.join(", ")}.`;
-      if (a.values && ((!a.ids_only && !filteredGet) || !valueSourceMenus.has(a.menu)))
+      if (a.values && ((!a.ids_only && !get) || !valueSourceMenus.has(a.menu)))
         return "Error: Use values only with get or find on a supported menu.";
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
         return "Error: Omit fields, order_by and count_only when using ids_only.";
@@ -838,12 +864,16 @@ export const inventoryTools: ToolModule = [
       if (oid && a.order_by && a.order_scope !== "table")
         return "Error: Sort by ordinary table fields before paging OIDs with order_scope=table.";
       const summary = a.print_mode ? printSummaries[a.menu]?.[a.print_mode] : undefined;
-      const selected = [
-        ...new Set(
-          a.fields ??
-            (legacyColumns ?? summary ?? tableSummaryFields[a.menu]).split(",").filter(supported),
-        ),
-      ];
+      const selected = a.get_all
+        ? available
+        : [
+            ...new Set(
+              a.fields ??
+                (legacyColumns ?? summary ?? tableSummaryFields[a.menu])
+                  .split(",")
+                  .filter(supported),
+            ),
+          ];
       const order = tableOrder(a.order_by, a.order_scope === "table" ? available : selected);
       if (
         (!oid && selected.some((k) => !available.includes(k))) ||
@@ -997,6 +1027,7 @@ export const inventoryTools: ToolModule = [
         conditions.push(a.entry_type === "dynamic" ? "dynamic=yes" : "dynamic=no");
       if (a.chain) conditions.push(`chain=${quoted(a.chain)}`);
       if (a.id) conditions.push(`.id=${a.id}`);
+      if (a.get_all && a.item_name) conditions.push(`name=${quoted(a.item_name)}`);
       const resolved = from ? await resolveInventoryItems(a.menu, from, ctx) : undefined;
       if (from && !resolved)
         return "Error: Each name must resolve to one distinct row. Check spelling or use stable IDs.";
@@ -1041,14 +1072,14 @@ export const inventoryTools: ToolModule = [
       }
       const end = filteredGet ? 1 : a.offset + a.limit;
       const find = new Cmd(`${base} find`)
-        .opt("values", a.config ? "config" : filteredGet ? undefined : a.values)
+        .opt("values", a.config ? "config" : get ? undefined : a.values)
         .raw(where.trim())
         .build();
       // find ignores file print options and includes unsigned certificate templates.
       if (scope && !nativeOrder)
         prelude = `:local scopedIds [:toarray ""]; :foreach item in=[${base} print as-value${view} proplist=name${where}] do={ :set ($scopedIds->[:len $scopedIds]) ($item->".id") }; `;
       const refs = scope ? "$scopedIds" : `[${find}]`;
-      if (a.ids_only || filteredGet) {
+      if (a.ids_only || (filteredGet && !a.get_all)) {
         const query = new Cmd(
           `${prelude}:local ids ${refs}; :put [:len $ids]; :foreach entry in=[:pick $ids ${a.offset} ${end}] do={:put $entry}`,
         );
@@ -1099,8 +1130,10 @@ export const inventoryTools: ToolModule = [
             .build()
         : undefined;
       // order-by ignores local arrays in where clauses. Filter the sorted rows before slicing.
-      const pageSelection =
-        ordering && protocolChecks.length
+      // Resolve and read a unique get target in the same device command, before any paging.
+      const pageSelection = a.get_all
+        ? `${resolve}; :local page [:toarray ""]; :if ([:len $ids]=1) do={ :set page $ids }`
+        : ordering && protocolChecks.length
           ? `${protocolIds(ordering)}:local ids $saIds; :local page [:pick $ids ${a.offset} ${end}]`
           : snapshotJobs
             ? `:local ids [${ordering}]; :local page [:pick $ids ${a.offset} ${end}]`
@@ -1125,6 +1158,7 @@ export const inventoryTools: ToolModule = [
             ? "switch"
             : undefined;
       const fallback =
+        !a.get_all &&
         hardwareField &&
         !a.fields &&
         !sortColumns.includes(hardwareField) &&
@@ -1136,7 +1170,16 @@ export const inventoryTools: ToolModule = [
         (nativeOrder || requested) && byId
           ? '; :local indexed [:toarray ""]; :foreach item in=$rows do={ :set ($indexed->[:tostr ($item->".id")]) $item }; :foreach i,ref in=$page do={ :set ($rows->$i) ($indexed->[:tostr $ref]) }'
           : "";
-      const assign = snapshotJobs ? ":set rows $page" : `:set rows [${read(fields)}]${reorder}`;
+      const rowGet =
+        a.get_all && (await usePrintedRow(a, ctx))
+          ? `[:pick [${new Cmd(`${base} print as-value`).set("proplist", fields).raw("where .id=$ref").build()}] 0]`
+          : `[${new Cmd(`${base} get`).raw("number=$ref").opt("values", a.values).build()}]`;
+      const loadRow = `:local row ${rowGet}; :if ([:tostr ($row->".id")]!=[:tostr $ref]) do={ :error "Row ID changed" }`;
+      const assign = a.get_all
+        ? `:local ref [:pick $page 0]; ${loadRow}; :set ($rows->0) $row`
+        : snapshotJobs
+          ? ":set rows $page"
+          : `:set rows [${read(fields)}]${reorder}`;
       const fetch = fallback
         ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== hardwareField).join(","))}]; :set reduced true }`
         : assign;
@@ -1169,15 +1212,16 @@ export const inventoryTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && nativeOrder)
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
-      const request = ipCalea
-        ? new Cmd(
-            `${pageSelection}; :put [:len $ids]; :foreach ref in=$page do={ :local row [${base} get $ref]; ${legacyProjection(keys)} }`,
-          ).build()
-        : legacy
+      const request =
+        (ipCalea && !a.get_all) || (legacy && a.get_all)
           ? new Cmd(
-              `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${byId ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
+              `${prelude}${pageSelection}; :put [:len $ids]; :foreach ref in=$page do={ ${a.get_all ? loadRow : `:local row [${base} get $ref]`}; ${legacyProjection(keys)} }`,
             ).build()
-          : command;
+          : legacy
+            ? new Cmd(
+                `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${byId ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
+              ).build()
+            : command;
       const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
       if (raw.trim() === "interrupted")
         return a.menu === "/system/backup/cloud"
@@ -1193,7 +1237,7 @@ export const inventoryTools: ToolModule = [
             rows: z.array(z.record(z.string(), z.unknown())).max(a.limit),
           })
           .parse(
-            legacy || ipCalea
+            legacy || (ipCalea && !a.get_all)
               ? {
                   total: raw.split(/\r?\n/, 1)[0],
                   rows: legacyRows(raw.replace(/^\d+(?:\r?\n|$)/, ""), keys),
@@ -1226,6 +1270,20 @@ export const inventoryTools: ToolModule = [
           if (a.menu === "/system/resource/irq" && item.cpu === 4294967295) item.cpu = "auto";
           return item;
         });
+        if (a.get_all) {
+          if (result.total !== 1) return "Error: Expected exactly one matching row for get.";
+          const { ".id": id, ...values } = rows[0] ?? {};
+          if (
+            rows.length !== 1 ||
+            typeof id !== "string" ||
+            !validId(a.menu, id) ||
+            (a.id && inventorySelectorKey(id) !== inventorySelectorKey(a.id)) ||
+            (a.item_name && values.name !== a.item_name) ||
+            !Object.keys(values).length
+          )
+            return "Error: Cannot verify a single public row. Refresh the table.";
+          return JSON.stringify({ menu: a.menu, id, values });
+        }
         if (
           rows.some((row) => !Object.keys(row).length) ||
           (!rows.length && result.total > a.offset)

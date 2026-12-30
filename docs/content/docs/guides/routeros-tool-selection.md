@@ -20,6 +20,18 @@ The [inventory reference](/docs/reference/routeros-inventory) describes the menu
 
 The tool returns a fixed selection of fields for each table. For example, `/user-manager/payment` includes the user, profile, amount, currency, method and transaction state. Certificate, key and passphrase tables expose metadata only. DNS cache and capture listings omit the payload. Apply the same access restrictions as for the underlying operational data. Missing columns do not prove that the underlying setting is empty. The page reader needs RouterOS scripting and JSON serialization support. Device model, version, privileges and installed packages can limit the available menus. Use `inspect_routeros_command` to list children at a path without running the target operation.
 
+### Read one public row with get
+
+Use `read_routeros_table` with `get_all=true` to run `get` without a property name. Choose one selector. The router checks that exactly one row matches before reading the row. The result contains `menu`, `id` and `values`. Only public columns are returned. Use `value_name` instead for one field or string formatting.
+
+| RouterOS command                                | Tool arguments                                                         |
+| ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `/interface get *2`                             | `{"menu":"/interface","id":"*2","get_all":true}`                       |
+| `/interface bridge get number="Bridge Lab"`     | `{"menu":"/interface/bridge","item_name":"Bridge Lab","get_all":true}` |
+| `/ip address get [find where interface=ether1]` | `{"menu":"/ip/address","where":"interface=ether1","get_all":true}`     |
+
+Use the complete item name or the stable ID from a fresh listing. File IDs preserve case. A missing row, a reused name with multiple matches or a row with no public fields returns an error. For multiple addresses use a filtered listing. For Wi-Fi configuration, `values=config` selects configured properties. The [routing memory table](https://manual.mikrotik.com/docs/cli-reference/routing/stats/memory/) exposes page and object counters on 7.25.3 and free, reserved and fragmentation data on 7.26rc4.
+
 ### Read bridge and VLAN tables
 
 For bridges, ports, hosts, multicast groups, bridge VLAN membership and VLAN
