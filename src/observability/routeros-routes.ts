@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   rowEditFields,
+  wifiClearTarget,
   rowAddFields,
   globalSetFields,
   editableCredentials,
@@ -320,7 +321,25 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
       )
         return reply({ error: "Choose at least one property and enter its value." }, 400);
       if (tool === "edit_routeros_item") {
-        if (typeof args.id !== "string" || args.confirm_target !== [args.menu, args.id].join(" "))
+        const target =
+          typeof args.id === "string" && Array.isArray(args.unset)
+            ? wifiClearTarget(String(args.menu), args.id, args.unset)
+            : undefined;
+        if (
+          target !== undefined &&
+          (!target || target !== args.confirm_target || args.properties || credentials.length)
+        )
+          return reply(
+            {
+              error:
+                "Confirm only the WiFi credential names after the menu and row ID, separated by spaces.",
+            },
+            400,
+          );
+        if (
+          typeof args.id !== "string" ||
+          args.confirm_target !== (target ?? [args.menu, args.id].join(" "))
+        )
           return reply({ error: "Confirm the exact menu and row ID, separated by a space." }, 400);
       } else if (args.confirm_menu !== args.menu)
         return reply({ error: "Confirm the exact menu before reviewing changes." }, 400);

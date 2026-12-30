@@ -388,6 +388,18 @@ test("menu-only discovery remains valid but changes require the matching target 
     (await review({ ...base, args: { ...clear, confirm_target: `${clear.menu} *2` } }))
       .confirmation,
   ).toBeTruthy();
+  const wifi = {
+    ...clear,
+    menu: "/interface/wifi",
+    unset: ["security.passphrase"],
+    confirm_target: "/interface/wifi *2",
+  };
+  expect((await review({ ...base, args: wifi })).status).toBe(400);
+  const approved = { ...wifi, confirm_target: `${wifi.confirm_target} security.passphrase` };
+  expect((await review({ ...base, args: approved })).confirmation).toBeTruthy();
+  expect(
+    (await review({ ...base, args: { ...approved, unset: ["security.eap-password"] } })).status,
+  ).toBe(400);
   const edit = { ...input, id: "*2", properties: { name: "lab" } };
   for (const confirm_target of [undefined, menu, `${menu} *1`])
     expect((await review({ ...base, args: { ...edit, confirm_target } })).status).toBe(400);

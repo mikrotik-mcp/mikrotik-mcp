@@ -2048,13 +2048,41 @@ const editable: Record<string, FieldList> = { ...rowSetFields };
 for (const menu of nativeCommentMenus) editable[menu] = { values: "comment" };
 for (const [menu, unset] of Object.entries(dedicatedUnset))
   editable[menu] = { ...editable[menu], unset };
-export const rowEditFields: FieldMap = editable;
-
 // Keep credentials outside generic properties and readable table fields.
 const stationCredentials = {
   "security.passphrase": "wifi_passphrase",
   "security.eap-password": "wifi_eap_password",
 };
+// These are clear-only names, never ordinary properties or interactive edit values.
+const stationKeys = Object.keys(stationCredentials);
+export const wifiCredentialUnsets = new Map<string, string[]>([
+  ["/interface/wifi", stationKeys],
+  ["/interface/wifi/configuration", stationKeys],
+  ["/interface/wifi/network", stationKeys],
+  ["/cmr/wifi", stationKeys],
+  ["/interface/wifi/security", ["passphrase", "eap-password"]],
+  ["/interface/wifi/access-list", ["passphrase"]],
+  ["/caps-man/security", ["passphrase"]],
+  ["/caps-man/access-list", ["private-passphrase"]],
+  ["/caps-man/configuration", ["security.passphrase"]],
+  ["/caps-man/interface", ["security.passphrase"]],
+  ["/caps-man/actual-interface-configuration", ["security.passphrase"]],
+]);
+for (const [menu, keys] of wifiCredentialUnsets) {
+  const spec = editable[menu]!;
+  editable[menu] = { ...spec, unset: [spec.unset, ...keys].filter(Boolean).join(" ") };
+}
+export const rowEditFields: FieldMap = editable;
+
+/** Bind approval to the exact local credentials being removed. */
+export function wifiClearTarget(menu: string, id: string, unset: string[]) {
+  const keys = wifiCredentialUnsets.get(menu);
+  if (!keys || !unset.some((key) => keys.includes(key))) return undefined;
+  if (new Set(unset).size !== unset.length || !unset.every((key) => keys.includes(key)))
+    return null;
+  return [menu, id, ...unset].join(" ");
+}
+
 // Only expose edit completions with a matching dedicated setter input.
 // Keep these names out of globalSetFields so the dedicated policy and validation always apply.
 export const wifiInputNames = {

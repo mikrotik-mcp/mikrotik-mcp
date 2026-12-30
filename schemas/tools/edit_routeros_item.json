@@ -1762,7 +1762,7 @@
       }
     },
     "confirm_target": {
-      "description": "Confirm by repeating the menu, a space and the stable ID. To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction.",
+      "description": "Confirm by repeating the menu, a space and the stable ID. To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction. To clear local WiFi or CAPsMAN credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. Check inherited security before enabling.",
       "type": "string"
     },
     "reason": {

@@ -156,9 +156,9 @@ export function sharedCapsProfile(menu: string) {
 }
 
 /** Match a reference anywhere in the slave list, including disabled provisioning rules. */
-function capsUnused(menu: string, name: string) {
+export function capsUnused(menu: string, name: string | Cmd) {
   const field = menu.slice("/caps-man/".length);
-  const value = quoted(name);
+  const value = typeof name === "string" ? quoted(name) : `[${name.build()}]`;
   const interfaces = new Cmd("/caps-man interface find where").raw(`${field}=${value}`);
   const profiles =
     field !== "configuration"

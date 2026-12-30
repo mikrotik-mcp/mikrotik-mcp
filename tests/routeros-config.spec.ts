@@ -12,6 +12,7 @@ import {
   rowSetFields,
   rowEditFields,
   dedicatedUnset,
+  wifiCredentialUnsets,
   editorFields,
   dedicatedEditFields,
   globalSetFields,
@@ -447,13 +448,14 @@ test("dedicated tables expose only the approved unset keys and keep the original
     );
     if (!Object.hasOwn(rowSetFields, menu))
       expect(cliToolForQuery(`${menu}/set`), menu).not.toBe("edit_routeros_item");
-    expect(JSON.parse((await run("edit_routeros_item", { menu })) as string).unset).toEqual(unset);
+    const all = [...unset, ...(wifiCredentialUnsets.get(menu) ?? [])];
+    expect(JSON.parse((await run("edit_routeros_item", { menu })) as string).unset).toEqual(all);
     const desc = JSON.parse(
       (await run("describe_routeros_fields", { menu, operation: "unset" })) as string,
     );
     expect(desc.path).toBe(`${menu}/unset`);
     expect(desc.fields.map((f: { name: string }) => f.name)).toEqual(
-      probe ? [...unset, "up-script", "down-script", "test-script"] : unset,
+      probe ? [...all, "up-script", "down-script", "test-script"] : all,
     );
     expect(desc.fields.every((f: { can_unset: boolean }) => f.can_unset)).toBe(true);
     expect(command).not.toHaveBeenCalled();
@@ -1735,7 +1737,8 @@ test("only documented writable properties can be cleared, including dotted and n
     const tool = row ? "edit_routeros_item" : "configure_routeros_settings";
     const unset = spec.unset.split(" ");
     const preview = JSON.parse((await run(tool, { menu })) as string);
-    expect(preview.unset).toEqual(unset);
+    const all = [...unset, ...(wifiCredentialUnsets.get(menu) ?? [])];
+    expect(preview.unset).toEqual(all);
     const writable = new Set([...preview.values, ...preview.switches]);
     if (preview.credential_inputs?.includes("cmr_identity_secret")) writable.add("local-id");
     const actions = Object.keys(preview.cmr_actions ?? {});
@@ -1750,7 +1753,7 @@ test("only documented writable properties can be cleared, including dotted and n
           .filter((field: { can_unset: boolean }) => field.can_unset)
           .map((field: { name: string }) => field.name),
       ),
-    ).toEqual(new Set(unset));
+    ).toEqual(new Set(all));
     command.mockClear().mockResolvedValue("1");
     const confirm = row ? { id: "*A", confirm_target: `${menu} *A` } : { confirm_menu: menu };
     if (menu === "/routing/isis/interface-template") {
@@ -1792,6 +1795,66 @@ test("only documented writable properties can be cleared, including dotted and n
   expect(rowSetFields["/routing/filter/select-rule"]?.unset).toBeUndefined();
   expect(fields).toBeGreaterThanOrEqual(1003);
 });
+
+test.each([...wifiCredentialUnsets])(
+  "verify local credential removal on %s without reading secrets",
+  async (menu, unset) => {
+    const tool = "edit_routeros_item";
+    const target = { menu, id: "*A", unset, confirm_target: [menu, "*A", ...unset].join(" ") };
+    const preview = JSON.parse((await run(tool, { menu })) as string);
+    expect(preview.warning).toContain("confirm_target");
+    for (const field of unset) {
+      expect(preview.unset).toContain(field);
+      expect(preview.values).not.toContain(field);
+      const meta = JSON.parse(
+        (await run("describe_routeros_fields", { menu, operation: "unset", field })) as string,
+      );
+      expect(meta.fields).toMatchObject([
+        { name: field, sensitive: true, can_unset: true, input_key: "unset" },
+      ]);
+      expect(meta.fields[0].input_hint).toContain("confirm_target");
+    }
+    for (const extra of [
+      { confirm_target: `${menu} *A` },
+      { properties: { disabled: true } },
+      { wifi_passphrase: "private-test-key" },
+      ...[unset[0], "comment"].map((k) => ({
+        unset: [...unset, k],
+        confirm_target: `${target.confirm_target} ${k}`,
+      })),
+    ])
+      expect(await run(tool, { ...target, ...extra })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("skipped")
+      .mockResolvedValueOnce("false")
+      .mockRejectedValueOnce(new Error("private-test-key"));
+    expect(await run(tool, target)).toContain("Unset verified");
+    const script = command.mock.calls[0]![0];
+    const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+    expect(script).toContain(`${path} set numbers=*A !${unset.join(" !")}; :put`);
+    expect(script).toContain(` and !${unset.join(" and !")}]]=1`);
+    if (menu === "/caps-man/security" || menu === "/caps-man/configuration") {
+      expect(script).toContain("/caps-man interface find where");
+      expect(script).toContain(
+        menu.endsWith("security")
+          ? "/caps-man configuration find where"
+          : "in slave-configurations",
+      );
+    } else expect(script).toContain("find where .id=*A and disabled=yes");
+    if (menu.includes("actual-interface"))
+      expect(script).toContain(
+        "/caps-man interface find where .id=*A and disabled=yes and !dynamic and !running and !security.passphrase",
+      );
+    if (menu.endsWith("/network")) expect(script).toContain("and managed=no");
+    expect(await run(tool, target)).toContain("Check the row ID");
+    for (let i = 0; i < 2; i++)
+      expect(await run(tool, target)).toMatch(
+        /^Error: Could not verify local credential removal\. Check the row before retrying\.$/,
+      );
+  },
+);
 
 test("clearing configuration requires an exact menu, no conflicting values, and the original confirmation", async () => {
   const menu = "/interface/wifi/configuration";

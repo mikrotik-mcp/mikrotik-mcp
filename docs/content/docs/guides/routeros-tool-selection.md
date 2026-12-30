@@ -1071,6 +1071,24 @@ Use `reset_routeros_properties` for an unreferenced custom action. Even disabled
 - For email, specify a recipient. RouterOS stores `email-start-tls` on the action, but `/tool/e-mail` controls the actual TLS mode.
 - For a script action, specify a reviewed saved script and `confirm_scripts=true`. A logging rule that references this action can run the script on every matching message.
 
+## Clear a local WiFi or CAPsMAN credential
+
+Use `edit_routeros_item` with the menu alone to see the supported `unset` names. Disable the row first. Interfaces must also be static and stopped, and WiFi networks must be locally managed. For shared CAPsMAN security or configuration profiles, detach all references first, including disabled provisioning rules.
+
+```json
+{
+  "menu": "/interface/wifi/configuration",
+  "id": "*5",
+  "unset": ["security.eap-password"],
+  "confirm_target": "/interface/wifi/configuration *5 security.eap-password",
+  "reason": "Remove the local EAP override from the retired station profile"
+}
+```
+
+Append each field to the confirmation in request order, separated by spaces. Omit properties and replacement credentials. WiFi interfaces, configurations, networks and CMR WiFi support `security.passphrase` and `security.eap-password` together or separately. WiFi security profiles use `passphrase` and `eap-password`. WiFi access rules and CAPsMAN security profiles use `passphrase`, while CAPsMAN access rules use `private-passphrase`. CAPsMAN configurations and both interface views use `security.passphrase`.
+
+The tool checks local overrides without returning the credentials. The CAPsMAN actual configuration view may still show an inherited key after removal. Review effective security before enabling a row.
+
 ## Reset a disabled WiFi profile or network
 
 Use `reset_routeros_properties` with the stable row ID and `disabled=true`. Keep the current `name` for `/interface/wifi/configuration` and `/interface/wifi/security`, the current `ssid` for `/interface/wifi/network`, or the current `labels` for `/interface/wifi/network/radio`. Select a local row. Managed networks and radios must be changed on their controller.
