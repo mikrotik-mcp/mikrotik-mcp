@@ -132,6 +132,10 @@ Use `read_routeros_table` to identify a PON interface on RouterOS 7.26. On a dis
 
 Use only values assigned to this unit by the operator. Supply `equipment-id`, `vendor-id`, `hw-version`, `sw-version` and `omcc-version` in `properties`. Use the separate `pon_loid`, `pon_loid_password`, `pon_ploam_password`, `pon_registration_id` and `pon_serial_number` inputs over a trusted connection. Keep those values out of comments and audit reasons. The tool checks public settings after the write. It never reads registration secrets. Verify registration independently after enabling the interface.
 
+To reset a [PON interface](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/pon/), use `reset_routeros_properties` with `/interface/ethernet/pon` and the stable ID from that menu. Repeat the current name and `disabled=true`. Keep the parent Ethernet port disabled, idle and outside any master interface. Use the same separate `pon_*` inputs to replace configured registration values. An omitted registration field must be empty on the device. Omitted public settings may return to defaults.
+
+To reset Ethernet and PON together, use `/interface/ethernet` with the Ethernet ID, factory MAC and at least one PON equipment or registration field. Both paths check PON membership before writing and compare supplied registration values on the device without returning them. Review the preview before returning `confirm_target`. Check actual optical registration separately. CHR has no optical hardware and can accept unsupported options without applying them.
+
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
 ## Web proxy and rule order
@@ -904,7 +908,7 @@ Use `reset_routeros_properties` with the exact menu and one stable `id`. Review 
 
 ## Reset an isolated Ethernet port
 
-Use `reset_routeros_properties` with [`/interface/ethernet`](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/) or [`/interface`](https://manual.mikrotik.com/docs/cli-reference/interface/) only on a disabled, standalone Ethernet port with its factory MAC and no PON entry. Keep a separate management path. Repeat the stable `id`, current `name` and `disabled=true`. Review the preview before returning `confirm_target`.
+For an ordinary port, use `reset_routeros_properties` with [`/interface/ethernet`](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/) or [`/interface`](https://manual.mikrotik.com/docs/cli-reference/interface/) only on a disabled, standalone Ethernet port with its factory MAC and no PON entry. Keep a separate management path. Repeat the stable `id`, current `name` and `disabled=true`. Review the preview before returning `confirm_target`.
 
 Even the generic reset changes underlying Ethernet settings. On CHR 7.26rc4 it changed `arp=reply-only` to `enabled` and `loop-protect=on` to `default`. Use `update_interface` for a targeted MTU or comment change. To retain Ethernet settings during a reset, use the Ethernet menu and specify them explicitly. The tool checks the port for each requested hardware option before writing. CHR accepts some unsupported options without storing them. Inspect omitted settings before enabling the port and check the negotiated link afterwards.
 

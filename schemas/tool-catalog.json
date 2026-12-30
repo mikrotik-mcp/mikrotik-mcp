@@ -12080,6 +12080,31 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "pon_loid": {
+            "description": "Assigned PON logical ID, up to 24 bytes.",
+            "type": "string",
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "pon_loid_password": {
+            "description": "PON logical ID password, up to 12 bytes.",
+            "type": "string",
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "pon_ploam_password": {
+            "description": "PON physical layer password, exactly 10 bytes.",
+            "type": "string",
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "pon_registration_id": {
+            "description": "Assigned PON registration ID, up to 36 bytes.",
+            "type": "string",
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "pon_serial_number": {
+            "description": "Operator-assigned PON serial, exactly 8 bytes.",
+            "type": "string",
+            "pattern": "^[^\\p{Cc}]+$"
+          },
           "confirm_routerboot": {
             "description": "Confirm physical recovery access, a backup and board compatibility. Boot changes may prevent remote access. Network boot may reinstall the OS. Reformat thresholds control irreversible erasure on a physical reset. Overclocking can damage hardware.",
             "type": "boolean"
@@ -12442,6 +12467,7 @@
               "/certificate/scep-server/ra",
               "/interface",
               "/interface/ethernet",
+              "/interface/ethernet/pon",
               "/zerotier",
               "/zerotier/controller",
               "/zerotier/controller/member",
@@ -15482,6 +15508,7 @@
               "/certificate/scep-server/ra",
               "/interface",
               "/interface/ethernet",
+              "/interface/ethernet/pon",
               "/zerotier",
               "/zerotier/controller",
               "/zerotier/controller/member",
@@ -15889,7 +15916,6 @@
               "/dude/ros/neighbor",
               "/dude/ros/resource",
               "/dude/ros/routerboard",
-              "/interface/ethernet/pon",
               "/ip/ipsec/key/rsa",
               "/disk",
               "/ip/cloud/back-to-home-file",

@@ -4074,6 +4074,9 @@ test.each([
     expect(
       [
         ...Object.keys(properties),
+        ...(menu === "/interface/ethernet"
+          ? ["equipment-id", "hw-version", "omcc-version", "sw-version", "vendor-id"]
+          : []),
         ...(menu === "/interface/vrrp" ? ["group-master"] : []),
         ...(menu === "/interface/ethernet/switch/rule"
           ? ["src-address6", "dst-address6", "traffic-class", "flow-label"]
@@ -4554,6 +4557,7 @@ test.each([
       expect(plan.warning).toContain("ARP");
       expect(plan.command).toContain("disabled=yes and !running and !slave and name=ether2");
       expect(plan.command).toContain("[:len [/interface ethernet pon find where name=ether2]]=0");
+      expect(plan.command).not.toMatch(/loid|registration-id|serial-number|ploam-password/);
       expect(plan.command).toContain('->"l2mtu")]!="nothing"');
       expect(plan.command).toContain("value-name=orig-mac-address]");
       if (menu === "/interface") {
@@ -4567,7 +4571,7 @@ test.each([
         { name: " " },
         { mtu: 0 },
         { l2mtu: 1400 },
-        { "equipment-id": "test" },
+        { "equipment-id": "a".repeat(21) },
         { advertise: "bogus" },
         { advertise: "1G-baseT-full,1G-baseT-full" },
         { "auto-negotiation": false, advertise: "1G-baseT-full" },

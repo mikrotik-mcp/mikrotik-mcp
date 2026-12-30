@@ -3230,7 +3230,9 @@ async function applyFields(
         const source = await flowSource(ctx, String(scalar), row ?? changes["copy-from"]);
         if (!source) return "Error: Cannot verify the existing Traffic Flow source address.";
         cmd.set(key, source);
-      } else cmd.set(key, scalar);
+      } else if (isPonChange(menu, { [key]: scalar }, false))
+        cmd.raw(`${key}=${quoted(String(scalar))}`);
+      else cmd.set(key, scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
@@ -3563,6 +3565,7 @@ const tagKey = z
   .regex(/^[0-9a-fA-F]{32}$/, "Supply the tag's 32 hexadecimal characters.")
   .optional();
 const resetInput = {
+  ...ponInputs,
   confirm_routerboot: confirmRouterBoot,
   mtik_key: tagKey.describe(
     "Replacement key for a persistent Bluetooth tag. Disable scanners and repeat the current address, address-type, name and persist=true.",
@@ -4678,6 +4681,11 @@ export const routerConfigTools: ToolModule = [
         ckn: parsed.ckn,
         sim_pin: parsed.sim_pin,
         modem_init: parsed.modem_init,
+        pon_loid: parsed.pon_loid,
+        pon_loid_password: parsed.pon_loid_password,
+        pon_ploam_password: parsed.pon_ploam_password,
+        pon_registration_id: parsed.pon_registration_id,
+        pon_serial_number: parsed.pon_serial_number,
         mtik_key: parsed.mtik_key,
         sync_password: parsed.sync_password,
         ipsec_secret: parsed.ipsec_secret,
@@ -5068,22 +5076,27 @@ export const routerConfigTools: ToolModule = [
         const problem = await netinstallFileError(ctx, parsed.confirm_files, properties);
         if (problem) return problem;
       }
-      const guarded =
+      const access =
         protectedAccess && id
           ? accessReset(ctx, menu, path, id, cmd, properties, { ...accounts, ...wifiSecrets })
-          : container && id
-            ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
-            : (profile || bgp || routing || manager) && id
-              ? await profileReset(ctx, menu, path, id, cmd, properties, {
-                  ...wifiSecrets,
-                  tcp_md5_key,
-                  ospf_auth_key,
-                  otp_secret,
-                  secret,
-                })
-              : undefined;
+          : undefined;
+      if (typeof access === "string") return access;
+      const guarded =
+        access ??
+        (container && id
+          ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
+          : (profile || bgp || routing || manager) && id
+            ? await profileReset(ctx, menu, path, id, cmd, properties, {
+                ...wifiSecrets,
+                tcp_md5_key,
+                ospf_auth_key,
+                otp_secret,
+                secret,
+              })
+            : undefined);
       if (typeof guarded === "string") return guarded;
-      if (guarded) keys.push(...Object.keys(resetCredentials[menu] ?? {}));
+      if (guarded)
+        keys.push(...(access?.credentialFields ?? Object.keys(resetCredentials[menu] ?? {})));
       if (firewall) {
         const problem = await firewallResetError(ctx, menu, properties);
         if (problem) return problem;

@@ -41,6 +41,9 @@ const equipment = z
   })
   .partial();
 
+// Reset also takes the row identity and, on the parent, standard Ethernet settings.
+export const ponResetEquipment = equipment.strip();
+
 export function isPonChange(menu: string, changes: Record<string, unknown>, rotating: boolean) {
   return (
     (menu === "/interface/ethernet" || menu === "/interface/ethernet/pon") &&

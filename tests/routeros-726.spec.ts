@@ -1041,6 +1041,92 @@ test.each(["/interface/ethernet", "/interface/ethernet/pon"])(
     }
   },
 );
+test.each(["/interface/ethernet", "/interface/ethernet/pon"])(
+  "PON reset verifies the disabled port and binds registration values to confirmation on %s",
+  async (menu) => {
+    const reset = "reset_routeros_properties";
+    const properties = { name: "sfp1", disabled: true, ...ponProfile };
+    const request = { menu, id: "*A", properties, ...registration };
+    const apply = (patch = {}) => run(reset, { ...request, ...patch });
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "reset" })),
+    );
+    for (const field of ponFields)
+      expect(info.fields).toContainEqual(
+        expect.objectContaining({
+          name: field,
+          input_key: `pon_${field.replaceAll("-", "_")}`,
+          sensitive: true,
+        }),
+      );
+    for (const patch of [
+      { disabled: false },
+      { name: "" },
+      { "vendor-id": "TESTX" },
+      { "sw-version": 42 },
+      { "hw-version": "é".repeat(8) },
+      ...ponFields.map((field) => ({ [field]: "unsafe" })),
+    ]) {
+      expect(await apply({ properties: { ...properties, ...patch } })).toContain("Error:");
+    }
+    await expect(apply({ pon_serial_number: "short" })).rejects.toThrow();
+    expect(await apply({ menu: "/interface" })).toContain("Error:");
+    expect(command).not.toHaveBeenCalled();
+    const fields = ["numbers", ...Object.keys(properties), ...ponFields];
+    let present = false,
+      writes = 0,
+      proof = true,
+      readback = "1",
+      write = "";
+    command.mockImplementation(async (text) => {
+      if (text.includes("/console inspect"))
+        return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+      if (text.includes(":local state ["))
+        return present ? `${"a".repeat(128)}\n${!writes || proof}` : "skipped";
+      if (text.includes(" reset numbers=")) {
+        writes++;
+        write = text;
+        return "";
+      }
+      if (text.includes("print count-only")) return readback;
+      throw new Error("Unexpected request");
+    });
+    expect(await apply()).toContain("Check the target");
+    present = true;
+    fields.pop();
+    expect(await apply()).toContain("Cannot verify reset");
+    fields.push("serial-number");
+    const noKey = JSON.parse(z.string().parse(await apply({ pon_loid_password: undefined })));
+    expect(noKey.command).toContain('loid-password=""');
+    const plan = JSON.parse(z.string().parse(await apply()));
+    expect(plan.command).toContain("disabled=yes");
+    expect(plan.command).toContain("!running and !slave");
+    expect(plan.command).toContain(
+      menu.endsWith("/pon")
+        ? "/interface ethernet find where disabled=yes"
+        : "/interface ethernet pon find where name=sfp1 and disabled=yes",
+    );
+    for (const k of Object.keys(registration)) expect(plan.command).toContain(`<${k}>`);
+    const confirmed = { confirm_target: plan.confirm_target };
+    expect(await apply({ ...confirmed, pon_loid: "changed" })).toContain("changed");
+    expect(writes).toBe(0);
+    expect(
+      JSON.stringify([command.mock.calls, plan, auditArguments(reset, request, false)]),
+    ).not.toContain("demo");
+    expect(await apply(confirmed)).toContain("verified");
+    expect(writes).toBe(1);
+    expect(write).toContain('loid-password="demo\\"\\$;ab"');
+    for (const [k, v] of Object.entries(ponProfile)) expect(write).toContain(`${k}="${v}"`);
+    expect(redactAuditText(write)).not.toContain("demo");
+    proof = false;
+    writes = 0;
+    expect(await apply(confirmed)).toContain("unconfirmed");
+    proof = true;
+    readback = "0";
+    expect(await apply(confirmed)).toContain("unconfirmed");
+  },
+);
+
 test("PON registration rejects mixed edits, byte overflows and credential fields in properties", async () => {
   const menu = "/interface/ethernet";
   const args = { menu, id: "*3", confirm_target: `${menu} *3` };

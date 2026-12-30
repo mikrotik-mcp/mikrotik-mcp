@@ -3017,10 +3017,10 @@ export const accessPolicyResetFields: FieldMap = {
 export const linkResetFields: FieldMap = {
   "/interface": { values: "comment l2mtu mtu name", switches: "disabled" },
   "/interface/ethernet": {
-    values:
-      "advertise arp arp-timeout cable-settings combo-mode comment fec-mode l2mtu loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name orig-mac-address rx-flow-control sfp-rate-select sfp-shutdown-temperature speed tx-flow-control",
+    values: rowSetFields["/interface/ethernet"]!.values,
     switches: rowSetFields["/interface/ethernet"]!.switches,
   },
+  "/interface/ethernet/pon": rowSetFields["/interface/ethernet/pon"]!,
   "/zerotier": { values: dedicatedEditFields["/zerotier"]!.values, switches: "disabled" },
   "/zerotier/controller": rowSetFields["/zerotier/controller"]!,
   "/zerotier/controller/member": {
@@ -3869,6 +3869,8 @@ export const resetCredentials: Readonly<Record<string, Record<string, string>>> 
   "/system/script": { source: "script_source" },
   "/iot/bluetooth/peripheral-devices": { "mtik-key": "mtik_key" },
   "/interface/lte": { pin: "sim_pin", "modem-init": "modem_init" },
+  "/interface/ethernet": ponCredentials,
+  "/interface/ethernet/pon": ponCredentials,
   "/interface/wireless": {
     "nv2-preshared-key": "nv2_preshared_key",
     "nv2-sync-secret": "nv2_sync_secret",

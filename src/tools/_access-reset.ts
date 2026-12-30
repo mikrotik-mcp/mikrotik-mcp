@@ -6,6 +6,7 @@ import { vrrpPassword } from "./vrrp";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
+import { isPonChange, ponResetEquipment } from "./_pon";
 import { instanceAddressFilter, nodeAddress } from "./operations/manage-zerotier-membership";
 import { z } from "zod";
 import { configChoices } from "./_config-choices";
@@ -16,6 +17,7 @@ import {
   pppResetFields,
   accessPolicyResetFields,
   linkResetFields,
+  ponCredentials,
   chipMenu,
   chipRule,
   chipHost,
@@ -162,7 +164,9 @@ export const accessWarnings: Readonly<Record<string, string>> = {
   "/interface":
     "Repeat name and disabled=true on a disabled standalone Ethernet port with its factory MAC and no PON. This also resets Ethernet settings including ARP and loop protection. Check the port before enabling.",
   "/interface/ethernet":
-    "Repeat name and disabled=true on a disabled standalone Ethernet port with its factory MAC and no PON. Omitted settings can change ARP, loop protection and link negotiation. Supply only fields visible on the port. Verify before enabling.",
+    "Repeat name and disabled=true on a disabled standalone Ethernet port with its factory MAC. Only include PON settings on an existing PON port. Use separate pon_* inputs for all configured registration values. Omitted settings can change ARP, loop protection and link negotiation. Verify before enabling.",
+  "/interface/ethernet/pon":
+    "Repeat name and disabled=true for a disabled PON entry on a disabled standalone Ethernet port. Supply operator-assigned equipment settings and separate pon_* replacements for any configured registration values. Omitted public fields can return to defaults. Verify registration separately before returning the link to service.",
   "/interface/vrrp":
     "Repeat the disabled interface's settings including group-authority (or group-master), version, election, sync and authentication settings. Repeat each event as a reviewed saved script name with confirm_scripts=true or an empty string to clear it. Omit secret to retain the password.",
   "/ppp/profile":
@@ -684,7 +688,28 @@ function linkTarget(
   )
     return error;
   const find = new Cmd(`${path} find where`).set(".id", id);
-  if (menu === "/interface" || menu === "/interface/ethernet") {
+  if (
+    menu === "/interface" ||
+    menu === "/interface/ethernet" ||
+    menu === "/interface/ethernet/pon"
+  ) {
+    const optical =
+      menu === "/interface/ethernet/pon" ||
+      isPonChange(
+        menu,
+        v,
+        Object.values(ponCredentials).some((key) => inputs[key] !== undefined),
+      );
+    if (optical && !ponResetEquipment.safeParse(v).success)
+      return "Error: Supply operator-assigned PON values. Vendor ID takes 4 bytes, equipment ID up to 20 and hardware or software version up to 14.";
+    if (menu === "/interface/ethernet/pon") {
+      if (v.disabled !== true) return error;
+      find.raw("and disabled=yes and").set("name", v.name!);
+      const parent = new Cmd(
+        "/interface ethernet find where disabled=yes and !running and !slave and",
+      ).set("name", v.name!);
+      return { find, guard: `[:len [${parent.build()}]]=1`, credentials: ponCredentials };
+    }
     if (v.disabled !== true) return error;
     for (const key of ["mtu", "l2mtu"]) {
       if (v[key] !== undefined && !mtuBytes().safeParse(Number(v[key])).success)
@@ -711,14 +736,14 @@ function linkTarget(
     const pon = new Cmd("/interface ethernet pon find where").set("name", v.name!);
     const port = new Cmd("/interface ethernet get").set("number", id).build();
     const guards = [
-      `[:len [${pon.build()}]]=0`,
+      optical ? `[:len [${pon.build()} and disabled=yes]]=1` : `[:len [${pon.build()}]]=0`,
       `([${port} value-name=mac-address]=[${port} value-name=orig-mac-address])`,
     ];
     // CHR accepts unsupported hardware options such as l2mtu without storing them.
     for (const key of Object.keys(v)) {
       if (key !== "comment") guards.push(`([:typeof ([${port}]->${quoted(key)})]!="nothing")`);
     }
-    return { find, guard: guards.join(" and ") };
+    return { find, guard: guards.join(" and "), credentials: optical ? ponCredentials : {} };
   }
   const spec = linkResetFields[menu]!;
   const skip = new Set(["comment", "disabled", "group-master"]);
@@ -1233,15 +1258,22 @@ export function accessReset(
     return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
   }
   if (Object.hasOwn(accessPolicyResetFields, menu) || Object.hasOwn(linkResetFields, menu)) {
-    const target = (Object.hasOwn(linkResetFields, menu) ? linkTarget : accessPolicyTarget)(
+    const target: string | { find: Cmd; guard?: string; credentials?: Record<string, string> } = (
+      Object.hasOwn(linkResetFields, menu) ? linkTarget : accessPolicyTarget
+    )(menu, path, id, values, inputs);
+    if (typeof target === "string") return target;
+    return protectedReset(
+      ctx,
       menu,
       path,
       id,
-      values,
+      cmd,
       inputs,
+      target.find,
+      target.guard,
+      undefined,
+      target.credentials,
     );
-    if (typeof target === "string") return target;
-    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
   }
   if (menu === "/ppp/l2tp-secret") {
     if (!inputs.secret || !z.cidrv4().safeParse(values.address).success)
@@ -1608,7 +1640,7 @@ function protectedReset(
     const value = inputs[input];
     if (
       value === undefined &&
-      (Object.hasOwn(linkResetFields, menu) ||
+      ((Object.hasOwn(linkResetFields, menu) && credentials !== ponCredentials) ||
         menu === "/certificate/scep-server/ra" ||
         menu === "/iot/lora/servers")
     ) {
@@ -1622,6 +1654,7 @@ function protectedReset(
     }
     if (!value) {
       if (
+        credentials === ponCredentials ||
         menu === legacySecurity ||
         menu === "/iot/bluetooth/peripheral-devices" ||
         menu === "/interface/lte" ||
@@ -1637,7 +1670,11 @@ function protectedReset(
       else find.raw(`and !${field}`);
       continue;
     }
-    if (field === "source" || (menu === "/interface/lte" && field === "pin"))
+    if (
+      credentials === ponCredentials ||
+      field === "source" ||
+      (menu === "/interface/lte" && field === "pin")
+    )
       cmd.raw(`${field}=${quoted(value)}`);
     else cmd.set(field, value);
     preview.set(field, `<${input}>`);
@@ -1716,6 +1753,7 @@ function protectedReset(
   };
   const redacted = guard(write(preview.build()), true);
   return {
+    credentialFields: Object.keys(credentials),
     command: guard(write(cmd.build())),
     preview: redacted,
     approval: writeOnlyDigest ? [redacted, proofs, writeOnlyDigest] : [redacted, proofs],
