@@ -456,7 +456,7 @@ function projectFields(fields: string[], source: "item" | "values") {
   // RouterOS JSON drops fractional seconds and renders long durations as dates in January 1970.
   // Leave calendar timestamps and non-time values (e.g. "disabled") alone.
   const durations = fields.filter((key) =>
-    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range|burst-time|codel-target|codel-ce-threshold|cake-rtt)$|^(?:age|idle-time|host-dead-time|dhcpv6-lease-time|expires-after|status-autorefresh)$/.test(
+    /(?:^|[.-])(?:timeout|interval|period|lifetime|deadline|delay|duration|uptime|mac-caching|interim-update|group-key-update|transition-time|transition-threshold-time|allow-signal-out-of-range|burst-time|codel-target|codel-ce-threshold|cake-rtt)$|^(?:age|idle-time|host-dead-time|dhcpv6-lease-time|wifi-log-time|expires-after|status-autorefresh)$/.test(
       key,
     ),
   );
@@ -1065,8 +1065,11 @@ export const inventoryTools: ToolModule = [
       try {
         // RouterOS serializes an empty associative projection as [] on CHR.
         const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : parseInventory(raw);
-        if (Array.isArray(decoded) && decoded.length === 0)
+        if (Array.isArray(decoded) && decoded.length === 0) {
+          if (menu === "/interface/wifi/dashboard/settings")
+            return JSON.stringify({ menu, values: {} });
           return "Error: No supported settings returned. Check device hardware and installed packages.";
+        }
         const result = z.record(z.string(), z.unknown()).parse(decoded);
         const values = Object.fromEntries(
           Object.entries(result).filter(([k]) => fields.includes(k)),

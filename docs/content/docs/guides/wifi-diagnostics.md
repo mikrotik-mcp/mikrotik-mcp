@@ -48,6 +48,12 @@ For an authorized network, [`show-logs`](https://manual.mikrotik.com/docs/cli-re
 
 `time` sets the lookback period. For a fixed range use `time_start` and `time_end` in router-local time, such as `2026-03-01 09:00:00`. The tool samples the dashboard for one second. An empty history means no matching entries were returned. For a count alone, use `check_local_link_health` with `request.action="wifi-count"`, the same `request.id` selection and `authorized_network=true` at the top level.
 
+### Wi-Fi history limits
+
+Read [dashboard settings](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/settings/) with `read_routeros_settings` and `menu="/interface/wifi/dashboard/settings"`. Empty `values` means the requested limits have no explicit overrides. On CHR 7.26rc4, `wifi-log-bytes` accepts 10,000 to 4,294,967,295 bytes. Use whole seconds from one hour to 4,294,967,295 seconds for `wifi-log-time`, such as `6h`.
+
+Use `configure_routeros_settings` to change just one limit or remove it with `unset`. With `reset_routeros_properties`, repeat every limit that should remain. Review the preview before confirming. Shorter retention may discard old entries.
+
 ## RF surveys require approval
 
 `scan_wifi_channels(interface, duration=5, confirm=true)` uses modern

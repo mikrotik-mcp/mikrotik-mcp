@@ -993,6 +993,10 @@ const matchPort = scalarText(
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/interface/wifi/dashboard/settings": {
+    "wifi-log-bytes": integer(10000, 4294967295).describe("Use 10000..4294967295 bytes."),
+    "wifi-log-time": scalarText(wholeSecondTimer("1h", 3600)),
+  },
   [chipHost]: { "vlan-id": hostVlan, "mac-address": z.mac().describe("Use a MAC address.") },
   [chipRule]: switchMatches,
   "/interface/wireless": {

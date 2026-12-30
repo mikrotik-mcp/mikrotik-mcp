@@ -86,7 +86,10 @@ const dudeCases: typeof hotspotCases = [
   ["/dude/notification", { name: "notice" }, {}],
   ["/dude/service", { name: "service" }, {}],
 ];
+const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === wifiHistoryMenu)
+    return { properties: { "wifi-log-bytes": 10000 }, expected: "wifi-log-bytes=10000" };
   if (dudeCases.some(([path]) => path === menu))
     return { properties: { name: "lab" }, expected: "name=lab" };
   if (menu === "/user-manager/user/group")
@@ -217,7 +220,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     command.mockResolvedValueOnce("");
-    if (menu === "/system/health/settings" || menu === bootMenu)
+    if (menu === "/system/health/settings" || menu === bootMenu || menu === wifiHistoryMenu)
       command.mockResolvedValueOnce(JSON.stringify(properties));
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
@@ -9039,6 +9042,59 @@ test("rejects lossy time and memory values and misplaced reset credentials befor
       await run(resetTool, { menu: "/dude", properties: { enabled: false }, secret }),
     ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
+});
+test("Wi-Fi history limits are optional and reset must remove omitted overrides", async () => {
+  const menu = wifiHistoryMenu;
+  const request = { menu, properties: { "wifi-log-time": "1h" } };
+  const inspect = "self reset cmd\nchild wifi-log-bytes arg\nchild wifi-log-time arg";
+  const read = (state = "[]") =>
+    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(state);
+  read();
+  const plan = JSON.parse((await run(resetTool, request)) as string);
+  expect(plan.warning).toContain("history limits");
+  expect(plan.warning).not.toContain("Specify enabled");
+  const confirm = { ...request, confirm_target: plan.confirm_target };
+  const saved = { "wifi-log-time": "01:00:00" };
+  read('{"wifi-log-bytes":10000}');
+  expect(await run(resetTool, confirm)).toMatch(/^Error/);
+  for (const [state, result] of [
+    [saved, "verified"],
+    [{ ...saved, "wifi-log-bytes": 10000 }, "unconfirmed"],
+    [[], "unconfirmed"],
+  ] as const) {
+    read().mockResolvedValueOnce("").mockResolvedValueOnce(JSON.stringify(state));
+    expect(await run(resetTool, confirm)).toContain(result);
+  }
+  command.mockResolvedValueOnce("[]");
+  expect(JSON.parse((await run("read_routeros_settings", { menu })) as string)).toEqual({
+    menu,
+    values: {},
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(':foreach duration in={"wifi-log-time"}');
+});
+test("Wi-Fi history rejects truncated values and verifies unset by omission", async () => {
+  const menu = wifiHistoryMenu,
+    name = "configure_routeros_settings";
+  for (const properties of [
+    { "wifi-log-bytes": 9999 },
+    { "wifi-log-bytes": 4294967296 },
+    { "wifi-log-time": "3599s" },
+    { "wifi-log-time": "1h1.5s" },
+    { "wifi-log-time": "4294967296s" },
+  ]) {
+    expect(await run(name, { menu, properties, confirm_menu: menu })).toMatch(/^Error: wifi-log/);
+    expect(await run(resetTool, { menu, properties })).toMatch(/^Error: wifi-log/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  for (const [state, result] of [
+    ["[]", "verified"],
+    ['{"wifi-log-time":"01:00:00"}', "unconfirmed"],
+  ]) {
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(state);
+    expect(await run(name, { menu, confirm_menu: menu, unset: ["wifi-log-time"] })).toContain(
+      result,
+    );
+  }
 });
 test.each(serviceCases)(
   "%s reset verifies every advertised service field",

@@ -1434,6 +1434,7 @@ export const serviceResetFields: FieldMap = {
   "/caps-man/manager": globalSetFields["/caps-man/manager"]!,
   "/interface/wireless/cap": globalSetFields["/interface/wireless/cap"]!,
   "/interface/wifi/easymesh": globalSetFields["/interface/wifi/easymesh"]!,
+  "/interface/wifi/dashboard/settings": globalSetFields["/interface/wifi/dashboard/settings"]!,
   "/interface/wifi/cap": globalSetFields["/interface/wifi/cap"]!,
   "/interface/wifi/capsman": globalSetFields["/interface/wifi/capsman"]!,
   "/system/resource/hardware/usb-settings":
@@ -1519,7 +1520,6 @@ export const resetSettingsFields: FieldMap = {
   "/system/clock/manual": globalSetFields["/system/clock/manual"]!,
   "/system/console/screen": globalSetFields["/system/console/screen"]!,
   "/system/dashboard/settings": globalSetFields["/system/dashboard/settings"]!,
-  "/interface/wifi/dashboard/settings": globalSetFields["/interface/wifi/dashboard/settings"]!,
   "/tool/graphing": globalSetFields["/tool/graphing"]!,
   "/ipv6/nd/prefix/default": globalSetFields["/ipv6/nd/prefix/default"]!,
   "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
