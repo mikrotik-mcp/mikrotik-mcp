@@ -427,6 +427,7 @@ test("diagnostics refuse unsupported flags, duplicate columns and ambiguous age 
 });
 
 test.each([
+  ["/console", "inspect", "inspect_routeros_command", 14, "symbol-type"],
   ["/ip/route", "check", "check_ip_route", 3, "nexthop"],
   ["/system/ntp", "monitor-peers", "inspect_routeros_metadata", 12, "hpoll"],
   ["/system/dashboard", "show", "read_routeros_dashboard", 15, "memory-usage"],
@@ -441,7 +442,11 @@ test.each([
     const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
     expect(doc.monitor).toEqual({
       tool,
-      ...(operation === "check" ? { selector_key: "dst_ip" } : { action: path }),
+      ...(operation === "inspect"
+        ? {}
+        : operation === "check"
+          ? { selector_key: "dst_ip" }
+          : { action: path }),
       id_required: wifi,
       ...(wifi ? { selector_key: "request.id" } : {}),
       ...(dashboard ? { fixed_arguments: { request: { action: path } } } : {}),
@@ -452,13 +457,14 @@ test.each([
     expect(routes.map((b) => b.tool)).toEqual([tool]);
     expect(new Set(routes[0]?.fields)).toEqual(
       new Set([
-        "duration",
-        "freeze-frame-interval",
+        ...(operation === "inspect"
+          ? ["input", "path", "request"]
+          : ["duration", "freeze-frame-interval"]),
         "without-paging",
         "as-value",
         "proplist",
         ...(operation === "check" ? ["src-ip", "dst-ip"] : []),
-        ...(operation !== "monitor-peers" ? ["once", "interval"] : []),
+        ...(dashboard || operation === "check" ? ["once", "interval"] : []),
         ...(wifi ? ["interface"] : []),
       ]),
     );

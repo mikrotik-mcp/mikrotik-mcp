@@ -874,10 +874,15 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
   },
 };
 
-// Route, peer and dashboard summaries expose different verbs and selection rules.
+// Each diagnostic verb exposes its own public columns and selection rules.
 export const summaryFields: Readonly<
-  Record<string, { operation: "show" | "monitor-peers" | "check"; values: string }>
+  Record<string, { operation: "show" | "monitor-peers" | "check" | "inspect"; values: string }>
 > = {
+  "/console": {
+    operation: "inspect",
+    values:
+      "type name node-type completion style offset preference show highlight symbol symbol-type nested nonorm text",
+  },
   "/ip/route": { operation: "check", values: "status interface nexthop" },
   "/system/ntp": {
     operation: "monitor-peers",

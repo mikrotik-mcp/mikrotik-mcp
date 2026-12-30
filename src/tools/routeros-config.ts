@@ -8487,7 +8487,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8516,6 +8516,7 @@ export const routerConfigTools: ToolModule = [
         "show-capabilities",
         "monitor-peers",
         "check",
+        "inspect",
         "show",
       ]),
       field: z.string().optional(),

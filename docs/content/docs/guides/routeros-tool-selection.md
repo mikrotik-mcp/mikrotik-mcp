@@ -13,6 +13,24 @@ Pass the returned snapshot to `diff_routeros_capabilities` as `before` or `after
 
 For `/task/next` and `/quit`, follow `interactive_shell` in the matching dashboard Shell pane. **Next task** sends Ctrl+T. Press B to return to the prompt. **Prepare quit** types `/quit` at an empty prompt. Press Enter to close that session. These shortcuts do not count as MCP tool bindings.
 
+## Inspect syntax and completions
+
+Use `inspect_routeros_command` to read [RouterOS console help](https://manual.mikrotik.com/docs/developer-guides/scripting/console-inspect/) without executing a command. Both `self` and `child` return the addressed node and its children. The default `child` request returns a table. Other requests default to structured rows. Set `as_value` to select the format explicitly. Text can omit columns on wide tables.
+
+For built-in help, pass a path alone with `request="syntax"`. The following request reads the definition of the address argument.
+
+```json
+{
+  "path": "ip,address,add,address",
+  "request": "syntax",
+  "proplist": ["symbol", "symbol-type", "text"]
+}
+```
+
+For completions, try `{"path":"ip,address","request":"completion,highlight","input":"pr"}`. Keep trailing spaces when asking about the next argument. Omit scripts, credentials and argument values. A path is case-sensitive and may end in a dotted argument such as `local.role`.
+
+Use `describe_routeros_fields` with `menu="/console"` and `operation="inspect"` for all 14 output fields. Only fields applicable to each row are populated. Include `type` when combining requests. The MCP response provides native numbers, booleans and highlight arrays in `structuredContent.rows`. Use `without_paging` to control console paging.
+
 ## Read a supported table
 
 The following example is an input to `invoke_tool`.

@@ -253,7 +253,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/backup/cloud/remove-file": "number",
   "/system/backup/load": "name password force-v6-to-v7-configuration-upgrade",
   "/system/backup/save": "name password dont-encrypt encryption",
-  "/console/inspect": "request path input",
+  "/console/inspect": "request path input as-value proplist without-paging",
   "/system/resource/hardware/power-cycle": "duration",
   "/interface/w60g/align": "duration",
   "/tool/ping-speed":

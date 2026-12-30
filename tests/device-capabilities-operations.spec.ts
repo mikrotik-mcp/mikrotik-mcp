@@ -89,7 +89,7 @@ test("console inspection preserves completion offsets and singleton highlight ar
   expect(command.mock.calls[1]?.[0]).not.toContain("path=");
 });
 
-test("console inspection handles omitted root, self filtering and incomplete replies", async () => {
+test("console inspection handles omitted root, self with children and incomplete replies", async () => {
   const name = "inspect_routeros_command";
   const self = { type: "self", name: "address", "node-type": "dir" };
   command
@@ -100,7 +100,7 @@ test("console inspection handles omitted root, self filtering and incomplete rep
   await run(name, {});
   expect(command.mock.calls[0]?.[0]).toBe("/console inspect request=child without-paging");
   expect(await run(name, { request: "self", path: "/ip/address" })).toMatchObject({
-    structuredContent: { rows: [self] },
+    structuredContent: { rows: [self, { type: "child", name: "print" }] },
   });
   expect(await run(name, { request: "completion", input: "/ip/address/print " })).toMatchObject({
     structuredContent: { rows: [] },
@@ -109,12 +109,88 @@ test("console inspection handles omitted root, self filtering and incomplete rep
   expect(await run(name, { request: "syntax", input: "/ip" })).toMatch(/^Error/);
 });
 
+test("path-only syntax and dotted argument help preserve native values", async () => {
+  const tool = "inspect_routeros_command";
+  const syntax = {
+    type: "syntax",
+    nested: 0,
+    nonorm: false,
+    symbol: "Address",
+    "symbol-type": "definition",
+    text: "A.B.C.D",
+  };
+  command
+    .mockResolvedValueOnce(JSON.stringify(syntax))
+    .mockResolvedValueOnce('{"type":"self","name":"local.role","node-type":"arg","extra":123}');
+  expect(await run(tool, { request: "syntax", path: "ip,address,add,address" })).toMatchObject({
+    structuredContent: { rows: [syntax] },
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "request=syntax path=ip,address,add,address as-value",
+  );
+  expect(
+    await run(tool, {
+      path: "/routing/bgp/connection/add/local.role",
+      as_value: true,
+      proplist: ["name"],
+    }),
+  ).toEqual({
+    text: '[{"name":"local.role"}]',
+    structuredContent: { rows: [{ name: "local.role" }] },
+  });
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "path=routing,bgp,connection,add,local.role proplist=name,type as-value",
+  );
+});
+test("console projection preserves false, zero, empty highlights and runtime warnings", async () => {
+  const tool = "inspect_routeros_command";
+  command
+    .mockResolvedValueOnce(
+      '[{"type":"completion","completion":" ", "offset":0,"show":false},{"type":"highlight","highlight":[]}]',
+    )
+    .mockResolvedValueOnce(
+      '[{"type":"self","name":"cache-contents"},{"type":"child","name":"add"}]',
+    )
+    .mockResolvedValueOnce("NAME\ncache-contents\nadd")
+    .mockResolvedValueOnce('{"type":"error","text":"sensitive echo"}');
+  expect(
+    await run(tool, {
+      request: "completion,highlight",
+      without_paging: true,
+      proplist: ["show", "offset", "highlight"],
+    }),
+  ).toMatchObject({
+    structuredContent: { rows: [{ show: false, offset: 0 }, { highlight: [] }] },
+  });
+  const a = { path: "ip,proxy,cache-contents", proplist: ["name"] };
+  expect(await run(tool, { ...a, as_value: true })).toMatchObject({
+    structuredContent: { note: expect.stringContaining("rejected add copy-from") },
+  });
+  expect(
+    await run(tool, { ...a, request: "self", without_paging: false, as_value: false }),
+  ).toContain("rejected add copy-from");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/console inspect request=self path=ip,proxy,cache-contents proplist=name",
+  );
+  expect(await run(tool, { request: "syntax" })).toMatch(/^Error: Could not inspect this path/);
+});
+
+test("wireless rates keep the slash inside the argument name", async () => {
+  command.mockResolvedValueOnce('{"type":"self","name":"basic-rates-a/g"}');
+  await run("inspect_routeros_command", {
+    path: "/interface/wireless/set/basic-rates-a/g",
+    request: "self",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("path=interface,wireless,set,basic-rates-a/g");
+});
+
 test("inspection never executes a fragment or accepts script syntax and secret assignments", async () => {
   const name = "inspect_routeros_command";
   for (const input of ["[system reboot]", "/ip; /quit", "/user set password=abc", "pr\n/quit"])
     await expect(run(name, { request: "completion", input })).rejects.toThrow();
   await expect(run(name, { request: "completion,invalid", input: "pr" })).rejects.toThrow();
-  expect(await run(name, { request: "highlight" })).toMatch(/^Error/);
+  await expect(run(name, { request: "highlight", proplist: ["password"] })).rejects.toThrow();
+  expect(await run(name, { proplist: ["name", "name"] })).toMatch(/^Error:/);
   expect(await run(name, { input: "pr" })).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
 });

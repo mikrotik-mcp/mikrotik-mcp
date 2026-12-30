@@ -144,6 +144,49 @@ describe("router inspect replies", () => {
     ]);
     expect(parseHighlight("")).toEqual([]);
   });
+  it("keeps BGP suggestions even when the text table would omit SHOW", async () => {
+    const item = { completion: "local.role", style: "arg", offset: 28, preference: 96, show: true };
+    state.run.mockResolvedValueOnce(
+      JSON.stringify([
+        { ...item, show: false },
+        { ...item, preference: 90, completion: "afi" },
+        item,
+      ]),
+    );
+    const response = await call("/api/terminal/complete", {
+      input: "/routing/bgp/connection/add ",
+    });
+    expect(await response!.json()).toEqual({
+      completions: [
+        { completion: "local.role", offset: 28, style: "arg" },
+        { completion: "afi", offset: 28, style: "arg" },
+      ],
+    });
+    expect(state.run.mock.calls[0]?.[0]).toContain(
+      '/console/inspect request=completion input="/routing/bgp/connection/add " as-value proplist=completion,style,offset,preference,show',
+    );
+    expect(parseCompletions(JSON.stringify(item))).toHaveLength(1);
+    expect(parseCompletions("null")).toEqual([]);
+    expect(parseCompletions('[{"completion":')).toEqual([]);
+    expect(
+      parseCompletions(
+        JSON.stringify([
+          { ...item, show: "false" },
+          { ...item, offset: -1 },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+  it("retains text completion on devices without serialize", async () => {
+    state.run
+      .mockResolvedValueOnce("bad command name serialize")
+      .mockResolvedValueOnce("completion address dir 4 96 yes");
+    const response = await call("/api/terminal/complete", { input: "/ip/addr" });
+    expect(await response!.json()).toEqual({
+      completions: [{ completion: "address", style: "dir", offset: 4 }],
+    });
+    expect(state.run.mock.calls[1]?.[0]).toBe("/console/inspect request=completion input=/ip/addr");
+  });
   it("keeps shown completions, best first, with their offset", () => {
     const print = [
       "Columns: TYPE, COMPLETION, STYLE, OFFSET, PREFERENCE, SHOW",

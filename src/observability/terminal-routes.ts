@@ -12,7 +12,14 @@
 import { createContext } from "../core/context";
 import { bypassesSafeMode, executeMikrotikCommand } from "../core/connector";
 import { DeviceConnectionError } from "../core/device-connection-error";
-import { looksLikeError, quoteValue, shellCommandHint } from "../core/routeros";
+import {
+  Cmd,
+  commandUnsupported,
+  hasConsoleError,
+  looksLikeError,
+  quoteValue,
+  shellCommandHint,
+} from "../core/routeros";
 import { getConfig, resolveDeviceName } from "../core/runtime";
 import { getSafeModeManager } from "../ssh/safe-mode";
 import { logger } from "../logger";
@@ -78,19 +85,40 @@ export interface TerminalCompletion {
   offset: number;
 }
 
-/** Words RouterOS offers for the input, best first, from a `request=completion` print. */
+const completionRow = z.object({
+  completion: z.string(),
+  style: z.string(),
+  offset: z.number().int().nonnegative(),
+  preference: z.number().int(),
+  show: z.boolean(),
+});
+
+/** Keep visible suggestions in router priority order, including legacy console replies. */
 export function parseCompletions(output: string): TerminalCompletion[] {
   const rows: (TerminalCompletion & { preference: number })[] = [];
-  for (const line of output.split(/\r?\n/)) {
-    // TYPE COMPLETION STYLE OFFSET PREFERENCE SHOW — COMPLETION may be empty.
-    const cells = line.match(/^\s*completion\s+(\S*)\s+([a-z-]+)\s+(\d+)\s+(-?\d+)\s+(yes|no)/);
-    if (!cells || !cells[1] || cells[5] !== "yes") continue;
-    rows.push({
-      completion: cells[1],
-      style: cells[2] ?? "none",
-      offset: Number(cells[3]),
-      preference: Number(cells[4]),
-    });
+  if (/^\s*[[{]/.test(output)) {
+    let data: unknown;
+    try {
+      data = JSON.parse(output);
+    } catch {
+      return [];
+    }
+    for (const entry of Array.isArray(data) ? data : [data]) {
+      const row = completionRow.safeParse(entry);
+      if (row.success && row.data.show && row.data.completion.trim()) rows.push(row.data);
+    }
+  } else {
+    for (const line of output.split(/\r?\n/)) {
+      // TYPE COMPLETION STYLE OFFSET PREFERENCE SHOW — COMPLETION may be empty.
+      const cells = line.match(/^\s*completion\s+(\S*)\s+([a-z-]+)\s+(\d+)\s+(-?\d+)\s+(yes|no)/);
+      if (!cells || !cells[1] || cells[5] !== "yes") continue;
+      rows.push({
+        completion: cells[1],
+        style: cells[2] ?? "none",
+        offset: Number(cells[3]),
+        preference: Number(cells[4]),
+      });
+    }
   }
   return rows
     .sort((x, y) => y.preference - x.preference)
@@ -350,7 +378,9 @@ export function createTerminalRoutes(options: TerminalRouteOptions) {
             error,
           });
         } catch (e) {
-          logger.warn(`Terminal history was not saved: ${e instanceof Error ? e.message : e}`);
+          logger.warn(
+            `Terminal history was not saved: ${e instanceof Error ? e.message : String(e)}`,
+          );
         }
         recordToolCall({
           tool: "dashboard_terminal",
@@ -624,8 +654,22 @@ export function createTerminalRoutes(options: TerminalRouteOptions) {
         return json({ items: parseSyntaxHelp(await quick(command).result).slice(0, 200) });
       }
       if (key === "POST /api/terminal/complete") {
-        const command = `/console/inspect request=completion input=${quoteValue(text("input"))}`;
-        return json({ completions: parseCompletions(await quick(command).result) });
+        // Wide candidates push SHOW off the terminal, hiding the entire suggestion list.
+        const cmd = new Cmd("/console/inspect request=completion").set("input", text("input"));
+        const legacy = cmd.build();
+        const command = cmd
+          .raw("as-value")
+          .set("proplist", "completion,style,offset,preference,show")
+          .jsonResult(true);
+        const output = await quick(command).result.catch((error: unknown) => {
+          if (commandUnsupported(String(error))) return undefined;
+          throw error;
+        });
+        const rows =
+          output === undefined || (hasConsoleError(output) && commandUnsupported(output))
+            ? await quick(legacy).result
+            : output;
+        return json({ completions: parseCompletions(rows) });
       }
 
       if (key === "POST /api/terminal/run") {

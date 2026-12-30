@@ -17,10 +17,43 @@
     },
     "path": {
       "default": "",
-      "description": "Menu path, e.g. /ip/dns, ip dns or ip,dns.",
+      "description": "Case-sensitive path, e.g. /ip/dns, ip dns or ip,dns. Dotted argument names such as local.role are allowed.",
       "type": "string",
       "maxLength": 180,
       "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ ,/][a-zA-Z0-9.-]+)*)?$"
+    },
+    "as_value": {
+      "description": "Return structuredContent.rows. Defaults to false for child alone and true otherwise. Text tables can truncate wide output.",
+      "type": "boolean"
+    },
+    "without_paging": {
+      "description": "Disable console paging. Defaults to true for text tables.",
+      "type": "boolean"
+    },
+    "proplist": {
+      "description": "Distinct output fields. Use describe_routeros_fields with menu=/console and operation=inspect. Select type to distinguish mixed rows.",
+      "minItems": 1,
+      "maxItems": 14,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "type",
+          "name",
+          "node-type",
+          "completion",
+          "style",
+          "offset",
+          "preference",
+          "show",
+          "highlight",
+          "symbol",
+          "symbol-type",
+          "nested",
+          "nonorm",
+          "text"
+        ]
+      }
     }
   }
 }

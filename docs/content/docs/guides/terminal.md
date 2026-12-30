@@ -322,5 +322,5 @@ Requests that change something are refused when they come from another origin.
 - A block pane runs each command by itself. Menus, prompts and live monitors need a Shell pane.
 - Output is live over SSH. A router reached over REST or MAC-Telnet, and a command that runs in Safe Mode, return the output in one piece.
 - The find bar does not search Shell panes, collapsed blocks, or panes behind another tab.
-- Syntax check, completion and help use `/console/inspect`, which MikroTik does not document. Its answers can differ between RouterOS versions.
+- Syntax check, completion and help use [Console inspect](https://manual.mikrotik.com/docs/developer-guides/scripting/console-inspect/). The terminal reads structured completion candidates so wide commands retain their suggestions. Older versions without JSON serialization use console tables.
 - Match highlighting in the find bar needs Chrome 105, Safari 17.2 or Firefox 140, or newer. Older browsers still count and jump to results.

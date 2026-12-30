@@ -8363,7 +8363,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Use RouterOS v7 /console inspect to list child menus and arguments or analyze a command fragment without executing it. Empty path selects the root. Set request to a comma-separated combination of self, child, completion, highlight and syntax. Provide input for the last three. Use menu, command and argument names only, never secrets. Child alone returns the original table. Other requests return typed rows in structuredContent.rows.",
+      "description": "Use RouterOS v7 /console inspect to list child menus and arguments or analyze a command fragment without executing it. Empty path selects the root. Set request to a comma-separated combination of self, child, completion, highlight and syntax. Both self and child include the addressed node and its children. For syntax help use path or input. Completion and highlight analyze input. Use menu, command and argument names only, never secrets.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8382,10 +8382,43 @@
           },
           "path": {
             "default": "",
-            "description": "Menu path, e.g. /ip/dns, ip dns or ip,dns.",
+            "description": "Case-sensitive path, e.g. /ip/dns, ip dns or ip,dns. Dotted argument names such as local.role are allowed.",
             "type": "string",
             "maxLength": 180,
             "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ ,/][a-zA-Z0-9.-]+)*)?$"
+          },
+          "as_value": {
+            "description": "Return structuredContent.rows. Defaults to false for child alone and true otherwise. Text tables can truncate wide output.",
+            "type": "boolean"
+          },
+          "without_paging": {
+            "description": "Disable console paging. Defaults to true for text tables.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct output fields. Use describe_routeros_fields with menu=/console and operation=inspect. Select type to distinguish mixed rows.",
+            "minItems": 1,
+            "maxItems": 14,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "type",
+                "name",
+                "node-type",
+                "completion",
+                "style",
+                "offset",
+                "preference",
+                "show",
+                "highlight",
+                "symbol",
+                "symbol-type",
+                "nested",
+                "nonorm",
+                "text"
+              ]
+            }
           }
         }
       }
@@ -17074,7 +17107,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17549,6 +17582,7 @@
               "/interface/ethernet/switch/qos",
               "/queue",
               "/system/resource",
+              "/console",
               "/system/ntp",
               "/system/dashboard",
               "/interface/wifi/dashboard"
@@ -17571,6 +17605,7 @@
               "show-capabilities",
               "monitor-peers",
               "check",
+              "inspect",
               "show"
             ]
           },

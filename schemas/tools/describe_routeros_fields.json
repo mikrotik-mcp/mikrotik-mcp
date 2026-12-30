@@ -473,6 +473,7 @@
         "/interface/ethernet/switch/qos",
         "/queue",
         "/system/resource",
+        "/console",
         "/system/ntp",
         "/system/dashboard",
         "/interface/wifi/dashboard"
@@ -495,6 +496,7 @@
         "show-capabilities",
         "monitor-peers",
         "check",
+        "inspect",
         "show"
       ]
     },

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { Cmd, looksLikeError, isEmpty } from "../core/routeros";
+import { Cmd, hasConsoleError, isEmpty } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { runtimeCopyMenus, runtimeCopyNote } from "../core/routeros-menus";
+import { runtimeCopyMenus, runtimeCopyNote, summaryFields } from "../core/routeros-menus";
 /**
  * Device Capabilities — what this router can actually do.
  *
@@ -113,6 +113,11 @@ function unlockNotes(caps: Capabilities): string[] {
   return out;
 }
 
+const inspectFields = summaryFields["/console"]!.values.split(" ");
+const inspectRow = z.looseObject({
+  type: z.enum(["child", "self", "completion", "highlight", "syntax", "error"]),
+});
+
 export const capabilityTools: ToolModule = [
   defineTool({
     name: "get_device_capabilities",
@@ -158,7 +163,7 @@ export const capabilityTools: ToolModule = [
     title: "Inspect RouterOS menus and command syntax",
     annotations: READ,
     description:
-      "Use RouterOS v7 /console inspect to list child menus and arguments or analyze a command fragment without executing it. Empty path selects the root. Set request to a comma-separated combination of self, child, completion, highlight and syntax. Provide input for the last three. Use menu, command and argument names only, never secrets. Child alone returns the original table. Other requests return typed rows in structuredContent.rows.",
+      "Use RouterOS v7 /console inspect to list child menus and arguments or analyze a command fragment without executing it. Empty path selects the root. Set request to a comma-separated combination of self, child, completion, highlight and syntax. Both self and child include the addressed node and its children. For syntax help use path or input. Completion and highlight analyze input. Use menu, command and argument names only, never secrets.",
     inputSchema: {
       request: z
         .string()
@@ -181,61 +186,107 @@ export const capabilityTools: ToolModule = [
         .max(180)
         .regex(/^\/?(?:[a-zA-Z0-9.-]+(?:[ ,/][a-zA-Z0-9.-]+)*)?$/)
         .default("")
-        .describe("Menu path, e.g. /ip/dns, ip dns or ip,dns."),
+        .describe(
+          "Case-sensitive path, e.g. /ip/dns, ip dns or ip,dns. Dotted argument names such as local.role are allowed.",
+        ),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return structuredContent.rows. Defaults to false for child alone and true otherwise. Text tables can truncate wide output.",
+        ),
+      without_paging: z
+        .boolean()
+        .optional()
+        .describe("Disable console paging. Defaults to true for text tables."),
+      proplist: z
+        .array(z.enum(inspectFields))
+        .min(1)
+        .max(inspectFields.length)
+        .optional()
+        .describe(
+          "Distinct output fields. Use describe_routeros_fields with menu=/console and operation=inspect. Select type to distinguish mixed rows.",
+        ),
     },
     async handler(a, ctx) {
-      const parts = a.path.split(/[ ,/]/).filter(Boolean);
+      // Wireless rate names include a literal slash, even in a comma-separated path.
+      const parts: string[] = a.path.split(/[ ,]|(?<!rates-a)\//).filter(Boolean);
       const requests = new Set(a.request.split(","));
-      const analyze =
-        requests.has("completion") || requests.has("highlight") || requests.has("syntax");
-      if (analyze !== (a.input !== undefined))
+      if (
+        a.input !== undefined &&
+        !["completion", "highlight", "syntax"].some((r) => requests.has(r))
+      )
         return "Error: Supply input only when requesting completion, highlight or syntax.";
-      if (parts.some((p: string) => !/^([a-z0-9][a-z0-9-]*|\.id)$/i.test(p)))
+      if (
+        parts.some(
+          (p) =>
+            !/^(?:[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*|\.id|(?:basic-|supported-)?rates-a\/g)$/i.test(
+              p,
+            ),
+        )
+      )
         return "Error: Invalid menu segment.";
+      if (a.proplist && new Set(a.proplist).size !== a.proplist.length)
+        return "Error: Choose distinct inspection fields.";
+      const structured = a.as_value ?? a.request !== "child";
+      const path = `/${parts.join("/")}`;
+      const tree = requests.has("child") || requests.has("self");
+      const copy =
+        tree && runtimeCopyMenus.some((menu) => menu === path)
+          ? "add"
+          : tree && runtimeCopyMenus.some((menu) => path === `${menu}/add`)
+            ? "copy-from"
+            : undefined;
+      // Preserve the row kind for validation even when the caller only wants values.
+      const fields = structured && a.proplist ? [...new Set([...a.proplist, "type"])] : a.proplist;
       const cmd = new Cmd("/console inspect")
         .set("request", [...requests].join(","))
         .opt("path", parts.join(","))
-        .opt("input", a.input);
-      if (a.request !== "child") {
-        // Terminal tables truncate combined columns. RouterOS serializes a single row as an object.
-        try {
-          const raw = await executeMikrotikCommand(cmd.raw("as-value").jsonResult(true), ctx, {
-            maxMs: 10000,
-          });
-          const value: unknown = JSON.parse(raw);
-          const rows = z
-            .array(
-              z.looseObject({
-                type: z.enum(["child", "self", "completion", "highlight", "syntax"]),
-              }),
-            )
-            .parse(value === null ? [] : Array.isArray(value) ? value : [value])
-            .filter((row) => requests.has(row.type));
-          const output = JSON.stringify(rows);
-          return output.length > 65536
-            ? "Error: Too many results. Inspect a narrower path or input."
-            : { text: output, structuredContent: { rows } };
-        } catch {
-          return "Error: Could not inspect this command. Check version, packages and access.";
+        .opt("input", a.input)
+        .raw((a.without_paging ?? !structured) ? "without-paging" : undefined)
+        .opt("proplist", fields?.join(","));
+      const failure = "Error: Could not inspect this path. Check version, packages and access.";
+      try {
+        const raw = await executeMikrotikCommand(
+          structured ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 10000 },
+        );
+        if (!structured) {
+          if (hasConsoleError(raw)) return failure;
+          if (isEmpty(raw))
+            return a.request === "child"
+              ? "No child items returned for this path."
+              : "No inspection results returned.";
+          const listing =
+            raw.length > 16000
+              ? `${raw.slice(0, 16000)}\n[Truncated. Inspect a narrower path.]`
+              : raw;
+          return copy && listing.split(/\s+/).includes(copy)
+            ? `${listing}\n\n${runtimeCopyNote}`
+            : listing;
         }
+        // Both tree requests return self and child. A single row can arrive as an object.
+        const value: unknown = JSON.parse(raw);
+        const result = z
+          .array(inspectRow)
+          .parse(value === null ? [] : Array.isArray(value) ? value : [value]);
+        if (result.some((row) => row.type === "error")) return failure;
+        const columns: string[] = a.proplist ?? inspectFields;
+        const rows = result.map((row) =>
+          Object.fromEntries(columns.filter((k) => Object.hasOwn(row, k)).map((k) => [k, row[k]])),
+        );
+        const output = JSON.stringify(rows);
+        if (output.length > 65536)
+          return "Error: Too many results. Inspect a narrower path or input.";
+        const note =
+          copy && result.some((row) => row.type === "child" && row.name === copy)
+            ? runtimeCopyNote
+            : undefined;
+        return { text: output, structuredContent: { rows, ...(note ? { note } : {}) } };
+      } catch {
+        return failure;
       }
-      const result = await executeMikrotikCommand(cmd.raw("without-paging").build(), ctx, {
-        maxMs: 10000,
-      });
-      if (looksLikeError(result))
-        return "Error: Could not inspect this path. Check version, packages and access.";
-      if (isEmpty(result)) return "No child items returned for this path.";
-      const listing =
-        result.length > 16000
-          ? `${result.slice(0, 16000)}\n[Truncated. Inspect a narrower path.]`
-          : result;
-      const path = `/${parts.join("/").toLowerCase()}`;
-      const advertised = runtimeCopyMenus.some(
-        (menu) =>
-          (path === menu && /^\s*child\s+add\s+cmd\b/m.test(listing)) ||
-          (path === `${menu}/add` && /^\s*child\s+copy-from\s+arg\b/m.test(listing)),
-      );
-      return advertised ? `${listing}\n\n${runtimeCopyNote}` : listing;
     },
   }),
 ];
