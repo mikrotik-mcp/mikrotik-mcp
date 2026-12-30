@@ -23,7 +23,15 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
-import { Arp, DontFragment, TunnelDscp, bridgePortFields, eoipOptions } from "./_interface-options";
+import {
+  Arp,
+  DontFragment,
+  TunnelDscp,
+  bridgePortFields,
+  eoipOptions,
+  tunnelKeepalive,
+  tunnelMtu,
+} from "./_interface-options";
 
 const ipv4TunnelSecret = tunnelSecret.describe(
   'IPsec pre-shared key. New tunnels with a key disable FastPath. For existing tunnels with FastPath on, include allow_fast_path=false. To remove it, submit unset=["ipsec-secret"] separately on a disabled tunnel.',
@@ -77,13 +85,13 @@ export const tunnelTools: ToolModule = [
       name: interfaceName("Name for the new GRE tunnel interface, e.g. 'gre-to-hq'"),
       remote_address: z.string().describe("Remote endpoint IP address"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
-      keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,3'"),
+      keepalive: tunnelKeepalive.optional(),
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
       ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: mtuBytes().optional(),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -187,13 +195,13 @@ export const tunnelTools: ToolModule = [
       new_name: interfaceName("Optional new name for the GRE tunnel interface").optional(),
       remote_address: z.string().optional().describe("Remote endpoint IP address"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
-      keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,10'"),
+      keepalive: tunnelKeepalive.optional(),
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
       ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: mtuBytes().optional().describe("Tunnel MTU in bytes, e.g. 1476"),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: tunnelUnset,
@@ -283,13 +291,13 @@ export const tunnelTools: ToolModule = [
       name: interfaceName("Name for the new IPIP tunnel interface, e.g. 'ipip-to-hq'"),
       remote_address: z.string().describe("Remote endpoint IP address"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
-      keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,3'"),
+      keepalive: tunnelKeepalive.optional(),
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
       ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: mtuBytes().optional(),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -390,13 +398,13 @@ export const tunnelTools: ToolModule = [
       new_name: interfaceName("Optional new name for the IPIP tunnel interface").optional(),
       remote_address: z.string().optional().describe("Remote endpoint IP address"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
-      keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,3'"),
+      keepalive: tunnelKeepalive.optional(),
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
       ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: mtuBytes().optional().describe("Tunnel MTU in bytes"),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: tunnelUnset,
@@ -494,7 +502,7 @@ export const tunnelTools: ToolModule = [
         .max(65535)
         .describe("Unique tunnel ID, must match on both peers"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
-      keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,3'"),
+      keepalive: tunnelKeepalive.optional(),
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
@@ -505,8 +513,7 @@ export const tunnelTools: ToolModule = [
         .optional()
         .describe("MAC address of the EoIP interface. Supply a unique address when copying."),
       arp: Arp.optional().describe("Address Resolution Protocol mode for the interface"),
-      arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
-      mtu: mtuBytes().optional(),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -528,7 +535,6 @@ export const tunnelTools: ToolModule = [
         .opt("dscp", a.dscp)
         .opt("mac-address", a.mac_address)
         .opt("arp", a.arp)
-        .opt("arp-timeout", a.arp_timeout)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
@@ -616,7 +622,7 @@ export const tunnelTools: ToolModule = [
       remote_address: z.string().optional(),
       tunnel_id: z.number().int().min(0).max(65535).optional(),
       local_address: z.string().optional(),
-      keepalive: z.string().optional(),
+      keepalive: tunnelKeepalive.optional(),
       dont_fragment: DontFragment.optional(),
       clamp_tcp_mss: z.boolean().optional(),
       allow_fast_path: z.boolean().optional(),
@@ -624,8 +630,7 @@ export const tunnelTools: ToolModule = [
       dscp: TunnelDscp.optional(),
       mac_address: z.string().optional(),
       arp: Arp.optional(),
-      arp_timeout: z.string().optional(),
-      mtu: mtuBytes().optional(),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: tunnelUnset,
@@ -648,7 +653,6 @@ export const tunnelTools: ToolModule = [
         .opt("dscp", a.dscp)
         .opt("mac-address", a.mac_address)
         .opt("arp", a.arp)
-        .opt("arp-timeout", a.arp_timeout)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)

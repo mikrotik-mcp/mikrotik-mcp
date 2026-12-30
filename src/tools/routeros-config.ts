@@ -215,6 +215,9 @@ import {
 } from "./_checked-write";
 import {
   TunnelDscp,
+  tunnelMtu,
+  tunnelKeepalive,
+  eoipTimers,
   Arp,
   DontFragment,
   bridgePortFields,
@@ -1185,7 +1188,25 @@ const capsInterfaceFields = {
   "configuration.ssid": wifiTiming.ssid,
 };
 const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
+// Generic edits accept numeric seconds as well as native RouterOS duration strings.
+const tunnelTime = (schema: z.ZodString) =>
+  z
+    .preprocess((v) => (typeof v === "number" ? String(v) : v), schema)
+    .describe(schema.description!);
+const tunnelProperties = {
+  mtu: numericField(tunnelMtu).describe(tunnelMtu.description!),
+  keepalive: tunnelTime(tunnelKeepalive),
+};
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/interface/gre6": tunnelProperties,
+  "/interface/ipipv6": tunnelProperties,
+  "/interface/6to4": tunnelProperties,
+  "/interface/eoipv6": {
+    ...tunnelProperties,
+    ...Object.fromEntries(
+      Object.entries(eoipTimers).map(([field, timer]) => [field, tunnelTime(timer)]),
+    ),
+  },
   "/interface/bridge/host": { vid: bridgeVid },
   "/interface/bridge/mdb": { vid: bridgeVid },
   "/interface/bridge/port": { pvid: bridgeVid },
@@ -1864,28 +1885,18 @@ const tunnelReset = tunnelFields.extend({
   "local-address": serviceHost,
   "remote-address": serviceHost,
   "dont-fragment": DontFragment.optional(),
-  mtu: z.union([z.literal("auto"), numericField(mtuBytes())]).optional(),
-  keepalive: z
-    .string()
-    .refine((value) => {
-      const [period, retries, ...extra] = value.split(",");
-      return (
-        !extra.length &&
-        wholeSecondTimer("10s", 1).safeParse(period).success &&
-        (retries === undefined || integer(1, 4294967295).safeParse(retries).success)
-      );
-    })
-    .optional(),
+  mtu: tunnelProperties.mtu.optional(),
+  keepalive: tunnelKeepalive.optional(),
 });
-const eoipReset = z.object({
-  "tunnel-id": integer(0, 65535),
-  "mac-address": z.mac().refine(unicastMac),
-  arp: Arp.optional(),
-  "arp-timeout": wholeSecondTimer("auto").optional(),
-  "loop-protect": bridgePortFields["loop-protect"].optional(),
-  "loop-protect-disable-time": wholeSecondTimer("5m").optional(),
-  "loop-protect-send-interval": wholeSecondTimer("5s", 1).optional(),
-});
+const eoipReset = z
+  .object(eoipTimers)
+  .partial()
+  .extend({
+    "tunnel-id": integer(0, 65535),
+    "mac-address": z.mac().refine(unicastMac),
+    arp: Arp.optional(),
+    "loop-protect": bridgePortFields["loop-protect"].optional(),
+  });
 const routeFields = z
   .object({
     distance: numericField(routeDistance()),

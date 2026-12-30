@@ -6,18 +6,26 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, mtuBytes } from "../core/schema";
+import { interfaceName } from "../core/schema";
 
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import type { TunnelPath } from "./_row-operation";
 import { clearRowCredentials, resolveSingleRowId } from "./_row-operation";
 import { cliOptions } from "./_cli-options";
-import { Arp, DontFragment, TunnelDscp, bridgePortFields } from "./_interface-options";
+import {
+  Arp,
+  DontFragment,
+  TunnelDscp,
+  bridgePortFields,
+  eoipTimers,
+  tunnelMtu,
+  tunnelKeepalive,
+} from "./_interface-options";
 
 const eoipv6Options = cliOptions({
   ...bridgePortFields,
   arp: Arp,
-  "arp-timeout": z.string().trim().min(1),
+  ...eoipTimers,
   "mac-address": z.mac(),
   "tunnel-id": z.number().int().min(0).max(65535).describe("Required for eoipv6 (0-65535)"),
 });
@@ -241,10 +249,10 @@ export const ipv6TunnelTools: ToolModule = [
       dscp: TunnelDscp.optional().describe(
         "0–63 or inherit. The tool reads this back after writing. Some GRE6 versions return no DSCP value.",
       ),
-      keepalive: z.string().optional(),
+      keepalive: tunnelKeepalive.optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: tunnelSecret,
-      mtu: mtuBytes().optional(),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -335,10 +343,10 @@ export const ipv6TunnelTools: ToolModule = [
       dscp: TunnelDscp.optional().describe(
         "0–63 or inherit. The tool reads this back after writing. Some GRE6 versions return no DSCP value.",
       ),
-      keepalive: z.string().optional(),
+      keepalive: tunnelKeepalive.optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: tunnelSecret,
-      mtu: mtuBytes().optional(),
+      mtu: tunnelMtu.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: tunnelUnset,

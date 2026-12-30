@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { wholeSecondTimer } from "../core/schema";
 import { cliOptions } from "./_cli-options";
 
 export const pppMtu = z.int().min(512).max(65535);
@@ -43,4 +44,28 @@ export const bridgePortFields = {
   "loop-protect-send-interval": z.string().trim().min(1),
   "loop-protect-disable-time": z.string().trim().min(1),
 };
-export const eoipOptions = cliOptions(bridgePortFields);
+export const tunnelMtu = z
+  .union([z.int().min(68).max(65536), z.literal("auto")])
+  .describe("Tunnel MTU in bytes (68..65536) or auto.");
+const keepalivePeriod = wholeSecondTimer("10s", 1);
+const keepaliveHint =
+  "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count.";
+// RouterOS truncates fractional seconds and silently caps retries.
+export const tunnelKeepalive = z
+  .string()
+  .refine((value) => {
+    const [period, retries, ...extra] = value.split(",");
+    return (
+      !extra.length &&
+      keepalivePeriod.safeParse(period).success &&
+      (retries === undefined ||
+        (/^[0-9]+$/.test(retries) && Number(retries) >= 1 && Number(retries) <= 2147483))
+    );
+  }, keepaliveHint)
+  .describe(keepaliveHint);
+export const eoipTimers = {
+  "arp-timeout": wholeSecondTimer("auto"),
+  "loop-protect-disable-time": wholeSecondTimer("5m"),
+  "loop-protect-send-interval": wholeSecondTimer("5s", 1),
+};
+export const eoipOptions = cliOptions({ ...bridgePortFields, ...eoipTimers });

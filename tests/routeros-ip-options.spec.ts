@@ -252,6 +252,62 @@ test("IPv6 tunnel checks type-specific inputs before writing and masks secrets",
 });
 
 test.each(["gre", "ipip", "eoip", "gre6", "ipipv6", "eoipv6", "6to4"])(
+  "%s keeps exact tunnel timers and accepts automatic MTU",
+  async (type) => {
+    const kind = ["gre", "ipip", "eoip"].includes(type) ? type : "ipv6";
+    const eoip = type.startsWith("eoip");
+    const input = {
+      name: "t1",
+      type,
+      remote_address: type.endsWith("6") ? "2001:db8::1" : "192.0.2.1",
+      ...(eoip
+        ? {
+            tunnel_id: 9,
+            arp_timeout: "auto",
+            loop_protect_send_interval: "1s",
+            loop_protect_disable_time: "0s",
+          }
+        : {}),
+    };
+    for (const verb of ["create", "update"]) {
+      const tool = `${verb}_${kind}_tunnel`;
+      for (const patch of [
+        { mtu: 65537 },
+        { mtu: 67 },
+        { keepalive: "0s" },
+        { keepalive: "1500ms,3" },
+        { keepalive: "4294967296s" },
+        { keepalive: "1s,0" },
+        { keepalive: "1s,2147484" },
+        { keepalive: "10s,2,1" },
+        ...(eoip
+          ? [
+              { arp_timeout: "1.5s" },
+              { loop_protect_send_interval: "0s" },
+              { loop_protect_disable_time: "500ms" },
+            ]
+          : []),
+      ]) {
+        expect(() => parse(tool, { ...input, ...patch })).toThrow();
+      }
+      expect(parse(tool, { ...input, mtu: 65536, keepalive: "4294967295s,2147483" })).toMatchObject(
+        { mtu: 65536 },
+      );
+      command.mockClear();
+      await run(tool, { ...input, mtu: "auto", keepalive: "1m,7" });
+      expect(issued()).toContain("mtu=auto");
+      expect(issued()).toContain("keepalive=1m,7");
+      if (eoip)
+        for (const item of [
+          "arp-timeout=auto",
+          "loop-protect-send-interval=1s",
+          "loop-protect-disable-time=0s",
+        ])
+          expect(issued()).toContain(item);
+    }
+  },
+);
+test.each(["gre", "ipip", "eoip", "gre6", "ipipv6", "eoipv6", "6to4"])(
   "copy %s by ID preserves disabled and verifies DSCP",
   async (type) => {
     const v6 = ["gre6", "ipipv6", "eoipv6", "6to4"].includes(type);
@@ -357,15 +413,31 @@ test.each([
   expect(command.mock.calls[2]?.[0]).toContain("number=[find where name=t2]");
 });
 test.each(["gre6", "eoipv6", "ipipv6", "6to4"])(
-  "generic %s edits validate DSCP and confirm the exact row",
+  "generic %s edits validate timers, MTU and DSCP before writing",
   async (type) => {
     const menu = `/interface/${type}`;
+    for (const properties of [
+      { mtu: "65537" },
+      { keepalive: "1s,2147484" },
+      { keepalive: "1500ms" },
+      ...(type === "eoipv6"
+        ? [{ "arp-timeout": "1500ms" }, { "loop-protect-send-interval": "0s" }]
+        : []),
+    ])
+      expect(await run("edit_routeros_item", { menu, id: "*A", properties })).toMatch(/^Error:/);
     const change = (dscp: number | string | boolean) =>
       run("edit_routeros_item", {
         menu,
         id: "*A",
         confirm_target: `${menu} *A`,
-        properties: { dscp },
+        properties: {
+          dscp,
+          mtu: "auto",
+          keepalive: 10,
+          ...(type === "eoipv6"
+            ? { "arp-timeout": 60, "loop-protect-send-interval": 2, "loop-protect-disable-time": 0 }
+            : {}),
+        },
       });
     for (const bad of [false, -1, 64, 256, "256", "auto", 1.5])
       expect(await change(bad)).toMatch(/^Error:/);

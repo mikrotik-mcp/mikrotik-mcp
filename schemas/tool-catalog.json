@@ -19656,11 +19656,11 @@
           },
           "loop_protect_send_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5s or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "loop_protect_disable_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5m or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "arp": {
             "type": "string",
@@ -19668,7 +19668,7 @@
           },
           "arp_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "mac_address": {
             "type": "string",
@@ -19700,7 +19700,8 @@
             ]
           },
           "keepalive": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "clamp_tcp_mss": {
             "type": "boolean"
@@ -19711,9 +19712,18 @@
             "minLength": 1
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"
@@ -19791,11 +19801,11 @@
           },
           "loop_protect_send_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5s or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "loop_protect_disable_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5m or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "arp": {
             "type": "string",
@@ -19803,7 +19813,7 @@
           },
           "arp_timeout": {
             "type": "string",
-            "minLength": 1
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "mac_address": {
             "type": "string",
@@ -19835,7 +19845,8 @@
             ]
           },
           "keepalive": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "clamp_tcp_mss": {
             "type": "boolean"
@@ -19846,9 +19857,18 @@
             "minLength": 1
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"
@@ -62617,8 +62637,8 @@
             "type": "string"
           },
           "keepalive": {
-            "description": "Keepalive interval/retries, e.g. '10s,3'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "dont_fragment": {
             "description": "Don't-fragment behavior",
@@ -62653,9 +62673,18 @@
             ]
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"
@@ -62741,8 +62770,8 @@
             "type": "string"
           },
           "keepalive": {
-            "description": "Keepalive interval/retries, e.g. '10s,10'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "dont_fragment": {
             "description": "Don't-fragment behavior",
@@ -62777,10 +62806,18 @@
             ]
           },
           "mtu": {
-            "description": "Tunnel MTU in bytes, e.g. 1476",
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"
@@ -62853,8 +62890,8 @@
             "type": "string"
           },
           "keepalive": {
-            "description": "Keepalive interval/retries, e.g. '10s,3'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "dont_fragment": {
             "description": "Don't-fragment behavior",
@@ -62889,9 +62926,18 @@
             ]
           },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"
@@ -62977,8 +63023,8 @@
             "type": "string"
           },
           "keepalive": {
-            "description": "Keepalive interval/retries, e.g. '10s,3'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "dont_fragment": {
             "description": "Don't-fragment behavior",
@@ -63013,10 +63059,18 @@
             ]
           },
           "mtu": {
-            "description": "Tunnel MTU in bytes",
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"
@@ -63084,11 +63138,15 @@
           },
           "loop_protect_send_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5s or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "loop_protect_disable_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5m or a RouterOS duration in whole seconds (0..4294967295)."
+          },
+          "arp_timeout": {
+            "type": "string",
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "name": {
             "type": "string",
@@ -63110,8 +63168,8 @@
             "type": "string"
           },
           "keepalive": {
-            "description": "Keepalive interval/retries, e.g. '10s,3'",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "dont_fragment": {
             "description": "Don't-fragment behavior",
@@ -63154,14 +63212,19 @@
             "type": "string",
             "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
           },
-          "arp_timeout": {
-            "description": "ARP entry timeout, e.g. '30s' or 'auto'",
-            "type": "string"
-          },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"
@@ -63238,11 +63301,15 @@
           },
           "loop_protect_send_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5s or a RouterOS duration in whole seconds (1..4294967295)."
           },
           "loop_protect_disable_time": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 5m or a RouterOS duration in whole seconds (0..4294967295)."
+          },
+          "arp_timeout": {
+            "type": "string",
+            "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "name": {
             "type": "string",
@@ -63265,7 +63332,8 @@
             "type": "string"
           },
           "keepalive": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
           },
           "dont_fragment": {
             "type": "string",
@@ -63302,13 +63370,19 @@
             "type": "string",
             "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
           },
-          "arp_timeout": {
-            "type": "string"
-          },
           "mtu": {
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 68,
+                "maximum": 65536
+              },
+              {
+                "type": "string",
+                "const": "auto"
+              }
+            ],
+            "description": "Tunnel MTU in bytes (68..65536) or auto."
           },
           "comment": {
             "type": "string"

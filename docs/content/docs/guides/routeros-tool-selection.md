@@ -1304,6 +1304,14 @@ Call `reset_routeros_properties` with `menu` alone to review supported inputs. U
 
 CHR 7.26rc4 dropped the peer address and port and changed an initiator to a responder on reset. It also replaced both policy prefixes with `::/0`. Review the additional `set` in the preview. It restores those selectors on the same row. If verification fails, inspect the disabled row before retrying. Confirm negotiation, policy order and packet handling separately before using the configuration.
 
+## Set tunnel MTU and timers
+
+For GRE, IPIP, EoIP, their IPv6 variants and 6to4, set `mtu` to `"auto"` or 68–65536 bytes. RouterOS can report automatic MTU as zero in `get`. Check the effective MTU on the path before enabling the tunnel.
+
+Use whole seconds from 1 to 4294967295 for `keepalive`. For example, `"10s,3"` sets the interval and retry count. On edit, `"10s"` retains the previous retry count. Reset uses ten retries when you omit the count. The tools reject fractional seconds and counts outside 1–2147483 because RouterOS can truncate or cap them.
+
+Both EoIP variants also use whole seconds for `arp_timeout`, `loop_protect_send_interval` and `loop_protect_disable_time`. Use `"auto"` to restore automatic ARP timeout. The send interval must be at least one second. The disable time can be zero.
+
 ## Change tunnel IPsec settings
 
 Use a trusted client and keep the tunnel disabled while changing its security settings. On new IPv4 GRE, IPIP and EoIP tunnels, supplying `ipsec_secret` disables FastPath. For an existing tunnel with FastPath on, include `allow_fast_path=false` to disable it explicitly. An explicit `allow_fast_path=true` conflicts with the key. On all seven tunnel types the creation and update tools check for a stored key without returning it. A presence check cannot confirm peer authentication.

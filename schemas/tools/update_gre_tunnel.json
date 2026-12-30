@@ -21,8 +21,8 @@
       "type": "string"
     },
     "keepalive": {
-      "description": "Keepalive interval/retries, e.g. '10s,10'",
-      "type": "string"
+      "type": "string",
+      "description": "Use 1..4294967295 whole seconds and optionally 1..2147483 retries, e.g. 10s,3. An edit without retries keeps the previous count."
     },
     "dont_fragment": {
       "description": "Don't-fragment behavior",
@@ -57,10 +57,18 @@
       ]
     },
     "mtu": {
-      "description": "Tunnel MTU in bytes, e.g. 1476",
-      "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 68,
+          "maximum": 65536
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ],
+      "description": "Tunnel MTU in bytes (68..65536) or auto."
     },
     "comment": {
       "type": "string"
