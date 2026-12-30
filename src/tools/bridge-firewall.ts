@@ -3,6 +3,7 @@ import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
+import { bridgeForwardingInput, bridgeMemberFilters, printInventory } from "./_terse";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -362,21 +363,21 @@ export const bridgeFirewallTools: ToolModule = [
       "Lists Layer-2 multicast group memberships learned or statically configured on bridges " +
       "(`/interface bridge mdb print detail`). Optional `bridge_filter` and `group_filter`.",
     inputSchema: {
-      bridge_filter: z.string().optional(),
+      ...bridgeForwardingInput,
       group_filter: z.string().optional().describe("Partial multicast group IP/MAC match"),
+      exact_group: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact multicast group IP or MAC. Omit group_filter."),
     },
     async handler(a, ctx) {
       ctx.info("Listing bridge multicast database");
-      const filters: string[] = [];
-      if (a.bridge_filter) filters.push(`bridge=${quoted(a.bridge_filter)}`);
+      const filters = bridgeMemberFilters(a);
+      if (a.exact_group && a.group_filter) return "Error: Choose exact_group or group_filter.";
+      if (a.exact_group) filters.push(`group=${quoted(a.exact_group)}`);
       if (a.group_filter) filters.push(`group~${quoted(a.group_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/interface bridge mdb print detail${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No bridge multicast database entries found."
-        : `BRIDGE MULTICAST DATABASE:\n\n${result}`;
+      return printInventory("/interface bridge mdb", filters, a, ctx);
     },
   }),
 ];

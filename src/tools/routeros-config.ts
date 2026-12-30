@@ -188,7 +188,7 @@ import { readStaticRoute, staticRouteReset } from "./_static-route";
 import { addressInterval, numeric } from "../core/address-interval";
 import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
-import { bridgeModeError, vlanRanges } from "./bridge";
+import { bridgeModeError } from "./bridge";
 import { getCapabilities } from "../core/capability-cache";
 import {
   limitationFields,
@@ -244,6 +244,7 @@ import {
 } from "./queue";
 import {
   vlanId,
+  vlanRanges,
   routeDistance,
   routerDateTime,
   eventScriptName,
@@ -1170,7 +1171,11 @@ const capsInterfaceFields = {
   l2mtu: capsMtu,
   "configuration.ssid": wifiTiming.ssid,
 };
+const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/interface/bridge/host": { vid: bridgeVid },
+  "/interface/bridge/mdb": { vid: bridgeVid },
+  "/interface/bridge/port": { pvid: bridgeVid },
   [systemDashboard]: {
     "uplink-interfaces": z
       .string()

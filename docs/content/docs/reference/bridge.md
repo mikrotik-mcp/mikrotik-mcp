@@ -93,9 +93,15 @@ Creates a bridge interface (`/interface bridge`) — combines multiple interface
 
 Lists bridge interfaces (`/interface bridge`). Use to enumerate all bridge domains or confirm whether a named bridge exists. For member ports enslaved to a bridge use `list_bridge_ports`; for the VLAN membership table use `list_bridge_vlans`; for learned MAC addresses use `list_bridge_hosts`. Optional `name_filter` does a partial name match. Returns bridge name, MTU, VLAN-filtering flag, and STP state.
 
-| Parameter     | Required | Definition                             |
-| ------------- | -------- | -------------------------------------- |
-| `name_filter` | No       | Partial name match `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                 |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`     | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}` |
+| `show_ids`       | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                          |
+| `disabled_only`  | No       | `{"type":"boolean"}`                                                                                                       |
+| `name_filter`    | No       | Partial name match `{"type":"string"}`                                                                                     |
+| `exact_name`     | No       | Exact interface name. Omit name_filter. `{"type":"string","minLength":1}`                                                  |
+| `pvid_filter`    | No       | Exact bridge PVID when VLAN filtering is enabled `{"type":"integer","minimum":1,"maximum":4094}`                           |
+| `vlan_filtering` | No       | Match the VLAN filtering setting. `{"type":"boolean"}`                                                                     |
 
 ## get_bridge
 
@@ -237,10 +243,15 @@ Enslaves an interface as a member port of a bridge (`/interface bridge port add`
 
 Lists bridge port memberships (`/interface bridge port print`). Use to see which interfaces are enslaved to a bridge, their PVID, horizon, and hardware-offload status. For the bridge interfaces themselves use `list_bridges`; for MAC addresses learned on the bridge use `list_bridge_hosts`; for VLAN table entries use `list_bridge_vlans`. Filter by exact `bridge_filter` (bridge name) or `interface_filter` (member interface name).
 
-| Parameter          | Required | Definition                               |
-| ------------------ | -------- | ---------------------------------------- |
-| `bridge_filter`    | No       | Exact bridge name `{"type":"string"}`    |
-| `interface_filter` | No       | Exact interface name `{"type":"string"}` |
+| Parameter          | Required | Definition                                                                                                                                                            |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout, including stats and debug. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list","stats","debug"]}` |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                     |
+| `disabled_only`    | No       | `{"type":"boolean"}`                                                                                                                                                  |
+| `bridge_filter`    | No       | Exact bridge name `{"type":"string"}`                                                                                                                                 |
+| `dynamic_only`     | No       | `{"type":"boolean"}`                                                                                                                                                  |
+| `interface_filter` | No       | Exact interface name `{"type":"string"}`                                                                                                                              |
+| `pvid_filter`      | No       | Exact port PVID `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                       |
 
 ## remove_bridge_port
 
@@ -258,9 +269,18 @@ Detaches a member interface from its bridge (`/interface bridge port remove`). V
 
 Lists the learned MAC forwarding table of a bridge (`/interface bridge host print`). Use to see which MAC addresses are known on each bridge port — useful for Layer-2 troubleshooting and verifying device reachability. This is the bridge forwarding database, not the ARP table (ARP maps IP-to-MAC; use ARP tools for that). Not the same as `list_bridge_ports` (which lists enslaved interfaces, not learned MACs). Filter by exact `bridge_filter`; returns MAC address, port, age, and dynamic/static flag.
 
-| Parameter       | Required | Definition                            |
-| --------------- | -------- | ------------------------------------- |
-| `bridge_filter` | No       | Exact bridge name `{"type":"string"}` |
+| Parameter             | Required | Definition                                                                                                                          |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`          | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`          |
+| `show_ids`            | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                   |
+| `disabled_only`       | No       | `{"type":"boolean"}`                                                                                                                |
+| `bridge_filter`       | No       | Exact bridge name `{"type":"string"}`                                                                                               |
+| `dynamic_only`        | No       | `{"type":"boolean"}`                                                                                                                |
+| `vid_filter`          | No       | Exact VLAN ID in the forwarding table `{"type":"integer","minimum":1,"maximum":4094}`                                               |
+| `interface_filter`    | No       | Exact interface property `{"type":"string","minLength":1}`                                                                          |
+| `on_interface_filter` | No       | Exact on-interface property `{"type":"string","minLength":1}`                                                                       |
+| `mac_address`         | No       | Exact MAC address `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}` |
+| `local_only`          | No       | `{"type":"boolean"}`                                                                                                                |
 
 ## add_bridge_vlan
 
@@ -285,6 +305,11 @@ Adds a VLAN membership entry to a bridge's 802.1Q VLAN table (`/interface bridge
 
 Lists VLAN membership entries from the bridge VLAN table (`/interface bridge vlan print`). Use to inspect which ports are tagged or untagged for each VLAN on a bridge where `vlan-filtering` is active. For standalone 802.1Q VLAN sub-interfaces (not bridge VLAN table) use `create_vlan_interface` and related VLAN tools; for bridge port PVID (native VLAN) settings use `list_bridge_ports`. Filter by exact `bridge_filter`; returns VLAN IDs with their tagged and untagged port lists.
 
-| Parameter       | Required | Definition                            |
-| --------------- | -------- | ------------------------------------- |
-| `bridge_filter` | No       | Exact bridge name `{"type":"string"}` |
+| Parameter         | Required | Definition                                                                                                                                                                                |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`      | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                |
+| `show_ids`        | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                         |
+| `disabled_only`   | No       | `{"type":"boolean"}`                                                                                                                                                                      |
+| `bridge_filter`   | No       | Exact bridge name `{"type":"string"}`                                                                                                                                                     |
+| `dynamic_only`    | No       | `{"type":"boolean"}`                                                                                                                                                                      |
+| `vlan_ids_filter` | No       | Equality on the complete VLAN list, e.g. 51,53-55. A single ID does not match a range containing it. `{"type":"string","pattern":"^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"}` |

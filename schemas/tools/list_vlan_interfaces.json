@@ -3,9 +3,27 @@
   "title": "list_vlan_interfaces",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
+    "disabled_only": {
+      "default": false,
+      "type": "boolean"
+    },
     "name_filter": {
       "description": "Partial name match",
       "type": "string"
+    },
+    "exact_name": {
+      "description": "Exact interface name. Omit name_filter.",
+      "type": "string",
+      "minLength": 1
     },
     "vlan_id_filter": {
       "type": "integer",
@@ -15,10 +33,6 @@
     "interface_filter": {
       "description": "Exact parent interface name",
       "type": "string"
-    },
-    "disabled_only": {
-      "default": false,
-      "type": "boolean"
     }
   }
 }

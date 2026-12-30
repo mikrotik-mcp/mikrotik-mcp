@@ -1114,11 +1114,83 @@ export const settingsOidMenus = new Set([
 export const interfaceTypePattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 export const nativePrintModes = ["brief", "detail", "terse", "value-list"] as const;
 export const routePrintModes = [...nativePrintModes, "stats"] as const;
-export const ipPrintModes = new Map<string, readonly string[]>([
-  ["/ip/address", nativePrintModes],
-  ["/ipv6/address", nativePrintModes],
-  ["/ip/route", routePrintModes],
-  ["/ipv6/route", routePrintModes],
+export const bridgePortPrintModes = [...nativePrintModes, "stats", "debug"] as const;
+const bridgeMemberSelectors = { bridge: "bridge_filter", dynamic: "dynamic_only" };
+const forwardingSelectors = {
+  ...bridgeMemberSelectors,
+  vid: "vid_filter",
+  interface: "interface_filter",
+  "on-interface": "on_interface_filter",
+};
+const addressSelectors = {
+  dynamic: "dynamic_only",
+  interface: "interface_filter",
+  address: "exact_address",
+};
+const routeSelectors = {
+  dynamic: "dynamic_only",
+  "dst-address": "exact_dst",
+  gateway: "exact_gateway",
+  "routing-table": "routing_table_filter",
+  distance: "distance_filter",
+  active: "active_only",
+  static: "static_only",
+};
+
+/** Native table layouts and the exact conditions each dedicated reader can preserve. */
+export const tablePrintViews = new Map<
+  string,
+  { modes: readonly string[]; filters: Record<string, string> }
+>([
+  [
+    "/interface/bridge",
+    {
+      modes: nativePrintModes,
+      filters: { name: "exact_name", pvid: "pvid_filter", "vlan-filtering": "vlan_filtering" },
+    },
+  ],
+  [
+    "/interface/bridge/port",
+    {
+      modes: bridgePortPrintModes,
+      filters: { ...bridgeMemberSelectors, interface: "interface_filter", pvid: "pvid_filter" },
+    },
+  ],
+  [
+    "/interface/bridge/vlan",
+    {
+      modes: nativePrintModes,
+      filters: { ...bridgeMemberSelectors, "vlan-ids": "vlan_ids_filter" },
+    },
+  ],
+  [
+    "/interface/bridge/host",
+    {
+      modes: nativePrintModes,
+      filters: { ...forwardingSelectors, "mac-address": "mac_address", local: "local_only" },
+    },
+  ],
+  [
+    "/interface/bridge/mdb",
+    { modes: nativePrintModes, filters: { ...forwardingSelectors, group: "exact_group" } },
+  ],
+  [
+    "/interface/vlan",
+    {
+      modes: nativePrintModes,
+      filters: { name: "exact_name", "vlan-id": "vlan_id_filter", interface: "interface_filter" },
+    },
+  ],
+  [
+    "/ip/address",
+    { modes: nativePrintModes, filters: { ...addressSelectors, network: "network_filter" } },
+  ],
+  [
+    "/ipv6/address",
+    { modes: nativePrintModes, filters: { ...addressSelectors, "link-local": "link_local_only" } },
+  ],
+  ["/ip/route", { modes: routePrintModes, filters: routeSelectors }],
+  ["/ipv6/route", { modes: routePrintModes, filters: routeSelectors }],
 ]);
 export const isisPrintModes = ["detail", "terse", "value-list"] as const;
 export const printModes = [

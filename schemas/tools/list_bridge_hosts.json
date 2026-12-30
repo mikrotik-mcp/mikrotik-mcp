@@ -3,9 +3,49 @@
   "title": "list_bridge_hosts",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
+    "disabled_only": {
+      "type": "boolean"
+    },
     "bridge_filter": {
       "description": "Exact bridge name",
       "type": "string"
+    },
+    "dynamic_only": {
+      "type": "boolean"
+    },
+    "vid_filter": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094,
+      "description": "Exact VLAN ID in the forwarding table"
+    },
+    "interface_filter": {
+      "description": "Exact interface property",
+      "type": "string",
+      "minLength": 1
+    },
+    "on_interface_filter": {
+      "description": "Exact on-interface property",
+      "type": "string",
+      "minLength": 1
+    },
+    "mac_address": {
+      "description": "Exact MAC address",
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
+    "local_only": {
+      "type": "boolean"
     }
   }
 }

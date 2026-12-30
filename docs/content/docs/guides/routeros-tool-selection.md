@@ -20,6 +20,24 @@ The [inventory reference](/docs/reference/routeros-inventory) describes the menu
 
 The tool returns a fixed selection of fields for each table. For example, `/user-manager/payment` includes the user, profile, amount, currency, method and transaction state. Certificate, key and passphrase tables expose metadata only. DNS cache and capture listings omit the payload. Apply the same access restrictions as for the underlying operational data. Missing columns do not prove that the underlying setting is empty. The page reader needs RouterOS scripting and JSON serialization support. Device model, version, privileges and installed packages can limit the available menus. Use `inspect_routeros_command` to list children at a path without running the target operation.
 
+### Read bridge and VLAN tables
+
+For bridges, ports, hosts, multicast groups, bridge VLAN membership and VLAN
+interfaces, `print_mode` supports `brief`, `detail`, `terse` and `value-list`.
+Ports also support `stats` and `debug`. Add `show_ids=true` to identify rows
+in any layout except `value-list`. Terse output is limited to 100 rows and 16 KiB.
+
+- For `/interface bridge port print stats show-ids where bridge=lab-core and pvid=41`,
+  use `list_bridge_ports` with `{"bridge_filter":"lab-core","pvid_filter":41,"print_mode":"stats","show_ids":true}`.
+- For `list_bridge_vlans`, `vlan_ids_filter` matches the complete
+  [VLAN list](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/vlan/).
+  Use `"51,53-55"` to match that entry. A filter of `"54"` misses it.
+- For `list_bridge_hosts` and `list_bridge_mdb`, `vid_filter` selects a single VLAN.
+  `interface_filter` matches `interface` and `on_interface_filter` matches `on-interface`.
+  Use `mac_address` for one host or `exact_group` for one multicast group.
+- For `list_vlan_interfaces`, use `vlan_id_filter` with a single ID and
+  `interface_filter` for the parent. Use `exact_name` for equality on VLAN or bridge names.
+
 ### Read address and route tables
 
 Use `list_ip_addresses`, `list_ipv6_addresses`, `list_routes` or `list_ipv6_routes` for

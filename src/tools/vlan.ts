@@ -14,7 +14,8 @@ import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
+import { bridgePrintInput, printInventory } from "./_terse";
+import { looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
 
 const ArpMode = z.enum(["enabled", "disabled", "proxy-arp", "reply-only", "local-proxy-arp"]);
 const LoopProtect = z.enum(["default", "on", "off"]);
@@ -107,26 +108,23 @@ export const vlanTools: ToolModule = [
       " For a single interface's full property detail use `get_vlan_interface`." +
       " Returns a table of matching VLAN interfaces, or a not-found message when no entries match the filters.",
     inputSchema: {
+      ...bridgePrintInput,
+      disabled_only: z.boolean().default(false),
       name_filter: z.string().optional().describe("Partial name match"),
+      exact_name: z.string().min(1).optional().describe("Exact interface name. Omit name_filter."),
       vlan_id_filter: z.number().int().min(1).max(4094).optional(),
       interface_filter: z.string().optional().describe("Exact parent interface name"),
-      disabled_only: z.boolean().default(false),
     },
     async handler(a, ctx) {
       ctx.info("Listing VLAN interfaces");
       const filters: string[] = [];
+      if (a.exact_name && a.name_filter) return "Error: Choose exact_name or name_filter.";
+      if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.vlan_id_filter !== undefined) filters.push(`vlan-id=${quoteValue(a.vlan_id_filter)}`);
       if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
-
-      const result = await executeMikrotikCommand(
-        `/interface vlan print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No VLAN interfaces found matching the criteria."
-        : `VLAN INTERFACES:\n\n${result}`;
+      return printInventory("/interface vlan", filters, a, ctx);
     },
   }),
 

@@ -3,9 +3,29 @@
   "title": "list_bridge_vlans",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
+    "disabled_only": {
+      "type": "boolean"
+    },
     "bridge_filter": {
       "description": "Exact bridge name",
       "type": "string"
+    },
+    "dynamic_only": {
+      "type": "boolean"
+    },
+    "vlan_ids_filter": {
+      "description": "Equality on the complete VLAN list, e.g. 51,53-55. A single ID does not match a range containing it.",
+      "type": "string",
+      "pattern": "^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"
     }
   }
 }

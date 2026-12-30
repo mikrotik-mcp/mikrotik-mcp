@@ -3,13 +3,34 @@
   "title": "list_bridge_ports",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout, including stats and debug. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list", "stats", "debug"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
+    },
+    "disabled_only": {
+      "type": "boolean"
+    },
     "bridge_filter": {
       "description": "Exact bridge name",
       "type": "string"
     },
+    "dynamic_only": {
+      "type": "boolean"
+    },
     "interface_filter": {
       "description": "Exact interface name",
       "type": "string"
+    },
+    "pvid_filter": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094,
+      "description": "Exact port PVID"
     }
   }
 }

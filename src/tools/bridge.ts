@@ -13,6 +13,9 @@ import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import {
   bridgePortPriority,
+  bridgeHostMac,
+  vlanId,
+  vlanRanges,
   interfaceName,
   mtuBytes,
   mvrpApplicantState,
@@ -22,7 +25,15 @@ import {
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import {
+  bridgePrintInput,
+  bridgeMemberInput,
+  bridgeForwardingInput,
+  bridgeMemberFilters,
+  printInventory,
+} from "./_terse";
+import { bridgePortPrintModes } from "../core/routeros-menus";
+import { looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
 
 const ProtocolMode = z
   .enum(["none", "rstp", "stp", "mstp"])
@@ -51,18 +62,6 @@ const PortLearn = z.enum(["auto", "yes", "no"]);
 const PortEdge = z.enum(["auto", "no", "yes", "no-discover", "yes-discover"]);
 const PortPointToPoint = z.enum(["auto", "yes", "no"]);
 const MulticastRouter = z.enum(["disabled", "permanent", "temporary-query"]);
-
-export const vlanRanges = z
-  .string()
-  .regex(/^\d{1,4}(?:-\d{1,4})?(?:,\d{1,4}(?:-\d{1,4})?)*$/)
-  .refine(
-    (value) =>
-      value.split(",").every((range) => {
-        const [start, end = start] = range.split("-").map(Number);
-        return start! >= 1 && end! <= 4094 && start! <= end!;
-      }),
-    "Use VLAN IDs or ascending ranges in 1-4094, e.g. 10,20-30",
-  );
 
 const bridgeInterval = z.string().trim().min(1).max(64);
 const relayId = z
@@ -319,18 +318,23 @@ export const bridgeTools: ToolModule = [
       "for learned MAC addresses use `list_bridge_hosts`. " +
       "Optional `name_filter` does a partial name match. Returns bridge name, MTU, VLAN-filtering flag, and STP state.",
     inputSchema: {
+      ...bridgePrintInput,
       name_filter: z.string().optional().describe("Partial name match"),
+      exact_name: z.string().min(1).optional().describe("Exact interface name. Omit name_filter."),
+      pvid_filter: vlanId("Exact bridge PVID when VLAN filtering is enabled").optional(),
+      vlan_filtering: z.boolean().optional().describe("Match the VLAN filtering setting."),
     },
     async handler(a, ctx) {
       ctx.info("Listing bridges");
       const filters: string[] = [];
+      if (a.exact_name && a.name_filter) return "Error: Choose exact_name or name_filter.";
+      if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/interface bridge print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result) ? "No bridges found matching the criteria." : `BRIDGES:\n\n${result}`;
+      if (a.disabled_only) filters.push("disabled=yes");
+      if (a.pvid_filter !== undefined) filters.push(`pvid=${quoteValue(a.pvid_filter)}`);
+      if (a.vlan_filtering !== undefined)
+        filters.push(a.vlan_filtering ? "vlan-filtering=yes" : "vlan-filtering=no");
+      return printInventory("/interface bridge", filters, a, ctx);
     },
   }),
 
@@ -706,22 +710,21 @@ export const bridgeTools: ToolModule = [
       "for VLAN table entries use `list_bridge_vlans`. " +
       "Filter by exact `bridge_filter` (bridge name) or `interface_filter` (member interface name).",
     inputSchema: {
-      bridge_filter: z.string().optional().describe("Exact bridge name"),
+      ...bridgeMemberInput,
+      print_mode: z
+        .enum(bridgePortPrintModes)
+        .optional()
+        .describe(
+          "Native layout, including stats and debug. Terse is limited to 100 rows and 16 KiB.",
+        ),
       interface_filter: z.string().optional().describe("Exact interface name"),
+      pvid_filter: vlanId("Exact port PVID").optional(),
     },
     async handler(a, ctx) {
       ctx.info("Listing bridge ports");
-      const filters: string[] = [];
-      if (a.bridge_filter) filters.push(`bridge=${quoted(a.bridge_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/interface bridge port print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No bridge ports found matching the criteria."
-        : `BRIDGE PORTS:\n\n${result}`;
+      const filters = bridgeMemberFilters(a);
+      if (a.pvid_filter !== undefined) filters.push(`pvid=${quoteValue(a.pvid_filter)}`);
+      return printInventory("/interface bridge port", filters, a, ctx);
     },
   }),
 
@@ -766,20 +769,16 @@ export const bridgeTools: ToolModule = [
       "Not the same as `list_bridge_ports` (which lists enslaved interfaces, not learned MACs). " +
       "Filter by exact `bridge_filter`; returns MAC address, port, age, and dynamic/static flag.",
     inputSchema: {
-      bridge_filter: z.string().optional().describe("Exact bridge name"),
+      ...bridgeForwardingInput,
+      mac_address: bridgeHostMac.optional().describe("Exact MAC address"),
+      local_only: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Listing bridge hosts");
-      const filters: string[] = [];
-      if (a.bridge_filter) filters.push(`bridge=${quoted(a.bridge_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/interface bridge host print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No bridge hosts found matching the criteria."
-        : `BRIDGE HOSTS:\n\n${result}`;
+      const filters = bridgeMemberFilters(a);
+      if (a.mac_address) filters.push(`mac-address=${quoted(a.mac_address)}`);
+      if (a.local_only) filters.push("local=yes");
+      return printInventory("/interface bridge host", filters, a, ctx);
     },
   }),
 
@@ -836,20 +835,18 @@ export const bridgeTools: ToolModule = [
       "for bridge port PVID (native VLAN) settings use `list_bridge_ports`. " +
       "Filter by exact `bridge_filter`; returns VLAN IDs with their tagged and untagged port lists.",
     inputSchema: {
-      bridge_filter: z.string().optional().describe("Exact bridge name"),
+      ...bridgeMemberInput,
+      vlan_ids_filter: vlanRanges
+        .optional()
+        .describe(
+          "Equality on the complete VLAN list, e.g. 51,53-55. A single ID does not match a range containing it.",
+        ),
     },
     async handler(a, ctx) {
       ctx.info("Listing bridge VLANs");
-      const filters: string[] = [];
-      if (a.bridge_filter) filters.push(`bridge=${quoted(a.bridge_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/interface bridge vlan print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No bridge VLANs found matching the criteria."
-        : `BRIDGE VLANS:\n\n${result}`;
+      const filters = bridgeMemberFilters(a);
+      if (a.vlan_ids_filter) filters.push(`vlan-ids=${quoted(a.vlan_ids_filter)}`);
+      return printInventory("/interface bridge vlan", filters, a, ctx);
     },
   }),
 ];

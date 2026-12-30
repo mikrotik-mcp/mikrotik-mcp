@@ -44,12 +44,15 @@ Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent p
 
 Lists all 802.1Q VLAN sub-interfaces (`/interface vlan print`) with optional filters by name substring, VLAN ID, parent interface, or disabled state. Use to discover existing VLANs and obtain interface names for `get_vlan_interface`, `update_vlan_interface`, or `remove_vlan_interface`. For a single interface's full property detail use `get_vlan_interface`. Returns a table of matching VLAN interfaces, or a not-found message when no entries match the filters.
 
-| Parameter          | Required | Definition                                      |
-| ------------------ | -------- | ----------------------------------------------- |
-| `name_filter`      | No       | Partial name match `{"type":"string"}`          |
-| `vlan_id_filter`   | No       | `{"type":"integer","minimum":1,"maximum":4094}` |
-| `interface_filter` | No       | Exact parent interface name `{"type":"string"}` |
-| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`            |
+| Parameter          | Required | Definition                                                                                                                 |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}` |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                          |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                       |
+| `name_filter`      | No       | Partial name match `{"type":"string"}`                                                                                     |
+| `exact_name`       | No       | Exact interface name. Omit name_filter. `{"type":"string","minLength":1}`                                                  |
+| `vlan_id_filter`   | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                            |
+| `interface_filter` | No       | Exact parent interface name `{"type":"string"}`                                                                            |
 
 ## get_vlan_interface
 

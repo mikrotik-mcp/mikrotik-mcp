@@ -204,6 +204,80 @@ test("diff_routeros_capabilities handles scoped evidence", async () => {
   expect(command).not.toHaveBeenCalled();
 });
 
+test.each([
+  [
+    "list_bridges",
+    "bridge",
+    { exact_name: "lab.1", vlan_filtering: false },
+    'name="lab.1" vlan-filtering=no',
+  ],
+  [
+    "list_bridge_ports",
+    "bridge port",
+    { bridge_filter: "lab", pvid_filter: 41 },
+    'bridge="lab" pvid=41',
+  ],
+  [
+    "list_bridge_hosts",
+    "bridge host",
+    { vid_filter: 41, mac_address: "02:00:00:00:00:41" },
+    'vid=41 mac-address="02:00:00:00:00:41"',
+  ],
+  ["list_bridge_vlans", "bridge vlan", { vlan_ids_filter: "51,53-55" }, 'vlan-ids="51,53-55"'],
+  [
+    "list_vlan_interfaces",
+    "vlan",
+    { vlan_id_filter: 41, interface_filter: "core" },
+    'vlan-id=41 interface="core"',
+  ],
+  [
+    "list_bridge_mdb",
+    "bridge mdb",
+    { on_interface_filter: "edge", exact_group: "239.1.2.3" },
+    'on-interface="edge" group="239.1.2.3"',
+  ],
+] as const)(
+  "%s retains the complete selection in each layout",
+  async (name, menu, filter, where) => {
+    const path = `/interface ${menu}`;
+    await run(name, {});
+    expect(command.mock.lastCall![0]).toBe(
+      `${path} print${menu === "bridge mdb" ? " detail" : ""}`,
+    );
+    for (const print_mode of [
+      "brief",
+      "detail",
+      "value-list",
+      ...(menu === "bridge port" ? ["stats", "debug"] : []),
+    ]) {
+      const show_ids = print_mode !== "value-list";
+      await run(name, { ...filter, print_mode, show_ids });
+      expect(command.mock.lastCall![0]).toBe(
+        `${path} print ${print_mode}${show_ids ? " show-ids" : ""} where ${where}`,
+      );
+    }
+    await run(name, { ...filter, print_mode: "terse", show_ids: true });
+    expect(command.mock.lastCall![0]).toContain(`${path} find where ${where}`);
+    expect(command.mock.lastCall![0]).toContain(
+      "print terse without-paging show-ids from=[:pick $ids 0 100]",
+    );
+    expect(await run(name, { print_mode: "value-list", show_ids: true })).toMatch(/^Error:/);
+  },
+);
+
+test("bridge readers reject conflicting names, bad VID ranges and unsupported layouts before I/O", async () => {
+  for (const name of ["list_bridges", "list_vlan_interfaces"])
+    expect(await run(name, { exact_name: "core", name_filter: "c" })).toMatch(/^Error:/);
+  expect(await run("list_bridge_mdb", { exact_group: "239.1.2.3", group_filter: "239" })).toMatch(
+    /^Error:/,
+  );
+  await expect(run("list_bridge_hosts", { vid_filter: 0 })).rejects.toThrow();
+  await expect(run("list_bridge_ports", { pvid_filter: 4095 })).rejects.toThrow();
+  await expect(run("list_bridge_vlans", { vlan_ids_filter: "53-51" })).rejects.toThrow();
+  await expect(run("list_bridge_vlans", { print_mode: "debug" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("audit_vlan_path handles scoped evidence", async () => {
   command
     .mockResolvedValueOnce('[{"vlan-ids":"100-130","untagged":"p"}]')

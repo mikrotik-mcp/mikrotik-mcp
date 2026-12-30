@@ -17888,9 +17888,27 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
+          "disabled_only": {
+            "default": false,
+            "type": "boolean"
+          },
           "name_filter": {
             "description": "Partial name match",
             "type": "string"
+          },
+          "exact_name": {
+            "description": "Exact interface name. Omit name_filter.",
+            "type": "string",
+            "minLength": 1
           },
           "vlan_id_filter": {
             "type": "integer",
@@ -17900,10 +17918,6 @@
           "interface_filter": {
             "description": "Exact parent interface name",
             "type": "string"
-          },
-          "disabled_only": {
-            "default": false,
-            "type": "boolean"
           }
         }
       }
@@ -20145,9 +20159,36 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
+          "disabled_only": {
+            "type": "boolean"
+          },
           "name_filter": {
             "description": "Partial name match",
             "type": "string"
+          },
+          "exact_name": {
+            "description": "Exact interface name. Omit name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "pvid_filter": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094,
+            "description": "Exact bridge PVID when VLAN filtering is enabled"
+          },
+          "vlan_filtering": {
+            "description": "Match the VLAN filtering setting.",
+            "type": "boolean"
           }
         }
       }
@@ -20696,13 +20737,34 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout, including stats and debug. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list", "stats", "debug"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
+          "disabled_only": {
+            "type": "boolean"
+          },
           "bridge_filter": {
             "description": "Exact bridge name",
             "type": "string"
           },
+          "dynamic_only": {
+            "type": "boolean"
+          },
           "interface_filter": {
             "description": "Exact interface name",
             "type": "string"
+          },
+          "pvid_filter": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094,
+            "description": "Exact port PVID"
           }
         }
       }
@@ -20743,9 +20805,49 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
+          "disabled_only": {
+            "type": "boolean"
+          },
           "bridge_filter": {
             "description": "Exact bridge name",
             "type": "string"
+          },
+          "dynamic_only": {
+            "type": "boolean"
+          },
+          "vid_filter": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094,
+            "description": "Exact VLAN ID in the forwarding table"
+          },
+          "interface_filter": {
+            "description": "Exact interface property",
+            "type": "string",
+            "minLength": 1
+          },
+          "on_interface_filter": {
+            "description": "Exact on-interface property",
+            "type": "string",
+            "minLength": 1
+          },
+          "mac_address": {
+            "description": "Exact MAC address",
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "local_only": {
+            "type": "boolean"
           }
         }
       }
@@ -20814,9 +20916,29 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
+          "disabled_only": {
+            "type": "boolean"
+          },
           "bridge_filter": {
             "description": "Exact bridge name",
             "type": "string"
+          },
+          "dynamic_only": {
+            "type": "boolean"
+          },
+          "vlan_ids_filter": {
+            "description": "Equality on the complete VLAN list, e.g. 51,53-55. A single ID does not match a range containing it.",
+            "type": "string",
+            "pattern": "^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"
           }
         }
       }
@@ -22584,12 +22706,49 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
+          "disabled_only": {
+            "type": "boolean"
+          },
           "bridge_filter": {
+            "description": "Exact bridge name",
             "type": "string"
+          },
+          "dynamic_only": {
+            "type": "boolean"
+          },
+          "vid_filter": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094,
+            "description": "Exact VLAN ID in the forwarding table"
+          },
+          "interface_filter": {
+            "description": "Exact interface property",
+            "type": "string",
+            "minLength": 1
+          },
+          "on_interface_filter": {
+            "description": "Exact on-interface property",
+            "type": "string",
+            "minLength": 1
           },
           "group_filter": {
             "description": "Partial multicast group IP/MAC match",
             "type": "string"
+          },
+          "exact_group": {
+            "description": "Exact multicast group IP or MAC. Omit group_filter.",
+            "type": "string",
+            "minLength": 1
           }
         }
       }

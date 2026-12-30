@@ -16,6 +16,7 @@
  * and calls {@link searchToolIndex}; this file knows nothing about the catalog.
  */
 import type { InvocationExample } from "./registry";
+import { bridgeHostMac, vlanId, vlanRanges } from "./schema";
 import { filePrintInput } from "./file-print";
 import { catalogTerms } from "./tool-vocabulary";
 import {
@@ -49,7 +50,7 @@ import {
   defaultScripts,
   menuPrintModes,
   nativePrintModes,
-  ipPrintModes,
+  tablePrintViews,
   interfaceTypePattern,
   isisPrintModes,
   settingsOidMenus,
@@ -804,25 +805,13 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     keys.type = "type_filter";
     keys.running = "running_only";
   } else {
-    if (!ipPrintModes.get(menu)?.includes(mode)) return;
+    const view = tablePrintViews.get(menu);
+    if (!view?.modes.includes(mode)) return;
     const target = dedicatedOperations.get(`${menu}/print`);
     if (!target) return;
     tool = target;
     args.print_mode = mode;
-    keys.dynamic = "dynamic_only";
-    if (menu.endsWith("/address")) {
-      keys.interface = "interface_filter";
-      keys.address = "exact_address";
-      if (menu === "/ip/address") keys.network = "network_filter";
-      else keys["link-local"] = "link_local_only";
-    } else {
-      keys["dst-address"] = "exact_dst";
-      keys.gateway = "exact_gateway";
-      keys["routing-table"] = "routing_table_filter";
-      keys.distance = "distance_filter";
-      keys.active = "active_only";
-      keys.static = "static_only";
-    }
+    Object.assign(keys, view.filters);
   }
   if (where !== undefined) {
     const match = tableFilters(where, Object.keys(keys), menu);
@@ -830,13 +819,22 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     for (const { field, value } of match.filters) {
       const key = keys[field]!;
       if (args[key] !== undefined) return;
-      if (key.endsWith("_only")) {
+      if (field === "vlan-filtering") {
+        if (value !== "yes" && value !== "no" && value !== true) return;
+        args[key] = value !== "no";
+      } else if (key.endsWith("_only")) {
         if (value !== true && value !== "yes") return;
         args[key] = true;
       } else {
         if (typeof value !== "string" || !value) return;
         if (field === "type" && !interfaceTypePattern.test(value)) return;
-        if (field === "distance") {
+        if (field === "mac-address" && !bridgeHostMac.safeParse(value).success) return;
+        if (field === "vlan-ids" && !vlanRanges.safeParse(value).success) return;
+        if (field === "vid" || field === "pvid" || field === "vlan-id") {
+          if (!/^[1-9][0-9]{0,3}$/.test(value) || !vlanId().safeParse(Number(value)).success)
+            return;
+          args[key] = Number(value);
+        } else if (field === "distance") {
           if (!/^(?:0|[1-9][0-9]{0,2})$/.test(value) || Number(value) > 255) return;
           args[key] = Number(value);
         } else args[key] = value;
@@ -886,7 +884,7 @@ export function printSelection(
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
-  if (menu === "/interface" || ipPrintModes.has(menu)) {
+  if (menu === "/interface" || tablePrintViews.has(menu)) {
     const selection = nativePrintSelection(menu, tokens.slice(pos + 1), where);
     if (selection) return selection;
   }

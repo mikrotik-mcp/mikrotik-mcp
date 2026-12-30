@@ -559,6 +559,20 @@ export function portNumber(description?: string): z.ZodNumber {
   return description ? n.describe(description) : n;
 }
 
+export const bridgeHostMac = z.mac();
+
+export const vlanRanges = z
+  .string()
+  .regex(/^\d{1,4}(?:-\d{1,4})?(?:,\d{1,4}(?:-\d{1,4})?)*$/)
+  .refine(
+    (value) =>
+      value.split(",").every((range) => {
+        const [start, end = start] = range.split("-").map(Number);
+        return start! >= 1 && end! <= 4094 && start! <= end!;
+      }),
+    "Use VLAN IDs or ascending ranges in 1-4094, e.g. 10,20-30",
+  );
+
 /**
  * IEEE 802.1Q VLAN ID (1–4094). VLAN 0 and 4095 are reserved by the standard
  * and rejected by RouterOS.

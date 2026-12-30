@@ -350,7 +350,15 @@ Deletes a bridge NAT rule (`/interface bridge nat remove`).
 
 Lists Layer-2 multicast group memberships learned or statically configured on bridges (`/interface bridge mdb print detail`). Optional `bridge_filter` and `group_filter`.
 
-| Parameter       | Required | Definition                                               |
-| --------------- | -------- | -------------------------------------------------------- |
-| `bridge_filter` | No       | `{"type":"string"}`                                      |
-| `group_filter`  | No       | Partial multicast group IP/MAC match `{"type":"string"}` |
+| Parameter             | Required | Definition                                                                                                                 |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`          | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}` |
+| `show_ids`            | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                          |
+| `disabled_only`       | No       | `{"type":"boolean"}`                                                                                                       |
+| `bridge_filter`       | No       | Exact bridge name `{"type":"string"}`                                                                                      |
+| `dynamic_only`        | No       | `{"type":"boolean"}`                                                                                                       |
+| `vid_filter`          | No       | Exact VLAN ID in the forwarding table `{"type":"integer","minimum":1,"maximum":4094}`                                      |
+| `interface_filter`    | No       | Exact interface property `{"type":"string","minLength":1}`                                                                 |
+| `on_interface_filter` | No       | Exact on-interface property `{"type":"string","minLength":1}`                                                              |
+| `group_filter`        | No       | Partial multicast group IP/MAC match `{"type":"string"}`                                                                   |
+| `exact_group`         | No       | Exact multicast group IP or MAC. Omit group_filter. `{"type":"string","minLength":1}`                                      |

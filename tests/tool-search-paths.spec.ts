@@ -101,6 +101,19 @@ test("positional and named get selectors preserve every public property and row 
   }
 });
 
+test("bridge selection rejects partial, conflicting or invalid conditions", () => {
+  for (const query of [
+    "/interface bridge print detail where vlan-filtering=no and vlan-filtering=yes",
+    "/interface bridge host print brief where mac-address=bad",
+    "/interface bridge port print debug where pvid=4095",
+    "/interface bridge vlan print terse where vlan-ids=30-20",
+    "/interface bridge vlan print terse where 41 in vlan-ids",
+    "/interface bridge mdb print value-list show-ids",
+    "/interface vlan print detail where vlan-id=0",
+  ])
+    expect(printSelection(query)).toBeUndefined();
+});
+
 test("address and route layouts never drop unsupported conditions or projections", () => {
   for (const query of [
     "/ip route print detail where distance=0 and distance=17",

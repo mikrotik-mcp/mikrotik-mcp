@@ -5,7 +5,7 @@ import {
   tableQueryFields,
   menuPrintModes,
   nativePrintModes,
-  ipPrintModes,
+  tablePrintViews,
   isisPrintModes,
   settingsOidMenus,
   printSelectors,
@@ -67,8 +67,6 @@ export type Operation = z.infer<typeof operation>;
 // Exact read operations only. A matching menu does not imply support for arbitrary arguments.
 const reads = new Map(
   Object.entries({
-    "/interface/bridge/port": "list_bridge_ports",
-    "/interface/bridge/vlan": "list_bridge_vlans",
     "/ip/service": "list_ip_services",
     "/ip/dns/static": "list_dns_static",
     "/ip/dhcp-server/lease": "list_dhcp_leases",
@@ -459,7 +457,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       "as-value",
       ...(path === "/tool/snmp-get" ? ["next"] : []),
     ]);
-  const layouts = op === "print" && ipPrintModes.get(menu);
+  const layouts = op === "print" && tablePrintViews.get(menu)?.modes;
   if (dedicated)
     result.push({
       path,

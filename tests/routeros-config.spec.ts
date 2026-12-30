@@ -7805,6 +7805,9 @@ test.each([
   ["/cmr/vlan", { "vlan-ids": "30-29" }],
   ["/interface/bridge", { "last-member-interval": "1s", "last-member-query-interval": "2s" }],
   ["/interface/bridge", { pvid: 4095 }],
+  ["/interface/bridge/host", { vid: 0 }],
+  ["/interface/bridge/mdb", { vid: "4095" }],
+  ["/interface/bridge/port", { pvid: 4095 }],
   ["/interface/vlan", { "vlan-id": 0 }],
   ["/interface/vxlan", { vni: 16777216 }],
   ["/interface/bonding", { "lacp-user-key": 1024 }],
@@ -7814,6 +7817,21 @@ test.each([
   expect(await run(resetTool, { ...args, properties })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+test.each(["host", "mdb", "port"])("bridge %s rejects reserved VLAN IDs on edit", async (kind) => {
+  const menu = `/interface/bridge/${kind}`;
+  const field = kind === "port" ? "pvid" : "vid";
+  for (const value of [0, "4095", 1.5]) {
+    const result = await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { [field]: value },
+    });
+    expect(result).toContain("1 to 4094");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("reset checks the interface's current name but permits independent list renames", async () => {
   const listing = "self reset cmd\nchild numbers arg\nchild name arg";
   const props = { id: "*A", properties: { name: "new name" } };

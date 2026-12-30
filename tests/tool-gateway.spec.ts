@@ -459,6 +459,21 @@ describe("find_tools", () => {
     ],
     ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
     [
+      "/interface bridge port print debug show-ids where bridge=Lab and pvid=41",
+      "list_bridge_ports",
+      { print_mode: "debug", show_ids: true, bridge_filter: "Lab", pvid_filter: 41 },
+    ],
+    [
+      "/interface/bridge/vlan/print brief where vlan-ids=51,53-55",
+      "list_bridge_vlans",
+      { print_mode: "brief", vlan_ids_filter: "51,53-55" },
+    ],
+    [
+      "/interface bridge host print detail where mac-address=02:00:00:00:00:41 and vid=41",
+      "list_bridge_hosts",
+      { print_mode: "detail", mac_address: "02:00:00:00:00:41", vid_filter: 41 },
+    ],
+    [
       "/ip route print detail show-ids where distance=0 and gateway=bridge",
       "list_routes",
       { print_mode: "detail", show_ids: true, distance_filter: 0, exact_gateway: "bridge" },
