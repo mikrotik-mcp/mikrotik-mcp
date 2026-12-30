@@ -14,6 +14,15 @@ export interface FieldList {
 }
 export type FieldMap = Readonly<Record<string, FieldList>>;
 
+export const cmrActionFields = {
+  "action.script": "script.name",
+  "action.script-vars": "script.variables",
+  "action.http-url": "webhook.url",
+  "action.http-method": "webhook.method",
+  "action.http-body": "webhook.body",
+  "action.http-headers": "webhook.headers",
+};
+
 export const globalSetFields: FieldMap = {
   "/certificate/settings": {
     values: "crl-store",
@@ -241,8 +250,7 @@ export const rowSetFields: FieldMap = {
       "cut-through egress-rate-queue0 egress-rate-queue1 egress-rate-queue2 egress-rate-queue3 egress-rate-queue4 egress-rate-queue5 egress-rate-queue6 egress-rate-queue7 map pfc profile trust-l2 trust-l3 tx-manager",
   },
   "/cmr/alert": {
-    unset:
-      "action.log action.log-prefix action.log-topics category connected cpu-above cpu-below disconnected-more-than hdd-above hdd-below health-above health-below health-value interface-change interface-type labels log-regex log-topics mem-above mem-below name rebooted reset-on-disconnect severity unpaired-device-connected upgrade-available upgrade-done upgrade-job-done",
+    unset: `${Object.keys(cmrActionFields).join(" ")} action.log action.log-prefix action.log-topics category connected cpu-above cpu-below disconnected-more-than hdd-above hdd-below health-above health-below health-value interface-change interface-type labels log-regex log-topics mem-above mem-below name rebooted reset-on-disconnect severity unpaired-device-connected upgrade-available upgrade-done upgrade-job-done`,
     values:
       "action.log action.log-prefix action.log-topics category comment cpu-above cpu-below disconnected-more-than hdd-above hdd-below health-above health-below health-value interface-change interface-type labels log-regex log-topics mem-above mem-below name severity upgrade-done upgrade-job-done",
     switches:

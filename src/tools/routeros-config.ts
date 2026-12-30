@@ -50,7 +50,8 @@ import { bgpTcpKey } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
 import {
   cmrActions,
-  cmrActionFields,
+  cmrConditionError,
+  cmrUnsetHint,
   writeCmrActions,
   describeCmrAction,
   cmrResetWarnings,
@@ -138,6 +139,7 @@ import {
   rowAddFields,
   rowSetFields,
   appDefinitionFields,
+  cmrActionFields,
   rowEditFields,
   dedicatedUnset,
   supportsRowEdit,
@@ -421,7 +423,12 @@ function preview(menu: string, spec: FieldList, creating = false) {
           "CHR 7.26rc4 rejects manual payment creation. Read the transaction table with read_routeros_table.",
       }),
     credential_inputs: inputs ? Object.values(inputs) : undefined,
-    cmr_actions: menu === "/cmr/alert" ? cmrActionFields : undefined,
+    ...(menu === "/cmr/alert" && {
+      cmr_actions: cmrActionFields,
+      warning: creating
+        ? "Supply at least one alert condition. At most one event condition is allowed. Copies can inherit conditions."
+        : cmrUnsetHint,
+    }),
     app_definition: menu === "/app" && !creating ? appDefinitionFields : undefined,
     routerboot: menu === routerBootMenu ? routerBootHelp : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
@@ -3088,6 +3095,9 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "mem-below": percent,
       "hdd-above": percent,
       "hdd-below": percent,
+      "health-above": integer(0, 4294967295),
+      "health-below": integer(0, 4294967295),
+      "disconnected-more-than": scalarText(wholeSecondTimer("0s")),
     })
     .partial(),
   "/cmr/wifi": z.object({ ...wifiNetwork, "vlan-id": wifiVlan }).partial(),
@@ -3552,6 +3562,10 @@ async function applyFields(
       else cmd.set(key, scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
+  }
+  if (menu === "/cmr/alert") {
+    const issue = cmrConditionError(changes, !row && changes["copy-from"] === undefined);
+    if (issue) return issue;
   }
   if (menu === isisTemplate) {
     if ("instance" in changes && !label.safeParse(changes.instance).success)
@@ -6577,6 +6591,10 @@ export const routerConfigTools: ToolModule = [
           return "Error: Edit cmr_actions separately on one disabled /cmr/alert.";
         return writeCmrActions(ctx, args.cmr_actions, { id });
       }
+      if (menu === "/cmr/alert" && unset?.some((key) => Object.hasOwn(cmrActionFields, key))) {
+        if (properties || rotating) return `Error: ${cmrUnsetHint}`;
+        return writeCmrActions(ctx, {}, { id, unset });
+      }
       if (isPonChange(menu, changes, rotating)) {
         if (unset) return "Error: Submit PON settings separately from unset.";
         return writePon(ctx, menu, id, changes, args);
@@ -8397,9 +8415,14 @@ export const routerConfigTools: ToolModule = [
               can_unset: false,
               cli_type: r?.type,
             };
-          if (cmrFields.includes(name))
+          if (
+            cmrFields.includes(name) ||
+            (a.menu === "/cmr/alert" &&
+              a.operation === "unset" &&
+              Object.hasOwn(cmrActionFields, name))
+          )
             return {
-              ...describeCmrAction(name),
+              ...describeCmrAction(name, a.operation),
               cli_type: r?.type,
               advertised: available?.has(name),
             };

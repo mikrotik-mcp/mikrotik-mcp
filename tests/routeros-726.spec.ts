@@ -5325,6 +5325,84 @@ test("CMR copies clear inherited actions and check every field on the new disabl
     expect(command.mock.calls[4]?.[0]).toContain(`get number=*D value-name=${field}`);
   }
 });
+test("CMR action unset targets only the requested fields of a disabled alert", async () => {
+  const unset = ["action.script-vars", "action.http-body"];
+  const input = { ...alertEdit, unset };
+  for (const operation of ["set", "unset"]) {
+    const reply = await run("describe_routeros_fields", { menu: alertMenu, operation });
+    const fields = JSON.parse(z.string().parse(reply)).fields;
+    for (const name of [
+      ...unset,
+      "action.http-url",
+      "action.http-method",
+      "action.http-headers",
+      "action.script",
+    ]) {
+      expect(fields).toContainEqual(
+        expect.objectContaining({ name, sensitive: true, can_unset: true }),
+      );
+    }
+  }
+  for (const extra of [
+    { properties: { disabled: false } },
+    { cmr_actions: alertActions },
+    { unset: [...unset, "name"] },
+    { unset: [...unset, "action.http-unknown"] },
+    { unset: [...unset, ...unset] },
+  ])
+    expect(await run("edit_routeros_item", { ...input, ...extra })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", input)).toContain("disabled");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(await run("edit_routeros_item", input)).toContain("verified");
+  expect(command.mock.calls[2]![0]).toBe(
+    "/cmr alert set [/cmr alert find where .id=*A and disabled] !action.script-vars !action.http-body",
+  );
+  const verify = command.mock.calls[3]![0];
+  for (const key of unset) expect(verify).toContain(`get number=*A value-name=${key}`);
+  expect(verify).not.toContain("action.http-url");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("false");
+  expect(await run("edit_routeros_item", input)).toContain("unconfirmed");
+});
+
+test("CMR alert conditions distinguish zero and false from absent and group related event filters", async () => {
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu: alertMenu, confirm_menu: alertMenu, properties });
+  for (const properties of [
+    { name: "empty", disabled: true },
+    { rebooted: false },
+    { "unpaired-device-connected": false },
+    { "health-value": "cpu-temperature" },
+    { "health-above": 0 },
+    { "health-value": "temp", "health-above": 2, "health-below": 1 },
+    { "health-value": "temp", "health-above": 4294967296 },
+    { "health-value": "temp", "health-below": 1.5 },
+    { "disconnected-more-than": "500ms" },
+    { "disconnected-more-than": "4294967296s" },
+    { "upgrade-done": "yes", "upgrade-job-done": "fail" },
+    { rebooted: true, "log-topics": "info" },
+    { "interface-change": "running", "unpaired-device-connected": true },
+  ])
+    expect(await add(properties)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const properties of [
+    { connected: false },
+    { "upgrade-available": false },
+    { "mem-below": 0 },
+    { "health-value": "temp", "health-below": 0 },
+    { "disconnected-more-than": "1m2s", rebooted: true },
+    { "log-topics": "info", "log-regex": "event", "cpu-above": 77 },
+    { "interface-change": "running", "interface-type": "ethernet" },
+  ]) {
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await add(properties)).toContain("verified *F");
+  }
+  expect(
+    await run("edit_routeros_item", { ...alertEdit, properties: { "health-below": "4294967295" } }),
+  ).toContain("Edit accepted");
+});
 test("CMR action edits check the target at execution and clear only supplied groups", async () => {
   const input = { ...alertEdit, cmr_actions: { webhook: null } };
   command.mockResolvedValueOnce("0");

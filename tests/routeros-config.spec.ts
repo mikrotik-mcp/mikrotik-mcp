@@ -1738,6 +1738,8 @@ test("only documented writable properties can be cleared, including dotted and n
     expect(preview.unset).toEqual(unset);
     const writable = new Set([...preview.values, ...preview.switches]);
     if (preview.credential_inputs?.includes("cmr_identity_secret")) writable.add("local-id");
+    const actions = Object.keys(preview.cmr_actions ?? {});
+    for (const field of actions) writable.add(field);
     expect(unset.every((key) => writable.has(key))).toBe(true);
     const info = JSON.parse(
       (await run("describe_routeros_fields", { menu, operation: "set" })) as string,
@@ -1755,12 +1757,21 @@ test("only documented writable properties can be cleared, including dotted and n
       const row = '[{".id":"*A","levels":["l1"]}]';
       command.mockResolvedValueOnce(row).mockResolvedValueOnce("").mockResolvedValueOnce(row);
     }
-    await run(tool, { menu, ...confirm, unset });
+    if (actions.length) {
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("true");
+      expect(await run(tool, { menu, ...confirm, unset: actions })).toContain("verified");
+      expect(command.mock.calls[1]?.[0]).toBe(
+        `/cmr alert set [/cmr alert find where .id=*A and disabled] !${actions.join(" !")}`,
+      );
+      command.mockClear();
+    }
+    const ordinary = unset.filter((key) => !actions.includes(key));
+    await run(tool, { menu, ...confirm, unset: ordinary });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
     const expected =
       menu === "/routing/isis/interface-template"
         ? `${base} interfaces="" !${unset.slice(1).join(" !")}`
-        : `${base} !${unset.join(" !")}`;
+        : `${base} !${ordinary.join(" !")}`;
     if (menu === "/cmr" || menu === "/cmr/client")
       expect(command.mock.calls[0]?.[0]).toContain(`get enabled]="no") do={ ${expected} }`);
     else expect(command.mock.calls[row ? 1 : 0]?.[0]).toBe(expected);

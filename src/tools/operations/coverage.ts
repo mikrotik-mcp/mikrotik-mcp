@@ -29,6 +29,7 @@ import {
   rowAddFields,
   rowSetFields,
   appDefinitionFields,
+  cmrActionFields,
   resetFields,
   resetSettingsFields,
   resetCredentials,
@@ -42,7 +43,6 @@ import {
   dedicatedSetFields,
   alternateEditors,
 } from "../../core/routeros-config-fields";
-import { cmrActionFields } from "../_cmr-actions";
 import { wizardFields } from "../_filter-wizard";
 export const pathName = z
   .string()

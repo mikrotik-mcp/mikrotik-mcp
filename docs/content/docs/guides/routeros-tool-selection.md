@@ -719,6 +719,20 @@ For [switch ACLs](https://manual.mikrotik.com/docs/cli-reference/interface/ether
 
 The BFD authentication view excludes keys. The Back To Home file projection omits share URLs and keys. These views support inventory only. They do not provision keys, publish files or modify switch settings.
 
+## CMR alerts
+
+A new `/cmr/alert` needs at least one condition. State conditions must all match.
+Choose at most one event. The interface type and change describe one event, as do
+log topics and a log regex. Pair `health-value` with one unsigned 32-bit threshold
+(`health-above` or `health-below`). Use whole seconds for `disconnected-more-than`.
+
+To clear a single action field, disable the alert first. Call `edit_routeros_item`
+with its stable ID, the matching `confirm_target` and, for example,
+`unset: ["action.http-body"]`. The URL, method, headers and script stay unchanged.
+Use only action field names in this request. To remove an entire group, send
+`cmr_actions: { webhook: null }` or `cmr_actions: { script: null }` separately.
+Review the remaining settings before enabling the alert.
+
 ## CMR device status
 
 Use `manage_cmr_operation` with `request.action` set to `/cmr/device/run-script`. RouterOS runs CMR scripts with elevated permissions. The tool accepts only five status commands for identity, resource usage, CPU usage, health and clock. Both `/system identity print` and `/system/identity/print` are valid.

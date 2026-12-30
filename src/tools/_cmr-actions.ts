@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cmrActionFields } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -125,15 +126,6 @@ export function cmrRowReset(
   };
 }
 
-export const cmrActionFields = {
-  "action.script": "script.name",
-  "action.script-vars": "script.variables",
-  "action.http-url": "webhook.url",
-  "action.http-method": "webhook.method",
-  "action.http-body": "webhook.body",
-  "action.http-headers": "webhook.headers",
-};
-
 const script = z.strictObject({
   name: eventScriptName.describe(
     "Existing reviewed system script. CMR requires reduced-rights execution. Permissions are never changed here.",
@@ -189,7 +181,46 @@ export const cmrActions = z
     "Only for /cmr/alert. Add with name and disabled=true, or edit actions alone on a disabled row. Each supplied group replaces its settings. Use null to clear a group. Copies clear both groups unless supplied.",
   );
 
-export function describeCmrAction(name: string) {
+/** Existing rules and copies may supply the other half of a condition. */
+export function cmrConditionError(row: Row, fresh: boolean) {
+  const has = (key: string) => row[key] !== undefined;
+  const health = has("health-above") || has("health-below");
+  if ((has("health-above") && has("health-below")) || (fresh && health !== has("health-value")))
+    return "Error: Pair health-value with exactly one of health-above or health-below.";
+  const events = [
+    row.rebooted === true,
+    row["unpaired-device-connected"] === true,
+    has("upgrade-done"),
+    has("upgrade-job-done"),
+    has("interface-type") || has("interface-change"),
+    has("log-topics") || has("log-regex"),
+  ].filter(Boolean).length;
+  if (events > 1) return "Error: Choose at most one CMR event condition.";
+  if (
+    fresh &&
+    !events &&
+    !health &&
+    ![
+      "connected",
+      "disconnected-more-than",
+      "upgrade-available",
+      "cpu-above",
+      "cpu-below",
+      "mem-above",
+      "mem-below",
+      "hdd-above",
+      "hdd-below",
+    ].some(has)
+  )
+    return "Error: Supply at least one CMR alert condition.";
+}
+
+export const cmrUnsetHint =
+  "Use exact action field names in unset alone on a disabled CMR alert. Only listed fields are cleared.";
+
+export function describeCmrAction(name: string, operation: string) {
+  if (operation === "unset")
+    return { name, input_hint: cmrUnsetHint, type: "string", can_unset: true, sensitive: true };
   const key = cmrActionFields[name as keyof typeof cmrActionFields];
   return {
     name,
@@ -197,7 +228,7 @@ export function describeCmrAction(name: string) {
     input_hint: cmrActions.description,
     type: name === "action.script-vars" || name === "action.http-headers" ? "array" : "string",
     enum: name === "action.http-method" ? method.options : undefined,
-    can_unset: false,
+    can_unset: operation === "set",
     sensitive: true,
   };
 }
@@ -207,11 +238,18 @@ type Actions = NonNullable<z.infer<typeof cmrActions>>;
 export async function writeCmrActions(
   ctx: ToolContext,
   actions: Actions,
-  target: { id: string } | { add: Cmd; name: string; source?: string },
+  target: { id: string; unset?: string[] } | { add: Cmd; name: string; source?: string },
 ) {
   const copy = "add" in target && target.source;
   const { script, webhook } = actions;
   const settings: Partial<Record<keyof typeof cmrActionFields, string | string[] | undefined>> = {};
+  if ("id" in target && target.unset) {
+    if (new Set(target.unset).size !== target.unset.length) return "Error: Duplicate unset field.";
+    for (const field of target.unset) {
+      if (!Object.hasOwn(cmrActionFields, field)) return `Error: ${cmrUnsetHint}`;
+      settings[field as keyof typeof cmrActionFields] = undefined;
+    }
+  }
   if (copy || script !== undefined) {
     settings["action.script"] = script?.name;
     settings["action.script-vars"] = script?.variables;
