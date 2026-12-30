@@ -1,6 +1,7 @@
 /** Bidirectional Forwarding Detection — `/routing bfd` (RouterOS v7). */
 import { isRouterOS6 } from "../core/routeros-v6";
-import { unsetProperties } from "../core/schema";
+import { rowId } from "./_row-operation";
+import { bfdAddresses, bfdInterval, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
@@ -30,12 +31,15 @@ export const routingBfdTools: ToolModule = [
       "intervals and a detection multiplier to one or more interfaces in a VRF, controlling how fast BFD detects " +
       "a link failure so routing protocols (OSPF/BGP) can tear down sessions far faster than their own hold timers. " +
       "Requires RouterOS v7 with the routing package. To see live BFD neighbor state use `list_bfd_sessions`. " +
-      "Returns all configuration entries with full detail.",
+      "Returns all entries with stable .id values on RouterOS 7.",
     async handler(_a, ctx) {
       const legacy = await isRouterOS6(ctx);
       const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
       ctx.info("Listing BFD configurations");
-      const result = await executeMikrotikCommand(`${menu} print detail`, ctx);
+      const result = await executeMikrotikCommand(
+        `${menu} print detail${legacy ? "" : " show-ids"}`,
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No BFD configurations found." : `BFD CONFIGURATIONS:\n\n${result}`;
     },
@@ -47,15 +51,21 @@ export const routingBfdTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a BFD timer-profile entry (`/routing bfd configuration add`) that binds sub-second " +
-      "failure-detection parameters to an interface or interface-list in a VRF. `interfaces` names the " +
+      "failure-detection parameters to interface, address or VRF matches. `interfaces` names the " +
       "interface or interface-list where BFD runs; `min_rx`/`min_tx` set the desired minimum receive/transmit " +
-      'intervals (e.g. "200ms"); `multiplier` sets how many missed packets declare a session down ' +
+      'intervals (e.g. "200ms"); `multiplier` tells the neighbor how many missed packets declare this session down ' +
       "(detection time ≈ interval × multiplier). To view existing configurations use `list_bfd_configurations`; " +
       "to see live session state use `list_bfd_sessions`. Returns the new entry's `.id`.",
     inputSchema: {
       ...addSelectors,
+      match_all: z
+        .boolean()
+        .optional()
+        .describe(
+          "Explicitly match all BFD sessions on RouterOS 7. Use without selectors or copy_from.",
+        ),
       address_list: z.string().trim().min(1).optional(),
-      addresses: z.string().trim().min(1).optional(),
+      addresses: bfdAddresses.optional(),
       keyring: z
         .string()
         .trim()
@@ -69,9 +79,9 @@ export const routingBfdTools: ToolModule = [
         .min(1)
         .optional()
         .describe("Interface or interface-list name BFD runs on"),
-      vrf: z.string().optional().describe("VRF (default 'main')"),
-      min_rx: z.string().optional().describe('Desired min RX interval, e.g. "200ms"'),
-      min_tx: z.string().optional().describe('Desired min TX interval, e.g. "200ms"'),
+      vrf: z.string().trim().min(1).optional().describe("Match only this VRF. Omit for all VRFs."),
+      min_rx: bfdInterval.optional(),
+      min_tx: bfdInterval.optional(),
       multiplier: z
         .number()
         .int()
@@ -88,8 +98,11 @@ export const routingBfdTools: ToolModule = [
       if (legacy && (a.addresses || a.address_list || a.keyring))
         return "Error: BFD address selectors and keyrings require RouterOS 7.";
       const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
-      if (!a.copy_from && !a.interfaces && !a.addresses && !a.address_list)
-        return "Error: Specify interfaces, addresses or address_list for BFD.";
+      const scoped = a.interfaces || a.addresses || a.address_list || (!legacy && a.vrf);
+      if (a.match_all && (legacy || a.copy_from || scoped))
+        return "Error: match_all requires a new RouterOS 7 entry without selectors.";
+      if (!a.copy_from && !scoped && !a.match_all)
+        return "Error: Specify interfaces, addresses, address_list, vrf or match_all=true for BFD.";
       ctx.info("Adding BFD configuration");
       const cmd = new Cmd(`${menu} add`)
         .opt(legacy ? "interface" : "interfaces", a.interfaces)
@@ -103,7 +116,7 @@ export const routingBfdTools: ToolModule = [
         .bool("forbid-bfd", a.forbid_bfd)
         .opt("comment", a.comment)
         .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
-      if (a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
+      if (!legacy || a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -124,7 +137,7 @@ export const routingBfdTools: ToolModule = [
       "`set_bfd_configuration_enabled`. Returns the updated entry's full detail.",
     inputSchema: {
       address_list: z.string().trim().min(1).optional(),
-      addresses: z.string().trim().min(1).optional(),
+      addresses: bfdAddresses.optional(),
       keyring: z
         .string()
         .trim()
@@ -133,11 +146,11 @@ export const routingBfdTools: ToolModule = [
         .optional(),
 
       unset: unsetProperties,
-      config_id: z.string().describe('Configuration id, e.g. "*1"'),
-      interfaces: z.string().optional(),
-      vrf: z.string().optional(),
-      min_rx: z.string().optional(),
-      min_tx: z.string().optional(),
+      config_id: rowId,
+      interfaces: z.string().trim().min(1).optional(),
+      vrf: z.string().trim().min(1).optional(),
+      min_rx: bfdInterval.optional(),
+      min_tx: bfdInterval.optional(),
       multiplier: z.number().int().min(1).max(255).optional(),
       forbid_bfd: z.boolean().optional(),
       comment: z.string().optional(),
@@ -186,7 +199,7 @@ export const routingBfdTools: ToolModule = [
       "(obtain from `list_bfd_configurations`). Any BFD sessions driven by this configuration will stop. " +
       "To suspend BFD without deleting the configuration use `set_bfd_configuration_enabled`.",
     inputSchema: {
-      config_id: z.string().describe('Configuration id, e.g. "*1"'),
+      config_id: rowId,
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
@@ -209,7 +222,7 @@ export const routingBfdTools: ToolModule = [
       "without removing the configuration. To change timer parameters use `update_bfd_configuration`; " +
       "to delete the entry permanently use `remove_bfd_configuration`.",
     inputSchema: {
-      config_id: z.string().describe('Configuration id, e.g. "*1"'),
+      config_id: rowId,
       enabled: z.boolean(),
     },
     async handler(a, ctx) {

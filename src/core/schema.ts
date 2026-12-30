@@ -7,6 +7,8 @@
  * failing device-side with a cryptic parser error.
  */
 import { z } from "zod";
+import ipaddr from "ipaddr.js";
+import { addressInterval, numeric } from "./address-interval";
 import { routerOSDurationNanos } from "./routeros-time";
 
 // Subsecond values can silently turn into "disabled", "always" or "none" on RouterOS.
@@ -248,6 +250,68 @@ export const watchdogAddress = z
   .describe(
     "Use a single IPv4 or IPv6 address (optional %interface) or none. Six failed pings can trigger repeated reboots.",
   );
+
+/** Preserve the configured interval in the unit stored by the RouterOS menu. */
+export function wholeUnitTimer(unit: "s" | "us", min = 0, max = 4294967295) {
+  const scale = unit === "s" ? 1000000000n : 1000n;
+  const hint = `Use ${min}..${max} whole ${unit === "s" ? "seconds" : "microseconds"} in RouterOS duration syntax.`;
+  return z
+    .string()
+    .trim()
+    .refine((v) => {
+      const ns = routerOSDurationNanos(v);
+      return (
+        ns !== null && ns % scale === 0n && ns >= BigInt(min) * scale && ns <= BigInt(max) * scale
+      );
+    }, hint)
+    .describe(hint);
+}
+
+/** Reject a prefix that would match more hosts than the supplied address suggests. */
+export function hostOrNetwork(family: 4 | 6) {
+  const value = family === 4 ? z.union([z.ipv4(), z.cidrv4()]) : z.union([z.ipv6(), z.cidrv6()]);
+  return value.refine((v) => {
+    const range = addressInterval(v, family);
+    return range && range.low === numeric(v.split("/")[0]!);
+  }, "Use a host address or a network prefix with zero host bits.");
+}
+
+const network4 = hostOrNetwork(4);
+const network6 = hostOrNetwork(6);
+export const bfdAddresses = z
+  .string()
+  .trim()
+  .refine(
+    (list) =>
+      list
+        .split(",")
+        .every((entry) => (entry.includes(":") ? network6 : network4).safeParse(entry).success),
+    "Use IPv4 or IPv6 hosts or networks with zero host bits.",
+  )
+  .describe("Comma-separated IPv4 or IPv6 hosts or network prefixes with zero host bits.");
+
+export const igmpSubnets = z
+  .string()
+  .trim()
+  .refine(
+    (list) =>
+      !list ||
+      list.split(",").every((entry) => {
+        const [address, mask, extra] = entry.split("/");
+        if (!mask || extra !== undefined) return false;
+        const bits =
+          mask.includes(".") && ipaddr.IPv4.isValidFourPartDecimal(mask)
+            ? ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask()
+            : mask;
+        return bits !== null && network4.safeParse(`${address}/${bits}`).success;
+      }),
+    "Use IPv4 networks with zero host bits and a prefix length or contiguous netmask.",
+  )
+  .describe("Comma-separated IPv4 networks, e.g. 10.0.0.0/8. Empty clears the list.");
+
+export const bfdInterval = wholeUnitTimer("us");
+export const igmpInterval = wholeSecondTimer("125s", 1, 3600);
+export const igmpRobustness = z.int().min(1).max(7).describe("IGMP robustness from 1 to 7.");
 
 export const ldpTimers = {
   "hello-interval": wholeSecondTimer("5s"),

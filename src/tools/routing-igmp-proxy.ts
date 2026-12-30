@@ -1,7 +1,7 @@
 import { prepareSelectorChange, replacementInterface } from "./_checked-write";
 import { rowOperation } from "./_row-operation";
 /** IGMP Proxy — `/routing igmp-proxy` (settings, interface, mfc) — RouterOS v7. */
-import { unsetProperties } from "../core/schema";
+import { igmpInterval, igmpRobustness, igmpSubnets, unsetProperties } from "../core/schema";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -13,6 +13,18 @@ import { yesno, looksLikeError, isEmpty, commandUnsupported, Cmd, quoted } from 
 const UNSUPPORTED =
   "IGMP proxy is not available on this device (requires RouterOS v7 with the routing/multicast package).";
 
+const queryOptions = {
+  last_member_query_interval: igmpInterval.optional(),
+  query_interval: igmpInterval.optional(),
+  query_response_interval: igmpInterval.optional(),
+  robustness: igmpRobustness.optional(),
+};
+const interfaceOptions = {
+  ...queryOptions,
+  alternative_subnets: igmpSubnets.optional(),
+  threshold: z.int().min(0).max(255).optional().describe("Minimum TTL to forward (0..255)."),
+};
+
 export const routingIgmpProxyTools: ToolModule = [
   // ── Global settings ───────────────────────────────────────────────────────
   defineTool({
@@ -23,8 +35,8 @@ export const routingIgmpProxyTools: ToolModule = [
       "Read global IGMP proxy settings (`/routing igmp-proxy print`). IGMP proxy forwards IPv4 multicast between a single " +
       "upstream interface and one or more downstream interfaces without a full multicast routing daemon — ideal for " +
       "IPTV distribution. For interface membership configuration use `list_igmp_proxy_interfaces`; for live " +
-      "forwarding state use `list_igmp_proxy_mfc`. Returns the current `quick-leave`, `query-interval`, and " +
-      "`query-response-interval` values.",
+      "forwarding state use `list_igmp_proxy_mfc`. Returns the global query timers and robustness. " +
+      "Versions before 7.25 may also report quick-leave.",
     async handler(_a, ctx) {
       ctx.info("Getting IGMP proxy settings");
       const result = await executeMikrotikCommand("/routing igmp-proxy print", ctx);
@@ -46,15 +58,12 @@ export const routingIgmpProxyTools: ToolModule = [
       'recommended for IPTV channel zapping; `query_interval` e.g. "125s"; `query_response_interval` e.g. ' +
       '"10s". Returns updated settings on success.',
     inputSchema: {
-      last_member_query_interval: z.string().trim().min(1).optional(),
-      robustness: z.number().int().min(1).optional(),
+      ...queryOptions,
 
       quick_leave: z
         .boolean()
         .optional()
         .describe("Legacy routers only, unavailable on 7.25 and later"),
-      query_interval: z.string().optional().describe('e.g. "125s"'),
-      query_response_interval: z.string().optional().describe('e.g. "10s"'),
     },
     async handler(a, ctx) {
       if (a.quick_leave !== undefined && (await isRouterOS725OrLater(ctx)))
@@ -88,13 +97,29 @@ export const routingIgmpProxyTools: ToolModule = [
       "interface's role (upstream vs downstream), alternative subnets, TTL threshold, and enabled state. " +
       "Exactly one interface must be `upstream` (toward the IPv4 multicast source); all others are downstream " +
       "toward receivers. For live forwarding state use `list_igmp_proxy_mfc`; to add an entry use " +
-      "`add_igmp_proxy_interface`. Returns all configured IGMP proxy interfaces with their properties.",
-    async handler(_a, ctx) {
+      "`add_igmp_proxy_interface`. Use view=configuration to see stored timer and robustness overrides omitted by print.",
+    inputSchema: {
+      view: z
+        .enum(["configuration", "detail"])
+        .optional()
+        .describe("Interface details (default) or saved interface settings from export terse."),
+    },
+    async handler(a, ctx) {
       ctx.info("Listing IGMP proxy interfaces");
+      const config = a.view === "configuration";
       const result = await executeMikrotikCommand(
-        "/routing igmp-proxy interface print detail",
+        config
+          ? "/routing igmp-proxy interface export terse"
+          : "/routing igmp-proxy interface print detail show-ids",
         ctx,
       );
+      if (config) {
+        // Keep only interface commands. The export header contains the device identity.
+        const rows = result.split(/\r?\n/).filter((line) => line && !line.startsWith("#"));
+        if (rows.some((line) => !line.startsWith("/routing igmp-proxy interface add ")))
+          return "Error: Could not read the saved IGMP proxy interfaces.";
+        return rows.length ? rows.join("\n") : "No IGMP proxy interfaces found.";
+      }
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? "No IGMP proxy interfaces found."
@@ -115,21 +140,13 @@ export const routingIgmpProxyTools: ToolModule = [
       "use `update_igmp_proxy_interface`; to view current entries use `list_igmp_proxy_interfaces`.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      last_member_query_interval: z.string().trim().min(1).optional(),
-      query_interval: z.string().trim().min(1).optional(),
-      query_response_interval: z.string().trim().min(1).optional(),
-      robustness: z.number().int().min(1).optional(),
+      ...interfaceOptions,
 
       interface: z.string().describe("Interface name"),
       upstream: z
         .boolean()
         .optional()
         .describe("true = upstream (toward source), false = downstream"),
-      alternative_subnets: z
-        .string()
-        .optional()
-        .describe('Comma list of source subnets, e.g. "10.0.0.0/8"'),
-      threshold: z.number().int().min(0).optional().describe("Minimum TTL to forward"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -167,16 +184,11 @@ export const routingIgmpProxyTools: ToolModule = [
       "Use new_interface to move a static entry and verify its stable ID.",
     inputSchema: {
       new_interface: replacementInterface,
-      last_member_query_interval: z.string().trim().min(1).optional(),
-      query_interval: z.string().trim().min(1).optional(),
-      query_response_interval: z.string().trim().min(1).optional(),
-      robustness: z.number().int().min(1).optional(),
+      ...interfaceOptions,
 
       unset: unsetProperties,
       interface: z.string().describe("Existing IGMP-proxy interface name"),
       upstream: z.boolean().optional(),
-      alternative_subnets: z.string().optional(),
-      threshold: z.number().int().min(0).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

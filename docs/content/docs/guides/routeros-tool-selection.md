@@ -316,6 +316,16 @@ Check `radius-mac-format` for the selected menu using `describe_routeros_fields`
 
 For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
 
+## Configure BFD and IGMP proxy timers
+
+For [BFD configuration](https://manual.mikrotik.com/docs/cli-reference/routing/bfd/configuration/), use `add_bfd_configuration` with interfaces, addresses, an address list or a VRF. Omitting `vrf` matches all VRFs on RouterOS 7. Use `match_all=true` only for an intentional catch-all without selectors or a source row. Order matters. Start disabled and check the stable ID with `list_bfd_configurations` before enabling. Use individual hosts or network prefixes with zero host bits. For example, `192.0.2.5,2001:db8::/32` matches one IPv4 host and one IPv6 network.
+
+Both `min_rx` and `min_tx` accept whole microseconds from 0 to 4294967295. For example, `100.5ms` is exact. The local multiplier (1 to 255) controls how many missed packets the neighbor tolerates.
+
+For [IGMP proxy interfaces](https://manual.mikrotik.com/docs/cli-reference/routing/igmp-proxy/interface/), use whole seconds from 1 to 3600 for all three query timers, including the global settings. Robustness ranges from 1 to 7. The TTL threshold ranges from 0 to 255. CHR 7.25.3 and 7.26rc4 stored 256 as zero. Use IPv4 networks in `alternative_subnets`, for example `192.0.2.0/24`. An empty string clears the list, including during a copy.
+
+Use `list_igmp_proxy_interfaces` with `view=configuration` to see saved overrides. On both tested CHR versions, `print detail` and `get` omitted timer and robustness overrides on disabled rows. The configuration view reads a terse export scoped to this menu. Use the default detail view for IDs and runtime information.
+
 ## Configure RPKI validators and inspect synchronization
 
 Use `add_rpki_session` with a group, an IPv4 or IPv6 address and the TCP port of the [RTR validator](https://manual.mikrotik.com/docs/cli-reference/routing/rpki/). Supply the port explicitly. If omitted, MCP sends 8282 for a new entry or inherits the source port on copy.

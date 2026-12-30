@@ -2003,6 +2003,84 @@ test("MQTT validates broker limits and redacts last will payloads and credential
   expect(JSON.stringify(redact({ will_message: "private-message" }))).not.toContain("private-");
 });
 
+test("BFD allows VRF-only matches and requires explicit intent for a catch-all", async () => {
+  for (const data of [{}, { match_all: true, vrf: "main" }, { match_all: true, copy_from: "*1" }])
+    expect(await run("add_bfd_configuration", data)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  await run("add_bfd_configuration", { vrf: "main", min_rx: "1us", min_tx: "4294.967295s" });
+  await run("add_bfd_configuration", { match_all: true, disabled: true });
+  await run("list_bfd_configurations", {});
+  expect(issued()).toContain("add vrf=main min-rx=1us min-tx=4294.967295s");
+  expect(issued()).toContain(":put [/routing bfd configuration add disabled=yes]");
+  expect(issued()).toContain("print detail show-ids");
+});
+
+test("BFD preserves individual hosts and rejects prefixes that expand the match", () => {
+  const valid = { addresses: "192.0.2.1,2001:db8::/32", min_tx: "100.5ms" };
+  for (const tool of ["add_bfd_configuration", "update_bfd_configuration"]) {
+    const data = { ...valid, config_id: "*A" };
+    expect(parse(tool, data)).toMatchObject(valid);
+    for (const patch of [
+      { addresses: "192.0.2.1/24" },
+      { addresses: "2001:db8::1/64" },
+      { min_rx: "1.5us" },
+      { min_tx: "4294967296us" },
+    ])
+      expect(() => parse(tool, { ...data, ...patch })).toThrow();
+  }
+  for (const tool of [
+    "update_bfd_configuration",
+    "remove_bfd_configuration",
+    "set_bfd_configuration_enabled",
+  ])
+    expect(() => parse(tool, { config_id: "1,2", enabled: true })).toThrow();
+});
+
+test("IGMP query settings reject rounding on the proxy and its interfaces", () => {
+  for (const tool of [
+    "update_igmp_proxy_settings",
+    "add_igmp_proxy_interface",
+    "update_igmp_proxy_interface",
+  ]) {
+    const data = {
+      interface: "ether2",
+      query_interval: "1h",
+      query_response_interval: "1s",
+      last_member_query_interval: "1000ms",
+      robustness: 7,
+    };
+    expect(parse(tool, data)).toMatchObject({ robustness: 7, query_interval: "1h" });
+    for (const patch of [
+      { robustness: 8 },
+      { query_interval: "1.9s" },
+      { query_response_interval: "3601s" },
+      { last_member_query_interval: "0s" },
+    ])
+      expect(() => parse(tool, { ...data, ...patch })).toThrow();
+  }
+});
+
+test("IGMP interface preserves byte TTL and clears inherited alternative subnets", async () => {
+  for (const tool of ["add_igmp_proxy_interface", "update_igmp_proxy_interface"]) {
+    const data = {
+      interface: "ether2",
+      alternative_subnets: "192.0.2.0/255.255.255.0,198.51.100.0/24",
+      threshold: 255,
+    };
+    expect(parse(tool, data)).toMatchObject(data);
+    for (const patch of [
+      { threshold: 256 },
+      { alternative_subnets: "192.0.2.1/24" },
+      { alternative_subnets: "192.0.2.0/255.0.255.0" },
+    ])
+      expect(() => parse(tool, { ...data, ...patch })).toThrow();
+    await run(tool, { interface: "ether2", alternative_subnets: "", threshold: 0 });
+    expect(command.mock.calls.at(tool.startsWith("add") ? -1 : -2)?.[0]).toContain(
+      'alternative-subnets="" threshold=0',
+    );
+  }
+});
+
 test("BFD matches address ranges without requiring an interface", async () => {
   await run("add_bfd_configuration", {});
   expect(command).not.toHaveBeenCalled();

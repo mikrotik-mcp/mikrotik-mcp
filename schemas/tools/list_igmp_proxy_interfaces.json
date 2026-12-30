@@ -2,5 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "list_igmp_proxy_interfaces",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "view": {
+      "description": "Interface details (default) or saved interface settings from export terse.",
+      "type": "string",
+      "enum": ["configuration", "detail"]
+    }
+  }
 }

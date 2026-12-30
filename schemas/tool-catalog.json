@@ -44153,7 +44153,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all BFD timer-profile entries (`/routing bfd configuration`) — each entry binds min-rx/min-tx intervals and a detection multiplier to one or more interfaces in a VRF, controlling how fast BFD detects a link failure so routing protocols (OSPF/BGP) can tear down sessions far faster than their own hold timers. Requires RouterOS v7 with the routing package. To see live BFD neighbor state use `list_bfd_sessions`. Returns all configuration entries with full detail.",
+      "description": "Lists all BFD timer-profile entries (`/routing bfd configuration`) — each entry binds min-rx/min-tx intervals and a detection multiplier to one or more interfaces in a VRF, controlling how fast BFD detects a link failure so routing protocols (OSPF/BGP) can tear down sessions far faster than their own hold timers. Requires RouterOS v7 with the routing package. To see live BFD neighbor state use `list_bfd_sessions`. Returns all entries with stable .id values on RouterOS 7.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -44168,7 +44168,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a BFD timer-profile entry (`/routing bfd configuration add`) that binds sub-second failure-detection parameters to an interface or interface-list in a VRF. `interfaces` names the interface or interface-list where BFD runs; `min_rx`/`min_tx` set the desired minimum receive/transmit intervals (e.g. \"200ms\"); `multiplier` sets how many missed packets declare a session down (detection time ≈ interval × multiplier). To view existing configurations use `list_bfd_configurations`; to see live session state use `list_bfd_sessions`. Returns the new entry's `.id`.",
+      "description": "Creates a BFD timer-profile entry (`/routing bfd configuration add`) that binds sub-second failure-detection parameters to interface, address or VRF matches. `interfaces` names the interface or interface-list where BFD runs; `min_rx`/`min_tx` set the desired minimum receive/transmit intervals (e.g. \"200ms\"); `multiplier` tells the neighbor how many missed packets declare this session down (detection time ≈ interval × multiplier). To view existing configurations use `list_bfd_configurations`; to see live session state use `list_bfd_sessions`. Returns the new entry's `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -44183,13 +44183,17 @@
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
+          "match_all": {
+            "description": "Explicitly match all BFD sessions on RouterOS 7. Use without selectors or copy_from.",
+            "type": "boolean"
+          },
           "address_list": {
             "type": "string",
             "minLength": 1
           },
           "addresses": {
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated IPv4 or IPv6 hosts or network prefixes with zero host bits."
           },
           "keyring": {
             "type": "string",
@@ -44202,16 +44206,17 @@
             "minLength": 1
           },
           "vrf": {
-            "description": "VRF (default 'main')",
-            "type": "string"
+            "description": "Match only this VRF. Omit for all VRFs.",
+            "type": "string",
+            "minLength": 1
           },
           "min_rx": {
-            "description": "Desired min RX interval, e.g. \"200ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "min_tx": {
-            "description": "Desired min TX interval, e.g. \"200ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "multiplier": {
             "description": "Detection multiplier, e.g. 5",
@@ -44252,7 +44257,7 @@
           },
           "addresses": {
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated IPv4 or IPv6 hosts or network prefixes with zero host bits."
           },
           "keyring": {
             "type": "string",
@@ -44269,19 +44274,24 @@
           },
           "config_id": {
             "type": "string",
-            "description": "Configuration id, e.g. \"*1\""
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           },
           "interfaces": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "vrf": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "min_rx": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "min_tx": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
           },
           "multiplier": {
             "type": "integer",
@@ -44317,7 +44327,8 @@
         "properties": {
           "config_id": {
             "type": "string",
-            "description": "Configuration id, e.g. \"*1\""
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["config_id"]
@@ -44339,7 +44350,8 @@
         "properties": {
           "config_id": {
             "type": "string",
-            "description": "Configuration id, e.g. \"*1\""
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           },
           "enabled": {
             "type": "boolean"
@@ -47078,7 +47090,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read global IGMP proxy settings (`/routing igmp-proxy print`). IGMP proxy forwards IPv4 multicast between a single upstream interface and one or more downstream interfaces without a full multicast routing daemon — ideal for IPTV distribution. For interface membership configuration use `list_igmp_proxy_interfaces`; for live forwarding state use `list_igmp_proxy_mfc`. Returns the current `quick-leave`, `query-interval`, and `query-response-interval` values.",
+      "description": "Read global IGMP proxy settings (`/routing igmp-proxy print`). IGMP proxy forwards IPv4 multicast between a single upstream interface and one or more downstream interfaces without a full multicast routing daemon — ideal for IPTV distribution. For interface membership configuration use `list_igmp_proxy_interfaces`; for live forwarding state use `list_igmp_proxy_mfc`. Returns the global query timers and robustness. Versions before 7.25 may also report quick-leave.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -47101,24 +47113,25 @@
         "properties": {
           "last_member_query_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
+          },
+          "query_interval": {
+            "type": "string",
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
+          },
+          "query_response_interval": {
+            "type": "string",
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
           },
           "robustness": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 7,
+            "description": "IGMP robustness from 1 to 7."
           },
           "quick_leave": {
             "description": "Legacy routers only, unavailable on 7.25 and later",
             "type": "boolean"
-          },
-          "query_interval": {
-            "description": "e.g. \"125s\"",
-            "type": "string"
-          },
-          "query_response_interval": {
-            "description": "e.g. \"10s\"",
-            "type": "string"
           }
         }
       }
@@ -47132,11 +47145,17 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all IGMP proxy interface entries (`/routing igmp-proxy interface print detail`). Shows each interface's role (upstream vs downstream), alternative subnets, TTL threshold, and enabled state. Exactly one interface must be `upstream` (toward the IPv4 multicast source); all others are downstream toward receivers. For live forwarding state use `list_igmp_proxy_mfc`; to add an entry use `add_igmp_proxy_interface`. Returns all configured IGMP proxy interfaces with their properties.",
+      "description": "List all IGMP proxy interface entries (`/routing igmp-proxy interface print detail`). Shows each interface's role (upstream vs downstream), alternative subnets, TTL threshold, and enabled state. Exactly one interface must be `upstream` (toward the IPv4 multicast source); all others are downstream toward receivers. For live forwarding state use `list_igmp_proxy_mfc`; to add an entry use `add_igmp_proxy_interface`. Use view=configuration to see stored timer and robustness overrides omitted by print.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "view": {
+            "description": "Interface details (default) or saved interface settings from export terse.",
+            "type": "string",
+            "enum": ["configuration", "detail"]
+          }
+        }
       }
     },
     {
@@ -47159,20 +47178,31 @@
           },
           "last_member_query_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
           },
           "query_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
           },
           "query_response_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
           },
           "robustness": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 7,
+            "description": "IGMP robustness from 1 to 7."
+          },
+          "alternative_subnets": {
+            "type": "string",
+            "description": "Comma-separated IPv4 networks, e.g. 10.0.0.0/8. Empty clears the list."
+          },
+          "threshold": {
+            "description": "Minimum TTL to forward (0..255).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
           },
           "interface": {
             "type": "string",
@@ -47181,16 +47211,6 @@
           "upstream": {
             "description": "true = upstream (toward source), false = downstream",
             "type": "boolean"
-          },
-          "alternative_subnets": {
-            "description": "Comma list of source subnets, e.g. \"10.0.0.0/8\"",
-            "type": "string"
-          },
-          "threshold": {
-            "description": "Minimum TTL to forward",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
           },
           "comment": {
             "type": "string"
@@ -47224,20 +47244,31 @@
           },
           "last_member_query_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
           },
           "query_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
           },
           "query_response_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 125s or a RouterOS duration in whole seconds (1..3600)."
           },
           "robustness": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 7,
+            "description": "IGMP robustness from 1 to 7."
+          },
+          "alternative_subnets": {
+            "type": "string",
+            "description": "Comma-separated IPv4 networks, e.g. 10.0.0.0/8. Empty clears the list."
+          },
+          "threshold": {
+            "description": "Minimum TTL to forward (0..255).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
           },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
@@ -47253,14 +47284,6 @@
           },
           "upstream": {
             "type": "boolean"
-          },
-          "alternative_subnets": {
-            "type": "string"
-          },
-          "threshold": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
           },
           "comment": {
             "type": "string"

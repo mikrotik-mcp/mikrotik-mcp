@@ -21,7 +21,7 @@ description: "IGMP proxy settings, interfaces and forwarding cache (`/routing ig
 
 **Get IGMP Proxy Global Settings** · Risk: **read**
 
-Read global IGMP proxy settings (`/routing igmp-proxy print`). IGMP proxy forwards IPv4 multicast between a single upstream interface and one or more downstream interfaces without a full multicast routing daemon — ideal for IPTV distribution. For interface membership configuration use `list_igmp_proxy_interfaces`; for live forwarding state use `list_igmp_proxy_mfc`. Returns the current `quick-leave`, `query-interval`, and `query-response-interval` values.
+Read global IGMP proxy settings (`/routing igmp-proxy print`). IGMP proxy forwards IPv4 multicast between a single upstream interface and one or more downstream interfaces without a full multicast routing daemon — ideal for IPTV distribution. For interface membership configuration use `list_igmp_proxy_interfaces`; for live forwarding state use `list_igmp_proxy_mfc`. Returns the global query timers and robustness. Versions before 7.25 may also report quick-leave.
 
 No tool-specific parameters.
 
@@ -31,21 +31,23 @@ No tool-specific parameters.
 
 Update global IGMP proxy settings (`/routing igmp-proxy set`). Tunes IPv4 multicast membership refresh timing and fast-leave behaviour for the proxy daemon. For interface-level changes use `update_igmp_proxy_interface`. On older versions, `quick_leave` prunes a multicast group immediately on member leave — recommended for IPTV channel zapping; `query_interval` e.g. "125s"; `query_response_interval` e.g. "10s". Returns updated settings on success.
 
-| Parameter                    | Required | Definition                                                              |
-| ---------------------------- | -------- | ----------------------------------------------------------------------- |
-| `last_member_query_interval` | No       | `{"type":"string","minLength":1}`                                       |
-| `robustness`                 | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`             |
-| `quick_leave`                | No       | Legacy routers only, unavailable on 7.25 and later `{"type":"boolean"}` |
-| `query_interval`             | No       | e.g. "125s" `{"type":"string"}`                                         |
-| `query_response_interval`    | No       | e.g. "10s" `{"type":"string"}`                                          |
+| Parameter                    | Required | Definition                                                                      |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------- |
+| `last_member_query_interval` | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}` |
+| `query_interval`             | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}` |
+| `query_response_interval`    | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}` |
+| `robustness`                 | No       | IGMP robustness from 1 to 7. `{"type":"integer","minimum":1,"maximum":7}`       |
+| `quick_leave`                | No       | Legacy routers only, unavailable on 7.25 and later `{"type":"boolean"}`         |
 
 ## list_igmp_proxy_interfaces
 
 **List IGMP Proxy Interfaces** · Risk: **read**
 
-List all IGMP proxy interface entries (`/routing igmp-proxy interface print detail`). Shows each interface's role (upstream vs downstream), alternative subnets, TTL threshold, and enabled state. Exactly one interface must be `upstream` (toward the IPv4 multicast source); all others are downstream toward receivers. For live forwarding state use `list_igmp_proxy_mfc`; to add an entry use `add_igmp_proxy_interface`. Returns all configured IGMP proxy interfaces with their properties.
+List all IGMP proxy interface entries (`/routing igmp-proxy interface print detail`). Shows each interface's role (upstream vs downstream), alternative subnets, TTL threshold, and enabled state. Exactly one interface must be `upstream` (toward the IPv4 multicast source); all others are downstream toward receivers. For live forwarding state use `list_igmp_proxy_mfc`; to add an entry use `add_igmp_proxy_interface`. Use view=configuration to see stored timer and robustness overrides omitted by print.
 
-No tool-specific parameters.
+| Parameter | Required | Definition                                                                                                                       |
+| --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `view`    | No       | Interface details (default) or saved interface settings from export terse. `{"type":"string","enum":["configuration","detail"]}` |
 
 ## add_igmp_proxy_interface
 
@@ -56,14 +58,14 @@ Add an interface to the IGMP proxy configuration (`/routing igmp-proxy interface
 | Parameter                    | Required | Definition                                                                                                                                                           |
 | ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`                  | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `last_member_query_interval` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
-| `query_interval`             | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
-| `query_response_interval`    | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
-| `robustness`                 | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                          |
+| `last_member_query_interval` | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}`                                                                                      |
+| `query_interval`             | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}`                                                                                      |
+| `query_response_interval`    | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}`                                                                                      |
+| `robustness`                 | No       | IGMP robustness from 1 to 7. `{"type":"integer","minimum":1,"maximum":7}`                                                                                            |
+| `alternative_subnets`        | No       | Comma-separated IPv4 networks, e.g. 10.0.0.0/8. Empty clears the list. `{"type":"string"}`                                                                           |
+| `threshold`                  | No       | Minimum TTL to forward (0..255). `{"type":"integer","minimum":0,"maximum":255}`                                                                                      |
 | `interface`                  | Yes      | Interface name `{"type":"string"}`                                                                                                                                   |
 | `upstream`                   | No       | true = upstream (toward source), false = downstream `{"type":"boolean"}`                                                                                             |
-| `alternative_subnets`        | No       | Comma list of source subnets, e.g. "10.0.0.0/8" `{"type":"string"}`                                                                                                  |
-| `threshold`                  | No       | Minimum TTL to forward `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                   |
 | `comment`                    | No       | `{"type":"string"}`                                                                                                                                                  |
 | `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
@@ -76,15 +78,15 @@ Update an existing IGMP proxy interface entry by name (`/routing igmp-proxy inte
 | Parameter                    | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `new_interface`              | No       | Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row. `{"type":"string","minLength":1,"pattern":"^\\P{Cc}+$"}`                                                               |
-| `last_member_query_interval` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `query_interval`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `query_response_interval`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `robustness`                 | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                                                                                                  |
+| `last_member_query_interval` | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}`                                                                                                                                                                              |
+| `query_interval`             | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}`                                                                                                                                                                              |
+| `query_response_interval`    | No       | Use 125s or a RouterOS duration in whole seconds (1..3600). `{"type":"string"}`                                                                                                                                                                              |
+| `robustness`                 | No       | IGMP robustness from 1 to 7. `{"type":"integer","minimum":1,"maximum":7}`                                                                                                                                                                                    |
+| `alternative_subnets`        | No       | Comma-separated IPv4 networks, e.g. 10.0.0.0/8. Empty clears the list. `{"type":"string"}`                                                                                                                                                                   |
+| `threshold`                  | No       | Minimum TTL to forward (0..255). `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                                                              |
 | `unset`                      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `interface`                  | Yes      | Existing IGMP-proxy interface name `{"type":"string"}`                                                                                                                                                                                                       |
 | `upstream`                   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `alternative_subnets`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `threshold`                  | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `comment`                    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 

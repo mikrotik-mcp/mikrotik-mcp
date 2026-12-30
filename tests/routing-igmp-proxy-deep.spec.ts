@@ -22,6 +22,18 @@ test("read tools distinguish unsupported menus, empty data and live forwarding",
   expect(await call("list_igmp_proxy_mfc")).toContain("239.1.1.1");
 });
 
+test("saved IGMP interface overrides exclude the export header and unrelated output", async () => {
+  const row = "/routing igmp-proxy interface add interface=ether2 robustness=6 query-interval=2m";
+  const list = () => call("list_igmp_proxy_interfaces", { view: "configuration" });
+  execute.mockResolvedValueOnce(`# system id = private\r\n#\r\n${row}\r\n`);
+  expect(await list()).toBe(row);
+  expect(execute.mock.calls[0]?.[0]).toBe("/routing igmp-proxy interface export terse");
+  execute.mockResolvedValueOnce("# header only");
+  expect(await list()).toMatch(/No IGMP/);
+  execute.mockResolvedValueOnce(`${row}\n/routing igmp-proxy set robustness=7`);
+  expect(await list()).toMatch(/^Error:/);
+});
+
 test("global updates reject no-op and read back accepted settings", async () => {
   expect(await call("update_igmp_proxy_settings")).toBe("No updates specified.");
   expect(execute).not.toHaveBeenCalled();

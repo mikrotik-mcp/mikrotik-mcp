@@ -8,9 +8,8 @@
 import { resolveSingleRowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { parseItemId } from "./_resolve-rule-id";
-import { unsetProperties } from "../core/schema";
+import { unsetProperties, wholeUnitTimer } from "../core/schema";
 import { exactByteCount, scaledValue } from "../core/routeros-parse";
-import { routerOSDurationNanos } from "../core/routeros-time";
 import { prepareRename, replacementName } from "./_checked-write";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
@@ -101,24 +100,10 @@ const pcqSize = z
   .describe("PCQ queue size in KiB, e.g. 50 or 50KiB.")
   .optional();
 
-function queueTime(unit: "s" | "us", min = 0, max = uint32) {
-  const scale = unit === "s" ? 1000000000n : 1000n;
-  const hint = `Use ${min}..${max} whole ${unit === "s" ? "seconds" : "microseconds"} in RouterOS duration syntax.`;
-  return z
-    .string()
-    .trim()
-    .refine((v) => {
-      const ns = routerOSDurationNanos(v);
-      return (
-        ns !== null && ns % scale === 0n && ns >= BigInt(min) * scale && ns <= BigInt(max) * scale
-      );
-    }, hint)
-    .describe(hint);
-}
-const microseconds = queueTime("us").optional();
+const microseconds = wholeUnitTimer("us").optional();
 // The maximum unsigned CE threshold is the unset sentinel.
-const ceThreshold = queueTime("us", 0, uint32 - 1).optional();
-const burstTime = queueTime("s");
+const ceThreshold = wholeUnitTimer("us", 0, uint32 - 1).optional();
+const burstTime = wholeUnitTimer("s");
 const bucket = z
   .string()
   .trim()
@@ -255,7 +240,7 @@ const queueTypeOptions = {
   pcq_classifier: choices(["src-address", "dst-address", "src-port", "dst-port"]),
   pcq_burst_rate: pcqRate,
   pcq_burst_threshold: pcqRate,
-  pcq_burst_time: queueTime("s", 1).optional(),
+  pcq_burst_time: wholeUnitTimer("s", 1).optional(),
   pcq_src_address_mask: z
     .number()
     .int()

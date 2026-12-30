@@ -220,6 +220,7 @@ function clearsWithEmptyString(name: string) {
     name === "log-prefix" ||
     name === "region-name" ||
     name === "arp-ip-targets" ||
+    name === "alternative-subnets" ||
     name === "cake-overhead-scheme" ||
     name === "pcq-classifier"
   );

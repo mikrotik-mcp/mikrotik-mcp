@@ -469,6 +469,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
         raid_role: "spare",
       });
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
+    if (tool.name === "add_bfd_configuration") delete args.match_all; // The fixture supplies selectors.
     if (tool.name === "add_ospf_area") args.type = "nssa";
     if (tool.name === "add_rip_interface_template") delete args.passive;
     if (tool.name === "add_logging_rule" || tool.name === "update_logging_rule")

@@ -9,7 +9,7 @@
     },
     "addresses": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated IPv4 or IPv6 hosts or network prefixes with zero host bits."
     },
     "keyring": {
       "type": "string",
@@ -26,19 +26,24 @@
     },
     "config_id": {
       "type": "string",
-      "description": "Configuration id, e.g. \"*1\""
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     },
     "interfaces": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "vrf": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "min_rx": {
-      "type": "string"
+      "type": "string",
+      "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
     },
     "min_tx": {
-      "type": "string"
+      "type": "string",
+      "description": "Use 0..4294967295 whole microseconds in RouterOS duration syntax."
     },
     "multiplier": {
       "type": "integer",

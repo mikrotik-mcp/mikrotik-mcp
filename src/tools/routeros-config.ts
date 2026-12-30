@@ -25,7 +25,7 @@ import {
 } from "./_service-reset";
 import { cloudInterval } from "./ip-cloud";
 import { trustScope } from "./certificate";
-import { bandwidthSessions, bandwidthPort, bandwidthPrefix } from "./tool-bandwidth-server";
+import { bandwidthSessions, bandwidthPort } from "./tool-bandwidth-server";
 import { cacheSize, kibibytes, proxyFilters } from "./web-proxy";
 import {
   logActionMenu,
@@ -310,6 +310,12 @@ import {
   watchdogTimeout,
   watchdogDelay,
   accountingInterval,
+  bfdAddresses,
+  bfdInterval,
+  hostOrNetwork,
+  igmpInterval,
+  igmpSubnets,
+  igmpRobustness,
   ldpTimers,
   rpkiIntervals,
   rpkiSeconds,
@@ -910,7 +916,7 @@ const datapathNumber = openflowNumber(0, 65535);
 const datapathMac =
   /^(?:[\da-f]{12}|[\da-f]{1,2}(?::[\da-f]{1,2}){5}|[\da-f]{1,2}(?:-[\da-f]{1,2}){5}|[\da-f]{4}(?:\.[\da-f]{4}){2})$/i;
 function allowedPrefixes(family: 4 | 6) {
-  const entry = bandwidthPrefix(family);
+  const entry = hostOrNetwork(family);
   return z
     .string()
     .refine((v) => !v || v.split(",").every((item) => entry.safeParse(item).success))
@@ -1199,6 +1205,14 @@ const capsInterfaceFields = {
 const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
 const timeProperties = (fields: Record<string, z.ZodString>) =>
   Object.fromEntries(Object.entries(fields).map(([field, timer]) => [field, scalarText(timer)]));
+const igmpSettings = {
+  ...timeProperties({
+    "query-interval": igmpInterval,
+    "query-response-interval": igmpInterval,
+    "last-member-query-interval": igmpInterval,
+  }),
+  robustness: numericField(igmpRobustness).describe(igmpRobustness.description!),
+};
 const portTimes = timeProperties(interfaceTimers);
 const tunnelProperties = {
   mtu: numericField(tunnelMtu).describe(tunnelMtu.description!),
@@ -1856,6 +1870,16 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/routing/rip/interface-template": { cost: uint32Field },
   "/routing/rip/keys": { "valid-from": routerDateTime, "valid-till": routerDateTime },
+  "/routing/bfd/configuration": {
+    ...timeProperties({ "min-rx": bfdInterval, "min-tx": bfdInterval }),
+    addresses: bfdAddresses,
+  },
+  "/routing/igmp-proxy": igmpSettings,
+  "/routing/igmp-proxy/interface": {
+    ...igmpSettings,
+    "alternative-subnets": igmpSubnets,
+    threshold: byteField,
+  },
   "/mpls/ldp/interface": timeProperties(ldpTimers),
   "/routing/rpki": { ...rpkiIntervals, address: serviceAddress },
   "/routing/ospf/interface": ospfLinkFields,
