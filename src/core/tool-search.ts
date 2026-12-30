@@ -940,16 +940,14 @@ export function printSelection(
       /^\/ip(?:v6)?\/firewall\//.test(menu))
   )
     return;
-  // These print pages already include .id with their metadata.
-  if (
-    (args.print_mode === "oid" || menu === "/file") &&
-    args.ids_only &&
-    !args.group_by &&
-    !args.count_only
-  ) {
+  // Ordinary print rows already include .id. Only grouped show-ids requests ID buckets.
+  if (args.ids_only && !args.group_by && !args.count_only) {
     delete args.ids_only;
-    if (menu === "/file" && Object.keys(args).length === 1)
-      args.fields = tableSummaryFields["/file"].split(",");
+    if (
+      !Object.hasOwn(inventoryFields, menu) &&
+      Object.keys(args).every((k) => k === "menu" || k === "id")
+    )
+      args.fields = (tableSummaryFields as Record<string, string>)[menu]!.split(",");
   }
   if (args.print_mode && (args.config || args.ids_only || args.count_only || args.group_by)) return;
   if (

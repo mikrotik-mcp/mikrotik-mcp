@@ -481,6 +481,11 @@ describe("find_tools", () => {
     ],
     ["/file print from=**ABcd", "read_routeros_table", { menu: "/file", from: ["**ABcd"] }],
     [
+      "/container print show-ids proplist=name,arch,stopped where .id=*1",
+      "read_routeros_table",
+      { menu: "/container", fields: ["name", "arch", "stopped"], id: "*1" },
+    ],
+    [
       "/system device-mode print config",
       "read_routeros_settings",
       { menu: "/system/device-mode", config: true },

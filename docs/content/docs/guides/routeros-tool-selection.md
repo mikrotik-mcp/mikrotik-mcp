@@ -1650,6 +1650,8 @@ A copy can inherit the action. To replace it, send just the new action in `edit_
 
 Replace example IDs with the values returned by `find` on that device. In `print` and `find`, `where .id=*A` becomes the `id` selector. Any other supported conditions stay in `filters`. The [script repository](https://manual.mikrotik.com/docs/cli-reference/system/script/) supports explicit metadata fields `name`, `owner`, `policy`, `dont-require-permissions`, `run-count`, `last-started` and `invalid`. The inventory reader excludes source and comments. Nested expressions and compound scripts do not produce a field lookup example.
 
+For `/container print show-ids proplist=name,arch,stopped`, use `read_routeros_table` with `{"menu":"/container","fields":["name","arch","stopped"]}`. Each row includes its `.id`. Use `ids_only` for `find` or to group IDs with `group_by`.
+
 ## Identify a connected client
 
 For [active PPP sessions](https://manual.mikrotik.com/docs/cli-reference/ppp/active/), use `get_ppp_active` for a summary. PPP profile, account and session `name_filter` values match a literal substring, so punctuation such as `.` and `+` is part of the name.

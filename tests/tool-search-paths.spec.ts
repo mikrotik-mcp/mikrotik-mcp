@@ -5,6 +5,7 @@ import {
   buildToolIndex,
   cliToolForQuery,
   searchToolIndex,
+  printSelection,
   lookupSelection,
 } from "../src/core/tool-search";
 import { dedicatedToolHintForCommand } from "../src/tools/raw-command";
@@ -98,6 +99,22 @@ test("positional and named get selectors preserve every public property and row 
       }
     }
   }
+});
+
+test("show-ids keeps public columns with their rows on every inventory table", () => {
+  for (const [menu, fields] of Object.entries(tableQueryFields)) {
+    const field = fields.split(",")[0]!;
+    const query = `${menu}/print proplist=${field} show-ids`;
+    expect(printSelection(query)).toEqual({
+      tool: "read_routeros_table",
+      args: { menu, fields: [field] },
+    });
+  }
+  expect(printSelection("/system script print show-ids where .id=*A")?.args).toMatchObject({
+    id: "*A",
+    fields: expect.arrayContaining(["name", "run-count"]),
+  });
+  expect(printSelection("/interface print show-ids count-only")).toBeUndefined();
 });
 
 test("unsupported, compound and unregistered commands do not introduce a tool", () => {
