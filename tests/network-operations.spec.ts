@@ -151,6 +151,43 @@ test("skipped argument collection does not turn a command into a zero-argument c
   expect(command).toHaveBeenCalledTimes(1);
 });
 
+test("inspection reports the same tool as CLI discovery with only supported selectors", async () => {
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  const operations = [
+    { path: "/interface/ethernet/monitor", arguments: ["numbers", "once", "file"] },
+    { path: "/interface/reset-counters", arguments: ["numbers"] },
+    { path: "/ip/firewall/filter/reset-counters", arguments: ["numbers"] },
+    { path: "/ipv6/firewall/nat/reset-counters-all", arguments: ["numbers"] },
+    { path: "/system/package/unschedule", arguments: ["numbers"] },
+    { path: "/container/start", arguments: ["numbers"] },
+    { path: "/system/ntp/monitor-peers", arguments: ["as-value", "duration", "proplist"] },
+    { path: "/undo", arguments: [] },
+  ];
+  const { report, mapped } = await json("audit_routeros_coverage", { operations });
+  expect(mapped).toBe(operations.length);
+  for (const row of report) {
+    expect(row.tools).toEqual([{ name: cliToolForQuery(row.path), source: "dedicated" }]);
+  }
+  expect(report.map((r: { unmapped_arguments: string[] }) => r.unmapped_arguments)).toEqual([
+    ["file"],
+    [],
+    [],
+    ["numbers"],
+    [],
+    [],
+    [],
+    [],
+  ]);
+  for (const alias of ["wifi", "wireless", "wifiwave2", "wlan"])
+    expect(cliToolForQuery(`/interface ${alias} monitor wlan1 once`)).toBe(
+      "get_wireless_interface_status",
+    );
+  expect(cliToolForQuery("/ipv6 firewall raw reset-counters numbers=*A")).toBe(
+    "reset_firewall_rule_counters",
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("coverage distinguishes root and section exports and preserves rates-a/g fields", async () => {
   const args = [
     "compact",

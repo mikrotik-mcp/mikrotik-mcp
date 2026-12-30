@@ -88,6 +88,22 @@ const legacyChannelFields =
   "interface frequency-mode country band channel-width antenna-gain dfs-mode installation";
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/container/start": "numbers",
+  "/container/stop": "numbers",
+  "/interface/ethernet/monitor": "numbers once",
+  "/interface/ovpn-client/monitor": "numbers once",
+  "/interface/reset-counters": "numbers",
+  "/interface/wifi/monitor": "numbers once",
+  "/interface/wifi/wps-push-button": "numbers",
+  "/interface/wireless/monitor": "numbers once",
+  "/interface/wireless/wps-push-button": "numbers",
+  "/iot/mqtt/subscriptions/monitor-data": "as-value proplist once",
+  "/ip/cloud/back-to-home-user/show-client-config": "number as-value",
+  "/system/ntp/monitor-peers": "as-value proplist duration",
+  "/system/package/disable": "numbers",
+  "/system/package/enable": "numbers",
+  "/system/package/uninstall": "numbers",
+  "/system/package/unschedule": "numbers",
   "/iot/bluetooth/decode-ad": "data key as-value",
   "/tool/sniffer/save": "file-name",
   "/interface/wifi/roam": "addr",
@@ -473,15 +489,17 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       source: "dedicated",
       fields: layouts
         ? [...layouts, "show-ids", "where"]
-        : op === "comment"
-          ? ["numbers", "comment"]
-          : op === "unset"
-            ? ["numbers", "value-name"]
-            : dedicated === "list_isis_instances"
-              ? [...isisPrintModes, "show-ids", "where"]
-              : dedicated === "write_log_message"
-                ? ["message"]
-                : fields,
+        : dedicated === "reset_firewall_rule_counters" && op === "reset-counters"
+          ? ["numbers"]
+          : op === "comment"
+            ? ["numbers", "comment"]
+            : op === "unset"
+              ? ["numbers", "value-name"]
+              : dedicated === "list_isis_instances"
+                ? [...isisPrintModes, "show-ids", "where"]
+                : dedicated === "write_log_message"
+                  ? ["message"]
+                  : fields,
     });
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
   if (serviceActions.some((a) => a === path))

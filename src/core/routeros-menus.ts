@@ -2542,6 +2542,29 @@ export const nestedAddFields: Readonly<
 
 // Exact action bindings are shared by CLI discovery and the offline coverage audit.
 export const dedicatedOperations = new Map<string, string>([
+  ["/container/start", "start_container"],
+  ["/container/stop", "stop_container"],
+  ["/interface/ethernet/monitor", "monitor_ethernet_interface"],
+  ["/interface/ethernet/switch/unicast-fdb/flush", "maintain_routerboard_state"],
+  ["/interface/ovpn-client/monitor", "monitor_ovpn_client"],
+  ["/interface/reset-counters", "reset_interface_counters"],
+  ["/interface/w60g/reset-configuration", "maintain_routerboard_state"],
+  ["/interface/wifi/monitor", "get_wireless_interface_status"],
+  ["/interface/wifi/wps-push-button", "manage_radio_association"],
+  ["/interface/wireless/monitor", "get_wireless_interface_status"],
+  ["/interface/wireless/wps-push-button", "manage_radio_association"],
+  ["/iot/mqtt/subscriptions/monitor-data", "inspect_routeros_metadata"],
+  ["/ip/cloud/back-to-home-user/show-client-config", "save_back_to_home_profile"],
+  ["/ip/ipsec/active-peers/kill-connections", "disconnect_all_ipsec_peers"],
+  ["/partitions/restore-config-from", "maintain_routerboard_state"],
+  ["/partitions/save-config-to", "maintain_routerboard_state"],
+  ["/redo", "apply_routeros_history_step"],
+  ["/system/ntp/monitor-peers", "inspect_routeros_metadata"],
+  ["/system/package/disable", "schedule_routeros_package"],
+  ["/system/package/enable", "schedule_routeros_package"],
+  ["/system/package/uninstall", "schedule_routeros_package"],
+  ["/system/package/unschedule", "schedule_routeros_package"],
+  ["/undo", "apply_routeros_history_step"],
   ["/iot/bluetooth/decode-ad", "decode_bluetooth_sensor_sample"],
   ["/interface/wifi/roam", "manage_radio_association"],
   ["/interface/wireless/setup-repeater", "manage_radio_association"],
@@ -3541,3 +3564,11 @@ export const dedicatedOperations = new Map<string, string>([
   ["/user/disable", "disable_user"],
   ["/user/enable", "enable_user"],
 ]);
+
+for (const family of ["ip", "ipv6"]) {
+  for (const table of ["filter", "mangle", "nat", "raw"]) {
+    const path = `/${family}/firewall/${table}/reset-counters`;
+    dedicatedOperations.set(path, "reset_firewall_rule_counters");
+    dedicatedOperations.set(`${path}-all`, "reset_firewall_rule_counters");
+  }
+}

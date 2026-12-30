@@ -486,8 +486,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["container print", "list_containers"],
   ["container get", "get_container"],
   ["container remove", "remove_container"],
-  ["container start", "start_container"],
-  ["container stop", "stop_container"],
   ["container mounts print", "list_container_mounts"],
   ["file print", "list_files"],
   ["file remove", "remove_file"],
@@ -522,18 +520,14 @@ const CLI_TOOLS = new Map<string, string>([
   ["system scheduler print", "list_schedulers"],
   ["system scheduler get", "get_scheduler"],
   ["system scheduler remove", "remove_scheduler"],
-  ["interface reset-counters", "reset_interface_counters"],
   ["ipv6 firewall connection print", "list_ipv6_firewall_connections"],
   ["ip firewall connection remove", "remove_firewall_connections"],
   ["ipv6 firewall connection remove", "remove_firewall_connections"],
   ["interface print", "list_interfaces"],
-  ["interface ethernet monitor", "monitor_ethernet_interface"],
-  ["interface wifi monitor", "get_wireless_interface_status"],
   ["interface wifi access-list print", "list_wireless_access_list"],
   ["interface wifi access-list remove", "remove_wireless_access_list_entry"],
   ["interface wifi security print", "list_wireless_security_profiles"],
   ["interface wifi security remove", "remove_wireless_security_profile"],
-  ["interface ovpn-client monitor", "monitor_ovpn_client"],
   ["system script job print", "list_script_jobs"],
   ["system script job remove", "stop_script_job"],
   ["ip firewall connection print", "list_firewall_connections"],
@@ -549,6 +543,8 @@ const tableRoutes = new Map<string, string>();
 for (const path of Object.keys(snapshotCommands))
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "diagnose_routeros_item");
 for (const driver of ["wifi", "wifiwave2", "wireless", "wlan"]) {
+  if (driver === "wifiwave2" || driver === "wlan")
+    tableRoutes.set(`interface ${driver} monitor`, "get_wireless_interface_status");
   for (const mode of ["stats", "detail"])
     tableRoutes.set(
       `interface ${driver} registration-table print ${mode}`,
@@ -582,11 +578,6 @@ for (const [fields, name] of [
   for (const path of Object.keys(fields))
     menuDefaults.set(path.slice(1).replaceAll("/", " "), name);
 }
-tableRoutes.set("ip cloud back-to-home-user show-client-config", "save_back_to_home_profile");
-tableRoutes.set("interface w60g reset-configuration", "maintain_routerboard_state");
-tableRoutes.set("interface ethernet switch unicast-fdb flush", "maintain_routerboard_state");
-tableRoutes.set("partitions save-config-to", "maintain_routerboard_state");
-tableRoutes.set("partitions restore-config-from", "maintain_routerboard_state");
 tableRoutes.set("interface w60g scan", "check_local_link_health");
 tableRoutes.set("interface pppoe-client scan", "check_local_link_health");
 tableRoutes.set("tool romon discover", "check_local_link_health");
@@ -594,13 +585,9 @@ tableRoutes.set("snmp send-trap", "check_snmp_health");
 tableRoutes.set("tool snmp-walk", "check_snmp_health");
 tableRoutes.set("tool snmp-get", "check_snmp_health");
 tableRoutes.set("app setup", "prepare_routeros_app");
-tableRoutes.set("redo", "apply_routeros_history_step");
-tableRoutes.set("undo", "apply_routeros_history_step");
 tableRoutes.set("system keymat-provider qkd-get-key-with-ids", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-key", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-status", "check_qkd_provider");
-tableRoutes.set("interface wireless wps-push-button", "manage_radio_association");
-tableRoutes.set("interface wifi wps-push-button", "manage_radio_association");
 tableRoutes.set("interface wireless snooper flat-snoop", "sample_routeros_radio");
 tableRoutes.set("interface wifi sniffer", "sample_routeros_radio");
 tableRoutes.set("interface ppp-client scan", "sample_routeros_radio");
@@ -611,8 +598,6 @@ tableRoutes.set("interface wireless spectral-history", "sample_routeros_radio");
 tableRoutes.set("interface wifi spectral-scan", "sample_routeros_radio");
 tableRoutes.set("interface wifi devel", "sample_routeros_radio");
 tableRoutes.set("interface wifi spectral-history", "sample_routeros_radio");
-tableRoutes.set("system ntp monitor-peers", "inspect_routeros_metadata");
-tableRoutes.set("iot mqtt subscriptions monitor-data", "inspect_routeros_metadata");
 tableRoutes.set("container log print", "inspect_routeros_metadata");
 tableRoutes.set("user ssh-keys private print", "inspect_routeros_metadata");
 tableRoutes.set("container run", "maintain_container");
@@ -626,11 +611,6 @@ tableRoutes.set("interface ethernet poe settings set", "configure_poe_settings")
 tableRoutes.set("interface ethernet poe set", "manage_poe_port");
 tableRoutes.set("container shell", "exec_container_command");
 tableRoutes.set("tool sniffer quick", "quick_sniffer");
-tableRoutes.set("ip ipsec active-peers kill-connections", "disconnect_all_ipsec_peers");
-tableRoutes.set("system package unschedule", "schedule_routeros_package");
-tableRoutes.set("system package uninstall", "schedule_routeros_package");
-tableRoutes.set("system package disable", "schedule_routeros_package");
-tableRoutes.set("system package enable", "schedule_routeros_package");
 tableRoutes.set("ip dhcp-server alert add", "add_dhcp_alert");
 function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
@@ -1332,8 +1312,6 @@ export function cliToolForQuery(query: string): string | undefined {
     return "count_script_references";
   const stats = flags.includes("stats") || flags.includes("stats-detail");
   if (path === "interface print" && stats) return "get_interface_stats";
-  if (/^ip(?:v6)? firewall (?:filter|mangle|nat|raw) reset-counters(?:-all)?$/.test(path))
-    return "reset_firewall_rule_counters";
   if (stats && /^ip(?:v6)? firewall (?:filter|mangle|nat|raw) print$/.test(path))
     return "get_firewall_rule_counters";
   return CLI_TOOLS.get(path);
