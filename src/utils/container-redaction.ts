@@ -28,6 +28,16 @@ export function isAppSecretCommand(text: string) {
   return text.includes("/app ") && (text.includes('$"secrets"') || text.includes(" secrets="));
 }
 
+export function isAppDefinitionCommand(text: string) {
+  return (
+    text.includes("/app ") &&
+    (text.includes("yaml=") ||
+      text.includes(" environment") ||
+      text.includes(" configs]") ||
+      text.includes("container-command-lines="))
+  );
+}
+
 export function isAppMountCommand(text: string) {
   return (
     (text.includes("/app ") &&
@@ -40,8 +50,7 @@ export function isAppMountCommand(text: string) {
 export function containerCommandForLog(command: string): string {
   if (isAppSecretCommand(command)) return "/app [secrets omitted]";
   if (isAppMountCommand(command)) return "/app [mount paths omitted]";
-  if (command.includes("/app ") && (command.includes("yaml=") || command.includes(" environment")))
-    return "/app [arguments omitted]";
+  if (isAppDefinitionCommand(command)) return "/app [arguments omitted]";
   if (!/\/container(?:[\s/]|$)/.test(command)) return command;
   const prefix =
     command.match(/^\[[^\]\r\n]+\] Executing (?:MikroTik command|\(safe mode\)): /)?.[0] ?? "";
@@ -66,6 +75,9 @@ export function redactContainerInput(tool: string, args: unknown): unknown {
         "extra_mounts",
         "secrets",
         "environment",
+        "configs",
+        "command",
+        "healthcheck",
         "value",
         "cmd",
         "entrypoint",

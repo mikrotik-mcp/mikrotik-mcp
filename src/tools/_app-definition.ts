@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { rowId } from "./_row-operation";
 import { portNumber } from "../core/schema";
+import { exactByteCount } from "../core/routeros-parse";
 import type { ToolContext } from "../core/context";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -117,7 +118,115 @@ const appSecrets = z
     (rows) => rows.every((s) => s.value === undefined) || rows.every((s) => s.value !== undefined),
     "Supply every secret value or omit all for RouterOS generation.",
   );
+const line = z
+  .string()
+  .min(1)
+  .max(512)
+  .regex(/^[^\p{Cc}]+$/u);
+const duration = z
+  .string()
+  .max(32)
+  .regex(/^(?:[0-9]+(?:\.[0-9]+)?(?:ms|s|m|h))+$/);
+const webUrl = z
+  .url({ protocol: /^https?$/ })
+  .max(512)
+  .refine((v) => {
+    if (!URL.canParse(v)) return false;
+    const url = new URL(v);
+    return !url.username && !url.password;
+  }, "Use a public URL without credentials.");
+const healthcheck = z.strictObject({
+  test: z
+    .array(line)
+    .min(2)
+    .max(32)
+    .refine(
+      (parts) => parts[0] === "CMD" || (parts[0] === "CMD-SHELL" && parts.length === 2),
+      "Use CMD with individual arguments or CMD-SHELL with one expression.",
+    ),
+  interval: duration.optional(),
+  timeout: duration.optional(),
+  start_period: duration.optional(),
+  retries: z.int().positive().optional(),
+});
+const configs = z
+  .array(
+    z.strictObject({
+      source: z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,62}$/),
+      content: z
+        .string()
+        .min(1)
+        .max(4096)
+        .regex(/^(?:[^\p{Cc}]|[\r\n\t])+$/u),
+      target: absolutePath,
+      mode: z
+        .string()
+        .regex(/^0[0-7]{3}$/)
+        .optional()
+        .describe("Octal file permissions, e.g. 0644."),
+    }),
+  )
+  .max(16)
+  .refine(
+    (rows) => new Set(rows.map((r) => r.source)).size === rows.length,
+    "Duplicate config source.",
+  );
+
 export const appResources = {
+  descr: line.optional(),
+  page: webUrl.optional().describe("Public project page URL."),
+  category: line.optional(),
+  icon: webUrl.optional(),
+  url_path: z
+    .string()
+    .max(256)
+    .regex(/^\/(?!\/)[^\s\\]*$/)
+    .optional()
+    .describe("Path appended to the app URL."),
+  supported_archs: z
+    .array(z.enum(["arm", "arm64", "arm_v5", "x86"]))
+    .min(1)
+    .max(4)
+    .optional(),
+  compatible_boards: z.array(line).min(1).max(32).optional(),
+  container_name: z
+    .string()
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/)
+    .optional(),
+  hostname: z.hostname().optional(),
+  user: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]+(?::[a-zA-Z0-9_-]+)?$/)
+    .optional()
+    .describe("Linux user or UID with optional group or GID."),
+  command: line
+    .optional()
+    .describe("Reviewed startup command inside the container. Use secrets for credentials."),
+  entrypoint: line.optional().describe("Container entry point on activation."),
+  restart: z.enum(["unless-stopped", "always", "on-failure"]).optional(),
+  expose: z
+    .array(portNumber())
+    .min(1)
+    .max(32)
+    .refine((rows) => new Set(rows).size === rows.length, "Duplicate exposed port.")
+    .optional()
+    .describe("Internal service ports, without router redirects."),
+  shm_size: z
+    .string()
+    .refine((v) => {
+      const bytes = exactByteCount(v);
+      return bytes !== undefined && bytes !== "0";
+    }, "Supply a positive shared memory size such as 64mb.")
+    .optional(),
+  stop_grace_period: z.union([z.int().nonnegative(), duration]).optional(),
+  healthcheck: healthcheck
+    .optional()
+    .describe("Container health probe. Check the command and timing before enabling."),
+  configs: configs
+    .optional()
+    .describe(
+      "Inline configuration files for main. Use secrets for credentials. Specify [] to remove all files.",
+    ),
   devices: z
     .array(
       z.strictObject({
@@ -179,14 +288,20 @@ export const appDefinition = z
   .strictObject({ name: appName, current: definition, replacement: definition })
   .optional()
   .describe(
-    "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes, required_devices, devices and secrets. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
+    "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include current service options, configs, ports, volumes, required_devices, devices and secrets. Replacing file contents under the same name removes the old declaration before installing the new one. Use configs=[] to remove all files. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
   );
 
 type MainService = Omit<z.infer<typeof definition>, "environment"> & {
   environment?: z.infer<typeof variables>;
 };
 
-export function appSecretError(spec: MainService) {
+export function appDefinitionError(spec: MainService) {
+  const paths = [...(spec.volumes ?? []), ...(spec.extra_mounts ?? [])].map((m) => m.target);
+  for (const { target } of spec.configs ?? []) {
+    if (paths.some((p) => target === p || target.startsWith(`${p}/`) || p.startsWith(`${target}/`)))
+      return "Error: Config targets cannot overlap other files, mounts or volumes.";
+    paths.push(target);
+  }
   if (!spec.secrets?.length) return;
   const keys = [
     ...(spec.environment ?? []).map((v) => v.key),
@@ -196,10 +311,7 @@ export function appSecretError(spec: MainService) {
     return "Error: Use at most 32 distinct environment keys across variables and secrets.";
   if (
     spec.secrets.some((s) => s.as_file) &&
-    [...(spec.volumes ?? []), ...(spec.extra_mounts ?? [])].some(
-      (m) =>
-        m.target === "/run" || m.target === "/run/secrets" || m.target.startsWith("/run/secrets/"),
-    )
+    paths.some((p) => p === "/run" || p === "/run/secrets" || p.startsWith("/run/secrets/"))
   )
     return "Error: Mounted directories cannot overlap /run/secrets.";
 }
@@ -254,12 +366,59 @@ export function appService(name: string, spec: MainService) {
     for (const key of s.environment_keys ?? []) env.push(`${key}=[secret:${s.name}]`);
   const section = (key: string, items: string[]) =>
     items.length ? [`    ${key}:`, ...items.map((v) => `      - ${JSON.stringify(v)}`)] : [];
+  const files = [...(spec.configs ?? [])].sort((a, b) =>
+    a.source < b.source ? -1 : a.source > b.source ? 1 : 0,
+  );
+  const fields = (prefix: string, values: Record<string, unknown>) =>
+    Object.entries(values)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => `${prefix}${k}: ${JSON.stringify(v)}`);
   const yaml = [
     `name: ${JSON.stringify(name)}`,
+    ...fields("", {
+      descr: spec.descr,
+      page: spec.page,
+      category: spec.category,
+      icon: spec.icon,
+      "url-path": spec.url_path,
+      "supported-archs": spec.supported_archs,
+      "compatible-boards": spec.compatible_boards,
+    }),
+    ...(files.length
+      ? [
+          "configs:",
+          ...files.flatMap((f) => [
+            `  ${JSON.stringify(f.source)}:`,
+            `    content: ${JSON.stringify(f.content)}`,
+          ]),
+        ]
+      : []),
     ...(secrets.length ? ["secrets:", ...secrets.map((s) => `  ${JSON.stringify(s.name)}:`)] : []),
     "services:",
     "  main:",
     `    image: ${JSON.stringify(image)}`,
+    ...fields("    ", {
+      container_name: spec.container_name,
+      hostname: spec.hostname,
+      user: spec.user,
+      command: spec.command,
+      entrypoint: spec.entrypoint,
+      restart: spec.restart,
+      shm_size: spec.shm_size,
+      stop_grace_period: spec.stop_grace_period,
+    }),
+    ...section("expose", spec.expose?.map(String) ?? []),
+    ...(spec.healthcheck ? ["    healthcheck:", ...fields("      ", spec.healthcheck)] : []),
+    ...(files.length
+      ? [
+          "    configs:",
+          ...files.flatMap((f) => [
+            `      - source: ${JSON.stringify(f.source)}`,
+            `        target: ${JSON.stringify(f.target)}`,
+            ...(f.mode ? [`        mode: ${f.mode}`] : []),
+          ]),
+        ]
+      : []),
     ...section("environment", env),
     ...section(
       "ports",
@@ -290,6 +449,7 @@ export function appService(name: string, spec: MainService) {
     ),
     "required-mounts": [...new Set(volumes.map((v) => v.source.replaceAll("/", "-")))],
     "required-hw-devices": required_devices.map((d) => `${d.slice(5)}:none:default`),
+    configs: files.map((f) => `${f.source}:${f.content}`),
   };
   const mounts = (spec.extra_mounts ?? []).map(
     (m) => `main:${m.source}:${m.target}:${m.read_only ? "ro" : "rw"}`,
@@ -300,9 +460,13 @@ export function appService(name: string, spec: MainService) {
   // The CLI accepts the hardware ID, but get and print return the hardware location.
   const devices = (spec.devices ?? []).map((d) => `${d.location}:${d.target}`);
   const bindings = (spec.devices ?? []).map((d) => `${d.id}:${d.target}`).join(",");
+  // RouterOS parses this as a CLI list. With an override, set inserts "none" itself.
+  const command = spec.command?.replace(/[,"\\]/g, "\\$&");
+  const commands = `main:none:${image}${command ? `:${command}` : ""}`;
   return {
     yaml,
-    commands: `main:none:${image}`,
+    commands,
+    commandInput: command ? `main:${image}:${command}` : commands,
     lists,
     mounts,
     declarations,
@@ -331,6 +495,15 @@ export async function verifyAppLists(ctx: ToolContext, selector: string, lists: 
   // A find equality test can reparse quotes or miss multi-value lists. Compare privately on the device.
   for (const [key, values] of Object.entries(lists)) {
     if (!values.length) continue;
+    if (key === "configs") {
+      // A file can contain semicolons and newlines, so compare individual array elements on the router.
+      const checks = values.map((v, i) => `(($files->${i})=${quoted(v)})`);
+      const cmd = new Cmd(":local files [").raw(
+        `/app get ${selector} configs]; :put (([:len $files]=${values.length}) and ${checks.join(" and ")})`,
+      );
+      if ((await executeMikrotikCommand(cmd.build(), ctx)).trim() !== "true") return false;
+      continue;
+    }
     const cmd = new Cmd(":put").raw(
       `([:tostr [/app get ${selector} ${key}]] = ${quoted(values.join(";"))})`,
     );
@@ -344,8 +517,10 @@ export async function writeAppDefinition(
   id: string,
   input: NonNullable<z.infer<typeof appDefinition>>,
 ) {
-  const error = appSecretError(input.current) ?? appSecretError(input.replacement);
+  const error = appDefinitionError(input.current) ?? appDefinitionError(input.replacement);
   if (error) return error;
+  if (input.current.configs?.length && !input.replacement.configs)
+    return "Error: Specify replacement configs. Use [] to remove all files.";
   if (input.current.secrets?.length && !input.replacement.secrets)
     return "Error: Specify replacement secrets. Use [] to remove all declarations.";
   const old = appService(input.name, input.current),
@@ -374,7 +549,7 @@ export async function writeAppDefinition(
       .set(".id", id)
       .raw("and")
       .set("name", input.name)
-      .raw("and disabled=yes and custom=yes and auto-update=no and !running and !configs");
+      .raw("and disabled=yes and custom=yes and auto-update=no and !running");
     matchAppList(selector, "devices", s.devices);
     matchAppList(selector, "secrets", secrets);
     selector.raw("and").set("yaml", s.yaml).raw("and").set("container-command-lines", commands);
@@ -391,7 +566,7 @@ export async function writeAppDefinition(
   const write = async (cmd: Cmd) =>
     (await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 })).trim() === "";
   const unknown =
-    "Error: App definition unconfirmed. Verify YAML, image, environment and resources on the disabled app before retrying.";
+    "Error: App definition unconfirmed. Check the disabled app for partial changes to files, secrets, image and environment before retrying.";
   try {
     const target = find(old);
     if (!(await matches(target, old.lists)))
@@ -412,13 +587,28 @@ export async function writeAppDefinition(
       return "Disabled app and router directory mounts verified. Review file access before activation.";
     }
     if (yamlChanged) {
-      if (!(await write(new Cmd("/app set").raw(target).set("yaml", next.yaml)))) return unknown;
+      let selector = target;
+      // 7.26rc4 retains old config bytes when a YAML update reuses the same source name.
+      const retained = input.current.configs?.filter(
+        (f) =>
+          !input.replacement.configs?.some((r) => r.source === f.source && r.content !== f.content),
+      );
+      if (retained && retained.length !== input.current.configs?.length) {
+        const interim = appService(input.name, { ...input.current, configs: retained });
+        if (!(await write(new Cmd("/app set").raw(target).set("yaml", interim.yaml))))
+          return unknown;
+        selector = find(interim, interim.commands, interim.declarations);
+        if (!(await matches(selector, interim.lists))) return unknown;
+      }
+      if (!(await write(new Cmd("/app set").raw(selector).set("yaml", next.yaml)))) return unknown;
       // 7.26rc4 resets secrets and can retain the old image even when all three are set together.
       const staged = find(next, next.commands, next.declarations);
       if (!(await matches(staged, next.lists))) {
         const stale = find(next, old.commands, next.declarations);
         if (old.commands === next.commands || !(await matches(stale, next.lists))) return unknown;
-        const sync = new Cmd("/app set").raw(stale).set("container-command-lines", next.commands);
+        const sync = new Cmd("/app set")
+          .raw(stale)
+          .set("container-command-lines", next.commandInput);
         if (!(await write(sync)) || !(await matches(staged, next.lists))) return unknown;
       }
     }

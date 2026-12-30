@@ -211,6 +211,50 @@ Use `list_ip_pool_used` with `pool_name` and `owner_filter` to select an IPv4 po
 
 On CHR 7.26rc4, `/ip pool used set` failed for every field on an active DHCP allocation. Change the pool or the service that owns the allocation. Use `expand_ip_pool` to append addresses, ranges or CIDRs and `update_ip_pool` to replace the entire list. An empty `next_pool` clears the chain. Check the allocation counts with `list_ip_pools` and `include_used=true` before removal.
 
+## Native app service settings
+
+Use `prepare_routeros_app` to stage a disabled, single-service [RouterOS app](https://manual.mikrotik.com/docs/containers/apps/). The tool builds YAML from structured inputs. Review the image, startup command, entry point, file permissions and health probe before enabling the app.
+
+```json
+{
+  "request": {
+    "action": "add",
+    "name": "example-app",
+    "image": "example/app:1",
+    "descr": "Example internal service",
+    "hostname": "example-app",
+    "user": "1200:1200",
+    "command": "serve --config /etc/example/app.ini",
+    "restart": "on-failure",
+    "stop_grace_period": "30s",
+    "expose": [8080],
+    "healthcheck": {
+      "test": ["CMD", "test", "-f", "/etc/example/app.ini"],
+      "interval": "30s",
+      "timeout": "5s",
+      "start_period": "10s",
+      "retries": 3
+    },
+    "configs": [
+      {
+        "source": "settings",
+        "target": "/etc/example/app.ini",
+        "mode": "0644",
+        "content": "port=8080\n"
+      }
+    ]
+  }
+}
+```
+
+- Supply public `page` and `icon` URLs, `category`, `url_path`, `supported_archs` and `compatible_boards` as needed. RouterOS uses these for app metadata and catalog compatibility.
+- `container_name`, `hostname`, `entrypoint`, `command`, `user`, `shm_size`, `restart` and `stop_grace_period` apply to the main service. `expose` lists internal ports. `ports` creates router redirects on activation. Use `CMD` with separate arguments or `CMD-SHELL` with one reviewed expression.
+- `configs` declares inline text files and mounts them by name. Use unique source names and non-overlapping absolute targets. Use `secrets` for credentials. The complete generated YAML must fit in 4096 bytes.
+- For `edit_routeros_item`, repeat all current service options under `app_definition.current` and provide the complete replacement under `app_definition.replacement`. Include `environment` in each, even if empty. Specify `configs: []` to remove existing files. Detach extra router mounts and serial devices before editing YAML.
+- On CHR 7.26rc4, replacing inline text under the same name retained old contents. The tool temporarily removes changed declarations, checks that intermediate state, then writes and verifies the replacement. It also checks the effective image and command and restores explicit secrets. A disconnect can leave partial changes. Inspect the disabled definition before retrying. Runtime behavior still needs a separate activation test.
+
+On a disabled custom app, CHR 7.26rc4 rejected `/app reset` with `cannot change name` even when the YAML repeated the original name. An explicit `name` argument was rejected too. Use the checked edit path for supported changes.
+
 ## Native app secrets
 
 Use `prepare_routeros_app` with `request.action` set to `add`. Review the tagged image and the access each service needs. For example, this disabled app declares one secret that RouterOS can generate on startup.

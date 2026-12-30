@@ -13074,13 +13074,13 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only selected properties of one row in a supported menu. For a disabled PON interface, submit only operator-assigned equipment settings in properties and separate pon_* credentials via a trusted connection. Verify registration independently. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Clearing policy on /system/script removes all script grants. Use an empty string to clear a file field or return version to the update channel. Use unset=[\"ip-range\"] for link-local addressing. To disable a rule, send disabled=true alone. Use app_definition alone to replace the main service of a disabled custom /app created by prepare_routeros_app. Include the image, ordered non-secret environment, ports, volumes and required_devices in current and replacement. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. For logging action script, HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.",
+      "description": "Edit only selected properties of one row in a supported menu. For a disabled PON interface, submit only operator-assigned equipment settings in properties and separate pon_* credentials via a trusted connection. Verify registration independently. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Clearing policy on /system/script removes all script grants. Use an empty string to clear a file field or return version to the update channel. Use unset=[\"ip-range\"] for link-local addressing. To disable a rule, send disabled=true alone. Use app_definition alone to replace the main service of a disabled custom /app created by prepare_routeros_app. Include the image, ordered non-secret environment, ports, volumes, required_devices, configs and service options in current and replacement. Use configs=[] to remove files. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. For logging action script, HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "app_definition": {
-            "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes, required_devices, devices and secrets. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
+            "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include current service options, configs, ports, volumes, required_devices, devices and secrets. Replacing file contents under the same name removes the old declaration before installing the new one. Use configs=[] to remove all files. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
             "type": "object",
             "properties": {
               "name": {
@@ -13090,6 +13090,186 @@
               "current": {
                 "type": "object",
                 "properties": {
+                  "descr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "page": {
+                    "description": "Public project page URL.",
+                    "type": "string",
+                    "maxLength": 512,
+                    "format": "uri"
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "format": "uri"
+                  },
+                  "url_path": {
+                    "description": "Path appended to the app URL.",
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/(?!\\/)[^\\s\\\\]*$"
+                  },
+                  "supported_archs": {
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["arm", "arm64", "arm_v5", "x86"]
+                    }
+                  },
+                  "compatible_boards": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^[^\\p{Cc}]+$"
+                    }
+                  },
+                  "container_name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+                  },
+                  "hostname": {
+                    "type": "string",
+                    "format": "hostname",
+                    "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+                  },
+                  "user": {
+                    "description": "Linux user or UID with optional group or GID.",
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]+(?::[a-zA-Z0-9_-]+)?$"
+                  },
+                  "command": {
+                    "description": "Reviewed startup command inside the container. Use secrets for credentials.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "entrypoint": {
+                    "description": "Container entry point on activation.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "restart": {
+                    "type": "string",
+                    "enum": ["unless-stopped", "always", "on-failure"]
+                  },
+                  "expose": {
+                    "description": "Internal service ports, without router redirects.",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    }
+                  },
+                  "shm_size": {
+                    "type": "string"
+                  },
+                  "stop_grace_period": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      }
+                    ]
+                  },
+                  "healthcheck": {
+                    "description": "Container health probe. Check the command and timing before enabling.",
+                    "type": "object",
+                    "properties": {
+                      "test": {
+                        "minItems": 2,
+                        "maxItems": 32,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[^\\p{Cc}]+$"
+                        }
+                      },
+                      "interval": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "timeout": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "start_period": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "retries": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": ["test"],
+                    "additionalProperties": false
+                  },
+                  "configs": {
+                    "description": "Inline configuration files for main. Use secrets for credentials. Specify [] to remove all files.",
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,62}$"
+                        },
+                        "content": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4096,
+                          "pattern": "^(?:[^\\p{Cc}]|[\\r\\n\\t])+$"
+                        },
+                        "target": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                        },
+                        "mode": {
+                          "description": "Octal file permissions, e.g. 0644.",
+                          "type": "string",
+                          "pattern": "^0[0-7]{3}$"
+                        }
+                      },
+                      "required": ["source", "content", "target"],
+                      "additionalProperties": false
+                    }
+                  },
                   "devices": {
                     "description": "Additional unused RouterOS serial ports. Match each /system/resource/hardware ID, location and device-name (port). Supply a container target such as ttyUSB0. Grants port access on activation.",
                     "maxItems": 8,
@@ -13278,6 +13458,186 @@
               "replacement": {
                 "type": "object",
                 "properties": {
+                  "descr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "page": {
+                    "description": "Public project page URL.",
+                    "type": "string",
+                    "maxLength": 512,
+                    "format": "uri"
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "format": "uri"
+                  },
+                  "url_path": {
+                    "description": "Path appended to the app URL.",
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/(?!\\/)[^\\s\\\\]*$"
+                  },
+                  "supported_archs": {
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["arm", "arm64", "arm_v5", "x86"]
+                    }
+                  },
+                  "compatible_boards": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^[^\\p{Cc}]+$"
+                    }
+                  },
+                  "container_name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+                  },
+                  "hostname": {
+                    "type": "string",
+                    "format": "hostname",
+                    "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+                  },
+                  "user": {
+                    "description": "Linux user or UID with optional group or GID.",
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]+(?::[a-zA-Z0-9_-]+)?$"
+                  },
+                  "command": {
+                    "description": "Reviewed startup command inside the container. Use secrets for credentials.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "entrypoint": {
+                    "description": "Container entry point on activation.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "restart": {
+                    "type": "string",
+                    "enum": ["unless-stopped", "always", "on-failure"]
+                  },
+                  "expose": {
+                    "description": "Internal service ports, without router redirects.",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    }
+                  },
+                  "shm_size": {
+                    "type": "string"
+                  },
+                  "stop_grace_period": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      }
+                    ]
+                  },
+                  "healthcheck": {
+                    "description": "Container health probe. Check the command and timing before enabling.",
+                    "type": "object",
+                    "properties": {
+                      "test": {
+                        "minItems": 2,
+                        "maxItems": 32,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[^\\p{Cc}]+$"
+                        }
+                      },
+                      "interval": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "timeout": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "start_period": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "retries": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": ["test"],
+                    "additionalProperties": false
+                  },
+                  "configs": {
+                    "description": "Inline configuration files for main. Use secrets for credentials. Specify [] to remove all files.",
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,62}$"
+                        },
+                        "content": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4096,
+                          "pattern": "^(?:[^\\p{Cc}]|[\\r\\n\\t])+$"
+                        },
+                        "target": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                        },
+                        "mode": {
+                          "description": "Octal file permissions, e.g. 0644.",
+                          "type": "string",
+                          "pattern": "^0[0-7]{3}$"
+                        }
+                      },
+                      "required": ["source", "content", "target"],
+                      "additionalProperties": false
+                    }
+                  },
                   "devices": {
                     "description": "Additional unused RouterOS serial ports. Match each /system/resource/hardware ID, location and device-name (port). Supply a container target such as ttyUSB0. Grants port access on activation.",
                     "maxItems": 8,
@@ -14797,7 +15157,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Use secrets for named references or files. Omit values for RouterOS generation. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes, required USB serial devices and any additional serial port bindings in devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. No command overrides or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "description": "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Use secrets for named references or files. Omit values for RouterOS generation. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes, required USB serial devices and any additional serial port bindings in devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. Review command, entrypoint, restart, user and healthcheck. Inline configs are files mounted into main. Auto-update stays off. Preview by omitting confirm_target. Does not enable device mode or install packages.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14857,6 +15217,186 @@
                   "use_https": {
                     "description": "Use the app certificate and HTTPS reverse proxy for web access.",
                     "type": "boolean"
+                  },
+                  "descr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "page": {
+                    "description": "Public project page URL.",
+                    "type": "string",
+                    "maxLength": 512,
+                    "format": "uri"
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "format": "uri"
+                  },
+                  "url_path": {
+                    "description": "Path appended to the app URL.",
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/(?!\\/)[^\\s\\\\]*$"
+                  },
+                  "supported_archs": {
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["arm", "arm64", "arm_v5", "x86"]
+                    }
+                  },
+                  "compatible_boards": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^[^\\p{Cc}]+$"
+                    }
+                  },
+                  "container_name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+                  },
+                  "hostname": {
+                    "type": "string",
+                    "format": "hostname",
+                    "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+                  },
+                  "user": {
+                    "description": "Linux user or UID with optional group or GID.",
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]+(?::[a-zA-Z0-9_-]+)?$"
+                  },
+                  "command": {
+                    "description": "Reviewed startup command inside the container. Use secrets for credentials.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "entrypoint": {
+                    "description": "Container entry point on activation.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "restart": {
+                    "type": "string",
+                    "enum": ["unless-stopped", "always", "on-failure"]
+                  },
+                  "expose": {
+                    "description": "Internal service ports, without router redirects.",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    }
+                  },
+                  "shm_size": {
+                    "type": "string"
+                  },
+                  "stop_grace_period": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      }
+                    ]
+                  },
+                  "healthcheck": {
+                    "description": "Container health probe. Check the command and timing before enabling.",
+                    "type": "object",
+                    "properties": {
+                      "test": {
+                        "minItems": 2,
+                        "maxItems": 32,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[^\\p{Cc}]+$"
+                        }
+                      },
+                      "interval": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "timeout": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "start_period": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$"
+                      },
+                      "retries": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": ["test"],
+                    "additionalProperties": false
+                  },
+                  "configs": {
+                    "description": "Inline configuration files for main. Use secrets for credentials. Specify [] to remove all files.",
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,62}$"
+                        },
+                        "content": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4096,
+                          "pattern": "^(?:[^\\p{Cc}]|[\\r\\n\\t])+$"
+                        },
+                        "target": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                        },
+                        "mode": {
+                          "description": "Octal file permissions, e.g. 0644.",
+                          "type": "string",
+                          "pattern": "^0[0-7]{3}$"
+                        }
+                      },
+                      "required": ["source", "content", "target"],
+                      "additionalProperties": false
+                    }
                   },
                   "devices": {
                     "description": "Additional unused RouterOS serial ports. Match each /system/resource/hardware ID, location and device-name (port). Supply a container target such as ttyUSB0. Grants port access on activation.",

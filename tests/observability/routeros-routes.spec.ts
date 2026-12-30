@@ -444,7 +444,15 @@ test("MACsec reviews bind hidden CAK and CKN to the approved change", async () =
 
 test("native app approval hides secret values and binds the submitted list", async () => {
   const secret = { name: "db_password", as_file: true, value: "private-example" };
-  const request = { action: "add", name: "labdemo", image: "example/demo:1", secrets: [secret] };
+  const request = {
+    action: "add",
+    name: "labdemo",
+    image: "example/demo:1",
+    secrets: [secret],
+    configs: [{ source: "settings", target: "/etc/demo", content: "private-config" }],
+    healthcheck: { test: ["CMD", "test", "-f", "/private-probe"] },
+    command: "private-command",
+  };
   const args = {
     request,
     confirm_target: "add labdemo example/demo:1 reviewed",
@@ -454,6 +462,7 @@ test("native app approval hides secret values and binds the submitted list", asy
   const reviewResult = await review(item);
   expect(reviewResult.confirmation).toBeTruthy();
   expect(JSON.stringify(reviewResult)).not.toContain("private-example");
+  expect(JSON.stringify(reviewResult)).not.toMatch(/private-(config|probe|command)/);
   const changed = { ...request, secrets: [{ ...secret, value: "changed" }] };
   expect(
     (

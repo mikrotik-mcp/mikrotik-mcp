@@ -1564,6 +1564,177 @@ const appEdit = {
     },
   },
 };
+const appFile = {
+  source: "settings",
+  target: "/etc/demo/app.ini",
+  content: "private-data;first\nlast=$var\n",
+  mode: "0644",
+};
+test("native app YAML binds service settings, internal ports, probes and inline files to the preview", async () => {
+  const tool = "prepare_routeros_app";
+  const request = {
+    action: "add",
+    name: "labdemo",
+    image: "example/demo:1",
+    category: "Demo",
+    descr: "Test service",
+    page: "https://example.org/demo",
+    icon: "https://example.org/icon.png",
+    url_path: "/ui",
+    supported_archs: ["x86"],
+    compatible_boards: ["*"],
+    container_name: "demo",
+    hostname: "app.local",
+    user: "1200:1200",
+    restart: "unless-stopped",
+    stop_grace_period: 0,
+    shm_size: "64mb",
+    command: "serve --private-argument",
+    entrypoint: "/usr/bin/app",
+    expose: [8080, 8443],
+    healthcheck: {
+      test: ["CMD", "test", "-f", "/private-probe"],
+      interval: "30s",
+      timeout: "5s",
+      start_period: "3s",
+      retries: 4,
+    },
+    configs: [
+      { ...appFile, source: "zzz" },
+      { source: "file", target: "/etc/demo/second.ini", content: "second" },
+    ],
+  };
+  const preview = z.string().parse(await run(tool, { request }));
+  const confirm_target = preview.match(/confirm (add .+)\.$/)![1];
+  expect(
+    await run(tool, { confirm_target, request: { ...request, configs: [appFile] } }),
+  ).toContain("changed");
+  expect(command).not.toHaveBeenCalled();
+  for (const v of ["0", "", "1", "true"]) command.mockResolvedValueOnce(v);
+  expect(await run(tool, { request, confirm_target })).toContain("verified");
+  const calls = command.mock.calls.map(([text]) => text);
+  const yaml = calls[1]!;
+  for (const field of [
+    "configs:",
+    "mode: 0644",
+    "restart:",
+    "container_name:",
+    "user:",
+    "hostname:",
+    "descr:",
+    "url-path:",
+    "supported-archs:",
+    "compatible-boards:",
+    "command:",
+    "entrypoint:",
+    "stop_grace_period: 0",
+    "shm_size:",
+    "expose:",
+    "healthcheck:",
+    "test: [",
+    "interval:",
+    "timeout:",
+    "start_period:",
+    "retries: 4",
+  ])
+    expect(yaml).toContain(field);
+  expect(yaml).not.toContain("\n");
+  expect(calls[2]).toContain("!firewall-redirects");
+  expect(calls[2]).not.toContain("!configs");
+  expect(calls[3]).toContain("[:len $files]=2");
+  expect(calls[3]).toContain('($files->0)="file:second"');
+  expect(calls[3]).toContain('($files->1)="zzz:private-data;first');
+  for (const text of [
+    preview,
+    JSON.stringify(auditArguments(tool, { request }, false)),
+    ...calls.map((c) => redactSecrets(c)),
+    ...calls.map((c) => formatLogMessage(c)),
+  ])
+    expect(text).not.toMatch(/private-(data|argument|probe)/);
+  for (const v of ["0", "", "1", "false"]) command.mockResolvedValueOnce(v);
+  expect(await run(tool, { request, confirm_target })).toContain("unconfirmed");
+});
+
+test("app configs cannot shadow a mount or secret and invalid service options never reach the router", async () => {
+  const add = (values: Record<string, unknown>) =>
+    run("prepare_routeros_app", {
+      request: { action: "add", name: "labdemo", image: "example/demo:1", ...values },
+    });
+  for (const values of [
+    { configs: [appFile, appFile] },
+    { configs: [{ ...appFile, mode: "8888" }] },
+    { configs: [{ ...appFile, target: "/etc/../shadow" }] },
+    { configs: [{ ...appFile, content: "a\0" }] },
+    { healthcheck: { test: ["CMD"] } },
+    { healthcheck: { test: ["CMD-SHELL", "test", "argument"] } },
+    { healthcheck: { test: ["CMD", "true"], timeout: "later" } },
+    { healthcheck: { test: ["CMD", "true"], retries: 0 } },
+    { user: "bad user" },
+    { entrypoint: "bad\n  next:" },
+    { restart: "sometimes" },
+    { expose: [10, 10] },
+    { expose: [0] },
+    { shm_size: "0mb" },
+    { stop_grace_period: -1 },
+    { url_path: "//host" },
+    { page: "https://user:pass`example.org/" },
+    { icon: "invalid" },
+    { supported_archs: ["arm64x"] },
+  ])
+    await expect(add(values)).rejects.toThrow();
+  for (const values of [
+    { volumes: [{ source: "data", target: "/etc/demo", read_only: true }], configs: [appFile] },
+    {
+      extra_mounts: [{ source: "/disk1/data", target: "/etc/demo", read_only: true }],
+      configs: [appFile],
+    },
+    { configs: [appFile, { ...appFile, source: "another" }] },
+    {
+      configs: [{ ...appFile, target: "/run/secrets/pass" }],
+      secrets: [{ name: "pass", as_file: true }],
+    },
+  ])
+    expect(await add(values)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("a same-name app file change checks the intermediate definition before restoring the file and command", async () => {
+  const current = { ...appEdit.app_definition.current, configs: [appFile] };
+  const replacement = {
+    image: "example/demo:2",
+    environment: [],
+    command: "show a,b",
+    configs: [{ ...appFile, content: "new-data" }],
+    healthcheck: { test: ["CMD-SHELL", "test -f /etc/demo/app.ini"] },
+  };
+  const edit = (next: unknown) =>
+    run("edit_routeros_item", {
+      ...appEdit,
+      app_definition: { name: "labdemo", current, replacement: next },
+    });
+  expect(await edit({ ...replacement, configs: undefined })).toContain(
+    "Specify replacement configs",
+  );
+  expect(command).not.toHaveBeenCalled();
+  for (const reply of ["*1", "true", "", ""]) command.mockResolvedValueOnce(reply);
+  expect(await edit(replacement)).toContain("unconfirmed");
+  expect(command.mock.calls).toHaveLength(4);
+  command.mockReset();
+  for (const reply of ["*1", "true", "", "*1", "", "", "*1", "true", "", "*1", "true"])
+    command.mockResolvedValueOnce(reply);
+  expect(await edit(replacement)).toContain("verified");
+  const calls = command.mock.calls.map(([text]) => text);
+  expect(calls[2]!.split("] yaml=")[1]).not.toContain("configs:");
+  expect(calls[3]).toContain("!configs");
+  expect(calls[4]!.split("] yaml=")[1]).toContain("new-data");
+  expect(calls[8]).toContain('] container-command-lines="main:example/demo:2:show a\\\\,b"');
+  expect(calls[9]).toContain('container-command-lines="main:none:example/demo:2:show a\\\\,b"');
+  for (const cmd of calls) {
+    expect(redactSecrets(cmd)).not.toMatch(/private-data|new-data|show a/);
+    expect(formatLogMessage(cmd)).not.toMatch(/private-data|new-data|show a/);
+  }
+});
+
 const dbSecret = { name: "db_password", environment_keys: ["PGPASSWORD"], as_file: true };
 test("RouterOS app secrets use named references and bind explicit values to the reviewed request", async () => {
   const tool = "prepare_routeros_app";
