@@ -18,6 +18,7 @@ import {
 } from "../core/schema";
 import { redactSecrets } from "../utils";
 
+const destination = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 const uint32 = z.int().min(0).max(4294967295);
 const label = z.string().trim().min(1);
 const instanceOptions = cliOptions({
@@ -418,23 +419,44 @@ export const routingIsisTools: ToolModule = [
     title: "Read a RouterOS routing discourse",
     annotations: READ,
     description:
-      "Request /routing discourse for a single IPv4 or IPv6 destination or prefix. Only use select and chain names supported by this router. Output is limited to 8192 characters.",
+      "Request /routing discourse for one IPv4 or IPv6 destination or prefix, or a list of up to 64. Only use select and chain names supported by this router. Output is limited to 8192 characters.",
     inputSchema: {
-      dsts: z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]),
+      dsts: z.union([destination, z.array(destination).min(1).max(64)]),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return JSON text and mark any truncation. An empty text means no matching route.",
+        ),
       select: z.string().trim().min(1).max(128).optional(),
       chain: z.string().trim().min(1).max(128).optional(),
       raw: z.boolean().optional(),
     },
     async handler(a, ctx) {
       const cmd = new Cmd("/routing discourse")
-        .set("dsts", a.dsts)
+        .set("dsts", Array.isArray(a.dsts) ? a.dsts.join(",") : a.dsts)
         .opt("select", a.select)
         .opt("chain", a.chain);
       if (a.raw) cmd.raw("raw");
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
-      if (looksLikeError(result) || !result.trim())
-        return "Error: No routing discourse available. Verify destination, chain and selector.";
-      return redactSecrets(result).slice(0, 8192);
+      const result = await executeMikrotikCommand(
+        a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 10000 },
+      );
+      const failure =
+        "Error: No routing discourse available. Verify destination, chain and selector.";
+      if (looksLikeError(result) || !result.trim()) return failure;
+      if (!a.as_value) return redactSecrets(result).slice(0, 8192);
+      try {
+        const { text } = z.object({ text: z.string() }).parse(JSON.parse(result));
+        const safe = redactSecrets(text);
+        return JSON.stringify({
+          text: safe.slice(0, 8192),
+          truncated: safe.length > 8192 || undefined,
+        });
+      } catch {
+        return failure;
+      }
     },
   }),
   // ── Routing Engine Stats — `/routing stats` ──────────────────────────────

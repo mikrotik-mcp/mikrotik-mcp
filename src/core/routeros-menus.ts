@@ -876,8 +876,22 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
 
 /** Commands whose native as-value output has a fixed set of public fields. */
 export const fixedReadFields: Readonly<
-  Record<string, { values: string; selector?: string; mode?: string }>
+  Record<
+    string,
+    { values: string; selector?: string; mode?: string; operation?: "test" | "wizard" }
+  >
 > = {
+  "/routing/discourse": { values: "text", selector: "dsts" },
+  "/routing/filter/test-as-path-regexp": {
+    values: "result",
+    selector: "request.path",
+    operation: "test",
+  },
+  "/routing/filter/filter-wizard": {
+    values: "result",
+    selector: "request.chain",
+    operation: "wizard",
+  },
   "/interface/wifi/radio/reg-info": { values: "ranges", selector: "radio" },
   "/file/head": { values: "lines", selector: "filename", mode: "head" },
   "/file/tail": { values: "lines", selector: "filename", mode: "tail" },

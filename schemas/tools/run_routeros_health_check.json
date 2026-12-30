@@ -38,7 +38,7 @@
       "type": "boolean"
     },
     "as_value": {
-      "description": "Return one JSON status object, including the last sample for a timed check.",
+      "description": "Return installation status as JSON or the empty result of a supported nexthop dump. CHR may reject dump-dot.",
       "type": "boolean"
     },
     "filename": {

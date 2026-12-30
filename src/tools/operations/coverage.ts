@@ -208,7 +208,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/wol": "interface mac",
   "/user-manager/database/load": "name",
   "/user-manager/database/migrate-legacy-db": "database-path overwrite",
-  "/routing/filter/test-as-path-regexp": "regexp as-path",
+  "/routing/nexthop/dump-dot": "as-value",
+  "/routing/filter/test-as-path-regexp": "regexp as-path as-value",
   "/routing/filter/filter-wizard": wizardFields,
   "/special-login/remove": "numbers",
   "/system/gps/monitor": "once proplist as-value",
@@ -327,7 +328,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/routing/fantasy/remove": "numbers",
   "/routing/route/enable": "numbers",
   "/routing/route/disable": "numbers",
-  "/routing/discourse": "dsts select chain raw",
+  "/routing/discourse": "dsts select chain raw as-value",
   "/system/dashboard/show":
     "once duration interval freeze-frame-interval without-paging proplist as-value",
   "/system/resource/hardware/power-reset": "bus duration",
@@ -526,7 +527,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       "run_routeros_service_action",
       path === "/system/package/local-update/download-all"
         ? ["download-beta", "reboot-after-download"]
-        : path === "/tool/netinstall/devices/clear"
+        : path === "/tool/netinstall/devices/clear" || path === "/routing/filter/sync"
           ? ["as-value"]
           : [],
     );

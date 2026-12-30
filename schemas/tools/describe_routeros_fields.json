@@ -478,6 +478,8 @@
         "/system/ntp",
         "/system/dashboard",
         "/interface/wifi/dashboard",
+        "/routing",
+        "/routing/filter",
         "/interface/wifi/radio",
         "/tool"
       ]
@@ -511,6 +513,9 @@
         "reg-info",
         "read",
         "rpki-query",
+        "discourse",
+        "test-as-path-regexp",
+        "filter-wizard",
         "rpki-check",
         "profile",
         "show"

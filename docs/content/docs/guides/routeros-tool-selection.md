@@ -2124,6 +2124,24 @@ Use `reset_routeros_properties` for a static, disabled rule in the IPv4 or IPv6 
 
 Supply exact interface or interface list names. A [Bridge filter](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/filter/) takes one port or range per port matcher. For an [IP filter](https://manual.mikrotik.com/docs/cli-reference/ip/firewall/filter/), a comma-separated port list is also valid. Packet capture actions and creation selectors such as `copy-from` and `place-before` are excluded from reset.
 
+## Inspect route selection and test a filter
+
+Pass one address or prefix, or up to 64 destinations in `dsts`, to `get_routing_discourse`. For example, `{"dsts":["192.0.2.0/24","2001:db8::/32"],"as_value":true}` returns the router's combined `text`. An empty string means no matching route. When `truncated` is true, request fewer destinations.
+
+For a [numeric AS path test](https://manual.mikrotik.com/docs/cli-reference/routing/filter/test-as-path-regexp/), call `review_routing_filter` with the following input.
+
+```json
+{
+  "request": { "operation": "test", "regexp": "64512", "path": [64513], "as_value": true }
+}
+```
+
+The `result` string is `no match` here. Compare it explicitly with `match`. Pass an empty array to test an empty path.
+
+**The [filter wizard](https://manual.mikrotik.com/docs/cli-reference/routing/filter/filter-wizard/) creates a rule.** Before using `request.operation=wizard`, check that no protocol or jump references the new `mcp-review-` chain. Repeat its name in `request.confirm_unused_chain`. With `request.as_value=true`, the tool compares the wizard's `result` with the stored `rule`. Inspect the chain before attaching it or retrying an uncertain write. Use `describe_routeros_fields` with `live=false` to discover the output fields without running the wizard.
+
+On CHR 7.25.3 and 7.26rc4, a confirmed `/routing/filter/sync` through `run_routeros_service_action` returned `[]` with `as_value=true`. Verify routing separately. CHR 7.17.2 lacked sync and the wizard. All three builds returned a device error for `/routing/nexthop/dump-dot` through `run_routeros_health_check`, even with `as_value=true`.
+
 ## Reset a routing filter or DNS adlist
 
 Use `list_routing_filter_rules` to read the stable ID of a [routing filter rule](https://manual.mikrotik.com/docs/cli-reference/routing/filter/rule/).

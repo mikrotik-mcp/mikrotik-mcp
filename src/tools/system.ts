@@ -692,6 +692,9 @@ export const systemTools: ToolModule = [
     inputSchema: {
       action: diagnostics,
       ...checkOptions,
+      as_value: checkOptions.as_value.describe(
+        "Return installation status as JSON or the empty result of a supported nexthop dump. CHR may reject dump-dot.",
+      ),
       filename: z
         .string()
         .regex(/^[A-Za-z0-9_-]{1,60}\.rif$/)
@@ -712,7 +715,11 @@ export const systemTools: ToolModule = [
     },
     async handler(a, ctx) {
       const action = diagnostics.parse(a.action);
-      if (action !== "/system/check-installation" && hasMonitorOptions(a))
+      const dump = action === "/routing/nexthop/dump-dot";
+      if (
+        action !== "/system/check-installation" &&
+        hasMonitorOptions(dump ? { ...a, as_value: undefined } : a)
+      )
         return "Error: Sampling options apply only to /system/check-installation.";
       if (action === "/system/license/output") {
         const target = `${ctx.device ?? "default"} ${action}`;
@@ -767,9 +774,17 @@ export const systemTools: ToolModule = [
       const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`)
         .opt("name", a.filename)
         .opt("output-width", a.output_width);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      const raw = await executeMikrotikCommand(
+        a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 60000 },
+      );
       if (looksLikeError(raw))
         return "Error: Diagnostic rejected. Check permissions and package support.";
+      if (a.as_value)
+        return raw.trim() === "[]"
+          ? "[]"
+          : "Error: Unexpected dump result. Inspect the router before retrying.";
       if (file) {
         if ((await executeMikrotikCommand(file.build(), ctx)).trim() !== "1")
           return "Error: Support file unconfirmed. Verify files before retrying.";

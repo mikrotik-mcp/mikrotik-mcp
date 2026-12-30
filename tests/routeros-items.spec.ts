@@ -1265,6 +1265,64 @@ test("Netinstall removes one BOOTP record by both MAC and stable ID and checks a
     "/tool netinstall devices print count-only where .id=*A",
   );
 });
+test.each([
+  ["/routing", "discourse", "get_routing_discourse", "dsts", "text", undefined],
+  [
+    "/routing/filter",
+    "test-as-path-regexp",
+    "review_routing_filter",
+    "request.path",
+    "result",
+    "test",
+  ],
+  [
+    "/routing/filter",
+    "filter-wizard",
+    "review_routing_filter",
+    "request.chain",
+    "result",
+    "wizard",
+  ],
+] as const)(
+  "discover %s/%s without running the routing command",
+  async (menu, operation, tool, selector_key, name, review) => {
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation })),
+    );
+    expect(doc.monitor).toEqual({
+      tool,
+      selector_key,
+      id_required: false,
+      fixed_arguments: review
+        ? { request: { operation: review, as_value: true } }
+        : { as_value: true },
+    });
+    expect(doc.fields).toEqual([{ name }]);
+    if (review === "wizard") expect(doc.warning).toContain("creates a rule");
+    expect(bindings(`${menu}/${operation}`, [])[0]?.fields).toContain("as-value");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ["run_routeros_service_action", "/routing/filter/sync", "confirm_action"],
+  ["run_routeros_health_check", "/routing/nexthop/dump-dot", "confirm_target"],
+])("empty routing result from %s still needs confirmation", async (tool, action, key) => {
+  const args = { action, as_value: true, [key]: action };
+  expect(await run(tool, { ...args, [key]: "wrong" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  expect(bindings(action, [])[0]?.fields).toContain("as-value");
+  command
+    .mockResolvedValueOnce("[]\r\n")
+    .mockResolvedValueOnce('{"private":true}')
+    .mockResolvedValueOnce("error - contact MikroTik support and send a supout file (3)");
+  expect(await run(tool, args)).toBe("[]");
+  expect(command.mock.calls[0]![0]).toContain(`${action.replaceAll("/", " ").trim()} as-value]]`);
+  expect(await run(tool, args)).toMatch(/^Error:/);
+  expect(await run(tool, args)).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
 test("Netinstall clear as-value checks for new requests and never forwards device output", async () => {
   const action = "/tool/netinstall/devices/clear";
   const clear = () =>

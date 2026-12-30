@@ -330,7 +330,9 @@ const serviceActionInput = {
   as_value: z
     .boolean()
     .optional()
-    .describe("Netinstall devices clear only. Return the verified remaining count as JSON."),
+    .describe(
+      "Return the verified Netinstall remaining count or the empty routing filter sync result as JSON.",
+    ),
   download_beta: z.boolean().optional().describe("Local download-all only. Include beta releases."),
   reboot_after_download: z
     .boolean()
@@ -1896,8 +1898,9 @@ export const itemTools: ToolModule = [
         .object(serviceActionInput)
         .parse(input);
       const clearDevices = action === "/tool/netinstall/devices/clear";
-      if (!clearDevices && as_value !== undefined)
-        return "Error: as_value applies only to Netinstall devices clear.";
+      const sync = action === "/routing/filter/sync";
+      if (!clearDevices && !sync && as_value !== undefined)
+        return "Error: as_value applies only to Netinstall devices clear or routing filter sync.";
       const download = action === "/system/package/local-update/download-all";
       if (!download && (download_beta !== undefined || reboot_after_download !== undefined))
         return "Error: Package download options apply only to local-update/download-all.";
@@ -1912,11 +1915,19 @@ export const itemTools: ToolModule = [
         cmd
           .bool("download-beta", download_beta ?? false)
           .bool("reboot-after-download", reboot_after_download ?? false);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, {
-        maxMs: 30000,
-      });
+      const raw = await executeMikrotikCommand(
+        sync && as_value ? cmd.jsonResult(true) : cmd.build(),
+        ctx,
+        {
+          maxMs: 30000,
+        },
+      );
       if (looksLikeError(raw))
         return "Error: RouterOS rejected the service operation. Verify device support and permissions.";
+      if (sync && as_value)
+        return raw.trim() === "[]"
+          ? "[]"
+          : "Error: Unexpected sync result. Inspect the router before retrying.";
       if (clearDevices) {
         const count = await executeMikrotikCommand(
           "/tool netinstall devices print count-only",

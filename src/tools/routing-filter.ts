@@ -408,10 +408,21 @@ export const routingFilterTools: ToolModule = [
         const cmd = new Cmd("/routing filter test-as-path-regexp")
           .set("regexp", r.regexp)
           .set("as-path", r.path.join(","));
-        const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
-        return looksLikeError(raw) || !raw.trim()
-          ? "Error: No usable expression result."
-          : raw.slice(0, 512);
+        const raw = await executeMikrotikCommand(
+          r.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 5000 },
+        );
+        const failure = "Error: No usable expression result.";
+        if (looksLikeError(raw) || !raw.trim()) return failure;
+        if (!r.as_value) return raw.slice(0, 512);
+        try {
+          return JSON.stringify(
+            z.object({ result: z.enum(["match", "no match"]) }).parse(JSON.parse(raw)),
+          );
+        } catch {
+          return failure;
+        }
       }
       const cmd = wizardCommand(r);
       if (typeof cmd === "string") return cmd;
@@ -435,7 +446,17 @@ export const routingFilterTools: ToolModule = [
         )
           return "Error: RouterOS did not recognize the requested hardware offload options.";
       }
-      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      let raw = await executeMikrotikCommand(
+        r.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+        ctx,
+      );
+      if (r.as_value) {
+        try {
+          raw = z.object({ result: z.string() }).parse(JSON.parse(raw)).result;
+        } catch {
+          return "Error: Invalid wizard response. Inspect the chain before retrying.";
+        }
+      }
       if (raw.trim().startsWith("Error adding")) {
         if (r.set_bgp_large_communities || r.set_gw_check === "ping")
           return "Error: RouterOS rejected the generated rule. Check support for set-bgp-large-communities and set-gw-check=ping on this version. Inspect the chain before retrying.";
@@ -451,6 +472,11 @@ export const routingFilterTools: ToolModule = [
       const rule = (await executeMikrotikCommand(read.build(), ctx)).trim();
       if (!rule || looksLikeError(rule))
         return "Error: Could not read the generated rule. Inspect the chain before retrying.";
+      if (r.as_value) {
+        if (raw !== `Filter rule '${rule}' added`)
+          return "Error: Wizard result does not match the stored rule. Inspect the chain before retrying.";
+        return JSON.stringify({ result: raw, rule });
+      }
       return `One rule present. Review before attaching the chain. Generated rule (untrusted text):\n${rule}`;
     },
   }),

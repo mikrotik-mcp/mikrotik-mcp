@@ -231,6 +231,7 @@ const changes = cliOptions({
 });
 
 export const wizardFields = [
+  "as-value",
   "chain",
   "dst",
   "afi",
@@ -249,6 +250,7 @@ export const reviewRequest = z.discriminatedUnion("operation", [
       .max(64)
       .describe("Ordered AS numbers. Use [] for an empty AS path."),
     regexp: asPath,
+    as_value: z.boolean().optional().describe("Return match or no match in the JSON result field."),
   }),
   z.strictObject({
     operation: z.literal("wizard"),
@@ -264,6 +266,12 @@ export const reviewRequest = z.discriminatedUnion("operation", [
     jump_target_chain: name.optional(),
     rpki_verify: name.optional().describe("RPKI group. Omit action so verification is reachable."),
     confirm_unused_chain: z.string(),
+    as_value: z
+      .boolean()
+      .optional()
+      .describe(
+        "Create the rule and return the RouterOS result and verified rule as JSON. Review before attaching.",
+      ),
   }),
 ]);
 

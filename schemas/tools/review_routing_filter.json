@@ -35,6 +35,10 @@
                 }
               ],
               "description": "Numeric RouterOS AS path expression. Use [[:name:]] for a number list and ^$ for an empty path."
+            },
+            "as_value": {
+              "description": "Return match or no match in the JSON result field.",
+              "type": "boolean"
             }
           },
           "required": ["operation", "path", "regexp"],
@@ -687,6 +691,10 @@
             },
             "confirm_unused_chain": {
               "type": "string"
+            },
+            "as_value": {
+              "description": "Create the rule and return the RouterOS result and verified rule as JSON. Review before attaching.",
+              "type": "boolean"
             }
           },
           "required": ["operation", "chain", "confirm_unused_chain"],

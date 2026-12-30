@@ -30,6 +30,22 @@ test.each([
   ).toContain("match");
   expect(command.mock.calls[0]?.[0]).toBe(`/routing filter test-as-path-regexp ${args}`);
 });
+test("structured AS path results preserve a negative match and exclude unexpected fields", async () => {
+  const runTest = () =>
+    run("review_routing_filter", {
+      request: { operation: "test", regexp: "64512", path: [64513], as_value: true },
+    });
+  for (const result of ["match", "no match"]) {
+    command.mockResolvedValueOnce(JSON.stringify({ result, private: "ignored" }));
+    expect(await runTest()).toBe(JSON.stringify({ result }));
+  }
+  expect(command.mock.calls[0]![0]).toContain("regexp=64512 as-path=64513 as-value]]");
+  for (const bad of ["true", '{"result":"unknown"}', "bad command"]) {
+    command.mockResolvedValueOnce(bad);
+    expect(await runTest()).toMatch(/^Error:/);
+  }
+});
+
 test("rejects malformed number lists and unsupported repetition before I/O", async () => {
   for (const regexp of [
     " ",
@@ -72,6 +88,30 @@ const wizard = (input: Record<string, unknown>) =>
   run("review_routing_filter", {
     request: { operation: "wizard", chain, confirm_unused_chain: chain, ...input },
   });
+
+test("structured wizard checks the stored rule and never repeats a write after an ambiguous reply", async () => {
+  const input = { prefix: "192.0.2.0/24", action: "reject", as_value: true };
+  const rule = "if (dst == 192.0.2.0/24 && afi ipv4) { reject; }";
+  const result = `Filter rule '${rule}' added`;
+  for (const stored of [rule, "accept;"]) {
+    command
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce(JSON.stringify({ result, extra: true }))
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(stored);
+    const output = await wizard(input);
+    if (stored === rule) expect(output).toBe(JSON.stringify({ result, rule }));
+    else expect(output).toContain("Inspect the chain");
+  }
+  for (const bad of ["[]", '{"result":"Error adding rule"}']) {
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce(bad);
+    expect(await wizard(input)).toContain("Inspect the chain");
+  }
+  expect(
+    command.mock.calls.filter(([cmd]) => cmd.includes("action=reject as-value]]")),
+  ).toHaveLength(4);
+  expect(command).toHaveBeenCalledTimes(12);
+});
 
 test.each([
   [

@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "as_value": {
-      "description": "Netinstall devices clear only. Return the verified remaining count as JSON.",
+      "description": "Return the verified Netinstall remaining count or the empty routing filter sync result as JSON.",
       "type": "boolean"
     },
     "download_beta": {

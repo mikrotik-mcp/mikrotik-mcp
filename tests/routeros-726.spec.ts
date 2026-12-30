@@ -6044,6 +6044,33 @@ test("PWR-LINE coordinator change binds one valid interface and mode", async () 
   );
 });
 
+test("routing discourse accepts mixed destinations and bounds redacted JSON without cutting the frame", async () => {
+  const tool = "get_routing_discourse";
+  for (const dsts of [
+    [],
+    Array.from({ length: 65 }, () => "192.0.2.1"),
+    ["::/0", "192.0.2.1;quit"],
+  ])
+    await expect(run(tool, { dsts })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const input = { dsts: ["192.0.2.0/24", "::/0"], raw: true, as_value: true };
+  command
+    .mockResolvedValueOnce(
+      JSON.stringify({ text: `password=secret\n${"x".repeat(9000)}`, extra: 1 }),
+    )
+    .mockResolvedValueOnce('{"text":""}')
+    .mockResolvedValueOnce('{"text":2}');
+  const out = JSON.parse(z.string().parse(await run(tool, input)));
+  expect(out.text).toHaveLength(8192);
+  expect(out.text).not.toContain("secret");
+  expect(out).toEqual({ text: expect.any(String), truncated: true });
+  expect(command.mock.calls[0]![0]).toContain(
+    "/routing discourse dsts=192.0.2.0/24,::/0 raw as-value]]",
+  );
+  expect(await run(tool, input)).toBe('{"text":""}');
+  expect(await run(tool, input)).toMatch(/^Error:/);
+});
+
 test("routing discourse validates one destination and bounds the response", async () => {
   await expect(run("get_routing_discourse", { dsts: "198.51.100.1;quit" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
