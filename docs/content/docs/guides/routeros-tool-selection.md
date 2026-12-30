@@ -203,6 +203,43 @@ The first three commands accept `duration` from 20ms through 5s, `freeze_frame_i
 }
 ```
 
+### Sample NTP peers and dashboard summaries
+
+For [NTP peers](https://manual.mikrotik.com/docs/cli-reference/system/ntp/monitor-peers/), use `describe_routeros_fields` with `menu: "/system/ntp"` and `operation: "monitor-peers"`. The default three-second sample includes address, delay, offset, jitter and stratum. To check poll intervals, use the following input for `invoke_tool`.
+
+```json
+{
+  "name": "inspect_routeros_metadata",
+  "arguments": {
+    "action": "/system/ntp/monitor-peers",
+    "duration": "1s",
+    "limit": 5,
+    "proplist": ["address", "hpoll", "ppoll", "stratum"]
+  }
+}
+```
+
+The limit counts peers. The JSON result is an array even for one peer. Use `as_value: false` for one line per peer. RouterOS reports poll intervals as powers of two in seconds. For example, `hpoll=6` means 64 seconds. Stratum 16 indicates an unsynchronized peer.
+
+For a [system summary](https://manual.mikrotik.com/docs/cli-reference/system/dashboard/show/) or [Wi-Fi summary](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show/), use `operation: "show"` with the corresponding dashboard menu. Pass the options inside `request`. Wi-Fi requires one stable interface ID, a list of IDs or the explicit value `"all"`. The result summarizes the selected interfaces together. On CHR without any Wi-Fi interfaces, the JSON result can be an empty array.
+
+```json
+{
+  "name": "read_routeros_dashboard",
+  "arguments": {
+    "request": {
+      "action": "/system/dashboard/show",
+      "proplist": ["uptime", "cpu-usage", "memory-usage"],
+      "duration": "2s",
+      "interval": "500ms",
+      "without_paging": true
+    }
+  }
+}
+```
+
+Use `as_value: true` for one JSON summary. RouterOS can return formatted strings for composite fields such as memory usage and bandwidth. Both dashboard summaries and NTP peers accept `duration`, `freeze_frame_interval` and `without_paging`. Only the dashboard summaries accept `once` and `interval`.
+
 ## Back up one certificate
 
 For [certificate export](https://manual.mikrotik.com/docs/cli-reference/certificate/export-certificate/), use `export_certificate` for a public PEM certificate or a public PKCS#12 file from a row without a private key.

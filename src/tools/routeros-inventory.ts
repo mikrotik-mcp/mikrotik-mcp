@@ -9,6 +9,8 @@ import {
   legacyRows,
 } from "../core/routeros-v6";
 import { z } from "zod";
+import { monitorOptions } from "./_monitor";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { tableFilters } from "../core/table-where";
@@ -29,6 +31,7 @@ import type { ToolModule } from "../core/registry";
 
 import {
   settingsFields,
+  summaryFields,
   inventoryFields,
   valueSourceMenus,
   tableQueryFields,
@@ -656,6 +659,22 @@ const metadataInput = {
     "/system/ntp/monitor-peers",
   ]),
   limit: z.number().int().min(1).max(50).default(10),
+  proplist: z
+    .array(z.enum(summaryFields["/system/ntp"]!.values.split(" ")))
+    .min(1)
+    .max(12)
+    .optional()
+    .describe(
+      "NTP only. Choose distinct metrics. Defaults to address, delay, offset, jitter and stratum.",
+    ),
+  duration: monitorOptions.duration.describe("NTP only. Collect for 20ms through 5s, default 3s."),
+  freeze_frame_interval: monitorOptions.freeze_frame_interval.describe(
+    "NTP only. Set the display refresh from 20ms through 30s.",
+  ),
+  without_paging: monitorOptions.without_paging.describe("NTP only. Disable console paging."),
+  as_value: monitorOptions.as_value.describe(
+    "NTP only. Return a JSON array by default. Use false for one line per peer with the same field and row limits.",
+  ),
   count_only: z
     .boolean()
     .default(false)
@@ -1512,11 +1531,35 @@ export const inventoryTools: ToolModule = [
     title: "Inspect restricted log, key and peer metadata",
     annotations: READ,
     description:
-      "Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. Peer monitoring lasts three seconds.",
+      "Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. For /system/ntp/monitor-peers select proplist and a duration up to 5s. Default 3s. The limit counts peers, including when a single peer is present.",
     inputSchema: metadataInput,
     async handler(input, ctx) {
-      const { action, limit, count_only } = z.object(metadataInput).parse(input);
-      const fields = metadataFields[action];
+      const {
+        action,
+        limit,
+        count_only,
+        proplist,
+        duration,
+        freeze_frame_interval,
+        without_paging,
+        as_value,
+      } = z.object(metadataInput).parse(input);
+      const peers = action === "/system/ntp/monitor-peers";
+      if (
+        !peers &&
+        [proplist, duration, freeze_frame_interval, without_paging, as_value].some(
+          (v) => v !== undefined,
+        )
+      )
+        return "Error: Sampling options require /system/ntp/monitor-peers.";
+      if (proplist && new Set(proplist).size !== proplist.length)
+        return "Error: Choose distinct NTP peer metrics.";
+      const [windowMs, refreshMs] = [duration, freeze_frame_interval].map((v) =>
+        v === undefined ? undefined : Number(routerOSDurationNanos(v)) / 1e6,
+      );
+      if ([windowMs, refreshMs].some((v) => v !== undefined && !Number.isInteger(v)))
+        return "Error: Use whole milliseconds for NTP sampling.";
+      const fields = proplist?.join(",") ?? metadataFields[action];
       const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`);
       if (count_only) {
         if (!action.endsWith("/print"))
@@ -1537,10 +1580,14 @@ export const inventoryTools: ToolModule = [
       }
       cmd.raw("as-value").set("proplist", fields);
       if (action.endsWith("monitor-data")) cmd.raw("once");
-      if (action.endsWith("monitor-peers")) cmd.set("duration", "3s");
+      if (peers)
+        cmd
+          .set("duration", windowMs ? `${windowMs}ms` : "3s")
+          .opt("freeze-frame-interval", refreshMs && `${refreshMs}ms`)
+          .raw(without_paging ? "without-paging" : undefined);
       // CHR returns a single NTP peer as an associative array. Picking it
       // directly would limit properties (sometimes just .id), not peers.
-      const normalizePeer = action.endsWith("monitor-peers")
+      const normalizePeer = peers
         ? ':if ([:typeof ($rows->0)]!="array") do={ :set rows {$rows} }; '
         : "";
       // :pick on an empty RouterOS array serializes as null, not [].
@@ -1559,7 +1606,19 @@ export const inventoryTools: ToolModule = [
               ),
             ),
           );
-          if (data.every((row) => Object.keys(row).length)) return JSON.stringify(data);
+          if (data.every((row) => Object.keys(row).length)) {
+            if (as_value === false)
+              return (
+                data
+                  .map((row) =>
+                    Object.entries(row)
+                      .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+                      .join(" "),
+                  )
+                  .join("\n") || "No NTP peers."
+              );
+            return JSON.stringify(data);
+          }
         }
       } catch {
         /* Drop raw key and log output. */

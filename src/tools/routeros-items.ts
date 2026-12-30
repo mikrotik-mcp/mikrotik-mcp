@@ -1033,10 +1033,23 @@ const wifiDashboardFilters = {
   time_start: wifiTimeBound,
   time_end: wifiTimeBound,
 };
+const dashboardSampling = {
+  ...monitorOptions,
+  proplist: monitorOptions.proplist.describe(
+    "Distinct public columns from describe_routeros_fields using the dashboard menu and operation=show.",
+  ),
+  as_value: monitorOptions.as_value.describe(
+    "Return a single JSON summary for the selection. Omit for text samples.",
+  ),
+};
 const dashboardInput = {
   request: z.discriminatedUnion("action", [
-    z.strictObject({ action: z.literal("/system/dashboard/show") }),
-    z.strictObject({ action: z.literal("/interface/wifi/dashboard/show"), id: wifiDashboardId }),
+    z.strictObject({ action: z.literal("/system/dashboard/show"), ...dashboardSampling }),
+    z.strictObject({
+      action: z.literal("/interface/wifi/dashboard/show"),
+      id: wifiDashboardId,
+      ...dashboardSampling,
+    }),
     z.strictObject({
       action: z.literal("/interface/wifi/dashboard/show-logs"),
       id: wifiDashboardId,
@@ -1547,7 +1560,7 @@ export const itemTools: ToolModule = [
     title: "Read a RouterOS dashboard or CMR device list",
     annotations: READ,
     description:
-      "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
+      "Read system or Wi-Fi summaries, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. For dashboard show, read once by default or set duration for up to 5s of text samples. Set proplist or as_value inside request. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
     inputSchema: dashboardInput,
     async handler(input, ctx) {
       const { request: r } = z.object(dashboardInput).parse(input);
@@ -1570,6 +1583,23 @@ export const itemTools: ToolModule = [
             return "Error: Expected one dashboard target.";
           cmd.set(r.action === "/cmr/device/wifi-logs" ? "numbers" : "number", r.id);
         }
+      }
+      if (
+        (r.action === "/system/dashboard/show" || r.action === "/interface/wifi/dashboard/show") &&
+        hasMonitorOptions(r)
+      ) {
+        const sample = await readMonitor(
+          r.action.slice(0, r.action.lastIndexOf("/")),
+          { ...r, id: undefined },
+          ctx,
+          {
+            show: cmd,
+          },
+        );
+        if (sample.length <= 8192) return sample;
+        return r.as_value
+          ? "Error: Dashboard JSON exceeds 8192 characters. Select fewer fields."
+          : sample.slice(0, 8192);
       }
       if (r.action === "/cmr/device/wifi-logs") cmd.opt("labels", r.labels);
       switch (r.action) {

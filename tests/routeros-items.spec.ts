@@ -426,6 +426,167 @@ test("diagnostics refuse unsupported flags, duplicate columns and ambiguous age 
   expect(command).not.toHaveBeenCalled();
 });
 
+test.each([
+  ["/system/ntp", "monitor-peers", "inspect_routeros_metadata", 12, "hpoll"],
+  ["/system/dashboard", "show", "read_routeros_dashboard", 15, "memory-usage"],
+  ["/interface/wifi/dashboard", "show", "read_routeros_dashboard", 31, "aps-total"],
+] as const)(
+  "discover %s summary columns with their actual argument paths",
+  async (menu, operation, tool, count, field) => {
+    const path = `${menu}/${operation}`,
+      wifi = menu.startsWith("/interface"),
+      dashboard = operation === "show";
+    const request = { menu, operation };
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
+    expect(doc.monitor).toEqual({
+      tool,
+      action: path,
+      id_required: wifi,
+      ...(wifi ? { selector_key: "request.id" } : {}),
+      ...(dashboard ? { fixed_arguments: { request: { action: path } } } : {}),
+    });
+    expect(doc.fields).toHaveLength(count);
+    expect(cliToolForQuery(path)).toBe(tool);
+    const routes = bindings(path, []);
+    expect(routes.map((b) => b.tool)).toEqual([tool]);
+    expect(new Set(routes[0]?.fields)).toEqual(
+      new Set([
+        "duration",
+        "freeze-frame-interval",
+        "without-paging",
+        "as-value",
+        "proplist",
+        ...(dashboard ? ["once", "interval"] : []),
+        ...(wifi ? ["interface"] : []),
+      ]),
+    );
+    command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
+    const live = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { ...request, live: true, field })),
+    );
+    expect(live.fields).toEqual([
+      { name: field, advertised: true, input_key: dashboard ? "request.proplist" : "proplist" },
+    ]);
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `input="/${menu.slice(1).replaceAll("/", " ")} ${operation} proplist="`,
+    );
+  },
+);
+
+test("NTP sampling limits rows before projection and preserves zero and blank values", async () => {
+  const tool = "inspect_routeros_metadata",
+    action = "/system/ntp/monitor-peers";
+  const a = {
+    action,
+    duration: "0.5s",
+    freeze_frame_interval: "0.1s",
+    without_paging: true,
+    limit: 1,
+    proplist: ["refid", "hpoll", "ppoll"],
+  };
+  const data = { refid: "", hpoll: 3, ppoll: 0 };
+  const raw = JSON.stringify([{ ...data, ".id": "*1", address: "192.0.2.1" }]);
+  command.mockResolvedValueOnce(raw).mockResolvedValueOnce(raw).mockResolvedValueOnce("[]");
+  expect(await run(tool, a)).toBe(JSON.stringify([data]));
+  const line = command.mock.calls[0]?.[0] ?? "";
+  expect(line).toContain(
+    "[/system ntp monitor-peers as-value proplist=refid,hpoll,ppoll duration=500ms freeze-frame-interval=100ms without-paging]",
+  );
+  expect(line).toContain("[:pick $rows 0 1]");
+  expect(line.indexOf(":set rows {$rows}")).toBeLessThan(line.indexOf("[:pick $rows"));
+  expect(await run(tool, { ...a, as_value: false })).toBe('refid="" hpoll=3 ppoll=0');
+  expect(await run(tool, { ...a, as_value: false })).toBe("No NTP peers.");
+});
+
+test("NTP options cannot widen other metadata reads or project arbitrary keys", async () => {
+  const tool = "inspect_routeros_metadata",
+    action = "/system/ntp/monitor-peers";
+  for (const other of [
+    "/user/ssh-keys/private/print",
+    "/container/log/print",
+    "/iot/mqtt/subscriptions/monitor-data",
+  ]) {
+    for (const args of [
+      { proplist: ["address"] },
+      { as_value: false },
+      { duration: "1s" },
+      { without_paging: true },
+      { freeze_frame_interval: "20ms" },
+    ]) {
+      expect(await run(tool, { action: other, ...args })).toMatch(/^Error:/);
+    }
+  }
+  for (const args of [{ proplist: ["type", "type"] }, { duration: "20.01ms" }])
+    expect(await run(tool, { action, ...args })).toMatch(/^Error:/);
+  for (const args of [
+    { proplist: ["private-key"] },
+    { duration: "6s" },
+    { freeze_frame_interval: "1ms" },
+  ])
+    await expect(run(tool, { action, ...args })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("dashboard show uses the verified Wi-Fi selection before sampling", async () => {
+  const tool = "read_routeros_dashboard",
+    action = "/interface/wifi/dashboard/show";
+  const request = {
+    action,
+    id: ["*9", "*A"],
+    duration: "900ms",
+    interval: "300ms",
+    proplist: ["ifaces", "ap-freqs"],
+    as_value: true,
+  };
+  const metrics = { ifaces: 2, "ap-freqs": ["2412:1", "5180:1"] };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce(JSON.stringify({ ...metrics, ".id": "*9", secret: "hidden" }));
+  expect(await run(tool, { request })).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(await run(tool, { request })).toBe(JSON.stringify(metrics));
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "[/interface wifi dashboard show interface=*9,*A duration=900ms interval=300ms as-value proplist=ifaces,ap-freqs]",
+  );
+  command.mockResolvedValueOnce("[]");
+  expect(await run(tool, { request: { ...request, id: "all" } })).toBe("[]");
+  expect(command.mock.calls[3]?.[0]).not.toContain("interface=");
+});
+
+test("system dashboard preserves formatted usage and uptime and rejects cross-menu controls", async () => {
+  const tool = "read_routeros_dashboard",
+    action = "/system/dashboard/show";
+  for (const args of [
+    { proplist: ["ifaces"] },
+    { once: true, duration: "1s" },
+    { duration: "5s", interval: "20ms" },
+    { interval: "100ms" },
+  ]) {
+    expect(await run(tool, { request: { action, ...args } })).toMatch(/^Error:/);
+  }
+  await expect(
+    run(tool, {
+      request: {
+        action: "/interface/wifi/dashboard/show-logs",
+        id: "all",
+        duration: "2s",
+        authorized_network: true,
+      },
+    }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const metrics = { uptime: "3w1d00:00:00", "memory-usage": "22MiB/128MiB", "cpu-usage": 0 };
+  command.mockResolvedValueOnce(JSON.stringify({ ...metrics, identity: "unselected" }));
+  expect(
+    await run(tool, { request: { action, proplist: Object.keys(metrics), as_value: true } }),
+  ).toBe(JSON.stringify(metrics));
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "[/system dashboard show once as-value proplist=uptime,memory-usage,cpu-usage]",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("[:tostr $val]");
+});
+
 test("disk traffic keeps sub-second I/O time and one verified target", async () => {
   const a = {
     action: "/disk/monitor-traffic",

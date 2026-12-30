@@ -874,6 +874,26 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
   },
 };
 
+// Peer and dashboard summaries expose different verbs and selection rules.
+export const summaryFields: Readonly<
+  Record<string, { operation: "show" | "monitor-peers"; values: string }>
+> = {
+  "/system/ntp": {
+    operation: "monitor-peers",
+    values: "type address refid stratum hpoll ppoll root-delay root-disp offset delay disp jitter",
+  },
+  "/system/dashboard": {
+    operation: "show",
+    values:
+      "model board-name identity version uptime cpu-usage memory-usage hdd-usage ether wifi total-bw uplink-bw ether-bw wifi-bw lte-bw",
+  },
+  "/interface/wifi/dashboard": {
+    operation: "show",
+    values:
+      "ifaces aps-total aps-run slaveaps-total aps-2g aps-5g aps-6g aps-be aps-ax aps-ac aps-n aps-ofdm stas-total stas-2ghz stas-5ghz stas-6ghz stas-open stas-wpa stas-wpa2 stas-wpa3 stas-eap stas-ft stas-be stas-ax stas-ac stas-n stas-ofdm bw-total-down bw-total-up ap-freqs sta-freqs",
+  },
+};
+
 export const counterMenus = [
   "/interface/ethernet/switch/qos/port",
   "/interface/pwr-line",

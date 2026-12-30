@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Cmd, hasConsoleError, quoted } from "../core/routeros";
-import { monitorFields, trafficMonitorFields } from "../core/routeros-menus";
+import { monitorFields, trafficMonitorFields, summaryFields } from "../core/routeros-menus";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { measurementTime } from "../core/schema";
@@ -64,8 +64,9 @@ export async function readMonitor(
     interface?: string;
   },
   ctx: ToolContext,
-  operation: "monitor" | "monitor-traffic" = "monitor",
+  source: "monitor" | "monitor-traffic" | { show: Cmd } = "monitor",
 ) {
+  const operation = typeof source === "string" ? source : "show";
   const a = options.parse(input);
   const { proplist, as_value, duration, interval, freeze_frame_interval } = a;
   const canonical =
@@ -74,7 +75,13 @@ export async function readMonitor(
       : menu === "/interface/wlan"
         ? "/interface/wireless"
         : menu;
-  const spec = (operation === "monitor-traffic" ? trafficMonitorFields : monitorFields)[canonical];
+  const dashboard = summaryFields[canonical];
+  const spec: (typeof monitorFields)[string] | undefined =
+    operation === "show"
+      ? dashboard?.operation === "show"
+        ? { values: dashboard.values, singleton: true }
+        : undefined
+      : (operation === "monitor-traffic" ? trafficMonitorFields : monitorFields)[canonical];
   if (!spec) return "Error: Unsupported monitor menu.";
   let id = input.id;
   const interfaces = spec.selector === "interfaces" ? input.interfaces : undefined;
@@ -123,7 +130,8 @@ export async function readMonitor(
     interfaces && as_value && proplist && !proplist.includes("name")
       ? ["name", ...proplist]
       : proplist;
-  const cmd = new Cmd(`${path} ${operation}`)
+  // Dashboard commands already carry the verified Wi-Fi interface selection.
+  const cmd = (typeof source === "string" ? new Cmd(`${path} ${operation}`) : source.show)
     .raw(interfaces ? trafficTargets(interfaces) : undefined)
     .opt("numbers", id)
     .raw(duration ? undefined : "once")
@@ -135,9 +143,11 @@ export async function readMonitor(
     .opt("proplist", columns?.join(","));
   const failure =
     "Error: RouterOS returned no usable monitor sample. Check the target and advertised fields.";
-  // Native disk JSON truncates sub-second I/O times on both 7.25.3 and 7.26rc4.
+  // Native JSON can truncate sub-second I/O times and turn long uptimes into dates.
   const read =
-    as_value && menu === "/disk" && operation === "monitor-traffic"
+    as_value &&
+    ((menu === "/disk" && operation === "monitor-traffic") ||
+      (menu === "/system/dashboard" && operation === "show"))
       ? new Cmd(`:local sample [${cmd.build()}];`)
           .raw(
             ':foreach key,val in=$sample do={ :if ([:typeof $val]="time") do={ :set ($sample->$key) [:tostr $val] } };',
@@ -157,6 +167,13 @@ export async function readMonitor(
     const text = proplist ? result.replace(/^[ \t]*;;;[^\r\n]*(?:\r?\n)?/gm, "") : result;
     return text.trim() ? redactSecrets(text) : failure;
   }
+  // An empty Wi-Fi dashboard returns [] when there are no configured interfaces.
+  if (
+    operation === "show" &&
+    menu === "/interface/wifi/dashboard" &&
+    /^\[\s*\]$/.test(result.trim())
+  )
+    return "[]";
   return monitorJSON(result, proplist ?? allowed, failure, interfaces);
 }
 

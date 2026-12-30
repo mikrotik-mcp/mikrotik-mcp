@@ -472,7 +472,10 @@
         "/system/ptp",
         "/interface/ethernet/switch/qos",
         "/queue",
-        "/system/resource"
+        "/system/resource",
+        "/system/ntp",
+        "/system/dashboard",
+        "/interface/wifi/dashboard"
       ]
     },
     "operation": {
@@ -489,7 +492,9 @@
         "monitor-slaves",
         "cell-monitor",
         "meshpoint-paths",
-        "show-capabilities"
+        "show-capabilities",
+        "monitor-peers",
+        "show"
       ]
     },
     "field": {

@@ -9569,7 +9569,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. Peer monitoring lasts three seconds.",
+      "description": "Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. For /system/ntp/monitor-peers select proplist and a duration up to 5s. Default 3s. The limit counts peers, including when a single peer is present.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9588,6 +9588,47 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "proplist": {
+            "description": "NTP only. Choose distinct metrics. Defaults to address, delay, offset, jitter and stratum.",
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "type",
+                "address",
+                "refid",
+                "stratum",
+                "hpoll",
+                "ppoll",
+                "root-delay",
+                "root-disp",
+                "offset",
+                "delay",
+                "disp",
+                "jitter"
+              ]
+            }
+          },
+          "duration": {
+            "description": "NTP only. Collect for 20ms through 5s, default 3s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "NTP only. Set the display refresh from 20ms through 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "NTP only. Disable console paging.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "NTP only. Return a JSON array by default. Use false for one line per peer with the same field and row limits.",
+            "type": "boolean"
           },
           "count_only": {
             "default": false,
@@ -9989,7 +10030,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
+      "description": "Read system or Wi-Fi summaries, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. For dashboard show, read once by default or set duration for up to 5s of text samples. Set proplist or as_value inside request. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10002,6 +10043,43 @@
                   "action": {
                     "type": "string",
                     "const": "/system/dashboard/show"
+                  },
+                  "once": {
+                    "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "interval": {
+                    "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "proplist": {
+                    "description": "Distinct public columns from describe_routeros_fields using the dashboard menu and operation=show.",
+                    "minItems": 1,
+                    "maxItems": 66,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9.-]{1,64}$"
+                    }
+                  },
+                  "as_value": {
+                    "description": "Return a single JSON summary for the selection. Omit for text samples.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action"],
@@ -10036,6 +10114,43 @@
                       }
                     ],
                     "description": "One /interface/wifi .id, a list of distinct IDs, or all to include every Wi-Fi interface."
+                  },
+                  "once": {
+                    "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "interval": {
+                    "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "proplist": {
+                    "description": "Distinct public columns from describe_routeros_fields using the dashboard menu and operation=show.",
+                    "minItems": 1,
+                    "maxItems": 66,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9.-]{1,64}$"
+                    }
+                  },
+                  "as_value": {
+                    "description": "Return a single JSON summary for the selection. Omit for text samples.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action", "id"],
@@ -16959,7 +17074,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths or show-capabilities to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17433,7 +17548,10 @@
               "/system/ptp",
               "/interface/ethernet/switch/qos",
               "/queue",
-              "/system/resource"
+              "/system/resource",
+              "/system/ntp",
+              "/system/dashboard",
+              "/interface/wifi/dashboard"
             ]
           },
           "operation": {
@@ -17450,7 +17568,9 @@
               "monitor-slaves",
               "cell-monitor",
               "meshpoint-paths",
-              "show-capabilities"
+              "show-capabilities",
+              "monitor-peers",
+              "show"
             ]
           },
           "field": {

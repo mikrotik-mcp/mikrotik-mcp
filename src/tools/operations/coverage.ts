@@ -97,7 +97,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/wireless/wps-push-button": "numbers",
   "/iot/mqtt/subscriptions/monitor-data": "as-value proplist once",
   "/ip/cloud/back-to-home-user/show-client-config": "number as-value",
-  "/system/ntp/monitor-peers": "as-value proplist duration",
+  "/system/ntp/monitor-peers": "as-value proplist duration freeze-frame-interval without-paging",
   "/system/package/disable": "numbers",
   "/system/package/enable": "numbers",
   "/system/package/uninstall": "numbers",
@@ -304,7 +304,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/container/restart": "number",
   "/interface/pwr-line/configure": "plc-cco-selection-mode network-key network-password",
   "/interface/pwr-line/upgrade-firmware": "firmware-file pib-file",
-  "/interface/wifi/dashboard/show": "interface once",
+  "/interface/wifi/dashboard/show":
+    "interface once duration interval freeze-frame-interval without-paging proplist as-value",
   "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters} duration as-value proplist`,
   "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters} duration as-value proplist`,
   "/ip/hotspot/setup":
@@ -323,7 +324,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/routing/route/enable": "numbers",
   "/routing/route/disable": "numbers",
   "/routing/discourse": "dsts select chain raw",
-  "/system/dashboard/show": "once",
+  "/system/dashboard/show":
+    "once duration interval freeze-frame-interval without-paging proplist as-value",
   "/system/resource/hardware/power-reset": "bus duration",
   "/system/swos/load-config": "file",
   "/system/swos/password": "new-password confirm-new-password",
