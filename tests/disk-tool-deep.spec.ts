@@ -219,16 +219,24 @@ test("disk listing distinguishes unsupported menu, empty inventory and filtered 
 test("format is blocked without explicit confirmation and redacts returned secrets", async () => {
   expect(await call("format_disk", { slot: "usb1", confirm: false })).toContain("not confirmed");
   expect(execute).not.toHaveBeenCalled();
-  execute.mockResolvedValueOnce("code").mockResolvedValueOnce("format started");
+  execute
+    .mockResolvedValueOnce("code")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("format started");
   expect(await call("format_disk", { slot: "usb1", confirm: true, file_system: "ext4" })).toContain(
     "Formatting disk",
   );
-  expect(execute.mock.calls[1][0]).toBe("/disk format usb1 file-system=ext4");
-  execute.mockResolvedValueOnce("code").mockResolvedValueOnce("failure: cannot format");
+  expect(execute.mock.calls[2][0]).toBe(
+    "/disk format numbers=[find where .id=*F and slot=usb1] file-system=ext4",
+  );
+  execute
+    .mockResolvedValueOnce("code")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("failure: cannot format");
   expect(await call("format_disk", { slot: "usb1", confirm: true })).toMatchObject({
     isError: true,
   });
-  expect(execute).toHaveBeenCalledTimes(4);
+  expect(execute).toHaveBeenCalledTimes(6);
 });
 
 test("property and share updates skip no-ops and verify successful writes", async () => {
@@ -282,12 +290,15 @@ test("probes only, then formats once with the supported spelling", async () => {
   const args = { slot: "usb1", confirm: true };
   execute.mockResolvedValueOnce("bad command name disk");
   expect(await call("format_disk", args)).toContain("not available");
-  execute.mockResolvedValueOnce("bad command name format").mockResolvedValueOnce("code");
+  execute
+    .mockResolvedValueOnce("bad command name format")
+    .mockResolvedValueOnce("code")
+    .mockResolvedValueOnce("*F");
   await call("format_disk", args);
-  expect(execute.mock.calls[3][0]).toBe("/disk format-drive usb1");
+  expect(execute.mock.calls[4][0]).toBe("/disk format-drive *F");
   execute.mockResolvedValueOnce("syntax error");
   expect(await call("format_disk", args)).toMatchObject({ isError: true });
-  expect(execute).toHaveBeenCalledTimes(5);
+  expect(execute).toHaveBeenCalledTimes(6);
 });
 test("mount changes require one slot and a matching independent read", async () => {
   const args = { slot: "usb1-part1", mount_filesystem: false };
@@ -438,7 +449,10 @@ test("disk renames check slot collisions and verify the original ID", async () =
 });
 
 test("format uses a single supported verb and never falls back after a write", async () => {
-  execute.mockResolvedValueOnce("code").mockResolvedValueOnce("failure: unsupported file system");
+  execute
+    .mockResolvedValueOnce("code")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("failure: unsupported file system");
   expect(
     await call("format_disk", {
       slot: "usb1",
@@ -447,18 +461,18 @@ test("format uses a single supported verb and never falls back after a write", a
       mbr_partition_table: false,
     }),
   ).toMatchObject({ isError: true });
-  expect(execute.mock.calls[1][0]).toBe(
-    "/disk format usb1 file-system=btrfs mbr-partition-table=no",
+  expect(execute.mock.calls[2][0]).toBe(
+    "/disk format numbers=[find where .id=*F and slot=usb1] file-system=btrfs mbr-partition-table=no",
   );
-  expect(execute).toHaveBeenCalledTimes(2);
+  expect(execute).toHaveBeenCalledTimes(3);
 });
 test("discard refuses filesystem options and a non-unique target", async () => {
   const input = { slot: "usb1", confirm: true, file_system: "discard" };
   expect(await call("format_disk", { ...input, label: "volume" })).toContain("Error:");
   expect(execute).not.toHaveBeenCalled();
-  execute.mockResolvedValueOnce("2");
+  execute.mockResolvedValueOnce("code").mockResolvedValueOnce("*1;*2");
   expect(await call("format_disk", input)).toContain("Error:");
-  expect(execute).toHaveBeenCalledTimes(1);
+  expect(execute).toHaveBeenCalledTimes(2);
 });
 test("disk output redacts server and client credentials and encryption material", async () => {
   for (const name of ["get_disk", "list_disks"]) {

@@ -1015,6 +1015,19 @@ For [mesh traceroute](https://manual.mikrotik.com/docs/cli-reference/interface/m
 
 In `manage_cmr_operation`, set `request.action` to the supported `/cmr/client/push-button` or `/cmr/push-button` path. Pairing can grant access. Use one exact interface name in `request.interface` or an array of names. Arrays also accept interface lists, so verify their current membership before confirming. For arrays or sampling options, copy the complete preview command into `confirm_target`. Use `request.as_value=true` for state and error details. Select `peer` or `peer-id` explicitly in `request.proplist` when needed. A discovery sample does not establish that pairing succeeded.
 
+## Copy or format a disk
+
+Both operations overwrite storage. Verify the physical destination and backup first. Use `describe_routeros_fields` on `/disk` with `operation="copy"` or `operation="format"` to inspect the output fields without writing.
+
+For [disk copies](https://manual.mikrotik.com/docs/cli-reference/disk/copy/), choose `check_router_storage` with `request.action="copy-disk"`. Supply `source`, `destination` and `backup_verified=true` inside `request`. Both slots must be idle and unmounted without child partitions. An unrecognized filesystem can still contain valuable data. Use `action="copy"` for the separate SFTP operation between preallocated scratch files.
+
+- Specify `bytes`, `src_offset` and `dst_offset` in bytes. Offsets default to zero. Omitting `bytes` copies the remaining source range. In `confirm_target` repeat the action, both slots, the exact byte count and both offsets, for example `copy-disk pcie1 pcie2 4096 512 1024`.
+- Set `request.as_value=true` to receive the byte counts in `status`. For a complete copy, omit `once` and `duration`. Both require `allow_partial=true` because they can leave a partially overwritten disk. Use `interval` only with `duration`. Check the destination independently before another write.
+
+For [formatting](https://manual.mikrotik.com/docs/cli-reference/disk/format/), `format_disk` requires a unique `slot` and `confirm=true`. Use `as_value=true` for the `output` rows. The tool checks the filesystem and requested label on the same slot or on the new MBR partition. FAT32 stores the label in uppercase. A time limit can end observation before formatting finishes. Check `list_disks` before retrying.
+
+Both operations support `duration`, `freeze_frame_interval` and `without_paging` on compatible releases. Use the same input level as `as_value`. The older `format-drive` command and legacy encryption options cannot return progress through this tool.
+
 ## Identify or read several disks
 
 Use `run_routeros_hardware_task` with [`/disk/blink`](https://manual.mikrotik.com/docs/cli-reference/disk/blink/) to identify disks on hardware with slot LEDs. For a [read test](https://manual.mikrotik.com/docs/cli-reference/disk/test/), select stable IDs from the same `/disk` listing. For example, preview a three-second read on two devices with this request.

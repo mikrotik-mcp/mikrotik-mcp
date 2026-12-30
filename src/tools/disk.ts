@@ -16,6 +16,8 @@ import { sizePattern, exactByteCount } from "../core/routeros-parse";
 import { addSelectors } from "./_create-rule";
 import { prepareSelectorChange } from "./_checked-write";
 import { rowId } from "./_row-operation";
+import { applyProgress, progressOptions } from "./_update-check";
+import { hasMonitorOptions } from "./_monitor";
 import { cliOptions } from "./_cli-options";
 import { executeMikrotikCommand, withDeviceSftp } from "../core/connector";
 import { resolveDeviceName } from "../core/runtime";
@@ -88,9 +90,10 @@ async function availableDisk(slot: string, ctx: ToolContext, minimumSize = 0, so
   const disk = new Cmd("/disk print count-only where")
     .set("slot", slot)
     .raw(
-      "and mounted=no and disabled=no and raid-master=none and swap=no and nvme-tcp-export=no and iscsi-export=no and block-device=yes and !acquired and !formatting and !raid-member and !encrypted and !guid-partition-table and !self-encrypted-and-locked",
+      "and mounted=no and disabled=no and raid-master=none and !swap and !swap-enabled and nvme-tcp-export=no and iscsi-export=no and block-device=yes and !acquired and !formatting and !raid-member and !encrypted and !guid-partition-table and !self-encrypted-and-locked",
     )
-    .raw(source ? undefined : 'and fs="-"')
+    // Older releases omit fs on empty drives. Modern builds report a dash.
+    .raw(source ? undefined : 'and (fs="-" or !fs)')
     .raw(`and size>=${minimumSize}`);
   const children = new Cmd("/disk print count-only where").set("parent", slot);
   return (
@@ -568,8 +571,14 @@ export const diskTools: ToolModule = [
     title: "Format Disk (Destructive Erase)",
     annotations: DANGEROUS,
     description:
-      "PERMANENTLY ERASE a disk or partition identified by slot. Requires confirm=true. Select a filesystem or explicitly request a wipe or discard operation. Btrfs and XFS require the storage package. Partition size, NTFS and encryption options are legacy inputs and are rejected on 7.25 and later.",
+      "PERMANENTLY ERASE a disk or partition identified by slot. Requires confirm=true. Select a filesystem or explicitly request a wipe or discard operation. Btrfs and XFS require the storage package. Partition size, NTFS and encryption options are legacy inputs and are rejected on 7.25 and later. Omit duration to wait for completion. Never repeat an unconfirmed format automatically.",
     inputSchema: {
+      duration: progressOptions.duration,
+      freeze_frame_interval: progressOptions.freeze_frame_interval,
+      without_paging: progressOptions.without_paging,
+      as_value: progressOptions.as_value.describe(
+        "Return format output rows. A time limit can end observation before formatting completes.",
+      ),
       slot: diskName.regex(/^[^,\r\n]+$/, "Select a single disk slot"),
       file_system: z
         .enum([
@@ -587,7 +596,7 @@ export const diskTools: ToolModule = [
         .optional()
         .describe("Wipe and discard erase data without creating a filesystem"),
       mbr_partition_table: z.boolean().optional().describe("Create an MBR partition table"),
-      label: z.string().optional().describe("Volume label"),
+      label: z.string().optional().describe("Volume label. FAT32 stores labels in uppercase."),
       partition_size: z
         .string()
         .optional()
@@ -611,24 +620,21 @@ export const diskTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: Unsupported legacy format option. Nothing was formatted.";
-      if (
+      const erase =
         a.file_system &&
-        ["wipe", "wipe-quick", "discard", "discard-secure"].includes(a.file_system)
-      ) {
-        if (
-          a.label !== undefined ||
+        ["wipe", "wipe-quick", "discard", "discard-secure"].includes(a.file_system);
+      if (
+        erase &&
+        (a.label !== undefined ||
           a.mbr_partition_table !== undefined ||
           a.partition_size !== undefined ||
           a.encryption !== undefined ||
-          a.encryption_password !== undefined
-        )
-          return "Error: Do not combine a wipe or discard with filesystem options.";
-        const count = await executeMikrotikCommand(
-          `/disk print count-only where slot=${quoted(a.slot)}`,
-          ctx,
-        );
-        if (count.trim() !== "1") return "Error: Expected one exact disk slot. Nothing was erased.";
-      }
+          a.encryption_password !== undefined)
+      )
+        return "Error: Do not combine a wipe or discard with filesystem options.";
+      const progress = hasMonitorOptions(a);
+      if (progress && (a.encryption !== undefined || a.encryption_password !== undefined))
+        return "Error: Progress is unavailable with legacy encryption options.";
       // Probe syntax without the passphrase. Never retry a destructive command.
       const probe = async (verb: string) =>
         (
@@ -651,20 +657,74 @@ export const diskTools: ToolModule = [
         };
       if (
         verb === "format-drive" &&
-        (a.mbr_partition_table !== undefined ||
+        (progress ||
+          a.mbr_partition_table !== undefined ||
           (a.file_system && !["ext4", "exfat", "fat32", "ntfs"].includes(a.file_system)))
       )
         return "Error: Unsupported legacy format operation. Nothing was formatted.";
-      const cmd = new Cmd(`/disk ${verb} ${quoteValue(a.slot)}`)
+      // Resolve an exact slot, never a partial name, CLI ordinal or list.
+      const find = new Cmd("/disk find where").set("slot", a.slot);
+      const id = rowId.safeParse(
+        (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim(),
+      );
+      if (!id.success) return "Error: Expected one exact disk slot. Nothing was erased.";
+      const match = new Cmd("find where").set(".id", id.data).raw("and").set("slot", a.slot);
+      const cmd = new Cmd(`/disk ${verb}`)
+        .raw(verb === "format-drive" ? id.data : `numbers=[${match.build()}]`)
         .opt("file-system", a.file_system)
         .bool("mbr-partition-table", a.mbr_partition_table)
         .opt("label", a.label)
         .opt("partition-size", a.partition_size)
         .opt("encryption", a.encryption)
-        .opt("encryption-password", a.encryption_password)
-        .build();
+        .opt("encryption-password", a.encryption_password);
 
-      const result = await diskWrite(cmd, ctx);
+      if (progress) {
+        const invalid = applyProgress(cmd, { ...a, as_value: true }, "wait");
+        if (invalid) return invalid;
+        const uncertain = "Error: Disk format unconfirmed. Check the disk before retrying.";
+        try {
+          const raw = await executeMikrotikCommand(cmd.jsonResult(true), ctx, { maxMs: 60000 });
+          const rows = z
+            .array(z.object({ output: z.string() }))
+            .min(1)
+            .parse(JSON.parse(raw));
+          const lines = rows.map((row) => redactSecrets(row.output));
+          if (
+            lines.some((line) =>
+              /\b(?:error|failed|failure|unable to|not supported|cannot|denied)\b|\[y\/n\]/i.test(
+                line,
+              ),
+            )
+          )
+            return uncertain;
+          const last = lines.at(-1)!.trim();
+          // 7.17.2 ends with the formatter's message. Intermediate steps also say "done".
+          const done =
+            /(?:^|: )format done$/i.test(last) ||
+            /^(?:progress: done|Writing superblocks and filesystem accounting information: done|File system created successfully\.)$/i.test(
+              last,
+            ) ||
+            (erase && last.endsWith("(100%)"));
+          if (!done) return `${uncertain} Last output: ${last}`;
+          const check = new Cmd("/disk print count-only where");
+          if (a.mbr_partition_table) check.set("parent", a.slot);
+          else check.set(".id", id.data).raw("and").set("slot", a.slot);
+          check.raw("and !formatting and");
+          if (erase) check.raw('(fs="-" or !fs)');
+          else check.set("fs", a.file_system ?? "ext4");
+          if (a.label)
+            check
+              .raw("and")
+              .set("fs-label", a.file_system === "fat32" ? a.label.toUpperCase() : a.label);
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1") return uncertain;
+          return a.as_value
+            ? JSON.stringify(lines.map((output) => ({ output })))
+            : lines.join("\n");
+        } catch {
+          return uncertain;
+        }
+      }
+      const result = await diskWrite(cmd.build(), ctx);
       if (hasConsoleError(result) || looksLikeError(result) || /\[y\/n\]/i.test(result))
         return { isError: true, text: `Failed to format disk: ${redactSecrets(result)}` };
       return `Formatting disk '${a.slot}'…\n\n${redactSecrets(result)}`;
@@ -1292,7 +1352,7 @@ export const diskTools: ToolModule = [
     title: "Check an NVMe controller or copy a file or disk range",
     annotations: DANGEROUS,
     description:
-      "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0.",
+      "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0. For copy-disk, once and duration can interrupt the write. Omit both for a complete copy. Use as_value to return byte counts.",
     inputSchema: {
       request: z.discriminatedUnion("action", [
         z.strictObject({
@@ -1310,9 +1370,23 @@ export const diskTools: ToolModule = [
         }),
         z.strictObject({
           action: z.literal("copy-disk"),
+          ...progressOptions,
+          allow_partial: z
+            .literal(true)
+            .optional()
+            .describe(
+              "Required with once or duration. These can stop a write mid-copy and leave the destination incomplete.",
+            ),
           source: diskSlot,
           destination: diskSlot,
-          bytes: z.number().int().positive(),
+          bytes: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe(
+              "Omit to copy from src_offset to the end of the source disk. Confirm the exact remaining byte count.",
+            ),
           ...copyOffsets,
           backup_verified: z.literal(true),
         }),
@@ -1343,36 +1417,51 @@ export const diskTools: ToolModule = [
       }
       const src = r.src_offset ?? 0,
         dst = r.dst_offset ?? 0;
-      const target = [r.action, r.source, r.destination, r.bytes];
+      let length = r.bytes;
+      if (length === undefined) {
+        const disk = new Cmd("/disk find where").set("slot", r.source);
+        const size = (
+          await executeMikrotikCommand(`:put [/disk get [${disk.build()}] size]`, ctx)
+        ).trim();
+        if (!/^[1-9]\d*$/.test(size) || !Number.isSafeInteger(Number(size)) || Number(size) <= src)
+          return "Error: Could not establish the remaining source size.";
+        length = Number(size) - src;
+      }
+      const target = [r.action, r.source, r.destination, length];
       if (r.action === "copy-disk" || src || dst) target.push(src, dst);
       if (
         r.source === r.destination ||
         a.confirm_target !== target.join(" ") ||
-        !Number.isSafeInteger(src + r.bytes) ||
-        !Number.isSafeInteger(dst + r.bytes)
+        !Number.isSafeInteger(src + length) ||
+        !Number.isSafeInteger(dst + length)
       )
         return "Error: Confirm distinct endpoints and valid byte ranges.";
       if (r.action === "copy-disk") {
-        if (
-          !(await availableDisk(r.source, ctx, src + r.bytes, true)) ||
-          !(await availableDisk(r.destination, ctx, dst + r.bytes))
-        )
-          return "Error: Verify idle disk slots, capacity and a destination with no recognized filesystem.";
+        if ((r.duration || r.once) && !r.allow_partial)
+          return "Error: once and duration can stop a disk copy early. Omit both or explicitly set allow_partial=true.";
         const copy = new Cmd("/disk copy")
           .set("src", r.source)
           .set("dst", r.destination)
           .set("src-offset", src)
           .set("dst-offset", dst)
-          .set("size", r.bytes)
-          .raw("as-value");
+          // Pin the confirmed range even if a removable source changes size.
+          .set("size", length);
+        const invalid = applyProgress(copy, { ...r, as_value: true }, "wait");
+        if (invalid) return invalid;
+        if (
+          !(await availableDisk(r.source, ctx, src + length, true)) ||
+          !(await availableDisk(r.destination, ctx, dst + length))
+        )
+          return "Error: Verify idle disk slots, capacity and a destination with no recognized filesystem.";
         try {
           const raw = await executeMikrotikCommand(copy.jsonResult(true), ctx, { maxMs: 60000 });
-          const result: unknown = JSON.parse(raw);
-          if (
-            z.object({ status: z.literal(`${r.bytes} / ${r.bytes} (100%)`) }).safeParse(result)
-              .success
-          )
-            return `RouterOS reported ${r.bytes} bytes copied. Verify the destination independently.`;
+          const { status } = z.object({ status: z.string() }).parse(JSON.parse(raw));
+          if (status === `${length} / ${length} (100%)`)
+            return r.as_value
+              ? JSON.stringify({ status })
+              : `RouterOS reported ${length} bytes copied. Verify the destination independently.`;
+          if (/^\d+ \/ \d+ \(\d{1,3}%\)$/.test(status))
+            return `Error: Incomplete or unexpected disk copy (${status}). Inspect the destination before retrying.`;
         } catch {
           // A lost connection can leave a partially overwritten range.
         }

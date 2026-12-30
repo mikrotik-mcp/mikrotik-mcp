@@ -887,6 +887,8 @@ export const fixedReadFields: Readonly<
     }
   >
 > = {
+  "/disk/copy": { values: "status", selector: "request.source", action: "copy-disk" },
+  "/disk/format": { values: "output", selector: "slot" },
   "/certificate/sign": { values: "progress", selector: "name" },
   "/certificate/create-certificate-request": {
     values: "progress",

@@ -2138,3 +2138,35 @@ test.each([
     expect(command).not.toHaveBeenCalled();
   },
 );
+
+test.each([
+  ["copy", "check_router_storage", "request.source", "status"],
+  ["format", "format_disk", "slot", "output"],
+])(
+  "discovers disk %s output without touching storage",
+  async (operation, tool, selector_key, field) => {
+    const args = { menu: "/disk", operation };
+    const path = `/disk/${operation}`;
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", args)));
+    expect(doc.monitor).toMatchObject({
+      tool,
+      selector_key,
+      id_required: false,
+      fixed_arguments:
+        operation === "copy"
+          ? { request: { action: "copy-disk", as_value: true } }
+          : { as_value: true },
+    });
+    expect(doc.fields).toEqual([{ name: field }]);
+    expect(doc.warning).toBeTruthy();
+    expect(cliToolForQuery(path)).toBe(tool);
+    const fields = bindings(path, [])[0]?.fields;
+    expect(fields).toEqual(
+      expect.arrayContaining(["as-value", "duration", "freeze-frame-interval", "without-paging"]),
+    );
+    for (const arg of ["once", "interval"])
+      expect(fields?.includes(arg)).toBe(operation === "copy");
+    expect(await run("describe_routeros_fields", { ...args, live: true })).toMatch(/no proplist/);
+    expect(command).not.toHaveBeenCalled();
+  },
+);

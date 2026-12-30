@@ -3,6 +3,24 @@
   "title": "format_disk",
   "type": "object",
   "properties": {
+    "duration": {
+      "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "freeze_frame_interval": {
+      "description": "Display refresh from 20ms to 30s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "as_value": {
+      "description": "Return format output rows. A time limit can end observation before formatting completes.",
+      "type": "boolean"
+    },
     "slot": {
       "type": "string",
       "minLength": 1,
@@ -29,7 +47,7 @@
       "type": "boolean"
     },
     "label": {
-      "description": "Volume label",
+      "description": "Volume label. FAT32 stores labels in uppercase.",
       "type": "string"
     },
     "partition_size": {

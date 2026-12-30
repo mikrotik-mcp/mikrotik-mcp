@@ -160,7 +160,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/certificate/card-reinstall": "pin as-value",
   "/certificate/card-verify": "pin as-value",
   "/certificate/scep-server/otp/generate": "minutes-valid as-value",
-  "/disk/format": "file-system label mbr-partition-table numbers",
+  "/disk/format":
+    "file-system label mbr-partition-table numbers duration freeze-frame-interval as-value without-paging",
   "/dude/export-db": "backup-file",
   "/dude/import-db": "backup-file",
   "/file/copy": "number name",
@@ -236,7 +237,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "numbers device-to-add device-to-remove device-to-remove-id",
   "/disk/btrfs/filesystem/balance-start":
     "numbers data-profile data-usage metadata-profile metadata-usage system-profile system-usage",
-  "/disk/copy": "src dst src-offset dst-offset size",
+  "/disk/copy":
+    "src dst src-offset dst-offset size once duration interval freeze-frame-interval as-value without-paging",
   "/disk/nvme-discover": "address port host-name",
   "/container/kill": "number signal",
   "/container/save": "number file name commit",

@@ -220,7 +220,7 @@ test("native disk copy binds both offsets and requires a spare destination and f
     );
   }
   expect(command.mock.calls[0]?.[0]).toContain("size>=4608");
-  expect(command.mock.calls[2]?.[0]).toContain('fs="-" and size>=5120');
+  expect(command.mock.calls[2]?.[0]).toContain('(fs="-" or !fs) and size>=5120');
   expect(command.mock.calls.at(-1)?.[0]).toContain(
     "/disk copy src=pcie2 dst=pcie3 src-offset=512 dst-offset=1024 size=4096 as-value",
   );
@@ -244,3 +244,183 @@ test("NVMe health returns only the response count", async () => {
   ).toContain("responses");
   expect(command.mock.calls.at(-1)?.[0]).toContain("port=8009");
 });
+
+test("native copy never limits the write without explicit consent and reports partial bytes", async () => {
+  const invoke = (options: Record<string, unknown>) =>
+    run("check_router_storage", {
+      request: {
+        action: "copy-disk",
+        source: "sata1",
+        destination: "sata2",
+        backup_verified: true,
+        bytes: 4096,
+        as_value: true,
+        ...options,
+      },
+      confirm_target: "copy-disk sata1 sata2 4096 0 0",
+    });
+  for (const options of [
+    { once: true },
+    { duration: "200ms" },
+    { interval: "20ms" },
+    { once: true, allow_partial: true, duration: "200ms" },
+  ])
+    expect(await invoke(options)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const status of [
+    "512 / 4096 (12%)",
+    "2048 / 2048 (100%)",
+    "4096 / 4096 (100%)",
+    "token=private",
+  ]) {
+    command.mockReset();
+    for (const answer of ["1", "0", "1", "0", JSON.stringify({ status, token: "private" })])
+      command.mockResolvedValueOnce(answer);
+    const out = await invoke({
+      allow_partial: true,
+      duration: "1s",
+      interval: "250ms",
+      freeze_frame_interval: "50ms",
+      without_paging: true,
+    });
+    if (status.startsWith("4096")) expect(out).toBe(JSON.stringify({ status }));
+    else expect(out).toMatch(/^Error/);
+    expect(out).not.toContain("private");
+    expect(command.mock.calls[0]?.[0]).toContain("!swap and !swap-enabled");
+    expect(command.mock.calls[4]?.[0]).toContain(
+      "size=4096 duration=1000ms interval=250ms freeze-frame-interval=50ms without-paging as-value",
+    );
+    expect(command).toHaveBeenCalledTimes(5);
+  }
+});
+
+test("whole disk copy uses the remaining size and pins the confirmed range", async () => {
+  const input = {
+    request: {
+      action: "copy-disk",
+      source: "pcie1",
+      destination: "pcie2",
+      backup_verified: true,
+      src_offset: 512,
+      dst_offset: 1024,
+    },
+    confirm_target: "copy-disk pcie1 pcie2 4096 512 1024",
+  };
+  for (const size of ["512", "1048576", "1e4", "9007199254740993", ""]) {
+    command.mockReset().mockResolvedValueOnce(size);
+    expect(await run("check_router_storage", input)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledOnce();
+  }
+  command.mockReset();
+  for (const answer of ["4608", "1", "0", "1", "0", '{"status":"4096 / 4096 (100%)"}'])
+    command.mockResolvedValueOnce(answer);
+  expect(await run("check_router_storage", input)).toContain("4096 bytes copied");
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/disk get [/disk find where slot=pcie1] size]");
+  expect(command.mock.calls[5]?.[0]).toContain("src-offset=512 dst-offset=1024 size=4096 as-value");
+  expect(transfer).not.toHaveBeenCalled();
+});
+
+test("format requires one exact slot and confirms the filesystem on the new partition", async () => {
+  const input = {
+    slot: "usb 1",
+    file_system: "ext4",
+    label: "archive",
+    mbr_partition_table: true,
+    confirm: true,
+    as_value: true,
+    freeze_frame_interval: "100ms",
+    without_paging: true,
+  };
+  for (const id of ["", "0", "*1;*2"]) {
+    command.mockReset().mockResolvedValueOnce("code").mockResolvedValueOnce(id);
+    expect(await run("format_disk", input)).toMatch(/^Error/);
+    expect(command.mock.calls[1]?.[0]).toBe(':put [/disk find where slot="usb 1"]');
+    expect(command).toHaveBeenCalledTimes(2);
+  }
+  const rows = [
+    { output: "Creating journal: done", passphrase: "hidden" },
+    { output: "usb 1-part1: format done" },
+  ];
+  for (const count of ["0", "2", "1"]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("code")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce(JSON.stringify(rows))
+      .mockResolvedValueOnce(count);
+    const out = await run("format_disk", input);
+    if (count === "1") expect(out).toBe(JSON.stringify(rows.map(({ output }) => ({ output }))));
+    else expect(out).toMatch(/^Error/);
+    expect(command.mock.calls[2]?.[0]).toContain(
+      'numbers=[find where .id=*F and slot="usb 1"] file-system=ext4 mbr-partition-table=yes label=archive freeze-frame-interval=100ms without-paging as-value',
+    );
+    expect(command.mock.calls[3]?.[0]).toContain(
+      'parent="usb 1" and !formatting and fs=ext4 and fs-label=archive',
+    );
+    expect(command).toHaveBeenCalledTimes(4);
+  }
+});
+
+test("short, rejected and unparseable format outputs never trigger another write", async () => {
+  const args = { slot: "usb1", confirm: true, duration: "20ms", as_value: true };
+  for (const raw of [
+    '[{"output":"progress: 0%"}]',
+    '[{"output":"error: busy"},{"output":"format done"}]',
+    "[]",
+    "failure: busy",
+  ]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("code")
+      .mockResolvedValueOnce("*1")
+      .mockResolvedValueOnce(raw);
+    expect(await run("format_disk", args)).toMatch(/^Error/);
+    expect(command.mock.calls[2]?.[0]).toContain("duration=20ms as-value");
+    expect(command).toHaveBeenCalledTimes(3);
+  }
+  command
+    .mockReset()
+    .mockResolvedValueOnce("bad command name format")
+    .mockResolvedValueOnce("code");
+  expect(await run("format_disk", args)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("older format output can end in accounting information before independent verification", async () => {
+  command
+    .mockResolvedValueOnce("code")
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce(
+      '[{"output":"Writing superblocks and filesystem accounting information: done"}]',
+    )
+    .mockResolvedValueOnce("1");
+  expect(
+    await run("format_disk", { slot: "sata2", confirm: true, without_paging: true }),
+  ).toContain("accounting information: done");
+  expect(command.mock.calls[3]?.[0]).toContain(".id=*2 and slot=sata2 and !formatting and fs=ext4");
+});
+
+test.each([
+  ["fat32", "progress: done", "LABEL457"],
+  ["exfat", "File system created successfully.", "Label457"],
+])(
+  "timed %s format checks the stored label even without a modern final marker",
+  async (file_system, output, label) => {
+    command
+      .mockResolvedValueOnce("code")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce(JSON.stringify([{ output }]))
+      .mockResolvedValueOnce("1");
+    expect(
+      await run("format_disk", {
+        slot: "usb1",
+        confirm: true,
+        duration: "4s",
+        file_system,
+        label: "Label457",
+        as_value: true,
+      }),
+    ).toBe(JSON.stringify([{ output }]));
+    expect(command.mock.calls[3]?.[0]).toContain(`fs-label=${label}`);
+  },
+);

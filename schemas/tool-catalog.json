@@ -17304,7 +17304,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17824,6 +17824,8 @@
               "install",
               "update",
               "renew",
+              "copy",
+              "format",
               "sign",
               "create-certificate-request",
               "enable-ssl-certificate",
@@ -82583,11 +82585,29 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "PERMANENTLY ERASE a disk or partition identified by slot. Requires confirm=true. Select a filesystem or explicitly request a wipe or discard operation. Btrfs and XFS require the storage package. Partition size, NTFS and encryption options are legacy inputs and are rejected on 7.25 and later.",
+      "description": "PERMANENTLY ERASE a disk or partition identified by slot. Requires confirm=true. Select a filesystem or explicitly request a wipe or discard operation. Btrfs and XFS require the storage package. Partition size, NTFS and encryption options are legacy inputs and are rejected on 7.25 and later. Omit duration to wait for completion. Never repeat an unconfirmed format automatically.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return format output rows. A time limit can end observation before formatting completes.",
+            "type": "boolean"
+          },
           "slot": {
             "type": "string",
             "minLength": 1,
@@ -82614,7 +82634,7 @@
             "type": "boolean"
           },
           "label": {
-            "description": "Volume label",
+            "description": "Volume label. FAT32 stores labels in uppercase.",
             "type": "string"
           },
           "partition_size": {
@@ -83830,7 +83850,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0.",
+      "description": "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0. For copy-disk, once and duration can interrupt the write. Omit both for a complete copy. Use as_value to return byte counts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -83903,6 +83923,38 @@
                     "type": "string",
                     "const": "copy-disk"
                   },
+                  "once": {
+                    "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "interval": {
+                    "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+                    "type": "boolean"
+                  },
+                  "allow_partial": {
+                    "description": "Required with once or duration. These can stop a write mid-copy and leave the destination incomplete.",
+                    "type": "boolean",
+                    "const": true
+                  },
                   "source": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -83912,6 +83964,7 @@
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
                   },
                   "bytes": {
+                    "description": "Omit to copy from src_offset to the end of the source disk. Confirm the exact remaining byte count.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
@@ -83931,7 +83984,7 @@
                     "const": true
                   }
                 },
-                "required": ["action", "source", "destination", "bytes", "backup_verified"],
+                "required": ["action", "source", "destination", "backup_verified"],
                 "additionalProperties": false
               }
             ]

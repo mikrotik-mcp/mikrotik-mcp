@@ -71,6 +71,38 @@
               "type": "string",
               "const": "copy-disk"
             },
+            "once": {
+              "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+              "type": "boolean"
+            },
+            "duration": {
+              "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "interval": {
+              "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+              "type": "boolean"
+            },
+            "allow_partial": {
+              "description": "Required with once or duration. These can stop a write mid-copy and leave the destination incomplete.",
+              "type": "boolean",
+              "const": true
+            },
             "source": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -80,6 +112,7 @@
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
             },
             "bytes": {
+              "description": "Omit to copy from src_offset to the end of the source disk. Confirm the exact remaining byte count.",
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
@@ -99,7 +132,7 @@
               "const": true
             }
           },
-          "required": ["action", "source", "destination", "bytes", "backup_verified"],
+          "required": ["action", "source", "destination", "backup_verified"],
           "additionalProperties": false
         }
       ]
