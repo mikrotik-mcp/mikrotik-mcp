@@ -1112,7 +1112,14 @@ export const settingsOidMenus = new Set([
 
 // RouterOS reports device-dependent type labels such as bond, macvlan and vxlan.
 export const interfaceTypePattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-export const interfacePrintModes = ["brief", "detail", "terse", "value-list"] as const;
+export const nativePrintModes = ["brief", "detail", "terse", "value-list"] as const;
+export const routePrintModes = [...nativePrintModes, "stats"] as const;
+export const ipPrintModes = new Map<string, readonly string[]>([
+  ["/ip/address", nativePrintModes],
+  ["/ipv6/address", nativePrintModes],
+  ["/ip/route", routePrintModes],
+  ["/ipv6/route", routePrintModes],
+]);
 export const isisPrintModes = ["detail", "terse", "value-list"] as const;
 export const printModes = [
   "basic",
@@ -2534,6 +2541,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/interface/wireless/security-profiles/add", "create_wireless_security_profile"],
   ["/iot/mqtt/publish", "publish_iot_mqtt"],
   ["/ip/address/add", "add_ip_address"],
+  ["/ip/address/print", "list_ip_addresses"],
   ["/ip/address/remove", "remove_ip_address"],
   ["/ip/address/set", "update_ip_address"],
   ["/ip/cloud/force-update", "force_cloud_update"],

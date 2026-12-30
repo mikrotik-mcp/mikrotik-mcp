@@ -29598,11 +29598,25 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address substring (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags, and `.id`.",
+      "description": "Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address pattern (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags and IDs by default.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+            "type": "boolean"
+          },
+          "exact_address": {
+            "description": "Exact address and prefix. Omit address_filter.",
+            "type": "string",
+            "minLength": 1
+          },
           "interface_filter": {
             "type": "string"
           },
@@ -32412,11 +32426,32 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv4 routes from `/ip route` with optional filters — the primary tool for inspecting what routes the router knows. `dst_filter` and `gateway_filter` do substring matching; `routing_table_filter` and `distance_filter` do exact matching; `active_only`/`disabled_only`/`dynamic_only`/`static_only` are boolean flags. For a table-scoped view of active routes use get_routing_table; for counts and summary stats use get_route_statistics; for IPv6 use list_ipv6_routes. Returns all matching route entries.",
+      "description": "Lists IPv4 routes from `/ip route` with optional filters — the primary tool for inspecting what routes the router knows. `dst_filter` and `gateway_filter` match patterns. Use exact_dst and exact_gateway for equality. `routing_table_filter` and `distance_filter` do exact matching; `active_only`/`disabled_only`/`dynamic_only`/`static_only` are boolean flags. For a table-scoped view of active routes use get_routing_table; for counts and summary stats use get_route_statistics; for IPv6 use list_ipv6_routes. Returns all matching route entries.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Omit detail and terse flags. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list", "stats"]
+          },
+          "exact_dst": {
+            "description": "Exact destination prefix. Omit dst_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "exact_gateway": {
+            "description": "Exact next hop or interface. Omit gateway_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "distance_filter": {
+            "description": "Exact route distance, including 0 for connected routes.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
           "terse": {
             "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
             "type": "boolean"
@@ -32443,11 +32478,6 @@
           "routing_mark_filter": {
             "description": "Deprecated alias for routing_table_filter",
             "type": "string"
-          },
-          "distance_filter": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 255
           },
           "active_only": {
             "default": false,
@@ -35738,11 +35768,25 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address substring, disabled state, dynamic flag, or link-local flag. For IPv4 interface addresses use list_ip_addresses. For IPv6 routing table entries use list_ipv6_routes. Returns a table of matching address entries; use get_ipv6_address to fetch a single entry's full detail by `.id`.",
+      "description": "List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address pattern, disabled state, dynamic flag, or link-local flag. For IPv4 interface addresses use list_ip_addresses. For IPv6 routing table entries use list_ipv6_routes. Returns a table of matching address entries; use get_ipv6_address to fetch a single entry's full detail by `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+            "type": "boolean"
+          },
+          "exact_address": {
+            "description": "Exact address and prefix. Omit address_filter.",
+            "type": "string",
+            "minLength": 1
+          },
           "interface_filter": {
             "type": "string"
           },
@@ -40523,11 +40567,32 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. Accepts optional filters: dst_filter (substring match on destination prefix), gateway_filter, routing_table_filter, distance_filter, active_only, disabled_only, dynamic_only, static_only. Returns a formatted route table or a not-found message.",
+      "description": "Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. Accepts optional filters: dst_filter (destination pattern), exact_dst, exact_gateway, gateway_filter, routing_table_filter, distance_filter, active_only, disabled_only, dynamic_only, static_only. Returns a formatted route table or a not-found message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Omit detail and terse flags. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list", "stats"]
+          },
+          "exact_dst": {
+            "description": "Exact destination prefix. Omit dst_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "exact_gateway": {
+            "description": "Exact next hop or interface. Omit gateway_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "distance_filter": {
+            "description": "Exact route distance, including 0 for connected routes.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
           "terse": {
             "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
             "type": "boolean"
@@ -40540,11 +40605,6 @@
             "default": false,
             "description": "Include stable RouterOS IDs for changes and copy_from.",
             "type": "boolean"
-          },
-          "distance_filter": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 255
           },
           "static_only": {
             "default": false,

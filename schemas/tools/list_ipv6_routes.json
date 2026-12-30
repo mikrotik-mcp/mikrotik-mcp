@@ -3,6 +3,27 @@
   "title": "list_ipv6_routes",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Omit detail and terse flags. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list", "stats"]
+    },
+    "exact_dst": {
+      "description": "Exact destination prefix. Omit dst_filter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "exact_gateway": {
+      "description": "Exact next hop or interface. Omit gateway_filter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "distance_filter": {
+      "description": "Exact route distance, including 0 for connected routes.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
     "terse": {
       "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
       "type": "boolean"
@@ -15,11 +36,6 @@
       "default": false,
       "description": "Include stable RouterOS IDs for changes and copy_from.",
       "type": "boolean"
-    },
-    "distance_filter": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 255
     },
     "static_only": {
       "default": false,

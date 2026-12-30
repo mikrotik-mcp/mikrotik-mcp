@@ -1,11 +1,12 @@
 /** IPv6 addresses — `/ipv6 address`. */
 import { z } from "zod";
+import { addressPrintInput, printInventory } from "./_terse";
 import { addSelectors, addWithDetails, addVerifiedRow } from "./_create-rule";
 import { resolveAddressId } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { findAddressConflicts } from "../utils/ip-overlap";
 
 export const ipv6AddressTools: ToolModule = [
@@ -99,10 +100,11 @@ export const ipv6AddressTools: ToolModule = [
     title: "List IPv6 Addresses",
     annotations: READ,
     description:
-      "List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address substring, disabled state, dynamic flag, or link-local flag. " +
+      "List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address pattern, disabled state, dynamic flag, or link-local flag. " +
       "For IPv4 interface addresses use list_ip_addresses. For IPv6 routing table entries use list_ipv6_routes. " +
       "Returns a table of matching address entries; use get_ipv6_address to fetch a single entry's full detail by `.id`.",
     inputSchema: {
+      ...addressPrintInput,
       interface_filter: z.string().optional(),
       address_filter: z.string().optional(),
       disabled_only: z.boolean().default(false),
@@ -113,18 +115,15 @@ export const ipv6AddressTools: ToolModule = [
       ctx.info("Listing IPv6 addresses");
       const filters: string[] = [];
       if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      if (a.exact_address && a.address_filter)
+        return "Error: Choose exact_address or address_filter.";
+      if (a.exact_address) filters.push(`address=${quoted(a.exact_address)}`);
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
       if (a.link_local_only) filters.push("link-local=yes");
 
-      const result = await executeMikrotikCommand(
-        `/ipv6 address print show-ids${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No IPv6 addresses found matching the criteria."
-        : `IPV6 ADDRESSES:\n\n${result}`;
+      return printInventory("/ipv6 address", filters, a, ctx);
     },
   }),
 

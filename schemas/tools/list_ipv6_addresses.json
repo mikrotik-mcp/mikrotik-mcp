@@ -3,6 +3,20 @@
   "title": "list_ipv6_addresses",
   "type": "object",
   "properties": {
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs. Defaults to true except in value-list, which omits IDs.",
+      "type": "boolean"
+    },
+    "exact_address": {
+      "description": "Exact address and prefix. Omit address_filter.",
+      "type": "string",
+      "minLength": 1
+    },
     "interface_filter": {
       "type": "string"
     },

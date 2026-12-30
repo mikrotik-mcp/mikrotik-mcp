@@ -1,7 +1,7 @@
 /** IP routing table — `/ip route`. */
 import { rowId } from "./_row-operation";
 import { checkGateway, routeDistance, unsetProperties } from "../core/schema";
-import { terse, tersePrint } from "./_terse";
+import { terse, printInventory, routePrintInput } from "./_terse";
 import { z } from "zod";
 import { addStaticRoute, routeCopyFrom, staticDestination } from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
@@ -18,7 +18,6 @@ import {
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
-  whereClause,
   routeTypeArg,
   matchClearedRouteField,
   readBackUnavailable,
@@ -217,13 +216,14 @@ export const routeTools: ToolModule = [
     annotations: READ,
     description:
       "Lists IPv4 routes from `/ip route` with optional filters — the primary tool for inspecting " +
-      "what routes the router knows. `dst_filter` and `gateway_filter` do substring matching; " +
+      "what routes the router knows. `dst_filter` and `gateway_filter` match patterns. Use exact_dst and exact_gateway for equality. " +
       "`routing_table_filter` and `distance_filter` do exact matching; " +
       "`active_only`/`disabled_only`/`dynamic_only`/`static_only` are boolean flags. " +
       "For a table-scoped view of active routes use get_routing_table; for counts and summary stats " +
       "use get_route_statistics; for IPv6 use list_ipv6_routes. " +
       "Returns all matching route entries.",
     inputSchema: {
+      ...routePrintInput,
       terse,
       detail: z.boolean().default(false),
       show_ids: z
@@ -240,7 +240,6 @@ export const routeTools: ToolModule = [
         .string()
         .optional()
         .describe("Deprecated alias for routing_table_filter"),
-      distance_filter: z.number().int().min(1).max(255).optional(),
       active_only: z.boolean().default(false),
       disabled_only: z.boolean().default(false),
       dynamic_only: z.boolean().default(false),
@@ -249,6 +248,11 @@ export const routeTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Listing routes with filters: dst=${a.dst_filter}, gateway=${a.gateway_filter}`);
       const filters: string[] = [];
+      if (a.exact_dst && a.dst_filter) return "Error: Choose exact_dst or dst_filter.";
+      if (a.exact_gateway && a.gateway_filter)
+        return "Error: Choose exact_gateway or gateway_filter.";
+      if (a.exact_dst) filters.push(`dst-address=${quoted(a.exact_dst)}`);
+      if (a.exact_gateway) filters.push(`gateway=${quoted(a.exact_gateway)}`);
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
       const tableFilter = a.routing_table_filter ?? a.routing_mark_filter;
@@ -263,13 +267,7 @@ export const routeTools: ToolModule = [
       if (a.dynamic_only) filters.push("dynamic=yes");
       if (a.static_only) filters.push("static=yes");
 
-      if (a.terse) return tersePrint("/ip route", whereClause(filters), ctx, a.show_ids);
-      const result = await executeMikrotikCommand(
-        `/ip route print${a.detail ? " detail" : ""}${a.show_ids ? " show-ids" : ""}${whereClause(filters)}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to list routes: ${result}`;
-      return isEmpty(result) ? "No routes found matching the criteria." : `ROUTES:\n\n${result}`;
+      return printInventory("/ip route", filters, a, ctx);
     },
   }),
 

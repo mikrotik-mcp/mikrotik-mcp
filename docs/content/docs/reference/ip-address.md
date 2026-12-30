@@ -33,15 +33,18 @@ Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a C
 
 **List IPv4 Addresses** · Risk: **read**
 
-Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address substring (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags, and `.id`.
+Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address pattern (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags and IDs by default.
 
-| Parameter          | Required | Definition                           |
-| ------------------ | -------- | ------------------------------------ |
-| `interface_filter` | No       | `{"type":"string"}`                  |
-| `address_filter`   | No       | `{"type":"string"}`                  |
-| `network_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}` |
+| Parameter          | Required | Definition                                                                                                                 |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}` |
+| `show_ids`         | No       | Include RouterOS IDs. Defaults to true except in value-list, which omits IDs. `{"type":"boolean"}`                         |
+| `exact_address`    | No       | Exact address and prefix. Omit address_filter. `{"type":"string","minLength":1}`                                           |
+| `interface_filter` | No       | `{"type":"string"}`                                                                                                        |
+| `address_filter`   | No       | `{"type":"string"}`                                                                                                        |
+| `network_filter`   | No       | `{"type":"string"}`                                                                                                        |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                       |
+| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}`                                                                                       |
 
 ## get_ip_address
 

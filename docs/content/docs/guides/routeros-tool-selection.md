@@ -20,6 +20,24 @@ The [inventory reference](/docs/reference/routeros-inventory) describes the menu
 
 The tool returns a fixed selection of fields for each table. For example, `/user-manager/payment` includes the user, profile, amount, currency, method and transaction state. Certificate, key and passphrase tables expose metadata only. DNS cache and capture listings omit the payload. Apply the same access restrictions as for the underlying operational data. Missing columns do not prove that the underlying setting is empty. The page reader needs RouterOS scripting and JSON serialization support. Device model, version, privileges and installed packages can limit the available menus. Use `inspect_routeros_command` to list children at a path without running the target operation.
 
+### Read address and route tables
+
+Use `list_ip_addresses`, `list_ipv6_addresses`, `list_routes` or `list_ipv6_routes` for
+[native output layouts](https://manual.mikrotik.com/docs/developer-guides/scripting/).
+Set `print_mode` to `brief`, `detail`, `terse` or `value-list`. Routes also accept `stats`.
+Terse output is limited to 100 matches and 16 KiB. Address lists include IDs by default.
+For routes, request `show_ids=true` to include them. RouterOS omits IDs in `value-list`.
+
+Use `exact_address` for a single address with its prefix, or `exact_dst` and
+`exact_gateway` for route equality. The existing `address_filter`, `dst_filter` and
+`gateway_filter` inputs match patterns. Choose one form per field.
+
+To locate connected routes on a bridge, search for
+`/ip route print detail show-ids where distance=0 and gateway=bridge`.
+The equivalent `list_routes` arguments are
+`{"print_mode":"detail","show_ids":true,"distance_filter":0,"exact_gateway":"bridge"}`.
+The zero distance is a read filter. It does not change static route creation rules.
+
 ## Select and verify one row
 
 The [item tools](/docs/reference/routeros-items) have separate menu lists. A readable table may not support changing its rows. Obtain a fresh stable `.id` from the device and check the row before acting. A printed row number can refer to a different item after sorting.

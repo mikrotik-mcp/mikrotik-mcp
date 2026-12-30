@@ -63,21 +63,24 @@ Adds an IPv6 default route (::/0) (`/ipv6 route add`) via the specified gateway 
 
 **List IPv6 Routes** · Risk: **read**
 
-Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. Accepts optional filters: dst_filter (substring match on destination prefix), gateway_filter, routing_table_filter, distance_filter, active_only, disabled_only, dynamic_only, static_only. Returns a formatted route table or a not-found message.
+Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. Accepts optional filters: dst_filter (destination pattern), exact_dst, exact_gateway, gateway_filter, routing_table_filter, distance_filter, active_only, disabled_only, dynamic_only, static_only. Returns a formatted route table or a not-found message.
 
-| Parameter              | Required | Definition                                                                                            |
-| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `terse`                | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}` |
-| `detail`               | No       | `{"default":false,"type":"boolean"}`                                                                  |
-| `show_ids`             | No       | Include stable RouterOS IDs for changes and copy_from. `{"default":false,"type":"boolean"}`           |
-| `distance_filter`      | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                        |
-| `static_only`          | No       | `{"default":false,"type":"boolean"}`                                                                  |
-| `dst_filter`           | No       | `{"type":"string"}`                                                                                   |
-| `gateway_filter`       | No       | `{"type":"string"}`                                                                                   |
-| `routing_table_filter` | No       | `{"type":"string"}`                                                                                   |
-| `active_only`          | No       | `{"default":false,"type":"boolean"}`                                                                  |
-| `disabled_only`        | No       | `{"default":false,"type":"boolean"}`                                                                  |
-| `dynamic_only`         | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| Parameter              | Required | Definition                                                                                                                                                      |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`           | No       | Native layout. Omit detail and terse flags. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list","stats"]}` |
+| `exact_dst`            | No       | Exact destination prefix. Omit dst_filter. `{"type":"string","minLength":1}`                                                                                    |
+| `exact_gateway`        | No       | Exact next hop or interface. Omit gateway_filter. `{"type":"string","minLength":1}`                                                                             |
+| `distance_filter`      | No       | Exact route distance, including 0 for connected routes. `{"type":"integer","minimum":0,"maximum":255}`                                                          |
+| `terse`                | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}`                                                           |
+| `detail`               | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
+| `show_ids`             | No       | Include stable RouterOS IDs for changes and copy_from. `{"default":false,"type":"boolean"}`                                                                     |
+| `static_only`          | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
+| `dst_filter`           | No       | `{"type":"string"}`                                                                                                                                             |
+| `gateway_filter`       | No       | `{"type":"string"}`                                                                                                                                             |
+| `routing_table_filter` | No       | `{"type":"string"}`                                                                                                                                             |
+| `active_only`          | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
+| `disabled_only`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
+| `dynamic_only`         | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
 
 ## get_ipv6_route
 

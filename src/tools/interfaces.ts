@@ -1,7 +1,7 @@
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
-import { interfacePrintModes, interfaceTypePattern } from "../core/routeros-menus";
+import { nativePrintModes, interfaceTypePattern } from "../core/routeros-menus";
 /** Generic interfaces — `/interface`. */
-import { terse, tersePrint } from "./_terse";
+import { terse, printInventory } from "./_terse";
 import { redactSecrets } from "../utils/redact-secrets";
 import { rowId } from "./_row-operation";
 import { z } from "zod";
@@ -45,7 +45,7 @@ export const interfaceTools: ToolModule = [
     inputSchema: {
       terse,
       print_mode: z
-        .enum(interfacePrintModes)
+        .enum(nativePrintModes)
         .optional()
         .describe(
           "Native layout. Omit the detail and terse flags when choosing a layout. Terse is limited to 100 rows and 16 KiB.",
@@ -72,23 +72,7 @@ export const interfaceTools: ToolModule = [
       if (a.running_only) filters.push("running=yes");
       if (a.disabled_only) filters.push("disabled=yes");
 
-      if (a.print_mode && (a.terse || a.detail))
-        return "Error: Choose print_mode or the legacy detail and terse flags.";
-      const layout = a.print_mode ?? (a.terse ? "terse" : a.detail ? "detail" : undefined);
-      if (layout === "value-list" && a.show_ids)
-        return "Error: RouterOS omits IDs in value-list. Choose brief, detail or terse with show_ids.";
-      if (layout === "terse")
-        return tersePrint("/interface", whereClause(filters), ctx, a.show_ids);
-      const cmd = new Cmd("/interface print").raw(layout);
-      if (a.show_ids) cmd.raw("show-ids");
-      const result = await executeMikrotikCommand(
-        cmd.raw(whereClause(filters).trim()).build().trim(),
-        ctx,
-      );
-      if (looksLikeError(result)) return "Error: Interface listing failed.";
-      return isEmpty(result)
-        ? "No interfaces found matching the criteria."
-        : `INTERFACES:\n\n${redactSecrets(result)}`;
+      return printInventory("/interface", filters, a, ctx);
     },
   }),
 

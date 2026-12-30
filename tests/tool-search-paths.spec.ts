@@ -101,6 +101,23 @@ test("positional and named get selectors preserve every public property and row 
   }
 });
 
+test("address and route layouts never drop unsupported conditions or projections", () => {
+  for (const query of [
+    "/ip route print detail where distance=0 and distance=17",
+    "/ipv6 route print terse where distance=256",
+    "/ip route print detail where dst-address~192",
+    "/ipv6 address print brief where network=example",
+    "/ip address print detail where !dynamic",
+    "/ip address print value-list show-ids",
+    "/ipv6 route print value-list show-ids",
+  ])
+    expect(printSelection(query)).toBeUndefined();
+  expect(printSelection("/ip route print stats proplist=distance")).toEqual({
+    tool: "read_routeros_table",
+    args: { menu: "/ip/route", print_mode: "stats", fields: ["distance"] },
+  });
+});
+
 test("interface layout selection keeps exact filters or declines the whole example", () => {
   expect(printSelection('/interface print terse where name="WAN A" and running')).toEqual({
     tool: "list_interfaces",

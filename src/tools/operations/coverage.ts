@@ -4,7 +4,8 @@ import {
   filterById,
   tableQueryFields,
   menuPrintModes,
-  interfacePrintModes,
+  nativePrintModes,
+  ipPrintModes,
   isisPrintModes,
   settingsOidMenus,
   printSelectors,
@@ -68,12 +69,9 @@ const reads = new Map(
   Object.entries({
     "/interface/bridge/port": "list_bridge_ports",
     "/interface/bridge/vlan": "list_bridge_vlans",
-    "/ip/address": "list_ip_addresses",
-    "/ipv6/address": "list_ipv6_addresses",
     "/ip/service": "list_ip_services",
     "/ip/dns/static": "list_dns_static",
     "/ip/dhcp-server/lease": "list_dhcp_leases",
-    "/ip/route": "list_routes",
     "/routing/bgp/session": "list_bgp_sessions",
     "/routing/ospf/neighbor": "list_ospf_neighbors",
   }),
@@ -461,13 +459,15 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       "as-value",
       ...(path === "/tool/snmp-get" ? ["next"] : []),
     ]);
+  const layouts = op === "print" && ipPrintModes.get(menu);
   if (dedicated)
     result.push({
       path,
       tool: dedicated,
       source: "dedicated",
-      fields:
-        op === "comment"
+      fields: layouts
+        ? [...layouts, "show-ids", "where"]
+        : op === "comment"
           ? ["numbers", "comment"]
           : op === "unset"
             ? ["numbers", "value-name"]
@@ -526,7 +526,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
           path,
           tool: "list_interfaces",
           source: "dedicated",
-          fields: [...interfacePrintModes, "show-ids", "where"],
+          fields: [...nativePrintModes, "show-ids", "where"],
         },
         {
           path,

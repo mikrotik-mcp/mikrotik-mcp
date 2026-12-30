@@ -16,6 +16,66 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 beforeEach(() => command.mockReset());
 
 test.each([
+  ["list_routes", "/ip route", "198.51.100.0/24"],
+  ["list_ipv6_routes", "/ipv6 route", "2001:db8:411::/64"],
+])(
+  "%s supports connected routes and exact destination or gateway",
+  async (list, path, exact_dst) => {
+    command.mockResolvedValue("0 row");
+    await run(list, {
+      print_mode: "brief",
+      show_ids: true,
+      exact_dst,
+      exact_gateway: "lab.1",
+      distance_filter: 0,
+    });
+    expect(command.mock.lastCall![0]).toBe(
+      `${path} print brief show-ids where dst-address="${exact_dst}" gateway="lab.1" distance=0`,
+    );
+    await run(list, { print_mode: "stats", static_only: true });
+    expect(command.mock.lastCall![0]).toBe(`${path} print stats where static=yes`);
+    await run(list, { print_mode: "value-list", dst_filter: "lab" });
+    expect(command.mock.lastCall![0]).toBe(`${path} print value-list where dst-address~"lab"`);
+    for (const args of [
+      { exact_dst, dst_filter: "x" },
+      { exact_gateway: "a", gateway_filter: "b" },
+      { print_mode: "detail", terse: true },
+      { print_mode: "value-list", show_ids: true },
+    ])
+      expect(await run(list, args)).toMatch(/^Error:/);
+    expect(command).toHaveBeenCalledTimes(3);
+  },
+);
+
+test.each([
+  ["list_ip_addresses", "/ip address", "192.0.2.1/24"],
+  ["list_ipv6_addresses", "/ipv6 address", "2001:db8:411::1/64"],
+])(
+  "%s defaults to IDs, preserves exact matches and supports compact layouts",
+  async (list, path, exact_address) => {
+    command.mockResolvedValue("0 row");
+    await run(list);
+    expect(command.mock.lastCall![0]).toBe(`${path} print show-ids`);
+    await run(list, { print_mode: "detail", exact_address });
+    expect(command.mock.lastCall![0]).toBe(
+      `${path} print detail show-ids where address="${exact_address}"`,
+    );
+    await run(list, { print_mode: "value-list", interface_filter: "bridge" });
+    expect(command.mock.lastCall![0]).toBe(`${path} print value-list where interface="bridge"`);
+    await run(list, { print_mode: "terse", show_ids: false, exact_address });
+    expect(command.mock.lastCall![0]).toContain(`${path} find where address="${exact_address}"`);
+    expect(command.mock.lastCall![0]).toContain(
+      "print terse without-paging from=[:pick $ids 0 100]",
+    );
+    expect(await run(list, { print_mode: "value-list", show_ids: true })).toMatch(/^Error:/);
+    expect(await run(list, { exact_address, address_filter: "lab" })).toMatch(/^Error:/);
+    expect(command).toHaveBeenCalledTimes(4);
+    command.mockResolvedValue("failure: no such interface");
+    expect(await run(list)).toMatch(/^Error:/);
+  },
+);
+
+test.each([
   ["add_route", "list_routes", "/ip route", "198.51.100.0/24"],
   ["add_ipv6_route", "list_ipv6_routes", "/ipv6 route", "2001:db8:144::/64"],
 ])(

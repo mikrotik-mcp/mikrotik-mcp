@@ -2,16 +2,96 @@ import { z } from "zod";
 import { containerColumns } from "./_container-safety";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
-import { hasConsoleError } from "../core/routeros";
+import { Cmd, hasConsoleError, isEmpty, whereClause } from "../core/routeros";
+import { nativePrintModes, routePrintModes } from "../core/routeros-menus";
 import { redactSecrets } from "../utils";
 import { redactContainerText } from "../utils/container-redaction";
+
+const inventoryLabels = {
+  "/interface": "interfaces",
+  "/ip address": "IP addresses",
+  "/ipv6 address": "IPv6 addresses",
+  "/ip route": "routes",
+  "/ipv6 route": "IPv6 routes",
+} as const;
+
+export const addressPrintInput = {
+  print_mode: z
+    .enum(nativePrintModes)
+    .optional()
+    .describe("Native layout. Terse is limited to 100 rows and 16 KiB."),
+  show_ids: z
+    .boolean()
+    .optional()
+    .describe("Include RouterOS IDs. Defaults to true except in value-list, which omits IDs."),
+  exact_address: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Exact address and prefix. Omit address_filter."),
+};
+
+export const routePrintInput = {
+  print_mode: z
+    .enum(routePrintModes)
+    .optional()
+    .describe(
+      "Native layout. Omit detail and terse flags. Terse is limited to 100 rows and 16 KiB.",
+    ),
+  exact_dst: z.string().min(1).optional().describe("Exact destination prefix. Omit dst_filter."),
+  exact_gateway: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Exact next hop or interface. Omit gateway_filter."),
+  distance_filter: z
+    .number()
+    .int()
+    .min(0)
+    .max(255)
+    .optional()
+    .describe("Exact route distance, including 0 for connected routes."),
+};
+
+/** Preserve address IDs by default and keep bounded terse output on the console path. */
+export async function printInventory(
+  menu: keyof typeof inventoryLabels,
+  filters: string[],
+  options: {
+    print_mode?: (typeof routePrintModes)[number];
+    show_ids?: boolean;
+    detail?: boolean;
+    terse?: boolean;
+  },
+  ctx: ToolContext,
+) {
+  if (options.print_mode && (options.terse || options.detail))
+    return "Error: Choose print_mode or the legacy detail and terse flags.";
+  const layout =
+    options.print_mode ?? (options.terse ? "terse" : options.detail ? "detail" : undefined);
+  const ids = options.show_ids ?? (menu.endsWith(" address") && layout !== "value-list");
+  if (layout === "value-list" && ids)
+    return "Error: RouterOS omits IDs in value-list. Choose brief, detail or terse with show_ids.";
+  const where = whereClause(filters);
+  if (layout === "terse") return tersePrint(menu, where, ctx, ids);
+  const cmd = new Cmd(`${menu} print`)
+    .raw(layout)
+    .raw(ids ? "show-ids" : undefined)
+    .raw(where.trim());
+  const output = await executeMikrotikCommand(cmd.build(), ctx);
+  const label = inventoryLabels[menu];
+  if (hasConsoleError(output)) return `Error: Failed to list ${label}.`;
+  return isEmpty(output)
+    ? `No ${label} found matching the criteria.`
+    : `${label.toUpperCase()}:\n\n${redactSecrets(output)}`;
+}
 
 export const terse = z
   .boolean()
   .optional()
   .describe("Return redacted native terse layout for the first 100 matches, capped at 16 KiB.");
 export async function tersePrint(
-  menu: "/ip route" | "/ipv6 route" | "/interface" | "/container" | "/system health",
+  menu: keyof typeof inventoryLabels | "/container" | "/system health",
   where: string,
   ctx: ToolContext,
   showIds = false,

@@ -2,19 +2,13 @@
 import { unsetProperties } from "../core/schema";
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
+import { addressPrintInput, printInventory } from "./_terse";
 import { addSelectors, addWithDetails, addVerifiedRow } from "./_create-rule";
 import { resolveAddressId } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import {
-  whereClause,
-  looksLikeError,
-  isEmpty,
-  Cmd,
-  quoted,
-  readBackUnavailable,
-} from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoted, readBackUnavailable } from "../core/routeros";
 import { findAddressConflicts } from "../utils/ip-overlap";
 
 const Netmask = z
@@ -102,10 +96,11 @@ export const ipAddressTools: ToolModule = [
       "Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate" +
       " which addresses are bound to which interfaces, or to find `.id` values needed by" +
       " get_ip_address and remove_ip_address. Supports filtering by interface name" +
-      " (interface_filter), address substring (address_filter), network (network_filter)," +
+      " (interface_filter), address pattern (address_filter), network (network_filter)," +
       " disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching" +
-      " entries with address/prefix, interface, network, flags, and `.id`.",
+      " entries with address/prefix, interface, network, flags and IDs by default.",
     inputSchema: {
+      ...addressPrintInput,
       interface_filter: z.string().optional(),
       address_filter: z.string().optional(),
       network_filter: z.string().optional(),
@@ -116,18 +111,15 @@ export const ipAddressTools: ToolModule = [
       ctx.info("Listing IP addresses");
       const filters: string[] = [];
       if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      if (a.exact_address && a.address_filter)
+        return "Error: Choose exact_address or address_filter.";
+      if (a.exact_address) filters.push(`address=${quoted(a.exact_address)}`);
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
       if (a.network_filter) filters.push(`network=${quoted(a.network_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
-      const result = await executeMikrotikCommand(
-        `/ip address print show-ids${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No IP addresses found matching the criteria."
-        : `IP ADDRESSES:\n\n${result}`;
+      return printInventory("/ip address", filters, a, ctx);
     },
   }),
 

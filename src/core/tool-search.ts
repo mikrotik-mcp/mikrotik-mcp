@@ -48,7 +48,8 @@ import {
   statusOnlyFlags,
   defaultScripts,
   menuPrintModes,
-  interfacePrintModes,
+  nativePrintModes,
+  ipPrintModes,
   interfaceTypePattern,
   isisPrintModes,
   settingsOidMenus,
@@ -782,43 +783,67 @@ export function lookupSelection(
   return { tool: table ? "read_routeros_table" : "read_routeros_settings", args };
 }
 
-/** Retain the native interface layout only when every filter has an exact tool equivalent. */
-function interfacePrintSelection(flags: string[], where: string | undefined) {
-  const args: InvocationExample = {};
+/** Use equality inputs for exact CLI matches. Never turn a prefix into a regex. */
+function nativePrintSelection(menu: string, flags: string[], where: string | undefined) {
   const modes = flags.filter((flag) => flag !== "show-ids");
   const [mode] = modes;
   if (!mode || modes.length !== 1 || flags.length > 2) return;
-  const stats = mode === "stats" || mode === "stats-detail";
-  if (stats) args.detail = mode === "stats-detail";
-  else if (interfacePrintModes.some((format) => format === mode)) args.print_mode = mode;
-  else return;
-  if (flags.includes("show-ids")) {
-    if (mode === "value-list") return;
-    args.show_ids = true;
-  }
-  if (where !== undefined) {
-    const match = tableFilters(where, ["name", "type", "running", "disabled"], "/interface");
-    if (!match || match.id) return;
-    const name = stats ? "name" : "exact_name";
-    for (const { field, value } of match.filters) {
-      if (field === "name" && typeof value === "string" && value && !args[name]) args[name] = value;
-      else if (
-        field === "type" &&
-        typeof value === "string" &&
-        interfaceTypePattern.test(value) &&
-        !args.type_filter
-      )
-        args.type_filter = value;
-      else if (
-        (field === "running" || field === "disabled") &&
-        (value === true || value === "yes") &&
-        !args[`${field}_only`]
-      )
-        args[`${field}_only`] = true;
-      else return;
+  const ids = flags.includes("show-ids");
+  if (mode === "value-list" && ids) return;
+  const args: InvocationExample = {};
+  if (ids) args.show_ids = true;
+  let tool: string;
+  const keys: Record<string, string> = { disabled: "disabled_only" };
+  if (menu === "/interface") {
+    const stats = mode === "stats" || mode === "stats-detail";
+    if (stats) args.detail = mode === "stats-detail";
+    else if (nativePrintModes.some((format) => format === mode)) args.print_mode = mode;
+    else return;
+    tool = stats ? "get_interface_stats" : "list_interfaces";
+    keys.name = stats ? "name" : "exact_name";
+    keys.type = "type_filter";
+    keys.running = "running_only";
+  } else {
+    if (!ipPrintModes.get(menu)?.includes(mode)) return;
+    const target = dedicatedOperations.get(`${menu}/print`);
+    if (!target) return;
+    tool = target;
+    args.print_mode = mode;
+    keys.dynamic = "dynamic_only";
+    if (menu.endsWith("/address")) {
+      keys.interface = "interface_filter";
+      keys.address = "exact_address";
+      if (menu === "/ip/address") keys.network = "network_filter";
+      else keys["link-local"] = "link_local_only";
+    } else {
+      keys["dst-address"] = "exact_dst";
+      keys.gateway = "exact_gateway";
+      keys["routing-table"] = "routing_table_filter";
+      keys.distance = "distance_filter";
+      keys.active = "active_only";
+      keys.static = "static_only";
     }
   }
-  return { tool: stats ? "get_interface_stats" : "list_interfaces", args };
+  if (where !== undefined) {
+    const match = tableFilters(where, Object.keys(keys), menu);
+    if (!match || match.id) return;
+    for (const { field, value } of match.filters) {
+      const key = keys[field]!;
+      if (args[key] !== undefined) return;
+      if (key.endsWith("_only")) {
+        if (value !== true && value !== "yes") return;
+        args[key] = true;
+      } else {
+        if (typeof value !== "string" || !value) return;
+        if (field === "type" && !interfaceTypePattern.test(value)) return;
+        if (field === "distance") {
+          if (!/^(?:0|[1-9][0-9]{0,2})$/.test(value) || Number(value) > 255) return;
+          args[key] = Number(value);
+        } else args[key] = value;
+      }
+    }
+  }
+  return { tool, args };
 }
 
 /** Preserve exact IS-IS table, layout and filters in the suggested invocation. */
@@ -861,8 +886,8 @@ export function printSelection(
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
-  if (menu === "/interface") {
-    const selection = interfacePrintSelection(tokens.slice(pos + 1), where);
+  if (menu === "/interface" || ipPrintModes.has(menu)) {
+    const selection = nativePrintSelection(menu, tokens.slice(pos + 1), where);
     if (selection) return selection;
   }
   if (dedicatedOperations.get(`${menu}/print`) === "list_isis_instances") {

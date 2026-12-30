@@ -1,5 +1,5 @@
 /** IPv6 routing table — `/ipv6 route`. */
-import { terse, tersePrint } from "./_terse";
+import { terse, printInventory, routePrintInput } from "./_terse";
 import { checkGateway } from "../core/schema";
 import { isRouterOS6 } from "../core/routeros-v6";
 import {
@@ -18,7 +18,6 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
-  whereClause,
   routeTypeArg,
   matchClearedRouteField,
   looksLikeError,
@@ -128,17 +127,17 @@ export const ipv6RouteTools: ToolModule = [
       "Lists IPv6 routes (`/ipv6 route print`) from the routing table — " +
       "use to inspect static and dynamic IPv6 routes and obtain `.id` values for get/remove/enable/disable operations. " +
       "For IPv4 routes use list_routes. For policy routing rules use list_routing_rules. " +
-      "Accepts optional filters: dst_filter (substring match on destination prefix), gateway_filter, " +
+      "Accepts optional filters: dst_filter (destination pattern), exact_dst, exact_gateway, gateway_filter, " +
       "routing_table_filter, distance_filter, active_only, disabled_only, dynamic_only, static_only. " +
       "Returns a formatted route table or a not-found message.",
     inputSchema: {
+      ...routePrintInput,
       terse,
       detail: z.boolean().default(false),
       show_ids: z
         .boolean()
         .default(false)
         .describe("Include stable RouterOS IDs for changes and copy_from."),
-      distance_filter: z.number().int().min(1).max(255).optional(),
       static_only: z.boolean().default(false),
       dst_filter: z.string().optional(),
       gateway_filter: z.string().optional(),
@@ -150,6 +149,11 @@ export const ipv6RouteTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Listing IPv6 routes");
       const filters: string[] = [];
+      if (a.exact_dst && a.dst_filter) return "Error: Choose exact_dst or dst_filter.";
+      if (a.exact_gateway && a.gateway_filter)
+        return "Error: Choose exact_gateway or gateway_filter.";
+      if (a.exact_dst) filters.push(`dst-address=${quoted(a.exact_dst)}`);
+      if (a.exact_gateway) filters.push(`gateway=${quoted(a.exact_gateway)}`);
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
       if (a.routing_table_filter) filters.push(`routing-table=${quoted(a.routing_table_filter)}`);
@@ -160,15 +164,7 @@ export const ipv6RouteTools: ToolModule = [
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
-      if (a.terse) return tersePrint("/ipv6 route", whereClause(filters), ctx, a.show_ids);
-      const result = await executeMikrotikCommand(
-        `/ipv6 route print${a.detail ? " detail" : ""}${a.show_ids ? " show-ids" : ""}${whereClause(filters)}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to list routes: ${result}`;
-      return isEmpty(result)
-        ? "No IPv6 routes found matching the criteria."
-        : `IPV6 ROUTES:\n\n${result}`;
+      return printInventory("/ipv6 route", filters, a, ctx);
     },
   }),
 

@@ -43,15 +43,18 @@ advertise: include this prefix in Router Advertisements (ND).
 
 **List IPv6 Addresses** · Risk: **read**
 
-List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address substring, disabled state, dynamic flag, or link-local flag. For IPv4 interface addresses use list_ip_addresses. For IPv6 routing table entries use list_ipv6_routes. Returns a table of matching address entries; use get_ipv6_address to fetch a single entry's full detail by `.id`.
+List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address pattern, disabled state, dynamic flag, or link-local flag. For IPv4 interface addresses use list_ip_addresses. For IPv6 routing table entries use list_ipv6_routes. Returns a table of matching address entries; use get_ipv6_address to fetch a single entry's full detail by `.id`.
 
-| Parameter          | Required | Definition                           |
-| ------------------ | -------- | ------------------------------------ |
-| `interface_filter` | No       | `{"type":"string"}`                  |
-| `address_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}` |
-| `link_local_only`  | No       | `{"default":false,"type":"boolean"}` |
+| Parameter          | Required | Definition                                                                                                                 |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}` |
+| `show_ids`         | No       | Include RouterOS IDs. Defaults to true except in value-list, which omits IDs. `{"type":"boolean"}`                         |
+| `exact_address`    | No       | Exact address and prefix. Omit address_filter. `{"type":"string","minLength":1}`                                           |
+| `interface_filter` | No       | `{"type":"string"}`                                                                                                        |
+| `address_filter`   | No       | `{"type":"string"}`                                                                                                        |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                       |
+| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}`                                                                                       |
+| `link_local_only`  | No       | `{"default":false,"type":"boolean"}`                                                                                       |
 
 ## get_ipv6_address
 

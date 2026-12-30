@@ -459,6 +459,26 @@ describe("find_tools", () => {
     ],
     ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
     [
+      "/ip route print detail show-ids where distance=0 and gateway=bridge",
+      "list_routes",
+      { print_mode: "detail", show_ids: true, distance_filter: 0, exact_gateway: "bridge" },
+    ],
+    [
+      "/ipv6 route print stats where dst-address=2001:db8:411::/64 and static",
+      "list_ipv6_routes",
+      { print_mode: "stats", exact_dst: "2001:db8:411::/64", static_only: true },
+    ],
+    [
+      "/ip/address/print terse where address=192.0.2.1/24",
+      "list_ip_addresses",
+      { print_mode: "terse", exact_address: "192.0.2.1/24" },
+    ],
+    [
+      "/ipv6/address/print value-list where link-local and interface=Lab",
+      "list_ipv6_addresses",
+      { print_mode: "value-list", link_local_only: true, interface_filter: "Lab" },
+    ],
+    [
       "/interface print show-ids brief where type=macvlan and disabled",
       "list_interfaces",
       { print_mode: "brief", show_ids: true, type_filter: "macvlan", disabled_only: true },
