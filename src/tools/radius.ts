@@ -11,6 +11,18 @@ import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
 import { redactSecrets } from "../utils";
 
+/** An empty value clears a RADIUS service or filter, including one inherited by a copy. */
+function radiusFilters(
+  cmd: Cmd,
+  a: { service?: string; realm?: string; called_id?: string; domain?: string },
+) {
+  if (a.service !== undefined) cmd.set("service", a.service);
+  if (a.realm !== undefined) cmd.set("realm", a.realm);
+  if (a.called_id !== undefined) cmd.set("called-id", a.called_id);
+  if (a.domain !== undefined) cmd.set("domain", a.domain);
+  return cmd;
+}
+
 export const radiusTools: ToolModule = [
   defineTool({
     name: "add_radius_server",
@@ -69,16 +81,13 @@ export const radiusTools: ToolModule = [
       const cmd = new Cmd("/radius add")
         .set("address", a.address)
         .set("secret", a.secret ?? "")
-        .opt("service", a.service)
         .opt("authentication-port", a.authentication_port ?? (a.copy_from ? undefined : 1812))
         .opt("accounting-port", a.accounting_port ?? (a.copy_from ? undefined : 1813))
         .opt("radsec-timeout", a.radsec_timeout)
         .opt("require-message-auth", a.require_message_auth)
         .opt("timeout", a.timeout)
-        .opt("src-address", a.src_address)
-        .opt("realm", a.realm)
-        .opt("called-id", a.called_id)
-        .opt("domain", a.domain)
+        .opt("src-address", a.src_address);
+      radiusFilters(cmd, a)
         .opt("protocol", a.protocol ?? (a.copy_from ? "udp" : undefined))
         .opt(
           "certificate",
@@ -223,16 +232,13 @@ export const radiusTools: ToolModule = [
       const cmd = new Cmd(`/radius set ${quoteValue(a.radius_id)}`)
         .opt("address", a.address)
         .opt("secret", a.secret)
-        .opt("service", a.service)
         .opt("authentication-port", a.authentication_port)
         .opt("accounting-port", a.accounting_port)
         .opt("radsec-timeout", a.radsec_timeout)
         .opt("require-message-auth", a.require_message_auth)
         .opt("timeout", a.timeout)
-        .opt("src-address", a.src_address)
-        .opt("realm", a.realm)
-        .opt("called-id", a.called_id)
-        .opt("domain", a.domain)
+        .opt("src-address", a.src_address);
+      radiusFilters(cmd, a)
         .opt("protocol", a.protocol)
         .opt("certificate", a.certificate)
         .bool("accounting-backup", a.accounting_backup)

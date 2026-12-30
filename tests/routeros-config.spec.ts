@@ -3519,6 +3519,27 @@ test("RADIUS clears optional properties using the values accepted by its menu", 
   );
 });
 
+test("RADIUS sends explicit empty filters and leaves omitted values alone", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0 address=192.0.2.1 disabled=yes");
+  await run("update_radius_server", { radius_id: "*1", service: "", domain: "", called_id: "" });
+  expect(command.mock.calls[0]?.[0]).toBe('/radius set *1 service="" called-id="" domain=""');
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  await run("add_radius_server", {
+    address: "192.0.2.1",
+    service: "login",
+    secret: "fixture-secret",
+    realm: "",
+    copy_from: "*1",
+    disabled: true,
+  });
+  expect(command.mock.calls[4]?.[0]).toContain('service=login realm=""');
+});
+
 test("RadSec accepts a certificate without a UDP secret and UDP still requires a secret", async () => {
   const entry = { address: "192.0.2.4", service: "ppp", disabled: true };
   expect(await run("add_radius_server", entry)).toContain("secret");
