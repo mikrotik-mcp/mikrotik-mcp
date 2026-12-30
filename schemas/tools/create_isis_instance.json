@@ -23,7 +23,7 @@
     },
     "l1_redistribute": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated IS-IS route sources from connected, static, rip, ospf, bgp, vpn, dhcp, fantasy, modem, bgp-mpls-vpn, slaac. Empty text clears the list."
     },
     "l1_out_filter_select": {
       "type": "string",
@@ -59,7 +59,7 @@
     },
     "l2_redistribute": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated IS-IS route sources from connected, static, rip, ospf, bgp, vpn, dhcp, fantasy, modem, bgp-mpls-vpn, slaac. Empty text clears the list."
     },
     "l2_out_filter_select": {
       "type": "string",
@@ -105,8 +105,8 @@
       "description": "Comma-separated area IDs, e.g. '49.0001'"
     },
     "af": {
-      "description": "Address families, e.g. 'ip,ipv6'",
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated IS-IS address families from ip, ipv6. Empty text clears the list."
     },
     "l1_l2_type": {
       "description": "Unsupported on instances. Set levels on add_isis_interface_template.",

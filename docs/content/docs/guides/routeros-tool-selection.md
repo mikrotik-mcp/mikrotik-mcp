@@ -233,6 +233,12 @@ Use `list_ospf_neighbors` with the exact `state_filter` (for example `Full`). Fo
 
 For IS-IS, select `view=neighbor` or `view=lsp` in `list_isis_instances` and use `level_filter=l1` or `l2`. Select `view=interface` for current timers and metrics. Edit the matching interface template to change them. The live interfaces, adjacencies and LSPs are read-only.
 
+On two connected CHR 7.26rc4 guests, the console advertised `reset` but rejected live IDs in the IS-IS interface, neighbor and LSP tables and the OSPF neighbor table. `find_tools` gives a read-only projection of each table. Use the matching interface template to change link settings.
+
+For IS-IS, give the exact instance name when adding a template or changing its instance. RouterOS can resolve an abbreviation to an unintended instance. For `reset_routeros_properties` on `/routing/isis/interface-template`, repeat `interfaces`. Omitted levels persist, but point-to-point mode, timers and metrics can be cleared. Repeat `ptp=true` for a point-to-point link and specify the levels whose parameters you need.
+
+Changing an [IS-IS instance](https://manual.mikrotik.com/docs/cli-reference/routing/isis/instance/) restarts its adjacencies. On `/routing/isis/instance`, review filters and redistribution before confirming a reset. The system ID, areas, address families, VRF and comment can survive. For `create_isis_instance` and `update_isis_instance` use `af`, `l1_redistribute` and `l2_redistribute`. An empty string explicitly clears a list. Use `afi`, `l1.redistribute` and `l2.redistribute` inside reset properties. For a targeted edit, `unset=["l1_redistribute"]` removes the override.
+
 ## IP pool allocations
 
 Use `list_ip_pool_used` with `pool_name` and `owner_filter` to select an IPv4 pool and service. For DHCP, `mac_filter` matches the MAC in `info`. For PPP, `info` may hold a username. Use `list_ipv6_pool_used` with `prefix_filter`, `owner_filter` and `info_filter` to identify a delegated prefix. Owner names are case-sensitive.

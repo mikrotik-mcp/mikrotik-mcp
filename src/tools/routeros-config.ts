@@ -166,6 +166,7 @@ import {
   serviceResetFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
+import { exactIsisInstance } from "./routing-isis";
 import { readStaticRoute, staticRouteReset } from "./_static-route";
 import { addressInterval, numeric } from "../core/address-interval";
 import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/routeros-menus";
@@ -249,6 +250,8 @@ import {
   bgpKeepaliveTime,
   bgpFamilies,
   bgpRedistribute,
+  isisFamilies,
+  isisRedistribute,
   logCount,
   logActionName,
   logPort,
@@ -1569,7 +1572,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/routing/ospf/interface": ospfLinkFields,
   "/routing/ospf/interface-template": ospfLinkFields,
   "/routing/ospf/static-neighbor": { "instance-id": byteField },
-  [isisInstance]: isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
+  [isisInstance]: {
+    ...isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
+    afi: isisFamilies,
+    "l1.redistribute": isisRedistribute,
+    "l2.redistribute": isisRedistribute,
+  },
   [isisTemplate]: isisNumbers(isisTemplate, /^(?:ptp|bcast)\./),
   [serverProfile]: {
     "login-by": z
@@ -3083,6 +3091,89 @@ function isisLinkError(row: Record<string, unknown>) {
   }
 }
 
+/** Read one configured row. Live IS-IS interface and neighbor IDs are not writable. */
+async function isisRow(ctx: ToolContext, menu: string, id: string) {
+  const read = new Cmd(`${cli(menu)} print as-value where`).set(".id", id).jsonResult(true);
+  try {
+    const rows = JSON.parse(await executeMikrotikCommand(read, ctx));
+    const row = rows?.[0];
+    if (
+      Array.isArray(rows) &&
+      rows.length === 1 &&
+      row?.[".id"]?.toUpperCase() === id.toUpperCase() &&
+      !row.dynamic &&
+      (menu !== isisTemplate || (Array.isArray(row.levels) && row.levels.length))
+    )
+      return row as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+/** RouterOS sorts bit sets and omits clear switches, but a stored timer of zero is significant. */
+function isisMatches(menu: string, row: Record<string, unknown>, changes: Record<string, unknown>) {
+  for (const [key, value] of Object.entries(changes)) {
+    const actual = row[key];
+    if (["disabled", "ptp", "passive", "ptp.hello-3way"].includes(key)) {
+      if (actual !== undefined && typeof actual !== "boolean") return false;
+      if (isisFlag(actual) !== isisFlag(value)) return false;
+    } else if (key === "levels" || key === "afi" || key.endsWith(".redistribute")) {
+      if (!Array.isArray(actual)) return false;
+      const requested = new Set(String(value) === "" ? [] : String(value).split(","));
+      if (requested.size !== actual.length || actual.some((v) => !requested.has(v))) return false;
+    } else if (propertyValidators[menu]![key]) {
+      if (actual !== Number(value)) return false;
+    } else if ((Array.isArray(actual) ? actual.join(",") : (actual ?? "")) !== String(value))
+      return false;
+  }
+  return true;
+}
+
+/** Reset clears protocol options but retains identity, membership and omitted comments. */
+function isisReset(
+  menu: string,
+  id: string,
+  cmd: Cmd,
+  before: string,
+  changes: Record<string, unknown>,
+) {
+  const row = JSON.parse(before);
+  const template = menu === isisTemplate;
+  const key = template ? "instance" : "name";
+  if (typeof row[key] !== "string" || !row[key]) return "Error: Cannot verify IS-IS reset target.";
+  if (template) {
+    const issue = isisLinkError({ levels: row.levels, ...changes });
+    if (issue) return issue;
+  }
+  const retained = template
+    ? ["instance", "levels"]
+    : ["name", "system-id", "areas", "areas-max", "afi", "vrf"];
+  const expected = {
+    ...Object.fromEntries(
+      [...retained, "comment", "disabled"].filter((k) => k in row).map((k) => [k, row[k]]),
+    ),
+    ...changes,
+  };
+  const find = new Cmd(`${cli(menu)} find where`)
+    .set(".id", id)
+    .raw("and")
+    .set(key, row[key])
+    .raw(row.disabled ? "and disabled=yes" : "and !disabled");
+  return {
+    command: `:if ([:len [${find.build()}]]=1) do={ ${cmd.build()} } else={ :put "skipped" }`,
+    verified(after: string) {
+      const saved = JSON.parse(after);
+      const fields = fieldsOf(resetFields[menu]!);
+      return (
+        isisMatches(menu, saved, expected) &&
+        [...fields.values, ...fields.switches].every(
+          (k) => Object.hasOwn(expected, k) || !(k in saved) || saved[k] === false,
+        )
+      );
+    },
+  };
+}
+
 async function editIsisTemplate(
   ctx: ToolContext,
   id: string,
@@ -3090,24 +3181,7 @@ async function editIsisTemplate(
   changes: NonNullable<z.infer<typeof properties>>,
   unset: string[] = [],
 ) {
-  const read = new Cmd("/routing isis interface-template print as-value where")
-    .set(".id", id)
-    .jsonResult(true);
-  async function current() {
-    try {
-      const rows = JSON.parse(await executeMikrotikCommand(read, ctx));
-      if (
-        Array.isArray(rows) &&
-        rows.length === 1 &&
-        rows[0]?.[".id"]?.toUpperCase() === id.toUpperCase() &&
-        Array.isArray(rows[0].levels) &&
-        rows[0].levels.length
-      )
-        return rows[0] as Record<string, unknown>;
-    } catch {
-      // Invalid or unavailable snapshots cannot confirm an edit.
-    }
-  }
+  const current = () => isisRow(ctx, isisTemplate, id);
   const before = await current();
   if (!before) return "Error: Could not read the selected IS-IS template. No changes made.";
   const merged = { ...before, ...changes };
@@ -3118,21 +3192,12 @@ async function editIsisTemplate(
   const reply = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
   if (reply === undefined || looksLikeError(reply)) return uncertain;
   const after = await current();
-  if (!after || unset.some((key) => Object.hasOwn(after, key))) return uncertain;
-  for (const [key, value] of Object.entries(changes)) {
-    const field = after[key];
-    const actual = Array.isArray(field) ? field.join(",") : field;
-    if (key === "levels" && value === "l2,l1" && actual === "l1,l2") continue;
-    if (["disabled", "ptp", "passive", "ptp.hello-3way"].includes(key)) {
-      if (actual !== undefined && typeof actual !== "boolean") return uncertain;
-      if (isisFlag(actual) !== isisFlag(value)) return uncertain;
-    } else if (
-      propertyValidators[isisTemplate]![key]
-        ? actual !== Number(value)
-        : (actual ?? "") !== String(value)
-    )
-      return uncertain;
-  }
+  if (
+    !after ||
+    unset.some((key) => Object.hasOwn(after, key)) ||
+    !isisMatches(isisTemplate, after, changes)
+  )
+    return uncertain;
   return "Edit accepted. IS-IS template changes verified.";
 }
 
@@ -3267,8 +3332,11 @@ async function applyFields(
       if (key in changes && !label.safeParse(changes[key]).success)
         return `Error: Supply a nonempty ${key} value.`;
     if (!row) {
-      return isisLinkError(changes);
+      const error = isisLinkError(changes);
+      if (error) return error;
     }
+    if (typeof changes.instance === "string" && !(await exactIsisInstance(ctx, changes.instance)))
+      return "Error: Supply the exact IS-IS instance name.";
   }
   if (menu === "/iot/lora/servers") {
     const udp = ["up-port", "down-port", "netid", "joineui"].some((key) => key in changes);
@@ -5271,6 +5339,7 @@ export const routerConfigTools: ToolModule = [
         const issue = routerBootResetError(properties, parsed.confirm_routerboot);
         if (issue) return issue;
       }
+      const isis = menu === isisInstance || menu === isisTemplate;
       const staticRoute =
         menu === "/ip/route" || menu === "/ipv6/route" || menu === "/routing/route";
       if (staticRoute && typeof properties.blackhole === "string")
@@ -5374,6 +5443,7 @@ export const routerConfigTools: ToolModule = [
         if (firewall && id) return firewallSnapshot(ctx, path, id);
         if (menu === logActionMenu && id) return logResetState(ctx, id);
         if (service) return readServiceState(ctx, menu, path, args);
+        if (id && isis) return JSON.stringify(await isisRow(ctx, menu, id));
         if (id && !policy && !(await exists(path, id, ctx, guard, currentName))) return;
         if (id && staticRoute) return readStaticRoute(ctx, path, id);
         if (id && (dhcp || list || policy)) {
@@ -5532,7 +5602,10 @@ export const routerConfigTools: ToolModule = [
       const route =
         id && staticRoute ? staticRouteReset(path, id, cmd, before, properties) : undefined;
       if (typeof route === "string") return route;
+      const circuit = id && isis ? isisReset(menu, id, cmd, before, properties) : undefined;
+      if (typeof circuit === "string") return circuit;
       const command =
+        circuit?.command ??
         route?.command ??
         account?.preview ??
         (cmr_identity_secret
@@ -5700,6 +5773,10 @@ export const routerConfigTools: ToolModule = [
           return "Static route reset verified. Review omitted settings and route selection.";
         }
         const after = reply.trim() ? undefined : await snapshot();
+        if (circuit)
+          return after && circuit.verified(after)
+            ? "IS-IS reset verified. Check adjacencies and route selection."
+            : "Error: IS-IS reset unconfirmed. Verify the row before retrying.";
         if (firewall) {
           if (reply.trim() === "skipped")
             return "Error: Expected a disabled static firewall rule. Reset skipped.";

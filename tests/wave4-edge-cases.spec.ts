@@ -324,6 +324,8 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
 
     for (const [mod, name, args] of cases) {
       command.mockReset();
+      const checkInstance = name === "add_isis_interface_template";
+      if (checkInstance) command.mockResolvedValueOnce("1");
       command.mockResolvedValueOnce("failure: already have interface with such name");
       const out = await getTool(mod, name).handler(args as never, ctx);
       expect(out, `${name} must report failure`).toContain(
@@ -332,7 +334,7 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       if (name === "add_back_to_home_user" || name === "add_special_login")
         expect(out).not.toContain("already have");
       else expect(out).toContain("already have");
-      expect(command).toHaveBeenCalledTimes(1); // Must NOT issue follow-up print on failure
+      expect(command).toHaveBeenCalledTimes(checkInstance ? 2 : 1); // No follow-up print on failure
     }
   });
 

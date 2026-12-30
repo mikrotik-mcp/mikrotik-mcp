@@ -374,34 +374,41 @@ export const bgpKeepaliveTime = z
     );
   }, "Expected 1s through 30m in 10ms increments.")
   .describe("1s through 30m in 10ms increments, e.g. 1.5s.");
-function bgpList(values: string[], label: string) {
-  const hint = `Comma-separated BGP ${label} from ${values.join(", ")}.`;
+function routingList(values: string[], label: string, empty = false) {
+  const hint = `Comma-separated ${label} from ${values.join(", ")}.${empty ? " Empty text clears the list." : ""}`;
   return z
     .string()
-    .refine((value) => value.split(",").every((x) => values.includes(x)), hint)
+    .refine(
+      (value) => (empty && value === "") || value.split(",").every((x) => values.includes(x)),
+      hint,
+    )
     .describe(hint);
 }
-export const bgpFamilies = bgpList(
+export const bgpFamilies = routingList(
   ["ip", "ipv6", "l2vpn", "l2vpn-cisco", "vpnv4", "vpnv6", "evpn"],
-  "address families",
+  "BGP address families",
 );
-export const bgpRedistribute = bgpList(
-  [
-    "connected",
-    "static",
-    "rip",
-    "ospf",
-    "isis",
-    "bgp",
-    "vpn",
-    "dhcp",
-    "fantasy",
-    "modem",
-    "bgp-mpls-vpn",
-    "slaac",
-  ],
-  "route sources",
+const routeSources = [
+  "connected",
+  "static",
+  "rip",
+  "ospf",
+  "isis",
+  "bgp",
+  "vpn",
+  "dhcp",
+  "fantasy",
+  "modem",
+  "bgp-mpls-vpn",
+  "slaac",
+];
+export const bgpRedistribute = routingList(routeSources, "BGP route sources");
+export const isisRedistribute = routingList(
+  routeSources.filter((source) => source !== "isis"),
+  "IS-IS route sources",
+  true,
 );
+export const isisFamilies = routingList(["ip", "ipv6"], "IS-IS address families", true);
 // CHR accepts intermediate values too. Larger literals are clamped, negatives wrap.
 export const bgpRouteLimit = z.int().min(0).max(2147483647);
 export const bgpInputAffinity = z.union([

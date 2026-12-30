@@ -7304,13 +7304,17 @@ test.each([
     const fields = ["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`).join("\n");
     command
       .mockResolvedValueOnce(`self reset cmd\n${fields}`)
-      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(
+        menu === "/routing/isis/interface-template"
+          ? '[{".id":"*F","instance":"lab","levels":["l1"]}]'
+          : "1",
+      )
       .mockResolvedValueOnce(
         menu === "/ip/route" ? JSON.stringify({ ...resetRoute, ".id": "*F" }) : "*F name=lab",
       );
     const plan = JSON.parse((await run(resetTool, { menu, id: "*F", properties })) as string);
     expect(plan.command).toContain(`reset numbers=*F ${expected}`);
-    expect(command).toHaveBeenCalledTimes(3);
+    expect(command).toHaveBeenCalledTimes(menu === "/routing/isis/interface-template" ? 2 : 3);
   },
 );
 

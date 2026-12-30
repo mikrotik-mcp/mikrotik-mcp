@@ -1425,22 +1425,23 @@ test("IS-IS keeps the copied switches unless explicitly cleared and blocks ignor
     command
       .mockReset()
       .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*7")
       .mockResolvedValueOnce("1");
     expect(await run("add_isis_interface_template", { ...args, ...flags })).toContain(
       "verified *7",
     );
-    expect(command.mock.calls[1]?.[0]).toContain(
+    expect(command.mock.calls[2]?.[0]).toContain(
       `levels=l1${"ptp" in flags ? " !passive !ptp" : ""} copy-from=*4]`,
     );
   }
   Object.assign(version, { minor: 25, patch: 3 });
-  command.mockReset().mockResolvedValueOnce("1");
+  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("1");
   try {
     expect(await run("add_isis_interface_template", { ...args, place_before: "*4" })).toContain(
       "ignores place-before",
     );
-    expect(command).toHaveBeenCalledOnce();
+    expect(command).toHaveBeenCalledTimes(2);
   } finally {
     Reflect.deleteProperty(version, "patch");
   }
@@ -5257,7 +5258,9 @@ test.each([
   ],
 ] as const)("%s uses documented CLI spelling", async (name, args, expected) => {
   await run(name, args);
-  expect(command.mock.calls[0]?.[0]).toContain(expected);
+  expect(command.mock.calls[name === "add_isis_interface_template" ? 1 : 0]?.[0]).toContain(
+    expected,
+  );
 });
 test("unsupported or conflicting options never cause partial writes", async () => {
   expect(
@@ -5725,7 +5728,7 @@ test("CHR 7.26rc4 ignores IS-IS placement, so no template is added", async () =>
         place_before: "*2",
       }),
     ).toContain("ignores place-before");
-    expect(command).toHaveBeenCalledOnce();
+    expect(command).toHaveBeenCalledTimes(2);
   } finally {
     Reflect.deleteProperty(version, "raw");
   }
@@ -5768,7 +5771,7 @@ test("IS-IS accepts unsigned CLI numbers and rejects invalid timers before I/O",
     disabled: true,
     ptp_hello_3way: false,
   });
-  expect(command.mock.calls[0]?.[0]).toContain(
+  expect(command.mock.calls[1]?.[0]).toContain(
     "!ptp.hello-3way bcast.l1.hello-interval=0 bcast.l2.hello-interval=0 disabled=yes bcast.l1.priority=129 bcast.l2.metric=4294967295",
   );
 });
@@ -5803,6 +5806,124 @@ test("IS-IS checks retained parameters including zero and verifies the resulting
   expect(await edit({ passive: true })).toContain("No changes");
   expect(command).toHaveBeenCalledOnce();
 });
+
+test("IS-IS distinguishes clearing a list from omitting or unsetting it", async () => {
+  const input = { name: "core", af: "", l1_redistribute: "", l2_redistribute: "" };
+  for (const name of ["create_isis_instance", "update_isis_instance"]) {
+    command.mockClear();
+    const args =
+      name === "create_isis_instance"
+        ? { ...input, system_id: "0000.0000.0391", areas: "49.0391" }
+        : input;
+    for (const invalid of [
+      { af: "v4" },
+      { l1_redistribute: "isis" },
+      { l2_redistribute: "static," },
+    ])
+      await expect(run(name, { ...args, ...invalid })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    await run(name, args);
+    expect(command.mock.calls[0]?.[0]).toContain('afi="" l1.redistribute="" l2.redistribute=""');
+  }
+  command.mockClear();
+  for (const key of ["af", "afi", "areas_max"])
+    expect(await run("update_isis_instance", { name: "core", unset: [key] })).toContain("empty af");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("IS-IS add, edit and reset reject an abbreviated instance name before changing templates", async () => {
+  const menu = "/routing/isis/interface-template";
+  const properties = { instance: "lab", interfaces: "lo", levels: "l1" };
+  command.mockResolvedValue("0");
+  expect(await run("add_isis_interface_template", properties)).toContain("exact IS-IS");
+  for (const name of ["edit_routeros_item", "reset_routeros_properties"])
+    expect(
+      await run(name, {
+        menu,
+        id: "*2",
+        properties,
+        ...(name === "edit_routeros_item" ? { confirm_target: `${menu} *2` } : {}),
+      }),
+    ).toContain("exact IS-IS");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual(
+    Array.from({ length: 3 }, () => "/routing isis instance print count-only where name=lab"),
+  );
+});
+
+test.each(["instance", "interface-template"])(
+  "IS-IS %s reset checks retained selectors, removed overrides and normalized fields",
+  async (table) => {
+    const menu = `/routing/isis/${table}`;
+    const template = table === "interface-template";
+    const properties = template
+      ? { interfaces: "lo", disabled: true, ptp: true, "ptp.l1.metric": "0" }
+      : {
+          disabled: true,
+          afi: "ipv6,ip",
+          "l1.redistribute": "static,connected",
+          "l2.redistribute": "",
+        };
+    const request = { menu, id: "*2", properties };
+    const identity = template
+      ? { instance: "core", interfaces: ["lo"], levels: ["l1"] }
+      : { name: "core", "system-id": "0000.0000.0391", areas: ["49.0391"] };
+    const old = template ? "bcast.l1.metric" : "l1.lsp-max-size";
+    const before = { ".id": "*2", ...identity, disabled: true, [old]: 32 };
+    const after = {
+      ...before,
+      ...(template
+        ? { ptp: true, "ptp.l1.metric": 0 }
+        : {
+            afi: ["ip", "ipv6"],
+            "l1.redistribute": ["connected", "static"],
+            "l2.redistribute": [],
+          }),
+    } as Record<string, unknown>;
+    delete after[old];
+    let wrote = false,
+      stale = false;
+    const fields = ["numbers", ...Object.keys(properties), "bcast.l2.metric"];
+    command.mockImplementation(async (text) => {
+      if (text.includes("/console inspect"))
+        return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+      if (text.includes("print as-value"))
+        return JSON.stringify([wrote ? after : stale ? { ...before, [old]: 33 } : before]);
+      if (text.includes(" reset numbers=")) {
+        wrote = true;
+        return "";
+      }
+      throw new Error("Unexpected command");
+    });
+    const reset = "reset_routeros_properties";
+    if (template)
+      expect(
+        await run(reset, { ...request, properties: { interfaces: "lo", "bcast.l2.metric": 12 } }),
+      ).toContain("requires level l2");
+    else
+      expect(await run(reset, { ...request, properties: { "l1.redistribute": "isis" } })).toContain(
+        "IS-IS route sources",
+      );
+    const plan = JSON.parse(z.string().parse(await run(reset, request)));
+    expect(plan.command).toContain(
+      template
+        ? ".id=*2 and instance=core and disabled=yes"
+        : ".id=*2 and name=core and disabled=yes",
+    );
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    stale = true;
+    expect(await run(reset, apply)).toContain("changed");
+    expect(wrote).toBe(false);
+    stale = false;
+    expect(await run(reset, apply)).toContain("IS-IS reset verified");
+    wrote = false;
+    after[old] = 32;
+    expect(await run(reset, apply)).toContain("unconfirmed");
+    wrote = false;
+    delete after[old];
+    delete after[template ? "ptp.l1.metric" : "l2.redistribute"];
+    expect(await run(reset, apply)).toContain("unconfirmed");
+  },
+);
 
 test("IS-IS status and LSP bodies can be requested explicitly", async () => {
   for (const [table, value_name] of [

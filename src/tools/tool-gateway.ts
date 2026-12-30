@@ -51,6 +51,7 @@ import type { SemanticDoc } from "../core/tool-semantic";
 import { shellCommandHint } from "../core/routeros";
 import { tryResolveDeviceName } from "../core/runtime";
 import {
+  tableSummaryFields,
   runtimeCopyMenus,
   runtimeCopyNote,
   inventoryFields,
@@ -474,6 +475,20 @@ function describeParams(
 // Menu trees also advertise runtime rows and actions without a scoped executor.
 // Do not promote lexical neighbours to executors or echo supplied parameters.
 const inspectionOnly = new Map<string, [string, string, string]>();
+for (const menu of [
+  "/routing/isis/interface",
+  "/routing/isis/neighbor",
+  "/routing/isis/lsp",
+  "/routing/ospf/neighbor",
+] as const) {
+  const ospf = menu === "/routing/ospf/neighbor";
+  for (const action of ["set", "edit", "reset", ospf ? "comment" : "unset"])
+    inspectionOnly.set(`${menu}/${action}`, [
+      `Dynamic routing state. CHR 7.26rc4 rejected set and reset on readable live IDs. Review the matching ${ospf ? "/routing/ospf/interface-template" : "/routing/isis/interface-template"} before changing link settings.`,
+      "read_routeros_table",
+      `${menu} and fields=${JSON.stringify(tableSummaryFields[menu].split(","))}`,
+    ]);
+}
 for (const path of runtimeCopyMenus)
   inspectionOnly.set(`${path}/add`, [runtimeCopyNote, "read_routeros_table", path]);
 for (const path of ["/interface/bridge/calea/add", "/ip/firewall/calea/add", "/tool/calea/add"])

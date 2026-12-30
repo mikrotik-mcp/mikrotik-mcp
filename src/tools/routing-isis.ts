@@ -2,11 +2,18 @@
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
+import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { isisLevels, unsetProperties, originateDefault } from "../core/schema";
+import {
+  isisLevels,
+  isisFamilies,
+  isisRedistribute,
+  unsetProperties,
+  originateDefault,
+} from "../core/schema";
 import { redactSecrets } from "../utils";
 
 const uint32 = z.int().min(0).max(4294967295);
@@ -15,7 +22,7 @@ const instanceOptions = cliOptions({
   "areas-max": uint32,
   "in-filter-chain": label,
   "metric-type": z.enum(["old", "wide", "both"]),
-  "l1.redistribute": label,
+  "l1.redistribute": isisRedistribute,
   "l1.out-filter-select": label,
   "l1.out-filter-chain": label,
   "l1.originate-default": originateDefault,
@@ -23,7 +30,7 @@ const instanceOptions = cliOptions({
   "l1.lsp-max-age": uint32,
   "l1.lsp-update-interval": uint32,
   "l1.lsp-refresh-interval": uint32,
-  "l2.redistribute": label,
+  "l2.redistribute": isisRedistribute,
   "l2.out-filter-select": label,
   "l2.out-filter-chain": label,
   "l2.originate-default": originateDefault,
@@ -33,7 +40,19 @@ const instanceOptions = cliOptions({
   "l2.lsp-refresh-interval": uint32,
 });
 
-const instanceNames = new Map(instanceOptions.names).set("af", "afi");
+/** RouterOS accepts explicit empty lists. Cmd.opt would silently omit them. */
+function appendInstanceOptions(cmd: Cmd, args: Record<string, unknown>) {
+  if (typeof args.af === "string") cmd.set("afi", args.af);
+  for (const key of ["l1_redistribute", "l2_redistribute"])
+    if (args[key] === "") cmd.set(instanceOptions.names.get(key)!, "");
+  return instanceOptions.append(cmd, args);
+}
+
+/** RouterOS resolves unique abbreviations even if the caller intended another instance. */
+export async function exactIsisInstance(ctx: ToolContext, name: string) {
+  const check = new Cmd("/routing isis instance print count-only where").set("name", name);
+  return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
+}
 const ptpOptions = cliOptions({
   "ptp.hello-multiplier": uint32,
   "ptp.l1.csnp-interval": uint32,
@@ -133,7 +152,7 @@ export const routingIsisTools: ToolModule = [
       name: z.string(),
       system_id: z.string().describe("6-byte IS-IS system ID, e.g. '1921.6800.1001'"),
       areas: z.string().describe("Comma-separated area IDs, e.g. '49.0001'"),
-      af: z.string().optional().describe("Address families, e.g. 'ip,ipv6'"),
+      af: isisFamilies.optional(),
       l1_l2_type: z
         .enum(["l1", "l2", "l1-l2"])
         .optional()
@@ -150,11 +169,10 @@ export const routingIsisTools: ToolModule = [
         .set("name", a.name)
         .set("system-id", a.system_id)
         .set("areas", a.areas)
-        .opt("afi", a.af)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      const cmd = instanceOptions.append(builder, a);
+      const cmd = appendInstanceOptions(builder, a);
       if (a.copy_from) return addVerifiedRow("/routing isis instance", cmd, ctx, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create IS-IS instance: ${result}`;
@@ -179,7 +197,7 @@ export const routingIsisTools: ToolModule = [
       new_name: z.string().optional(),
       system_id: z.string().optional(),
       areas: z.string().optional(),
-      af: z.string().optional(),
+      af: isisFamilies.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -191,11 +209,16 @@ export const routingIsisTools: ToolModule = [
         .opt("name", a.new_name)
         .opt("system-id", a.system_id)
         .opt("areas", a.areas)
-        .opt("afi", a.af)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      const cmd = instanceOptions.append(builder, a).unset(a.unset, instanceNames).build();
+      if (
+        a.unset?.some(
+          (k: string) => k === "af" || k === "afi" || k.replaceAll("_", "-") === "areas-max",
+        )
+      )
+        return "Error: Set areas_max explicitly. Use empty af to clear address families.";
+      const cmd = appendInstanceOptions(builder, a).unset(a.unset, instanceOptions.names).build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update IS-IS instance: ${result}`;
@@ -307,6 +330,8 @@ export const routingIsisTools: ToolModule = [
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
           return "Error: Expected one insertion target in this IS-IS instance.";
       }
+      if (!(await exactIsisInstance(ctx, a.instance)))
+        return "Error: Supply the exact IS-IS instance name.";
       const builder = new Cmd("/routing isis interface-template add")
         .set("instance", a.instance)
         .set("interfaces", a.interfaces)

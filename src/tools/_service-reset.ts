@@ -109,6 +109,10 @@ const routeWarning =
   "Static routes only. Repeat the gateway or blackhole flag to retain it. Omitting both removes the next hop. The comment may persist. Check the management path before confirming.";
 
 export const resetWarnings: Readonly<Record<string, string>> = {
+  "/routing/isis/instance":
+    "Changing an IS-IS instance restarts its adjacencies. Reset can retain the system ID, areas, address families, VRF and comment while clearing filters and redistribution. Review both levels before confirming.",
+  "/routing/isis/interface-template":
+    "Repeat interfaces. Omitted levels and the instance can persist while link settings are cleared. Repeat ptp for point-to-point links. Review every affected interface before confirming.",
   "/ip/route": routeWarning,
   "/ipv6/route": routeWarning,
   "/routing/route":

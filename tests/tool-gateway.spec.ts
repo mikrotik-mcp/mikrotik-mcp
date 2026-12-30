@@ -590,6 +590,21 @@ test.each(["/interface/dot1x/server/active/add", "/ip proxy cache-contents add"]
     expect(result).not.toContain("*123");
   },
 );
+test.each([
+  "/routing/isis/interface",
+  "/routing/isis/neighbor",
+  "/routing/isis/lsp",
+  "/routing/ospf/neighbor",
+])("dynamic routing changes direct callers to a readable projection of %s", async (menu) => {
+  for (const action of ["set", "edit", "reset", menu.includes("ospf") ? "comment" : "unset"]) {
+    const query = `${menu.replaceAll("/", " ").trim()} ${action} numbers=*ABC comment=hidden`;
+    const reply = await run("find_tools", { query: `/${query}` });
+    expect(reply).toContain(`read_routeros_table with menu ${menu} and fields=[`);
+    expect(reply).toContain("interface-template");
+    expect(reply).not.toMatch(/hidden|ABC|Best match|run_routeros_command/);
+  }
+  expect(await run("find_tools", { query: `${menu}/print` })).not.toContain("Inspection only");
+});
 test("inspection hints respect module filters", async () => {
   const context = createContext();
   const result = await tool("find_tools").handler(
