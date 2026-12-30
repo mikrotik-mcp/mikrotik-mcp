@@ -213,7 +213,7 @@ On CHR 7.26rc4, `/ip pool used set` failed for every field on an active DHCP all
 
 ## Native app service settings
 
-Use `prepare_routeros_app` to stage a disabled, single-service [RouterOS app](https://manual.mikrotik.com/docs/containers/apps/). The tool builds YAML from structured inputs. Review the image, startup command, entry point, file permissions and health probe before enabling the app.
+Use `prepare_routeros_app` to stage a disabled [RouterOS app](https://manual.mikrotik.com/docs/containers/apps/). The tool builds YAML from structured inputs. Review the image, startup command, entry point, file permissions and health probe before enabling the app.
 
 ```json
 {
@@ -228,6 +228,8 @@ Use `prepare_routeros_app` to stage a disabled, single-service [RouterOS app](ht
     "restart": "on-failure",
     "stop_grace_period": "30s",
     "expose": [8080],
+    "depends_on": ["cache"],
+    "additional_services": [{ "name": "cache", "image": "example/cache:1", "expose": [6379] }],
     "healthcheck": {
       "test": ["CMD", "test", "-f", "/etc/example/app.ini"],
       "interval": "30s",
@@ -248,10 +250,12 @@ Use `prepare_routeros_app` to stage a disabled, single-service [RouterOS app](ht
 ```
 
 - Supply public `page` and `icon` URLs, `category`, `url_path`, `supported_archs` and `compatible_boards` as needed. RouterOS uses these for app metadata and catalog compatibility.
-- `container_name`, `hostname`, `entrypoint`, `command`, `user`, `shm_size`, `restart` and `stop_grace_period` apply to the main service. `expose` lists internal ports. `ports` creates router redirects on activation. Use `CMD` with separate arguments or `CMD-SHELL` with one reviewed expression.
+- `container_name`, `hostname`, `entrypoint`, `command`, `user`, `shm_size`, `restart` and `stop_grace_period` apply to each service. `expose` lists internal ports. `ports` creates router redirects on activation. Use `CMD` with separate arguments or `CMD-SHELL` with one reviewed expression.
+- The tool supports `main` and up to seven `additional_services`. Give each service a distinct name and a tagged image. List prerequisites in `depends_on`. In the example, `cache` starts before `main`. Startup order alone does not guarantee readiness.
+- Each service can have its own environment, startup options, health probe, exposed ports, redirects and volumes. Check redirects across all services. CHR orders them by service name, so set the port name `web` explicitly when the destination matters. Reusing the same volume source shares its data. Hardware bindings, extra router mounts, configs and secrets apply to `main`.
 - `configs` declares inline text files and mounts them by name. Use unique source names and non-overlapping absolute targets. Use `secrets` for credentials. The complete generated YAML must fit in 4096 bytes.
-- For `edit_routeros_item`, repeat all current service options under `app_definition.current` and provide the complete replacement under `app_definition.replacement`. Include `environment` in each, even if empty. Specify `configs: []` to remove existing files. Detach extra router mounts and serial devices before editing YAML.
-- On CHR 7.26rc4, replacing inline text under the same name retained old contents. The tool temporarily removes changed declarations, checks that intermediate state, then writes and verifies the replacement. It also checks the effective image and command and restores explicit secrets. A disconnect can leave partial changes. Inspect the disabled definition before retrying. Runtime behavior still needs a separate activation test.
+- For `edit_routeros_item`, repeat all current service options under `app_definition.current` and provide the complete replacement under `app_definition.replacement`. Include `environment` in each, even if empty. Repeat all dependencies and additional services. To remove the other services, specify `additional_services: []` and remove references to them from `depends_on`. Specify `configs: []` to remove existing files. Detach extra router mounts and serial devices before editing YAML.
+- On CHR 7.26rc4, replacing inline text under the same name retained old contents. The tool temporarily removes changed declarations, checks that intermediate state, then writes and verifies the replacement. It checks the effective image and command of every service and restores explicit secrets. When services change, CHR can retain old commands for surviving services while using the new YAML for added services. A disconnect can leave partial changes. Inspect the disabled definition before retrying. Runtime behavior still needs a separate activation test.
 
 On a disabled custom app, CHR 7.26rc4 rejected `/app reset` with `cannot change name` even when the YAML repeated the original name. An explicit `name` argument was rejected too. Use the checked edit path for supported changes.
 

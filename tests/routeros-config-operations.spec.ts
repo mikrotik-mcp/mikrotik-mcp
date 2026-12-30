@@ -1564,6 +1564,116 @@ const appEdit = {
     },
   },
 };
+const cacheService = { name: "cache", image: "example/cache:1" };
+const appRedirect = { router_port: 8011, container_port: 8000, protocol: "tcp" };
+
+test("app creation verifies commands and shared resources in RouterOS service order", async () => {
+  const tool = "prepare_routeros_app";
+  const volume = { source: "data", target: "/data", read_only: true };
+  const request = {
+    action: "add",
+    name: "labdemo",
+    image: "example/demo:1",
+    depends_on: ["worker"],
+    ports: [appRedirect],
+    volumes: [volume],
+    additional_services: [
+      {
+        name: "worker",
+        image: "example/worker:2",
+        depends_on: ["cache"],
+        command: "serve now",
+        volumes: [volume],
+      },
+      {
+        ...cacheService,
+        expose: [8181],
+        ports: [{ ...appRedirect, router_port: 8020, container_port: 8181 }],
+        environment: [{ key: "MODE", value: "private-lab" }],
+      },
+    ],
+  };
+  const preview = z.string().parse(await run(tool, { request }));
+  const confirm_target = preview.match(/confirm (add .+)\.$/)![1];
+  expect(
+    await run(tool, { request: { ...request, depends_on: ["cache"] }, confirm_target }),
+  ).toContain("changed");
+  expect(command).not.toHaveBeenCalled();
+  for (const v of ["0", "", "1", "true", "true", "true"]) command.mockResolvedValueOnce(v);
+  expect(await run(tool, { request, confirm_target })).toContain("verified");
+  const calls = command.mock.calls.map(([text]) => text);
+  expect(calls[1]!.match(/depends_on:/g)).toHaveLength(2);
+  expect(calls[2]).toContain(
+    "cache:none:example/cache:1,main:none:example/demo:1,worker:none:example/worker:2:serve now",
+  );
+  expect(calls[3]).toContain("cache:MODE=private-lab");
+  expect(calls[4]).toContain("8020:8181:tcp:web;8011:8000:tcp");
+  expect(calls[5]).toContain('= "data"');
+  for (const cmd of calls) expect(formatLogMessage(cmd)).not.toMatch(/private-lab|serve now/);
+});
+
+test("app dependencies and shared resource conflicts fail before device access", async () => {
+  const add = (options: object) =>
+    run("prepare_routeros_app", {
+      request: { action: "add", name: "labdemo", image: "example/demo:1", ...options },
+    });
+  const volume = { source: "local/path", target: "/var/data", read_only: true };
+  for (const values of [
+    { depends_on: ["missing"] },
+    { additional_services: [{ ...cacheService, name: "main" }] },
+    { additional_services: [cacheService, cacheService] },
+    { depends_on: ["cache"], additional_services: [{ ...cacheService, depends_on: ["main"] }] },
+    { additional_services: [{ ...cacheService, depends_on: ["cache"] }] },
+    { ports: [appRedirect], additional_services: [{ ...cacheService, ports: [appRedirect] }] },
+    { container_name: "demo", additional_services: [{ ...cacheService, container_name: "demo" }] },
+    {
+      volumes: [volume],
+      additional_services: [{ ...cacheService, volumes: [{ ...volume, source: "local-path" }] }],
+    },
+  ])
+    expect(await add(values)).toContain("Error:");
+  for (const value of [
+    { name: "bad\n  service:" },
+    { image: "untagged" },
+    { depends_on: ["main", "main"] },
+    { secrets: [] },
+  ])
+    await expect(add({ additional_services: [{ ...cacheService, ...value }] })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("app edits check commands of surviving and added services before synchronizing", async () => {
+  const current = {
+    ...appEdit.app_definition.current,
+    additional_services: [{ ...cacheService, name: "old" }],
+  };
+  const edit = (changes: object) =>
+    run("edit_routeros_item", {
+      ...appEdit,
+      app_definition: {
+        name: "labdemo",
+        current,
+        replacement: { image: "example/demo:2", environment: [], ...changes },
+      },
+    });
+  expect(await edit({})).toContain("Specify replacement additional_services");
+  expect(command).not.toHaveBeenCalled();
+  const next = { additional_services: [cacheService] };
+  for (const v of ["*1", "", "", ""]) command.mockResolvedValueOnce(v);
+  expect(await edit(next)).toContain("unconfirmed");
+  expect(command.mock.calls).toHaveLength(4);
+  command.mockReset();
+  for (const v of ["*1", "", "", "*1", "", "*1"]) command.mockResolvedValueOnce(v);
+  expect(await edit(next)).toContain("verified");
+  const sync = command.mock.calls[4]![0];
+  expect(sync).toContain("cache:none:example/cache:1,main:none:example/demo:1");
+  expect(sync).toContain('] container-command-lines="cache:example/cache:1,main:example/demo:2"');
+  expect(sync).not.toContain("old:none:");
+  expect(command.mock.calls[5]![0]).toContain(
+    "cache:none:example/cache:1,main:none:example/demo:2",
+  );
+});
+
 const appFile = {
   source: "settings",
   target: "/etc/demo/app.ini",
@@ -1928,7 +2038,7 @@ test("disabled app definition checks both YAML and the effective image on the sa
   const calls = command.mock.calls.map(([cmd]) => cmd);
   expect(calls[0]).toContain("and !environment");
   expect(calls[1]).toContain("] yaml=");
-  expect(calls[5]).toContain("] container-command-lines=main:none:example/demo:2");
+  expect(calls[5]).toContain('] container-command-lines="main:example/demo:2"');
   expect(calls[5]).toContain(
     "container-command-lines=main:none:example/demo:1 and !firewall-redirects",
   );

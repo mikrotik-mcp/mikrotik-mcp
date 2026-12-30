@@ -452,6 +452,14 @@ test("native app approval hides secret values and binds the submitted list", asy
     configs: [{ source: "settings", target: "/etc/demo", content: "private-config" }],
     healthcheck: { test: ["CMD", "test", "-f", "/private-probe"] },
     command: "private-command",
+    additional_services: [
+      {
+        name: "worker",
+        image: "example/worker:1",
+        command: "private-worker",
+        environment: [{ key: "MODE", value: "private-lab" }],
+      },
+    ],
   };
   const args = {
     request,
@@ -462,7 +470,7 @@ test("native app approval hides secret values and binds the submitted list", asy
   const reviewResult = await review(item);
   expect(reviewResult.confirmation).toBeTruthy();
   expect(JSON.stringify(reviewResult)).not.toContain("private-example");
-  expect(JSON.stringify(reviewResult)).not.toMatch(/private-(config|probe|command)/);
+  expect(JSON.stringify(reviewResult)).not.toMatch(/private-(config|probe|command|worker|lab)/);
   const changed = { ...request, secrets: [{ ...secret, value: "changed" }] };
   expect(
     (

@@ -172,23 +172,14 @@ const configs = z
     "Duplicate config source.",
   );
 
-export const appResources = {
-  descr: line.optional(),
-  page: webUrl.optional().describe("Public project page URL."),
-  category: line.optional(),
-  icon: webUrl.optional(),
-  url_path: z
-    .string()
-    .max(256)
-    .regex(/^\/(?!\/)[^\s\\]*$/)
+const serviceName = z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/);
+const serviceOptions = {
+  depends_on: z
+    .array(serviceName)
+    .max(7)
+    .refine((names) => new Set(names).size === names.length, "Duplicate service dependency.")
     .optional()
-    .describe("Path appended to the app URL."),
-  supported_archs: z
-    .array(z.enum(["arm", "arm64", "arm_v5", "x86"]))
-    .min(1)
-    .max(4)
-    .optional(),
-  compatible_boards: z.array(line).min(1).max(32).optional(),
+    .describe("Other services in this app that must start first."),
   container_name: z
     .string()
     .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/)
@@ -222,6 +213,49 @@ export const appResources = {
   healthcheck: healthcheck
     .optional()
     .describe("Container health probe. Check the command and timing before enabling."),
+  ports: ports
+    .optional()
+    .describe(
+      "Router to container redirects on activation. Without a web mapping, RouterOS can assign web to the first unnamed TCP port.",
+    ),
+  volumes: volumes
+    .optional()
+    .describe(
+      "Named volumes or relative paths inside the app storage. Supply absolute container targets. For existing router directories use extra_mounts.",
+    ),
+};
+const additionalService = z.strictObject({
+  name: serviceName,
+  image: appImage,
+  environment: variables.refine(unique, "Duplicate environment variable.").optional(),
+  ...serviceOptions,
+});
+
+export const appResources = {
+  descr: line.optional(),
+  page: webUrl.optional().describe("Public project page URL."),
+  category: line.optional(),
+  icon: webUrl.optional(),
+  url_path: z
+    .string()
+    .max(256)
+    .regex(/^\/(?!\/)[^\s\\]*$/)
+    .optional()
+    .describe("Path appended to the app URL."),
+  supported_archs: z
+    .array(z.enum(["arm", "arm64", "arm_v5", "x86"]))
+    .min(1)
+    .max(4)
+    .optional(),
+  compatible_boards: z.array(line).min(1).max(32).optional(),
+  ...serviceOptions,
+  additional_services: z
+    .array(additionalService)
+    .max(7)
+    .optional()
+    .describe(
+      "Other named services alongside main. Use tagged images and non-secret variables. Include the full list when editing.",
+    ),
   configs: configs
     .optional()
     .describe(
@@ -258,16 +292,6 @@ export const appResources = {
     .describe(
       "Additional router directories for main. Use existing, unshared absolute source paths and non-overlapping absolute targets. Review all file access before activation.",
     ),
-  ports: ports
-    .optional()
-    .describe(
-      "Router to container redirects on activation. Without a web mapping, RouterOS can assign web to the first unnamed TCP port.",
-    ),
-  volumes: volumes
-    .optional()
-    .describe(
-      "Named volumes or relative paths inside the app storage. Supply absolute container targets. For existing router directories use extra_mounts.",
-    ),
   required_devices: z
     .array(z.string().regex(/^\/dev\/tty(?:USB|ACM)[0-9]{1,3}$/))
     .max(8)
@@ -288,14 +312,41 @@ export const appDefinition = z
   .strictObject({ name: appName, current: definition, replacement: definition })
   .optional()
   .describe(
-    "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include current service options, configs, ports, volumes, required_devices, devices and secrets. Replacing file contents under the same name removes the old declaration before installing the new one. Use configs=[] to remove all files. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
+    "Replace a disabled custom app created by prepare_routeros_app. Match every image, dependency and variable. Specify additional_services in both definitions when present. Use [] to remove other services. Include current service options, configs, ports, volumes, required_devices, devices and secrets. Replacing file contents under the same name removes the old declaration before installing the new one. Use configs=[] to remove all files. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
   );
 
 type MainService = Omit<z.infer<typeof definition>, "environment"> & {
   environment?: z.infer<typeof variables>;
 };
 
+/** CHR derives command lines, redirects and storage in service name order. */
+function appServices(spec: MainService) {
+  return [{ ...spec, name: "main" }, ...(spec.additional_services ?? [])].sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  );
+}
+
 export function appDefinitionError(spec: MainService) {
+  const services = appServices(spec);
+  const pending = new Map(services.map((s) => [s.name, s.depends_on ?? []]));
+  if (pending.size !== services.length)
+    return "Error: Service names must be distinct. The primary service is main.";
+  for (const dependencies of pending.values())
+    if (dependencies.some((name) => !pending.has(name)))
+      return "Error: Each depends_on entry must name a service in this app.";
+  while (pending.size) {
+    const size = pending.size;
+    for (const [name, dependencies] of pending)
+      if (dependencies.every((d) => !pending.has(d))) pending.delete(name);
+    if (pending.size === size) return "Error: Circular service dependency.";
+  }
+  const names = services.map((s) => s.container_name ?? s.name);
+  if (new Set(names).size !== names.length) return "Error: Container names must be distinct.";
+  if (!ports.safeParse(services.flatMap((s) => s.ports ?? [])).success)
+    return "Error: Use at most 32 redirects with distinct port/protocol pairs and names across services.";
+  const storage = new Set(services.flatMap((s) => s.volumes?.map((v) => v.source) ?? []));
+  if (new Set([...storage].map((s) => s.replaceAll("/", "-"))).size !== storage.size)
+    return "Error: App storage names collide across services.";
   const paths = [...(spec.volumes ?? []), ...(spec.extra_mounts ?? [])].map((m) => m.target);
   for (const { target } of spec.configs ?? []) {
     if (paths.some((p) => target === p || target.startsWith(`${p}/`) || p.startsWith(`${target}/`)))
@@ -357,13 +408,14 @@ export async function appResourceError(ctx: ToolContext, spec: MainService) {
 }
 
 export function appService(name: string, spec: MainService) {
-  const { image, ports = [], volumes = [], required_devices = [] } = spec;
+  const services = appServices(spec);
+  const ports = services.flatMap((s) => s.ports ?? []);
+  const volumes = services.flatMap((s) => s.volumes ?? []);
+  const { required_devices = [] } = spec;
   const secrets = [...(spec.secrets ?? [])].sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
-  const env = spec.environment?.map(({ key, value }) => `${key}=${value}`) ?? [];
-  for (const s of secrets)
-    for (const key of s.environment_keys ?? []) env.push(`${key}=[secret:${s.name}]`);
+  const environment: string[] = [];
   const section = (key: string, items: string[]) =>
     items.length ? [`    ${key}:`, ...items.map((v) => `      - ${JSON.stringify(v)}`)] : [];
   const files = [...(spec.configs ?? [])].sort((a, b) =>
@@ -395,54 +447,70 @@ export function appService(name: string, spec: MainService) {
       : []),
     ...(secrets.length ? ["secrets:", ...secrets.map((s) => `  ${JSON.stringify(s.name)}:`)] : []),
     "services:",
-    "  main:",
-    `    image: ${JSON.stringify(image)}`,
-    ...fields("    ", {
-      container_name: spec.container_name,
-      hostname: spec.hostname,
-      user: spec.user,
-      command: spec.command,
-      entrypoint: spec.entrypoint,
-      restart: spec.restart,
-      shm_size: spec.shm_size,
-      stop_grace_period: spec.stop_grace_period,
+    ...services.flatMap((service) => {
+      const main = service.name === "main";
+      const env = service.environment?.map(({ key, value }) => `${key}=${value}`) ?? [];
+      if (main)
+        for (const s of secrets)
+          for (const key of s.environment_keys ?? []) env.push(`${key}=[secret:${s.name}]`);
+      for (const pair of env)
+        environment.push(`${service.name}:${pair.replace(/^([^=]+)=$/, "$1")}`);
+      return [
+        main ? "  main:" : `  ${JSON.stringify(service.name)}:`,
+        `    image: ${JSON.stringify(service.image)}`,
+        ...fields("    ", {
+          container_name: service.container_name,
+          hostname: service.hostname,
+          user: service.user,
+          command: service.command,
+          entrypoint: service.entrypoint,
+          restart: service.restart,
+          shm_size: service.shm_size,
+          stop_grace_period: service.stop_grace_period,
+        }),
+        ...section("depends_on", service.depends_on ?? []),
+        ...section("expose", service.expose?.map(String) ?? []),
+        ...(service.healthcheck
+          ? ["    healthcheck:", ...fields("      ", service.healthcheck)]
+          : []),
+        ...(main && files.length
+          ? [
+              "    configs:",
+              ...files.flatMap((f) => [
+                `      - source: ${JSON.stringify(f.source)}`,
+                `        target: ${JSON.stringify(f.target)}`,
+                ...(f.mode ? [`        mode: ${f.mode}`] : []),
+              ]),
+            ]
+          : []),
+        ...section("environment", env),
+        ...section(
+          "ports",
+          (service.ports ?? []).map(
+            (p) =>
+              `${p.router_port}:${p.container_port}${p.protocol === "udp" ? "/udp" : ""}${p.name ? `:${p.name}` : ""}`,
+          ),
+        ),
+        ...section(
+          "volumes",
+          (service.volumes ?? []).map(
+            (v) => `${v.source}:${v.target}:${v.read_only ? "ro" : "rw"}`,
+          ),
+        ),
+        ...section("devices", main ? required_devices : []),
+        ...section(
+          "secrets",
+          secrets.filter((s) => main && s.as_file).map((s) => s.name),
+        ),
+      ];
     }),
-    ...section("expose", spec.expose?.map(String) ?? []),
-    ...(spec.healthcheck ? ["    healthcheck:", ...fields("      ", spec.healthcheck)] : []),
-    ...(files.length
-      ? [
-          "    configs:",
-          ...files.flatMap((f) => [
-            `      - source: ${JSON.stringify(f.source)}`,
-            `        target: ${JSON.stringify(f.target)}`,
-            ...(f.mode ? [`        mode: ${f.mode}`] : []),
-          ]),
-        ]
-      : []),
-    ...section("environment", env),
-    ...section(
-      "ports",
-      ports.map(
-        (p) =>
-          `${p.router_port}:${p.container_port}${p.protocol === "udp" ? "/udp" : ""}${p.name ? `:${p.name}` : ""}`,
-      ),
-    ),
-    ...section(
-      "volumes",
-      volumes.map((v) => `${v.source}:${v.target}:${v.read_only ? "ro" : "rw"}`),
-    ),
-    ...section("devices", required_devices),
-    ...section(
-      "secrets",
-      secrets.filter((s) => s.as_file).map((s) => s.name),
-    ),
   ].join("\n");
   // CHR assigns web only to an unnamed TCP port, and flattens app storage subdirectories.
   const web = ports.some((p) => p.name === "web")
     ? -1
     : ports.findIndex((p) => !p.name && p.protocol === "tcp");
   const lists = {
-    environment: env.map((pair) => `main:${pair.replace(/^([^=]+)=$/, "$1")}`),
+    environment,
     "firewall-redirects": ports.map(
       (p, i) =>
         `${p.router_port}:${p.container_port}:${p.protocol}${i === web ? ":web" : p.name ? `:${p.name}` : ""}`,
@@ -460,13 +528,22 @@ export function appService(name: string, spec: MainService) {
   // The CLI accepts the hardware ID, but get and print return the hardware location.
   const devices = (spec.devices ?? []).map((d) => `${d.location}:${d.target}`);
   const bindings = (spec.devices ?? []).map((d) => `${d.id}:${d.target}`).join(",");
-  // RouterOS parses this as a CLI list. With an override, set inserts "none" itself.
-  const command = spec.command?.replace(/[,"\\]/g, "\\$&");
-  const commands = `main:none:${image}${command ? `:${command}` : ""}`;
+  // Quoted set input omits the container slot. RouterOS inserts "none" on readback.
+  const commands = (slot: string, previous?: MainService) => {
+    const prior = new Map(previous && appServices(previous).map((s) => [s.name, s]));
+    return services
+      .map((service) => {
+        const { name, image, command } = prior.get(service.name) ?? service;
+        const suffix = command ? `:${command.replace(/[,"\\]/g, "\\$&")}` : "";
+        return `${name}:${slot}${image}${suffix}`;
+      })
+      .join(",");
+  };
   return {
     yaml,
-    commands,
-    commandInput: command ? `main:${image}:${command}` : commands,
+    commands: commands("none:"),
+    retainedCommands: (previous: MainService) => commands("none:", previous),
+    commandInput: commands(""),
     lists,
     mounts,
     declarations,
@@ -519,6 +596,8 @@ export async function writeAppDefinition(
 ) {
   const error = appDefinitionError(input.current) ?? appDefinitionError(input.replacement);
   if (error) return error;
+  if (input.current.additional_services?.length && !input.replacement.additional_services)
+    return "Error: Specify replacement additional_services. Use [] to remove all other services.";
   if (input.current.configs?.length && !input.replacement.configs)
     return "Error: Specify replacement configs. Use [] to remove all files.";
   if (input.current.secrets?.length && !input.replacement.secrets)
@@ -604,11 +683,13 @@ export async function writeAppDefinition(
       // 7.26rc4 resets secrets and can retain the old image even when all three are set together.
       const staged = find(next, next.commands, next.declarations);
       if (!(await matches(staged, next.lists))) {
-        const stale = find(next, old.commands, next.declarations);
-        if (old.commands === next.commands || !(await matches(stale, next.lists))) return unknown;
+        // Surviving services can retain old commands. New services already use the new YAML.
+        const priorCommands = next.retainedCommands(input.current);
+        const stale = find(next, priorCommands, next.declarations);
+        if (priorCommands === next.commands || !(await matches(stale, next.lists))) return unknown;
         const sync = new Cmd("/app set")
           .raw(stale)
-          .set("container-command-lines", next.commandInput);
+          .raw(`container-command-lines=${quoted(next.commandInput)}`);
         if (!(await write(sync)) || !(await matches(staged, next.lists))) return unknown;
       }
     }
