@@ -226,6 +226,10 @@ On CHR 7.26rc4 with the wireless package, the native `get` on `/caps-man/actual-
 
 Use `read_routeros_table` with explicit `fields` to compare `aaa`, `interworking`, `steering`, `aaa.nas-identifier` and `security.ft-nas-identifier` on `/interface/wifi` and `/interface/wifi/configuration`. Read `configuration.manager` on the interface and `manager` on the profile. These fields identify settings and profiles. A disabled or unbound interface cannot establish actual radio behavior.
 
+To restore inherited settings on one [WiFi interface](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/), use `edit_routeros_item` with its stable ID and `unset` containing any of `configuration.manager`, `aaa.password-format` or `security.multi-passphrase-group`. Send the exact menu and ID in `confirm_target`, for example `/interface/wifi *3`. Check the parent profile before clearing an override. The format and group name are separate from the WiFi passphrase and EAP password.
+
+On `update_wireless_interface`, use the corresponding input names in `unset`, for example `["configuration_manager", "aaa_password_format", "security_multi_passphrase_group"]`. To restore the ARP timeout, set `arp_timeout` to `auto`. Supply `mac_address` and `disabled` explicitly when changing them. Clearing a comment writes an empty string.
+
 For [WiFi networks](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/network/), check `labels` on the network and `labels` and `extra-labels` on `/interface/wifi/network/radio`. A label starting with `-` excludes matching radios. The network can apply immediately to matching radios, so review the labels before enabling it.
 
 - An SSID may occupy up to 32 UTF-8 bytes. Spaces in an SSID count toward that limit.

@@ -3819,7 +3819,6 @@ test.each([
   ["/interface/l2tp-server/server", "ipsec-secret"],
   ["/interface/pppoe-client", "password"],
   ["/interface/vrrp", "password"],
-  ["/interface/wifi", "aaa.password-format"],
   ["/interface/wireguard/peers", "preshared-key private-key"],
   ["/interface/wireguard", "private-key"],
   ["/ip/hotspot/user", "otp-secret password"],
@@ -3843,7 +3842,7 @@ test.each([
       const info = JSON.parse(
         z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
       );
-      const sensitive = !["key", "remote-key", "aaa.password-format"].includes(field);
+      const sensitive = !["key", "remote-key"].includes(field);
       expect(info.fields).toMatchObject([{ name: field, sensitive }]);
       expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
         /^Error:/,
@@ -3856,9 +3855,7 @@ test.each([
             ? "0197"
             : field === "preshared-key" || field === "private-key"
               ? "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
-              : field === "aaa.password-format"
-                ? "MAC"
-                : "fixture-value";
+              : "fixture-value";
       const args = {
         ...spec.fixed,
         ...(selector ? { [selector]: selector === "name" ? "lab" : "*A" } : {}),
@@ -3977,6 +3974,36 @@ test("dedicated set discovery agrees with audited selectors and tool schemas", a
 });
 
 test.each([
+  ["aaa.password-format", "aaa_password_format", "MAC"],
+  ["configuration.manager", "configuration_manager", "capsman-or-local"],
+  ["security.multi-passphrase-group", "security_multi_passphrase_group", "staff"],
+])("Wi-Fi override %s can be set by name and cleared by stable ID", async (field, input, value) => {
+  const menu = "/interface/wifi";
+  for (const operation of ["set", "edit", "unset"]) {
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation, field })),
+    );
+    expect(info.fields).toMatchObject([{ name: field, can_unset: true }]);
+    if (operation !== "unset") {
+      expect(info.edit.tool).toBe("update_wireless_interface");
+      expect(info.fields[0].input_key).toBe(input);
+    }
+    if (field === "aaa.password-format") expect(info.fields[0].sensitive).toBe(false);
+  }
+  command.mockResolvedValue("1");
+  await run("update_wireless_interface", { driver: "wifi", name: "lab", [input]: value });
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(` ${field}=${value}`))).toBe(true);
+  command.mockResolvedValueOnce("accepted");
+  const target = { menu, id: "*A", confirm_target: `${menu} *A` };
+  expect(await run("edit_routeros_item", { ...target, unset: [field] })).toContain(
+    "Unset accepted",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    `/interface wifi unset numbers=*A value-name=${field}`,
+  );
+});
+
+test.each([
   ["security.passphrase", "wifi_passphrase"],
   ["security.eap-password", "wifi_eap_password"],
 ])("Wi-Fi %s maps to a protected setter input", async (field, input) => {
@@ -3989,7 +4016,9 @@ test.each([
     selector_key: "name",
     fixed_arguments: { driver: "wifi" },
   });
-  expect(info.fields).toMatchObject([{ name: field, sensitive: true, input_key: input }]);
+  expect(info.fields).toMatchObject([
+    { name: field, sensitive: true, input_key: input, can_unset: false },
+  ]);
   expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
     /^Error:/,
   );

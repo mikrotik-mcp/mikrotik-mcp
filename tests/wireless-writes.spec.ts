@@ -339,6 +339,17 @@ test("modern updates and unsets use the same dotted properties", async () => {
     "!configuration.ssid !channel.width !steering !security.ft-mobility-domain !datapath.bridge",
   );
 });
+test("Wi-Fi clears comments with an empty value and restores the ARP timeout explicitly", async () => {
+  command.mockResolvedValue("1");
+  const target = { driver: "wifi", name: "wifi1" };
+  expect(await run("update_wireless_interface", { ...target, unset: ["arp-timeout"] })).toContain(
+    "arp_timeout=auto",
+  );
+  await run("update_wireless_interface", { ...target, arp_timeout: "auto", unset: ["comment"] });
+  const writes = command.mock.calls.filter(([cmd]) => cmd.includes(" set "));
+  expect(writes).toHaveLength(1);
+  expect(writes[0]?.[0]).toContain('arp-timeout=auto comment=""');
+});
 test("legacy wireless can explicitly refuse WEP shared-key associations", async () => {
   const request = { driver: "wireless", name: "wlan1", allow_sharedkey: true };
   for (const tool of ["create_wireless_interface", "update_wireless_interface"])
@@ -383,6 +394,9 @@ test.each([
   { driver: "wifi", channel_width: "40mhz-turbo" },
   { driver: "wireless", band: "6ghz-be" },
   { driver: "wifi", unset: ["unknown"] },
+  { driver: "wifi", unset: ["disabled"] },
+  { driver: "wifi", unset: ["mac-address"] },
+  { driver: "wifi", unset: ["ssid", "arp_timeout"] },
   { driver: "wifi", unset: ["ssid"], ssid: "conflict" },
   { driver: "wifi", tx_power: -1 },
   { driver: "wifi", antenna_gain: 31 },

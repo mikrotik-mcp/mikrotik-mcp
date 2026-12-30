@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { wifiInputNames } from "../core/routeros-config-fields";
+import { dedicatedUnset, wifiInputNames } from "../core/routeros-config-fields";
 import { routerOSVersion } from "../core/routeros-v6";
 import type { Cmd } from "../core/routeros";
 import { interfaceName, mtuBytes, wholeSecondTimer, wifiSsid } from "../core/schema";
@@ -874,6 +874,8 @@ export async function wifiVersionError(
   return rangeError;
 }
 
+const wifiUnset = new Set(dedicatedUnset["/interface/wifi"]!.split(" "));
+
 export function applyWirelessSettings(
   cmd: Cmd,
   wifi: boolean,
@@ -888,8 +890,13 @@ export function applyWirelessSettings(
   }
   for (const field of unset ?? []) {
     const key = field.replaceAll("-", "_");
-    if (key !== "comment" && key !== "disabled" && !driver.names.has(key))
-      return `Error: Unsupported wireless property to unset: ${field}`;
+    const allowed = wifi
+      ? wifiUnset.has(driver.names.get(key) ?? "")
+      : key === "disabled" || driver.names.has(key);
+    if (key !== "comment" && !allowed)
+      return wifi && key === "arp_timeout"
+        ? "Error: Set arp_timeout=auto to restore the default Wi-Fi ARP timeout."
+        : `Error: Unsupported wireless property to unset: ${field}`;
     if (a[key as keyof Settings] !== undefined)
       return `Error: Cannot set and unset ${field} together.`;
   }
