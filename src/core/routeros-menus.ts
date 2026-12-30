@@ -244,6 +244,11 @@ export const inventoryFields = {
   "/routing/stats/pcap": "dst,protocol,src,timestamp",
   "/system/ntp/key": "key-id",
   "/tool/netinstall/cache": "path,status",
+  "/tool/sniffer/connection": "active,bytes,resends,mss",
+  "/tool/sniffer/host": "rate,peak-rate,total",
+  "/tool/sniffer/packet":
+    "num,time,direction,interface,protocol,ip-protocol,size,cpu,ip-packet-size,ip-header-size,dscp,ecn,fragment-offset,ttl,tcp-flags",
+  "/tool/sniffer/protocol": "protocol,ip-protocol,port,packets,bytes,share",
   "/tool/traffic-generator/stats/latency-distribution": "count,latency,share",
   "/user-manager/payment": "currency,method,price,profile,trans-end,trans-start,trans-status,user",
   "/app":

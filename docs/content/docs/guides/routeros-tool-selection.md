@@ -62,6 +62,19 @@ The PEM option checks both files and the encrypted PKCS#8 header on the router. 
 
 Use `read_routeros_table` for read-only inventory of [Traffic Generator ports](https://manual.mikrotik.com/docs/cli-reference/tool/traffic-generator/port/) and [streams](https://manual.mikrotik.com/docs/cli-reference/tool/traffic-generator/stream/). The stream column `id` is distinct from the stable RouterOS row selector `.id`. Use the latter to select a row. Both views support filters and pagination without running a traffic test.
 
+## Read existing traffic statistics
+
+Use `read_routeros_table` for the last capture already in memory. The reader does not start or stop recording. An empty table can mean the data expired. The reader excludes packet contents, endpoint addresses and MAC addresses.
+
+| RouterOS table                                                                        | Example fields                                                 |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [Protocol](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/protocol/)     | `protocol`, `ip-protocol`, `port`, `packets`, `bytes`, `share` |
+| [Connection](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/connection/) | `active`, `bytes`, `resends`, `mss`                            |
+| [Host](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/host/)             | `rate`, `peak-rate`, `total`                                   |
+| [Packet](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/packet/)         | `num`, `time`, `direction`, `size`, `dscp`                     |
+
+For example, `/tool sniffer protocol print proplist=protocol,ip-protocol,bytes,share` maps to `{"menu":"/tool/sniffer/protocol","fields":["protocol","ip-protocol","bytes","share"]}`. One packet can contribute to multiple protocol and port rows, so adding every row's share can exceed 100%.
+
 ## Remove one row
 
 `remove_routeros_item` is a dangerous operation. Its menu enum is independent of the inventory reader. Review a fresh listing, confirm the device and row with the operator, and check recovery options first. For Dude-managed records, also verify the downstream device. Set `confirm_target` to the exact menu, one space and the same stable ID. A separate reason is required by the registry. The tool checks that one row exists before removal and verifies that the ID disappears. It cannot undo deletion or guarantee that a dynamic row will stay absent. If the read-back fails, inspect the table before taking further action.

@@ -26,6 +26,14 @@ test.each(["/container", "/disk/btrfs/transfer"])(
 );
 
 test.each([
+  ["/tool/sniffer/connection", ["active", "bytes", "resends", "mss"], "src-address"],
+  ["/tool/sniffer/host", ["rate", "peak-rate", "total"], "address"],
+  ["/tool/sniffer/packet", ["num", "direction", "size", "ip-protocol"], "data"],
+  [
+    "/tool/sniffer/protocol",
+    ["protocol", "ip-protocol", "port", "packets", "bytes", "share"],
+    "data",
+  ],
   [
     "/tool/traffic-generator/port",
     ["name", "interface", "first-header", "disabled", "dynamic", "invalid"],
@@ -136,6 +144,14 @@ test("rejects arbitrary paths, command fragments and excessive pages without I/O
   expect(command).not.toHaveBeenCalled();
 });
 test.each([
+  ["/tool/sniffer/packet", "data"],
+  ["/tool/sniffer/packet", "src-address"],
+  ["/tool/sniffer/packet", "dst-address"],
+  ["/tool/sniffer/packet", "src-mac"],
+  ["/tool/sniffer/packet", "dst-mac"],
+  ["/tool/sniffer/host", "address"],
+  ["/tool/sniffer/connection", "src-address"],
+  ["/tool/sniffer/connection", "dst-address"],
   ["/system/script", "source"],
   ["/system/script", "comment"],
   ["/user/ssh-keys/private", "key"],
@@ -149,6 +165,7 @@ test.each([
 ])("cannot use a private %s field as a filter or column", async (menu, field) => {
   expect(await run({ menu, fields: [field] })).toMatch(/^Error:/);
   expect(await run({ menu, filters: [{ field, value: "test" }] })).toMatch(/^Error:/);
+  expect(await run({ menu, id: "*1", value_name: field })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
 test("pages on-device and drops unexpected response fields", async () => {
