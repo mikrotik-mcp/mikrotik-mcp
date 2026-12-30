@@ -100,6 +100,7 @@ import {
   accessWarnings,
   dudeServiceNote,
   absentWireguardValue,
+  matchRadiusAddress,
   ntpKey,
   romonPort,
   syncRule,
@@ -293,7 +294,7 @@ import {
   netinstallBoot,
   portNumber,
   tlsVersion,
-  radiusTimeout,
+  radiusFields,
   zerotierHintFields,
   zerotierIdentitySecret,
   zerotierPort,
@@ -2457,6 +2458,7 @@ async function verifyRowSettings(
       check.raw("and !trusted");
       continue;
     }
+    if (path === "/radius" && matchRadiusAddress(check, key, value)) continue;
     if (absentWireguardValue(path, key, value)) {
       check.raw("and").switch(key, false);
       continue;
@@ -3036,8 +3038,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .object({
       "accounting-port": listenPort,
       "authentication-port": listenPort,
-      timeout: radiusTimeout,
-      "radsec-timeout": radiusTimeout,
+      ...radiusFields,
     })
     .partial(),
   "/interface/dot1x/server": z.object({

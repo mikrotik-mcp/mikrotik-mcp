@@ -64056,7 +64056,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds a RADIUS server entry (`/radius add`) — configures the router as a RADIUS client that authenticates PPP users, hotspot clients, wireless stations, DHCP leases, login sessions, IPsec peers, or dot1x supplicants against an external RADIUS server. For listing existing entries use `list_radius_servers`. Returns the created entry's detail with the shared secret redacted. `service` is a comma-separated list, e.g. `\"login,ppp,hotspot,wireless,dhcp,ipsec,dot1x\"`; `timeout` is a RouterOS duration string, e.g. `\"300ms\"`; default authentication port is 1812 and accounting port is 1813.",
+      "description": "Adds a RADIUS server entry (`/radius add`) — configures the router as a RADIUS client that authenticates PPP users, hotspot clients, wireless stations, DHCP leases, login sessions, IPsec peers, or dot1x supplicants against an external RADIUS server. For listing existing entries use `list_radius_servers`. Returns the verified stable ID. Omit service to create an entry without services. `service` is a comma-separated list, e.g. `\"login,ppp,hotspot,wireless,dhcp,ipsec,dot1x\"`; `timeout` is a RouterOS duration string, e.g. `\"300ms\"`; default authentication port is 1812 and accounting port is 1813.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -64077,11 +64077,12 @@
           },
           "require_message_auth": {
             "type": "string",
-            "enum": ["no", "yes-for-request-resp"]
+            "enum": ["no", "yes-for-request-resp"],
+            "description": "Require Message-Authenticator on Access-Accept, Access-Reject and Access-Challenge replies (yes-for-request-resp by default)."
           },
           "address": {
             "type": "string",
-            "description": "RADIUS server IP address or hostname"
+            "description": "Server IPv4 or IPv6 address, optionally followed by @VRF, e.g. 2001:db8::1@blue."
           },
           "secret": {
             "description": "Shared secret for UDP. Omit for RadSec, which authenticates with a certificate.",
@@ -64089,7 +64090,7 @@
           },
           "service": {
             "type": "string",
-            "description": "Comma-separated services, e.g. \"login,ppp,hotspot,wireless,dhcp,ipsec,dot1x\""
+            "description": "Comma-separated ppp, login, hotspot, wireless, dhcp, ipsec or dot1x. Empty selects no services."
           },
           "authentication_port": {
             "type": "integer",
@@ -64106,7 +64107,19 @@
             "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
           },
           "src_address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ],
+            "description": "Source IPv4 or IPv6 address without a prefix or VRF. Use 0.0.0.0 for automatic selection."
           },
           "realm": {
             "type": "string"
@@ -64118,16 +64131,16 @@
             "type": "string"
           },
           "protocol": {
-            "description": "Transport protocol used to reach the server (default udp)",
             "type": "string",
-            "enum": ["udp", "radsec"]
+            "enum": ["udp", "radsec"],
+            "description": "Transport protocol used to reach the server (default udp)"
           },
           "certificate": {
             "description": "Certificate name to present when protocol is radsec",
             "type": "string"
           },
           "accounting_backup": {
-            "description": "Mark this entry as a backup accounting server",
+            "description": "Send a copy of accounting requests only. This entry receives no authentication requests.",
             "type": "boolean"
           },
           "comment": {
@@ -64138,7 +64151,7 @@
             "type": "boolean"
           }
         },
-        "required": ["address", "service"]
+        "required": ["address"]
       }
     },
     {
@@ -64182,7 +64195,8 @@
         "properties": {
           "radius_id": {
             "type": "string",
-            "description": "RADIUS entry internal .id, e.g. '*1'"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["radius_id"]
@@ -64208,28 +64222,43 @@
           },
           "require_message_auth": {
             "type": "string",
-            "enum": ["no", "yes-for-request-resp"]
+            "enum": ["no", "yes-for-request-resp"],
+            "description": "Require Message-Authenticator on Access-Accept, Access-Reject and Access-Challenge replies (yes-for-request-resp by default)."
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Clear optional fields. Source address returns to automatic selection and certificate to none.",
+            "minItems": 1,
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": [
+                "service",
+                "src-address",
+                "src_address",
+                "called-id",
+                "called_id",
+                "domain",
+                "realm",
+                "comment",
+                "certificate"
+              ]
             }
           },
           "radius_id": {
             "type": "string",
-            "description": "RADIUS entry internal .id, e.g. '*1'"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           },
           "address": {
-            "type": "string"
+            "type": "string",
+            "description": "Server IPv4 or IPv6 address, optionally followed by @VRF, e.g. 2001:db8::1@blue."
           },
           "secret": {
             "type": "string"
           },
           "service": {
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated ppp, login, hotspot, wireless, dhcp, ipsec or dot1x. Empty selects no services."
           },
           "authentication_port": {
             "type": "integer",
@@ -64246,7 +64275,19 @@
             "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
           },
           "src_address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ],
+            "description": "Source IPv4 or IPv6 address without a prefix or VRF. Use 0.0.0.0 for automatic selection."
           },
           "realm": {
             "type": "string"
@@ -64258,16 +64299,16 @@
             "type": "string"
           },
           "protocol": {
-            "description": "Transport protocol used to reach the server (default udp)",
             "type": "string",
-            "enum": ["udp", "radsec"]
+            "enum": ["udp", "radsec"],
+            "description": "Transport protocol used to reach the server (default udp)"
           },
           "certificate": {
             "description": "Certificate name to present when protocol is radsec",
             "type": "string"
           },
           "accounting_backup": {
-            "description": "Mark this entry as a backup accounting server",
+            "description": "Send a copy of accounting requests only. This entry receives no authentication requests.",
             "type": "boolean"
           },
           "comment": {
@@ -64289,14 +64330,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently deletes a RADIUS server entry (`/radius remove [find .id=...]`) — use when an external RADIUS server is decommissioned or should no longer be used for any service. The `radius_id` is the `.id` returned by `list_radius_servers`. Performs an existence check before removal and reports if the entry is not found. To temporarily stop using a server without deleting it use `disable_radius_server`.",
+      "description": "Permanently deletes a RADIUS server entry (`/radius remove numbers=...`) — use when an external RADIUS server is decommissioned or should no longer be used for any service. The `radius_id` is the `.id` returned by `list_radius_servers`. Performs an existence check before removal and reports if the entry is not found. To temporarily stop using a server without deleting it use `disable_radius_server`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "radius_id": {
             "type": "string",
-            "description": "RADIUS entry internal .id, e.g. '*1'"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["radius_id"]
@@ -64311,14 +64353,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Re-enables a previously disabled RADIUS server entry (`/radius enable [find .id=...]`) — the router resumes sending authentication/accounting requests to this server for the services it covers. The `radius_id` is the `.id` returned by `list_radius_servers`. To disable without deleting use `disable_radius_server`; to remove permanently use `remove_radius_server`.",
+      "description": "Re-enables a previously disabled RADIUS server entry (`/radius enable numbers=...`) — the router resumes sending authentication/accounting requests to this server for the services it covers. The `radius_id` is the `.id` returned by `list_radius_servers`. To disable without deleting use `disable_radius_server`; to remove permanently use `remove_radius_server`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "radius_id": {
             "type": "string",
-            "description": "RADIUS entry internal .id, e.g. '*1'"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["radius_id"]
@@ -64333,14 +64376,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Disables a RADIUS server entry without removing it (`/radius disable [find .id=...]`) — the router stops sending authentication/accounting requests to this server but preserves its configuration for later re-activation. The `radius_id` is the `.id` returned by `list_radius_servers`. To re-enable use `enable_radius_server`; to delete permanently use `remove_radius_server`.",
+      "description": "Disables a RADIUS server entry without removing it (`/radius disable numbers=...`) — the router stops sending authentication/accounting requests to this server but preserves its configuration for later re-activation. The `radius_id` is the `.id` returned by `list_radius_servers`. To re-enable use `enable_radius_server`; to delete permanently use `remove_radius_server`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "radius_id": {
             "type": "string",
-            "description": "RADIUS entry internal .id, e.g. '*1'"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["radius_id"]
@@ -64381,7 +64425,7 @@
             "minLength": 1
           },
           "accept": {
-            "description": "Whether to accept incoming CoA requests",
+            "description": "Accept incoming UDP CoA and Disconnect requests. RadSec uses its existing TLS connection.",
             "type": "boolean"
           },
           "port": {
@@ -66253,7 +66297,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "App-only helper for the RADIUS & User Manager dashboard: writes a singleton setting and returns the refreshed settings. `target` is radius-incoming (CoA accept/port), um-settings (enabled, use-profiles, certificate, ports) or radius-reset-counters; `fields` carries the RouterOS attribute values.",
+      "description": "App-only helper for the RADIUS & User Manager dashboard: writes a singleton setting and returns the refreshed settings. `target` is radius-incoming (UDP CoA accept, port and vrf), um-settings (enabled, use-profiles, certificate, ports) or radius-reset-counters; `fields` carries the RouterOS attribute values.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

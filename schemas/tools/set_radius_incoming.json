@@ -8,7 +8,7 @@
       "minLength": 1
     },
     "accept": {
-      "description": "Whether to accept incoming CoA requests",
+      "description": "Accept incoming UDP CoA and Disconnect requests. RadSec uses its existing TLS connection.",
       "type": "boolean"
     },
     "port": {

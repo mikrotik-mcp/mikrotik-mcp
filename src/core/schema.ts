@@ -717,6 +717,64 @@ export const radiusTimeout = z
   }, "Use whole milliseconds from 10ms to 60s.")
   .describe("RADIUS response timeout in whole milliseconds, 10ms to 60s.");
 export const radiusProtocol = z.enum(["udp", "radsec"]);
+const radiusServices = new Set(["ppp", "login", "hotspot", "wireless", "dhcp", "ipsec", "dot1x"]);
+export const radiusFields = {
+  address: z
+    .string()
+    .trim()
+    .refine((value) => {
+      const [host, vrf, ...extra] = value.split("@");
+      return (
+        peerAddress.safeParse(host).success &&
+        extra.length === 0 &&
+        (vrf === undefined || (vrf.trim() !== "" && vrf === vrf.trim()))
+      );
+    }, "Expected an IP address with an optional @VRF suffix.")
+    .describe("Server IPv4 or IPv6 address, optionally followed by @VRF, e.g. 2001:db8::1@blue."),
+  "src-address": peerAddress.describe(
+    "Source IPv4 or IPv6 address without a prefix or VRF. Use 0.0.0.0 for automatic selection.",
+  ),
+  service: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === "" || value.split(",").every((s) => radiusServices.has(s.trim())),
+      "Expected a comma-separated list of RADIUS services.",
+    )
+    .describe(
+      "Comma-separated ppp, login, hotspot, wireless, dhcp, ipsec or dot1x. Empty selects no services.",
+    ),
+  protocol: radiusProtocol.describe("Transport protocol used to reach the server (default udp)"),
+  "require-message-auth": z
+    .enum(["no", "yes-for-request-resp"])
+    .describe(
+      "Require Message-Authenticator on Access-Accept, Access-Reject and Access-Challenge replies (yes-for-request-resp by default).",
+    ),
+  timeout: radiusTimeout,
+  "radsec-timeout": radiusTimeout,
+};
+
+/** RouterOS omits @main in stored addresses, even in exact find predicates. */
+export function storedRadiusAddress(address: string) {
+  return address.replace(/@main$/, "");
+}
+
+/** Keep an active RADIUS client usable and require fresh credentials for a copy. */
+export function radiusCreationError(input: {
+  protocol?: string;
+  secret?: string;
+  certificate?: string;
+  disabled?: boolean;
+  copy_from?: string;
+}) {
+  if (input.protocol !== "radsec") {
+    if (!input.secret) return "Supply a shared secret for RADIUS over UDP.";
+  } else if (
+    (!input.disabled || input.copy_from) &&
+    (!input.certificate?.trim() || input.certificate === "none")
+  )
+    return "Supply the client certificate for RadSec.";
+}
 
 export const logCount = z.number().int().min(1).max(65535);
 export const logPort = z.number().int().min(0).max(65535);

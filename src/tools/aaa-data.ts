@@ -12,6 +12,9 @@
  * Allowed attribute keys are whitelisted per entity so a request can only set
  * the fields the matching tool exposes (never an arbitrary RouterOS option).
  */
+import { z } from "zod";
+import { portNumber, radiusCreationError, radiusFields } from "../core/schema";
+import { exactServiceNames } from "./_service-reset";
 import { profileFields, userFields } from "../core/user-manager-fields";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
@@ -68,6 +71,8 @@ const RADIUS_FIELDS = [
   "authentication-port",
   "accounting-port",
   "timeout",
+  "radsec-timeout",
+  "require-message-auth",
   "src-address",
   "realm",
   "called-id",
@@ -218,9 +223,28 @@ export async function listAaaEntity(ctx: ToolContext, slug: string): Promise<Aaa
   };
 }
 
-function checkUmFields(slug: string, fields: AaaRow): OpResult | undefined {
+const radiusPort = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(portNumber())
+  .describe("Use a port from 1 to 65535.");
+const radiusLimits = {
+  ...radiusFields,
+  "authentication-port": radiusPort,
+  "accounting-port": radiusPort,
+};
+
+/** Reject invalid AAA form fields before sending a write to RouterOS. */
+function checkAaaFields(slug: string, fields: AaaRow): OpResult | undefined {
   const limits =
-    slug === "um-profiles" ? profileFields : slug === "um-users" ? userFields : undefined;
+    slug === "radius"
+      ? radiusLimits
+      : slug === "um-profiles"
+        ? profileFields
+        : slug === "um-users"
+          ? userFields
+          : undefined;
   if (!limits) return;
   for (const [key, schema] of Object.entries(limits)) {
     const value = fields[key];
@@ -241,6 +265,18 @@ function applyFields(cmd: Cmd, pairs: [string, string][]): Cmd {
   return cmd;
 }
 
+/** RouterOS or SSH may echo the submitted RADIUS secret on failure. */
+async function writeRadius(cmd: string, ctx: ToolContext, message: string): Promise<OpResult> {
+  const out = await executeMikrotikCommand(cmd, ctx).catch(() => undefined);
+  if (out === undefined || looksLikeError(out) || commandUnsupported(out))
+    return {
+      ok: false,
+      reviewRequired: true,
+      message: "RADIUS write unconfirmed. Refresh the table before retrying.",
+    };
+  return { ok: true, message };
+}
+
 /** Create a row from whitelisted fields, optionally assigning a new UM user's initial profile. */
 export async function addAaaEntity(
   ctx: ToolContext,
@@ -248,10 +284,20 @@ export async function addAaaEntity(
   fields: AaaRow,
 ): Promise<OpResult> {
   const entity = entityFor(slug);
-  const error = checkUmFields(slug, fields);
+  const error = checkAaaFields(slug, fields);
   if (error) return error;
   if (entity.readonly) return { ok: false, message: `${slug} is read-only.` };
   // A profile is an assignment, not an attribute accepted by /user-manager user add.
+  if (slug === "radius") {
+    if (!fields.address) return { ok: false, message: "Supply a RADIUS server address." };
+    const message = radiusCreationError({
+      protocol: fields.protocol,
+      secret: fields.secret,
+      certificate: fields.certificate,
+      disabled: fields.disabled === "yes",
+    });
+    if (message) return { ok: false, message };
+  }
   const profile = slug === "um-users" ? fields.profile : undefined;
   const assignProfile = profile !== undefined && profile !== "";
   if (assignProfile) {
@@ -278,6 +324,7 @@ export async function addAaaEntity(
   if (pairs.length === 0) return { ok: false, message: "No fields supplied." };
   if (slug === "um-profiles" && !fields.validity) pairs.push(["validity", "unlimited"]);
   const cmd = applyFields(new Cmd(`/${entity.menu} add`), pairs).build();
+  if (slug === "radius" && fields.secret) return writeRadius(cmd, ctx, "Created.");
   const out = await executeMikrotikCommand(cmd, ctx);
   if (commandUnsupported(out)) return { ok: false, message: UM_NOT_AVAILABLE };
   if (looksLikeError(out)) return { ok: false, message: out.trim() };
@@ -315,7 +362,7 @@ export async function updateAaaEntity(
   fields: AaaRow,
 ): Promise<OpResult> {
   const entity = entityFor(slug);
-  const error = checkUmFields(slug, fields);
+  const error = checkAaaFields(slug, fields);
   if (error) return error;
   if (entity.readonly) return { ok: false, message: `${slug} is read-only.` };
   const pairs = pickFields(entity, fields);
@@ -342,6 +389,7 @@ export async function updateAaaEntity(
         };
   }
   const cmd = applyFields(new Cmd(`/${entity.menu} set ${findClause(entity, id)}`), pairs).build();
+  if (slug === "radius" && fields.secret) return writeRadius(cmd, ctx, "Updated.");
   const out = await executeMikrotikCommand(cmd, ctx);
   if (commandUnsupported(out)) return { ok: false, message: UM_NOT_AVAILABLE };
   if (looksLikeError(out)) return { ok: false, message: out.trim() };
@@ -399,9 +447,16 @@ export async function getRadiusIncoming(ctx: ToolContext): Promise<AaaRow> {
 }
 
 export async function setRadiusIncoming(ctx: ToolContext, fields: AaaRow): Promise<OpResult> {
+  if (fields.port && !radiusPort.safeParse(fields.port).success)
+    return { ok: false, message: radiusPort.description! };
+  if (fields.vrf) {
+    const error = await exactServiceNames(ctx, "/radius/incoming", { vrf: fields.vrf });
+    if (error) return { ok: false, message: error };
+  }
   const cmd = new Cmd("/radius incoming set");
   if (fields.accept !== undefined && fields.accept !== "") cmd.set("accept", fields.accept);
   if (fields.port !== undefined && fields.port !== "") cmd.set("port", fields.port);
+  if (fields.vrf) cmd.set("vrf", fields.vrf);
   const built = cmd.build();
   if (!built.includes("=")) return { ok: false, message: "No updates supplied." };
   const out = await executeMikrotikCommand(built, ctx);

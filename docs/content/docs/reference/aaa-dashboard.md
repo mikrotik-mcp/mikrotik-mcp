@@ -57,7 +57,7 @@ No tool-specific parameters.
 
 **Set AAA Settings (Dashboard)** · Risk: **write**
 
-App-only helper for the RADIUS & User Manager dashboard: writes a singleton setting and returns the refreshed settings. `target` is radius-incoming (CoA accept/port), um-settings (enabled, use-profiles, certificate, ports) or radius-reset-counters; `fields` carries the RouterOS attribute values.
+App-only helper for the RADIUS & User Manager dashboard: writes a singleton setting and returns the refreshed settings. `target` is radius-incoming (UDP CoA accept, port and vrf), um-settings (enabled, use-profiles, certificate, ports) or radius-reset-counters; `fields` carries the RouterOS attribute values.
 
 | Parameter | Required | Definition                                                                                     |
 | --------- | -------- | ---------------------------------------------------------------------------------------------- |

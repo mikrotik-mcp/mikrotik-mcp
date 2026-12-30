@@ -3416,6 +3416,10 @@ test("require exact access settings, compatible transport and lossless timing", 
     [0, { "on-up": ":nothing" }, {}],
     [0, {}, { confirm_scripts: false }],
     [1, { timeout: "9ms" }, {}],
+    [1, { address: "192.0.2.4/32" }, {}],
+    [1, { "src-address": "2001:db8::1@main" }, {}],
+    [1, { service: "all" }, {}],
+    [1, { protocol: "tcp" }, {}],
     [1, { "radsec-timeout": "60001ms" }, {}],
     [1, { "require-message-auth": "no" }, {}],
     [2, { "check-certificate": "no" }, {}],
@@ -3443,6 +3447,78 @@ test("require exact access settings, compatible transport and lossless timing", 
   }
   expect(command.mock.calls.some(([s]) => s.includes(" reset numbers="))).toBe(false);
 });
+test("RADIUS returns the new ID when multiple entries share an address", async () => {
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  const reply = await run("add_radius_server", {
+    address: "2001:db8::1@blue",
+    secret: "fixture-secret",
+    disabled: true,
+  });
+  expect(reply).toContain("verified *F");
+  expect(command.mock.calls[0]?.[0]).toContain(":put [/radius add address=2001:db8::1@blue");
+  expect(command.mock.calls[0]?.[0]).not.toContain("service=");
+  expect(command.mock.calls[1]?.[0]).toContain(".id=");
+});
+
+test("RADIUS copies check the stored address and override the source transport", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  const reply = await run("add_radius_server", {
+    address: "192.0.2.1@main",
+    service: "login, ppp",
+    secret: "fixture-secret",
+    disabled: true,
+    copy_from: "*A",
+  });
+  expect(reply).toContain("verified *F");
+  expect(command.mock.calls[1]?.[0]).toBe(":put [:len [/radius find where address=192.0.2.1]]");
+  expect(command.mock.calls[2]?.[0]).toContain("protocol=udp certificate=none");
+  expect(command.mock.calls[3]?.[0]).toBe(":put [/radius find where address=192.0.2.1]");
+});
+
+test("RADIUS validates server and source addresses, service names and stable IDs", async () => {
+  for (const patch of [
+    { address: "router.invalid" },
+    { address: "192.0.2.1/32" },
+    { address: "192.0.2.1@" },
+    { address: "192.0.2.1@a@b" },
+    { address: "fe80::1%ether2" },
+    { src_address: "192.0.2.1@main" },
+    { service: "login,all" },
+    { service: "login,,ppp" },
+    { radius_id: "0" },
+    { unset: ["protocol"] },
+  ]) {
+    await expect(run("update_radius_server", { radius_id: "*A", ...patch })).rejects.toThrow();
+  }
+  expect(
+    await run("add_radius_server", {
+      address: "2001:db8::1",
+      protocol: "radsec",
+      certificate: "none",
+    }),
+  ).toContain("certificate");
+  expect(
+    await run("update_radius_server", { radius_id: "*A", called_id: "test", unset: ["called-id"] }),
+  ).toContain("only once");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("RADIUS clears optional properties using the values accepted by its menu", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0 address=192.0.2.1 disabled=yes");
+  await run("update_radius_server", {
+    radius_id: "*1",
+    unset: ["service", "src_address", "called-id", "domain", "realm", "certificate", "comment"],
+  });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/radius set *1 service="" src-address=0.0.0.0 called-id="" domain="" realm="" certificate=none comment=""',
+  );
+});
+
 test("RadSec accepts a certificate without a UDP secret and UDP still requires a secret", async () => {
   const entry = { address: "192.0.2.4", service: "ppp", disabled: true };
   expect(await run("add_radius_server", entry)).toContain("secret");
@@ -4239,6 +4315,16 @@ test.each([
   ...pppCases,
   ...vpnCases,
   ...accessCases,
+  [
+    "/radius",
+    { ...accessCases[1]![1], address: "192.0.2.10@main", "src-address": "0.0.0.0" },
+    accessCases[1]![2],
+  ] as (typeof accessCases)[number],
+  [
+    "/radius",
+    { ...accessCases[1]![1], address: "2001:db8:5::1@blue", "src-address": "::" },
+    accessCases[1]![2],
+  ] as (typeof accessCases)[number],
   ...linkCases,
   [
     "/tool/romon/port",
@@ -4331,11 +4417,21 @@ test.each([
       if (text.includes(":local state [") && text.includes(" get number="))
         return `${saved}\r\n${String(!wrote || proof)}`;
       if (text.startsWith(":put ((")) return "true";
+      if (text.startsWith("/radius print count-only") && String(properties.address).includes("@")) {
+        expect(text).toContain("and !src-address");
+        expect(text).not.toContain("@main");
+      }
       if (text.includes("print count-only")) return result;
       throw new Error(`Unexpected access reset command ${text.slice(0, 68)}`);
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu === "/radius" && String(properties.address).includes("@")) {
+      const match = plan.command.split(" reset numbers=*A ")[0]!;
+      expect(match).toContain(`and address=${String(properties.address).replace("@main", "")} and`);
+      expect(match).toContain("and !src-address");
+      expect(write).toContain(`address=${String(properties.address)}`);
+    }
     if (menu === provider) {
       expect(plan.command).toContain(
         `.id=*A and disabled=yes and name=lab and type=${String(properties.type)}`,

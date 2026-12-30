@@ -122,7 +122,8 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
   if ("source" in shape && "dont_require_permissions" in shape && !("new_name" in shape))
     input.source = ":nothing";
   if ("common_name" in shape && "pem" in shape) input.common_name = "fixture.test";
-  if ("radsec_timeout" in shape && "service" in input) input.secret = "fixture-secret";
+  if ("radsec_timeout" in shape && "address" in input)
+    Object.assign(input, { address: "192.0.2.1", service: "login", secret: "fixture-secret" });
   if ("comment" in shape) input.comment = "coverage-contract";
   if ("eap_methods" in input && "anonymous_identity" in shape) input.eap_methods = "eap-peap";
   if ("connect_to" in shape && "password" in shape && "user" in shape)

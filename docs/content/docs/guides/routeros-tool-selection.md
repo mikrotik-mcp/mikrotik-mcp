@@ -316,6 +316,14 @@ Check `radius-mac-format` for the selected menu using `describe_routeros_fields`
 
 For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
 
+## Configure RADIUS clients
+
+Use `add_radius_server` with an IPv4 or IPv6 address and an optional `@VRF` suffix. The source address takes a plain IP. Omit `service` when staging a fresh entry without services. Select any of `ppp,login,hotspot,wireless,dhcp,ipsec,dot1x` before using it. A server with `accounting_backup=true` receives accounting copies only. Both timeout fields accept whole milliseconds from 10ms to 60s.
+
+Use the returned stable ID for changes. Entries can share an address. For a copy supply `copy_from`, an unused address, services and `disabled=true`. The default transport for copies is UDP and requires a new shared secret, including when the source uses RadSec. For RadSec specify `protocol=radsec` and a client certificate with its private key. See the [RADIUS guide](https://manual.mikrotik.com/docs/authentication-authorization-accounting/radius/) for trust requirements.
+
+On `update_radius_server`, use `unset: ["src_address", "called_id"]` to restore automatic source selection and clear a Called-Station-Id restriction. Clearing `service` deselects all services. Clearing `certificate` selects `none` and can interrupt RadSec. The [incoming listener](https://manual.mikrotik.com/docs/cli-reference/radius/incoming/) uses `accept`, `port` and `vrf` for UDP. RadSec can receive requests over the TLS connection even when UDP is disabled.
+
 ## Configure PIM-SM
 
 Start with `add_pimsm_instance`. Use `afi=ip` or `afi=ipv6`. The `ipv4` alias maps to `ip`. The [instance](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/instance/) RP hash mask permits 0 to 32 bits for IPv4 and 0 to 128 for IPv6. The manual marks `ssm-range`, `crp-advertise-contained` and `bsm-forward-back` as unimplemented. RouterOS can store those fields without applying their intended routing behavior.

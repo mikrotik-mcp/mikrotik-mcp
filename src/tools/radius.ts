@@ -1,5 +1,6 @@
 /** RADIUS client — `/radius`. The router authenticates against external RADIUS servers. */
-import { portNumber, radiusProtocol, radiusTimeout, unsetProperties } from "../core/schema";
+import { portNumber, radiusCreationError, radiusFields, storedRadiusAddress } from "../core/schema";
+import { rowId } from "./_row-operation";
 import { z } from "zod";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -20,7 +21,7 @@ export const radiusTools: ToolModule = [
       " that authenticates PPP users, hotspot clients, wireless stations, DHCP leases, login" +
       " sessions, IPsec peers, or dot1x supplicants against an external RADIUS server." +
       " For listing existing entries use `list_radius_servers`." +
-      " Returns the created entry's detail with the shared secret redacted." +
+      " Returns the verified stable ID. Omit service to create an entry without services." +
       ' `service` is a comma-separated list, e.g. `"login,ppp,hotspot,wireless,dhcp,ipsec,dot1x"`;' +
       ' `timeout` is a RouterOS duration string, e.g. `"300ms"`;' +
       " default authentication port is 1812 and accounting port is 1813.",
@@ -29,29 +30,25 @@ export const radiusTools: ToolModule = [
         "Copy a stable .id with disabled=true. Supply an unused address, services and a replacement UDP secret or RadSec certificate. Omitted ports and accounting-backup are inherited.",
       ),
       place_before: addSelectors.place_before,
-      radsec_timeout: radiusTimeout.optional(),
-      require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
+      radsec_timeout: radiusFields["radsec-timeout"].optional(),
+      require_message_auth: radiusFields["require-message-auth"].optional(),
 
-      address: z.string().describe("RADIUS server IP address or hostname"),
+      address: radiusFields.address,
       secret: z
         .string()
         .optional()
         .describe(
           "Shared secret for UDP. Omit for RadSec, which authenticates with a certificate.",
         ),
-      service: z
-        .string()
-        .describe('Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x"'),
+      service: radiusFields.service.optional(),
       authentication_port: portNumber().optional(),
       accounting_port: portNumber().optional(),
-      timeout: radiusTimeout.optional(),
-      src_address: z.string().optional(),
+      timeout: radiusFields.timeout.optional(),
+      src_address: radiusFields["src-address"].optional(),
       realm: z.string().optional(),
       called_id: z.string().optional(),
       domain: z.string().optional(),
-      protocol: radiusProtocol
-        .optional()
-        .describe("Transport protocol used to reach the server (default udp)"),
+      protocol: radiusFields.protocol.optional(),
       certificate: z
         .string()
         .optional()
@@ -59,18 +56,20 @@ export const radiusTools: ToolModule = [
       accounting_backup: z
         .boolean()
         .optional()
-        .describe("Mark this entry as a backup accounting server"),
+        .describe(
+          "Send a copy of accounting requests only. This entry receives no authentication requests.",
+        ),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding RADIUS server: address=${a.address}, service=${a.service}`);
-      if (a.protocol !== "radsec" && !a.secret)
-        return "Error: Supply a shared secret for RADIUS over UDP.";
+      ctx.info(`Adding RADIUS server: address=${a.address}`);
+      const invalid = radiusCreationError(a);
+      if (invalid) return `Error: ${invalid}`;
       const cmd = new Cmd("/radius add")
         .set("address", a.address)
         .set("secret", a.secret ?? "")
-        .set("service", a.service)
+        .opt("service", a.service)
         .opt("authentication-port", a.authentication_port ?? (a.copy_from ? undefined : 1812))
         .opt("accounting-port", a.accounting_port ?? (a.copy_from ? undefined : 1813))
         .opt("radsec-timeout", a.radsec_timeout)
@@ -80,35 +79,25 @@ export const radiusTools: ToolModule = [
         .opt("realm", a.realm)
         .opt("called-id", a.called_id)
         .opt("domain", a.domain)
-        .opt("protocol", a.protocol)
-        .opt("certificate", a.certificate)
+        .opt("protocol", a.protocol ?? (a.copy_from ? "udp" : undefined))
+        .opt(
+          "certificate",
+          a.certificate ?? (a.copy_from && a.protocol !== "radsec" ? "none" : undefined),
+        )
         .bool("accounting-backup", a.accounting_backup)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled);
       try {
         if (a.copy_from) {
-          if (
-            !a.disabled ||
-            !a.address.trim() ||
-            !a.service.trim() ||
-            (a.protocol === "radsec" && (!a.certificate || a.certificate === "none"))
-          )
+          if (!a.disabled || !a.service?.trim())
             return "Error: Stage copies disabled with a new address, services and a UDP secret or RadSec certificate.";
-          const findCreated = new Cmd("/radius find where").set("address", a.address);
+          const findCreated = new Cmd("/radius find where").set(
+            "address",
+            storedRadiusAddress(a.address),
+          );
           return await addVerifiedRow("/radius", cmd, ctx, { ...a, findCreated });
         }
-        if (a.place_before) return await addVerifiedRow("/radius", cmd, ctx, a);
-
-        const result = await executeMikrotikCommand(cmd.build(), ctx);
-        if (looksLikeError(result)) return "Failed to add RADIUS server. Verify the configuration.";
-
-        const details = await executeMikrotikCommand(
-          `/radius print detail where address=${quoted(a.address)}`,
-          ctx,
-        );
-        return details.trim()
-          ? `RADIUS server added successfully:\n\n${redactSecrets(details)}`
-          : "RADIUS server creation completed but unable to verify.";
+        return await addVerifiedRow("/radius", cmd, ctx, a);
       } catch {
         return "Error: RADIUS creation unconfirmed. Inspect the table before retrying.";
       }
@@ -156,7 +145,7 @@ export const radiusTools: ToolModule = [
       " Returns the entry's full field set with the shared secret redacted." +
       " For a summary list of all entries use `list_radius_servers`.",
     inputSchema: {
-      radius_id: z.string().describe("RADIUS entry internal .id, e.g. '*1'"),
+      radius_id: rowId,
     },
     async handler(a, ctx) {
       ctx.info(`Getting RADIUS server details: radius_id=${a.radius_id}`);
@@ -182,24 +171,40 @@ export const radiusTools: ToolModule = [
       " redacted. To create a new entry use `add_radius_server`; to toggle enabled state only" +
       " use `enable_radius_server` or `disable_radius_server`.",
     inputSchema: {
-      radsec_timeout: radiusTimeout.optional(),
-      require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
+      radsec_timeout: radiusFields["radsec-timeout"].optional(),
+      require_message_auth: radiusFields["require-message-auth"].optional(),
 
-      unset: unsetProperties,
-      radius_id: z.string().describe("RADIUS entry internal .id, e.g. '*1'"),
-      address: z.string().optional(),
+      unset: z
+        .array(
+          z.enum([
+            "service",
+            "src-address",
+            "src_address",
+            "called-id",
+            "called_id",
+            "domain",
+            "realm",
+            "comment",
+            "certificate",
+          ]),
+        )
+        .min(1)
+        .optional()
+        .describe(
+          "Clear optional fields. Source address returns to automatic selection and certificate to none.",
+        ),
+      radius_id: rowId,
+      address: radiusFields.address.optional(),
       secret: z.string().optional(),
-      service: z.string().optional(),
+      service: radiusFields.service.optional(),
       authentication_port: portNumber().optional(),
       accounting_port: portNumber().optional(),
-      timeout: radiusTimeout.optional(),
-      src_address: z.string().optional(),
+      timeout: radiusFields.timeout.optional(),
+      src_address: radiusFields["src-address"].optional(),
       realm: z.string().optional(),
       called_id: z.string().optional(),
       domain: z.string().optional(),
-      protocol: radiusProtocol
-        .optional()
-        .describe("Transport protocol used to reach the server (default udp)"),
+      protocol: radiusFields.protocol.optional(),
       certificate: z
         .string()
         .optional()
@@ -207,7 +212,9 @@ export const radiusTools: ToolModule = [
       accounting_backup: z
         .boolean()
         .optional()
-        .describe("Mark this entry as a backup accounting server"),
+        .describe(
+          "Send a copy of accounting requests only. This entry receives no authentication requests.",
+        ),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -230,14 +237,21 @@ export const radiusTools: ToolModule = [
         .opt("certificate", a.certificate)
         .bool("accounting-backup", a.accounting_backup)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .bool("disabled", a.disabled);
+      const cleared = new Set<string>();
+      for (const key of a.unset ?? []) {
+        const field = key.replaceAll("_", "-");
+        if (cleared.has(field) || a[field.replaceAll("-", "_") as keyof typeof a] !== undefined)
+          return "Error: Specify each RADIUS field only once.";
+        cleared.add(field);
+        cmd.set(field, field === "src-address" ? "0.0.0.0" : field === "certificate" ? "none" : "");
+      }
+      const write = cmd.build();
 
       // No updates supplied -> the command would just be the `set <id>` stem.
-      if (!/[=!]/.test(cmd)) return "No updates specified.";
+      if (!write.includes("=")) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(cmd, ctx).catch(() => undefined);
+      const result = await executeMikrotikCommand(write, ctx).catch(() => undefined);
       if (result === undefined || looksLikeError(result))
         return "Error: RADIUS update unconfirmed. Verify the server entry before retrying.";
 
@@ -245,6 +259,8 @@ export const radiusTools: ToolModule = [
         `/radius print detail where .id=${quoted(a.radius_id)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: RADIUS update unconfirmed. Verify the server entry before retrying.";
       return `RADIUS server updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
@@ -254,13 +270,13 @@ export const radiusTools: ToolModule = [
     title: "Remove RADIUS Server Entry",
     annotations: DESTRUCTIVE,
     description:
-      "Permanently deletes a RADIUS server entry (`/radius remove [find .id=...]`) — use when" +
+      "Permanently deletes a RADIUS server entry (`/radius remove numbers=...`) — use when" +
       " an external RADIUS server is decommissioned or should no longer be used for any service." +
       " The `radius_id` is the `.id` returned by `list_radius_servers`." +
       " Performs an existence check before removal and reports if the entry is not found." +
       " To temporarily stop using a server without deleting it use `disable_radius_server`.",
     inputSchema: {
-      radius_id: z.string().describe("RADIUS entry internal .id, e.g. '*1'"),
+      radius_id: rowId,
     },
     async handler(a, ctx) {
       ctx.info(`Removing RADIUS server: radius_id=${a.radius_id}`);
@@ -268,10 +284,10 @@ export const radiusTools: ToolModule = [
         `/radius print count-only where .id=${quoted(a.radius_id)}`,
         ctx,
       );
-      if (count.trim() === "0") return `RADIUS server '${a.radius_id}' not found.`;
+      if (count.trim() !== "1") return `RADIUS server '${a.radius_id}' not found.`;
 
       const result = await executeMikrotikCommand(
-        `/radius remove [find .id=${quoted(a.radius_id)}]`,
+        new Cmd("/radius remove").set("numbers", a.radius_id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove RADIUS server: ${result}`;
@@ -284,18 +300,18 @@ export const radiusTools: ToolModule = [
     title: "Enable RADIUS Server Entry",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Re-enables a previously disabled RADIUS server entry (`/radius enable [find .id=...]`) —" +
+      "Re-enables a previously disabled RADIUS server entry (`/radius enable numbers=...`) —" +
       " the router resumes sending authentication/accounting requests to this server for the" +
       " services it covers. The `radius_id` is the `.id` returned by `list_radius_servers`." +
       " To disable without deleting use `disable_radius_server`;" +
       " to remove permanently use `remove_radius_server`.",
     inputSchema: {
-      radius_id: z.string().describe("RADIUS entry internal .id, e.g. '*1'"),
+      radius_id: rowId,
     },
     async handler(a, ctx) {
       ctx.info(`Enabling RADIUS server: radius_id=${a.radius_id}`);
       const result = await executeMikrotikCommand(
-        `/radius enable [find .id=${quoted(a.radius_id)}]`,
+        new Cmd("/radius enable").set("numbers", a.radius_id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to enable RADIUS server: ${result}`;
@@ -308,18 +324,18 @@ export const radiusTools: ToolModule = [
     title: "Disable RADIUS Server Entry",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Disables a RADIUS server entry without removing it (`/radius disable [find .id=...]`) —" +
+      "Disables a RADIUS server entry without removing it (`/radius disable numbers=...`) —" +
       " the router stops sending authentication/accounting requests to this server but preserves" +
       " its configuration for later re-activation. The `radius_id` is the `.id` returned by" +
       " `list_radius_servers`. To re-enable use `enable_radius_server`;" +
       " to delete permanently use `remove_radius_server`.",
     inputSchema: {
-      radius_id: z.string().describe("RADIUS entry internal .id, e.g. '*1'"),
+      radius_id: rowId,
     },
     async handler(a, ctx) {
       ctx.info(`Disabling RADIUS server: radius_id=${a.radius_id}`);
       const result = await executeMikrotikCommand(
-        `/radius disable [find .id=${quoted(a.radius_id)}]`,
+        new Cmd("/radius disable").set("numbers", a.radius_id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to disable RADIUS server: ${result}`;
@@ -360,7 +376,12 @@ export const radiusTools: ToolModule = [
     inputSchema: {
       vrf: z.string().trim().min(1).optional(),
 
-      accept: z.boolean().optional().describe("Whether to accept incoming CoA requests"),
+      accept: z
+        .boolean()
+        .optional()
+        .describe(
+          "Accept incoming UDP CoA and Disconnect requests. RadSec uses its existing TLS connection.",
+        ),
       port: portNumber().optional().describe("UDP port to listen on for CoA requests"),
     },
     async handler(a, ctx) {

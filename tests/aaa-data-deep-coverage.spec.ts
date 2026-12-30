@@ -46,6 +46,66 @@ describe("AAA data operations", () => {
     await expect(listAaaEntity(ctx, "radius")).rejects.toThrow("Router rejected");
   });
 
+  test("AAA forms forward RadSec settings and check the exact incoming VRF", async () => {
+    const fields = {
+      address: "2001:db8::1@blue",
+      service: "login,ppp",
+      protocol: "radsec",
+      certificate: "client",
+      "radsec-timeout": "1500ms",
+      "require-message-auth": "yes-for-request-resp",
+    };
+    expect((await addAaaEntity(ctx, "radius", fields)).ok).toBe(true);
+    expect(command.mock.calls[0]?.[0]).toContain(
+      "radsec-timeout=1500ms require-message-auth=yes-for-request-resp",
+    );
+    expect((await updateAaaEntity(ctx, "radius", "*1", { "require-message-auth": "no" })).ok).toBe(
+      true,
+    );
+    expect(command.mock.calls[1]?.[0]).toContain("require-message-auth=no");
+    command.mockResolvedValueOnce("0");
+    expect((await setRadiusIncoming(ctx, { vrf: "missing" })).ok).toBe(false);
+    command.mockResolvedValueOnce("1");
+    expect((await setRadiusIncoming(ctx, { vrf: "blue", accept: "no", port: "4379" })).ok).toBe(
+      true,
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      "/radius incoming set accept=no port=4379 vrf=blue",
+    );
+  });
+
+  test("RADIUS form errors never echo a submitted secret", async () => {
+    const fields = { address: "192.0.2.1", secret: "fixture-never-return" };
+    command
+      .mockResolvedValueOnce(`failure: ${fields.secret}`)
+      .mockRejectedValueOnce(new Error(fields.secret));
+    for (const result of [
+      await addAaaEntity(ctx, "radius", fields),
+      await updateAaaEntity(ctx, "radius", "*1", fields),
+    ]) {
+      expect(result.ok).toBe(false);
+      expect(result.message).not.toContain(fields.secret);
+    }
+  });
+
+  test("invalid RADIUS form values stop before any router command", async () => {
+    const invalid: Record<string, string>[] = [
+      { "radsec-timeout": "10.1ms" },
+      { "authentication-port": "65536" },
+      { "require-message-auth": "yes" },
+      { address: "router.invalid" },
+      { service: "ppp,all" },
+    ];
+    for (const fields of invalid)
+      expect((await updateAaaEntity(ctx, "radius", "*1", fields)).ok).toBe(false);
+    expect((await addAaaEntity(ctx, "radius", { address: "192.0.2.1" })).ok).toBe(false);
+    expect(
+      (await addAaaEntity(ctx, "radius", { address: "192.0.2.1", protocol: "radsec" })).ok,
+    ).toBe(false);
+    expect((await setRadiusIncoming(ctx, { port: "0" })).ok).toBe(false);
+    expect(command).not.toHaveBeenCalled();
+  });
+
   test("add whitelists fields and quotes RouterOS values", async () => {
     const result = await addAaaEntity(ctx, "radius", {
       address: "192.0.2.1",

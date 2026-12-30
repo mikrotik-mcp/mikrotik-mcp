@@ -9,28 +9,43 @@
     },
     "require_message_auth": {
       "type": "string",
-      "enum": ["no", "yes-for-request-resp"]
+      "enum": ["no", "yes-for-request-resp"],
+      "description": "Require Message-Authenticator on Access-Accept, Access-Reject and Access-Challenge replies (yes-for-request-resp by default)."
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Clear optional fields. Source address returns to automatic selection and certificate to none.",
+      "minItems": 1,
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": [
+          "service",
+          "src-address",
+          "src_address",
+          "called-id",
+          "called_id",
+          "domain",
+          "realm",
+          "comment",
+          "certificate"
+        ]
       }
     },
     "radius_id": {
       "type": "string",
-      "description": "RADIUS entry internal .id, e.g. '*1'"
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     },
     "address": {
-      "type": "string"
+      "type": "string",
+      "description": "Server IPv4 or IPv6 address, optionally followed by @VRF, e.g. 2001:db8::1@blue."
     },
     "secret": {
       "type": "string"
     },
     "service": {
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated ppp, login, hotspot, wireless, dhcp, ipsec or dot1x. Empty selects no services."
     },
     "authentication_port": {
       "type": "integer",
@@ -47,7 +62,19 @@
       "description": "RADIUS response timeout in whole milliseconds, 10ms to 60s."
     },
     "src_address": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ],
+      "description": "Source IPv4 or IPv6 address without a prefix or VRF. Use 0.0.0.0 for automatic selection."
     },
     "realm": {
       "type": "string"
@@ -59,16 +86,16 @@
       "type": "string"
     },
     "protocol": {
-      "description": "Transport protocol used to reach the server (default udp)",
       "type": "string",
-      "enum": ["udp", "radsec"]
+      "enum": ["udp", "radsec"],
+      "description": "Transport protocol used to reach the server (default udp)"
     },
     "certificate": {
       "description": "Certificate name to present when protocol is radsec",
       "type": "string"
     },
     "accounting_backup": {
-      "description": "Mark this entry as a backup accounting server",
+      "description": "Send a copy of accounting requests only. This entry receives no authentication requests.",
       "type": "boolean"
     },
     "comment": {

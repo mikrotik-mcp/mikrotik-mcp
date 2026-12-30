@@ -1369,17 +1369,23 @@ const RADIUS_CONFIG: EntityConfig = {
   panel: "RADIUS servers",
   panelDescription: "Address, services and ports per server.",
   fields: [
-    { key: "address", label: "Address", required: true, placeholder: "1.2.3.4 or host" },
-    { key: "secret", label: "Secret", type: "password", required: true },
+    { key: "address", label: "Address", required: true, placeholder: "IP or IP@VRF" },
+    { key: "secret", label: "UDP secret", type: "password" },
     {
       key: "service",
       label: "Service",
-      required: true,
       placeholder: "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x",
     },
     { key: "authentication-port", label: "Auth port", type: "number", placeholder: "1812" },
     { key: "accounting-port", label: "Acct port", type: "number", placeholder: "1813" },
-    { key: "timeout", label: "Timeout", placeholder: "300ms" },
+    { key: "timeout", label: "UDP timeout", placeholder: "1100ms" },
+    { key: "radsec-timeout", label: "RadSec timeout", placeholder: "3300ms" },
+    {
+      key: "require-message-auth",
+      label: "Require Message-Authenticator",
+      type: "select",
+      options: ["yes-for-request-resp", "no"],
+    },
     { key: "src-address", label: "Src address" },
     { key: "realm", label: "Realm" },
     { key: "called-id", label: "Called ID" },
@@ -1590,7 +1596,8 @@ const ENTITY: Partial<Record<TabId, EntityConfig>> = {
 };
 
 const RADIUS_INCOMING_FIELDS: Field[] = [
-  { key: "accept", label: "Accept CoA", type: "bool" },
+  { key: "accept", label: "Accept UDP CoA", type: "bool" },
+  { key: "vrf", label: "Listener VRF", placeholder: "main" },
   { key: "port", label: "CoA port", type: "number", placeholder: "3799" },
 ];
 const UM_SETTINGS_FIELDS: Field[] = [

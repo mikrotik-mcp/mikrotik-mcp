@@ -11,7 +11,7 @@ import { isPonChange, ponResetEquipment } from "./_pon";
 import { instanceAddressFilter, nodeAddress } from "./operations/manage-zerotier-membership";
 import { z } from "zod";
 import { configChoices } from "./_config-choices";
-import { mtuBytes, byteQuota, tlsVersion, dataPath } from "../core/schema";
+import { mtuBytes, byteQuota, tlsVersion, dataPath, storedRadiusAddress } from "../core/schema";
 import { AllowedMethods, HostUniq, VlanRanges } from "./pppoe";
 import {
   ipsecResetFields,
@@ -401,6 +401,16 @@ function unusedPppProfile(name: string) {
   return checks.join(" and ");
 }
 
+/** Match RouterOS address storage both before and after a RADIUS reset. */
+export function matchRadiusAddress(find: Cmd, key: string, value: Values[string] | undefined) {
+  if (typeof value !== "string") return false;
+  if (key === "address") find.raw("and").set(key, storedRadiusAddress(value));
+  else if (key === "src-address" && (value === "0.0.0.0" || /^[0:]+$/.test(value)))
+    find.raw("and !src-address");
+  else return false;
+  return true;
+}
+
 /** Bind the original access policy to both reads and the reset so omission cannot widen a rule. */
 function accessPolicyTarget(
   menu: string,
@@ -507,6 +517,7 @@ function accessPolicyTarget(
   for (const key of [spec.values, spec.switches].join(" ").split(" ")) {
     if (skip.has(key)) continue;
     const value = v[key];
+    if (menu === "/radius" && matchRadiusAddress(find, key, value)) continue;
     if (value === undefined) {
       if (menu !== "/ppp/profile" && !optional.has(key)) return error;
       find.raw(`and !${key}`);
