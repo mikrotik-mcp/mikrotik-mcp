@@ -82,6 +82,12 @@ Interpret each field in its menu. For example, `expires` is time remaining for a
 
 `configure_routeros_settings` uses the selected menu's field list. Omit `properties` to see the accepted names without sending a command. For example, `/user/settings` exposes the category and length requirements for new passwords. A settings change requires a reason and a matching `confirm_menu`. Provide booleans for `switches` and scalar strings or numbers for `values`. The server rejects the entire request if any field is invalid. The router validates device-specific values and combinations. Read the settings again after the change. Never include secret material or script source in property values.
 
+### Choose system dashboard uplinks
+
+Read [`/system/dashboard/settings`](https://manual.mikrotik.com/docs/cli-reference/system/dashboard/settings/) with `read_routeros_settings`. An empty `values` object means there is no override. An explicit `{"uplink-interfaces":[]}` selects an empty list.
+
+In `configure_routeros_settings`, set `menu` and `confirm_menu` to `/system/dashboard/settings`. Pass `{"uplink-interfaces":"ether1,WAN Test"}` in `properties` using exact interface or interface list names, or their stable IDs. The tool resolves the IDs and checks the saved names in order. An empty string sets an empty list. Use `unset: ["uplink-interfaces"]` to restore the default. For `reset_routeros_properties`, preview with `properties: {}` to clear the override and review the command before confirming. To read the resulting bandwidth counters, use `read_routeros_dashboard` with `request.action` set to `/system/dashboard/show`.
+
 ### User Manager credentials
 
 Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to

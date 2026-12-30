@@ -86,8 +86,11 @@ const dudeCases: typeof hotspotCases = [
   ["/dude/notification", { name: "notice" }, {}],
   ["/dude/service", { name: "service" }, {}],
 ];
+const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === dashboardMenu)
+    return { properties: { "uplink-interfaces": "" }, expected: 'uplink-interfaces=""' };
   if (menu === wifiHistoryMenu)
     return { properties: { "wifi-log-bytes": 10000 }, expected: "wifi-log-bytes=10000" };
   if (dudeCases.some(([path]) => path === menu))
@@ -222,6 +225,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
     command.mockResolvedValueOnce("");
     if (menu === "/system/health/settings" || menu === bootMenu || menu === wifiHistoryMenu)
       command.mockResolvedValueOnce(JSON.stringify(properties));
+    if (menu === dashboardMenu) command.mockResolvedValueOnce('{"uplink-interfaces":[]}');
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
     if (
@@ -9043,6 +9047,107 @@ test("rejects lossy time and memory values and misplaced reset credentials befor
     ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+test.each([
+  [dashboardMenu, "uplink-interfaces", "set", "string"],
+  [dashboardMenu, "uplink-interfaces", "edit", "string"],
+  [dashboardMenu, "uplink-interfaces", "reset", "string"],
+  ["/ip/firewall/layer7-protocol", "name", "add", "string"],
+  [wifiHistoryMenu, "wifi-log-time", "set", "string | number"],
+])("describe %s %s on %s follows the property validator", async (menu, field, operation, type) => {
+  const info = await run("describe_routeros_fields", { menu, field, operation });
+  expect(JSON.parse(info as string).fields).toMatchObject([{ name: field, type }]);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("dashboard distinguishes default uplinks from an explicit empty list on read and unset", async () => {
+  const menu = dashboardMenu,
+    key = "uplink-interfaces";
+  for (const [state, expected, result] of [
+    ["[]", {}, "verified"],
+    ['{"uplink-interfaces":[]}', { [key]: [] }, "unconfirmed"],
+  ] as const) {
+    command.mockResolvedValueOnce(state);
+    expect(JSON.parse((await run("read_routeros_settings", { menu })) as string)).toEqual({
+      menu,
+      values: expected,
+    });
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(state);
+    expect(
+      await run("configure_routeros_settings", { menu, confirm_menu: menu, unset: [key] }),
+    ).toContain(result);
+    expect(command.mock.calls.at(-2)?.[0]).toBe(
+      "/system dashboard settings set !uplink-interfaces",
+    );
+  }
+});
+
+test("dashboard accepts exact interface and list references and verifies ordered names", async () => {
+  const menu = dashboardMenu;
+  const update = (value: string | number) =>
+    run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "uplink-interfaces": value },
+    });
+  for (const value of [3, "ether1,", "ether1, ,all"])
+    expect(await update(value)).toMatch(/^Error: uplink-interfaces/);
+  expect(command).not.toHaveBeenCalled();
+  for (const invalid of ["[]", '{"*2":"ether1","*A":"ether1"}', '{"*2;bad":"ether1"}']) {
+    command.mockResolvedValueOnce(invalid);
+    expect(await update("ether1")).toContain("exact existing");
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const [names, result] of [
+    [["ether1", "WAN Test"], "verified"],
+    [["WAN Test", "ether1"], "unconfirmed"],
+    ["ether1,WAN Test", "unconfirmed"],
+  ] as const) {
+    command
+      .mockResolvedValueOnce('{"*2":"ether1","*A":"WAN Test"}')
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify({ "uplink-interfaces": names }));
+    expect(await update("*2,WAN Test")).toContain(result);
+    expect(command.mock.calls.at(-2)?.[0]).toBe(
+      "/system dashboard settings set uplink-interfaces=*2,*A",
+    );
+  }
+});
+
+test("dashboard reset binds resolved uplinks and verifies removal of the last override", async () => {
+  const menu = dashboardMenu;
+  const inspect = "self reset cmd\nchild uplink-interfaces arg";
+  const request = { menu, properties: { "uplink-interfaces": "*2" } };
+  const read = (name: string) =>
+    command
+      .mockResolvedValueOnce(JSON.stringify({ "*2": name }))
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce("[]");
+  read("ether1");
+  const plan = JSON.parse((await run(resetTool, request)) as string);
+  expect(plan.command).toBe("/system dashboard settings reset uplink-interfaces=*2");
+  read("other");
+  expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+    "Preview again",
+  );
+  const clear = { menu, properties: {} };
+  const before = () =>
+    command
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce('{"uplink-interfaces":["ether1"]}');
+  before();
+  const next = JSON.parse((await run(resetTool, clear)) as string);
+  expect(next.warning).toContain("uplink-interfaces");
+  for (const [state, result] of [
+    ["[]", "verified"],
+    ['{"uplink-interfaces":[]}', "unconfirmed"],
+  ] as const) {
+    before().mockResolvedValueOnce("").mockResolvedValueOnce(state);
+    expect(await run(resetTool, { ...clear, confirm_target: next.confirm_target })).toContain(
+      result,
+    );
+  }
+});
+
 test("Wi-Fi history limits are optional and reset must remove omitted overrides", async () => {
   const menu = wifiHistoryMenu;
   const request = { menu, properties: { "wifi-log-time": "1h" } };

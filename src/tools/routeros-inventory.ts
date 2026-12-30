@@ -1116,7 +1116,10 @@ export const inventoryTools: ToolModule = [
         // RouterOS serializes an empty associative projection as [] on CHR.
         const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : parseInventory(raw);
         if (Array.isArray(decoded) && decoded.length === 0) {
-          if (menu === "/interface/wifi/dashboard/settings")
+          if (
+            menu === "/interface/wifi/dashboard/settings" ||
+            menu === "/system/dashboard/settings"
+          )
             return JSON.stringify({ menu, values: {} });
           return "Error: No supported settings returned. Check device hardware and installed packages.";
         }

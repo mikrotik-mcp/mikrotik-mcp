@@ -11,8 +11,9 @@ import {
   cmrDigest,
   cmrIdentity,
   disabledCmr,
+  systemDashboard,
   wifiControl,
-  wifiDefaultsMatch,
+  serviceDefaultsMatch,
   wifiResetWarning,
   wirelessCertificateError,
   serviceResetError,
@@ -993,6 +994,18 @@ const matchPort = scalarText(
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [systemDashboard]: {
+    "uplink-interfaces": z
+      .string()
+      .refine(
+        (value) =>
+          !value ||
+          value.split(",").every((item) => item.trim().length > 0 && !item.includes("\0")),
+      )
+      .describe(
+        "Use comma-separated exact interface or interface list names or stable IDs. An empty string selects an empty list. Use unset to restore the default.",
+      ),
+  },
   "/interface/wifi/dashboard/settings": {
     "wifi-log-bytes": integer(10000, 4294967295).describe("Use 10000..4294967295 bytes."),
     "wifi-log-time": scalarText(wholeSecondTimer("1h", 3600)),
@@ -3205,6 +3218,39 @@ async function editIsisTemplate(
   return "Edit accepted. IS-IS template changes verified.";
 }
 
+/** Resolve only the requested dashboard uplinks. Writes take IDs but RouterOS reports ordered names. */
+async function dashboardUplinks(ctx: ToolContext, value: string) {
+  const wanted = value
+    .split(",")
+    .map((item) => (stableId.safeParse(item).success ? item.toUpperCase() : item));
+  const read = new Cmd(
+    `:local wanted {${wanted.map(quoted).join(";")}}; :local found [:toarray ""];`,
+  )
+    .raw(
+      ':foreach row in=([/interface print as-value proplist=name],[/interface list print as-value proplist=name]) do={ :local id [:tostr ($row->".id")]; :local n ($row->"name");',
+    )
+    .raw(
+      ':if (([:typeof [:find $wanted $id]]="num") || ([:typeof [:find $wanted $n]]="num")) do={ :set ($found->$id) $n } }; :put [:serialize to=json options=json.no-string-conversion value=$found]',
+    );
+  try {
+    const found = z
+      .record(stableId, z.string().regex(/^[^,]+$/))
+      .parse(JSON.parse(await executeMikrotikCommand(read.build(), ctx)));
+    const rows = Object.entries(found);
+    const ids: string[] = [],
+      names: string[] = [];
+    for (const entry of wanted) {
+      const matches = rows.filter(([id, name]) => id === entry || name === entry);
+      if (matches.length !== 1) return;
+      ids.push(matches[0]![0]);
+      names.push(matches[0]![1]);
+    }
+    return { ids: ids.join(","), names: names.join(",") };
+  } catch {
+    return undefined;
+  }
+}
+
 async function applyFields(
   ctx: ToolContext,
   menu: string,
@@ -3306,7 +3352,13 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
-      if (menu === "/queue/simple" && pairedFields.has(key)) {
+      if (menu === systemDashboard && key === "uplink-interfaces" && scalar !== "") {
+        const uplinks = await dashboardUplinks(ctx, String(scalar));
+        if (!uplinks)
+          return "Error: Supply exact existing interface or interface list names or stable IDs for uplink-interfaces.";
+        cmd.set(key, uplinks.ids);
+        changes[key] = uplinks.names;
+      } else if (menu === "/queue/simple" && pairedFields.has(key)) {
         const pair = (key === "priority" ? queuePriority : queuePairValue).safeParse(
           String(scalar),
         );
@@ -4839,6 +4891,9 @@ export const routerConfigTools: ToolModule = [
           }`
         : undefined;
       const warning =
+        (menu === systemDashboard
+          ? "Omit uplink-interfaces to clear the dashboard override. An empty string explicitly selects no uplinks."
+          : undefined) ??
         tunnelWarning ??
         hardwareResetWarning(menu) ??
         ipsecResetWarnings[menu] ??
@@ -5634,7 +5689,7 @@ export const routerConfigTools: ToolModule = [
           ? [command, account.expected]
           : (guarded?.approval ??
             (cmr_identity_secret ? [command, properties["local-id"]] : command)),
-        state,
+        menu === systemDashboard ? [state, properties["uplink-interfaces"]] : state,
       ]);
       if (confirm_target === undefined)
         return JSON.stringify({ menu, id, command, warning, confirm_target: approval });
@@ -5867,7 +5922,8 @@ export const routerConfigTools: ToolModule = [
               Object.keys(saved).some(
                 (k) => !Object.hasOwn(properties, k) && !(k === "local-id" && properties.enabled),
               )) ||
-            (wifiControl(menu) && !wifiDefaultsMatch(menu, saved, properties))
+            ((menu === systemDashboard || wifiControl(menu)) &&
+              !serviceDefaultsMatch(menu, saved, properties))
           )
             return "Error: Service reset unconfirmed. Verify the effective configuration before retrying.";
           return "Reset accepted. Requested service settings verified. Review omitted defaults.";
@@ -6136,8 +6192,20 @@ export const routerConfigTools: ToolModule = [
         return "Settings accepted. Wiliot location settings verified.";
       }
       const verifyCrl = menu === "/certificate/settings" && (await isRouterOS725OrLater(ctx));
-      if (verifySnmp || cmr || ((verifyCrl || wifiControl(menu)) && !looksLikeError(result))) {
-        const label = cmr ? "CMR" : verifySnmp ? "SNMP" : verifyCrl ? "Certificate" : "WiFi";
+      if (
+        verifySnmp ||
+        cmr ||
+        ((verifyCrl || wifiControl(menu) || menu === systemDashboard) && !looksLikeError(result))
+      ) {
+        const label = cmr
+          ? "CMR"
+          : verifySnmp
+            ? "SNMP"
+            : verifyCrl
+              ? "Certificate"
+              : menu === systemDashboard
+                ? "dashboard"
+                : "WiFi";
         const { values, switches } = fieldsOf(serviceResetFields[menu]!);
         if (verifyCrl) values.push("current-defaults");
         const state = await readServiceState(
@@ -8187,6 +8255,7 @@ export const routerConfigTools: ToolModule = [
             input_schema: inputSchema,
             type:
               credential ||
+              (!tool && validator instanceof z.ZodString) ||
               (a.menu === openflow && ["name", "controllers", "datapath-id"].includes(name)) ||
               (a.menu === selectRule && name !== "do-take" && name !== "disabled") ||
               (a.menu === socksify && ["name", "socks5-user", "socks5-server"].includes(name)) ||

@@ -271,6 +271,7 @@ export function protectedReset(
 
 const wirelessCap = "/interface/wireless/cap";
 const manager = "/caps-man/manager";
+export const systemDashboard = "/system/dashboard/settings";
 const wifiHistory = "/interface/wifi/dashboard/settings";
 const mesh = "/interface/wifi/easymesh";
 const legacyDefaults: Record<string, Record<string, string>> = {
@@ -306,7 +307,7 @@ export function wifiControl(menu: string) {
 }
 
 /** A reset must clear omitted overrides, including lists which could widen management access. */
-export function wifiDefaultsMatch(menu: string, saved: Record<string, string>, values: Values) {
+export function serviceDefaultsMatch(menu: string, saved: Record<string, string>, values: Values) {
   return Object.entries(saved).every(
     ([key, v]) => Object.hasOwn(values, key) || legacyDefaults[menu]?.[key] === v,
   );
@@ -360,10 +361,16 @@ export async function readServiceState(
   );
   try {
     const raw: unknown = JSON.parse(await executeMikrotikCommand(cmd.build(), ctx));
-    // With no history limits set RouterOS returns [] and has no enabled flag.
-    const history = menu === wifiHistory;
-    if (history && (!args.has("wifi-log-time") || !args.has("wifi-log-bytes"))) return;
-    const parts = stateSchema.parse(history && Array.isArray(raw) && !raw.length ? {} : raw);
+    // Both dashboard menus return [] with no overrides and have no enabled flag.
+    const dashboard = menu === wifiHistory || menu === systemDashboard;
+    if (dashboard && spec.values!.split(" ").some((key) => !args.has(key))) return;
+    const parts = stateSchema.parse(dashboard && Array.isArray(raw) && !raw.length ? {} : raw);
+    if (
+      menu === systemDashboard &&
+      parts["uplink-interfaces"] !== undefined &&
+      !z.array(z.string().min(1)).safeParse(parts["uplink-interfaces"]).success
+    )
+      return;
     const state: Record<string, string> = {};
     if (menu === ssh) {
       const pin = parts["host-key-fingerprint"];
@@ -493,13 +500,13 @@ export async function readServiceState(
       const id = parts["local-id"];
       if (id !== undefined && (typeof id !== "string" || !/^[a-f0-9]{128}$/.test(id))) return;
     }
-    const sparse = cmr || (wifi && !legacyDefaults[menu]);
-    if (sparse && !history) {
+    const sparse = dashboard || cmr || (wifi && !legacyDefaults[menu]);
+    if (sparse && !dashboard) {
       // WiFi and CMR omit inherited overrides, but reports enabled as an enum even with no overrides.
       if (parts.enabled !== "yes" && parts.enabled !== "no") return;
       parts.enabled = parts.enabled === "yes";
     }
-    if (wifi && menu !== mesh && !history) {
+    if (wifi && menu !== mesh && !dashboard) {
       for (const key of menu.endsWith("/cap")
         ? [
             "requested-certificate",
@@ -510,7 +517,7 @@ export async function readServiceState(
         : ["generated-ca-certificate", "generated-certificate"])
         delete parts[key];
     }
-    if ((wifi || cmr) && !history && !args.has("enabled")) return;
+    if ((wifi || cmr) && !dashboard && !args.has("enabled")) return;
     if (sparse) {
       if (Object.keys(parts).some((k) => !args.has(k))) return;
     } else if (Object.keys(parts).length !== args.size) return;
