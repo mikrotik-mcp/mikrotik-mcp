@@ -2480,6 +2480,61 @@ test("L2TPv3 cookies stay out of RouterOS logs", () => {
 });
 const linkCases: typeof hotspotCases = [
   [
+    "/interface/ethernet/switch",
+    {
+      name: "switch1",
+      "cpu-flow-control": true,
+      "switch-all-ports": false,
+      "mirror-source": "none",
+      "mirror-target": "none",
+    },
+    {},
+  ],
+  [
+    "/interface/ethernet/switch/host",
+    {
+      switch: "switch1",
+      ports: "ether3",
+      "mac-address": "02:00:00:00:00:03",
+      "vlan-id": 4095,
+      "share-vlan-learned": false,
+      drop: true,
+      "copy-to-cpu": false,
+      "redirect-to-cpu": false,
+      mirror: false,
+    },
+    {},
+  ],
+  [
+    "/interface/ethernet/switch/rule",
+    {
+      switch: "switch1",
+      ports: "ether2,ether3",
+      disabled: true,
+      comment: "staged",
+      "src-address": "192.0.2.0/24",
+      "dst-address": "198.51.100.0/24",
+      "src-port": "1000-1100",
+      "dst-port": "443",
+      protocol: "tcp",
+      "mac-protocol": "ip",
+      "src-mac-address": "02:00:00:00:00:01",
+      "dst-mac-address": "02:00:00:00:00:02",
+      "vlan-id": 0,
+      "vlan-priority": 7,
+      "vlan-header": "present",
+      dscp: 63,
+      rate: 4294967295,
+      "new-dst-ports": "all",
+      "new-vlan-id": 4095,
+      "new-vlan-priority": 0,
+      "copy-to-cpu": false,
+      "redirect-to-cpu": false,
+      mirror: false,
+    },
+    {},
+  ],
+  [
     "/interface",
     { name: "ether2", disabled: true, mtu: 1450, l2mtu: 1592, comment: "reviewed" },
     {},
@@ -3802,6 +3857,9 @@ test.each([
       [
         ...Object.keys(properties),
         ...(menu === "/interface/vrrp" ? ["group-master"] : []),
+        ...(menu === "/interface/ethernet/switch/rule"
+          ? ["src-address6", "dst-address6", "traffic-class", "flow-label"]
+          : []),
         ...(menu === "/interface/wireless" ? ["master-interface", "security-profile"] : []),
         ...(menu === "/ip/service"
           ? [
@@ -3869,6 +3927,46 @@ test.each([
     });
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     const write = plan.command.split(" reset numbers=*A ")[1]!;
+    if (menu.startsWith("/interface/ethernet/switch")) {
+      const chip = menu.endsWith("/switch");
+      expect(plan.command).toContain(
+        chip ? "!invalid and name=switch1" : "!dynamic and switch=switch1 and ports=",
+      );
+      const invalid = chip
+        ? [{ "mirror-target": "ether2" }, { name: " " }]
+        : menu.endsWith("/host")
+          ? [
+              { drop: undefined },
+              { "vlan-id": 4096 },
+              { "share-vlan-learned": undefined },
+              { mirror: true },
+            ]
+          : [
+              { disabled: false },
+              { ports: "ether2," },
+              { "new-dst-ports": "" },
+              { "new-dst-ports": " " },
+              { "traffic-class": 3 },
+              { "flow-label": 1048576 },
+              { dscp: 64 },
+            ];
+      for (const patch of invalid) {
+        const changes = Object.fromEntries(
+          Object.entries({ ...properties, ...patch }).filter(([, v]) => v !== undefined),
+        );
+        expect(await run(resetTool, { ...request, properties: changes })).toContain("Error:");
+      }
+      expect(await run(resetTool, { ...request, confirm_drop: true })).toContain("Error:");
+      if (chip) {
+        expect(plan.command).toContain("and switch-all-ports=no");
+        expect(plan.command).toContain('->"cpu-flow-control")]!="nothing"');
+      } else if (menu.endsWith("/host"))
+        expect(plan.command).toContain("and vlan-id=4095 and share-vlan-learned=no and drop=yes");
+      else expect(plan.command).toContain("and disabled=yes");
+      fields.push("future-action");
+      expect(await run(resetTool, request)).toContain("additional settings");
+      fields.pop();
+    }
     if (menu.startsWith("/dude/")) {
       if (menu === "/dude/service") expect(plan.warning).toContain("database reload");
       expect(plan.command).toContain('[/dude get status]="running"');
@@ -4917,6 +5015,53 @@ function readPool(state = "*A name=old") {
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce(state);
 }
+test("switch ACL reset checks a confirmed empty destination separately from an absent destination", async () => {
+  const menu = "/interface/ethernet/switch/rule";
+  const request = {
+    menu,
+    id: "*A",
+    confirm_drop: true,
+    properties: {
+      switch: "switch1",
+      ports: "ether3",
+      disabled: true,
+      "mac-protocol": "ipv6",
+      "src-address6": "2001:db8:1::/64",
+      "dst-address6": "2001:db8:2::/64",
+      "traffic-class": 255,
+      "flow-label": 1048575,
+      "new-dst-ports": "",
+    },
+  };
+  let dropped = false;
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return [
+        "self reset cmd",
+        ...["numbers", ...Object.keys(request.properties)].map((k) => `child ${k} arg`),
+      ].join("\n");
+    if (text.includes(":local state [")) return `${"a".repeat(128)}\ntrue`;
+    if (text.includes(" reset numbers=")) return "";
+    if (text.includes(":local dest [")) return String(dropped);
+    if (text.includes("print count-only")) return "1";
+    throw new Error("Unexpected request");
+  });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+  for (const arg of [
+    'new-dst-ports=""',
+    "src-address6=2001:db8:1::/64",
+    "dst-address6=2001:db8:2::/64",
+    "traffic-class=255",
+    "flow-label=1048575",
+  ])
+    expect(plan.command).toContain(arg);
+  const apply = { ...request, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, apply)).toContain("drop unconfirmed");
+  dropped = true;
+  expect(await run(resetTool, apply)).toContain("verified");
+  expect(command.mock.calls.at(-1)?.[0]).not.toContain("new-dst-ports");
+});
+
 test("reset discovery lists only reviewed menus and never allows unset", async () => {
   for (const [menu, spec] of Object.entries(resetFields)) {
     const path = `${menu}/reset`;

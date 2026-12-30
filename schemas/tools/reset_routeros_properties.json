@@ -3,6 +3,10 @@
   "title": "reset_routeros_properties",
   "type": "object",
   "properties": {
+    "confirm_drop": {
+      "description": "Required only to store an empty new-dst-ports on a disabled switch rule. This drops matching packets when enabled.",
+      "type": "boolean"
+    },
     "nv2_preshared_key": {
       "type": "string",
       "minLength": 1,
@@ -314,6 +318,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/ethernet/switch",
+        "/interface/ethernet/switch/host",
+        "/interface/ethernet/switch/rule",
         "/system/script",
         "/interface/wireless/security-profiles",
         "/interface/wireless",

@@ -16,6 +16,10 @@ import {
   pppResetFields,
   accessPolicyResetFields,
   linkResetFields,
+  chipMenu,
+  chipRule,
+  chipHost,
+  switchResetFields,
   certificateResetFields,
   iotServerResetFields,
   managementResetFields,
@@ -78,6 +82,12 @@ const scriptGrants = new Set([
   "write",
 ]);
 export const accessWarnings: Readonly<Record<string, string>> = {
+  [chipMenu]:
+    "This can interrupt every port immediately. Keep independent management access. Repeat the chip name and switch-all-ports when present. Specify cpu-flow-control when supported. Only none is allowed for mirror-source and mirror-target. Use a targeted update on chips with additional settings.",
+  [chipHost]:
+    "A static host is active immediately. Repeat switch, ports, mac-address, vlan-id, share-vlan-learned and drop exactly. Set mirror, copy-to-cpu and redirect-to-cpu to false. Dynamic entries cannot be reset.",
+  [chipRule]:
+    "Repeat switch, ports and disabled=true on a disabled static ACL. Re-enter every match and action to retain. Omitted filters can broaden access. Empty new-dst-ports requires confirm_drop=true and drops packets. Mirroring and CPU redirection can only be disabled.",
   "/system/script":
     "Repeat the current name and specify policy (empty to clear), dont-require-permissions=false, script_source and confirm_scripts=true. Stop active jobs and review all automatic callers. Omitted owner and comment can persist. Use empty strings to clear them.",
   "/interface/wireless":
@@ -519,6 +529,66 @@ function zerotierGuard(menu: string, id: string, v: Values, identity: string | u
   return guard;
 }
 
+/** Keep a hardware reset on the same chip, static MAC mapping or disabled ACL. */
+function switchTarget(menu: string, path: string, id: string, v: Values) {
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  if (menu === chipMenu) {
+    if (typeof v.name !== "string" || !v.name.trim()) return;
+    find.raw("and !invalid and").set("name", v.name);
+    const get = new Cmd(`${path} get`).set("number", id).build();
+    const guards: string[] = [];
+    for (const k of [
+      "switch-all-ports",
+      "cpu-flow-control",
+      "mirror-source",
+      "mirror-target",
+      "mirror-egress-target",
+      "l3-hw-offloading",
+      "qos-hw-offloading",
+      "rspan",
+      "rspan-ingress-vlan-id",
+      "rspan-egress-vlan-id",
+    ]) {
+      if (k.startsWith("mirror-") && v[k] !== undefined && v[k] !== "none") return;
+      // Refuse to reset a present hardware setting by omission or apply an absent one.
+      const op = v[k] === undefined ? "=" : "!=";
+      guards.push(`([:typeof ([${get}]->${quoted(k)})]${op}"nothing")`);
+    }
+    if (typeof v["switch-all-ports"] === "boolean")
+      find.raw("and").bool("switch-all-ports", v["switch-all-ports"]);
+    return { find, guard: guards.join(" and ") };
+  }
+  const validPorts = (s: unknown) =>
+    typeof s === "string" && s.split(",").every((p) => p.trim().length > 0);
+  if (typeof v.switch !== "string" || !v.switch.trim() || !validPorts(v.ports)) return;
+  find.raw("and !dynamic and").set("switch", v.switch).raw("and").set("ports", v.ports!);
+  for (const k of ["copy-to-cpu", "redirect-to-cpu", "mirror"])
+    if (v[k] === true || (menu === chipHost && v[k] !== false)) return;
+  if (menu === chipHost) {
+    find.raw("and !invalid");
+    for (const key of ["mac-address", "vlan-id", "share-vlan-learned", "drop"]) {
+      const value = v[key];
+      if (value === undefined) return;
+      if (typeof value === "boolean") find.raw("and").bool(key, value);
+      else find.raw("and").set(key, value);
+    }
+  } else {
+    if (v.disabled !== true) return;
+    const dest = v["new-dst-ports"];
+    if (dest !== undefined && dest !== "" && !validPorts(dest)) return;
+    if (
+      (v["src-address"] || v["dst-address"] || v.dscp !== undefined) &&
+      (v["src-address6"] ||
+        v["dst-address6"] ||
+        v["flow-label"] !== undefined ||
+        v["traffic-class"] !== undefined)
+    )
+      return;
+    find.raw("and disabled=yes");
+  }
+  return { find, guard: "" };
+}
+
 /** Keep a disabled radio on its existing network and distinguish virtual APs from physical radios. */
 function legacyRadioTarget(id: string, v: Values, inputs: Record<string, string | undefined>) {
   const parent = v["master-interface"];
@@ -877,6 +947,11 @@ export function accessReset(
     const find = new Cmd(`${path} find where`).set(".id", id).raw("and").set("name", name);
     const jobs = new Cmd("/system script job find where").set("script", id);
     return protectedReset(ctx, menu, path, id, cmd, inputs, find, `[:len [${jobs.build()}]]=0`);
+  }
+  if (Object.hasOwn(switchResetFields, menu)) {
+    const target = switchTarget(menu, path, id, values);
+    if (!target) return `Error: ${accessWarnings[menu]}`;
+    return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
   }
   if (menu === "/interface/wireless") {
     const target = legacyRadioTarget(id, values, inputs);
@@ -1505,8 +1580,13 @@ function protectedReset(
       ? `:if ([/dude get status]="running") do={ ${checked} } else={ :put "skipped" }`
       : checked;
   };
+  // Switch traffic counters must not invalidate an otherwise unchanged preview.
+  const snapshot =
+    menu === chipMenu
+      ? ':set state {($state->"type");($state->"name");($state->"cpu-flow-control");($state->"mirror-source");($state->"mirror-target");($state->"switch-all-ports")}; '
+      : "";
   const read = guard(
-    `:local state [${get.build()}]; :put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,
+    `:local state [${get.build()}]; ${snapshot}:put [:convert ("${salt}" . [:serialize to=json options=json.no-string-conversion value=$state]) from=raw to=hex transform=sha512]; :put (${proofs.join(" and ") || "true"})`,
   );
   if (reapply) {
     const suffix = `; ${reapply.build()}`;

@@ -287,6 +287,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
         "layer-3-and-4",
       ],
     },
+    "/interface/ethernet/switch/rule": { "vlan-header": ["not-present", "present"] },
     "/interface/ethernet/switch/port": {
       "vlan-header": ["add-if-missing", "always-strip", "leave-as-is"],
       "vlan-mode": ["check", "disabled", "fallback", "secure"],

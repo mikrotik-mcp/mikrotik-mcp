@@ -1375,6 +1375,64 @@ test("manage_switch_host builds the requested command", async () => {
   expect(issued()).toContain("share-vlan-learned=no");
 });
 
+test("switch host VLANs include zero, 4095 and auto without widening switch VLAN membership", async () => {
+  for (const vlan_id of [0, 4095, "auto"]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    await run("manage_switch_host", {
+      action: "set",
+      confirm: true,
+      id: "*A",
+      vlan_id,
+      mirror: false,
+      copy_to_cpu: false,
+      redirect_to_cpu: false,
+    });
+    expect(issued()).toContain(`vlan-id=${vlan_id} mirror=no copy-to-cpu=no redirect-to-cpu=no`);
+  }
+  expect(() =>
+    parse("manage_switch_vlan", { action: "set", confirm: true, id: "*A", vlan_id: 4095 }),
+  ).toThrow();
+});
+test("switch ACL numeric limits apply to both creation and editing while edits can still clear values", async () => {
+  const values = {
+    vlan_id: 4095,
+    new_vlan_id: 0,
+    vlan_priority: 7,
+    new_vlan_priority: 0,
+    traffic_class: 255,
+    dscp: 63,
+    flow_label: 1048575,
+    rate: 4294967295,
+  };
+  for (const [name, target] of [
+    ["add_switch_rule", { switch: "switch1", ports: "ether2" }],
+    ["update_switch_rule", { rule_id: "*A" }],
+  ] as const) {
+    expect(parse(name, { ...target, ...values })).toMatchObject(values);
+    for (const [k, v] of Object.entries({ ...values, new_vlan_id: 4095, new_vlan_priority: 7 })) {
+      expect(() => parse(name, { ...target, [k]: String(v + 1) })).toThrow();
+      expect(() => parse(name, { ...target, [k]: -1 })).toThrow();
+    }
+  }
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("rule");
+  await run("update_switch_rule", {
+    rule_id: "*A",
+    flow_label: "",
+    dscp: "0x3f",
+    rate: "1M",
+    vlan_id: 0,
+    redirect_to_cpu: false,
+    copy_to_cpu: false,
+    mirror: false,
+  });
+  expect(issued()).toContain(
+    "vlan-id=0 dscp=0x3f !flow-label redirect-to-cpu=no copy-to-cpu=no mirror=no rate=1M",
+  );
+});
 test("manage_switch_host requires a stable ID for removal", async () => {
   expect(await run("manage_switch_host", { action: "remove", confirm: true })).toContain("Error:");
   expect(issued()).toBe("");

@@ -42,6 +42,7 @@ import {
   guardedFirewallReset,
   firewallMatches,
 } from "./_firewall-reset";
+import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { profileReset, sharedCapsProfile } from "./_profile-reset";
 import { bgpTcpKey } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
@@ -136,6 +137,10 @@ import {
   pppResetFields,
   accessPolicyResetFields,
   linkResetFields,
+  chipMenu,
+  chipRule,
+  chipHost,
+  switchResetFields,
   certificateResetFields,
   iotServerResetFields,
   managementResetFields,
@@ -384,6 +389,9 @@ function preview(menu: string, spec: FieldList, creating = false) {
 const guardedRowLabels: Readonly<Record<string, string>> = {
   "/system/script": "Stored script",
   [legacySecurity]: "Legacy wireless profile",
+  [chipMenu]: "Hardware switch",
+  [chipHost]: "Static switch host",
+  [chipRule]: "Switch rule",
   "/interface/wireless": "Legacy wireless interface",
   ...Object.fromEntries(Object.keys(dudeResetFields).map((menu) => [menu, "The Dude"])),
   ...Object.fromEntries(Object.keys(btrfsResetFields).map((menu) => [menu, "Btrfs"])),
@@ -969,6 +977,8 @@ const matchPort = scalarText(
     .describe("Use one port or range within 0..65535, optionally inverted with !."),
 );
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [chipHost]: { "vlan-id": hostVlan, "mac-address": z.mac().describe("Use a MAC address.") },
+  [chipRule]: switchMatches,
   "/interface/wireless": {
     "allow-sharedkey": legacyRadioReset.shape["allow-sharedkey"].describe(
       "Only false is supported. Disable unauthenticated WEP shared-key associations.",
@@ -2042,6 +2052,11 @@ async function verifyRowSettings(
   }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (path === "/interface ethernet switch rule" && key === "new-dst-ports" && value === "") {
+      if (!(await switchDropVerified(ctx, id)))
+        return "Error: Switch rule drop unconfirmed. Verify the destination before enabling.";
+      continue;
+    }
     if ((path === "/system scheduler" || path === "/tool traffic-monitor") && key === "on-event")
       continue;
     if (path === "/tool netwatch" && key.endsWith("-script")) continue;
@@ -3481,6 +3496,12 @@ function hardwareResetWarning(menu: string) {
 }
 
 const resetInput = {
+  confirm_drop: z
+    .boolean()
+    .optional()
+    .describe(
+      "Required only to store an empty new-dst-ports on a disabled switch rule. This drops matching packets when enabled.",
+    ),
   ...nv2Credentials.schema,
   init_string: gpsInit,
   connection_request_password: settingsCredential.describe(
@@ -4529,6 +4550,8 @@ export const routerConfigTools: ToolModule = [
       } = parsed;
       const dhcp = dhcpPath(menu);
       const spec = resetFields[menu]!;
+      if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
+        return "Error: Supply confirm_drop=true only with empty new-dst-ports on a switch rule.";
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const firewall = Object.hasOwn(firewallResetFields, menu);
       const wifiList = Object.hasOwn(wifiListResetFields, menu);
@@ -5073,6 +5096,11 @@ export const routerConfigTools: ToolModule = [
       const args = await inspectArguments(`${menu}/reset`, ctx, true);
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
+      if (Object.hasOwn(switchResetFields, menu)) {
+        const { values, switches } = fieldsOf(spec);
+        if ([...args].some((k) => k !== "numbers" && !values.includes(k) && !switches.includes(k)))
+          return "Error: This chip advertises additional settings. Use a targeted switch update.";
+      }
       const read = id
         ? new Cmd(`${path} print detail show-ids where`).set(".id", id).build()
         : new Cmd(`${path} print`).build();
@@ -5360,6 +5388,11 @@ export const routerConfigTools: ToolModule = [
                       : "HotSpot");
             if (!after || !guarded.verified(after))
               return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
+            if (menu === chipHost || menu === chipMenu)
+              return (
+                (await verifyRowSettings(ctx, path, id, properties)) ??
+                `${label} reset verified. Check forwarding and management access now.`
+              );
             if (menu === "/system/script")
               return (
                 (await verifyRowSettings(ctx, path, id, properties)) ??

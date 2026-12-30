@@ -2213,7 +2213,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/interface/ethernet/switch/rule": {
     setOnly: "disabled",
     selector: "rule_id",
-    values: `${dedicatedUnset["/interface/ethernet/switch/rule"]} comment switch`,
+    values: `${dedicatedUnset["/interface/ethernet/switch/rule"]} comment copy-to-cpu mirror redirect-to-cpu switch`,
   },
   "/interface/gre": {
     setOnly: "disabled ipsec-secret",
@@ -2511,11 +2511,12 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/file": { values: "name contents", selector: "source" },
   "/interface/ethernet/switch": {
     setOnly: "l3-hw-offloading",
-    values: "cpu-flow-control name switch-all-ports",
+    values: "cpu-flow-control mirror-source mirror-target name switch-all-ports",
     selector: "switch_id",
   },
   "/interface/ethernet/switch/host": {
-    values: "drop mac-address ports share-vlan-learned switch vlan-id",
+    values:
+      "copy-to-cpu drop mac-address mirror ports redirect-to-cpu share-vlan-learned switch vlan-id",
     selector: "id",
     fixed: { action: "set" },
   },
@@ -3076,12 +3077,31 @@ export const dudeResetFields: FieldMap = {
   "/dude/probe": { values: "name" },
   "/dude/service": { values: "name" },
 };
+export const chipMenu = "/interface/ethernet/switch";
+export const chipHost = "/interface/ethernet/switch/host";
+export const chipRule = "/interface/ethernet/switch/rule";
+export const switchResetFields: FieldMap = {
+  [chipMenu]: {
+    values: "mirror-source mirror-target name",
+    switches: "cpu-flow-control switch-all-ports",
+  },
+  [chipHost]: {
+    values: "mac-address ports switch vlan-id",
+    switches: "copy-to-cpu drop mirror redirect-to-cpu share-vlan-learned",
+  },
+  [chipRule]: {
+    values: `${dedicatedUnset[chipRule]} comment switch`,
+    switches: "copy-to-cpu disabled mirror redirect-to-cpu",
+  },
+};
+
 export const legacySecurity = "/interface/wireless/security-profiles";
 const radioSwitches =
   "allow-sharedkey compression default-authentication default-forwarding disable-running-check hide-ssid wds-ignore-ssid disabled".split(
     " ",
   );
 export const resetFields: FieldMap = {
+  ...switchResetFields,
   "/system/script": { values: "name owner policy comment", switches: "dont-require-permissions" },
   [legacySecurity]: rowSetFields[legacySecurity]!,
   "/interface/wireless": {

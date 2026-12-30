@@ -1,5 +1,6 @@
 /** Switch chip ACL/redirect rules — `/interface ethernet switch rule`. */
 import { stableId, moveBefore } from "./routeros-items";
+import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { rowOperation } from "./_row-operation";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -83,11 +84,7 @@ async function checkActions(a: SwitchRuleArgs, op: "add" | "set", ctx: ToolConte
 async function verifyActions(a: SwitchRuleArgs, id: string | undefined, ctx: ToolContext) {
   if (!id) return;
   const error = `Error: Switch rule ${id} action unconfirmed. Inspect the rule before retrying.`;
-  if (a.confirm_drop) {
-    const read = new Cmd(`${scope} get`).set("number", id).set("value-name", "new-dst-ports");
-    const check = `:do { :local dest [${read.build()}]; :put (([:typeof $dest]!="nil") && ([:len $dest]=0)) }`;
-    if ((await executeMikrotikCommand(check, ctx).catch(() => "")).trim() !== "true") return error;
-  }
+  if (a.confirm_drop && !(await switchDropVerified(ctx, id))) return error;
   if (!prestera.supplied(a)) return;
   const count = new Cmd(`${scope} print count-only where`).set(".id", id);
   for (const [input, key] of prestera.names) {
@@ -120,18 +117,18 @@ interface SwitchRuleArgs extends Record<string, unknown> {
   protocol?: string;
   mac_protocol?: string;
   vlan_header?: string;
-  vlan_id?: string;
-  vlan_priority?: string;
-  dscp?: string;
-  traffic_class?: number;
-  flow_label?: string;
+  vlan_id?: string | number;
+  vlan_priority?: string | number;
+  dscp?: string | number;
+  traffic_class?: string | number;
+  flow_label?: string | number;
   new_dst_ports?: string;
-  new_vlan_id?: string;
-  new_vlan_priority?: string;
+  new_vlan_id?: string | number;
+  new_vlan_priority?: string | number;
   redirect_to_cpu?: boolean;
   copy_to_cpu?: boolean;
   mirror?: boolean;
-  rate?: string;
+  rate?: string | number;
   comment?: string;
   disabled?: boolean;
 }
@@ -147,7 +144,7 @@ async function updateSwitchRule(
   const error = await checkActions(a, "set", ctx);
   if (error) return error;
   const cmd = new Cmd(`${scope} set`).unset(a.unset);
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === "") cmd.unset([key]);
     else cmd.opt(key, val);
   };
@@ -167,7 +164,7 @@ async function updateSwitchRule(
   put("vlan-id", a.vlan_id);
   put("vlan-priority", a.vlan_priority);
   put("dscp", a.dscp);
-  put("traffic-class", a.traffic_class?.toString());
+  put("traffic-class", a.traffic_class);
   put("flow-label", a.flow_label);
   if (a.confirm_drop) cmd.set("new-dst-ports", "");
   else put("new-dst-ports", a.new_dst_ports);
@@ -238,22 +235,22 @@ export const switchRuleTools: ToolModule = [
         .enum(["not-present", "present"])
         .optional()
         .describe("Match on VLAN tag presence"),
-      vlan_id: z.string().optional(),
-      vlan_priority: z.string().optional(),
-      dscp: z.string().optional(),
-      traffic_class: z.number().int().min(0).max(255).optional(),
-      flow_label: z.string().optional().describe("IPv6 flow label"),
+      vlan_id: switchMatches["vlan-id"].optional(),
+      vlan_priority: switchMatches["vlan-priority"].optional(),
+      dscp: switchMatches.dscp.optional(),
+      traffic_class: switchMatches["traffic-class"].optional(),
+      flow_label: switchMatches["flow-label"].optional().describe("IPv6 flow label"),
       new_dst_ports: z
         .string()
         .optional()
         .describe("Redirect target ports. Empty with confirm_drop=true drops traffic."),
-      new_vlan_id: z.string().optional(),
+      new_vlan_id: switchMatches["new-vlan-id"].optional(),
       ...actions,
-      new_vlan_priority: z.string().optional(),
+      new_vlan_priority: switchMatches["new-vlan-priority"].optional(),
       redirect_to_cpu: z.boolean().optional(),
       copy_to_cpu: z.boolean().optional(),
       mirror: z.boolean().optional(),
-      rate: z.string().optional().describe("Rate limit in bits/second"),
+      rate: switchMatches.rate.optional().describe("Rate limit in bits/second"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -406,19 +403,19 @@ export const switchRuleTools: ToolModule = [
       protocol: z.string().optional(),
       mac_protocol: z.string().optional(),
       vlan_header: z.enum(["not-present", "present"]).optional(),
-      vlan_id: z.string().optional(),
-      vlan_priority: z.string().optional(),
-      dscp: z.string().optional(),
-      traffic_class: z.number().int().min(0).max(255).optional(),
-      flow_label: z.string().optional(),
+      vlan_id: switchMatches["vlan-id"].or(z.literal("")).optional(),
+      vlan_priority: switchMatches["vlan-priority"].or(z.literal("")).optional(),
+      dscp: switchMatches.dscp.or(z.literal("")).optional(),
+      traffic_class: switchMatches["traffic-class"].or(z.literal("")).optional(),
+      flow_label: switchMatches["flow-label"].or(z.literal("")).optional(),
       new_dst_ports: z.string().optional(),
-      new_vlan_id: z.string().optional(),
+      new_vlan_id: switchMatches["new-vlan-id"].or(z.literal("")).optional(),
       ...actions,
-      new_vlan_priority: z.string().optional(),
+      new_vlan_priority: switchMatches["new-vlan-priority"].or(z.literal("")).optional(),
       redirect_to_cpu: z.boolean().optional(),
       copy_to_cpu: z.boolean().optional(),
       mirror: z.boolean().optional(),
-      rate: z.string().optional(),
+      rate: switchMatches.rate.or(z.literal("")).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -522,7 +519,7 @@ export const switchRuleTools: ToolModule = [
       ),
       switch: z.string().trim().min(1).optional(),
       ports: z.string().trim().min(1).optional(),
-      vlan_id: z.number().int().min(1).max(4094).optional(),
+      vlan_id: hostVlan.optional(),
       mac_address: z.mac().optional(),
       drop: z.boolean().optional(),
       mirror: z.boolean().optional(),

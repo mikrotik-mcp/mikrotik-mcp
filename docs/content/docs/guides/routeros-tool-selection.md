@@ -868,6 +868,14 @@ Start with `reset_routeros_properties` and the menu. Use the stable `id` and rep
 - For [an interface](https://manual.mikrotik.com/docs/cli-reference/zerotier/interface/), repeat the name, disabled instance, network ID, ARP timeout in whole seconds or `auto`, running check and all three `allow-*` flags. Review route permissions before enabling it.
 - For [a peer hint](https://manual.mikrotik.com/docs/cli-reference/zerotier/peer/hint/), repeat the disabled instance, public identity and all `IP/port` pairs. On CHR 7.26rc4 even a native comment edit drops omitted addresses. Both `edit_routeros_item` and `manage_zerotier_peer_hint` preserve the list during partial edits.
 
+## Reset a hardware switch, host or ACL
+
+Use `reset_routeros_properties` with the exact menu and one stable `id`. Review the preview before returning `confirm_target`. Check the [chip capabilities](https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/) and keep a separate management path. Unrecognized reset fields stop the request.
+
+- For `/interface/ethernet/switch` repeat the name and current `switch-all-ports` when present. Specify each supported setting, including `cpu-flow-control`. Only `none` is accepted for the two mirror ports. Changes take effect immediately.
+- For a [static host](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/host/) repeat the chip, ports, MAC address, VLAN, learning and drop settings. Explicitly set `copy-to-cpu`, `redirect-to-cpu` and `mirror` to `false`. Host VLAN IDs range from 0 to 4095. Use `auto` only on supporting chips. VLAN membership has a different range.
+- For a [switch ACL](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/) repeat the chip, ingress ports and `disabled=true` on a disabled static rule. Re-enter every match and action to retain. A rule with no actions can accept traffic. Empty `new-dst-ports` requires `confirm_drop=true` outside `properties`. Check the saved conditions and rule order before enabling.
+
 ## Reset an isolated Ethernet port
 
 Use `reset_routeros_properties` with [`/interface/ethernet`](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/) or [`/interface`](https://manual.mikrotik.com/docs/cli-reference/interface/) only on a disabled, standalone Ethernet port with its factory MAC and no PON entry. Keep a separate management path. Repeat the stable `id`, current `name` and `disabled=true`. Review the preview before returning `confirm_target`.

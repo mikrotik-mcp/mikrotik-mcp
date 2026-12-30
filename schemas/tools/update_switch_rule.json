@@ -55,27 +55,139 @@
       "enum": ["not-present", "present"]
     },
     "vlan_id": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+            }
+          ],
+          "description": "Integer from 0 to 4095."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "vlan_priority": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+            }
+          ],
+          "description": "Integer from 0 to 7."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "dscp": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+            }
+          ],
+          "description": "Integer from 0 to 63."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "traffic_class": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+            }
+          ],
+          "description": "Integer from 0 to 255."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "flow_label": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1048575
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+            }
+          ],
+          "description": "Integer from 0 to 1048575."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "new_dst_ports": {
       "type": "string"
     },
     "new_vlan_id": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+            }
+          ],
+          "description": "Integer from 0 to 4095."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "new_qos_profile": {
       "type": "string",
@@ -108,7 +220,26 @@
       "type": "boolean"
     },
     "new_vlan_priority": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+            }
+          ],
+          "description": "Integer from 0 to 7."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "redirect_to_cpu": {
       "type": "boolean"
@@ -120,7 +251,35 @@
       "type": "boolean"
     },
     "rate": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967295
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+                }
+              ],
+              "description": "Integer from 0 to 4294967295."
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d+[kMG]$"
+            }
+          ],
+          "description": "Rate limit in bits per second, 0..4294967295."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "comment": {
       "type": "string"

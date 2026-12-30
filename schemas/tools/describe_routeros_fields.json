@@ -6,6 +6,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/ethernet/switch",
+        "/interface/ethernet/switch/host",
+        "/interface/ethernet/switch/rule",
         "/system/script",
         "/interface/wireless/security-profiles",
         "/interface/wireless",
@@ -446,7 +449,6 @@
         "/iot/lora",
         "/ip/ipsec/key/rsa",
         "/disk",
-        "/interface/ethernet/switch/rule",
         "/ip/cloud/back-to-home-file",
         "/ip/cloud/back-to-home-user",
         "/ip/ssh/known-hosts",
@@ -454,9 +456,7 @@
         "/system/script/environment",
         "/user/ssh-keys",
         "/user/ssh-keys/private",
-        "/interface/ethernet/switch",
         "/file",
-        "/interface/ethernet/switch/host",
         "/routing/route",
         "/ip/firewall/connection/tracking",
         "/ip/neighbor/discovery-settings",

@@ -4,6 +4,51 @@ import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 
+/** Accept RouterOS decimal and hex values as well as native MCP integers. */
+function switchNumber(max: number) {
+  return z
+    .union([
+      z.int().min(0).max(max),
+      z
+        .string()
+        .regex(/^(?:\d+|0x[\da-f]+)$/i)
+        .refine((v) => Number(v) <= max),
+    ])
+    .describe(`Integer from 0 to ${max}.`);
+}
+const switchVlan = switchNumber(4095);
+const priority = switchNumber(7);
+const rateScale: Record<string, number> = { k: 1000, M: 1_000_000, G: 1_000_000_000 };
+export const hostVlan = switchVlan
+  .or(z.literal("auto"))
+  .describe("Static host VLAN 0..4095 or auto on chips offering automatic selection.");
+export const switchMatches = {
+  "vlan-id": switchVlan,
+  "new-vlan-id": switchVlan,
+  "vlan-priority": priority,
+  "new-vlan-priority": priority,
+  "traffic-class": switchNumber(255),
+  "flow-label": switchNumber(1048575),
+  dscp: switchNumber(63),
+  rate: switchNumber(4294967295)
+    .or(
+      z
+        .string()
+        .regex(/^\d+[kMG]$/)
+        .refine((v) => Number(v.slice(0, -1)) * rateScale[v.slice(-1)]! <= 4294967295),
+    )
+    .describe("Rate limit in bits per second, 0..4294967295."),
+};
+
+/** An empty destination drops frames. A missing destination has no such effect. */
+export async function switchDropVerified(ctx: ToolContext, id: string) {
+  const read = new Cmd("/interface ethernet switch rule get")
+    .set("number", id)
+    .set("value-name", "new-dst-ports");
+  const check = `:do { :local dest [${read.build()}]; :put (([:typeof $dest]!="nil") && ([:typeof $dest]!="nothing") && ([:len $dest]=0)) }`;
+  return (await executeMikrotikCommand(check, ctx).catch(() => "")).trim() === "true";
+}
+
 export const switchRouting = {
   l3_hw_offloading: z
     .boolean()
