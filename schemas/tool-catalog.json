@@ -1592,7 +1592,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare supplied command snapshots or bounded live /console inspect results with generic MCP policies, selected dedicated reads and caller bindings. Supply snapshot_id to export a partial inventory for comparison. Provide menus for live discovery or operations for offline analysis. A missing binding is a review candidate. Test references are caller evidence, never assumed device verification. No inspected command is run.",
+      "description": "Compare CLI operations with MCP bindings. For live discovery, supply menus with menu or command paths such as /task, /quit or /ip/address/add. Use / for top-level commands. Up to 32 /console inspect requests run. Narrow the scope to retry unknown paths. Use operations for offline analysis and snapshot_id to export a partial inventory. Interactive Shell guidance is separate from tool coverage. Test references are caller evidence. No inspected command is run.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1602,9 +1602,18 @@
             "maxItems": 8,
             "type": "array",
             "items": {
-              "type": "string",
-              "maxLength": 170,
-              "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "/"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 170,
+                  "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+                }
+              ],
+              "description": "Exact CLI command or menu path. Use / for top-level commands."
             }
           },
           "operations": {
@@ -1632,6 +1641,11 @@
                     "type": "string",
                     "maxLength": 100
                   }
+                },
+                "arguments_unknown": {
+                  "description": "Argument discovery was skipped or failed.",
+                  "type": "boolean",
+                  "const": true
                 },
                 "enums": {
                   "type": "object",
@@ -1759,6 +1773,11 @@
                         "maxLength": 100
                       }
                     },
+                    "arguments_unknown": {
+                      "description": "Argument discovery was skipped or failed.",
+                      "type": "boolean",
+                      "const": true
+                    },
                     "enums": {
                       "type": "object",
                       "propertyNames": {
@@ -1816,6 +1835,11 @@
                         "type": "string",
                         "maxLength": 100
                       }
+                    },
+                    "arguments_unknown": {
+                      "description": "Argument discovery was skipped or failed.",
+                      "type": "boolean",
+                      "const": true
                     },
                     "enums": {
                       "type": "object",
@@ -1885,9 +1909,18 @@
             "maxItems": 40,
             "type": "array",
             "items": {
-              "type": "string",
-              "maxLength": 170,
-              "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "/"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 170,
+                  "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+                }
+              ],
+              "description": "Exact CLI command or menu path. Use / for top-level commands."
             }
           }
         },

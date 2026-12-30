@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
-import { pathName, operation, bindings, contract } from "./coverage";
+import { auditScope, operation, bindings, contract } from "./coverage";
+import { shellCommandHint } from "../../core/routeros";
 const snapshot = z.object({
   id: z.string().min(1).max(100),
   complete: z.boolean().default(false),
@@ -17,7 +18,7 @@ const input = z.object({
     .optional()
     .describe("Select operations attributed to a package in either supplied inventory"),
   bindings: z.array(contract).max(500).default([]),
-  menus: z.array(pathName).max(40).optional(),
+  menus: z.array(auditScope).max(40).optional(),
 });
 export const diffRouterosCapabilities = defineTool({
   name: "diff_routeros_capabilities",
@@ -34,8 +35,15 @@ export const diffRouterosCapabilities = defineTool({
       return "Error: Duplicate command path.";
     const complete = a.before.complete && a.after.complete;
     const changes = [];
+    const unknown_arguments: string[] = [];
     for (const path of new Set([...left.keys(), ...right.keys()])) {
-      if (a.menus && !a.menus.some((m) => path.startsWith(`${m}/`))) continue;
+      if (
+        a.menus &&
+        !a.menus.some((m) =>
+          m === "/" ? !path.includes("/", 1) : path === m || path.startsWith(`${m}/`),
+        )
+      )
+        continue;
       const old = left.get(path),
         next = right.get(path);
       if (
@@ -43,8 +51,10 @@ export const diffRouterosCapabilities = defineTool({
         ![old?.package, next?.package].some((pkg) => pkg && a.package_filter!.includes(pkg))
       )
         continue;
-      const added = diff(next?.arguments, old?.arguments),
-        missing = diff(old?.arguments, next?.arguments);
+      const unknown = old?.arguments_unknown || next?.arguments_unknown;
+      if (unknown) unknown_arguments.push(path);
+      const added = unknown ? [] : diff(next?.arguments, old?.arguments),
+        missing = unknown ? [] : diff(old?.arguments, next?.arguments);
       const enums = Array.from(
         new Set([...Object.keys(old?.enums ?? {}), ...Object.keys(next?.enums ?? {})]),
       ).flatMap((field) => {
@@ -64,6 +74,7 @@ export const diffRouterosCapabilities = defineTool({
       )
         changes.push({
           path,
+          interactive_shell: shellCommandHint(path),
           package_before: old?.package,
           package_after: next?.package,
           status: !old
@@ -79,6 +90,12 @@ export const diffRouterosCapabilities = defineTool({
           bindings: bindings(path, a.bindings).map(({ tool, test }) => ({ tool, test })),
         });
     }
-    return JSON.stringify({ before: a.before.id, after: a.after.id, complete, changes });
+    return JSON.stringify({
+      before: a.before.id,
+      after: a.after.id,
+      complete,
+      changes,
+      unknown_arguments: unknown_arguments.length ? unknown_arguments : undefined,
+    });
   },
 });

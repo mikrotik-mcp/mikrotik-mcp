@@ -5,6 +5,14 @@ description: "Find a dedicated operation from a CLI path, read bounded tables an
 
 Start with `find_tools`. Enter a single RouterOS path such as `/interface bridge monitor` or `/ip/firewall/filter/print`. Leave out argument values, URLs and credentials. Use `describe_tool` to check the selected tool's input schema, then `invoke_tool` to run it. Discovery ranks available tools and does not execute the command.
 
+## Check a command on the connected router
+
+Use `audit_routeros_coverage` with `{"menus":["/task","/quit","/ip/address/add"],"snapshot_id":"lab"}`. It reads the [console command tree](https://manual.mikrotik.com/docs/cli-reference/console/inspect/) without executing the listed commands. Use complete names. A menu lists its direct commands. Use `/` for top-level commands. The tool checks explicit requests first and makes up to 32 inspect calls. Retry paths in `unknown` individually.
+
+Pass the returned snapshot to `diff_routeros_capabilities` as `before` or `after`. Its `menus` filter accepts command paths, menu prefixes and `/` for top-level commands. When a snapshot marks a command with `arguments_unknown`, the comparison lists it under `unknown_arguments` and skips argument differences for that command.
+
+For `/task/next` and `/quit`, follow `interactive_shell` in the matching dashboard Shell pane. **Next task** sends Ctrl+T. Press B to return to the prompt. **Prepare quit** types `/quit` at an empty prompt. Press Enter to close that session. These shortcuts do not count as MCP tool bindings.
+
 ## Read a supported table
 
 The following example is an input to `invoke_tool`.

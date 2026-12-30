@@ -8,9 +8,18 @@
       "maxItems": 8,
       "type": "array",
       "items": {
-        "type": "string",
-        "maxLength": 170,
-        "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+        "anyOf": [
+          {
+            "type": "string",
+            "const": "/"
+          },
+          {
+            "type": "string",
+            "maxLength": 170,
+            "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+          }
+        ],
+        "description": "Exact CLI command or menu path. Use / for top-level commands."
       }
     },
     "operations": {
@@ -38,6 +47,11 @@
               "type": "string",
               "maxLength": 100
             }
+          },
+          "arguments_unknown": {
+            "description": "Argument discovery was skipped or failed.",
+            "type": "boolean",
+            "const": true
           },
           "enums": {
             "type": "object",

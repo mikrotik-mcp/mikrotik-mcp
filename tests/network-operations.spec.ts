@@ -61,8 +61,8 @@ test("v7 Ethernet statistics use vertical key-value output", async () => {
 });
 test("audit_routeros_coverage handles scoped evidence", async () => {
   command
-    .mockResolvedValueOnce("child add cmd")
-    .mockResolvedValueOnce("child name arg\nchild custom arg");
+    .mockResolvedValueOnce("self channel dir\nchild add cmd")
+    .mockResolvedValueOnce("self add cmd\nchild name arg\nchild custom arg");
   const known = await json("audit_routeros_coverage", {
     snapshot_id: "r1",
     operations: [{ path: "/interface/bridge/vlan/print" }],
@@ -76,6 +76,79 @@ test("audit_routeros_coverage handles scoped evidence", async () => {
   expect((await json("audit_routeros_coverage", { menus: ["/ip/service"] })).unknown).toContain(
     "/ip/service",
   );
+});
+
+test("direct command inspection shares menu results and distinguishes Shell controls", async () => {
+  command
+    .mockResolvedValueOnce("self task dir\nchild next cmd\nchild add cmd")
+    .mockResolvedValueOnce("self next cmd")
+    .mockResolvedValueOnce("self quit cmd")
+    .mockResolvedValueOnce("self address dir\nchild print cmd")
+    .mockResolvedValueOnce("self add cmd\nchild source arg");
+  const live = await json("audit_routeros_coverage", {
+    menus: ["/task", "/task/next", "/quit", "/ip/addr", "/task/next"],
+    snapshot_id: "shell",
+  });
+  expect(command).toHaveBeenCalledTimes(5);
+  expect(live.unknown).toEqual(["/ip/addr"]);
+  expect(live.mapped).toBe(1);
+  expect(live.snapshot.operations).toEqual([
+    { path: "/task/next", arguments: [] },
+    { path: "/task/add", arguments: ["source"] },
+    { path: "/quit", arguments: [] },
+  ]);
+  expect(live.report[0].interactive_shell).toContain("Ctrl+T");
+  expect(live.report[2].interactive_shell).toContain("Prepare quit");
+  const result = await json("diff_routeros_capabilities", {
+    before: { id: "empty", operations: [] },
+    after: live.snapshot,
+    menus: ["/", "/task/next"],
+  });
+  expect(result.changes).toMatchObject([
+    { path: "/task/next", interactive_shell: live.report[0].interactive_shell },
+    { path: "/quit", interactive_shell: live.report[2].interactive_shell },
+  ]);
+});
+
+test("root inspection prioritizes direct requests and preserves unknown arguments in diffs", async () => {
+  const verbs = Array.from({ length: 32 }, (_, i) => `verb${i}`);
+  command
+    .mockResolvedValueOnce(["self root path", ...verbs.map((v) => `child ${v} cmd`)].join("\n"))
+    .mockResolvedValueOnce("self add cmd\nchild address arg")
+    .mockImplementation(async (c) => `self ${c.match(/path=(verb\d+)/)?.[1]} cmd`);
+  const live = await json("audit_routeros_coverage", {
+    menus: ["/", "/ip/address/add"],
+    snapshot_id: "bounded",
+  });
+  expect(command.mock.calls[0]?.[0]).toBe("/console inspect request=child without-paging");
+  expect(command).toHaveBeenCalledTimes(32);
+  expect(live.unknown).toEqual(["/verb30", "/verb31"]);
+  expect(live.report[30].unmapped_arguments).toBeUndefined();
+  expect(live.snapshot.operations.at(-1)).toEqual({
+    path: "/ip/address/add",
+    arguments: ["address"],
+  });
+  const result = await json("diff_routeros_capabilities", {
+    before: { id: "previous", operations: [{ path: "/verb30", arguments: ["name"] }] },
+    after: live.snapshot,
+    menus: ["/verb30"],
+  });
+  expect(result.unknown_arguments).toEqual(["/verb30"]);
+  expect(result.changes).toEqual([]);
+});
+
+test("skipped argument collection does not turn a command into a zero-argument command", async () => {
+  command.mockResolvedValueOnce("self add cmd\nchild address arg");
+  const live = await json("audit_routeros_coverage", {
+    menus: ["/ip/address/add"],
+    include_arguments: false,
+    snapshot_id: "short",
+  });
+  expect(live.snapshot.operations).toEqual([
+    { path: "/ip/address/add", arguments: [], arguments_unknown: true },
+  ]);
+  expect(live.unknown).toEqual([]);
+  expect(command).toHaveBeenCalledTimes(1);
 });
 
 test("coverage distinguishes root and section exports and preserves rates-a/g fields", async () => {
@@ -114,7 +187,7 @@ test("coverage distinguishes root and section exports and preserves rates-a/g fi
     args,
   ]);
   command
-    .mockResolvedValueOnce("child set cmd\nchild test cmd")
+    .mockResolvedValueOnce("self wireless dir\nchild set cmd\nchild test cmd")
     .mockResolvedValueOnce("self set cmd\nchild basic-rates-a/g arg\nchild supported-rates-a/g arg")
     .mockResolvedValueOnce("self test cmd");
   const live = await json("audit_routeros_coverage", {

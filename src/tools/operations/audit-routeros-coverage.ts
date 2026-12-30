@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
-import { pathName, operation, bindings, contract } from "./coverage";
+import { auditScope, pathName, operation, bindings, contract } from "./coverage";
 import type { Operation } from "./coverage";
 import { getCapabilities } from "../../core/capability-cache";
-import { Cmd, looksLikeError } from "../../core/routeros";
+import { Cmd, looksLikeError, shellCommandHint } from "../../core/routeros";
 import { executeMikrotikCommand } from "../../core/connector";
 
 const input = z.object({
-  menus: z.array(pathName).min(1).max(8).optional(),
+  menus: z.array(auditScope).min(1).max(8).optional(),
   operations: z.array(operation).min(1).max(500).optional(),
   bindings: z.array(contract).max(500).default([]),
   reference_version: z.string().max(32).optional().describe("Version label for supplied evidence"),
@@ -20,7 +20,7 @@ export const auditRouterosCoverage = defineTool({
   name: "audit_routeros_coverage",
   title: "Audit RouterOS operation coverage",
   description:
-    "Compare supplied command snapshots or bounded live /console inspect results with generic MCP policies, selected dedicated reads and caller bindings. Supply snapshot_id to export a partial inventory for comparison. Provide menus for live discovery or operations for offline analysis. A missing binding is a review candidate. Test references are caller evidence, never assumed device verification. No inspected command is run.",
+    "Compare CLI operations with MCP bindings. For live discovery, supply menus with menu or command paths such as /task, /quit or /ip/address/add. Use / for top-level commands. Up to 32 /console inspect requests run. Narrow the scope to retry unknown paths. Use operations for offline analysis and snapshot_id to export a partial inventory. Interactive Shell guidance is separate from tool coverage. Test references are caller evidence. No inspected command is run.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
@@ -37,49 +37,58 @@ export const auditRouterosCoverage = defineTool({
         packages: caps ? [...caps.packages] : undefined,
       };
       let budget = 32;
-      async function inspect(path: string, kind: string) {
-        if (--budget < 0) {
-          unknown.push(path);
-          return [];
-        }
+      async function inspect(path: string) {
+        if (--budget < 0) return;
         try {
           const out = await executeMikrotikCommand(
             new Cmd("/console inspect")
               .set("request", "child")
-              .set("path", path.slice(1).replaceAll("/", ","))
+              .opt("path", path === "/" ? undefined : path.slice(1).replaceAll("/", ","))
               .raw("without-paging")
               .build(),
             ctx,
             { maxMs: 4000 },
           );
-          if (!looksLikeError(out)) {
-            const names = Array.from(out.matchAll(/^\s*child\s+([\w./-]+)\s+(cmd|arg)\b/gm))
-              .filter((m) => m[2] === kind)
-              .map((m) => m[1]!);
-            if (names.length) return names;
-            // Console inspect lists self even for commands without arguments.
-            if (
-              kind === "arg" &&
-              out.match(/^\s*self\s+(\S+)\s+cmd\b/m)?.[1] === path.split("/").at(-1) &&
-              !/^\s*child\s/m.test(out)
-            )
-              return [];
-          }
+          if (looksLikeError(out)) return;
+          // RouterOS expands abbreviations. Never attribute a different node's fields to the input.
+          const self = out.match(/^\s*self\s+(\S+)\s+(cmd|dir|path)\b/m);
+          if (!self || self[1] !== (path === "/" ? "root" : path.split("/").at(-1))) return;
+          const command = self[2] === "cmd";
+          const names = Array.from(out.matchAll(/^\s*child\s+([\w./-]+)\s+(cmd|arg)\b/gm))
+            .filter((m) => m[2] === (command ? "arg" : "cmd"))
+            .map((m) => m[1]!);
+          if (names.length || (command && !/^\s*child\s/m.test(out))) return { command, names };
         } catch {
           /* An unreachable menu is unknown. */
         }
-        unknown.push(path);
-        return [];
       }
-      for (const menu of new Set(a.menus))
-        for (const verb of await inspect(menu, "cmd")) {
-          const path = `${menu}/${verb}`;
-          if (!pathName.safeParse(path).success) continue;
-          operations.push({
-            path,
-            arguments: a.include_arguments ? await inspect(path, "arg") : [],
-          });
+      // Reserve inspect calls for explicit requests before expanding large menus.
+      const commands = new Map<string, string[] | undefined>();
+      const scopes = new Set(a.menus);
+      for (const scope of scopes) {
+        const node = await inspect(scope);
+        if (!node) unknown.push(scope);
+        else if (node.command) commands.set(scope, node.names);
+        else
+          for (const verb of node.names) {
+            const path = (scope === "/" ? "/" : `${scope}/`) + verb;
+            if (!commands.has(path) && pathName.safeParse(path).success)
+              commands.set(path, undefined);
+          }
+      }
+      for (const [path, fields] of commands) {
+        let args = fields;
+        if (a.include_arguments && !args && !scopes.has(path)) {
+          const node = await inspect(path);
+          if (node?.command) args = node.names;
+          else unknown.push(path);
         }
+        operations.push({
+          path,
+          arguments: args ?? [],
+          arguments_unknown: args ? undefined : true,
+        });
+      }
     }
     const seen = new Set<string>();
     const report = operations.map((item) => {
@@ -88,13 +97,14 @@ export const auditRouterosCoverage = defineTool({
       const links = bindings(item.path, a.bindings);
       return {
         path: item.path,
+        interactive_shell: shellCommandHint(item.path),
         tools: links.map((b) => ({
           name: b.tool,
           source: b.source,
           test: a.include_test_coverage ? b.test : undefined,
         })),
         unmapped_arguments:
-          a.include_arguments && !unknown.includes(item.path)
+          a.include_arguments && !item.arguments_unknown
             ? item.arguments.filter((k) => !links.some((b) => b.fields.includes(k)))
             : undefined,
         enums: a.include_enums ? item.enums : undefined,
@@ -111,6 +121,7 @@ export const auditRouterosCoverage = defineTool({
             operations: operations.map((o) => ({
               ...o,
               arguments: a.include_arguments ? o.arguments : [],
+              arguments_unknown: a.include_arguments ? o.arguments_unknown : true,
               enums: a.include_enums ? o.enums : undefined,
             })),
           }

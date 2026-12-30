@@ -53,10 +53,17 @@ export const pathName = z
   .string()
   .max(170)
   .regex(/^\/[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/);
+export const auditScope = z
+  .union([z.literal("/"), pathName])
+  .describe("Exact CLI command or menu path. Use / for top-level commands.");
 export const operation = z.object({
   path: pathName,
   package: z.string().min(1).max(64).optional(),
   arguments: z.array(z.string().max(100)).max(500).default([]),
+  arguments_unknown: z
+    .literal(true)
+    .optional()
+    .describe("Argument discovery was skipped or failed."),
   enums: z.record(z.string(), z.array(z.string().max(100)).max(128)).optional(),
 });
 export const contract = z.object({
