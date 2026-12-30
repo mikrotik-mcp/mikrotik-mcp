@@ -9317,7 +9317,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read selected properties and status of a supported singleton. Use value_name for one public get field. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "description": "Read selected properties and status of a supported singleton. Use value_name for one public get field or get_all for a public snapshot. /dude/settings and /iot/mqtt accept only get_all and can return an empty object. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9343,6 +9343,10 @@
             "description": "For get or find on Wi-Fi, Wi-Fi configuration/dashboard settings, CMR alerts/upgrades, apptraffic, IGMP proxy interfaces and device mode only.",
             "type": "string",
             "enum": ["all", "config"]
+          },
+          "get_all": {
+            "description": "Use get without value-name. Return only public settings. Omit print options, fields and string formatting.",
+            "type": "boolean"
           },
           "print_mode": {
             "description": "Display local SNMP OIDs where supported. Omit get and config inputs. Use fields to select OID names.",
@@ -9475,7 +9479,9 @@
               "/tool/sms",
               "/tr069-client",
               "/user-manager",
-              "/user/aaa"
+              "/user/aaa",
+              "/dude/settings",
+              "/iot/mqtt"
             ]
           }
         },

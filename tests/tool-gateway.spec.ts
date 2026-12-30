@@ -202,6 +202,20 @@ describe("find_tools", () => {
       "read_routeros_table",
       { menu: "/interface/ethernet", id: "<id>", value_name: "mtu" },
     ],
+    ["/iot mqtt get", "read_routeros_settings", { menu: "/iot/mqtt", get_all: true }],
+    ["/dude/settings/get", "read_routeros_settings", { menu: "/dude/settings", get_all: true }],
+    ["/iot/mqtt/print", "get_iot_status", { section: "mqtt" }],
+    ["/dude settings print", "get_dude_status", { section: "settings" }],
+    [
+      ":put [/system clock get]",
+      "read_routeros_settings",
+      { menu: "/system/clock", get_all: true },
+    ],
+    [
+      "/system device-mode get values=config",
+      "read_routeros_settings",
+      { menu: "/system/device-mode", values: "config", get_all: true },
+    ],
     [
       "/system clock get time",
       "read_routeros_settings",

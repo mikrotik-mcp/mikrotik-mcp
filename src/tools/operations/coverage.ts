@@ -9,6 +9,7 @@ import {
   isisPrintModes,
   settingsOidMenus,
   printSelectors,
+  settingsGetFields,
   settingsQueryFields,
   valueSourceMenus,
   removableMenus,
@@ -321,9 +322,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
 // Only a table (or a parent with a selected table path) can scope a where filter.
 const exportTables = Object.keys(tableQueryFields);
 const exportMenus = new Set([
-  ...Object.keys(settingsQueryFields),
+  ...Object.keys(settingsGetFields),
   ...Object.keys(resetFields),
-  "/dude/settings",
   "/interface/bridge/calea",
   "/ip/firewall/calea",
   "/tool/sniffer",
@@ -513,8 +513,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     const fields = ["value-name", "as-string", "as-string-value", ...variants];
     if (Object.hasOwn(tableQueryFields, menu))
       add("read_routeros_table", op === "get" ? ["number", ...fields] : ["where", ...variants]);
-    if (op === "get" && Object.hasOwn(settingsQueryFields, menu))
-      add("read_routeros_settings", fields);
+    if (op === "get" && Object.hasOwn(settingsGetFields, menu))
+      add("read_routeros_settings", Object.hasOwn(settingsQueryFields, menu) ? fields : []);
   }
   if (op === "print") {
     const tool = reads.get(menu);

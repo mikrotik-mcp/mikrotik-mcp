@@ -25,6 +25,10 @@
       "type": "string",
       "enum": ["all", "config"]
     },
+    "get_all": {
+      "description": "Use get without value-name. Return only public settings. Omit print options, fields and string formatting.",
+      "type": "boolean"
+    },
     "print_mode": {
       "description": "Display local SNMP OIDs where supported. Omit get and config inputs. Use fields to select OID names.",
       "type": "string",
@@ -156,7 +160,9 @@
         "/tool/sms",
         "/tr069-client",
         "/user-manager",
-        "/user/aaa"
+        "/user/aaa",
+        "/dude/settings",
+        "/iot/mqtt"
       ]
     }
   },

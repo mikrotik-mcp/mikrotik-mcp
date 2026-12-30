@@ -71,6 +71,7 @@ import {
   valueSourceMenus,
   validId,
   tableOrder,
+  settingsGetFields,
   settingsQueryFields,
   settingsFields,
 } from "./routeros-menus";
@@ -633,7 +634,7 @@ function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
 }
 for (const [menus, verb, tool] of [
-  [settingsQueryFields, "get", "read_routeros_settings"],
+  [settingsGetFields, "get", "read_routeros_settings"],
   [tableQueryFields, "get", "read_routeros_table"],
   [tableQueryFields, "find", "read_routeros_table"],
 ] as const) {
@@ -756,9 +757,9 @@ export function lookupSelection(
   if (op < 2) return;
   const menu = `/${tokens.slice(1, op).join("/").toLowerCase()}`;
   const table = Object.hasOwn(tableQueryFields, menu);
-  const queries: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;
+  const queries: Readonly<Record<string, string>> = table ? tableQueryFields : settingsGetFields;
   if (!Object.hasOwn(queries, menu)) return;
-  const allowed = queries[menu]!.split(",");
+  const allowed = queries[menu]!.split(",").filter(Boolean);
   const find = tokens[op]!.toLowerCase() === "find";
   if (
     (find && !table) ||
@@ -816,7 +817,13 @@ export function lookupSelection(
       }
     }
   } else {
-    if (!valueName) return;
+    if (!valueName) {
+      if (table || args.as_string || args.as_string_value) return;
+      // Preserve the clock, NTP and resource summaries for bare unwrapped commands.
+      if (!wrapped && !args.values && CLI_TOOLS.has(`${menu.slice(1).replaceAll("/", " ")} get`))
+        return;
+      return { tool: "read_routeros_settings", args: { ...args, get_all: true } };
+    }
     if (table && !nested && !args.item_name) args.id ??= "<id>";
     if (
       table &&
@@ -1024,7 +1031,12 @@ export function printSelection(
     const selection = isisPrintSelection(menu, tokens.slice(pos + 1), where);
     if (selection) return { tool: "list_isis_instances", args: selection };
   }
-  if (pos === tokens.length - 1 && where === undefined) return;
+  if (pos === tokens.length - 1 && where === undefined) {
+    if (menu === "/dude/settings")
+      return { tool: "get_dude_status", args: { section: "settings" } };
+    if (menu === "/iot/mqtt") return { tool: "get_iot_status", args: { section: "mqtt" } };
+    return;
+  }
   const table = Object.hasOwn(tableQueryFields, menu);
   if (!table && !Object.hasOwn(settingsQueryFields, menu)) return;
   const columns: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;

@@ -1,5 +1,6 @@
-import { settingsFields, settingsQueryFields } from "../src/core/routeros-menus";
-import { cliToolForQuery } from "../src/core/tool-search";
+import { bindings } from "../src/tools/operations/coverage";
+import { settingsGetFields, settingsFields, settingsQueryFields } from "../src/core/routeros-menus";
+import { cliToolForQuery, lookupSelection } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
@@ -13,6 +14,116 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
 beforeEach(() => command.mockReset());
+
+test("unqualified singleton get projects public properties before transport and again on return", async () => {
+  const tool = "read_routeros_settings";
+  for (const [menu, projection] of Object.entries(settingsQueryFields)) {
+    const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+    const args = { menu, get_all: true };
+    expect(lookupSelection(`:put [${path} get]`), menu).toEqual({ tool, args });
+    const first = projection.split(",")[0]!;
+    command.mockResolvedValueOnce(
+      JSON.stringify({ [first]: false, password: "hidden", "on-event": "private", unknown: true }),
+    );
+    expect(JSON.parse((await run(tool, args)) as string)).toEqual({
+      menu,
+      values: { [first]: false },
+    });
+    const cli = command.mock.calls.at(-1)![0];
+    expect(cli).toContain(`:local values [${path} get]`);
+    expect(cli).toContain(
+      `:foreach field in={${projection
+        .split(",")
+        .map((key) => JSON.stringify(key))
+        .join(";")}}`,
+    );
+    expect(cli).not.toContain("value=$values");
+  }
+});
+
+test.each(["/iot/mqtt", "/dude/settings"] as const)(
+  "only a confirmed empty %s get returns an empty object",
+  async (menu) => {
+    const tool = "read_routeros_settings";
+    const args = { menu, get_all: true };
+    expect(settingsGetFields[menu]).toBe("");
+    expect(bindings(`${menu}/get`, [])).toContainEqual({
+      path: `${menu}/get`,
+      tool,
+      fields: [],
+      source: "generic",
+    });
+    expect(cliToolForQuery(`${menu}/get`)).toBe(tool);
+    for (const suffix of [
+      " enabled",
+      " value-name=enabled",
+      " as-string",
+      " as-string-value",
+      " values=config",
+      " where enabled",
+      " [find]",
+    ]) {
+      expect(lookupSelection(`${menu}/get${suffix}`)).toBeUndefined();
+    }
+    expect(await run(tool, { menu })).toMatch(/^Error:/);
+    expect(await run(tool, { menu, value_name: "enabled" })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("0\r\n");
+    expect(JSON.parse((await run(tool, args)) as string)).toEqual({ menu, values: {} });
+    const cli = command.mock.calls[0]![0];
+    expect(cli).toContain(`[/${menu.slice(1).replaceAll("/", " ")} get]`);
+    expect(cli).toContain('[:typeof $data]="array"');
+    expect(cli).toContain(":put [:len $data]");
+    for (const raw of ["1", "", "failure: dude is disabled", "0\n1", "password=hidden"]) {
+      command.mockResolvedValueOnce(raw);
+      expect(await run(tool, args)).toMatch(/^Error:(?!.*hidden)/);
+    }
+    command.mockRejectedValueOnce(new Error("failure: password=hidden"));
+    expect(await run(tool, args)).toMatch(/^Error:(?!.*hidden)/);
+  },
+);
+
+test("get_all distinguishes an empty device map from a projection without public fields", async () => {
+  const tool = "read_routeros_settings";
+  const args = { menu: "/interface/wifi/radio/settings", get_all: true };
+  command
+    .mockResolvedValueOnce("empty\r\n")
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce("[]");
+  expect(JSON.parse((await run(tool, args)) as string)).toEqual({ menu: args.menu, values: {} });
+  const cli = command.mock.calls[0]![0];
+  expect(cli).toContain('[:typeof $values]="array"');
+  expect(cli).toContain("[:len $values]=0");
+  expect(cli.indexOf(':put "empty"')).toBeLessThan(cli.indexOf(":foreach field"));
+  expect(await run(tool, args)).toMatch(/^Error: No supported/);
+  expect(await run(tool, { ...args, menu: "/system/dashboard/settings" })).toMatch(
+    /^Error: No supported/,
+  );
+});
+
+test("get_all keeps values=config separate from print config and rejects mixed selectors", async () => {
+  const tool = "read_routeros_settings";
+  const args = { menu: "/system/device-mode", get_all: true };
+  for (const other of [
+    { config: true },
+    { print_mode: "oid" },
+    { value_name: "mode" },
+    { fields: ["mode"] },
+    { as_string: true },
+    { as_string_value: true },
+    { menu: "/ip/dns", values: "all" },
+  ]) {
+    expect(await run(tool, { ...args, ...other })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  for (const values of ["config", "all"]) {
+    command.mockResolvedValueOnce('{"mode":"advanced","secret":"private"}');
+    expect(JSON.parse((await run(tool, { ...args, values })) as string).values).toEqual({
+      mode: "advanced",
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`[/system device-mode get values=${values}]`);
+  }
+});
 
 test("every supported global settings menu selects literal fields on the device", async () => {
   for (const [menu, projection] of Object.entries(settingsFields)) {

@@ -2320,6 +2320,13 @@ export const settingsQueryFields = {
   "/user/aaa": "use-radius,accounting,default-group,exclude-groups,interim-update",
 } as const;
 
+// These packages implement get but expose no public value-name, even when running.
+export const settingsGetFields = {
+  ...settingsQueryFields,
+  "/dude/settings": "",
+  "/iot/mqtt": "",
+} as const;
+
 export function itemSelector(action: string) {
   return action === "/task/terminate" ? "number" : "numbers";
 }

@@ -46,7 +46,7 @@ import {
   fileId,
   validId,
   tableOrder,
-  settingsQueryFields,
+  settingsGetFields,
 } from "../core/routeros-menus";
 export { inventoryFields };
 
@@ -598,6 +598,12 @@ function projectFields(menu: string, fields: string[], source: "item" | "values"
 }
 const settingsInput = {
   ...valueInput,
+  get_all: z
+    .boolean()
+    .optional()
+    .describe(
+      "Use get without value-name. Return only public settings. Omit print options, fields and string formatting.",
+    ),
   print_mode: z
     .literal("oid")
     .optional()
@@ -606,9 +612,9 @@ const settingsInput = {
     ),
   fields: selection,
   menu: z.enum(
-    Object.keys(settingsQueryFields) as [
-      keyof typeof settingsQueryFields,
-      ...(keyof typeof settingsQueryFields)[],
+    Object.keys(settingsGetFields) as [
+      keyof typeof settingsGetFields,
+      ...(keyof typeof settingsGetFields)[],
     ],
   ),
 };
@@ -1260,11 +1266,37 @@ export const inventoryTools: ToolModule = [
     title: "Read one RouterOS settings menu",
     annotations: READ,
     description:
-      "Read selected properties and status of a supported singleton. Use value_name for one public get field. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "Read selected properties and status of a supported singleton. Use value_name for one public get field or get_all for a public snapshot. /dude/settings and /iot/mqtt accept only get_all and can return an empty object. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const a = z.object(settingsInput).parse(input);
       const { menu, fields: requested } = a;
+      const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+      if (a.get_all) {
+        if (
+          a.value_name ||
+          requested ||
+          a.print_mode ||
+          a.config ||
+          a.as_string ||
+          a.as_string_value
+        )
+          return "Error: Use get_all without value_name, fields, print options or string formatting.";
+        if (a.values && !valueSourceMenus.has(menu))
+          return "Error: This menu does not support values.";
+      }
+      if (!settingsGetFields[menu]) {
+        if (!a.get_all) return "Error: This menu only supports get_all without a field name.";
+        // Check for a genuinely empty result without transferring unknown fields on newer releases.
+        const check = new Cmd(
+          `:do { :local data [${path} get]; :if ([:typeof $data]="array") do={ :put [:len $data] } }`,
+        );
+        const size = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
+        if (size.trim() === "0") return JSON.stringify({ menu, values: {} });
+        return menu === "/dude/settings"
+          ? "Error: Cannot confirm empty Dude settings. Check the package, service status and permissions."
+          : "Error: Cannot confirm empty MQTT settings. Check the IoT package and permissions.";
+      }
       if (a.print_mode === "oid") {
         if (
           !settingsOidMenus.has(menu) ||
@@ -1289,25 +1321,31 @@ export const inventoryTools: ToolModule = [
           ? JSON.stringify({ menu, values })
           : "Error: No matching settings OIDs returned.";
       }
-      if (a.value_name || a.as_string || a.as_string_value || a.values)
-        return readValue(a, settingsQueryFields[menu].split(","), ctx);
+      if (!a.get_all && (a.value_name || a.as_string || a.as_string_value || a.values))
+        return readValue(a, settingsGetFields[menu].split(","), ctx);
       if (a.config && !valueSourceMenus.has(menu))
         return "Error: This menu does not support print config.";
       const defaults = Object.hasOwn(settingsFields, menu)
         ? settingsFields[menu as keyof typeof settingsFields]
         : undefined;
-      if (!requested && !a.config && !defaults)
-        return `Error: Choose fields or a value_name from: ${settingsQueryFields[menu]}.`;
-      const path = `/${menu.slice(1).replaceAll("/", " ")}`;
-      const available = settingsQueryFields[menu].split(",");
-      const fields = [...new Set(requested ?? defaults?.split(",") ?? available)];
+      if (!requested && !a.get_all && !a.config && !defaults)
+        return `Error: Choose fields or a value_name from: ${settingsGetFields[menu]}.`;
+      const available = settingsGetFields[menu].split(",");
+      const fields = a.get_all
+        ? available
+        : [...new Set(requested ?? defaults?.split(",") ?? available)];
       if (fields.some((k) => !available.includes(k)))
         return "Error: Select only public settings of this menu.";
       // Project on the device so unselected settings never cross the transport.
-      const read = new Cmd(`${path} print as-value`).raw(a.config ? "config" : undefined).build();
-      const command = new Cmd(
-        `:do { :local values [${read}]; ${projectFields(menu, fields, "values")}; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
-      );
+      const read = a.get_all
+        ? new Cmd(`${path} get`).opt("values", a.values).build()
+        : new Cmd(`${path} print as-value`).raw(a.config ? "config" : undefined).build();
+      const projection = `${projectFields(menu, fields, "values")}; :put [:serialize to=json options=json.no-string-conversion value=$selected]`;
+      // A filtered-out field must not turn a nonempty get into a confirmed empty result.
+      const output = a.get_all
+        ? `:if (([:typeof $values]="array") && ([:len $values]=0)) do={ :put "empty" } else={ ${projection} }`
+        : projection;
+      const command = new Cmd(`:do { :local values [${read}]; ${output} }`);
       const legacy = await isRouterOS6(ctx);
       const raw = await executeMikrotikCommand(
         legacy
@@ -1316,6 +1354,8 @@ export const inventoryTools: ToolModule = [
         ctx,
         { maxMs: 10000 },
       );
+      if (a.get_all && !legacy && raw.trim() === "empty")
+        return JSON.stringify({ menu, values: {} });
       if (raw.trim() === "interrupted")
         return "Error: RouterOS interrupted this settings read. Check hardware support and router logs.";
       if (looksLikeError(raw))
@@ -1325,8 +1365,8 @@ export const inventoryTools: ToolModule = [
         const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : parseInventory(raw);
         if (Array.isArray(decoded) && decoded.length === 0) {
           if (
-            menu === "/interface/wifi/dashboard/settings" ||
-            menu === "/system/dashboard/settings"
+            !a.get_all &&
+            (menu === "/interface/wifi/dashboard/settings" || menu === "/system/dashboard/settings")
           )
             return JSON.stringify({ menu, values: {} });
           return "Error: No supported settings returned. Check device hardware and installed packages.";
