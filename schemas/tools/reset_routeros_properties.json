@@ -322,6 +322,8 @@
         "/certificate/crl",
         "/certificate/scep-server",
         "/certificate/scep-server/ra",
+        "/interface",
+        "/interface/ethernet",
         "/zerotier",
         "/zerotier/controller",
         "/zerotier/controller/member",

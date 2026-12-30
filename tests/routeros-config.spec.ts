@@ -2358,6 +2358,43 @@ test("L2TPv3 cookies stay out of RouterOS logs", () => {
 });
 const linkCases: typeof hotspotCases = [
   [
+    "/interface",
+    { name: "ether2", disabled: true, mtu: 1450, l2mtu: 1592, comment: "reviewed" },
+    {},
+  ],
+  [
+    "/interface/ethernet",
+    {
+      name: "ether2",
+      disabled: true,
+      mtu: 1450,
+      l2mtu: 1592,
+      comment: "reviewed",
+      "mac-address": "52:54:00:12:34:02",
+      "orig-mac-address": "52:54:00:12:34:02",
+      advertise: "100M-baseT-full,1G-baseT-full",
+      arp: "reply-only",
+      "arp-accept": true,
+      "arp-timeout": "30s",
+      "auto-negotiation": true,
+      "disable-running-check": false,
+      "cable-settings": "default",
+      "combo-mode": "auto",
+      "fec-mode": "auto",
+      "loop-protect": "on",
+      "loop-protect-disable-time": "3m",
+      "loop-protect-send-interval": "7s",
+      "rx-flow-control": "auto",
+      "tx-flow-control": "off",
+      "mdix-enable": true,
+      "sfp-ignore-rx-los": false,
+      "sfp-rate-select": "high",
+      "sfp-shutdown-temperature": 90,
+      speed: "1G-baseT-full",
+    },
+    {},
+  ],
+  [
     "/certificate/scep-server",
     {
       "ca-cert": "ca364",
@@ -4003,6 +4040,32 @@ test.each([
       expect(plan.command).toContain("/interface macsec find where profile=macprof362");
     if (menu === "/interface/macsec")
       expect(await run(resetTool, { ...request, cak: undefined })).toContain("Error:");
+    if (menu === "/interface" || menu === "/interface/ethernet") {
+      expect(plan.warning).toContain("ARP");
+      expect(plan.command).toContain("disabled=yes and !running and !slave and name=ether2");
+      expect(plan.command).toContain("[:len [/interface ethernet pon find where name=ether2]]=0");
+      expect(plan.command).toContain('->"l2mtu")]!="nothing"');
+      expect(plan.command).toContain("value-name=orig-mac-address]");
+      if (menu === "/interface") {
+        expect(plan.command).toContain("and type=ether");
+        expect(command.mock.calls.at(-1)?.[0]).toContain(
+          ":local state [/interface ethernet get number=*A]",
+        );
+      } else expect(plan.command).toContain("and mac-address=52:54:00:12:34:02");
+      for (const extra of [
+        { disabled: false },
+        { name: " " },
+        { mtu: 0 },
+        { l2mtu: 1400 },
+        { "equipment-id": "test" },
+        { advertise: "bogus" },
+        { advertise: "1G-baseT-full,1G-baseT-full" },
+        { "auto-negotiation": false, advertise: "1G-baseT-full" },
+      ])
+        expect(
+          await run(resetTool, { ...request, properties: { ...properties, ...extra } }),
+        ).toContain("Error:");
+    }
     if (menu === "/interface/vrrp") {
       const legacy: Record<string, unknown> = { ...properties, "group-master": "self" };
       expect(await run(resetTool, { ...request, properties: legacy })).toContain("Error:");

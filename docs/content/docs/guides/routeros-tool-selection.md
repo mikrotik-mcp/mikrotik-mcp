@@ -856,6 +856,12 @@ Start with `reset_routeros_properties` and the menu. Use the stable `id` and rep
 - For [an interface](https://manual.mikrotik.com/docs/cli-reference/zerotier/interface/), repeat the name, disabled instance, network ID, ARP timeout in whole seconds or `auto`, running check and all three `allow-*` flags. Review route permissions before enabling it.
 - For [a peer hint](https://manual.mikrotik.com/docs/cli-reference/zerotier/peer/hint/), repeat the disabled instance, public identity and all `IP/port` pairs. On CHR 7.26rc4 even a native comment edit drops omitted addresses. Both `edit_routeros_item` and `manage_zerotier_peer_hint` preserve the list during partial edits.
 
+## Reset an isolated Ethernet port
+
+Use `reset_routeros_properties` with [`/interface/ethernet`](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/) or [`/interface`](https://manual.mikrotik.com/docs/cli-reference/interface/) only on a disabled, standalone Ethernet port with its factory MAC and no PON entry. Keep a separate management path. Repeat the stable `id`, current `name` and `disabled=true`. Review the preview before returning `confirm_target`.
+
+Even the generic reset changes underlying Ethernet settings. On CHR 7.26rc4 it changed `arp=reply-only` to `enabled` and `loop-protect=on` to `default`. Use `update_interface` for a targeted MTU or comment change. To retain Ethernet settings during a reset, use the Ethernet menu and specify them explicitly. The tool checks the port for each requested hardware option before writing. CHR accepts some unsupported options without storing them. Inspect omitted settings before enabling the port and check the negotiated link afterwards.
+
 ## Reset disabled WireGuard, MACsec and VRRP interfaces
 
 Preview `reset_routeros_properties` with `menu` alone. Send the stable `id`, `disabled=true` and the current settings in `properties`. Check the preview and repeat the request with its `confirm_target`. Omitted comments and interface MTUs revert to defaults. Existing keys and VRRP passwords stay on the device unless you supply separate credential inputs over a trusted connection.

@@ -8,7 +8,8 @@ import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
 import { instanceAddressFilter, nodeAddress } from "./operations/manage-zerotier-membership";
 import { z } from "zod";
-import { byteQuota, tlsVersion, dataPath } from "../core/schema";
+import { configChoices } from "./_config-choices";
+import { mtuBytes, byteQuota, tlsVersion, dataPath } from "../core/schema";
 import { AllowedMethods, HostUniq, VlanRanges } from "./pppoe";
 import {
   ipsecResetFields,
@@ -131,6 +132,10 @@ export const accessWarnings: Readonly<Record<string, string>> = {
     "Repeat disabled=true, name, parent and profile. Leave both cak and ckn out to retain them. Replace them together only after coordinating with the other end.",
   "/interface/macsec/profile":
     "Repeat name, server-priority and ciphers of an unused non-default MACsec profile.",
+  "/interface":
+    "Repeat name and disabled=true on a disabled standalone Ethernet port with its factory MAC and no PON. This also resets Ethernet settings including ARP and loop protection. Check the port before enabling.",
+  "/interface/ethernet":
+    "Repeat name and disabled=true on a disabled standalone Ethernet port with its factory MAC and no PON. Omitted settings can change ARP, loop protection and link negotiation. Supply only fields visible on the port. Verify before enabling.",
   "/interface/vrrp":
     "Repeat the disabled interface's settings including group-authority (or group-master), version, election, sync and authentication settings. Repeat each event as a reviewed saved script name with confirm_scripts=true or an empty string to clear it. Omit secret to retain the password.",
   "/ppp/profile":
@@ -528,6 +533,42 @@ function linkTarget(
   )
     return error;
   const find = new Cmd(`${path} find where`).set(".id", id);
+  if (menu === "/interface" || menu === "/interface/ethernet") {
+    if (v.disabled !== true) return error;
+    for (const key of ["mtu", "l2mtu"]) {
+      if (v[key] !== undefined && !mtuBytes().safeParse(Number(v[key])).success)
+        return `Error: Invalid ${key}.`;
+    }
+    if (Number(v.l2mtu) < Number(v.mtu)) return "Error: l2mtu cannot be less than mtu.";
+    if (v.advertise !== undefined) {
+      const modes = String(v.advertise).split(",");
+      const speeds = configChoices[menu]?.speed;
+      if (
+        v["auto-negotiation"] === false ||
+        modes.some((mode) => !speeds?.includes(mode)) ||
+        new Set(modes).size !== modes.length
+      )
+        return "Error: Supply distinct advertised link modes with auto-negotiation enabled.";
+    }
+    find.raw("and disabled=yes and !running and !slave and").set("name", v.name!);
+    if (menu === "/interface") find.raw("and type=ether");
+    for (const key of ["mac-address", "orig-mac-address"]) {
+      if (v[key] === undefined) continue;
+      if (!z.mac().safeParse(v[key]).success) return error;
+      find.raw("and").set(key, v[key]!);
+    }
+    const pon = new Cmd("/interface ethernet pon find where").set("name", v.name!);
+    const port = new Cmd("/interface ethernet get").set("number", id).build();
+    const guards = [
+      `[:len [${pon.build()}]]=0`,
+      `([${port} value-name=mac-address]=[${port} value-name=orig-mac-address])`,
+    ];
+    // CHR accepts unsupported hardware options such as l2mtu without storing them.
+    for (const key of Object.keys(v)) {
+      if (key !== "comment") guards.push(`([:typeof ([${port}]->${quoted(key)})]!="nothing")`);
+    }
+    return { find, guard: guards.join(" and ") };
+  }
   const spec = linkResetFields[menu]!;
   const skip = new Set(["comment", "disabled", "group-master"]);
   if (menu !== "/zerotier/controller") skip.add("mtu");
@@ -1312,7 +1353,11 @@ function protectedReset(
   const keep: string[] = [];
   let writeOnlyDigest: string | undefined;
   let identity = "";
-  const get = new Cmd(`${path} get`).set("number", id);
+  // Generic interface reset changes Ethernet settings absent from /interface get.
+  const get = new Cmd(`${menu === "/interface" ? "/interface ethernet" : path} get`).set(
+    "number",
+    id,
+  );
   for (const [field, input] of Object.entries(credentials)) {
     const value = inputs[input];
     if (
