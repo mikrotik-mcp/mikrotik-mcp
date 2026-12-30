@@ -3110,6 +3110,12 @@ const radioSwitches =
     " ",
   );
 export const resetFields: FieldMap = {
+  "/disk": {
+    values:
+      "comment crypted-backend file-offset file-path file-size iscsi-address iscsi-iqn iscsi-port iscsi-server-iqn iscsi-server-port media-interface mount-point-template nfs-address nfs-share nvme-tcp-address nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-port nvme-tcp-server-allow-host-name nvme-tcp-server-nqn nvme-tcp-server-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-role raid-type ramdisk-size slot smb-address smb-server-user smb-share smb-user sshfs-address sshfs-path sshfs-port sshfs-user tmpfs-max-size type",
+    switches:
+      "compress disabled iscsi-export media-sharing mount-filesystem mount-read-only nfs-sharing nvme-tcp-export raid-member-failed smb-encryption smb-server-encryption smb-sharing swap",
+  },
   ...switchResetFields,
   "/system/script": { values: "name owner policy comment", switches: "dont-require-permissions" },
   [legacySecurity]: rowSetFields[legacySecurity]!,
@@ -3861,6 +3867,14 @@ const editableResetCredentials: Readonly<Record<string, Record<string, string>>>
   },
 };
 export const resetCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/disk": {
+    "encryption-key": "encryption_key",
+    "smb-password": "smb_password",
+    "nvme-tcp-password": "nvme_tcp_password",
+    "sshfs-password": "sshfs_password",
+    "smb-server-password": "smb_server_password",
+    "nvme-tcp-server-password": "nvme_tcp_server_password",
+  },
   "/system/gps": { "init-string": "init_string" },
   "/tr069-client": {
     password: "secret",

@@ -929,6 +929,179 @@ test.each([
   );
 });
 
+test("Disk reset binds the unmounted slot, share settings and separate credentials to approval", async () => {
+  const menu = "/disk",
+    reset = "reset_routeros_properties",
+    id = "*A";
+  const inspect = async () => JSON.parse(z.string().parse(await run(reset, { menu })));
+  const doc = await inspect();
+  const secrets = [
+    "encryption-key",
+    "smb-password",
+    "nvme-tcp-password",
+    "sshfs-password",
+    "smb-server-password",
+    "nvme-tcp-server-password",
+  ];
+  const fields = ["numbers", ...doc.values, ...doc.switches, ...secrets];
+  expect(new Set(fields).size).toBe(63);
+  expect(fields).not.toContain("self-encryption-password");
+  expect(fields).toContain("raid-role");
+  const info = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "reset" })),
+  );
+  for (const name of secrets)
+    expect(info.fields).toContainEqual(
+      expect.objectContaining({ name, input_key: name.replaceAll("-", "_"), sensitive: true }),
+    );
+  const properties = {
+    type: "smb",
+    slot: "share",
+    disabled: true,
+    "smb-address": "192.0.2.1",
+    "smb-share": "data",
+    "smb-user": "operator",
+    "smb-encryption": true,
+  };
+  command.mockResolvedValue(["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n"));
+  const request = { menu, id, properties, smb_password: "lab-pass-$123" };
+  const call = (patch = {}) => run(reset, { ...request, ...patch });
+  for (const change of [
+    { disabled: false },
+    { type: "unknown" },
+    { slot: "" },
+    { "smb-address": "bad" },
+    { "smb-password": "unsafe" },
+    { "raid-master": "array" },
+    { "raid-member-failed": true },
+    { "raid-role": "spare" },
+    { "self-encryption-password": "unsafe" },
+    { "sshfs-port": 22 },
+    { "iscsi-export": true },
+    { "smb-server-user": "guest" },
+  ]) {
+    expect(await call({ properties: { ...properties, ...change } })).toContain("Error:");
+  }
+  expect(await call({ sshfs_password: "unused" })).toContain("Error:");
+  expect(await call({ menu: "/interface/ethernet" })).toContain("Error:");
+  expect(JSON.stringify(auditArguments(reset, request, false))).not.toContain(request.smb_password);
+  expect(command.mock.calls.every(([cmd]) => cmd.startsWith("/console inspect"))).toBe(true);
+  let eligible = false,
+    verified = true,
+    count = "1",
+    written = "";
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+    if (text.includes(":local state ["))
+      return eligible ? `${"a".repeat(128)}\n${!written || verified}` : "skipped";
+    if (text.includes(" reset numbers=")) {
+      written = text;
+      return "";
+    }
+    if (text.includes("print count-only")) return count;
+    throw new Error("unexpected command");
+  });
+  expect(await call()).toContain("Check the target");
+  eligible = true;
+  const plan = JSON.parse(z.string().parse(await call()));
+  expect(plan.command).toContain("disabled=yes and !mounted and !acquired");
+  expect(plan.command).toContain("!self-encryption-enabled");
+  expect(plan.command).toContain("parent=share or raid-master=share or crypted-backend=share");
+  expect(plan.command).toContain('smb-password="<smb_password>"');
+  expect(JSON.stringify(plan)).not.toContain(request.smb_password);
+  const apply = { confirm_target: plan.confirm_target };
+  expect(await call({ ...apply, smb_password: "different" })).toContain("changed");
+  expect(written).toBe("");
+  expect(await call(apply)).toContain("Disabled disk settings verified");
+  expect(written).toContain('smb-password="lab-pass-\\$123"');
+  written = "";
+  verified = false;
+  expect(await call(apply)).toContain("unconfirmed");
+  verified = true;
+  count = "0";
+  expect(await call(apply)).toContain("unconfirmed");
+});
+
+test("Disk reset checks geometry, sizes, type and RAID-specific arguments", async () => {
+  const menu = "/disk",
+    id = "*A",
+    reset = "reset_routeros_properties";
+  const preview = (options: { [key: string]: unknown }, extra = {}) =>
+    run(reset, { menu, id, properties: { slot: "vol", disabled: true, ...options }, ...extra });
+  const doc = JSON.parse(z.string().parse(await run(reset, { menu })));
+  const fields = ["numbers", ...doc.values, ...doc.switches, "encryption-key"];
+  command.mockResolvedValue(["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n"));
+  const raid = {
+    type: "raid",
+    "raid-type": "raid1",
+    "raid-device-count": 2,
+    "raid-max-component-size": "4MiB",
+  };
+  for (const options of [
+    { type: "crypted", "crypted-backend": "data" },
+    { type: "ramdisk", "tmpfs-max-size": "1M" },
+    { type: "tmpfs", "tmpfs-max-size": "0.5B" },
+    { type: "partition", parent: "usb1", "partition-number": 1 },
+    { ...raid, "raid-chunk-size": "128K" },
+    { ...raid, "raid-type": "raid0" },
+  ])
+    expect(await preview(options)).toContain("Error:");
+  expect(command.mock.calls.every(([cmd]) => cmd.startsWith("/console inspect"))).toBe(true);
+  let size = "4063232";
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+    if (text.includes(":local state [")) return `${"b".repeat(128)}\ntrue`;
+    if (text.includes(" reset numbers=")) return "";
+    if (text.includes("print count-only")) return "1";
+    if (text.includes("ramdisk-size")) return size;
+    throw new Error("unexpected command");
+  });
+  const plan = async (props: Record<string, unknown>, extra = {}) =>
+    JSON.parse(z.string().parse(await preview(props, extra)));
+  command.mockResolvedValueOnce(
+    [
+      "self reset cmd",
+      ...["numbers", "parent", "slot", "disabled", "tmpfs-max-size", "type"].map(
+        (k) => `child ${k} arg`,
+      ),
+    ].join("\n"),
+  );
+  const bare = await plan({ type: "tmpfs", "tmpfs-max-size": "4MiB" });
+  expect(bare.command).toContain("[/disk find where parent=vol]");
+  expect(bare.command).not.toContain("raid-master");
+  expect(bare.command).not.toContain("crypted-backend");
+  const stripe = await plan({ ...raid, "raid-type": "raid0", "raid-chunk-size": "128K" });
+  expect(stripe.command).toContain("raid-type=0");
+  expect(stripe.command).toContain("raid-max-component-size=4194304");
+  const encrypted = await plan(
+    { type: "crypted", "crypted-backend": "data" },
+    { encryption_key: "test-key" },
+  );
+  expect(JSON.stringify(encrypted)).not.toContain("test-key");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=encryption-key");
+  const member = await plan({
+    type: "ramdisk",
+    "ramdisk-size": "4MiB",
+    "raid-master": "array",
+    "raid-role": 0,
+    "raid-member-failed": false,
+  });
+  expect(member.command).toContain("raid-master=array and raid-role=0");
+  expect(member.command).toContain("type=raid and disabled=yes");
+  expect(member.command).toContain(
+    "raid-master=array and (disabled=no or mounted=yes or acquired=yes or raid-member-failed=yes)",
+  );
+  const ram = { type: "ramdisk", "ramdisk-size": "4M" };
+  const approval = await plan(ram);
+  expect(approval.command).toContain("ramdisk-size=4000000");
+  const apply = { confirm_target: approval.confirm_target };
+  expect(await preview(ram, apply)).toContain("verified");
+  size = "4096";
+  expect(await preview(ram, apply)).toContain("size unverified");
+});
+
 const ponProfile = {
   "equipment-id": "test equipment",
   "vendor-id": "TEST",

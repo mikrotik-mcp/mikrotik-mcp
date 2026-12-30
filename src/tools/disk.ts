@@ -304,6 +304,173 @@ const newDisk = {
 };
 const diskSchema = z.object(newDisk);
 
+export const diskResetInputs = {
+  encryption_key: storage.schema.encryption_key.describe(
+    "Repeat the current key for a disabled crypted disk. Reset cannot rotate it.",
+  ),
+  smb_password: storage.schema.smb_password,
+  nvme_tcp_password: storage.schema.nvme_tcp_password,
+  sshfs_password: storage.schema.sshfs_password,
+  smb_server_password: sharing.schema.smb_server_password,
+  nvme_tcp_server_password: sharing.schema.nvme_tcp_server_password,
+};
+
+type DiskFields = Record<string, string | number | boolean>;
+const resetSchema = diskSchema
+  .extend({ type: z.enum([...diskTypes.exclude(["rsync"]).options, "hardware"]), slot: diskName })
+  .strict();
+
+/** Normalize sizes before constructing both the reset and its readback filter. */
+export function normalizeDiskReset(values: DiskFields) {
+  const result = resetSchema.safeParse(
+    Object.fromEntries(Object.entries(values).map(([k, v]) => [k.replaceAll("-", "_"), v])),
+  );
+  if (!result.success || !result.data.disabled)
+    return "Error: Supply the current disk type, slot, disabled=true and valid disk options.";
+  const options = diskOptions(result.data);
+  for (const [name, key] of storage.names) {
+    const value = options[name as keyof StorageInput];
+    if (value !== undefined) values[key] = value;
+  }
+  if (typeof values["file-path"] === "string" && !values["file-path"].startsWith("/"))
+    values["file-path"] = `/${values["file-path"]}`;
+}
+
+const diskIdentity: Record<string, string> = {
+  hardware: "",
+  tmpfs: "tmpfs-max-size",
+  ramdisk: "ramdisk-size",
+  partition: "parent partition-number partition-offset partition-size",
+  file: "file-path file-offset file-size",
+  crypted: "crypted-backend",
+  raid: "raid-type raid-device-count raid-max-component-size",
+  nfs: "nfs-address nfs-share",
+  smb: "smb-address smb-share smb-user smb-encryption",
+  sshfs: "sshfs-address sshfs-port sshfs-path sshfs-user",
+  iscsi: "iscsi-address iscsi-port iscsi-iqn",
+  "nvme-tcp": "nvme-tcp-address nvme-tcp-port nvme-tcp-nqn nvme-tcp-host-name",
+};
+
+const diskExports: Record<string, string> = {
+  "smb-sharing": "smb-server-user smb-server-encryption",
+  "iscsi-export": "iscsi-server-iqn iscsi-server-port",
+  "nvme-tcp-export": "nvme-tcp-server-nqn nvme-tcp-server-port nvme-tcp-server-allow-host-name",
+  "media-sharing": "media-interface",
+  "nfs-sharing": "",
+  swap: "",
+};
+
+/** Keep the same backing store, geometry and export destinations while the disk stays offline. */
+export function diskResetTarget(
+  id: string,
+  v: DiskFields,
+  inputs: Record<string, string | undefined>,
+  fields: Record<string, string>,
+  available: ReadonlySet<string>,
+) {
+  const type = String(v.type),
+    slot = String(v.slot);
+  const master = v["raid-master"];
+  const member = typeof master === "string" && master !== "none";
+  if (
+    v["raid-member-failed"] ||
+    member !== (v["raid-role"] !== undefined) ||
+    (member && (master === slot || v["raid-member-failed"] !== false))
+  )
+    return "Error: Repeat the current RAID master, role and raid-member-failed=false together. Reset cannot change membership.";
+  const find = new Cmd("/disk find where")
+    .set(".id", id)
+    .raw("and")
+    .set("slot", slot)
+    .raw("and")
+    .set("type", type)
+    .raw(
+      "and disabled=yes and !mounted and !acquired and !formatting and !encrypted and !raid-member-failed and !self-encrypted-and-locked and !self-encryption-enabled and !swap-enabled",
+    );
+  if (member) find.raw("and raid-member");
+  else {
+    find.raw("and !raid-member");
+    if (available.has("raid-master")) find.raw("and (raid-master=none or !raid-master)");
+  }
+  if (type === "hardware") find.raw('and serial~"."');
+  if (!v["mount-read-only"]) find.raw("and !mount-read-only");
+  const required = [diskIdentity[type]!];
+  if (member) required.push("raid-master raid-role");
+  if (type === "raid" && !["linear", "1"].includes(String(v["raid-type"])))
+    required.push("raid-chunk-size");
+  for (const [flag, keys] of Object.entries(diskExports)) {
+    if (available.has(flag)) find.raw("and").bool(flag, v[flag] === true);
+    if (v[flag]) required.push(keys);
+  }
+  const allowed = new Set([
+    "type",
+    "slot",
+    "disabled",
+    "comment",
+    "mount-point-template",
+    "mount-filesystem",
+    "mount-read-only",
+    "compress",
+    "raid-master",
+    "raid-member-failed",
+    "media-interface",
+    ...Object.keys(diskExports),
+  ]);
+  for (const key of required.join(" ").split(" ").filter(Boolean)) {
+    const value = v[key];
+    if (value === undefined) return `Error: Repeat ${key} for this disk.`;
+    allowed.add(key);
+    if (!member && (key === "tmpfs-max-size" || key === "ramdisk-size")) continue;
+    find.raw("and");
+    if (typeof value === "boolean") find.bool(key, value);
+    else find.set(key, value);
+  }
+  for (const key of Object.keys(v))
+    if (!allowed.has(key)) return `Error: ${key} does not apply to this disk type or share.`;
+  const credentials: Record<string, string> = {};
+  for (const [key, name] of Object.entries(fields)) {
+    const applies =
+      key === "encryption-key"
+        ? type === "crypted"
+        : key.endsWith("-server-password")
+          ? v[key.startsWith("smb") ? "smb-sharing" : "nvme-tcp-export"]
+          : key === `${type}-password`;
+    if (applies) credentials[key] = name;
+    else if (inputs[name] !== undefined) return `Error: ${name} does not apply to this disk.`;
+  }
+  if (type === "crypted" && !inputs.encryption_key)
+    return "Error: Repeat the current encryption key.";
+  // Without rose-storage, a filter on either missing property matches every row.
+  const dependents = new Cmd("/disk find where").set("parent", slot);
+  for (const key of ["raid-master", "crypted-backend"])
+    if (available.has(key)) dependents.raw("or").set(key, slot);
+  const guards = [`[:len [${dependents.build()}]]=0`];
+  if (member) {
+    // RouterOS can immediately promote a spare to a vacant numbered role.
+    const array = new Cmd(
+      "/disk find where type=raid and disabled=yes and !mounted and !acquired and !formatting and !swap-enabled and",
+    ).set("slot", master);
+    const busy = new Cmd("/disk find where")
+      .set("raid-master", master)
+      .raw("and (disabled=no or mounted=yes or acquired=yes or raid-member-failed=yes)");
+    guards.push(`[:len [${array.build()}]]=1`, `[:len [${busy.build()}]]=0`);
+  }
+  return { find, guard: guards.join(" and "), credentials };
+}
+
+/** RouterOS may round the requested RAM block device size to the next page. */
+export async function verifyRamdiskReset(
+  ctx: ToolContext,
+  id: string,
+  value: string | number | boolean,
+) {
+  return verifyMemorySize(
+    ctx,
+    { type: "ramdisk", key: "ramdisk-size", bytes: BigInt(String(value)) },
+    `${new Cmd("[find where").set(".id", id).build()}]`,
+  );
+}
+
 // SSH errors and device messages may echo an entire command, including unlabelled secrets.
 async function diskWrite(command: string, ctx: ToolContext) {
   if (!/(?:password|encryption-key)=/.test(command)) return executeMikrotikCommand(command, ctx);

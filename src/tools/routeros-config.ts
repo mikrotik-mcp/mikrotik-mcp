@@ -76,6 +76,7 @@ import {
 import { createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
 import { hotspotOtpSecret } from "./hotspot-builder";
+import { diskResetInputs, normalizeDiskReset, verifyRamdiskReset } from "./disk";
 import { mediaPath, mediaClientError, tftpClients } from "./ip-storage-services";
 import {
   hotspot,
@@ -392,6 +393,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   });
 }
 const guardedRowLabels: Readonly<Record<string, string>> = {
+  "/disk": "Disk",
   "/system/script": "Stored script",
   [legacySecurity]: "Legacy wireless profile",
   [chipMenu]: "Hardware switch",
@@ -2061,6 +2063,11 @@ async function verifyRowSettings(
   }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (path === "/disk" && key === "ramdisk-size") {
+      const result = await verifyRamdiskReset(ctx, id, value);
+      if (result.startsWith("Error:")) return result;
+      continue;
+    }
     if (path === "/interface ethernet switch rule" && key === "new-dst-ports" && value === "") {
       if (!(await switchDropVerified(ctx, id)))
         return "Error: Switch rule drop unconfirmed. Verify the destination before enabling.";
@@ -3565,6 +3572,7 @@ const tagKey = z
   .regex(/^[0-9a-fA-F]{32}$/, "Supply the tag's 32 hexadecimal characters.")
   .optional();
 const resetInput = {
+  ...diskResetInputs,
   ...ponInputs,
   confirm_routerboot: confirmRouterBoot,
   mtik_key: tagKey.describe(
@@ -4668,6 +4676,12 @@ export const routerConfigTools: ToolModule = [
         ]),
       );
       const accounts = {
+        encryption_key: parsed.encryption_key,
+        smb_password: parsed.smb_password,
+        sshfs_password: parsed.sshfs_password,
+        nvme_tcp_password: parsed.nvme_tcp_password,
+        smb_server_password: parsed.smb_server_password,
+        nvme_tcp_server_password: parsed.nvme_tcp_server_password,
         init_string: gpsCommands(parsed.init_string)?.join(";"),
         connection_request_password: parsed.connection_request_password,
         script_source: parsed.script_source,
@@ -4968,7 +4982,7 @@ export const routerConfigTools: ToolModule = [
         properties["on-event"] ??= "";
         properties["hold-time"] ??= "0s..1m";
       }
-      let lteArgs: Set<string> | undefined;
+      let resetArgs: Set<string> | undefined;
       if (
         menu === "/interface/lte" &&
         (properties["apn-profile"] !== undefined || properties["apn-profiles"] !== undefined)
@@ -4978,15 +4992,21 @@ export const routerConfigTools: ToolModule = [
         const key = properties["apn-profile"] !== undefined ? "apn-profile" : "apn-profiles";
         const apn = lteFields[key].safeParse(properties[key]);
         if (!apn.success) return "Error: Supply the current APN profile or complete legacy list.";
-        lteArgs = await inspectArguments(`${menu}/reset`, ctx, true);
-        if (!lteArgs?.has("numbers")) return "Error: Cannot verify LTE reset on this router.";
-        const modern = lteArgs.has("apn-profile");
+        resetArgs = await inspectArguments(`${menu}/reset`, ctx, true);
+        if (!resetArgs?.has("numbers")) return "Error: Cannot verify LTE reset on this router.";
+        const modern = resetArgs.has("apn-profile");
         if (modern && apn.data.includes(","))
           return "Error: From 7.26, use one APN per LTE interface.";
         if (!modern && properties.master !== undefined)
           return "Error: LTE master requires RouterOS 7.26 or later.";
         delete properties[key];
         properties[modern ? "apn-profile" : "apn-profiles"] = apn.data;
+      }
+      if (menu === "/disk") {
+        const problem = normalizeDiskReset(properties);
+        if (problem) return problem;
+        resetArgs = await inspectArguments("/disk/reset", ctx, true);
+        if (!resetArgs?.has("parent")) return "Error: Cannot verify disk reset dependencies.";
       }
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
@@ -5078,7 +5098,16 @@ export const routerConfigTools: ToolModule = [
       }
       const access =
         protectedAccess && id
-          ? accessReset(ctx, menu, path, id, cmd, properties, { ...accounts, ...wifiSecrets })
+          ? accessReset(
+              ctx,
+              menu,
+              path,
+              id,
+              cmd,
+              properties,
+              { ...accounts, ...wifiSecrets },
+              resetArgs,
+            )
           : undefined;
       if (typeof access === "string") return access;
       const guarded =
@@ -5207,7 +5236,7 @@ export const routerConfigTools: ToolModule = [
         const issue = routerBootResetError(properties, parsed.confirm_routerboot);
         if (issue) return issue;
       }
-      const args = lteArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
+      const args = resetArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
       if (menu === routerBootMenu || Object.hasOwn(switchResetFields, menu)) {
@@ -5508,6 +5537,11 @@ export const routerConfigTools: ToolModule = [
                       : "HotSpot");
             if (!after || !guarded.verified(after))
               return `Error: ${label} reset unconfirmed. Verify state before retrying.`;
+            if (menu === "/disk")
+              return (
+                (await verifyRowSettings(ctx, path, id, properties)) ??
+                "Disabled disk settings verified. Review mounts and exports before enabling. Data and remote connectivity were not tested."
+              );
             if (menu === chipHost || menu === chipMenu)
               return (
                 (await verifyRowSettings(ctx, path, id, properties)) ??

@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/disk",
         "/interface/ethernet/switch",
         "/interface/ethernet/switch/host",
         "/interface/ethernet/switch/rule",
@@ -448,7 +449,6 @@
         "/dude/ros/resource",
         "/dude/ros/routerboard",
         "/ip/ipsec/key/rsa",
-        "/disk",
         "/ip/cloud/back-to-home-file",
         "/ip/cloud/back-to-home-user",
         "/ip/ssh/known-hosts",

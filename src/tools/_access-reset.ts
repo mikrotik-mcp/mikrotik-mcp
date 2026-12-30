@@ -6,6 +6,7 @@ import { vrrpPassword } from "./vrrp";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
+import { diskResetTarget } from "./disk";
 import { isPonChange, ponResetEquipment } from "./_pon";
 import { instanceAddressFilter, nodeAddress } from "./operations/manage-zerotier-membership";
 import { z } from "zod";
@@ -85,6 +86,8 @@ const scriptGrants = new Set([
   "write",
 ]);
 export const accessWarnings: Readonly<Record<string, string>> = {
+  "/disk":
+    "Back up first. Repeat slot, type, disabled=true, backing store, geometry and current shares on a disabled, unmounted disk without dependents, active swap or Opal. For a RAID member keep the master, role and healthy status with the entire array disabled. Supply configured credentials separately. Omitted mount settings can revert to defaults. Use set_disk for one change.",
   [chipMenu]:
     "This can interrupt every port immediately. Keep independent management access. Repeat the chip name and switch-all-ports when present. Specify cpu-flow-control when supported. Only none is allowed for mirror-source and mirror-target. Use a targeted update on chips with additional settings.",
   [chipHost]:
@@ -1005,7 +1008,25 @@ export function accessReset(
   cmd: Cmd,
   values: Values,
   inputs: Record<string, string | undefined>,
+  resetArgs?: ReadonlySet<string>,
 ) {
+  if (menu === "/disk") {
+    if (!resetArgs) return "Error: Cannot verify disk reset dependencies.";
+    const target = diskResetTarget(id, values, inputs, resetCredentials[menu]!, resetArgs);
+    if (typeof target === "string") return target;
+    return protectedReset(
+      ctx,
+      menu,
+      path,
+      id,
+      cmd,
+      inputs,
+      target.find,
+      target.guard,
+      undefined,
+      target.credentials,
+    );
+  }
   if (Object.hasOwn(dudeResetFields, menu)) {
     if (values.name === undefined) return `Error: ${accessWarnings[menu]}`;
     const find = new Cmd(`${path} find where`).set(".id", id);
@@ -1672,6 +1693,7 @@ function protectedReset(
     }
     if (
       credentials === ponCredentials ||
+      menu === "/disk" ||
       field === "source" ||
       (menu === "/interface/lte" && field === "pin")
     )
@@ -1708,7 +1730,11 @@ function protectedReset(
           : saved,
       ),
     );
-    if (field === "name" || (field === "private-key" && menu === "/interface/wireguard/peers"))
+    if (
+      (menu === "/disk" && field === "encryption-key") ||
+      field === "name" ||
+      (field === "private-key" && menu === "/interface/wireguard/peers")
+    )
       identity = ` and ${matches(`[${get.build()} value-name=${field}]`)}`;
   }
   const guard = (body: string, redact = false) => {

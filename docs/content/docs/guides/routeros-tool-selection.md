@@ -453,6 +453,33 @@ For an inline pair, provide one PEM certificate followed by its matching private
 
 Use `as_value=true` to get JSON import counters. The default response is text. For a public export, supply an unused filename stem. The default `type=pem` creates a `.crt` file. Use `type=pkcs12` only with a certificate that has no private key. RouterOS 7.26rc4 produced a public `.p12` archive without an integrity MAC. Verify the SHA-256 certificate fingerprint independently after download.
 
+## Reset one disk entry
+
+Use `set_disk` for a targeted change. To reset [disk properties](https://manual.mikrotik.com/docs/cli-reference/disk/), back up the data and review consumers first. Call `reset_routeros_properties` with `menu="/disk"` to list the supported fields. Use the existing row `id`, `slot`, `type` and `disabled=true`. The entry must already be disabled, unmounted, idle, outside active swap and free of dependent disks. A hardware disk needs a serial number. Opal-enabled disks are excluded.
+
+For example, to preview changes to an unused tmpfs entry, substitute its actual identity and desired size.
+
+```json
+{
+  "menu": "/disk",
+  "id": "*A",
+  "properties": {
+    "slot": "scratch",
+    "type": "tmpfs",
+    "disabled": true,
+    "tmpfs-max-size": "4MiB",
+    "mount-filesystem": false
+  }
+}
+```
+
+- Repeat the backing file and offsets, partition geometry, remote endpoint and user or array settings for the selected type. Repeat `mount-read-only=true` on read-only mounts. Use exact sizes such as `4MiB` or `4194304` bytes. Omitted mount settings may return to defaults.
+- Keep existing exports, sharing and swap flags. Include their current interface, server identity, allowed host, port and encryption settings as applicable. RouterOS can silently ignore options for inactive exports.
+- Pass existing client or server passwords separately through the listed credential inputs. A `crypted` disk requires the current `encryption_key`. For physical drive protection see `enable_disk_self_encryption` below.
+- For a RAID member, disable the array and all members first. Repeat `raid-master`, the current `raid-role` and `raid-member-failed=false`. Read the current role before preview. RouterOS can move a spare into a vacant position immediately. CHR 7.26rc4 reports a spare as `4294967295` in `get` and `spare` in `print`. Use `set_raid_member_failed` for failure handling. A RAID array with dependent members cannot itself be reset.
+
+Review the preview and repeat the request with its `confirm_target`. The tool checks the saved properties and leaves the disk disabled. Check data, permissions and remote connectivity separately before returning the disk to service.
+
 ## Hardware self-encryption
 
 Use [MikroTik's self-encrypting drive guide](https://manual.mikrotik.com/docs/storage/self-encrypting-drives/) to check drive support. With `rose-storage` installed, run `list_disks` with `show_ids=true` and `detail=true`. Look for lowercase `o` on a directly attached SATA or NVMe drive. Uppercase `O` means encryption is already active. USB bridges, RAID members, active exports and swap disks are excluded.

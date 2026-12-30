@@ -12080,6 +12080,36 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "encryption_key": {
+            "description": "Repeat the current key for a disabled crypted disk. Reset cannot rotate it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "smb_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+          },
+          "nvme_tcp_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+          },
+          "sshfs_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+          },
+          "smb_server_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+          },
+          "nvme_tcp_server_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+          },
           "pon_loid": {
             "description": "Assigned PON logical ID, up to 24 bytes.",
             "type": "string",
@@ -12434,6 +12464,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/disk",
               "/interface/ethernet/switch",
               "/interface/ethernet/switch/host",
               "/interface/ethernet/switch/rule",
@@ -15475,6 +15506,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/disk",
               "/interface/ethernet/switch",
               "/interface/ethernet/switch/host",
               "/interface/ethernet/switch/rule",
@@ -15917,7 +15949,6 @@
               "/dude/ros/resource",
               "/dude/ros/routerboard",
               "/ip/ipsec/key/rsa",
-              "/disk",
               "/ip/cloud/back-to-home-file",
               "/ip/cloud/back-to-home-user",
               "/ip/ssh/known-hosts",
