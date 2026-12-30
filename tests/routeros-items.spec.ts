@@ -1324,6 +1324,63 @@ test.each([
   expect(command).toHaveBeenCalledTimes(3);
 });
 
+test.each([
+  ["/interface/ethernet", "cable-test", "cable-pairs", "run_routeros_hardware_task", "id"],
+  ["/interface/lte", "firmware-upgrade", "latest", "run_routeros_hardware_task", "id"],
+  ["/interface/ppp-client", "firmware-upgrade", "installed", "run_routeros_hardware_task", "id"],
+  ["/interface/w60g", "align", "signal", "run_routeros_hardware_task", "id"],
+  ["/interface/mesh", "traceroute", "time", "check_local_link_health", "request.id"],
+  ["/cmr", "push-button", "state", "manage_cmr_operation", "request.interface"],
+  ["/cmr/client", "push-button", "peer-id", "manage_cmr_operation", "request.interface"],
+])(
+  "discover %s %s columns without starting the action",
+  async (menu, operation, field, tool, selector) => {
+    const path = `${menu}/${operation}`;
+    const { bindings } = await import("../src/tools/operations/coverage");
+    const { cliToolForQuery } = await import("../src/core/tool-search");
+    expect(cliToolForQuery(path)).toBe(tool);
+    expect(bindings(path, [])).toContainEqual(
+      expect.objectContaining({
+        tool,
+        fields: expect.arrayContaining([
+          "duration",
+          "as-value",
+          "freeze-frame-interval",
+          "proplist",
+          "without-paging",
+        ]),
+      }),
+    );
+    const describe = async (live: boolean) =>
+      JSON.parse(
+        z.string().parse(await run("describe_routeros_fields", { menu, operation, live })),
+      );
+    const doc = await describe(false);
+    const fixed_arguments =
+      selector === "id"
+        ? { action: path, ...(operation === "firmware-upgrade" ? { upgrade: false } : {}) }
+        : { request: { action: operation === "traceroute" ? "mesh-status" : path } };
+    expect(doc.monitor).toMatchObject({
+      tool,
+      selector_key: selector,
+      id_required: selector !== "request.interface",
+      fixed_arguments,
+    });
+    expect(doc.warning).toBeTruthy();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce(JSON.stringify([{ completion: field, type: "completion" }]));
+    expect((await describe(true)).fields).toContainEqual({
+      name: field,
+      advertised: true,
+      input_key: selector === "id" ? "proplist" : "request.proplist",
+    });
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `input="/${path.slice(1).replaceAll("/", " ")} proplist="`,
+    );
+  },
+);
+
 test("disk test columns come from completion without starting disk I/O", async () => {
   const input = { menu: "/disk", operation: "test", live: true };
   const fields = [

@@ -404,7 +404,7 @@ const snapshotInput = {
     .describe("LTE cell-monitor only. Maximum sample age in seconds."),
 };
 // Hardware-gated actions vary by driver. Never guess a selector or issue a global command.
-async function deviceSelector(action: string, ctx: ToolContext) {
+async function deviceSelector(action: string, ctx: ToolContext, required: string[] = []) {
   const inspect = new Cmd("/console inspect request=child")
     .set("path", action.slice(1).replaceAll("/", ","))
     .raw("as-value");
@@ -427,6 +427,7 @@ async function deviceSelector(action: string, ctx: ToolContext) {
       !args.includes("duration")
     )
       return;
+    if (required.some((key) => !args.includes(key))) return;
     // Emit only local keys and count repeated advertisements as ambiguous.
     const allowed = ["number", "numbers"];
     if (action === "/task/terminate") allowed.push("id");
@@ -497,21 +498,21 @@ async function changeTask(
 }
 
 const hardwareCommands = {
-  "/interface/w60g/align": [null, "duration=10s"],
-  "/system/resource/hardware/power-cycle": [null, ""],
-  "/system/resource/hardware/reset-overcurrent": [null, ""],
-  "/interface/lte/run-modem-update": [null, ""],
-  "/system/ups/beep": ["number", ""],
-  "/disk/blink": ["slots", ""],
-  "/disk/check": ["numbers", ""],
-  "/disk/repair": ["numbers", ""],
-  "/disk/test": ["disk", ""],
-  "/system/ups/self-test": ["number", ""],
-  "/system/ups/rtc": ["number", ""],
-  "/interface/ethernet/cable-test": ["numbers", "once"],
-  "/caps-man/interface/reselect-channel": ["interface", ""],
-  "/interface/ppp-client/firmware-upgrade": ["number", ""],
-  "/interface/lte/firmware-upgrade": ["number", ""],
+  "/interface/w60g/align": null,
+  "/system/resource/hardware/power-cycle": null,
+  "/system/resource/hardware/reset-overcurrent": null,
+  "/interface/lte/run-modem-update": null,
+  "/system/ups/beep": "number",
+  "/disk/blink": "slots",
+  "/disk/check": "numbers",
+  "/disk/repair": "numbers",
+  "/disk/test": "disk",
+  "/system/ups/self-test": "number",
+  "/system/ups/rtc": "number",
+  "/interface/ethernet/cable-test": "numbers",
+  "/caps-man/interface/reselect-channel": "interface",
+  "/interface/ppp-client/firmware-upgrade": "number",
+  "/interface/lte/firmware-upgrade": "number",
 } as const;
 const modemFile = z
   .string()
@@ -571,27 +572,27 @@ function diskBlinkResult(raw: string, ids: string[]) {
 }
 
 const hardwareInput = {
-  as_value: monitorOptions.as_value.describe(
-    "Disk test returns JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
+  duration: monitorOptions.duration.describe(
+    "Cable test, alignment or modem firmware sampling window, 20ms through 5s. Alternative to duration_seconds.",
   ),
-  proplist: z
-    .array(z.enum(diskTestColumns))
-    .min(1)
-    .max(diskTestColumns.length)
-    .optional()
-    .describe(
-      "Distinct disk test columns. See describe_routeros_fields for /disk and operation=test.",
-    ),
+  as_value: monitorOptions.as_value.describe(
+    "Cable tests, modem firmware, alignment and disk tests return JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
+  ),
+  proplist: monitorOptions.proplist.describe(
+    "Distinct cable-test, firmware-upgrade, align or disk test columns. Discover with describe_routeros_fields.",
+  ),
   freeze_frame_interval: monitorOptions.freeze_frame_interval.describe(
-    "Disk test and blink display refresh.",
+    "Display refresh for disk test, blink, cable test, alignment or firmware.",
   ),
   without_paging: monitorOptions.without_paging.describe(
-    "Disk test and blink only. Disable console paging.",
+    "Disable console paging for disk test, blink, cable test, alignment or firmware.",
   ),
   once: monitorOptions.once.describe(
-    "Disk blink only. Run once instead of a timed identification.",
+    "Take one sample for disk blink, cable test, firmware or supported alignment. Cable test defaults to once.",
   ),
-  interval: monitorOptions.interval.describe("Disk blink only. Set with a timed identification."),
+  interval: monitorOptions.interval.describe(
+    "Interval for timed blink, cable test, firmware or supported alignment.",
+  ),
   action: z.enum(
     Object.keys(hardwareCommands) as [
       keyof typeof hardwareCommands,
@@ -615,7 +616,9 @@ const hardwareInput = {
   update_channel: z
     .enum(["stable", "testing"])
     .optional()
-    .describe("Modem firmware channel. Defaults to stable unless a file is selected."),
+    .describe(
+      "Defaults to stable unless a file is selected. Sampled PPP version checks use the device default when omitted.",
+    ),
   firmware_file: z
     .union([modemFile, modemUrl])
     .optional()
@@ -648,7 +651,7 @@ const hardwareInput = {
     .max(10)
     .optional()
     .describe(
-      "Required for USB power-cycle. Optional for disk test (default 3s) or blink (default 5s).",
+      "Required for USB power-cycle. Optional for disk test (default 3s), blink (default 5s), cable test, modem firmware or alignment (default 10s).",
     ),
   disks_safe: z
     .boolean()
@@ -1050,6 +1053,7 @@ async function selectDashboardInterfaces(cmd: Cmd, id: string | string[], ctx: T
   return true;
 }
 
+const meshColumns = summaryFields["/interface/mesh"]!.values.split(" ");
 const linkCheckInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("romon-count") }),
@@ -1062,6 +1066,19 @@ const linkCheckInput = {
     }),
     z.strictObject({
       action: z.literal("mesh-status"),
+      duration: monitorOptions.duration,
+      freeze_frame_interval: monitorOptions.freeze_frame_interval,
+      without_paging: monitorOptions.without_paging,
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return structured mesh samples. Defaults to status and time."),
+      proplist: z
+        .array(z.enum(meshColumns))
+        .min(1)
+        .max(meshColumns.length)
+        .optional()
+        .describe("Distinct mesh traceroute fields. Include address explicitly to see hop MACs."),
       id: stableId,
       mac: linkMac,
       hoplimit: z.int().min(1).max(255).optional(),
@@ -1212,6 +1229,75 @@ const cmrStatus = z.strictObject({
     "Per-device RouterOS timeout from 20ms to 20s. Defaults to 5s.",
   ),
 });
+const cmrPort = z.string().regex(/^[A-Za-z0-9._-]{1,63}$/);
+const cmrColumns = summaryFields["/cmr/client"]!.values.split(" ");
+const cmrPush = z.strictObject({
+  action: z.enum(["/cmr/push-button", "/cmr/client/push-button"]),
+  interface: z
+    .union([cmrPort, z.array(cmrPort).min(1).max(16)])
+    .describe(
+      "One exact interface, or an array of interface or interface list names. Verify current list membership before opening pairing.",
+    ),
+  ...monitorOptions,
+  proplist: z
+    .array(z.enum(cmrColumns))
+    .min(1)
+    .max(cmrColumns.length)
+    .optional()
+    .describe("Distinct pairing fields. Peer identities are opt-in."),
+});
+
+/** Bind physical pairing to reviewed ports and sampling time before opening discovery. */
+async function pushCmrButton(
+  r: z.infer<typeof cmrPush>,
+  confirmation: string | undefined,
+  ctx: ToolContext,
+) {
+  const names = Array.isArray(r.interface) ? r.interface : [r.interface];
+  if (new Set(names).size !== names.length) return "Error: Duplicate CMR interface.";
+  if (r.proplist && new Set(r.proplist).size !== r.proplist.length)
+    return "Error: Select distinct pairing columns.";
+  if (r.duration ? r.once : r.once === false || r.interval !== undefined)
+    return "Error: Use once or supply a duration for repeated pairing samples.";
+  const timing = monitorTiming(r.duration, r.interval, r.freeze_frame_interval);
+  if (typeof timing === "string") return timing;
+  const columns = r.proplist ?? ["state", "error"];
+  const fields = r.as_value && !columns.includes("error") ? [...columns, "error"] : columns;
+  const cmd = new Cmd(cliMenu(r.action))
+    .set("interface", names.join(","))
+    .raw(r.duration ? undefined : "once")
+    .opt("duration", timing.windowMs && `${timing.windowMs}ms`)
+    .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
+    .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
+    .raw(r.without_paging ? "without-paging" : undefined)
+    .raw(r.as_value ? "as-value" : undefined)
+    .opt("proplist", hasMonitorOptions(r) ? fields.join(",") : undefined);
+  const simple = !Array.isArray(r.interface) && !hasMonitorOptions(r);
+  const target = simple ? `${r.action} ${names[0]}` : cmd.build();
+  if (confirmation !== undefined && confirmation !== target)
+    return "Error: Confirm the exact CMR target.";
+  for (const name of names) {
+    const check = new Cmd("/interface print count-only where").set("name", name);
+    const matches = (await executeMikrotikCommand(check.build(), ctx)).trim();
+    if (matches === "1") continue;
+    const lists = new Cmd("/interface list print count-only where").set("name", name);
+    if (
+      matches !== "0" ||
+      !Array.isArray(r.interface) ||
+      (await executeMikrotikCommand(lists.build(), ctx)).trim() !== "1"
+    )
+      return "Error: Expected one named interface. For interface lists supply an array and review membership.";
+  }
+  if (!confirmation) return `Preview only. ${cmd.build()}. Confirm ${target}`;
+  const raw = await executeMikrotikCommand(r.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+    maxMs: 30000,
+  });
+  const failure = "Error: CMR pairing unconfirmed. Verify state before retrying.";
+  if (looksLikeError(raw) || /"error"\s*:\s*"[^"]+|^\s*error:\s*\S/im.test(raw)) return failure;
+  if (r.as_value) return monitorJSON(raw, columns, failure);
+  if (hasMonitorOptions(r)) return redactSecrets(raw).trim().slice(0, 4096) || failure;
+  return "Request accepted. Verify CMR status before retrying.";
+}
 const cmrInput = {
   request: z.discriminatedUnion("action", [
     cmrStatus,
@@ -1231,10 +1317,7 @@ const cmrInput = {
       labels: cmrLabels.optional(),
       ...cmrCredentials,
     }),
-    z.strictObject({
-      action: z.enum(["/cmr/push-button", "/cmr/client/push-button"]),
-      interface: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
-    }),
+    cmrPush,
     z.strictObject({
       action: z.enum(["/cmr/layout/add-devices", "/cmr/layout/rebuild-links"]),
       id: stableId,
@@ -1595,6 +1678,7 @@ export const itemTools: ToolModule = [
       if ("fail_policy" in r && r.fail_policy === "continue-order" && !r.order)
         return "Error: continue-order requires order.";
       if (r.action === "/cmr/device/run-script") return runCmrStatus(r, confirm_target, ctx);
+      if ("interface" in r) return pushCmrButton(r, confirm_target, ctx);
       const cmd = new Cmd(cliMenu(r.action));
       const layout =
         r.action === "/cmr/layout/add-devices" || r.action === "/cmr/layout/rebuild-links";
@@ -1611,8 +1695,7 @@ export const itemTools: ToolModule = [
         Boolean(r.id) === Boolean(labels)
       )
         return "Error: Choose one device ID or labels.";
-      if ("interface" in r) cmd.set("interface", r.interface).raw("once");
-      else cmd.opt(r.action === "/cmr/upgrade/job/run-next" ? "number" : "numbers", r.id);
+      cmd.opt(r.action === "/cmr/upgrade/job/run-next" ? "number" : "numbers", r.id);
       cmd.opt("devices", devices?.join(",")).opt("labels", labels);
       if (r.action === "/cmr/device/upgrade")
         cmd
@@ -1626,16 +1709,10 @@ export const itemTools: ToolModule = [
         labels || (layout && r.devices) || (r.action === "/cmr/device/upgrade" && r.order);
       const target = full
         ? cmd.build()
-        : [r.action, "interface" in r ? r.interface : r.id, layout ? r.device_id : undefined]
-            .filter(Boolean)
-            .join(" ");
+        : [r.action, r.id, layout ? r.device_id : undefined].filter(Boolean).join(" ");
       if (confirm_target !== undefined && confirm_target !== target)
         return "Error: Confirm the exact CMR target.";
-      if ("interface" in r) {
-        const check = new Cmd("/interface print count-only where").set("name", r.interface);
-        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-          return "Error: Expected one named interface.";
-      } else if (r.id) {
+      if (r.id) {
         const path = cliMenu(r.action.slice(0, r.action.lastIndexOf("/")));
         if ((await countById(path, r.id, ctx)) !== 1) return "Error: Expected one CMR row.";
       }
@@ -2162,7 +2239,7 @@ export const itemTools: ToolModule = [
     title: "Request maintenance on a specific device component",
     annotations: DANGEROUS,
     description:
-      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. Disk LED identification and read tests also support multiple disks. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
+      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. Disk LED identification and read tests also support multiple disks. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for alignment. New modem sampling options require explicit upgrade=false for checks or upgrade=true for installation. A sample does not confirm installation. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
     inputSchema: hardwareInput,
     async handler(input, ctx) {
       const {
@@ -2173,6 +2250,7 @@ export const itemTools: ToolModule = [
         duration_seconds,
         additional_disk_ids,
         disk_test,
+        duration,
         as_value,
         proplist,
         freeze_frame_interval,
@@ -2188,22 +2266,54 @@ export const itemTools: ToolModule = [
       const power = action === "/system/resource/hardware/power-cycle";
       const benchmark = action === "/disk/test";
       const blink = action === "/disk/blink";
-      if (as_value !== undefined && !blink && !benchmark && !action.startsWith("/system/ups/"))
-        return "Error: Only disk test, disk blink and UPS actions support as_value.";
-      if (!blink && (once !== undefined || interval !== undefined))
-        return "Error: Only disk blink accepts once or interval.";
-      if (once && (duration_seconds !== undefined || interval !== undefined))
-        return "Error: Choose once or timed disk identification.";
+      const modem = action.endsWith("/firmware-upgrade");
+      const align = action === "/interface/w60g/align";
+      const cable = action === "/interface/ethernet/cable-test";
+      const diagnostic = modem || align || cable;
+      const menuPath = action.slice(0, action.lastIndexOf("/"));
+      const columns = benchmark
+        ? diskTestColumns
+        : diagnostic
+          ? summaryFields[menuPath]!.values.split(" ")
+          : undefined;
+      if (as_value !== undefined && !blink && !columns && !action.startsWith("/system/ups/"))
+        return "Error: This hardware task does not support as_value.";
+      if (!blink && !diagnostic && (once !== undefined || interval !== undefined))
+        return "Error: Only disk blink and interface diagnostics accept once or interval.";
+      if (duration && (!diagnostic || duration_seconds !== undefined))
+        return "Error: Choose duration or duration_seconds for an interface diagnostic.";
+      const window =
+        duration ?? (duration_seconds !== undefined ? `${duration_seconds}s` : undefined);
+      if (once && (window || interval !== undefined))
+        return "Error: Choose once or timed sampling.";
+      if (diagnostic && !window && !align && (once === false || interval !== undefined))
+        return "Error: Supply a duration for interval or once=false.";
       if (
         !blink &&
-        !benchmark &&
+        !columns &&
         (freeze_frame_interval !== undefined || without_paging !== undefined)
       )
-        return "Error: Display options apply only to disk test or blink.";
-      if (proplist && (!benchmark || new Set(proplist).size !== proplist.length))
-        return "Error: Select distinct disk test columns only.";
+        return "Error: Display options apply only to disk test, blink or interface diagnostics.";
+      if (
+        proplist &&
+        (!columns ||
+          new Set(proplist).size !== proplist.length ||
+          proplist.some((k) => !columns.includes(k)))
+      )
+        return "Error: Choose distinct public columns for this command.";
+      const sampling = duration_seconds !== undefined || hasMonitorOptions(input);
+      if (modem && upgrade === undefined && sampling)
+        return "Error: Choose upgrade=false to check or upgrade=true to install before requesting firmware samples.";
       const timing = monitorTiming(
-        blink && !once ? `${duration_seconds ?? 5}s` : undefined,
+        once
+          ? undefined
+          : blink
+            ? (window ?? "5s")
+            : align
+              ? (window ?? "10s")
+              : diagnostic
+                ? window
+                : undefined,
         interval,
         freeze_frame_interval,
       );
@@ -2214,8 +2324,8 @@ export const itemTools: ToolModule = [
       const selection = ids.join(",");
       if ((power && duration_seconds === undefined) || (!power && disks_safe !== undefined))
         return "Error: Only power-cycle requires a duration and accepts disks_safe.";
-      if (duration_seconds !== undefined && !power && !benchmark && !blink)
-        return "Error: Duration applies only to disk test, disk blink or USB power-cycle.";
+      if (duration_seconds !== undefined && !power && !benchmark && !blink && !diagnostic)
+        return "Error: Duration applies only to disk test, disk blink, USB power-cycle or interface diagnostics.";
       if (disk_test && !benchmark) return "Error: Only /disk/test accepts disk_test options.";
       const readOptions = benchmark
         ? new Cmd("direction=read")
@@ -2227,7 +2337,6 @@ export const itemTools: ToolModule = [
             .opt("entries-to-show", disk_test?.entries_to_show)
             .build()
         : undefined;
-      const modem = action.endsWith("/firmware-upgrade");
       const custom =
         upgrade !== undefined || update_channel !== undefined || firmware_file !== undefined;
       if (
@@ -2237,15 +2346,21 @@ export const itemTools: ToolModule = [
       )
         return "Error: Select one modem firmware source or a UPS self-test type only for the corresponding action.";
       const install = upgrade ?? true;
-      const source = firmware_file ?? update_channel ?? "stable";
+      // Older PPP drivers have no update-channel. Keep legacy requests and installs pinned to stable.
+      const source =
+        firmware_file ??
+        update_channel ??
+        (!install && sampling && action === "/interface/ppp-client/firmware-upgrade"
+          ? undefined
+          : "stable");
       const target = [
         action,
         selection,
         action === "/interface/w60g/align" ? "interrupt-link" : undefined,
-        disk_test ? readOptions : once ? "once" : duration_seconds,
+        disk_test ? readOptions : once ? "once" : (duration ?? duration_seconds),
         hid_test_type,
         custom ? (install ? "upgrade" : "check") : undefined,
-        custom ? source : undefined,
+        custom ? (source ?? "device-default") : undefined,
       ]
         .filter((v) => v !== undefined)
         .join(" ");
@@ -2259,9 +2374,18 @@ export const itemTools: ToolModule = [
         return "Error: Confirm safe storage and an independent management route.";
       if (confirm_target && requiresBackup && !backup_verified)
         return "Error: Verify backups and an independent recovery path first.";
-      const menu = cliMenu(action.slice(0, action.lastIndexOf("/")));
-      const [fixed, flags] = hardwareCommands[action];
-      const selector = fixed ?? (await deviceSelector(action, ctx));
+      const menu = cliMenu(menuPath);
+      const fixed = hardwareCommands[action];
+      const selector =
+        fixed ??
+        (await deviceSelector(action, ctx, [
+          ...(once ? ["once"] : []),
+          ...(interval ? ["interval"] : []),
+          ...(as_value ? ["as-value"] : []),
+          ...(without_paging ? ["without-paging"] : []),
+          ...(freeze_frame_interval ? ["freeze-frame-interval"] : []),
+          ...(proplist ? ["proplist"] : []),
+        ]));
       if (!selector)
         return "Error: RouterOS did not advertise a unique selector for this hardware command.";
       if (menu === "/system resource hardware") {
@@ -2276,7 +2400,6 @@ export const itemTools: ToolModule = [
       } else if ((await countById(menu, id, ctx)) !== 1)
         return "Error: Select one accessible component.";
       const cmd = new Cmd(cliMenu(action)).set(selector, selection);
-      if (flags) cmd.raw(flags);
       if (action === "/system/ups/self-test") cmd.set("hid-test-type", hid_test_type ?? "quick");
       if (modem) {
         if (firmware_file && !firmware_file.startsWith("https://")) {
@@ -2288,14 +2411,19 @@ export const itemTools: ToolModule = [
         }
         cmd
           .bool("upgrade", install)
-          .set(firmware_file ? "firmware-file" : "update-channel", source);
+          .opt(firmware_file ? "firmware-file" : "update-channel", source);
       }
       if (readOptions) cmd.raw(readOptions);
-      else if (once) cmd.raw("once");
+      else if (once || (cable && !window)) cmd.raw("once");
       else if (blink || power) cmd.set("duration", `${duration_seconds ?? 5}s`);
-      // A filtered result on 7.17.2 omits the failure flag. Always request state internally.
+      else if (diagnostic && timing.windowMs)
+        cmd.set("duration", duration ? `${timing.windowMs}ms` : (window ?? "10s"));
+      // Project only after checking for failures, even if the caller asked only for a measurement.
+      const status = benchmark ? "state" : modem ? "status" : undefined;
       const fields =
-        as_value && proplist && !proplist.includes("state") ? [...proplist, "state"] : proplist;
+        as_value && proplist && status && !proplist.includes(status)
+          ? [...proplist, status]
+          : proplist;
       cmd
         .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
         .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
@@ -2312,8 +2440,21 @@ export const itemTools: ToolModule = [
       const raw = await executeMikrotikCommand(as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
         maxMs: 60000,
       });
-      if (looksLikeError(raw) || /status[:=]\s*"?(?:failed|error|interrupted)\b/i.test(raw))
+      if (
+        looksLikeError(raw) ||
+        /\bstatus"?\s*[:=]\s*"?(?:failed|failure|error|interrupted|could not|not supported|unable to)\b/i.test(
+          raw,
+        )
+      )
         return "Error: Hardware task rejected. Inspect status and prerequisites.";
+      if (diagnostic && as_value) {
+        const failure =
+          "Error: No usable diagnostic sample. Verify device support and status before retrying.";
+        const result = monitorJSON(raw, proplist ?? columns!, failure, cable ? [id] : undefined);
+        return result.length <= 4096
+          ? result
+          : "Error: Diagnostic JSON exceeds 4096 characters. Select fewer fields.";
+      }
       if (as_value) {
         if (benchmark) return diskTestResult(raw, proplist ?? diskTestColumns);
         if (blink) return diskBlinkResult(raw, ids);
@@ -2327,11 +2468,12 @@ export const itemTools: ToolModule = [
           ? `Request accepted. Showing the latest disk samples.\n${output.slice(-4096).replace(/^[^\n]*\n/, "")}`
           : `Request accepted. Verify the disk samples. ${output}`;
       }
-      if ((modem && !install) || action === "/interface/w60g/align")
-        return raw.trim()
-          ? redactSecrets(raw).slice(0, 4096)
-          : "Error: No diagnostic output returned.";
-      return `Request accepted. Verify completion before retrying. ${redactSecrets(raw).slice(0, 4096)}`;
+      const display = redactSecrets(
+        proplist ? raw.replace(/^[ \t]*;;;[^\r\n]*(?:\r?\n)?/gm, "") : raw,
+      ).slice(0, 4096);
+      if ((modem && !install) || align || (cable && proplist))
+        return display.trim() ? display : "Error: No diagnostic output returned.";
+      return `Request accepted. Verify completion before retrying. ${display}`;
     },
   }),
   defineTool({
@@ -2903,10 +3045,16 @@ export const itemTools: ToolModule = [
     title: "Check local link health using aggregate results",
     annotations: DANGEROUS,
     description:
-      "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
+      "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
     inputSchema: linkCheckInput,
     async handler(input, ctx) {
       const { request: r } = z.object(linkCheckInput).parse(input);
+      const mesh = r.action === "mesh-status" ? r : undefined;
+      const timing = mesh && monitorTiming(mesh.duration, undefined, mesh.freeze_frame_interval);
+      if (typeof timing === "string") return timing;
+      if (mesh?.proplist && new Set(mesh.proplist).size !== mesh.proplist.length)
+        return "Error: Select distinct mesh columns.";
+      const columns = mesh?.proplist ?? ["status", "time"];
       if ("id" in r && r.action !== "wifi-count") {
         const menu =
           r.action === "mesh-status"
@@ -2930,12 +3078,16 @@ export const itemTools: ToolModule = [
             .set("proplist", "sent,received,packet-loss,avg-rtt");
           break;
         case "mesh-status":
+          // RouterOS rejects address before mesh in a serialized traceroute.
           cmd = new Cmd("/interface mesh traceroute")
             .set("mesh", r.id)
             .set("address", r.mac)
             .opt("hoplimit", r.hoplimit)
-            .set("duration", "3s")
-            .set("proplist", "status,time");
+            .set("duration", timing?.windowMs ? `${timing.windowMs}ms` : "3s")
+            .opt("freeze-frame-interval", timing?.refreshMs && `${timing.refreshMs}ms`)
+            .raw(r.without_paging ? "without-paging" : undefined)
+            .raw(r.as_value ? "as-value" : undefined)
+            .set("proplist", columns.join(","));
           break;
         case "wifi-count":
           cmd = new Cmd("/interface wifi dashboard show-clients");
@@ -2960,14 +3112,24 @@ export const itemTools: ToolModule = [
         r.action === "romon-ping"
           ? Math.max(10000, (r.count ?? 3) * (r.interval_ms ?? 1000) + 3000)
           : 10000;
-      const raw = (await executeMikrotikCommand(cmd.build(), ctx, { maxMs })).trim();
-      if (looksLikeError(raw) || !raw || /(?:[A-F0-9]{2}:){5}[A-F0-9]{2}/i.test(raw))
-        return "Error: No suitable link metric.";
+      const raw = (
+        await executeMikrotikCommand(mesh?.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+          maxMs,
+        })
+      ).trim();
+      const failure = "Error: No suitable link metric.";
+      if (looksLikeError(raw) || !raw) return failure;
+      if (mesh?.as_value) {
+        const result = monitorJSON(raw, columns, failure, "table");
+        return result === "[]" || result.length > 4096 ? failure : result;
+      }
+      if (!columns.includes("address") && /(?:[A-F0-9]{2}:){5}[A-F0-9]{2}/i.test(raw))
+        return failure;
       if (aggregate)
         return /^\d{1,8}$/.test(raw)
           ? JSON.stringify({ observations: Number(raw) })
           : "Error: Invalid observation count.";
-      return raw.slice(0, 512);
+      return mesh ? redactSecrets(raw).slice(0, 4096) : raw.slice(0, 512);
     },
   }),
 ];

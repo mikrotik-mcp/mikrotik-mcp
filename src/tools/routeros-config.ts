@@ -8490,7 +8490,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8527,6 +8527,11 @@ export const routerConfigTools: ToolModule = [
         "check",
         "inspect",
         "test",
+        "cable-test",
+        "firmware-upgrade",
+        "align",
+        "traceroute",
+        "push-button",
         "check-installation",
         "check-for-updates",
         "head",
@@ -8575,7 +8580,9 @@ export const routerConfigTools: ToolModule = [
             ? monitorFields[a.menu]
             : undefined;
       const installation = summary?.operation === "check-installation";
-      const diskTest = summary?.operation === "test";
+      const hardware = dedicatedOperations.get(path) === "run_routeros_hardware_task" && !!summary;
+      const mesh = summary?.operation === "traceroute";
+      const pairing = summary?.operation === "push-button";
       const fixedOutput = !!fixed || installation || (diagnostic && !diagnostic.durationMs);
       const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
       const member =
@@ -8751,6 +8758,29 @@ export const routerConfigTools: ToolModule = [
           warning = "Local Rosetta reference unavailable. Showing static field names.";
         }
       }
+      let guidance: string | undefined;
+      if (mesh)
+        guidance =
+          "Verify the local network and set authorized_network=true. Supply a known destination in request.mac.";
+      else if (pairing)
+        guidance =
+          "Physical pairing can grant access. Review every selected interface before confirming.";
+      else if (summary?.operation === "firmware-upgrade")
+        guidance =
+          "Keep upgrade=false for a version check. Review the source and verify backups before installing.";
+      else if (summary?.operation === "align" || summary?.operation === "cable-test")
+        guidance = "The link can drop. Verify independent management before confirming.";
+      else if (fixed?.operation === "wizard")
+        guidance =
+          "The wizard creates a rule. Confirm an unused, unreferenced review chain and inspect the stored rule before attaching it.";
+      else if (scan)
+        guidance = spectrum
+          ? "Disruptive. Specify range in MHz and confirm_target with the action and id."
+          : "Disruptive. Confirm with confirm=true and put channel first in proplist.";
+      else if (history)
+        guidance =
+          "Wi-Fi history requires request.authorized_network=true. Client identifiers are opt-in.";
+      if (guidance) warning = [warning, guidance].filter(Boolean).join(" ");
       return JSON.stringify({
         path,
         monitor: monitoring
@@ -8766,33 +8796,42 @@ export const routerConfigTools: ToolModule = [
                 diagnostic ||
                 dashboard ||
                 installation ||
-                diskTest ||
+                hardware ||
                 summary?.operation === "monitor-peers" ||
                 path === "/disk/monitor-traffic"
                   ? path
                   : undefined,
-              fixed_arguments: dashboard
-                ? { request: { action: path } }
-                : installation || spectrum || diskTest
-                  ? { action: path }
-                  : fixed?.operation
-                    ? { request: { operation: fixed.operation, as_value: true } }
-                    : fixed
-                      ? { as_value: true, mode: fixed.mode }
-                      : undefined,
+              fixed_arguments:
+                dashboard || pairing
+                  ? { request: { action: path } }
+                  : mesh
+                    ? { request: { action: "mesh-status" } }
+                    : installation || spectrum || hardware
+                      ? {
+                          action: path,
+                          upgrade: summary?.operation === "firmware-upgrade" ? false : undefined,
+                        }
+                      : fixed?.operation
+                        ? { request: { operation: fixed.operation, as_value: true } }
+                        : fixed
+                          ? { as_value: true, mode: fixed.mode }
+                          : undefined,
               id_required:
                 summary || history
-                  ? wifiDashboard || diskTest
+                  ? wifiDashboard || hardware || mesh
                   : scan
                     ? spectrum
                     : !fixed && !monitor?.singleton && !monitor?.selector,
-              selector_key: wifiDashboard
-                ? "request.id"
-                : diskTest
-                  ? "id"
-                  : summary?.operation === "check"
-                    ? "dst_ip"
-                    : (scan?.selector ?? fixed?.selector ?? monitor?.selector),
+              selector_key:
+                wifiDashboard || mesh
+                  ? "request.id"
+                  : pairing
+                    ? "request.interface"
+                    : hardware
+                      ? "id"
+                      : summary?.operation === "check"
+                        ? "dst_ip"
+                        : (scan?.selector ?? fixed?.selector ?? monitor?.selector),
             }
           : undefined,
         alternative: !setter ? alternate : undefined,
@@ -8884,28 +8923,18 @@ export const routerConfigTools: ToolModule = [
                   "Use one properties entry with the value-name as key and the replacement as value. This uses set or comment without opening an editor.",
               }
             : undefined,
-        warning:
-          fixed?.operation === "wizard"
-            ? "The wizard creates a rule. Confirm an unused, unreferenced review chain and inspect the stored rule before attaching it."
-            : scan
-              ? spectrum
-                ? "Disruptive. Specify range in MHz and confirm_target with the action and id."
-                : "Disruptive. Confirm with confirm=true and put channel first in proplist."
-              : history
-                ? [
-                    warning,
-                    "Wi-Fi history requires request.authorized_network=true. Client identifiers are opt-in.",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
-                : warning,
+        warning,
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
           if (monitoring)
             return {
               name,
-              input_key: fixedOutput ? undefined : dashboard ? "request.proplist" : "proplist",
+              input_key: fixedOutput
+                ? undefined
+                : dashboard || mesh || pairing
+                  ? "request.proplist"
+                  : "proplist",
               advertised: available?.has(name),
               type: r?.type,
               since: r?.since,

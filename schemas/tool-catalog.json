@@ -9896,8 +9896,59 @@
                     "enum": ["/cmr/push-button", "/cmr/client/push-button"]
                   },
                   "interface": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                      },
+                      {
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                        }
+                      }
+                    ],
+                    "description": "One exact interface, or an array of interface or interface list names. Verify current list membership before opening pairing."
+                  },
+                  "once": {
+                    "description": "Single snapshot by default. For repeated sampling omit once or use false and supply duration.",
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                    "maxLength": 32
+                  },
+                  "interval": {
+                    "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "proplist": {
+                    "description": "Distinct pairing fields. Peer identities are opt-in.",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["state", "error", "peer", "peer-id"]
+                    }
+                  },
+                  "as_value": {
+                    "description": "Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action", "interface"],
@@ -11567,52 +11618,45 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. Disk LED identification and read tests also support multiple disks. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
+      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. Disk LED identification and read tests also support multiple disks. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for alignment. New modem sampling options require explicit upgrade=false for checks or upgrade=true for installation. A sample does not confirm installation. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "duration": {
+            "description": "Cable test, alignment or modem firmware sampling window, 20ms through 5s. Alternative to duration_seconds.",
+            "type": "string",
+            "maxLength": 32
+          },
           "as_value": {
-            "description": "Disk test returns JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
+            "description": "Cable tests, modem firmware, alignment and disk tests return JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
             "type": "boolean"
           },
           "proplist": {
-            "description": "Distinct disk test columns. See describe_routeros_fields for /disk and operation=test.",
+            "description": "Distinct cable-test, firmware-upgrade, align or disk test columns. Discover with describe_routeros_fields.",
             "minItems": 1,
-            "maxItems": 11,
+            "maxItems": 66,
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "seq",
-                "rate",
-                "iops",
-                "bytes",
-                "disk",
-                "thread",
-                "type",
-                "pattern",
-                "dir",
-                "bsize",
-                "state"
-              ]
+              "pattern": "^[a-z0-9.-]{1,64}$"
             }
           },
           "freeze_frame_interval": {
-            "description": "Disk test and blink display refresh.",
+            "description": "Display refresh for disk test, blink, cable test, alignment or firmware.",
             "type": "string",
             "maxLength": 32
           },
           "without_paging": {
-            "description": "Disk test and blink only. Disable console paging.",
+            "description": "Disable console paging for disk test, blink, cable test, alignment or firmware.",
             "type": "boolean"
           },
           "once": {
-            "description": "Disk blink only. Run once instead of a timed identification.",
+            "description": "Take one sample for disk blink, cable test, firmware or supported alignment. Cable test defaults to once.",
             "type": "boolean"
           },
           "interval": {
-            "description": "Disk blink only. Set with a timed identification.",
+            "description": "Interval for timed blink, cable test, firmware or supported alignment.",
             "type": "string",
             "maxLength": 32
           },
@@ -11656,7 +11700,7 @@
             "type": "boolean"
           },
           "update_channel": {
-            "description": "Modem firmware channel. Defaults to stable unless a file is selected.",
+            "description": "Defaults to stable unless a file is selected. Sampled PPP version checks use the device default when omitted.",
             "type": "string",
             "enum": ["stable", "testing"]
           },
@@ -11716,7 +11760,7 @@
             "additionalProperties": false
           },
           "duration_seconds": {
-            "description": "Required for USB power-cycle. Optional for disk test (default 3s) or blink (default 5s).",
+            "description": "Required for USB power-cycle. Optional for disk test (default 3s), blink (default 5s), cable test, modem firmware or alignment (default 10s).",
             "type": "integer",
             "minimum": 1,
             "maximum": 10
@@ -12430,7 +12474,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
+      "description": "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12485,6 +12529,34 @@
                   "action": {
                     "type": "string",
                     "const": "mesh-status"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Return structured mesh samples. Defaults to status and time.",
+                    "type": "boolean"
+                  },
+                  "proplist": {
+                    "description": "Distinct mesh traceroute fields. Include address explicitly to see hop MACs.",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["address", "time", "status"]
+                    }
                   },
                   "id": {
                     "type": "string",
@@ -17215,7 +17287,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17691,6 +17763,7 @@
               "/queue",
               "/system/resource",
               "/console",
+              "/interface/w60g",
               "/system",
               "/system/ntp",
               "/system/dashboard",
@@ -17720,6 +17793,11 @@
               "check",
               "inspect",
               "test",
+              "cable-test",
+              "firmware-upgrade",
+              "align",
+              "traceroute",
+              "push-button",
               "check-installation",
               "check-for-updates",
               "head",

@@ -212,6 +212,196 @@ test("component maintenance previews and confirms constrained commands", async (
     expect(command.mock.calls[2]?.[0]).toBe(expected);
   }
 });
+test("cable diagnostics bind the sample to the chosen port and hide the receipt", async () => {
+  const name = "run_routeros_hardware_task";
+  const action = "/interface/ethernet/cable-test";
+  const input = {
+    action,
+    id: "*A",
+    as_value: true,
+    proplist: ["status"],
+    confirm_target: `${action} *A`,
+  };
+  for (const options of [
+    { duration: "1s", duration_seconds: 1 },
+    { once: true, duration: "1s" },
+    { interval: "1s" },
+    { proplist: ["status", "status"] },
+    { proplist: ["latest"] },
+    { duration: "5s", interval: "100ms" },
+  ])
+    expect(await run(name, { ...input, confirm_target: undefined, ...options })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const sample = (row: object) =>
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(JSON.stringify(row));
+  sample({ ".id": "*A", status: "link-ok", name: "ether3" });
+  expect(await run(name, input)).toBe('{"status":"link-ok"}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "cable-test numbers=*A once as-value proplist=status",
+  );
+  for (const row of [
+    { ".id": "*B", status: "ok" },
+    { ".id": "*A" },
+    { ".id": "*A", status: "x".repeat(4096) },
+  ]) {
+    sample(row);
+    expect(await run(name, input)).toMatch(/^Error/);
+  }
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: link-ok");
+  expect(
+    await run(name, {
+      ...input,
+      as_value: false,
+      duration_seconds: 1,
+      interval: "0.5s",
+      confirm_target: `${action} *A 1`,
+    }),
+  ).toContain("link-ok");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "numbers=*A duration=1s interval=500ms proplist=status",
+  );
+});
+
+test.each(["/interface/lte/firmware-upgrade", "/interface/ppp-client/firmware-upgrade"])(
+  "sampled firmware checks on %s cannot silently install or hide driver failures",
+  async (action) => {
+    const name = "run_routeros_hardware_task";
+    const base = { action, id: "*A", as_value: true, duration: "1s", proplist: ["latest"] };
+    expect(await run(name, base)).toMatch(/upgrade=false/);
+    expect(
+      await run(name, { ...base, upgrade: true, confirm_target: `${action} *A 1s upgrade stable` }),
+    ).toMatch(/backups/);
+    expect(command).not.toHaveBeenCalled();
+    const input = {
+      ...base,
+      upgrade: false,
+      update_channel: "testing",
+      confirm_target: `${action} *A 1s check testing`,
+    };
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce('{"status":"could not get current version!","latest":"unknown"}');
+    expect(await run(name, input)).toMatch(/^Error/);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      "number=*A upgrade=no update-channel=testing duration=1000ms as-value proplist=latest,status",
+    );
+    const channel = action.includes("ppp-client") ? "device-default" : "stable";
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce('{"status":"ok","latest":"1.4","note":"ignored"}');
+    expect(
+      await run(name, {
+        ...base,
+        upgrade: false,
+        confirm_target: `${action} *A 1s check ${channel}`,
+      }),
+    ).toBe('{"latest":"1.4"}');
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      channel === "stable" ? "upgrade=no update-channel=stable" : "upgrade=no duration=",
+    );
+  },
+);
+
+test("60 GHz alignment checks driver support and syntax before interrupting the link", async () => {
+  const action = "/interface/w60g/align",
+    name = "run_routeros_hardware_task";
+  const input = {
+    action,
+    id: "*A",
+    duration_seconds: 2,
+    as_value: true,
+    proplist: ["signal"],
+    confirm_target: `${action} *A interrupt-link 2`,
+  };
+  const driver = (...args: string[]) =>
+    JSON.stringify([
+      { type: "self", "node-type": "cmd", name: "align" },
+      ...args.map((name) => ({ type: "child", "node-type": "arg", name })),
+    ]);
+  command.mockResolvedValueOnce(driver("interface", "duration", "as-value"));
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce(driver("interface", "duration", "as-value", "proplist"))
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("code")
+    .mockResolvedValueOnce('{"signal":0,"remote-address":"hidden"}');
+  expect(await run(name, input)).toBe('{"signal":0}');
+  expect(command.mock.calls.at(-2)?.[0]).toContain(":parse");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "align interface=*A duration=2s as-value proplist=signal",
+  );
+});
+
+test("mesh lookup selects mesh before the MAC and preserves zero time without exposing hops", async () => {
+  const name = "check_local_link_health";
+  const mac = "52:54:00:12:34:04";
+  const request = {
+    action: "mesh-status",
+    id: "*A",
+    mac,
+    hoplimit: 2,
+    duration: "0.5s",
+    freeze_frame_interval: "200ms",
+    without_paging: true,
+    as_value: true,
+    proplist: ["time"],
+  };
+  await expect(run(name, { request })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(JSON.stringify([{ address: mac, time: 0, status: "success" }]));
+  expect(await run(name, { request, authorized_network: true })).toBe('[{"time":0}]');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    `traceroute mesh=*A address=${mac} hoplimit=2 duration=500ms freeze-frame-interval=200ms without-paging as-value proplist=time`,
+  );
+});
+
+test.each(["/cmr/client/push-button", "/cmr/push-button"])(
+  "pairing %s binds lists, monitors hidden errors and keeps peers opt-in",
+  async (action) => {
+    const name = "manage_cmr_operation";
+    const request = {
+      action,
+      interface: ["ether6", "LabList"],
+      duration: "500ms",
+      interval: "200ms",
+      as_value: true,
+      proplist: ["state"],
+    };
+    const target = `/${action.slice(1).replaceAll("/", " ")} interface=ether6,LabList duration=500ms interval=200ms as-value proplist=state,error`;
+    for (const changed of [{ once: true }, { interface: ["ether6", "ether6"] }, { duration: "1s" }])
+      expect(
+        await run(name, { request: { ...request, ...changed }, confirm_target: target }),
+      ).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    const preflight = () =>
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+    preflight();
+    expect(await run(name, { request })).toContain(`Confirm ${target}`);
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      "/interface list print count-only where name=LabList",
+    );
+    preflight().mockResolvedValueOnce('{"state":"server discovery","peer-id":"private"}');
+    expect(await run(name, { request, confirm_target: target })).toBe(
+      '{"state":"server discovery"}',
+    );
+    preflight().mockResolvedValueOnce('{"state":"idle","error":"private"}');
+    expect(await run(name, { request, confirm_target: target })).toMatch(
+      /^Error: CMR pairing unconfirmed/,
+    );
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("ok");
+    expect(
+      await run(name, {
+        request: { action, interface: "ether6" },
+        confirm_target: `${action} ether6`,
+      }),
+    ).toContain("accepted");
+    expect(command.mock.calls.at(-1)?.[0]).toMatch(/interface=ether6 once$/);
+  },
+);
+
 test("disk reads bind the complete test options to confirmation and forbid writes", async () => {
   const name = "run_routeros_hardware_task";
   const disk_test = {

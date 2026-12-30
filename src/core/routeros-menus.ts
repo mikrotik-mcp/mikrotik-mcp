@@ -951,6 +951,11 @@ export const summaryFields: Readonly<
         | "check"
         | "inspect"
         | "test"
+        | "cable-test"
+        | "firmware-upgrade"
+        | "align"
+        | "traceroute"
+        | "push-button"
         | "check-installation"
         | "check-for-updates";
       values: string;
@@ -962,6 +967,20 @@ export const summaryFields: Readonly<
     values:
       "type name node-type completion style offset preference show highlight symbol symbol-type nested nonorm text",
   },
+  "/interface/ethernet": { operation: "cable-test", values: "name status cable-pairs" },
+  "/interface/lte": { operation: "firmware-upgrade", values: "installed latest note status" },
+  "/interface/ppp-client": {
+    operation: "firmware-upgrade",
+    values: "installed latest status note",
+  },
+  "/interface/w60g": {
+    operation: "align",
+    values:
+      "connected frequency remote-address tx-mcs tx-phy-rate signal rssi 10s-average-rssi tx-sector tx-sector-info distance baseband-temperature rf-temperature tx-packet-error-rate",
+  },
+  "/interface/mesh": { operation: "traceroute", values: "address time status" },
+  "/cmr/client": { operation: "push-button", values: "state error peer peer-id" },
+  "/cmr": { operation: "push-button", values: "state error peer peer-id" },
   "/disk": {
     operation: "test",
     values: "seq rate iops bytes disk thread type pattern dir bsize state",

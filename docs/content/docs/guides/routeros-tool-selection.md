@@ -931,6 +931,31 @@ For an inline pair, provide one PEM certificate followed by its matching private
 
 Use `as_value=true` to get JSON import counters. The default response is text. For a public export, supply an unused filename stem. The default `type=pem` creates a `.crt` file. Use `type=pkcs12` only with a certificate that has no private key. RouterOS 7.26rc4 produced a public `.p12` archive without an integrity MAC. Verify the SHA-256 certificate fingerprint independently after download.
 
+## Sample a port, modem or mesh link
+
+Use `describe_routeros_fields` with a menu and operation, for example `menu="/interface/ethernet"` and `operation="cable-test"`. Add `live=true` to check column completion on the target without running a test. Older drivers can lack `proplist` or `freeze_frame_interval`.
+
+Preview `run_routeros_hardware_task` with the stable ID from the relevant interface menu. Verify independent management before confirming a [cable test](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/cable-test/) or [60 GHz alignment](https://manual.mikrotik.com/docs/cli-reference/interface/w60g/align/). Both can interrupt service. For example, preview a single cable reading with
+
+```json
+{
+  "action": "/interface/ethernet/cable-test",
+  "id": "*A",
+  "as_value": true,
+  "proplist": ["status", "cable-pairs"]
+}
+```
+
+Repeat the preview's `confirm_target` to run. The tool checks the returned port ID. A link status alone gives no pair measurement. For repeated sampling, use `duration="1s"` and `interval="200ms"` instead of `once=true`. Structured output can contain just the final sample. Alignment defaults to ten seconds and requires the driver to advertise a unique selector and the requested options.
+
+For `/interface/lte/firmware-upgrade` or `/interface/ppp-client/firmware-upgrade`, set `upgrade=false` to check versions. Sampled PPP checks use the device default unless you choose a file or channel. Older PPP drivers lack `update-channel`. Legacy calls without sampling options default to installation. Verify the source, backup and recovery path before installing and check the version again afterward.
+
+For [mesh traceroute](https://manual.mikrotik.com/docs/cli-reference/interface/mesh/traceroute/), call `check_local_link_health` with `authorized_network=true` and `request` containing `action="mesh-status"`, the mesh `id` and a known destination `mac`. Set `request.as_value=true` for JSON. Add `address` to `request.proplist` only when authorized to inspect hop MACs.
+
+## Review CMR pairing ports
+
+In `manage_cmr_operation`, set `request.action` to the supported `/cmr/client/push-button` or `/cmr/push-button` path. Pairing can grant access. Use one exact interface name in `request.interface` or an array of names. Arrays also accept interface lists, so verify their current membership before confirming. For arrays or sampling options, copy the complete preview command into `confirm_target`. Use `request.as_value=true` for state and error details. Select `peer` or `peer-id` explicitly in `request.proplist` when needed. A discovery sample does not establish that pairing succeeded.
+
 ## Identify or read several disks
 
 Use `run_routeros_hardware_task` with [`/disk/blink`](https://manual.mikrotik.com/docs/cli-reference/disk/blink/) to identify disks on hardware with slot LEDs. For a [read test](https://manual.mikrotik.com/docs/cli-reference/disk/test/), select stable IDs from the same `/disk` listing. For example, preview a three-second read on two devices with this request.

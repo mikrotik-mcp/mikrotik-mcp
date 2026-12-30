@@ -241,7 +241,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/iot/modbus/read-holding-registers": "ip port timeout slave-id reg-addr num-regs once as-value",
   "/iot/modbus/transceive": "address function data values rx-switch-offset as-value",
   "/tool/romon/ping": "id size interval count",
-  "/interface/mesh/traceroute": "mesh address hoplimit",
+  "/interface/mesh/traceroute":
+    "mesh address hoplimit duration freeze-frame-interval proplist without-paging as-value",
   "/interface/wifi/frequency-scan":
     "number duration frequency rounds save-file freeze-frame-interval proplist as-value without-paging",
   "/interface/wireless/frequency-monitor": "number duration freeze-frame-interval proplist",
@@ -260,11 +261,14 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/backup/save": "name password dont-encrypt encryption",
   "/console/inspect": "request path input as-value proplist without-paging",
   "/system/resource/hardware/power-cycle": "duration",
-  "/interface/w60g/align": "duration",
+  "/interface/w60g/align":
+    "duration once interval freeze-frame-interval proplist without-paging as-value",
   "/tool/ping-speed":
     "address first-ping-size second-ping-size time-between-pings duration interval",
-  "/interface/lte/firmware-upgrade": "number upgrade firmware-file update-channel",
-  "/interface/ppp-client/firmware-upgrade": "number upgrade firmware-file update-channel",
+  "/interface/lte/firmware-upgrade":
+    "number upgrade firmware-file update-channel duration once interval freeze-frame-interval proplist without-paging as-value",
+  "/interface/ppp-client/firmware-upgrade":
+    "number upgrade firmware-file update-channel duration once interval freeze-frame-interval proplist without-paging as-value",
   "/system/ups/self-test": "number hid-test-type as-value",
   "/disk/test":
     "disk block-size thread-count direction type pattern entries-to-show duration freeze-frame-interval without-paging proplist as-value",
@@ -275,7 +279,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/disk/check": "numbers",
   "/disk/blink": "slots duration once interval freeze-frame-interval without-paging as-value",
   "/system/ups/rtc": "number as-value",
-  "/interface/ethernet/cable-test": "numbers once",
+  "/interface/ethernet/cable-test":
+    "numbers once duration interval freeze-frame-interval proplist without-paging as-value",
   "/caps-man/interface/reselect-channel": "interface",
   "/ip/ssh/export-host-key": "key-file-prefix passphrase",
   "/interface/wireguard/wg-import": "config-file config-string",
@@ -298,7 +303,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/cmr/alert/show-devices": "number on-only",
   "/cmr/client/pair": "username password duration proplist",
   "/cmr/device/pair": "numbers labels username password duration proplist",
-  "/cmr/client/push-button": "interface once",
+  "/cmr/client/push-button":
+    "interface once duration interval freeze-frame-interval proplist without-paging as-value",
   "/cmr/device/reboot": "numbers labels",
   "/cmr/device/run-script":
     "numbers script labels order strategy fail-policy timeout duration proplist as-value",
@@ -306,7 +312,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/cmr/device/wifi-logs": `numbers labels once ${wifiFilters}`,
   "/cmr/layout/add-devices": "numbers devices labels",
   "/cmr/layout/rebuild-links": "numbers devices labels",
-  "/cmr/push-button": "interface once",
+  "/cmr/push-button":
+    "interface once duration interval freeze-frame-interval proplist without-paging as-value",
   "/cmr/upgrade/job/run-next": "number",
   "/cmr/upgrade/job/show-devices": "number",
   "/cmr/upgrade/show-devices": "number only-upgradable",

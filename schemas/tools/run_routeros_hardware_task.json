@@ -3,47 +3,40 @@
   "title": "run_routeros_hardware_task",
   "type": "object",
   "properties": {
+    "duration": {
+      "description": "Cable test, alignment or modem firmware sampling window, 20ms through 5s. Alternative to duration_seconds.",
+      "type": "string",
+      "maxLength": 32
+    },
     "as_value": {
-      "description": "Disk test returns JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
+      "description": "Cable tests, modem firmware, alignment and disk tests return JSON samples. Disk blink returns the selected .id values. UPS commands return [] on acceptance.",
       "type": "boolean"
     },
     "proplist": {
-      "description": "Distinct disk test columns. See describe_routeros_fields for /disk and operation=test.",
+      "description": "Distinct cable-test, firmware-upgrade, align or disk test columns. Discover with describe_routeros_fields.",
       "minItems": 1,
-      "maxItems": 11,
+      "maxItems": 66,
       "type": "array",
       "items": {
         "type": "string",
-        "enum": [
-          "seq",
-          "rate",
-          "iops",
-          "bytes",
-          "disk",
-          "thread",
-          "type",
-          "pattern",
-          "dir",
-          "bsize",
-          "state"
-        ]
+        "pattern": "^[a-z0-9.-]{1,64}$"
       }
     },
     "freeze_frame_interval": {
-      "description": "Disk test and blink display refresh.",
+      "description": "Display refresh for disk test, blink, cable test, alignment or firmware.",
       "type": "string",
       "maxLength": 32
     },
     "without_paging": {
-      "description": "Disk test and blink only. Disable console paging.",
+      "description": "Disable console paging for disk test, blink, cable test, alignment or firmware.",
       "type": "boolean"
     },
     "once": {
-      "description": "Disk blink only. Run once instead of a timed identification.",
+      "description": "Take one sample for disk blink, cable test, firmware or supported alignment. Cable test defaults to once.",
       "type": "boolean"
     },
     "interval": {
-      "description": "Disk blink only. Set with a timed identification.",
+      "description": "Interval for timed blink, cable test, firmware or supported alignment.",
       "type": "string",
       "maxLength": 32
     },
@@ -87,7 +80,7 @@
       "type": "boolean"
     },
     "update_channel": {
-      "description": "Modem firmware channel. Defaults to stable unless a file is selected.",
+      "description": "Defaults to stable unless a file is selected. Sampled PPP version checks use the device default when omitted.",
       "type": "string",
       "enum": ["stable", "testing"]
     },
@@ -147,7 +140,7 @@
       "additionalProperties": false
     },
     "duration_seconds": {
-      "description": "Required for USB power-cycle. Optional for disk test (default 3s) or blink (default 5s).",
+      "description": "Required for USB power-cycle. Optional for disk test (default 3s), blink (default 5s), cable test, modem firmware or alignment (default 10s).",
       "type": "integer",
       "minimum": 1,
       "maximum": 10
