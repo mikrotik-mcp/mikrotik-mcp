@@ -965,6 +965,24 @@ export const cellularScanFields = {
   "/interface/ppp-client/scan": ["operator", "mcc-mnc", "access-technology", "signal-strength"],
 } as const;
 
+export const wifiScanColumns = [
+  "address",
+  "ssid",
+  "channel",
+  "security",
+  "signal",
+  "nf",
+  "sta-count",
+] as const;
+export const capsScanColumns = ["channel", "nf", "sig", "snr"] as const;
+export const wirelessScanColumns = [
+  "address",
+  "ssid",
+  ...capsScanColumns,
+  "radio-name",
+  "routeros-version",
+] as const;
+
 export const radioScanFields: Readonly<
   Record<string, { values: string; selector: string; tool: string }>
 > = {
@@ -974,6 +992,21 @@ export const radioScanFields: Readonly<
       { values: fields.join(" "), selector: "id", tool: "sample_routeros_radio" },
     ]),
   ),
+  "/caps-man/interface/scan": {
+    values: capsScanColumns.join(" "),
+    selector: "id",
+    tool: "sample_routeros_radio",
+  },
+  "/interface/wifi/scan": {
+    values: wifiScanColumns.join(" "),
+    selector: "interface",
+    tool: "scan_wireless_networks",
+  },
+  "/interface/wireless/scan": {
+    values: wirelessScanColumns.join(" "),
+    selector: "interface",
+    tool: "scan_wireless_networks",
+  },
   "/interface/wifi/frequency-scan": {
     values: wifiSurveyColumns.join(" "),
     selector: "interface",
@@ -3824,6 +3857,9 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/romon/discover", "check_local_link_health"],
   ["/tool/romon/ping", "check_local_link_health"],
   ["/interface/mesh/traceroute", "check_local_link_health"],
+  ["/caps-man/interface/scan", "sample_routeros_radio"],
+  ["/interface/wifi/scan", "scan_wireless_networks"],
+  ["/interface/wireless/scan", "scan_wireless_networks"],
   ["/interface/wifi/frequency-scan", "scan_wifi_channels"],
   ["/interface/wireless/frequency-monitor", "tune_wifi_channel"],
   ["/interface/lte/esim/activate", "manage_lte_esim"],

@@ -5,6 +5,7 @@ import {
   spectralFields,
   spectralCommonFields,
   cellularScanFields,
+  capsScanColumns,
   wifiDevelFields,
   wifiHistoryFields,
   linkSampleFields,
@@ -682,7 +683,7 @@ const signalCommands = {
     "freq,avg,min,max,peak",
   ],
   "/interface/wireless/spectral-scan": ["/interface/wireless", "number", "freq,dbm,interference"],
-  "/caps-man/interface/scan": ["/caps-man/interface", "interface", "channel,nf,sig,snr"],
+  "/caps-man/interface/scan": ["/caps-man/interface", "interface", capsScanColumns.join(",")],
   "/interface/lte/scan": ["/interface/lte", "number", "access-technology,rsrp,rsrq,rssi"],
   "/interface/ppp-client/scan": [
     "/interface/ppp-client",
@@ -735,7 +736,7 @@ const signalInput = {
   confirm_target: z
     .string()
     .describe(
-      "Repeat the action and interface .id, then save_file_name if set, separated by spaces.",
+      "Repeat the action and interface .id, then save_file or save_file_name if set, separated by spaces.",
     ),
   mode: z
     .enum(["ap", "sta"])
@@ -788,6 +789,19 @@ const signalInput = {
   peak_hold_time: measurementTime(0, 30000).describe(
     "Legacy spectral-scan peak hold from 0s to 30s.",
   ),
+  rounds: z
+    .int()
+    .min(1)
+    .max(30)
+    .optional()
+    .describe("CAPsMAN scan passes within the duration limit."),
+  save_file: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/)
+    .optional()
+    .describe(
+      "CAPsMAN only. Repeat this new filename stem in confirm_target. Treat the native file as sensitive.",
+    ),
   save_file_name: z
     .string()
     .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/)
@@ -809,21 +823,21 @@ const signalInput = {
     "Spectral history line interval from 20ms to 5s. Also accepted on WiFi spectral-scan if advertised.",
   ),
   duration: measurementTime(1, 3000).describe(
-    "Cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+    "CAPsMAN or cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
   ),
   freeze_frame_interval: measurementTime(20, 30000).describe(
-    "Cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
+    "CAPsMAN or cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
   ),
   as_value: z
     .boolean()
     .optional()
     .describe(
-      "Request spectral-scan or WiFi devel results as values. Cellular scan and modern WiFi spectral-scan return JSON.",
+      "Request spectral-scan or WiFi devel results as values. CAPsMAN, cellular scan and modern WiFi spectral-scan return JSON.",
     ),
   without_paging: z
     .boolean()
     .optional()
-    .describe("Cellular scan, WiFi spectral-scan and devel. Defaults to true."),
+    .describe("CAPsMAN, cellular scan, WiFi spectral-scan and devel. Defaults to true."),
   proplist: z
     .array(
       z.enum([
@@ -836,14 +850,14 @@ const signalInput = {
         "avg",
         "min",
         "max",
-        ...new Set(Object.values(cellularScanFields).flat()),
+        ...new Set([...capsScanColumns, ...Object.values(cellularScanFields).flat()]),
       ]),
     )
     .min(1)
     .max(6)
     .optional()
     .describe(
-      "Spectrum or cellular scan columns. Operator and mcc-mnc require explicit selection.",
+      "Spectrum, CAPsMAN or cellular scan columns. Operator and mcc-mnc require explicit selection.",
     ),
 };
 // Check the public bootstrap key and any explicit MAC before opening a pairing window.
@@ -2577,11 +2591,12 @@ export const itemTools: ToolModule = [
     title: "Sample spectrum or signal quality on one radio",
     annotations: DANGEROUS,
     description:
-      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For CAPsMAN, LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. CAPsMAN scan and legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
     inputSchema: signalInput,
     async handler(input, ctx) {
       const { action, id, confirm_target, ...options } = z.object(signalInput).parse(input);
-      const file = options.save_file_name;
+      const caps = action === "/caps-man/interface/scan";
+      const file = options.save_file_name ?? options.save_file;
       if (confirm_target !== [action, id, ...(file ? [file] : [])].join(" "))
         return "Error: Confirm action, interface and any output filename.";
       const [menu, selector, fields] = signalCommands[action];
@@ -2589,14 +2604,20 @@ export const itemTools: ToolModule = [
       if (options.unset_mode && options.mode !== undefined)
         return "Error: Supply mode or unset_mode, not both.";
       const cellular = action === "/interface/lte/scan" || action === "/interface/ppp-client/scan";
-      const allowed = cellular
-        ? [...spectralCommonFields, "as-value", "without-paging"]
-        : devel
-          ? wifiDevelFields
-          : spectralFields[action]?.split(" ").concat(spectralCommonFields);
+      const allowed =
+        cellular || caps
+          ? [
+              ...spectralCommonFields,
+              "as-value",
+              "without-paging",
+              ...(caps ? ["rounds", "save-file"] : []),
+            ]
+          : devel
+            ? wifiDevelFields
+            : spectralFields[action]?.split(" ").concat(spectralCommonFields);
       const history = action.endsWith("spectral-history");
       const columns: string[] = cellular ? [...cellularScanFields[action]] : fields.split(",");
-      if (allowed && !history && !devel && !cellular) columns.push("graph");
+      if (allowed && !history && !devel && !cellular && !caps) columns.push("graph");
       if (history && menu === "/interface/wireless") columns.push("interference");
       if (
         options.proplist &&
@@ -2671,7 +2692,7 @@ export const itemTools: ToolModule = [
         return "Error: File prefix already exists or could not be checked. Choose a new name.";
       if (!history && options.without_paging !== false) cmd.raw("without-paging");
       const structured =
-        (cellular || action === "/interface/wifi/spectral-scan") && options.as_value;
+        (caps || cellular || action === "/interface/wifi/spectral-scan") && options.as_value;
       const raw = await executeMikrotikCommand(
         structured
           ? cmd.jsonResult(true)
@@ -2683,8 +2704,9 @@ export const itemTools: ToolModule = [
       );
       if (check) {
         if (looksLikeError(raw) || (await executeMikrotikCommand(check, ctx)).trim() !== "1")
-          return "Error: Spectrum output file unconfirmed. Check the router before retrying.";
-        if (!raw.trim()) return "Spectrum output file created.";
+          return `Error: ${caps ? "CAPsMAN" : "Spectrum"} output file unconfirmed. Check the router before retrying.`;
+        if (!raw.trim())
+          return caps ? "CAPsMAN output file created." : "Spectrum output file created.";
       }
       if (looksLikeError(raw) || !raw.trim())
         return "Error: No measurements. Verify driver and device support.";
@@ -2692,9 +2714,11 @@ export const itemTools: ToolModule = [
       if (/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload)\b/i.test(raw))
         return "Error: Unexpected identifying fields in sample.";
       if (structured) {
-        const failure = cellular
-          ? "Error: No cellular measurements. Verify driver and device support."
-          : "Error: No spectrum measurements. Verify driver and device support.";
+        const failure = caps
+          ? "Error: No CAPsMAN measurements. Verify radio support."
+          : cellular
+            ? "Error: No cellular measurements. Verify driver and device support."
+            : "Error: No spectrum measurements. Verify driver and device support.";
         const result = monitorJSON(raw, options.proplist ?? fields.split(","), failure, "table");
         if (result === "[]") return failure;
         return result.length <= 4096

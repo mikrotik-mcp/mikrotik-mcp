@@ -25,7 +25,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat the action and interface .id, then save_file_name if set, separated by spaces."
+      "description": "Repeat the action and interface .id, then save_file or save_file_name if set, separated by spaces."
     },
     "mode": {
       "description": "WiFi devel only. Select ap or sta for this sample.",
@@ -104,6 +104,17 @@
       "type": "string",
       "maxLength": 32
     },
+    "rounds": {
+      "description": "CAPsMAN scan passes within the duration limit.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "save_file": {
+      "description": "CAPsMAN only. Repeat this new filename stem in confirm_target. Treat the native file as sensitive.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
+    },
     "save_file_name": {
       "description": "Legacy spectral-scan only. New filename stem at the router root. Include it in confirm_target.",
       "type": "string",
@@ -124,25 +135,25 @@
       "maxLength": 32
     },
     "duration": {
-      "description": "Cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+      "description": "CAPsMAN or cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
       "type": "string",
       "maxLength": 32
     },
     "freeze_frame_interval": {
-      "description": "Cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
+      "description": "CAPsMAN or cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
       "type": "string",
       "maxLength": 32
     },
     "as_value": {
-      "description": "Request spectral-scan or WiFi devel results as values. Cellular scan and modern WiFi spectral-scan return JSON.",
+      "description": "Request spectral-scan or WiFi devel results as values. CAPsMAN, cellular scan and modern WiFi spectral-scan return JSON.",
       "type": "boolean"
     },
     "without_paging": {
-      "description": "Cellular scan, WiFi spectral-scan and devel. Defaults to true.",
+      "description": "CAPsMAN, cellular scan, WiFi spectral-scan and devel. Defaults to true.",
       "type": "boolean"
     },
     "proplist": {
-      "description": "Spectrum or cellular scan columns. Operator and mcc-mnc require explicit selection.",
+      "description": "Spectrum, CAPsMAN or cellular scan columns. Operator and mcc-mnc require explicit selection.",
       "minItems": 1,
       "maxItems": 6,
       "type": "array",
@@ -158,6 +169,10 @@
           "avg",
           "min",
           "max",
+          "channel",
+          "nf",
+          "sig",
+          "snr",
           "operator",
           "mcc-mnc",
           "access-technology",

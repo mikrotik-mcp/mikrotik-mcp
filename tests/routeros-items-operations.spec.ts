@@ -35,6 +35,47 @@ test("channel occupancy paths select the correct driver and declare their CLI fi
   }
 });
 
+test.each([
+  ["/interface/wifi", "wifi", "signal", "frequency"],
+  ["/interface/wireless", "wireless", "sig", "passive"],
+  ["/caps-man/interface", "", "snr", "interface"],
+])(
+  "scan discovery on %s exposes the right selector and never starts a scan",
+  async (menu, driver, field, specific) => {
+    const { bindings } = await import("../src/tools/operations/coverage");
+    const { cliToolForQuery } = await import("../src/core/tool-search");
+    const path = `${menu}/scan`;
+    const tool = driver ? "scan_wireless_networks" : "sample_routeros_radio";
+    expect(cliToolForQuery(path)).toBe(tool);
+    expect(bindings(path, [])[0]?.fields).toEqual(
+      expect.arrayContaining([
+        "duration",
+        "rounds",
+        "save-file",
+        "freeze-frame-interval",
+        "proplist",
+        "as-value",
+        "without-paging",
+        specific,
+      ]),
+    );
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "scan" })),
+    );
+    expect(doc.monitor).toMatchObject({
+      tool,
+      selector_key: driver ? "interface" : "id",
+      id_required: !driver,
+      fixed_arguments: driver ? { driver } : { action: path },
+    });
+    expect(doc.fields).toContainEqual(
+      expect.objectContaining({ name: field, input_key: "proplist" }),
+    );
+    expect(doc.warning).toContain(driver ? "confirm=true" : "confirm_target");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
 test("legacy channel monitoring needs approval, bounds time and keeps tuning separate", async () => {
   const survey = (args: Record<string, unknown>) =>
     run("tune_wifi_channel", { interface: "wlan1", ...args });
@@ -761,6 +802,43 @@ test.each([
 
 const spectrum = (action: string, opts: Record<string, unknown> = {}) =>
   run("sample_routeros_radio", { action, id: "*2", confirm_target: `${action} *2`, ...opts });
+
+test("CAPsMAN keeps only signal columns and binds any new file to explicit confirmation", async () => {
+  const action = "/caps-man/interface/scan";
+  for (const opts of [{ proplist: ["ssid"] }, { rounds: 31 }, { save_file: "../report" }])
+    await expect(spectrum(action, opts)).rejects.toThrow();
+  for (const opts of [
+    { proplist: ["graph"] },
+    { save_file: "report" },
+    { range: "5ghz" },
+    { save_file_name: "report", confirm_target: `${action} *2 report` },
+  ])
+    expect(await spectrum(action, opts)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('[{"sig":-52,"nf":-91,"extra":2}]');
+  expect(
+    await spectrum(action, {
+      proplist: ["sig", "nf"],
+      duration: "2s",
+      rounds: 2,
+      freeze_frame_interval: "200ms",
+      as_value: true,
+      without_paging: false,
+    }),
+  ).toBe('[{"sig":-52,"nf":-91}]');
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "/caps-man interface scan interface=*2 duration=2s proplist=sig,nf rounds=2 freeze-frame-interval=200ms as-value]]",
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(
+    await spectrum(action, { save_file: "report", confirm_target: `${action} *2 report` }),
+  ).toContain("file created");
+  expect(command.mock.calls[4]?.[0]).toContain("save-file=report");
+});
 
 test.each([
   ["/interface/lte/scan", "rsrp", "signal-strength"],

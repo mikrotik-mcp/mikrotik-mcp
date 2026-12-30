@@ -6,7 +6,13 @@
  * around a lot between v6 and v7, so every tool first auto-detects which wireless
  * command path the device speaks before issuing its real command.
  */
-import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
+import {
+  monitorJSON,
+  monitorHelp,
+  monitorOptions,
+  readMonitor,
+  hasMonitorOptions,
+} from "./_monitor";
 import { addSelectors, addVerifiedRow, executeRuleCreate, rulePreview } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
@@ -20,7 +26,7 @@ import {
   defineTool,
 } from "../core/registry";
 import { z } from "zod";
-import { wifiSurveyColumns } from "../core/routeros-menus";
+import { wifiSurveyColumns, wifiScanColumns, wirelessScanColumns } from "../core/routeros-menus";
 import { runWifiSurvey } from "../core/wifi-survey";
 import {
   legacyBand,
@@ -48,6 +54,7 @@ import { interfaceName, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
+  hasConsoleError,
   looksLikeError,
   extractCreatedId,
   isEmpty,
@@ -70,7 +77,11 @@ const driver = z
  * Detects the wireless interface command path supported by the device, trying the
  * v7 paths first and falling back to the legacy ones. Returns null if none work.
  */
-async function detectWirelessInterfaceType(ctx: ToolContext, selected?: z.infer<typeof driver>) {
+async function detectWirelessInterfaceType(
+  ctx: ToolContext,
+  selected?: z.infer<typeof driver>,
+  name?: string,
+) {
   ctx.info("Detecting wireless interface type");
 
   const interfaceTypes = [
@@ -83,7 +94,9 @@ async function detectWirelessInterfaceType(ctx: ToolContext, selected?: z.infer<
   let supportedPath: (typeof interfaceTypes)[number] | null = null;
   for (const interfaceType of interfaceTypes) {
     if (selected && interfaceType !== `/interface ${selected}`) continue;
-    const result = await executeMikrotikCommand(`${interfaceType} print count-only`, ctx);
+    const count = new Cmd(`${interfaceType} print count-only`);
+    if (name) count.raw("where").set("name", name);
+    const result = await executeMikrotikCommand(count.build(), ctx);
     if (commandUnsupported(result)) continue;
     if (!/^\d+$/.test(result.trim())) {
       throw new Error(
@@ -98,8 +111,43 @@ async function detectWirelessInterfaceType(ctx: ToolContext, selected?: z.infer<
   }
 
   ctx.info("No wireless interface type detected");
-  return supportedPath;
+  return name ? null : supportedPath;
 }
+
+const scanOptions = {
+  interface: z.string().trim().min(1),
+  duration: z.number().int().min(1).max(30).default(5),
+  frequency: z
+    .string()
+    .max(512)
+    .refine(
+      (value) =>
+        value.split(",").every((part) => {
+          const match = /^([1-9]\d{2,4})(?:-([1-9]\d{2,4}):([1-9]\d{0,4}))?$/.exec(part);
+          return match && (!match[2] || Number(match[1]) < Number(match[2]));
+        }),
+      "Expected MHz or start-end:step ranges",
+    )
+    .optional()
+    .describe(
+      "Channel frequencies in MHz, e.g. 2412,2432 or 5180-5240:20,5500-5580:20. Defaults to all supported channels.",
+    ),
+  rounds: z
+    .number()
+    .int()
+    .min(1)
+    .max(30)
+    .optional()
+    .describe("Passes over the channels within the duration limit."),
+  freeze_frame_interval_ms: z
+    .number()
+    .int()
+    .min(20)
+    .max(30000)
+    .optional()
+    .describe("Display refresh in milliseconds, at most the survey duration."),
+  without_paging: monitorOptions.without_paging,
+};
 
 const wifiAccess = cliOptions({
   "mac-address-mask": mac.describe(
@@ -485,16 +533,41 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
     title: "Scan for Nearby Wireless Networks",
     annotations: WRITE,
     description:
-      "Scans for visible nearby wireless networks/SSIDs/APs in range (`<auto-detected path> scan <interface> duration=<n>`). " +
+      "Scans for visible nearby wireless networks/SSIDs/APs in range (`scan number=<id> duration=<n>`). " +
       "DISRUPTIVE: scanning can temporarily disconnect clients. Requires explicit user approval (confirm=true). " +
       "Use to discover external networks — not to list connected clients or read the actual channel without disruption. " +
       "For non-disruptive current-channel evidence use get_wireless_interface_status; for modern RF channel load use scan_wifi_channels. " +
       "For currently associated client stations use get_wireless_registration_table instead. " +
       "`interface` is the local wireless interface name to scan from (e.g. `wlan1`); `duration` is scan time in seconds (default 5). " +
-      "Returns raw scan output from the device.",
+      "Select frequency on modern Wi-Fi or background/passive on legacy wireless. Returns console output or selected JSON columns with as_value. A saved report can contain network identifiers. Do not retry automatically.",
     inputSchema: {
-      interface: z.string().trim().min(1),
-      duration: z.number().int().min(1).max(30).default(5),
+      ...scanOptions,
+      driver,
+      background: z
+        .boolean()
+        .optional()
+        .describe("Legacy wireless only. Request a background scan where supported."),
+      passive: z
+        .boolean()
+        .optional()
+        .describe("Legacy wireless only. Listen without sending probe requests."),
+      save_file: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/)
+        .optional()
+        .describe(
+          "Save the native report under a new filename stem in the router root. Requires file access.",
+        ),
+      as_value: z.boolean().optional().describe("Return selected rows as JSON on RouterOS 7."),
+      proplist: z
+        .array(z.enum([...new Set([...wifiScanColumns, ...wirelessScanColumns])]))
+        .min(1)
+        .max(8)
+        .refine((v) => new Set(v).size === v.length)
+        .optional()
+        .describe(
+          "Distinct scan columns for the selected driver. See describe_routeros_fields with operation=scan.",
+        ),
       confirm: z
         .boolean()
         .default(false)
@@ -503,20 +576,62 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
     async handler(a, ctx) {
       if (!a.confirm)
         return "Error: Wireless scan can disconnect clients. Obtain explicit user approval and set confirm=true; use get_wireless_interface_status for a non-disruptive read.";
-      ctx.info(`Scanning wireless networks on interface: ${a.interface}`);
-
-      const interfaceType = await detectWirelessInterfaceType(ctx);
-      if (!interfaceType) return "Error: No wireless interface support detected on this device.";
-
-      const scanCmd = new Cmd(`${interfaceType} scan`)
-        .raw(quoteValue(a.interface))
+      if ((a.freeze_frame_interval_ms ?? 0) > a.duration * 1000)
+        return "Error: Refresh interval exceeds the scan duration.";
+      const path = await detectWirelessInterfaceType(ctx, a.driver, a.interface);
+      if (!path) return "Error: No matching wireless interface on the selected driver.";
+      const modern = V7_WIFI.includes(path);
+      if (
+        modern ? a.background !== undefined || a.passive !== undefined : a.frequency !== undefined
+      )
+        return "Error: Use frequency on modern Wi-Fi and background or passive on legacy wireless.";
+      const columns: readonly string[] = modern ? wifiScanColumns : wirelessScanColumns;
+      if (a.proplist?.some((field: string) => !columns.includes(field)))
+        return "Error: Unsupported scan column for this driver.";
+      if (a.as_value && !modern && (await isRouterOS6(ctx)))
+        return "Error: JSON scans require RouterOS 7.";
+      const id = await resolveSingleRowId(path, "name", a.interface, undefined, ctx);
+      if (!id) return "Error: Expected one wireless interface.";
+      const check = a.save_file
+        ? new Cmd("/file print count-only where").raw(`name~${quoted(`^${a.save_file}`)}`).build()
+        : undefined;
+      if (check && (await executeMikrotikCommand(check, ctx)).trim() !== "0")
+        return "Error: File prefix already exists or could not be checked. Choose a new name.";
+      const cmd = new Cmd(`${path} scan`)
+        .set("number", id)
         .set("duration", `${a.duration}s`)
-        .build();
-
-      const result = await executeMikrotikCommand(scanCmd, ctx);
-      if (looksLikeError(result)) return `Failed to scan wireless networks: ${result}`;
-
-      return `WIRELESS NETWORK SCAN RESULTS:\n\n${result}`;
+        .opt("frequency", a.frequency)
+        .bool("background", a.background)
+        .bool("passive", a.passive)
+        .opt("rounds", a.rounds)
+        .opt("save-file", a.save_file)
+        .opt(
+          "freeze-frame-interval",
+          a.freeze_frame_interval_ms ? `${a.freeze_frame_interval_ms}ms` : undefined,
+        )
+        .opt("proplist", a.proplist?.join(","))
+        .raw(a.without_paging ? "without-paging" : undefined)
+        .raw(a.as_value ? "as-value" : undefined);
+      const result = (
+        await executeMikrotikCommand(a.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+          maxMs: a.duration * 1000 + 10000,
+        })
+      ).trim();
+      if (hasConsoleError(result))
+        return "Error: Wireless scan failed. Check the driver and radio before retrying.";
+      if (check && (await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Scan file unconfirmed. Check the router before retrying.";
+      if (a.as_value) {
+        const rows = result === "null" ? "[]" : result.startsWith("{") ? `[${result}]` : result;
+        return monitorJSON(
+          rows,
+          a.proplist ?? [...columns],
+          "Error: Invalid wireless scan results.",
+          "table",
+        );
+      }
+      if (!result && check) return "Wireless scan file created.";
+      return `WIRELESS NETWORK SCAN RESULTS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -533,30 +648,7 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       "Uses unique report/status files (requires file/test permissions). After recovery, deletes temporary files unless save_file requests a retained report. Returns file paths on timeout. " +
       "Does not auto-tune or modify configuration, and never automatically retries a disruptive scan; frequency-scan availability depends on RouterOS/driver.",
     inputSchema: {
-      interface: z.string().trim().min(1),
-      duration: z.number().int().min(1).max(30).default(5),
-      frequency: z
-        .string()
-        .max(512)
-        .refine(
-          (value) =>
-            value.split(",").every((part) => {
-              const match = /^([1-9]\d{2,4})(?:-([1-9]\d{2,4}):([1-9]\d{0,4}))?$/.exec(part);
-              return match && (!match[2] || Number(match[1]) < Number(match[2]));
-            }),
-          "Expected MHz or start-end:step ranges",
-        )
-        .optional()
-        .describe(
-          "Channel frequencies in MHz, e.g. 2412,2432 or 5180-5240:20,5500-5580:20. Defaults to all supported channels.",
-        ),
-      rounds: z
-        .number()
-        .int()
-        .min(1)
-        .max(30)
-        .optional()
-        .describe("Passes over the channels within the duration limit."),
+      ...scanOptions,
       save_file: z
         .string()
         .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/)
@@ -564,14 +656,6 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
         .describe(
           "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
         ),
-      freeze_frame_interval_ms: z
-        .number()
-        .int()
-        .min(20)
-        .max(30000)
-        .optional()
-        .describe("Display refresh in milliseconds, at most the survey duration."),
-      without_paging: monitorOptions.without_paging,
       as_value: z
         .boolean()
         .optional()

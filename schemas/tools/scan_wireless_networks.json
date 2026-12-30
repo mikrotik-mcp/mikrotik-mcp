@@ -13,6 +13,71 @@
       "minimum": 1,
       "maximum": 30
     },
+    "frequency": {
+      "description": "Channel frequencies in MHz, e.g. 2412,2432 or 5180-5240:20,5500-5580:20. Defaults to all supported channels.",
+      "type": "string",
+      "maxLength": 512
+    },
+    "rounds": {
+      "description": "Passes over the channels within the duration limit.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "freeze_frame_interval_ms": {
+      "description": "Display refresh in milliseconds, at most the survey duration.",
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 30000
+    },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "driver": {
+      "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+      "type": "string",
+      "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+    },
+    "background": {
+      "description": "Legacy wireless only. Request a background scan where supported.",
+      "type": "boolean"
+    },
+    "passive": {
+      "description": "Legacy wireless only. Listen without sending probe requests.",
+      "type": "boolean"
+    },
+    "save_file": {
+      "description": "Save the native report under a new filename stem in the router root. Requires file access.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
+    },
+    "as_value": {
+      "description": "Return selected rows as JSON on RouterOS 7.",
+      "type": "boolean"
+    },
+    "proplist": {
+      "description": "Distinct scan columns for the selected driver. See describe_routeros_fields with operation=scan.",
+      "minItems": 1,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "address",
+          "ssid",
+          "channel",
+          "security",
+          "signal",
+          "nf",
+          "sta-count",
+          "sig",
+          "snr",
+          "radio-name",
+          "routeros-version"
+        ]
+      }
+    },
     "confirm": {
       "default": false,
       "description": "Explicit user approval for a scan that can disconnect Wi-Fi clients.",

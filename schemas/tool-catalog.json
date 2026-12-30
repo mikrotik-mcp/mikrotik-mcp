@@ -11793,7 +11793,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. For CAPsMAN, LTE and PPP scans, use describe_routeros_fields with operation=scan for selectable columns. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. CAPsMAN scan and legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11820,7 +11820,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat the action and interface .id, then save_file_name if set, separated by spaces."
+            "description": "Repeat the action and interface .id, then save_file or save_file_name if set, separated by spaces."
           },
           "mode": {
             "description": "WiFi devel only. Select ap or sta for this sample.",
@@ -11909,6 +11909,17 @@
             "type": "string",
             "maxLength": 32
           },
+          "rounds": {
+            "description": "CAPsMAN scan passes within the duration limit.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "save_file": {
+            "description": "CAPsMAN only. Repeat this new filename stem in confirm_target. Treat the native file as sensitive.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
+          },
           "save_file_name": {
             "description": "Legacy spectral-scan only. New filename stem at the router root. Include it in confirm_target.",
             "type": "string",
@@ -11929,25 +11940,25 @@
             "maxLength": 32
           },
           "duration": {
-            "description": "Cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
+            "description": "CAPsMAN or cellular scan, spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
             "type": "string",
             "maxLength": 32
           },
           "freeze_frame_interval": {
-            "description": "Cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
+            "description": "CAPsMAN or cellular scan, spectrum or WiFi devel display refresh from 20ms to 30s.",
             "type": "string",
             "maxLength": 32
           },
           "as_value": {
-            "description": "Request spectral-scan or WiFi devel results as values. Cellular scan and modern WiFi spectral-scan return JSON.",
+            "description": "Request spectral-scan or WiFi devel results as values. CAPsMAN, cellular scan and modern WiFi spectral-scan return JSON.",
             "type": "boolean"
           },
           "without_paging": {
-            "description": "Cellular scan, WiFi spectral-scan and devel. Defaults to true.",
+            "description": "CAPsMAN, cellular scan, WiFi spectral-scan and devel. Defaults to true.",
             "type": "boolean"
           },
           "proplist": {
-            "description": "Spectrum or cellular scan columns. Operator and mcc-mnc require explicit selection.",
+            "description": "Spectrum, CAPsMAN or cellular scan columns. Operator and mcc-mnc require explicit selection.",
             "minItems": 1,
             "maxItems": 6,
             "type": "array",
@@ -11963,6 +11974,10 @@
                 "avg",
                 "min",
                 "max",
+                "channel",
+                "nf",
+                "sig",
+                "snr",
                 "operator",
                 "mcc-mnc",
                 "access-technology",
@@ -24986,7 +25001,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Scans for visible nearby wireless networks/SSIDs/APs in range (`<auto-detected path> scan <interface> duration=<n>`). DISRUPTIVE: scanning can temporarily disconnect clients. Requires explicit user approval (confirm=true). Use to discover external networks — not to list connected clients or read the actual channel without disruption. For non-disruptive current-channel evidence use get_wireless_interface_status; for modern RF channel load use scan_wifi_channels. For currently associated client stations use get_wireless_registration_table instead. `interface` is the local wireless interface name to scan from (e.g. `wlan1`); `duration` is scan time in seconds (default 5). Returns raw scan output from the device.",
+      "description": "Scans for visible nearby wireless networks/SSIDs/APs in range (`scan number=<id> duration=<n>`). DISRUPTIVE: scanning can temporarily disconnect clients. Requires explicit user approval (confirm=true). Use to discover external networks — not to list connected clients or read the actual channel without disruption. For non-disruptive current-channel evidence use get_wireless_interface_status; for modern RF channel load use scan_wifi_channels. For currently associated client stations use get_wireless_registration_table instead. `interface` is the local wireless interface name to scan from (e.g. `wlan1`); `duration` is scan time in seconds (default 5). Select frequency on modern Wi-Fi or background/passive on legacy wireless. Returns console output or selected JSON columns with as_value. A saved report can contain network identifiers. Do not retry automatically.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25000,6 +25015,71 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 30
+          },
+          "frequency": {
+            "description": "Channel frequencies in MHz, e.g. 2412,2432 or 5180-5240:20,5500-5580:20. Defaults to all supported channels.",
+            "type": "string",
+            "maxLength": 512
+          },
+          "rounds": {
+            "description": "Passes over the channels within the duration limit.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "freeze_frame_interval_ms": {
+            "description": "Display refresh in milliseconds, at most the survey duration.",
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 30000
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "driver": {
+            "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+            "type": "string",
+            "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "background": {
+            "description": "Legacy wireless only. Request a background scan where supported.",
+            "type": "boolean"
+          },
+          "passive": {
+            "description": "Legacy wireless only. Listen without sending probe requests.",
+            "type": "boolean"
+          },
+          "save_file": {
+            "description": "Save the native report under a new filename stem in the router root. Requires file access.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
+          },
+          "as_value": {
+            "description": "Return selected rows as JSON on RouterOS 7.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct scan columns for the selected driver. See describe_routeros_fields with operation=scan.",
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "address",
+                "ssid",
+                "channel",
+                "security",
+                "signal",
+                "nf",
+                "sta-count",
+                "sig",
+                "snr",
+                "radio-name",
+                "routeros-version"
+              ]
+            }
           },
           "confirm": {
             "default": false,
@@ -25044,11 +25124,6 @@
             "minimum": 1,
             "maximum": 30
           },
-          "save_file": {
-            "description": "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
-          },
           "freeze_frame_interval_ms": {
             "description": "Display refresh in milliseconds, at most the survey duration.",
             "type": "integer",
@@ -25058,6 +25133,11 @@
           "without_paging": {
             "description": "Disable paging in the RouterOS console.",
             "type": "boolean"
+          },
+          "save_file": {
+            "description": "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
           },
           "as_value": {
             "description": "Return native channel rows in JSON. A retained report contains JSON instead of CSV.",

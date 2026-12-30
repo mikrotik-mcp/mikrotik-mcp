@@ -24,11 +24,6 @@
       "minimum": 1,
       "maximum": 30
     },
-    "save_file": {
-      "description": "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
-    },
     "freeze_frame_interval_ms": {
       "description": "Display refresh in milliseconds, at most the survey duration.",
       "type": "integer",
@@ -38,6 +33,11 @@
     "without_paging": {
       "description": "Disable paging in the RouterOS console.",
       "type": "boolean"
+    },
+    "save_file": {
+      "description": "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
     },
     "as_value": {
       "description": "Return native channel rows in JSON. A retained report contains JSON instead of CSV.",

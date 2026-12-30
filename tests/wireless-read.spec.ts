@@ -263,11 +263,103 @@ describe("runtime monitoring and bounded scans", () => {
 
   test("approved AP scans use bounded duration and escaped names", async () => {
     const name = 'wifi"; :put $secret\n';
-    await invoke("scan_wireless_networks", { interface: name, confirm: true });
-    expect(run).toHaveBeenCalledWith(
-      `/interface wifi scan ${quoteValue(name.trim())} duration=5s`,
-      ctx,
+    run.mockResolvedValueOnce("1").mockResolvedValueOnce("*3").mockResolvedValueOnce("channel 36");
+    expect(await invoke("scan_wireless_networks", { interface: name, confirm: true })).toContain(
+      "channel 36",
     );
+    expect(run.mock.calls[1][0]).toBe(
+      `:put [/interface wifi find where name=${quoteValue(name.trim())}]`,
+    );
+    expect(run).toHaveBeenLastCalledWith("/interface wifi scan number=*3 duration=5s", ctx, {
+      maxMs: 15000,
+    });
+  });
+
+  const scan = (args: Record<string, unknown> = {}) =>
+    invoke("scan_wireless_networks", { interface: "radio1", confirm: true, ...args });
+
+  test("mixed drivers resolve the named radio before one legacy scan", async () => {
+    run
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("bad command name")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("failure: no radio");
+    expect(
+      await scan({ background: false, passive: true, rounds: 2, proplist: ["channel", "sig"] }),
+    ).toMatch(/^Error/);
+    expect(run.mock.calls[0][0]).toBe("/interface wifi print count-only where name=radio1");
+    expect(run.mock.calls[4][0]).toBe(
+      "/interface wireless scan number=*A duration=5s background=no passive=yes rounds=2 proplist=channel,sig",
+    );
+    expect(run).toHaveBeenCalledTimes(5);
+  });
+
+  test("modern JSON scans keep only requested columns and preserve empty surveys", async () => {
+    for (const [result, expected] of [
+      ['{".id":"*2","signal":-50,"ssid":"other"}', '[{"signal":-50}]'],
+      ["null", "[]"],
+      ["bad data", "Error: Invalid wireless scan results."],
+    ]) {
+      run.mockResolvedValueOnce("1").mockResolvedValueOnce("*3").mockResolvedValueOnce(result);
+      expect(
+        await scan({
+          driver: "wifi",
+          frequency: "2412,5180-5240:20",
+          duration: 2,
+          freeze_frame_interval_ms: 200,
+          without_paging: true,
+          proplist: ["signal"],
+          as_value: true,
+        }),
+      ).toBe(expected);
+      expect(run.mock.calls.at(-1)?.[0]).toContain(
+        "scan number=*3 duration=2s frequency=2412,5180-5240:20 freeze-frame-interval=200ms proplist=signal without-paging as-value",
+      );
+    }
+  });
+
+  test("rejects cross-driver options, bad refresh, ambiguous IDs and unsafe names before scanning", async () => {
+    for (const options of [
+      { save_file: "../x" },
+      { rounds: 0 },
+      { proplist: ["sig", "sig"] },
+      { frequency: "5300-5000:20" },
+    ])
+      expect(() => scan(options)).toThrow();
+    expect(await scan({ freeze_frame_interval_ms: 5001 })).toMatch(/^Error/);
+    expect(run).not.toHaveBeenCalled();
+    run.mockResolvedValue("1");
+    for (const options of [
+      { driver: "wireless", frequency: "2412" },
+      { driver: "wireless", proplist: ["signal"] },
+      { driver: "wifi", background: false },
+      { driver: "wifi", proplist: ["sig"] },
+    ])
+      expect(await scan(options)).toMatch(/^Error/);
+    run.mockResolvedValueOnce("1").mockResolvedValueOnce("*1;*2");
+    expect(await scan()).toMatch(/^Error/);
+    run.mockResolvedValueOnce("0");
+    expect(await scan({ driver: "wifi" })).toMatch(/^Error/);
+    expect(run.mock.calls.every(([cmd]) => !cmd.includes(" scan "))).toBe(true);
+  });
+
+  test("retained scans check the file prefix before and after the single attempt", async () => {
+    const save = () => scan({ driver: "wireless", save_file: "room1" });
+    run.mockResolvedValueOnce("1").mockResolvedValueOnce("*B").mockResolvedValueOnce("1");
+    expect(await save()).toContain("already exists");
+    expect(run.mock.calls[2][0]).toBe('/file print count-only where name~"^room1"');
+    for (const count of ["0", "1"]) {
+      run
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("*B")
+        .mockResolvedValueOnce("0")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(count);
+      expect(await save()).toContain(count === "1" ? "file created" : "unconfirmed");
+      expect(run.mock.calls.at(-2)?.[0]).toContain("save-file=room1");
+    }
+    expect(run.mock.calls.filter(([cmd]) => cmd.includes(" scan "))).toHaveLength(2);
   });
 
   test("no wireless support is reported explicitly", async () => {

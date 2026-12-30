@@ -8847,11 +8847,15 @@ export const routerConfigTools: ToolModule = [
         guidance = "Serial, IMSI and ICCID are masked. Select user-command only with user_command.";
       else if (scan)
         guidance =
-          a.operation === "scan"
-            ? "Scanning can interrupt service. Repeat the action and id in confirm_target. Carrier details are opt-in."
-            : radio
-              ? "Disruptive. Specify range in MHz and confirm_target with the action and id."
-              : "Disruptive. Confirm with confirm=true and put channel first in proplist.";
+          scan.tool === "scan_wireless_networks"
+            ? "Scanning can interrupt service. Specify the interface name and confirm=true. A saved report can contain network identifiers."
+            : path === "/caps-man/interface/scan"
+              ? "Scanning can interrupt service. Repeat the action, id and any save_file in confirm_target. Only signal metrics are requested."
+              : a.operation === "scan"
+                ? "Scanning can interrupt service. Repeat the action and id in confirm_target. Carrier details are opt-in."
+                : radio
+                  ? "Disruptive. Specify range in MHz and confirm_target with the action and id."
+                  : "Disruptive. Confirm with confirm=true and put channel first in proplist.";
       else if (history)
         guidance =
           "Wi-Fi history requires request.authorized_network=true. Client identifiers are opt-in.";
@@ -8876,31 +8880,35 @@ export const routerConfigTools: ToolModule = [
                 path === "/disk/monitor-traffic"
                   ? path
                   : undefined,
-              fixed_arguments: link
-                ? { request: { action: link.action } }
-                : dashboard || pairing
-                  ? { request: { action: path } }
-                  : mesh
-                    ? { request: { action: "mesh-status" } }
-                    : installation || radio || hardware
-                      ? {
-                          action: path,
-                          upgrade: summary?.operation === "firmware-upgrade" ? false : undefined,
-                        }
-                      : fixed?.action
-                        ? { request: { action: fixed.action, as_value: true } }
-                        : modemRead
+              fixed_arguments:
+                scan?.tool === "scan_wireless_networks"
+                  ? { driver: a.menu === "/interface/wifi" ? "wifi" : "wireless" }
+                  : link
+                    ? { request: { action: link.action } }
+                    : dashboard || pairing
+                      ? { request: { action: path } }
+                      : mesh
+                        ? { request: { action: "mesh-status" } }
+                        : installation || radio || hardware
                           ? {
-                              as_value: true,
-                              interface_type:
-                                a.menu === "/interface/ppp-client" ? "ppp-client" : "lte",
-                              metric: a.operation === "esim-id" ? "eid_suffix" : undefined,
+                              action: path,
+                              upgrade:
+                                summary?.operation === "firmware-upgrade" ? false : undefined,
                             }
-                          : fixed?.operation
-                            ? { request: { operation: fixed.operation, as_value: true } }
-                            : fixed
-                              ? { as_value: true, mode: fixed.mode }
-                              : undefined,
+                          : fixed?.action
+                            ? { request: { action: fixed.action, as_value: true } }
+                            : modemRead
+                              ? {
+                                  as_value: true,
+                                  interface_type:
+                                    a.menu === "/interface/ppp-client" ? "ppp-client" : "lte",
+                                  metric: a.operation === "esim-id" ? "eid_suffix" : undefined,
+                                }
+                              : fixed?.operation
+                                ? { request: { operation: fixed.operation, as_value: true } }
+                                : fixed
+                                  ? { as_value: true, mode: fixed.mode }
+                                  : undefined,
               id_required: link
                 ? !!link.selector
                 : summary || history

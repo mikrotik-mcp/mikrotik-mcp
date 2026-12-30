@@ -176,6 +176,24 @@ On RouterOS 7, use whole milliseconds. Duration and interval each accept 20ms th
 
 Use `as_value: true` for one JSON object. RouterOS returns one object even with a duration. Values keep native types and units. In CHR tests, `free-memory` used KiB on 7.25.3 and bytes on 7.26rc4. The plain text includes units. Use the default single text sample on RouterOS 6. The monitor tool excludes script hooks and router file output.
 
+### Choose a radio scan
+
+For a read-only check, use `get_wireless_interface_status`. To list available scan columns without starting a scan, call `describe_routeros_fields` with `operation: "scan"` and the menu below. Use `live: true` to compare the list with the router's console.
+
+| Menu                                                                                       | Tool and selector                                                          | Scan options                                                                                |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [Wi-Fi](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/scan/)               | `scan_wireless_networks` with `driver: "wifi"` and `interface`             | `frequency` accepts MHz or ranges such as `5180-5240:20`. Use `signal` for signal strength. |
+| [Legacy wireless](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/scan/) | `scan_wireless_networks` with `driver: "wireless"` and `interface`         | `background` and `passive` accept explicit booleans. Use `sig` for signal strength.         |
+| [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/caps-man/interface/scan/)         | `sample_routeros_radio` with `action: "/caps-man/interface/scan"` and `id` | Request only `channel`, `nf`, `sig` and `snr`.                                              |
+
+Scanning can disconnect clients. Obtain approval first. For a local interface, supply its exact name and `confirm: true`. The tool resolves the name to a single row before scanning. Duration is 1–30 seconds (default 5), with optional `freeze_frame_interval_ms`. Use `scan_wifi_channels` for a separate channel load survey.
+
+For CAPsMAN, use the stable interface ID and repeat the action and ID in `confirm_target`, for example `/caps-man/interface/scan *9`. Duration and `freeze_frame_interval` are RouterOS times. The maximum duration is `3s`.
+
+Each scan accepts `rounds` (1–30 within the duration), `without_paging`, `proplist` and `as_value` for JSON on RouterOS 7. Use `save_file` only to retain a native report. Choose a new filename stem and append it to the CAPsMAN confirmation. The tool checks the prefix before and after the scan. Native files may contain network identifiers. Check the router before retrying after a disconnect.
+
+CHR with the wireless package confirmed the command syntax and column names on 7.17.2, 7.25.3 and 7.26rc4. Measuring signal and verifying native reports require a compatible physical radio.
+
 ### Check PPPoE offers and RoMON links
 
 Use `check_local_link_health` with `authorized_network=true` only on a local network you are authorized to inspect. To check available columns without sending probes, call `describe_routeros_fields` with the menu and operation below. Set `live=true` to compare the list with the connected router.
