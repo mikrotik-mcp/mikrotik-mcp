@@ -974,6 +974,25 @@ test.each(["romon-count", "romon-ping", "mesh-status", "pppoe-count", "w60g-coun
   },
 );
 
+test("Wi-Fi counts stop after a second and reject partial interface selections", async () => {
+  const query = (id: string[] | string) =>
+    run("check_local_link_health", {
+      authorized_network: true,
+      request: { action: "wifi-count", id },
+    });
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("4");
+  expect(await query(["*1", "*F"])).toMatch(/^Error/);
+  expect(await query(["*1", "*2"])).toBe('{"observations":0}');
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    ":local sample [/interface wifi dashboard show-clients interface=*1,*2 duration=1s proplist=conn,disconn,fail as-value]; :put [:len $sample]",
+  );
+  expect(await query("all")).toBe('{"observations":4}');
+  expect(command.mock.calls.at(-1)?.[0]).not.toContain("interface=");
+});
 test("RoMON ping and mesh status use only bounded options for one known peer", async () => {
   const name = "check_local_link_health";
   const mac = "02:11:22:33:44:55";

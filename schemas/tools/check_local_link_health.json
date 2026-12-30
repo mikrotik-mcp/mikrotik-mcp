@@ -112,9 +112,27 @@
               "const": "wifi-count"
             },
             "id": {
-              "type": "string",
-              "pattern": "^\\*[0-9A-Fa-f]+$",
-              "description": "Stable .id from a fresh device listing, never a row number"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\*[0-9A-Fa-f]+$",
+                  "description": "Stable .id from a fresh device listing, never a row number"
+                },
+                {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                {
+                  "type": "string",
+                  "const": "all"
+                }
+              ],
+              "description": "One /interface/wifi .id, a list of distinct IDs, or all to include every Wi-Fi interface."
             }
           },
           "required": ["action", "id"],

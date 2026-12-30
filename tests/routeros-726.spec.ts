@@ -4353,16 +4353,6 @@ test.each([
     "numbers=*A event=failed once",
   ],
   ["/interface/wifi/dashboard/show", {}, "interface=*A once"],
-  [
-    "/interface/wifi/dashboard/show-logs",
-    { authorized_network: true, event: "connected" },
-    "interface=*A event=connected proplist=time,event,reason,signal,rx-bytes,tx-bytes without-paging",
-  ],
-  [
-    "/interface/wifi/dashboard/show-clients",
-    { authorized_network: true },
-    "interface=*A proplist=conn,disconn,fail without-paging",
-  ],
 ] as const)("bounds %s and checks the actual parent", async (action, filters, expected) => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("ok password=hidden");
   const result = await run("read_routeros_dashboard", {
@@ -4377,6 +4367,95 @@ test.each([
   );
   expect(command.mock.calls[1]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")} ${expected}`);
   expect(result).not.toContain("hidden");
+});
+
+test.each([
+  ["show-clients", "conn,disconn,fail", { conn: 3, fail: 1 }],
+  ["show-logs", "time,event,reason,signal,rx-bytes,tx-bytes", { event: "failed", signal: -60 }],
+] as const)(
+  "Wi-Fi %s reads the selected fields and distinguishes an empty history from failure",
+  async (suffix, fields, row) => {
+    const action = `/interface/wifi/dashboard/${suffix}`;
+    const name = "read_routeros_dashboard";
+    const filters = {
+      action,
+      authorized_network: true,
+      address: "02:11:22:33:44:55",
+      bssid: "02:11:22:33:44:66",
+      event: "failed",
+      time: "6h",
+      time_start: "2026-03-01T10:00:00",
+      time_end: "2026-03-02",
+    };
+    const request = { ...filters, id: ["*A", "*B"] };
+    command
+      .mockResolvedValueOnce("2")
+      .mockResolvedValueOnce(
+        JSON.stringify([{ ...row, address: "hidden", "dhcp-hostname": "private" }]),
+      );
+    const response = await run(name, { request });
+    expect(typeof response === "string" && JSON.parse(response)).toEqual(
+      Object.fromEntries(Object.entries(row).map(([k, v]) => [k, String(v)])),
+    );
+    expect(command.mock.calls[0]?.[0]).toBe(
+      "/interface wifi print count-only where .id=*A or .id=*B",
+    );
+    expect(command.mock.calls[1]?.[0]).toBe(
+      `:put [:serialize to=json options=json.no-string-conversion value=[/interface wifi dashboard ${suffix} interface=*A,*B address=02:11:22:33:44:55 bssid=02:11:22:33:44:66 event=failed time=6h time-start="2026-03-01 10:00:00" time-end=2026-03-02 duration=1s as-value proplist=${fields}]]`,
+    );
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("null");
+    expect(await run(name, { request: { ...request, id: "*A" } })).toContain("No matching");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("interface=*A ");
+    command.mockResolvedValueOnce(JSON.stringify(Array.from({ length: 500 }, () => row)));
+    const full = await run(name, { request: { ...request, id: "all" } });
+    if (typeof full !== "string") throw new TypeError("Missing dashboard output");
+    expect(full.length).toBeLessThanOrEqual(8192);
+    expect(full).toMatch(/\n\[truncated\]$/);
+    expect(() =>
+      full
+        .split("\n")
+        .slice(0, -1)
+        .forEach((line) => JSON.parse(line)),
+    ).not.toThrow();
+    for (const raw of ["", "failure: no permissions", "invalid json", '[{"address":"private"}]']) {
+      command.mockResolvedValueOnce(raw);
+      expect(await run(name, { request: { ...request, id: "all" } })).toMatch(/^Error/);
+      expect(command.mock.calls.at(-1)?.[0]).not.toContain("interface=");
+    }
+    for (const change of [
+      { id: [] },
+      { id: ["*3;quit"] },
+      { id: "*A,*B" },
+      { authorized_network: false },
+      { time: "-1h" },
+      { time: "4294967296s" },
+      { time_start: "2026-02-29" },
+      { time_end: "2026-03-01 25:00:00" },
+    ])
+      await expect(run(name, { request: { ...request, ...change } })).rejects.toThrow();
+    command.mockClear();
+    expect(
+      await run(name, { request: { ...request, time_start: "2026-03-02 00:00:00.001" } }),
+    ).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("Wi-Fi interface selection checks every target and only all omits the filter", async () => {
+  const show = (id: unknown) =>
+    run("read_routeros_dashboard", { request: { action: "/interface/wifi/dashboard/show", id } });
+  await expect(show(undefined)).rejects.toThrow();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("ifaces: 2")
+    .mockResolvedValueOnce("ifaces: 3");
+  expect(await show(["*1", "*01"])).toMatch(/^Error/);
+  expect(await show(["*1", "*2"])).toBe("ifaces: 2");
+  expect(await show("all")).toBe("ifaces: 3");
+  expect(command.mock.calls.slice(-2).map(([c]) => c)).toEqual([
+    "/interface wifi dashboard show interface=*1,*2 once",
+    "/interface wifi dashboard show once",
+  ]);
 });
 
 test("Wi-Fi log and client queries require explicit network authorization", async () => {

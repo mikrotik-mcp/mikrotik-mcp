@@ -285,8 +285,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/pwr-line/configure": "plc-cco-selection-mode network-key network-password",
   "/interface/pwr-line/upgrade-firmware": "firmware-file pib-file",
   "/interface/wifi/dashboard/show": "interface once",
-  "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters}`,
-  "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters}`,
+  "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters} duration as-value proplist`,
+  "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters} duration as-value proplist`,
   "/ip/hotspot/setup":
     "interface address masq pool ssl-cert passphrase smtp-server use-dnscache dns-server dns-name username password",
   "/ip/dhcp-server/setup": "interface network gateway relay ippool send-dns dns-servers lease-time",

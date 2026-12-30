@@ -9907,7 +9907,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. Except for the system dashboard, supply a fresh stable ID of the Wi-Fi interface or CMR row. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
+      "description": "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9933,9 +9933,27 @@
                     "const": "/interface/wifi/dashboard/show"
                   },
                   "id": {
-                    "type": "string",
-                    "pattern": "^\\*[0-9A-Fa-f]+$",
-                    "description": "Stable .id from a fresh device listing, never a row number"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\*[0-9A-Fa-f]+$",
+                        "description": "Stable .id from a fresh device listing, never a row number"
+                      },
+                      {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^\\*[0-9A-Fa-f]+$",
+                          "description": "Stable .id from a fresh device listing, never a row number"
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "const": "all"
+                      }
+                    ],
+                    "description": "One /interface/wifi .id, a list of distinct IDs, or all to include every Wi-Fi interface."
                   }
                 },
                 "required": ["action", "id"],
@@ -9949,9 +9967,27 @@
                     "const": "/interface/wifi/dashboard/show-logs"
                   },
                   "id": {
-                    "type": "string",
-                    "pattern": "^\\*[0-9A-Fa-f]+$",
-                    "description": "Stable .id from a fresh device listing, never a row number"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\*[0-9A-Fa-f]+$",
+                        "description": "Stable .id from a fresh device listing, never a row number"
+                      },
+                      {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^\\*[0-9A-Fa-f]+$",
+                          "description": "Stable .id from a fresh device listing, never a row number"
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "const": "all"
+                      }
+                    ],
+                    "description": "One /interface/wifi .id, a list of distinct IDs, or all to include every Wi-Fi interface."
                   },
                   "authorized_network": {
                     "type": "boolean",
@@ -9974,17 +10010,20 @@
                   "time": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 32
+                    "maxLength": 32,
+                    "description": "Look back by this RouterOS interval, e.g. 6h."
                   },
                   "time_start": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "description": "Router-local date or time, e.g. 2026-03-01 09:00:00."
                   },
                   "time_end": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "description": "Router-local date or time, e.g. 2026-03-01 09:00:00."
                   }
                 },
                 "required": ["action", "id", "authorized_network"],
@@ -9998,9 +10037,27 @@
                     "const": "/interface/wifi/dashboard/show-clients"
                   },
                   "id": {
-                    "type": "string",
-                    "pattern": "^\\*[0-9A-Fa-f]+$",
-                    "description": "Stable .id from a fresh device listing, never a row number"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\*[0-9A-Fa-f]+$",
+                        "description": "Stable .id from a fresh device listing, never a row number"
+                      },
+                      {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^\\*[0-9A-Fa-f]+$",
+                          "description": "Stable .id from a fresh device listing, never a row number"
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "const": "all"
+                      }
+                    ],
+                    "description": "One /interface/wifi .id, a list of distinct IDs, or all to include every Wi-Fi interface."
                   },
                   "authorized_network": {
                     "type": "boolean",
@@ -10023,17 +10080,20 @@
                   "time": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 32
+                    "maxLength": 32,
+                    "description": "Look back by this RouterOS interval, e.g. 6h."
                   },
                   "time_start": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "description": "Router-local date or time, e.g. 2026-03-01 09:00:00."
                   },
                   "time_end": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "description": "Router-local date or time, e.g. 2026-03-01 09:00:00."
                   }
                 },
                 "required": ["action", "id", "authorized_network"],
@@ -12055,9 +12115,27 @@
                     "const": "wifi-count"
                   },
                   "id": {
-                    "type": "string",
-                    "pattern": "^\\*[0-9A-Fa-f]+$",
-                    "description": "Stable .id from a fresh device listing, never a row number"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\*[0-9A-Fa-f]+$",
+                        "description": "Stable .id from a fresh device listing, never a row number"
+                      },
+                      {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^\\*[0-9A-Fa-f]+$",
+                          "description": "Stable .id from a fresh device listing, never a row number"
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "const": "all"
+                      }
+                    ],
+                    "description": "One /interface/wifi .id, a list of distinct IDs, or all to include every Wi-Fi interface."
                   }
                 },
                 "required": ["action", "id"],

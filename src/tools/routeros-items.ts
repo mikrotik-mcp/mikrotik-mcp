@@ -30,7 +30,7 @@ import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registr
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
-import { parseKeyValues } from "../core/routeros-parse";
+import { parseKeyValues, parseRouterosDate } from "../core/routeros-parse";
 import { modemDiagnostic, routerDateTime, wifiSsid } from "../core/schema";
 
 export const stableId = z
@@ -45,6 +45,13 @@ async function countById(path: string, id: string, ctx: ToolContext, filter?: st
   if (filter) check.raw("and").raw(filter);
   const result = (await executeMikrotikCommand(check.build(), ctx)).trim();
   return result === "1" ? 1 : result === "0" ? 0 : null;
+}
+
+/** RouterOS silently drops unknown selectors and treats *1 and *01 as one row. */
+async function hasDistinctRows(path: string, ids: string[], ctx: ToolContext) {
+  const check = new Cmd(`${path} print count-only where`).set(".id", ids[0]!);
+  for (const id of ids.slice(1)) check.raw("or").set(".id", id);
+  return (await executeMikrotikCommand(check.build(), ctx)).trim() === String(ids.length);
 }
 
 const stateInput = {
@@ -880,6 +887,21 @@ async function sendTrap(
 }
 
 const linkMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
+const wifiDashboardId = z
+  .union([stableId, z.array(stableId).min(1), z.literal("all")])
+  .describe(
+    "One /interface/wifi .id, a list of distinct IDs, or all to include every Wi-Fi interface.",
+  );
+
+/** Only an explicit all may omit the Wi-Fi interface filter. */
+async function selectDashboardInterfaces(cmd: Cmd, id: string | string[], ctx: ToolContext) {
+  if (id === "all") return true;
+  const ids = Array.isArray(id) ? id : [id];
+  if (!(await hasDistinctRows("/interface wifi", ids, ctx))) return false;
+  cmd.set("interface", ids.join(","));
+  return true;
+}
+
 const linkCheckInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("romon-count") }),
@@ -898,7 +920,7 @@ const linkCheckInput = {
     }),
     z.strictObject({ action: z.literal("pppoe-count"), id: stableId }),
     z.strictObject({ action: z.literal("w60g-count"), id: stableId }),
-    z.strictObject({ action: z.literal("wifi-count"), id: stableId }),
+    z.strictObject({ action: z.literal("wifi-count"), id: wifiDashboardId }),
   ]),
   authorized_network: z.literal(true),
 };
@@ -912,19 +934,53 @@ const wifiLogFilters = {
   time_start: z.string().trim().min(1).max(40).optional(),
   time_end: z.string().trim().min(1).max(40).optional(),
 };
+/** RouterOS accepts impossible dates such as February 31. Check the calendar before filtering. */
+function wifiLogDate(value: string) {
+  const stamp = value.replace(
+    /^(\d{4})-(\d{1,2})-(\d{1,2})/,
+    (_, y, m, d) => `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`,
+  );
+  const fraction = /:\d\d:\d\d\.(\d{1,9})$/.exec(stamp)?.[1];
+  const ms = parseRouterosDate(fraction ? stamp.slice(0, -fraction.length - 1) : stamp);
+  return ms === null ? null : BigInt(ms) * 1000000n + BigInt((fraction ?? "").padEnd(9, "0"));
+}
+const wifiTimeBound = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .refine((v) => z.iso.time().safeParse(v).success || wifiLogDate(v) !== null)
+  .describe("Router-local date or time, e.g. 2026-03-01 09:00:00.")
+  .optional();
+const wifiDashboardFilters = {
+  ...wifiLogFilters,
+  time: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .refine((v) => {
+      const ns = routerOSDurationNanos(v);
+      return ns !== null && ns <= 4294967295000000000n;
+    })
+    .describe("Look back by this RouterOS interval, e.g. 6h.")
+    .optional(),
+  time_start: wifiTimeBound,
+  time_end: wifiTimeBound,
+};
 const dashboardInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("/system/dashboard/show") }),
-    z.strictObject({ action: z.literal("/interface/wifi/dashboard/show"), id: stableId }),
+    z.strictObject({ action: z.literal("/interface/wifi/dashboard/show"), id: wifiDashboardId }),
     z.strictObject({
       action: z.literal("/interface/wifi/dashboard/show-logs"),
-      id: stableId,
-      ...wifiLogFilters,
+      id: wifiDashboardId,
+      ...wifiDashboardFilters,
     }),
     z.strictObject({
       action: z.literal("/interface/wifi/dashboard/show-clients"),
-      id: stableId,
-      ...wifiLogFilters,
+      id: wifiDashboardId,
+      ...wifiDashboardFilters,
     }),
     z.strictObject({
       action: z.literal("/cmr/device/wifi-logs"),
@@ -1404,24 +1460,29 @@ export const itemTools: ToolModule = [
     title: "Read a RouterOS dashboard or CMR device list",
     annotations: READ,
     description:
-      "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. Except for the system dashboard, supply a fresh stable ID of the Wi-Fi interface or CMR row. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
+      "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. For Wi-Fi use id with one stable ID, a list of IDs or all. Use a single stable ID for CMR rows. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
     inputSchema: dashboardInput,
     async handler(input, ctx) {
       const { request: r } = z.object(dashboardInput).parse(input);
       const cmd = new Cmd(cliMenu(r.action));
+      if ("time_start" in r && r.action !== "/cmr/device/wifi-logs" && r.time_start && r.time_end) {
+        const start = wifiLogDate(r.time_start),
+          end = wifiLogDate(r.time_end);
+        if (start !== null && end !== null && start > end)
+          return "Error: time_start is after time_end.";
+      }
       if (r.action === "/cmr/device/wifi-logs" && Boolean(r.id) === Boolean(r.labels))
         return "Error: Choose one CMR ID or labels.";
       if ("id" in r && r.id) {
-        const wifi = r.action.startsWith("/interface/wifi/");
-        const path = wifi
-          ? "/interface wifi"
-          : cliMenu(r.action.slice(0, r.action.lastIndexOf("/")));
-        if ((await countById(path, r.id, ctx)) !== 1)
-          return "Error: Expected one dashboard target.";
-        cmd.set(
-          wifi ? "interface" : r.action === "/cmr/device/wifi-logs" ? "numbers" : "number",
-          r.id,
-        );
+        if (r.action.startsWith("/interface/wifi/")) {
+          if (!(await selectDashboardInterfaces(cmd, r.id, ctx)))
+            return "Error: Select distinct Wi-Fi interfaces from a fresh listing.";
+        } else {
+          const path = cliMenu(r.action.slice(0, r.action.lastIndexOf("/")));
+          if (typeof r.id !== "string" || (await countById(path, r.id, ctx)) !== 1)
+            return "Error: Expected one dashboard target.";
+          cmd.set(r.action === "/cmr/device/wifi-logs" ? "numbers" : "number", r.id);
+        }
       }
       if (r.action === "/cmr/device/wifi-logs") cmd.opt("labels", r.labels);
       switch (r.action) {
@@ -1439,14 +1500,30 @@ export const itemTools: ToolModule = [
             .opt("bssid", r.bssid)
             .opt("event", r.event)
             .opt("time", r.time)
-            .opt("time-start", r.time_start)
-            .opt("time-end", r.time_end);
+            .opt("time-start", r.time_start?.replace(/(\d)T(\d)/, "$1 $2"))
+            .opt("time-end", r.time_end?.replace(/(\d)T(\d)/, "$1 $2"));
           break;
       }
-      if (r.action === "/interface/wifi/dashboard/show-clients")
-        cmd.set("proplist", "conn,disconn,fail");
-      if (r.action === "/interface/wifi/dashboard/show-logs")
-        cmd.set("proplist", "time,event,reason,signal,rx-bytes,tx-bytes");
+      if (
+        r.action === "/interface/wifi/dashboard/show-clients" ||
+        r.action === "/interface/wifi/dashboard/show-logs"
+      ) {
+        const fields = r.action.endsWith("show-clients")
+          ? ["conn", "disconn", "fail"]
+          : ["time", "event", "reason", "signal", "rx-bytes", "tx-bytes"];
+        // These dashboards stream even on an empty table. The time filter does not stop them.
+        const rows = await projectedRows(cmd.set("duration", "1s"), fields, ctx);
+        if (!rows) return "Error: Dashboard unavailable. Verify package and target.";
+        if (!rows.length) return "No matching Wi-Fi dashboard entries.";
+        const notice = "[truncated]";
+        let text = "";
+        for (const row of rows) {
+          const line = redactSecrets(JSON.stringify(row));
+          if (text.length + line.length + 1 + notice.length > 8192) return text + notice;
+          text += `${line}\n`;
+        }
+        return text.trimEnd();
+      }
       if (r.action.endsWith("/show") || r.action === "/cmr/device/wifi-logs") cmd.raw("once");
       else cmd.raw("without-paging");
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
@@ -1861,9 +1938,7 @@ export const itemTools: ToolModule = [
         if ((await executeMikrotikCommand(usb.build(), ctx)).trim() !== "1")
           return "Error: Select one available USB component.";
       } else if (additional_disk_ids) {
-        const check = new Cmd("/disk print count-only where").set(".id", id);
-        for (const other of additional_disk_ids) check.raw("or").set(".id", other);
-        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== String(ids.length))
+        if (!(await hasDistinctRows(menu, ids, ctx)))
           return "Error: Select distinct accessible disks from a fresh listing.";
       } else if ((await countById(menu, id, ctx)) !== 1)
         return "Error: Select one accessible component.";
@@ -2431,15 +2506,13 @@ export const itemTools: ToolModule = [
     inputSchema: linkCheckInput,
     async handler(input, ctx) {
       const { request: r } = z.object(linkCheckInput).parse(input);
-      if ("id" in r) {
+      if ("id" in r && r.action !== "wifi-count") {
         const menu =
           r.action === "mesh-status"
             ? "/interface mesh"
-            : r.action === "wifi-count"
-              ? "/interface wifi"
-              : r.action === "w60g-count"
-                ? "/interface w60g"
-                : "/interface";
+            : r.action === "w60g-count"
+              ? "/interface w60g"
+              : "/interface";
         if ((await countById(menu, r.id, ctx)) !== 1) return "Error: Verify local interface.";
       }
       let cmd: Cmd;
@@ -2464,7 +2537,10 @@ export const itemTools: ToolModule = [
             .set("proplist", "status,time");
           break;
         case "wifi-count":
-          cmd = new Cmd("/interface wifi dashboard show-clients").set("interface", r.id);
+          cmd = new Cmd("/interface wifi dashboard show-clients");
+          if (!(await selectDashboardInterfaces(cmd, r.id, ctx)))
+            return "Error: Verify local interface.";
+          cmd.set("duration", "1s").set("proplist", "conn,disconn,fail");
           break;
         case "w60g-count":
           cmd = new Cmd("/interface w60g scan").raw(r.id).set("duration", "3s");

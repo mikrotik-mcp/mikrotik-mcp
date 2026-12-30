@@ -28,6 +28,26 @@ overrides take precedence. Missing fields mean unavailable evidence, not an open
 network or a zero value; disabled/inactive radios may have no current channel.
 Permission and transport failures are errors, not a reason to guess another stack.
 
+## Select Wi-Fi interfaces on the dashboard
+
+Use `read_routeros_dashboard` with [`show`](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show/) for the Wi-Fi summary. Set `request.id` to one stable ID from `/interface/wifi`, a list of IDs, or `"all"` to include every interface. RouterOS can skip a missing ID silently. The tool checks the full list before requesting the dashboard.
+
+For an authorized network, [`show-logs`](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show-logs/) returns connection events and [`show-clients`](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show-clients/) returns per-client counts. Both require `request.authorized_network` and limit the fields returned. For example, to review failed connections on two interfaces over the last six hours, use this request.
+
+```json
+{
+  "request": {
+    "action": "/interface/wifi/dashboard/show-logs",
+    "id": ["*3", "*5"],
+    "authorized_network": true,
+    "event": "failed",
+    "time": "6h"
+  }
+}
+```
+
+`time` sets the lookback period. For a fixed range use `time_start` and `time_end` in router-local time, such as `2026-03-01 09:00:00`. The tool samples the dashboard for one second. An empty history means no matching entries were returned. For a count alone, use `check_local_link_health` with `request.action="wifi-count"`, the same `request.id` selection and `authorized_network=true` at the top level.
+
 ## RF surveys require approval
 
 `scan_wifi_channels(interface, duration=5, confirm=true)` uses modern
