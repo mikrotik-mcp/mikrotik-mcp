@@ -10,7 +10,7 @@ import { webProxyTools } from "../tools/web-proxy";
 import { readOperationBody, DashboardInputError } from "./bounded-request";
 import { clientError, errorResponse } from "./http-error";
 import { recordToolCall } from "./recorder";
-import { PROXY_RANGES } from "./web-proxy-history";
+import { PROXY_RANGES, canReadProxyUpload } from "./web-proxy-history";
 import type { ProxyHistory, ProxyRange } from "./web-proxy-history";
 
 const json = (body: unknown, status = 200) =>
@@ -42,6 +42,14 @@ export async function webProxyRoutes(req: Request, url: URL, history?: ProxyHist
     const action = url.pathname.slice("/api/web-proxy/".length);
     if (req.method === "GET") {
       ctx.risk = "READ";
+      if (action === "usage") {
+        requireAccess(device, "monitor_web_proxy", "READ");
+        const interval = url.searchParams.get("interval") ?? "daily";
+        if (interval !== "daily" && interval !== "monthly")
+          throw new DashboardInputError(400, "Unknown usage interval.");
+        if (!history) throw new DashboardInputError(503, "Proxy history storage is unavailable.");
+        return json(history.usage(device, interval, canReadProxyUpload(device)));
+      }
       if (action === "history") {
         requireAccess(device, "monitor_web_proxy", "READ");
         const range = url.searchParams.get("range") ?? "1h";

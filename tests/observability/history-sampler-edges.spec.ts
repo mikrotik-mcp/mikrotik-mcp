@@ -215,3 +215,34 @@ test("WhatsApp counters reject anonymous access and ignore duplicate signals wit
     db.close();
   }
 });
+
+test("HTTP proxy sampler keeps download history with restricted upload access", async () => {
+  configure({ lab: {} });
+  const history = { record: vi.fn(), prune: vi.fn() };
+  const monitor = "requests: 2\nuptime: 1h\nreceived-from-servers: 1KiB\nsent-to-clients: 2KiB";
+  mocks.command
+    .mockResolvedValueOnce(monitor)
+    .mockResolvedValueOnce("10.0.0.1\r\n*72 10.0.0.1 144 tcp false false false\r\n2w3d17:30:42\r\n")
+    .mockResolvedValue(monitor);
+  const stop = startProxySampler(history as never);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(history.record).toHaveBeenCalledWith(
+      "lab",
+      expect.objectContaining({
+        sent: 2048,
+        upload: { "10.0.0.1/*72": 144 },
+        routerUptime: 1531842,
+      }),
+    );
+    mocks.access.mockImplementation((_: unknown, name: string) => {
+      if (name === "get_firewall_rule_counters") throw new Error("blocked");
+    });
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(mocks.command).toHaveBeenCalledTimes(3);
+    expect(history.record.mock.calls[1][1].upload).toBeUndefined();
+    expect(history.record.mock.calls[1][1].sent).toBe(2048);
+  } finally {
+    stop();
+  }
+});

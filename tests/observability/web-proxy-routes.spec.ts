@@ -100,3 +100,23 @@ test("the proxy editor preserves additional ports across CRLF continuation lines
   expect((await request("settings?device=home", { port: "8128,8181" })).status).toBe(200);
   expect(run.mock.calls[1]?.[0]).toBe("/ip proxy set port=8128,8181");
 });
+
+test("calendar usage checks access on local reads and hides upload without firewall permission", async () => {
+  const usage = vi.fn(() => ({ rows: [] }));
+  const url = new URL("http://localhost/api/web-proxy/usage?device=home&interval=monthly");
+  const get = () => webProxyRoutes(new Request(url), url, { usage } as never);
+  expect((await get())?.status).toBe(200);
+  expect(usage).toHaveBeenLastCalledWith("home", "monthly", true);
+  vi.mocked(assertDeviceAccess).mockImplementation((_, tool) => {
+    if (tool === "get_firewall_rule_counters") throw new Error("denied");
+  });
+  await get();
+  expect(usage).toHaveBeenLastCalledWith("home", "monthly", false);
+  url.searchParams.set("interval", "bad");
+  expect((await get())?.status).toBe(400);
+  vi.mocked(assertDeviceAccess).mockImplementation(() => {
+    throw new Error("denied");
+  });
+  expect((await get())?.status).toBe(403);
+  expect(run).not.toHaveBeenCalled();
+});

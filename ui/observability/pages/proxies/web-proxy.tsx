@@ -2,7 +2,17 @@ import { ProxyDevice, useProxyRead } from "./proxy-board";
 import { useRef, useState } from "react";
 import { Plus, Router, Settings2, Trash2 } from "lucide-react";
 import { postJson } from "../../services/api";
-import { Checkbox, DetailList, Field, Segmented, Switch, TextInput } from "../../kit";
+import {
+  Checkbox,
+  DetailList,
+  Field,
+  RowDrawer,
+  RowMenu,
+  RowMore,
+  Segmented,
+  Switch,
+  TextInput,
+} from "../../kit";
 import { TrafficChart } from "../interfaces/interfaces";
 import {
   Metric,
@@ -77,6 +87,192 @@ function matchSummary(r: Rule) {
     ]
       .filter(Boolean)
       .join(" · ") || "Any request"
+  );
+}
+
+const periods = [
+  { value: "daily", label: "Daily" },
+  { value: "monthly", label: "Monthly" },
+] as const;
+function ProxyUsage({ path }: { path: string }) {
+  const [interval, setIntervalName] = useState<"daily" | "monthly">("daily");
+  const [offset, setOffset] = useState(0);
+  const [period, setPeriod] = useState<string | null>(null);
+  const { data, error } = useProxyRead<ReturnType<ProxyHistory["usage"]>>(
+    `${path}&interval=${interval}`,
+    0,
+    15000,
+  );
+  const rows = data?.rows.slice(offset, offset + 7) ?? [];
+  const detail = data?.rows.find((row) => row.period === period);
+  const max = Math.max(1, ...rows.flatMap((r) => [r.upload ?? 0, r.download]));
+  return (
+    <MonitorPanel
+      title="Data usage"
+      description={
+        data
+          ? `Calendar periods in ${data.timezone} · Saved across router restarts`
+          : "Upload to upstream servers and download to clients"
+      }
+      extra={
+        <Segmented
+          label="Usage period"
+          value={interval}
+          options={periods}
+          onChange={(v) => {
+            setIntervalName(v);
+            setOffset(0);
+          }}
+        />
+      }
+    >
+      {error && <p role="alert">{error}</p>}
+      {rows.length ? (
+        <>
+          <table
+            className="w-full table-fixed text-right text-sm tabular-nums"
+            aria-label="HTTP proxy data usage"
+          >
+            <thead className="text-xs text-muted-foreground">
+              <tr>
+                <th className="pb-2 text-left">{interval === "daily" ? "Day" : "Month"}</th>
+                <th className="pb-2">Upload</th>
+                <th className="pb-2">Download</th>
+                <th className="w-8">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((row) => (
+                <RowMenu
+                  key={row.period}
+                  title={row.period}
+                  sub="HTTP proxy data usage"
+                  onOpen={() => setPeriod(row.period)}
+                  copies={[
+                    { label: "Download bytes", value: String(row.download) },
+                    ...(row.upload === null
+                      ? []
+                      : [{ label: "Upload bytes", value: String(row.upload) }]),
+                  ]}
+                >
+                  <tr
+                    className="cursor-pointer hover:bg-muted"
+                    onClick={() => setPeriod(row.period)}
+                  >
+                    <th scope="row" className="py-2 text-left font-medium">
+                      <button
+                        type="button"
+                        className="text-left"
+                        aria-label={`Usage details for ${row.period}`}
+                      >
+                        {row.period}
+                        {!!row.partial && <span aria-label="Partial data"> *</span>}
+                      </button>
+                    </th>
+                    {(["upload", "download"] as const).map((key) => {
+                      const bytes = row[key];
+                      return (
+                        <td key={key} className="py-2 pl-2">
+                          <div className="flex items-center justify-end gap-3">
+                            <span
+                              aria-hidden
+                              className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-muted sm:block"
+                            >
+                              {bytes !== null && (
+                                <span
+                                  className="block h-full rounded-full"
+                                  style={{
+                                    width: `${(bytes / max) * 100}%`,
+                                    background: key === "upload" ? "var(--brand)" : "var(--sig)",
+                                  }}
+                                />
+                              )}
+                            </span>
+                            <span
+                              className="sm:min-w-20"
+                              title={
+                                bytes === null ? "Unavailable" : `${bytes.toLocaleString()} bytes`
+                              }
+                            >
+                              {bytes === null ? "—" : formatBytes(bytes)}
+                            </span>
+                          </div>
+                        </td>
+                      );
+                    })}
+                    <td>
+                      <RowMore />
+                    </td>
+                  </tr>
+                </RowMenu>
+              ))}
+            </tbody>
+          </table>
+          <div className="monitor-foot flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Upload includes TCP/IP overhead. {rows.some((r) => r.partial) && "* Partial data. "}
+              {rows.some((r) => r.upload === null) && "— No upload measurement."}
+            </span>
+            {(data?.rows.length ?? 0) > 7 && (
+              <div className="flex gap-2">
+                <MonitorButton size="sm" disabled={!offset} onClick={() => setOffset(offset - 7)}>
+                  Newer
+                </MonitorButton>
+                <MonitorButton
+                  size="sm"
+                  disabled={offset + 7 >= (data?.rows.length ?? 0)}
+                  onClick={() => setOffset(offset + 7)}
+                >
+                  Older
+                </MonitorButton>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        !error && (
+          <MonitorEmpty compact title={data ? "Waiting for usage samples" : "Loading data usage"}>
+            Usage starts after two counter readings.
+          </MonitorEmpty>
+        )
+      )}
+      {detail && (
+        <RowDrawer
+          open
+          onClose={() => setPeriod(null)}
+          label="HTTP proxy data usage"
+          title={detail.period}
+          meta={data?.timezone}
+        >
+          <DetailList
+            items={[
+              {
+                label: "Upload to servers",
+                value:
+                  detail.upload === null ? "Unavailable" : `${detail.upload.toLocaleString()} B`,
+                mono: true,
+              },
+              {
+                label: "Download to clients",
+                value: `${detail.download.toLocaleString()} B`,
+                mono: true,
+              },
+              {
+                label: "Recorded total",
+                value:
+                  detail.upload === null
+                    ? "Unavailable"
+                    : `${(detail.upload + detail.download).toLocaleString()} B`,
+                mono: true,
+              },
+              { label: "Coverage", value: detail.partial ? "Partial data" : "Observed intervals" },
+            ]}
+          />
+        </RowDrawer>
+      )}
+    </MonitorPanel>
   );
 }
 
@@ -183,7 +379,7 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
       {settings.error && <p role="alert">{settings.error}</p>}
       <MonitorPanel
         title="Proxy traffic"
-        description="Received from upstream servers and sent to clients."
+        description="Download traffic as it arrives from servers and leaves for clients."
         extra={
           <Segmented
             label="Traffic time range"
@@ -246,6 +442,7 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
           </div>
         )}
       </MonitorPanel>
+      <ProxyUsage path={path("usage")} />
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
         <MonitorPanel
           title="Listener"
