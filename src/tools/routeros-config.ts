@@ -1166,13 +1166,16 @@ const wifiRadioFields = {
 };
 const layoutCoordinate = integer(-2147483648, 2147483647).describe("Use a signed 32-bit integer.");
 const capsMtu = integer(32, 2290).describe("Use 32..2290 bytes.");
-const capsDataFields = {
-  mtu: capsMtu,
-  l2mtu: capsMtu,
+const bridgeAttachment = {
   "bridge-cost": integer(1, 200000000).describe("Use 1..200000000."),
   "bridge-horizon": integer(0, 4294967295)
     .or(z.literal("none"))
     .describe("Use none or 0..4294967295."),
+};
+const capsDataFields = {
+  mtu: capsMtu,
+  l2mtu: capsMtu,
+  ...bridgeAttachment,
   "vlan-id": integer(1, 4095).describe("Use VLAN ID 1..4095."),
 };
 const capsOverrides = Object.fromEntries(
@@ -1198,7 +1201,32 @@ const tunnelProperties = {
   mtu: numericField(tunnelMtu).describe(tunnelMtu.description!),
   keepalive: scalarText(tunnelKeepalive),
 };
+const vplsMtu = integer(32, 65535).describe(
+  "Use 32..65535 bytes. Interface mtu cannot exceed pw-l2mtu.",
+);
+const vplsFields = {
+  ...bridgeAttachment,
+  "bridge-pvid": bridgeVid,
+  "pw-l2mtu": vplsMtu,
+};
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/interface/vpls": {
+    ...vplsFields,
+    mtu: vplsMtu,
+    "arp-timeout": scalarText(interfaceTimers["arp-timeout"]),
+    "cisco-static-id": uint32Field,
+    "vpls-id": z
+      .string()
+      .regex(/^[^:\s]+:[^:\s]+$/)
+      .describe("Use a tunnel ID such as 65000:1, 65000L:1 or 192.0.2.1:1. Omit cisco-static-id."),
+  },
+  "/routing/bgp/vpls": {
+    ...vplsFields,
+    "site-id": integer(0, 65535).describe("Use a site ID from 0 to 65535."),
+    "local-pref": uint32Field.describe(
+      "Use 0..4294967295. CHR 7.25.3 and 7.26rc4 accepted this property on disabled rows but did not return it on readback.",
+    ),
+  },
   "/interface/gre6": tunnelProperties,
   "/interface/ipipv6": tunnelProperties,
   "/interface/6to4": tunnelProperties,
@@ -3632,6 +3660,20 @@ async function applyFields(
   if (menu === "/ipv6/neighbor" || menu === "/ipv6/nd" || menu.startsWith("/ipv6/nd/")) {
     const problem = await checkNdProperties(ctx, menu, changes);
     if (problem) return problem;
+  }
+  if (menu === "/interface/vpls") {
+    if (changes["vpls-id"] !== undefined && changes["cisco-static-id"] !== undefined)
+      return "Error: Supply either vpls-id or cisco-static-id, never both.";
+    const fresh = spec === rowAddFields[menu] && !changes["copy-from"];
+    if (fresh && !String(changes.peer ?? "").trim()) return "Error: Supply the remote VPLS peer.";
+    if (fresh && !changes["vpls-id"] && changes["cisco-static-id"] === undefined)
+      return "Error: Supply a vpls-id or cisco-static-id.";
+    // Copies and edits inherit omitted sizes. Compare only known values.
+    const fallback = fresh ? 1500 : undefined;
+    const mtu = changes.mtu ?? fallback;
+    const pwMtu = changes["pw-l2mtu"] ?? fallback;
+    if (mtu !== undefined && pwMtu !== undefined && Number(mtu) > Number(pwMtu))
+      return "Error: mtu cannot exceed pw-l2mtu.";
   }
   if (menu === "/cmr/alert") {
     const issue = cmrConditionError(changes, !row && changes["copy-from"] === undefined);

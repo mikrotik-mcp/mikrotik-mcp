@@ -91,6 +91,11 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/interface/vpls" && spec === rowAddFields[menu])
+    return {
+      properties: { peer: "192.0.2.1", "cisco-static-id": 0 },
+      expected: "peer=192.0.2.1 cisco-static-id=0",
+    };
   if (menu === "/cmr/layout/node")
     return {
       properties: { layout: "Office", name: "N", "target-layout": "Other" },
@@ -7922,10 +7927,55 @@ test.each([
   ["/interface/bonding", { "up-delay": "500us" }],
   ["/interface/bonding", { "arp-ip-targets": "192.0.2.1,::1" }],
   ["/interface/vrrp", { version: 3, interval: "41s" }],
+  ["/interface/vpls", { "arp-timeout": "1500ms" }],
+  ["/interface/vpls", { "vpls-id": "65000:1:2" }],
+  ["/interface/vpls", { "bridge-cost": "200000001" }],
+  ["/interface/vpls", { mtu: 1501, "pw-l2mtu": "1500" }],
+  ["/interface/vpls", { "cisco-static-id": 4294967296 }],
+  ["/routing/bgp/vpls", { "site-id": "65536" }],
+  ["/routing/bgp/vpls", { "bridge-horizon": -1 }],
+  ["/routing/bgp/vpls", { "bridge-pvid": 4095 }],
+  ["/routing/bgp/vpls", { "pw-l2mtu": 31 }],
+  ["/routing/bgp/vpls", { "local-pref": "4294967296" }],
   ["/ip/dns", { "max-udp-packet-size": 511 }],
 ] as const)("reset validates %s before inspecting live properties", async (menu, properties) => {
   const args = resetSettingsFields[menu] ? { menu } : { menu, id: "*2" };
   expect(await run(resetTool, { ...args, properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("VPLS creation needs one tunnel ID and compatible default MTUs", async () => {
+  const menu = "/interface/vpls";
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "vpls-id": "65000:1" },
+    }),
+  ).toContain("peer");
+  for (const patch of [
+    {},
+    { "vpls-id": "65000:1", "cisco-static-id": 0 },
+    { "vpls-id": "65000:1", mtu: 1501 },
+    { "cisco-static-id": 0, "pw-l2mtu": "1499" },
+  ]) {
+    const properties = { peer: "192.0.2.1", ...patch };
+    expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toMatch(
+      /^Error: .*(vpls-id|pw-l2mtu)/,
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("VPLS edits compare both supplied sizes and expose the pseudowire limit", async () => {
+  for (const menu of ["/interface/vpls", "/routing/bgp/vpls"]) {
+    const field = "pw-l2mtu";
+    const hint = await run("describe_routeros_fields", { menu, field, operation: "set" });
+    expect(hint).toContain("32..65535");
+    const properties =
+      menu === "/interface/vpls" ? { mtu: "1500", [field]: 1499 } : { [field]: 65536 };
+    expect(
+      await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+    ).toContain("pw-l2mtu");
+  }
   expect(command).not.toHaveBeenCalled();
 });
 test.each(["host", "mdb", "port"])("bridge %s rejects reserved VLAN IDs on edit", async (kind) => {

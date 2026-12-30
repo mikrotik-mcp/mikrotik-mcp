@@ -1244,6 +1244,14 @@ For an ordinary port, use `reset_routeros_properties` with [`/interface/ethernet
 
 Even the generic reset changes underlying Ethernet settings. On CHR 7.26rc4 it changed `arp=reply-only` to `enabled` and `loop-protect=on` to `default`. Use `update_interface` for a targeted MTU or comment change. To retain Ethernet settings during a reset, use the Ethernet menu and specify them explicitly. The tool checks the port for each requested hardware option before writing. CHR accepts some unsupported options without storing them. Inspect omitted settings before enabling the port and check the negotiated link afterwards.
 
+## Configure VPLS tunnel IDs and MTUs
+
+For a new [VPLS interface](https://manual.mikrotik.com/docs/cli-reference/interface/vpls/), supply `peer` and exactly one of `vpls-id` or `cisco-static-id` in `add_routeros_item`. Set `mtu` and `pw-l2mtu` together when moving both beyond their 1500-byte defaults. Each accepts 32–65535 bytes and the interface MTU must fit inside the pseudowire MTU. Use whole seconds or `auto` for `arp-timeout`.
+
+Use `read_routeros_table` with `fields: ["name", "vpls-id"]` or with `id` and `value_name: "vpls-id"`. On RouterOS 7, both preserve a tunnel ID such as `65000:1`. For a single field, set `as_string: false` only if you need the native value, which RouterOS can interpret as a duration.
+
+Both this menu and [BGP VPLS](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/vpls/) accept bridge costs from 1 to 200000000, PVIDs from 1 to 4094 and a bridge horizon of `none` or 0–4294967295. BGP VPLS accepts a `site-id` from 0 to 65535. On disabled BGP VPLS rows, CHR 7.25.3 and 7.26rc4 accepted `local-pref` but omitted it from `get`, `print` and `export`. Verify the advertised preference separately on an active deployment.
+
 ## Configure bonding monitors and VRRP timers
 
 On [bonding interfaces](https://manual.mikrotik.com/docs/cli-reference/interface/bonding/), use whole milliseconds for `mii_interval`, `arp_interval`, `up_delay` and `down_delay`. Write `100ms` for a tenth of a second. A bare `100` means 100 seconds. The maximum is 4294967295ms. Only the active monitor requires a nonzero interval. ARP monitoring also needs 1–16 comma-separated IPv4 targets. To stop it and clear the targets together, pass `link_monitoring="none"` and `arp_ip_targets=""`. On reset, omitted settings revert to defaults, including MII monitoring and an empty ARP target list.

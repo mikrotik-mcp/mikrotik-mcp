@@ -155,6 +155,7 @@ function displayedTextField(menu: string, field: string) {
   // Native queue scalars are in thousandths. Simple queue pairs already include the decimal.
   if (menu === "/queue/tree") return field === "bucket-size";
   if (menu === "/queue/simple") return field === "total-bucket-size";
+  if (menu === "/interface/vpls") return field === "vpls-id";
   if (menu === "/routing/bgp/vpls")
     return ["rd", "export-route-targets", "import-route-targets"].includes(field);
   return (
@@ -1196,7 +1197,9 @@ export const inventoryTools: ToolModule = [
             .raw("as-string")
             .build();
           const value =
-            key === "rd" || key.endsWith("bucket-size") ? `[${get}]` : `[:toarray [${get}]]`;
+            key === "rd" || key === "vpls-id" || key.endsWith("bucket-size")
+              ? `[${get}]`
+              : `[:toarray [${get}]]`;
           const cell = `($selected->${quoted(key)})`;
           return `:if ([:typeof ${cell}]!="nil" && [:typeof ${cell}]!="nothing") do={ :set ${cell} ${value} }; `;
         })

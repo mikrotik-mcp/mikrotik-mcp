@@ -212,6 +212,27 @@ test.each([
   expect(result).not.toContain("redact");
   expect(command.mock.calls[0][0]).toContain(`proplist=${fields.join(",")}`);
 });
+test("VPLS preserves the tunnel ID as a scalar instead of a duration", async () => {
+  const menu = "/interface/vpls";
+  const id = "*A";
+  const field = "vpls-id";
+  command.mockResolvedValueOnce("value=65000:1");
+  expect(await run({ menu, id, value_name: field })).toContain("65000:1");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vpls-id as-string]");
+  command.mockResolvedValueOnce("value=386w6d08:01:00");
+  await run({ menu, id, value_name: field, as_string: false });
+  expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vpls-id]");
+  for (const options of [{ fields: [field] }, { id, get_all: true }]) {
+    const row = { ".id": id, [field]: "65000:1" };
+    command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [row] }));
+    const result = JSON.parse(z.string().parse(await run({ menu, ...options })));
+    if (options.get_all) expect(result.values).toEqual({ [field]: "65000:1" });
+    else expect(result.rows).toEqual([row]);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      ':set ($selected->"vpls-id") [/interface vpls get number=($item->".id") value-name=vpls-id as-string]',
+    );
+  }
+});
 test.each([
   ["/routing/bgp/evpn", "rd", "export.route-targets", "import.route-targets"],
   ["/routing/bgp/vpls", "rd", "export-route-targets", "import-route-targets"],
