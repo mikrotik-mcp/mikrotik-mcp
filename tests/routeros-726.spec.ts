@@ -8349,6 +8349,89 @@ test("handles pre-7.26 and CHR-specific get limitations", async () => {
   ).toContain("switch hardware");
 });
 
+test("grouped where preserves native precedence and scopes the whole expression before pagination", async () => {
+  const menu = "/interface/bridge",
+    name = "read_routeros_table";
+  await run(name, {
+    menu,
+    where: '(mtu>1450 || disabled) && (name~"^Lab(A|B)")=false',
+    count_only: true,
+    from: ["*3", "*5"],
+  });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/interface bridge print count-only where ((mtu>"1450" or disabled) and (name~"^Lab(A|B)")=false) and .id in {"*3";"*5"}',
+  );
+  command.mockResolvedValueOnce("1\n*4");
+  await run(name, {
+    menu,
+    where: "!((name=LabA or name=LabB) and !disabled) or .id=*4",
+    ids_only: true,
+  });
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'find where (!((name="LabA" or name="LabB") and !disabled) or .id=*4)',
+  );
+  await run(name, {
+    menu,
+    where: "name=LabA or name=LabB and disabled",
+    count_only: true,
+    id: "*4",
+  });
+  expect(command.mock.calls[2]?.[0]).toContain(
+    'where (name="LabA" or name="LabB" and disabled) and .id=*4',
+  );
+});
+test("where uses the same special columns and scoped values as ordinary filters", async () => {
+  const count = (menu: string, where: string) =>
+    run("read_routeros_table", { menu, where, count_only: true });
+  await count("/ip/dhcp-server/lease", "(server=all or server=Lab4) and status=waiting");
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'where (((!server or server=all) or server="Lab4") and status="waiting")',
+  );
+  await count("/ip/route", "!(192.0.2.5 in dst-address) and distance<=10");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'where (!(("192.0.2.5" in dst-address)) and distance<="10")',
+  );
+  await count("/interface/bridge", "mtu>1000 and !disabled");
+  expect(command.mock.calls[2]?.[0]).toContain('where mtu>"1000" and !disabled');
+  await count("/interface/bridge", "(.id=*A or .id=*B)");
+  expect(command.mock.calls[3]?.[0]).toContain("where ((.id=*A or .id=*B))");
+});
+test("malformed or unsupported where expressions never reach the device", async () => {
+  const name = "read_routeros_table",
+    menu = "/interface/bridge";
+  for (const where of [
+    "(name=x",
+    "name=x)",
+    "()",
+    "name=x (disabled)",
+    "name=x or ()",
+    "name=x ||",
+    "!(name=x) and",
+    "(name=x)=bad",
+    "name=x or (comment=secret)",
+    "(name=x) or [find]",
+    "!(name=$secret)",
+    '(name="x";:put 1)',
+    "!(name=x)\r\n:put 1",
+    "(.id=*A or .id=bad)",
+    `${"(".repeat(9)}disabled${")".repeat(9)}`,
+    Array.from({ length: 9 }, () => "running").join(" or "),
+  ]) {
+    expect(await run(name, { menu, where, count_only: true }), where).toMatch(/^Error:/);
+  }
+  for (const opts of [
+    { filters: [{ field: "name", value: "test" }] },
+    { filter_logic: "or" },
+    { id: "*A", value_name: "name" },
+  ]) {
+    expect(await run(name, { menu, where: "(running)", ...opts })).toMatch(/^Error:/);
+  }
+  expect(await run(name, { menu: "/system/script", where: "(name=Test or source~test)" })).toMatch(
+    /^Error:/,
+  );
+  expect(await run(name, { menu: "/ip/ipsec/installed-sa", where: "!(ESP)" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
 test("inventory applies comparisons before sorting and keeps row selectors outside OR", async () => {
   const menu = "/interface/bridge";
   const args = {

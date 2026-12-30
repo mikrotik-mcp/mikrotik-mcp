@@ -17,10 +17,8 @@
  */
 import type { InvocationExample } from "./registry";
 import { z } from "zod";
+import { tableFilters } from "./table-where";
 import {
-  tableFilter,
-  supportsTableFilter,
-  validDhcpStatus,
   dhcpIaid,
   dhcpDuid,
   dhcpBindingAddress,
@@ -702,67 +700,16 @@ export function inventoryTokens(head: string): string[] {
   return tokens;
 }
 
-/** Preserve complete public predicates. Dedicated equality inputs cannot represent OR or comparisons. */
-function tableFilters(where: string, allowed: readonly string[], menu: string, exactOnly = false) {
-  let id: string | undefined;
-  let logic: "and" | "or" | undefined;
-  const tests: string[] = [];
-  let start = 0;
-  // Quoted values can themselves contain logical operators.
-  for (const match of where.matchAll(/"[^"]*"|[ \t]+(and|or)[ \t]+|(&&|\|\|)/gi)) {
-    if (!match[1] && !match[2]) continue;
-    const join = match[1]?.toLowerCase() === "or" || match[2] === "||" ? "or" : "and";
-    if ((logic && logic !== join) || tests.length >= 8 || (exactOnly && join === "or")) return;
-    logic = join;
-    tests.push(where.slice(start, match.index));
-    start = match.index + match[0].length;
+/** Only the first unquoted where separates the menu from its predicates. */
+function splitWhere(command: string) {
+  for (const match of command.matchAll(/"[^"]*"|[ \t]where[ \t]/gi)) {
+    if (match[0].startsWith('"')) continue;
+    return [
+      command.slice(0, match.index),
+      command.slice(match.index + match[0].length).trim(),
+    ] as const;
   }
-  tests.push(where.slice(start));
-  const filters: z.infer<typeof tableFilter>[] = [];
-  for (const test of tests) {
-    const term = test.trim();
-    const flag =
-      /^(!?)([a-zA-Z][a-zA-Z0-9./-]*)$/.exec(term) ??
-      /^(!?)\$"(DHCP|HTTPS|[a-zA-Z][a-zA-Z0-9./-]* [a-zA-Z ]+)"$/.exec(term);
-    if (flag && allowed.includes(flag[2]!)) {
-      filters.push({ field: flag[2]!, value: !flag[1] });
-      continue;
-    }
-    const pair = /^([a-zA-Z0-9./-]+)\s*(!=|<=|>=|=|<|>|~)\s*(.*)$/.exec(term);
-    let field: string, operator: string, literal: string;
-    if (pair) {
-      field = pair[1]!;
-      operator = pair[2]!;
-      literal = pair[3]!;
-    } else {
-      const membership = /^("[^"]*"|[^"\s]+)\s+in\s+("[^"]*"|[^"\s]+)$/.exec(term);
-      if (!membership) return;
-      const left = membership[1]!;
-      const right = membership[2]!;
-      if (allowed.includes(left) === allowed.includes(right)) return;
-      [field, operator, literal] = allowed.includes(left)
-        ? [left, "in", right]
-        : [right, "contains", left];
-    }
-    const token = /^(?:"([^"\\$\r\n;]*)"|([A-Za-z0-9_.:@,%*/+-]+))$/.exec(literal);
-    if (!token || (exactOnly && operator !== "=")) return;
-    const value = token[1] ?? token[2]!;
-    if (field === ".id") {
-      if (id || operator !== "=" || logic === "or" || !validId(menu, value)) return;
-      id = value;
-      continue;
-    }
-    if (!allowed.includes(field)) return;
-    if (field === "status" && operator !== "~" && !validDhcpStatus(menu, value)) return;
-    const filter = tableFilter.safeParse(
-      operator === "=" ? { field, value } : { field, operator, value },
-    );
-    if (!filter.success) return;
-    filters.push(filter.data);
-  }
-  const matchAny = logic === "or";
-  if (filters.length <= 8 && filters.every((f) => supportsTableFilter(menu, f, matchAny)))
-    return { id, filters, matchAny };
+  return [command] as const;
 }
 
 /** Match a complete public get or find for both tool ranking and invocation examples. */
@@ -771,11 +718,10 @@ export function lookupSelection(
 ): { tool: string; args: InvocationExample } | undefined {
   if (/[;\r\n]/.test(query)) return;
   const text = query.trim();
-  const wrapped = /^:put[ \t]+\[([^[\]]+)\]$/i.exec(text);
+  const wrapped = /^:put[ \t]+\[((?:"[^"]*"|[^[\]"])+)\]$/i.exec(text);
   const command = (wrapped?.[1] ?? text).trim();
   if (!command.startsWith("/")) return;
-  const [head, where, extra] = command.split(/[ \t]where[ \t]/i, 3);
-  if (extra !== undefined) return;
+  const [head, where] = splitWhere(command);
   const tokens = inventoryTokens(head!);
   const op = tokens.findIndex((t) => /^(?:get|find)$/i.test(t));
   if (op < 2) return;
@@ -812,9 +758,12 @@ export function lookupSelection(
     if (where !== undefined) {
       const match = tableFilters(where, allowed, menu);
       if (!match) return;
-      if (match.id) args.id = match.id;
-      if (match.filters.length) args.filters = match.filters;
-      if (match.matchAny) args.filter_logic = "or";
+      if (match.render) args.where = where;
+      else {
+        if (match.id) args.id = match.id;
+        if (match.filters.length) args.filters = match.filters;
+        if (match.matchAny) args.filter_logic = "or";
+      }
     }
   } else {
     if (!valueName) return;
@@ -948,8 +897,8 @@ function isisPrintSelection(
 export function printSelection(
   query: string,
 ): { tool: string; args: InvocationExample } | undefined {
-  const [head, where, extra] = query.trim().split(/[ \t]where[ \t]/i, 3);
-  if (extra !== undefined || /[;\r\n]/.test(query)) return;
+  if (/[;\r\n]/.test(query)) return;
+  const [head, where] = splitWhere(query.trim());
   const tokens = inventoryTokens(head!);
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2) return;
@@ -1038,7 +987,8 @@ export function printSelection(
     if (!match || (match.id && args.from)) return;
     if (match.id) args.id = match.id;
     const { filters } = match;
-    if (match.matchAny) args.filter_logic = "or";
+    if (match.render) args.where = where;
+    else if (match.matchAny) args.filter_logic = "or";
     if (
       filters.some(
         ({ field }) =>
@@ -1096,7 +1046,7 @@ export function printSelection(
           },
         };
     }
-    if (filters.length) args.filters = filters;
+    if (!match.render && filters.length) args.filters = filters;
   }
   if (Object.keys(args).length === 1) return;
   if (menu === "/ip/firewall/calea" && (args.group_by || args.order_by)) return;

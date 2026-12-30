@@ -578,8 +578,10 @@ describe("find_tools", () => {
       "/certificate find where private-key",
       "/container get *A downloading/invalid",
       "/ip hotspot find where !https",
-      "/interface/ethernet/find where name=ether1 or running and disabled",
-      "/interface/ethernet/find where name=ether1 or .id=*A",
+      "/interface/ethernet/find where name=ether1 or (running and disabled",
+      "/interface/ethernet/find where name=ether1 or .id=bad",
+      "/system script find where name=ok or (source~secret and invalid)",
+      "/interface bridge print where (name=LabA or name=LabB) and [find]",
       "/interface bridge print where name=private and comment=hidden",
       "/interface bridge print where !disabled and comment~guest",
       "/interface bridge print where !disabled and name~[find]",
@@ -590,6 +592,7 @@ describe("find_tools", () => {
       "/interface/ethernet/find where disabled and !running and dynamic and name=x and mtu=5 and arp=x and type=y and mtu=6 and name=bad",
     ]) {
       const text = await run("find_tools", { query, limit: 1 });
+      expect(text).not.toContain('"where":');
       expect(text).not.toContain('"filters":');
       expect(text).not.toContain('"ids_only":true');
       expect(text).not.toContain('"value_name":');
@@ -645,6 +648,23 @@ describe("find_tools", () => {
     });
   });
   test.each([
+    [
+      "/interface/ethernet/find where name=ether1 or running and disabled",
+      { menu: "/interface/ethernet", ids_only: true, where: "name=ether1 or running and disabled" },
+    ],
+    [
+      "/interface/ethernet/find where name=ether1 or .id=*A",
+      { menu: "/interface/ethernet", ids_only: true, where: "name=ether1 or .id=*A" },
+    ],
+    ['/interface print where !(name="LabA")', { menu: "/interface", where: '!(name="LabA")' }],
+    [
+      '/interface bridge print count-only where (disabled or mtu>1450) and name!="WAN"',
+      {
+        menu: "/interface/bridge",
+        count_only: true,
+        where: '(disabled or mtu>1450) and name!="WAN"',
+      },
+    ],
     [
       "/interface/ethernet/find where name=ether1 or running",
       {

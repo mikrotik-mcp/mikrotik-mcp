@@ -8745,6 +8745,12 @@
               "additionalProperties": false
             }
           },
+          "where": {
+            "description": "Public RouterOS conditions without the where keyword. Use up to eight filters, parentheses, !, and, or, &&, || and group tests =true or =false. Omit filters and filter_logic. No scripts or substitutions.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
           "filter_logic": {
             "description": "Use 'and' (default) for all conditions or 'or' for any condition. Other selectors such as id and from always restrict the whole group.",
             "type": "string",

@@ -1763,7 +1763,7 @@ A copy can inherit the action. To replace it, send just the new action in `edit_
 | `/system script find where name="Daily"`            | `read_routeros_table`    | `{"menu":"/system/script","ids_only":true,"filters":[{"field":"name","value":"Daily"}]}` |
 | `/system script get number=*A value-name=run-count` | `read_routeros_table`    | `{"menu":"/system/script","id":"*A","value_name":"run-count"}`                           |
 
-Replace example IDs with the values returned by `find` on that device. In `print` and `find`, `where .id=*A` becomes the `id` selector. Any other supported conditions stay in `filters`. The [script repository](https://manual.mikrotik.com/docs/cli-reference/system/script/) supports explicit metadata fields `name`, `owner`, `policy`, `dont-require-permissions`, `run-count`, `last-started` and `invalid`. The inventory reader excludes source and comments. Nested expressions and compound scripts do not produce a field lookup example.
+Replace example IDs with the values returned by `find` on that device. In `print` and `find`, `where .id=*A` becomes the `id` selector. Simple comparisons use `filters`. Mixed, grouped or negated conditions use `where`. The [script repository](https://manual.mikrotik.com/docs/cli-reference/system/script/) supports explicit metadata fields `name`, `owner`, `policy`, `dont-require-permissions`, `run-count`, `last-started` and `invalid`. The inventory reader excludes source and comments. Compound scripts do not produce a field lookup example.
 
 For `/container print show-ids proplist=name,arch,stopped`, use `read_routeros_table` with `{"menu":"/container","fields":["name","arch","stopped"]}`. Each row includes its `.id`. Use `ids_only` for `find` or to group IDs with `group_by`.
 
@@ -1786,7 +1786,23 @@ For example, `/ip route print proplist=dst-address,distance where distance>=10 a
 
 - Use text values for [RouterOS comparisons](https://manual.mikrotik.com/docs/developer-guides/scripting/) with `=` (default), `!=`, `<`, `<=`, `>`, `>=` or `~` (pattern). Omit `operator` when using true for a flag or false for its negation.
 - Use `contains` for the reverse test, such as `192.0.2.5 in dst-address`. RouterOS determines membership. On CHR 7.25.3 and 7.26rc4, `41 in vlan-ids` did not match a row storing the range `41-43`.
-- `find_tools` translates a single series of `and` or `or` conditions. Mixed joins, nested expressions and alternatives containing `.id` have no automatic translation. For installed IPsec SAs use `and` with AH and ESP flags.
+- For installed IPsec SAs use simple `and` conditions with AH and ESP flags.
+
+### Group conditions in a table read
+
+Send the part after the CLI `where` keyword in `where`. Omit `filters` and `filter_logic`. This example selects disabled bridges named LabA or LabB.
+
+```json
+{
+  "menu": "/interface/bridge",
+  "fields": ["name", "mtu"],
+  "where": "(name=LabA or name=LabB) and disabled"
+}
+```
+
+RouterOS evaluates `and` before `or`. Without the parentheses, the query would include LabA even if it were enabled. A separate `id`, `from` or menu selector applies to the whole group. For a list of IDs use `ids_only: true` with the same expression.
+
+Use `!` before a flag or group, or compare a group to `true` or `false`. For example, `(name~"^Lab[AB]")=false` excludes both names. The parser accepts up to eight conditions and eight levels of parentheses. Only public fields and stable IDs are allowed. Scripts, substitutions and command separators are rejected.
 
 ## Identify a connected client
 

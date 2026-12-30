@@ -168,7 +168,10 @@ test("comparisons never become exact dedicated inputs and hidden fields are reje
     "/ip route print detail where distance>1",
     "/ip route print where dst-address in gateway",
     "/interface bridge print where .id!=*1",
-    "/interface bridge print where name=red or name=blue and running",
+    "/interface bridge print where name=red or name=blue and hidden",
+    "/interface bridge print detail where !(name=red or name=blue)",
+    "/interface bridge print where !(name=red) or ()",
+    "/ip ipsec installed-sa print where !(ESP)",
     "/interface bridge print where mtu>=1000 and name~[find]",
     "/system script print where source~abc",
     "/interface print where mtu>3 &&",
@@ -192,6 +195,13 @@ test("comparisons never become exact dedicated inputs and hidden fields are reje
 test("find and print keep alternatives for every table with a public name column", () => {
   for (const [menu, columns] of Object.entries(tableQueryFields)) {
     if (!columns.split(",").includes("name")) continue;
+    const where = '!(name="Lab and C" or (name~"^Lab[AB]")=false)';
+    expect(lookupSelection(`${menu}/find where ${where}`)?.args).toEqual({
+      menu,
+      ids_only: true,
+      where,
+    });
+    expect(printSelection(`${menu}/print where ${where}`)?.args).toEqual({ menu, where });
     const clause = 'where name!="Lab and C" or name~"^Lab[AB]"';
     const expected = {
       menu,
@@ -209,6 +219,23 @@ test("find and print keep alternatives for every table with a public name column
       tool: "read_routeros_table",
       args: { ...expected, fields: ["name"] },
     });
+  }
+});
+test("quoted operators, bracket patterns and group comparisons stay inside public table selections", () => {
+  const menu = "/interface/bridge";
+  for (const where of [
+    '(name~"^Lab[AB]")=false',
+    '!(name="A where B")',
+    '(name="(Lab) and C" or mtu>900) && running',
+    "name=red or name=blue and running",
+    "(.id=*A or .id=*B) and !disabled",
+  ]) {
+    expect(lookupSelection(`:put [${menu}/find where ${where}]`)?.args).toEqual({
+      menu,
+      ids_only: true,
+      where,
+    });
+    expect(printSelection(`${menu}/print where ${where}`)?.args).toEqual({ menu, where });
   }
 });
 test("show-ids keeps public columns with their rows on every inventory table", () => {

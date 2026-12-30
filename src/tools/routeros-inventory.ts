@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
+import { tableFilters } from "../core/table-where";
 import { sharedLeaseCondition } from "./_row-operation";
 import {
   accountingStatus,
@@ -313,6 +314,14 @@ const inventoryInput = {
     .describe(
       "Public conditions before pagination. Supply text even for numbers. Omit operator for boolean flags. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
     ),
+  where: z
+    .string()
+    .min(1)
+    .max(4096)
+    .optional()
+    .describe(
+      "Public RouterOS conditions without the where keyword. Use up to eight filters, parentheses, !, and, or, &&, || and group tests =true or =false. Omit filters and filter_logic. No scripts or substitutions.",
+    ),
   filter_logic: z
     .enum(["and", "or"])
     .optional()
@@ -609,6 +618,23 @@ export const inventoryTools: ToolModule = [
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
       if (a.filter_logic && !a.filters) return "Error: Supply filters with filter_logic.";
+      const expression =
+        a.where !== undefined
+          ? tableFilters(a.where, tableQueryFields[a.menu].split(","), a.menu)
+          : undefined;
+      if (a.where !== undefined) {
+        if (
+          !expression ||
+          a.filters ||
+          a.filter_logic ||
+          a.value_name ||
+          (expression.id && (a.id || a.from))
+        )
+          return "Error: Supply a valid public where expression without filters, filter_logic, get or conflicting IDs.";
+        a.filters = expression.filters;
+        if (expression.id) a.id = expression.id;
+        if (expression.matchAny) a.filter_logic = "or";
+      }
       // CHR loses NPK metadata and matches no package filters under relative paths.
       const packageInfo =
         a.relative &&
@@ -853,7 +879,9 @@ export const inventoryTools: ToolModule = [
           : expression;
       });
       // Keep id, from and menu selectors outside the alternatives.
-      if (matchAny && conditions.length > 1)
+      if (expression?.render)
+        conditions.splice(0, conditions.length, `(${expression.render(conditions)})`);
+      else if (matchAny && conditions.length > 1)
         conditions.splice(0, conditions.length, `(${conditions.join(" or ")})`);
       const nativeOrder = a.order_scope === "table";
       const protocolIds = (read: string) =>
