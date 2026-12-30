@@ -189,7 +189,10 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/license/renew": "account password level",
   "/system/logging/action/clear": "action",
   "/system/package/apply-changes": "ignore-missing",
-  "/system/package/update/check-for-updates": "fetch-changelog",
+  "/system/check-installation":
+    "once duration interval freeze-frame-interval as-value without-paging",
+  "/system/package/update/check-for-updates":
+    "fetch-changelog once duration interval freeze-frame-interval as-value without-paging proplist",
   "/system/package/update/download": "ignore-missing",
   "/system/package/update/install": "ignore-missing",
   "/system/resource/hardware/authorize": "numbers allow",

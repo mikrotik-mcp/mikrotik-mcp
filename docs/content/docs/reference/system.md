@@ -145,11 +145,18 @@ No tool-specific parameters.
 
 **Check for RouterOS Updates** · Risk: **read**
 
-Query the configured update channel for available RouterOS updates (`/system package update check-for-updates once`). Returns the latest version available on the channel and whether the device is up to date. To see what is currently installed use `get_installed_packages`.
+Query the configured RouterOS update channel without downloading packages. By default wait for the result. Set once=true to see the initial status or duration to sample progress. Only a completed check can confirm the latest version. Use get_installed_packages for the installed inventory.
 
-| Parameter         | Required | Definition           |
-| ----------------- | -------- | -------------------- |
-| `fetch_changelog` | No       | `{"type":"boolean"}` |
+| Parameter               | Required | Definition                                                                                                                                                                                                                                                                                                                               |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `once`                  | No       | Read one progress sample. Omit for a full check or supply duration for a bounded sample window. `{"type":"boolean"}`                                                                                                                                                                                                                     |
+| `duration`              | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                                                                                                                                                                               |
+| `interval`              | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                                                                                                                                                                                      |
+| `freeze_frame_interval` | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                                                                                                                                                                                     |
+| `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                                                                                                                                                                             |
+| `as_value`              | No       | Return one JSON status object, including the last sample for a timed check. `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `fetch_changelog`       | No       | Request release notes from the update server. Allow the check to finish for complete notes. `{"type":"boolean"}`                                                                                                                                                                                                                         |
+| `proplist`              | No       | Distinct update columns on supported releases. Include status to see progress and errors. For changelog also set fetch_changelog=true. `{"minItems":1,"maxItems":9,"type":"array","items":{"type":"string","enum":["channel","mode","check-certificate","ip-version","vrf","installed-version","latest-version","status","changelog"]}}` |
 
 ## get_system_history
 
@@ -245,16 +252,22 @@ Undo or redo one step in the current RouterOS history. Review get_system_history
 
 **Request an installation, disk or routing diagnostic** · Risk: **dangerous**
 
-Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.
+Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters. Only /system/check-installation accepts sampling options. It waits for completion by default. A percentage is progress and does not confirm integrity.
 
-| Parameter            | Required | Definition                                                                                                                                                                        |
-| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`             | Yes      | `{"type":"string","enum":["/disk/scan","/system/check-installation","/system/check-disk","/system/sup-output","/system/license/output","/routing/nexthop/dump-dot"]}`             |
-| `filename`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.rif$"}`                                                                                                                       |
-| `confirm_target`     | Yes      | For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space. `{"type":"string"}`     |
-| `output_width`       | No       | Command output width for sup-output, for example 300. `{"type":"integer","minimum":1,"maximum":65535}`                                                                            |
-| `maintenance_window` | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter               | Required | Definition                                                                                                                                                                        |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`                | Yes      | `{"type":"string","enum":["/disk/scan","/system/check-installation","/system/check-disk","/system/sup-output","/system/license/output","/routing/nexthop/dump-dot"]}`             |
+| `once`                  | No       | Read one progress sample. Omit for a full check or supply duration for a bounded sample window. `{"type":"boolean"}`                                                              |
+| `duration`              | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                        |
+| `interval`              | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                               |
+| `freeze_frame_interval` | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                              |
+| `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                      |
+| `as_value`              | No       | Return one JSON status object, including the last sample for a timed check. `{"type":"boolean"}`                                                                                  |
+| `filename`              | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.rif$"}`                                                                                                                       |
+| `confirm_target`        | Yes      | For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space. `{"type":"string"}`     |
+| `output_width`          | No       | Command output width for sup-output, for example 300. `{"type":"integer","minimum":1,"maximum":65535}`                                                                            |
+| `maintenance_window`    | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## manage_chr_license
 

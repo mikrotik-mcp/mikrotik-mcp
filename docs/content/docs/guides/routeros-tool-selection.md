@@ -258,6 +258,26 @@ For a [system summary](https://manual.mikrotik.com/docs/cli-reference/system/das
 
 Use `as_value: true` for one JSON summary. RouterOS can return formatted strings for composite fields such as memory usage and bandwidth. Both dashboard summaries and NTP peers accept `duration`, `freeze_frame_interval` and `without_paging`. Only the dashboard summaries accept `once` and `interval`.
 
+## Check installation integrity and available updates
+
+For an [installation check](https://manual.mikrotik.com/docs/cli-reference/system/check-installation/), use `run_routeros_health_check` with `action` and `confirm_target` both set to `/system/check-installation`. By default it waits for the final status. A percentage such as `checked 100%` can still precede the integrity result. Only this diagnostic accepts the sampling options below. It has a fixed `status` field.
+
+To [query the configured update channel](https://manual.mikrotik.com/docs/cli-reference/system/package/update/check-for-updates/) use `check_for_updates`. It contacts the update service without downloading or installing packages. This example requests release notes and waits for the command to finish.
+
+```json
+{
+  "fetch_changelog": true,
+  "as_value": true,
+  "proplist": ["installed-version", "latest-version", "status", "changelog"]
+}
+```
+
+For either check, `once=true` reads one progress sample. To read a series, use `duration` and optionally `interval`, for example `800ms` and `250ms`. Use at most 5 seconds and 25 intervals. A timed `as_value=true` read returns one snapshot. Neither an early sample nor a network failure proves that the installed version is current. The default update query starts once and polls status. Requests for release notes wait on the original command because the settings print lacks `changelog`.
+
+On 6.49.18 and 7.17.2 omit `freeze_frame_interval`, `fetch_changelog` and `proplist`. On newer versions, use `describe_routeros_fields` with `menu="/system/package/update"`, `operation="check-for-updates"` and `live=true` to see which fields are available. For example, 7.26rc4 advertised `vrf` and 7.25.3 rejected it.
+
+`firmware_check` uses the fresh channel response for each device. `firmware_stage` checks the channel and both versions again before download. If they changed, check the device again before staging.
+
 ## Check the selected IPv4 next hop
 
 Use `check_ip_route` to ask RouterOS which next hop it selects for one destination. The [route check reference](https://manual.mikrotik.com/docs/cli-reference/ip/route/check/) lists the optional source and three output fields.

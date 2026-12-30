@@ -876,12 +876,30 @@ export const trafficMonitorFields: Readonly<Record<string, MonitorFields>> = {
 
 // Each diagnostic verb exposes its own public columns and selection rules.
 export const summaryFields: Readonly<
-  Record<string, { operation: "show" | "monitor-peers" | "check" | "inspect"; values: string }>
+  Record<
+    string,
+    {
+      operation:
+        | "show"
+        | "monitor-peers"
+        | "check"
+        | "inspect"
+        | "check-installation"
+        | "check-for-updates";
+      values: string;
+    }
+  >
 > = {
   "/console": {
     operation: "inspect",
     values:
       "type name node-type completion style offset preference show highlight symbol symbol-type nested nonorm text",
+  },
+  "/system": { operation: "check-installation", values: "status" },
+  "/system/package/update": {
+    operation: "check-for-updates",
+    values:
+      "channel mode check-certificate ip-version vrf installed-version latest-version status changelog",
   },
   "/ip/route": { operation: "check", values: "status interface nexthop" },
   "/system/ntp": {

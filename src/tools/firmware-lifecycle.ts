@@ -9,7 +9,7 @@
  * mechanism for automatic reversion on failure.
  */
 import { packageUpdateChannel } from "../core/schema";
-import { checkUpdates, ignoreMissingDescription } from "./_update-check";
+import { checkUpdates, ignoreMissingDescription, unverifiedUpdateCheck } from "./_update-check";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
@@ -81,13 +81,22 @@ function parseUpdateInfo(raw: string): UpdateInfo | null {
   };
 }
 
+/** Require a fresh channel result before presenting a version or requesting packages. */
+async function freshUpdate(ctx: ToolContext) {
+  const check = await checkUpdates(ctx);
+  if (looksLikeError(check) || unverifiedUpdateCheck(check) || !/^\s*status:\s*\S/im.test(check))
+    return null;
+  const info = parseUpdateInfo(check);
+  return info?.channel === "unknown" ? null : info;
+}
+
 /** Fetch full firmware state from a device. */
-async function fetchFirmwareState(ctx: ToolContext): Promise<FirmwareState> {
-  const [resourceRaw, packagesRaw, routerboardRaw, updateRaw] = await Promise.all([
+async function fetchFirmwareState(ctx: ToolContext, checked?: UpdateInfo): Promise<FirmwareState> {
+  const [resourceRaw, packagesRaw, routerboardRaw, updateInfo] = await Promise.all([
     safe("/system resource print", ctx),
     safe("/system package print detail", ctx),
     safe("/system routerboard print", ctx),
-    safe("/system package update print", ctx),
+    checked ?? safe("/system package update print", ctx).then(parseUpdateInfo),
   ]);
 
   const res = parseKeyValues(resourceRaw);
@@ -102,7 +111,7 @@ async function fetchFirmwareState(ctx: ToolContext): Promise<FirmwareState> {
     totalMemory: res["total-memory"] ?? "",
     packages: parsePackages(packagesRaw),
     routerboard: parseRouterboard(routerboardRaw),
-    updateInfo: parseUpdateInfo(updateRaw),
+    updateInfo,
   };
 }
 
@@ -172,10 +181,11 @@ export const firmwareLifecycleTools: ToolModule = [
         const device = resolveDeviceName(ctx.device);
         ctx.info(`Checking firmware updates on '${device}'`);
 
-        // Trigger update check
-        await checkUpdates(ctx);
+        const checked = await freshUpdate(ctx);
+        if (!checked)
+          return "Error: No verified update result. Check channel connectivity and try again.";
 
-        const state = await fetchFirmwareState(ctx);
+        const state = await fetchFirmwareState(ctx, checked);
         const readiness = assessUpgradeReadiness(state);
         const lines: string[] = [];
         lines.push(renderFirmwareStatus(state, device));
@@ -211,8 +221,12 @@ export const firmwareLifecycleTools: ToolModule = [
         const resolved = resolveDeviceName(deviceName);
         const dctx = createContext(undefined, deviceName);
         try {
-          await checkUpdates(dctx);
-          const state = await fetchFirmwareState(dctx);
+          const checked = await freshUpdate(dctx);
+          if (!checked) {
+            results.push({ name: resolved, state: null, error: "No verified update result" });
+            continue;
+          }
+          const state = await fetchFirmwareState(dctx, checked);
           results.push({ name: resolved, state });
         } catch (err) {
           results.push({
@@ -259,16 +273,18 @@ export const firmwareLifecycleTools: ToolModule = [
         if (looksLikeError(chResult)) return `Failed to set channel: ${chResult}`;
       }
 
-      const check = await checkUpdates(ctx);
-      if (looksLikeError(check) || /status:\s*(?:error|failed|unavailable)/i.test(check))
-        return "Error: Update check failed. No packages requested.";
-
-      // Read update status
-      const updateRaw = await safe("/system package update print", ctx);
-      const updateInfo = parseUpdateInfo(updateRaw);
-
+      const updateInfo = await freshUpdate(ctx);
       if (!updateInfo)
-        return "Error: No verified update result. Check the update channel and run firmware_check again.";
+        return "Error: Update check failed. No verified update result. No packages requested.";
+      // A concurrent channel change must not replace the version we just checked.
+      const current = parseUpdateInfo(await safe("/system package update print", ctx));
+      if (
+        !current ||
+        current.channel !== updateInfo.channel ||
+        current.latestVersion !== updateInfo.latestVersion ||
+        current.installedVersion !== updateInfo.installedVersion
+      )
+        return "Error: No verified update result. Channel or version changed. No packages requested.";
       if (a.channel && updateInfo.channel !== a.channel)
         return "Error: Requested update channel was not confirmed. No packages requested.";
       if (!updateInfo.updateAvailable) {

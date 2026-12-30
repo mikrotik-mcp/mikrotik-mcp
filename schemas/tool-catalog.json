@@ -17107,7 +17107,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, inspect, check-installation, check-for-updates or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17583,6 +17583,7 @@
               "/queue",
               "/system/resource",
               "/console",
+              "/system",
               "/system/ntp",
               "/system/dashboard",
               "/interface/wifi/dashboard"
@@ -17606,6 +17607,8 @@
               "monitor-peers",
               "check",
               "inspect",
+              "check-installation",
+              "check-for-updates",
               "show"
             ]
           },
@@ -68910,13 +68913,61 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Query the configured update channel for available RouterOS updates (`/system package update check-for-updates once`). Returns the latest version available on the channel and whether the device is up to date. To see what is currently installed use `get_installed_packages`.",
+      "description": "Query the configured RouterOS update channel without downloading packages. By default wait for the result. Set once=true to see the initial status or duration to sample progress. Only a completed check can confirm the latest version. Use get_installed_packages for the installed inventory.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "fetch_changelog": {
+          "once": {
+            "description": "Read one progress sample. Omit for a full check or supply duration for a bounded sample window.",
             "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return one JSON status object, including the last sample for a timed check.",
+            "type": "boolean"
+          },
+          "fetch_changelog": {
+            "description": "Request release notes from the update server. Allow the check to finish for complete notes.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Distinct update columns on supported releases. Include status to see progress and errors. For changelog also set fetch_changelog=true.",
+            "minItems": 1,
+            "maxItems": 9,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "channel",
+                "mode",
+                "check-certificate",
+                "ip-version",
+                "vrf",
+                "installed-version",
+                "latest-version",
+                "status",
+                "changelog"
+              ]
+            }
           }
         }
       }
@@ -69173,7 +69224,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.",
+      "description": "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters. Only /system/check-installation accepts sampling options. It waits for completion by default. A percentage is progress and does not confirm integrity.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -69188,6 +69239,33 @@
               "/system/license/output",
               "/routing/nexthop/dump-dot"
             ]
+          },
+          "once": {
+            "description": "Read one progress sample. Omit for a full check or supply duration for a bounded sample window.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return one JSON status object, including the last sample for a timed check.",
+            "type": "boolean"
           },
           "filename": {
             "type": "string",

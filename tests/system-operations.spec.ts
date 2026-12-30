@@ -56,13 +56,70 @@ test("package application requires reboot acknowledgement and the complete pendi
   expect(command.mock.calls[4]?.[0]).toBe("/system package apply-changes ignore-missing=yes");
 });
 
-test("changelog is a bare switch on the initial update check", async () => {
-  command.mockResolvedValueOnce("status: checking").mockResolvedValueOnce("status: ready");
-  await run("check_for_updates", { fetch_changelog: true });
+test("request release notes on the native check rather than a later settings print", async () => {
+  command.mockResolvedValueOnce(
+    "status: checking\nstatus: New version is available\nchangelog: sample release",
+  );
+  expect(await run("check_for_updates", { fetch_changelog: true })).toContain("sample release");
   expect(command.mock.calls.map(([text]) => text)).toEqual([
-    "/system package update check-for-updates once fetch-changelog",
-    "/system package update print",
+    "/system package update check-for-updates fetch-changelog",
   ]);
+});
+
+test("only installation accepts sampling and confirmation is still required", async () => {
+  const action = "/system/check-installation";
+  const sample = {
+    duration: "0.5s",
+    interval: "100ms",
+    without_paging: true,
+    freeze_frame_interval: "0.2s",
+  };
+  for (const other of [
+    "/disk/scan",
+    "/system/check-disk",
+    "/system/license/output",
+    "/system/sup-output",
+    "/routing/nexthop/dump-dot",
+  ])
+    expect(
+      await run("run_routeros_health_check", {
+        action: other,
+        confirm_target: other,
+        maintenance_window: true,
+        ...sample,
+      }),
+    ).toMatch(/^Error: Sampling/);
+  expect(
+    await run("run_routeros_health_check", { action, confirm_target: "other", ...sample }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("status: checked 12%");
+  expect(
+    await run("run_routeros_health_check", { action, confirm_target: action, ...sample }),
+  ).toBe("status: checked 12%");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/system check-installation duration=500ms interval=100ms freeze-frame-interval=200ms without-paging",
+  );
+});
+
+test("bounded checks reject conflicting times and duplicate or unrequested changelog fields", async () => {
+  for (const args of [
+    { once: true, duration: "1s" },
+    { duration: "1s", interval: "20ms" },
+    { duration: "20.5ms" },
+    { interval: "20ms" },
+    { proplist: ["status", "status"] },
+    { proplist: ["changelog"] },
+  ])
+    expect(await run("check_for_updates", args)).toMatch(/^Error:/);
+  for (const args of [
+    { duration: "6s" },
+    { interval: "19ms" },
+    { proplist: ["password"] },
+    { proplist: ["status; /quit"] },
+  ])
+    await expect(run("check_for_updates", args)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
 });
 
 test("direct package handler requires confirmation even without registry parsing", async () => {

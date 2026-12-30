@@ -481,6 +481,96 @@ test.each([
   },
 );
 
+test("system checks advertise fixed installation status and selectable update columns", async () => {
+  for (const [menu, operation, tool] of [
+    ["/system", "check-installation", "run_routeros_health_check"],
+    ["/system/package/update", "check-for-updates", "check_for_updates"],
+  ] as const) {
+    const path = `${menu}/${operation}`;
+    const update = operation === "check-for-updates";
+    const request = { menu, operation };
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
+    expect(doc.monitor).toEqual({
+      tool,
+      id_required: false,
+      ...(update ? {} : { action: path, fixed_arguments: { action: path } }),
+    });
+    expect(doc.fields).toHaveLength(update ? 9 : 1);
+    expect(cliToolForQuery(path)).toBe(tool);
+    expect(new Set(bindings(path, [])[0]?.fields)).toEqual(
+      new Set([
+        "once",
+        "duration",
+        "interval",
+        "freeze-frame-interval",
+        "as-value",
+        "without-paging",
+        ...(update ? ["proplist", "fetch-changelog"] : []),
+      ]),
+    );
+    if (!update) {
+      expect(doc.fields).toEqual([{ name: "status" }]);
+      expect(await run("describe_routeros_fields", { ...request, live: true })).toMatch(
+        /^Error:.*no proplist/,
+      );
+      expect(command).not.toHaveBeenCalled();
+    } else {
+      command.mockResolvedValueOnce('[{"type":"completion","completion":"changelog"}]');
+      const live = JSON.parse(
+        z
+          .string()
+          .parse(
+            await run("describe_routeros_fields", { ...request, live: true, field: "changelog" }),
+          ),
+      );
+      expect(live.fields).toEqual([{ name: "changelog", advertised: true, input_key: "proplist" }]);
+      expect(command.mock.calls[0]?.[0]).toContain("check-for-updates proplist=");
+    }
+  }
+});
+
+test("system check JSON distinguishes progress, missing fields and server errors", async () => {
+  const action = "/system/check-installation";
+  const args = { action, confirm_target: action, as_value: true };
+  command
+    .mockResolvedValueOnce('{"status":"checked 0%"}')
+    .mockResolvedValueOnce(
+      '{"channel":"stable","status":"finding out latest version...","comment":"private"}',
+    )
+    .mockResolvedValueOnce('{"status":"ERROR: could not resolve dns name"}')
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce('{"changelog":"Release notes","status":"New version is available"}');
+  expect(await run("run_routeros_health_check", { ...args, once: true })).toBe(
+    '{"status":"checked 0%"}',
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("[/system check-installation once as-value]");
+  const u = "check_for_updates";
+  expect(await run(u, { as_value: true, once: true, proplist: ["status"] })).toBe(
+    '{"status":"finding out latest version..."}',
+  );
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "[/system package update check-for-updates once as-value proplist=status]",
+  );
+  expect(await run(u, { as_value: true })).toEqual({
+    isError: true,
+    text: '{"status":"ERROR: could not resolve dns name"}',
+  });
+  expect(await run(u, { as_value: true, fetch_changelog: true, proplist: ["changelog"] })).toMatch(
+    /^Error:/,
+  );
+  expect(await run(u, { as_value: true, fetch_changelog: true, proplist: ["changelog"] })).toBe(
+    '{"changelog":"Release notes"}',
+  );
+  expect(command.mock.calls[4]?.[0]).toContain(
+    "[/system package update check-for-updates fetch-changelog as-value proplist=changelog]",
+  );
+  expect(command).toHaveBeenCalledTimes(5);
+  vi.mocked(isRouterOS6).mockResolvedValueOnce(true);
+  command.mockResolvedValueOnce("18:installation is ok,");
+  expect(await run("run_routeros_health_check", args)).toBe('{"status":"installation is ok"}');
+  expect(command.mock.calls[5]?.[0]).toContain(":local row [/system check-installation as-value]");
+});
+
 test("NTP sampling limits rows before projection and preserves zero and blank values", async () => {
   const tool = "inspect_routeros_metadata",
     action = "/system/ntp/monitor-peers";

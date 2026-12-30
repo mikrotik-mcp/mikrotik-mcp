@@ -474,6 +474,7 @@
         "/queue",
         "/system/resource",
         "/console",
+        "/system",
         "/system/ntp",
         "/system/dashboard",
         "/interface/wifi/dashboard"
@@ -497,6 +498,8 @@
         "monitor-peers",
         "check",
         "inspect",
+        "check-installation",
+        "check-for-updates",
         "show"
       ]
     },

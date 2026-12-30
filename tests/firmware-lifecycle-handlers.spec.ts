@@ -36,7 +36,8 @@ beforeEach(() => {
       return "0 name=routeros version=7.20 disabled=false";
     if (text === "/system routerboard print")
       return "model: hAP ax3\ncurrent-firmware: 7.20\nupgrade-firmware: 7.21";
-    if (text === "/system package update print") return available;
+    if (text === "/system package update print" || text.endsWith("check-for-updates once"))
+      return available;
     if (text === "/ip route print count-only") return "3";
     if (text === "/interface print detail")
       return "0 R name=ether1 running=true\n1 name=ether2 running=false";
@@ -75,7 +76,9 @@ test("fleet check rejects unknown router names before any device command", async
 
 test("firmware stage does not download when no update is available", async () => {
   command.mockImplementation(async (text) =>
-    text === "/system package update print" ? current : "",
+    text === "/system package update print" || text.endsWith("check-for-updates once")
+      ? current
+      : "",
   );
   const result = await tool("firmware_stage").handler({}, ctx);
   expect(result).toContain("No update available");
@@ -85,7 +88,7 @@ test("firmware stage does not download when no update is available", async () =>
 test("firmware stage sets a channel, downloads, and reports post-download status", async () => {
   command
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(available)
     .mockResolvedValueOnce(available)
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce(
@@ -108,7 +111,10 @@ test("firmware stage rejects failed checks and channel drift before or after dow
   const schema = z.object(stage.inputSchema!);
   const input = schema.parse({ channel: "development" });
   expect(() => schema.parse({ channel: "nightly" })).toThrow();
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("").mockResolvedValueOnce(available);
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(available)
+    .mockResolvedValueOnce(available);
   expect(await stage.handler(input as never, ctx)).toContain("channel was not confirmed");
   expect(command.mock.calls[0]?.[0]).toBe("/system package update set channel=development");
   command.mockResolvedValueOnce("status: ERROR: cannot resolve");
@@ -116,7 +122,7 @@ test("firmware stage rejects failed checks and channel drift before or after dow
   expect(command.mock.calls.some(([cmd]) => cmd.includes(" download"))).toBe(false);
   command
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(available.replace("stable", "development"))
     .mockResolvedValueOnce(available.replace("stable", "development"))
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce(available.replace("New version is available", "Downloaded"));
@@ -132,7 +138,7 @@ test("firmware stage aborts after channel or download failure", async () => {
   );
   expect(command.mock.calls.map(([text]) => text)).not.toContain("/system package update download");
   command.mockImplementation(async (text) =>
-    text === "/system package update print"
+    text === "/system package update print" || text.endsWith("check-for-updates once")
       ? available
       : text.endsWith("update download")
         ? "failure: disk full"
@@ -222,6 +228,36 @@ test("post-upgrade status compares versions and reports pending RouterBOARD firm
     '/system scheduler print detail where name="mcp-firmware-upgrade"',
   );
 });
+test("staging rejects drift between a fresh result and the last read before download", async () => {
+  for (const drift of [
+    available.replace("stable", "testing"),
+    available.replace("7.21", "7.22"),
+    available.replace("7.20", "7.19"),
+  ]) {
+    command.mockResolvedValueOnce(available).mockResolvedValueOnce(drift);
+    expect(await tool("firmware_stage").handler({}, ctx)).toContain("Channel or version changed");
+  }
+  expect(command.mock.calls.some(([text]) => text.includes(" download"))).toBe(false);
+});
+
+test.each([
+  "status: ERROR: could not resolve dns name",
+  "",
+  "installed-version: 7.20",
+  available.split("status:")[0]!,
+])("incomplete or failed result %s takes precedence over cached release data", async (raw) => {
+  const previous = command.getMockImplementation()!;
+  command.mockImplementation(async (text, c) =>
+    text.endsWith("check-for-updates once") ? raw : previous(text, c),
+  );
+  for (const fleet of [false, true])
+    expect(await tool("firmware_check").handler({ fleet }, ctx)).toContain(
+      "No verified update result",
+    );
+  expect(await tool("firmware_stage").handler({}, ctx)).toContain("No packages requested");
+  expect(command.mock.calls.every(([c]) => c.endsWith("check-for-updates once"))).toBe(true);
+});
+
 test("incomplete checks never advertise current firmware or install cached results", async () => {
   for (const raw of [
     "installed-version: 7.20\nstatus: finding out latest version...",

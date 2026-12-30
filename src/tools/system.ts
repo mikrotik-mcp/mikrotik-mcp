@@ -10,7 +10,13 @@ import { join } from "node:path";
 import { backupDir } from "../backups/vault";
 import { addSelectors } from "./_create-rule";
 import { inspectArguments } from "./_checked-write";
-import { checkUpdates, ignoreMissingDescription } from "./_update-check";
+import {
+  checkOptions,
+  updateOptions,
+  readSystemCheck,
+  ignoreMissingDescription,
+} from "./_update-check";
+import { hasMonitorOptions } from "./_monitor";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { netinstallExtras, netinstallCachePackages, netinstallBoot } from "../core/schema";
@@ -388,15 +394,11 @@ export const systemTools: ToolModule = [
     title: "Check for RouterOS Updates",
     annotations: READ,
     description:
-      "Query the configured update channel for available RouterOS updates " +
-      "(`/system package update check-for-updates once`). " +
-      "Returns the latest version available on the channel and whether the device is up to date. " +
-      "To see what is currently installed use `get_installed_packages`.",
-    inputSchema: { fetch_changelog: z.boolean().optional() },
+      "Query the configured RouterOS update channel without downloading packages. By default wait for the result. Set once=true to see the initial status or duration to sample progress. Only a completed check can confirm the latest version. Use get_installed_packages for the installed inventory.",
+    inputSchema: updateOptions,
     async handler(a, ctx) {
       ctx.info("Checking for updates");
-      const result = await checkUpdates(ctx, a.fetch_changelog);
-      return isEmpty(result) ? "No update information returned." : `UPDATE CHECK:\n\n${result}`;
+      return readSystemCheck("/system/package/update/check-for-updates", a, ctx);
     },
   }),
 
@@ -686,9 +688,10 @@ export const systemTools: ToolModule = [
     title: "Request an installation, disk or routing diagnostic",
     annotations: DANGEROUS,
     description:
-      "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.",
+      "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters. Only /system/check-installation accepts sampling options. It waits for completion by default. A percentage is progress and does not confirm integrity.",
     inputSchema: {
       action: diagnostics,
+      ...checkOptions,
       filename: z
         .string()
         .regex(/^[A-Za-z0-9_-]{1,60}\.rif$/)
@@ -709,6 +712,8 @@ export const systemTools: ToolModule = [
     },
     async handler(a, ctx) {
       const action = diagnostics.parse(a.action);
+      if (action !== "/system/check-installation" && hasMonitorOptions(a))
+        return "Error: Sampling options apply only to /system/check-installation.";
       if (action === "/system/license/output") {
         const target = `${ctx.device ?? "default"} ${action}`;
         if (a.confirm_target !== target || a.filename !== undefined || a.output_width !== undefined)
@@ -751,6 +756,7 @@ export const systemTools: ToolModule = [
         a.confirm_target !== [action, a.filename].filter(Boolean).join(" ")
       )
         return "Error: Confirm the diagnostic and any file name.";
+      if (action === "/system/check-installation") return readSystemCheck(action, a, ctx);
       if (action === "/system/check-disk" && !a.maintenance_window)
         return "Error: Verify the maintenance window.";
       const file = support
