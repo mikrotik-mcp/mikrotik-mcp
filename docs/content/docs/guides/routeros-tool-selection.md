@@ -1767,6 +1767,22 @@ Replace example IDs with the values returned by `find` on that device. In `print
 
 For `/container print show-ids proplist=name,arch,stopped`, use `read_routeros_table` with `{"menu":"/container","fields":["name","arch","stopped"]}`. Each row includes its `.id`. Use `ids_only` for `find` or to group IDs with `group_by`.
 
+## Read a property with find
+
+The [RouterOS address example](https://manual.mikrotik.com/docs/developer-guides/scripting/scripting-examples/) uses `/ip address get [find interface="ether1"] address`. In `read_routeros_table`, combine `value_name` with `where` or `filters`.
+
+```json
+{
+  "menu": "/ip/address",
+  "where": "interface=ether1",
+  "value_name": "address"
+}
+```
+
+The router must return exactly one matching ID. If an interface has several addresses, use `ids_only=true` without `value_name` to inspect the matches, then narrow the condition or read by ID. The lookup and property read run separately. The second command checks that the selected ID still exists.
+
+`find_tools` accepts a single local `[find …]` in the row position or after `number=`. For example, `[find interface=ether1 disabled=no]` selects rows matching both conditions. Use `[find where (interface=ether1 or interface=ether2) and !disabled]` for grouped conditions. Only public columns can be filtered. Omit scripts, variables and additional commands.
+
 ## Read rows by exact name
 
 On tables with a public `name` column, `read_routeros_table` can resolve [item names](https://manual.mikrotik.com/docs/management-tools/console/) to stable IDs. Use `item_name` for a single `get` or `from` for a [print selection](https://manual.mikrotik.com/docs/developer-guides/scripting/).

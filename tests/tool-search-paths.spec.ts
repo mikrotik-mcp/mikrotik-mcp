@@ -238,6 +238,39 @@ test("quoted operators, bracket patterns and group comparisons stay inside publi
     expect(printSelection(`${menu}/print where ${where}`)?.args).toEqual({ menu, where });
   }
 });
+test("get accepts one local find with public conditions and no other row selector", () => {
+  for (const [menu, fields] of Object.entries(tableQueryFields)) {
+    const field = fields.split(",")[0]!;
+    expect(
+      lookupSelection(`:put [${menu}/get [find where .id=*A] value-name="${field}"]`)?.args,
+      menu,
+    ).toEqual({ menu, where: ".id=*A", value_name: field });
+  }
+  expect(
+    lookupSelection('/interface bridge get [find name="Lab where B" disabled=no] mtu')?.args.where,
+  ).toBe('name="Lab where B" and disabled=no');
+  expect(lookupSelection('/interface bridge find name~"^Lab[AB]"')?.args.filters).toEqual([
+    { field: "name", operator: "~", value: "^Lab[AB]" },
+  ]);
+  for (const query of [
+    "/ip address get [find] address",
+    "/ip address get [find where] address",
+    "/ip address get [find interface=ether1] address where disabled",
+    "/ip address get [find interface=ether1] [find disabled] address",
+    "/ip address get [find disabled]address",
+    "/ip address [find disabled] get address",
+    "/ip address get [/interface find name=ether1] address",
+    "/ip address get [find where address=$var] address",
+    "/ip address get [find where disabled] address; :put 2",
+    "/ip address get [find where disabled] address]",
+    "/system resource get [find uptime] version",
+    "/system script find name=x source=hidden",
+    "/certificate get [find private-key] name",
+    "/user get [find name=admin] password",
+    '/interface bridge find name="Lab disabled=no',
+  ])
+    expect(lookupSelection(query), query).toBeUndefined();
+});
 test("named reads require a public name column, literal selectors and unambiguous arguments", () => {
   for (const [menu, fields] of Object.entries(tableQueryFields)) {
     if (!fields.split(",").includes("name")) continue;

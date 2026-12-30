@@ -8493,6 +8493,79 @@ test("invalid table predicates fail before a device read", async () => {
   ).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+test("get resolves a unique match before reading the property by stable ID", async () => {
+  const menu = "/ip/address";
+  command.mockResolvedValueOnce("1\r\n*2\r\n").mockResolvedValueOnce("value=192.0.2.10/24\r\n");
+  const out = await run("read_routeros_table", {
+    menu,
+    where: 'interface="ether1"',
+    value_name: "address",
+  });
+  expect(JSON.parse(z.string().parse(out))).toEqual({
+    menu,
+    id: "*2",
+    values: { address: "192.0.2.10/24" },
+  });
+  expect(command.mock.calls[0]?.[0]).toContain('[/ip address find where interface="ether1"]');
+  expect(command.mock.calls[0]?.[0]).toContain("[:pick $ids 0 1]");
+  expect(command.mock.calls[1]?.[0]).toContain("[/ip address get number=*2 value-name=address]");
+});
+test("get preserves grouped conditions and formatting and keeps values on get only", async () => {
+  command.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("value=Lab");
+  const out = await run("read_routeros_table", {
+    menu: "/interface/wifi",
+    where: '(.id=*A or name="Lab and B") and !disabled',
+    value_name: "name",
+    values: "config",
+    as_string: true,
+  });
+  expect(JSON.parse(z.string().parse(out)).values.name).toBe("Lab");
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'find where ((.id=*A or name="Lab and B") and !disabled)',
+  );
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "get number=*A value-name=name values=config as-string",
+  );
+});
+test("get refuses empty, ambiguous and malformed find replies without reading any property", async () => {
+  const args = {
+    menu: "/ip/address",
+    filters: [{ field: "interface", value: "ether1" }],
+    value_name: "address",
+  };
+  for (const reply of ["0", "2\n*A", "1", "1\n0", "1\n*A\n*B", "1\n*A;:put", ""]) {
+    command.mockResolvedValueOnce(reply);
+    expect(await run("read_routeros_table", args), reply).toMatch(/^Error:/);
+  }
+  expect(command).toHaveBeenCalledTimes(7);
+  expect(
+    command.mock.calls.every(
+      ([c]) => c.includes('/ip address find where interface="ether1"') && !c.includes(" get "),
+    ),
+  ).toBe(true);
+});
+test("filtered get rejects conflicting inputs and hidden fields before looking up an ID", async () => {
+  const args = { menu: "/system/script", where: "name=Lab", value_name: "owner" };
+  for (const extra of [
+    { id: "*A" },
+    { item_name: "Lab" },
+    { fields: ["owner"] },
+    { from: ["*A"] },
+    { ids_only: true },
+    { count_only: true },
+    { limit: 1 },
+    { offset: 1 },
+    { order_by: "name" },
+    { where: "source=x" },
+    { value_name: "source" },
+    { where: undefined, filters: [{ field: "source", value: "x" }] },
+    { where: undefined, id: "*A", filters: [{ field: "name", value: "Lab" }] },
+  ])
+    expect(await run("read_routeros_table", { ...args, ...extra }), JSON.stringify(extra)).toMatch(
+      /^Error:/,
+    );
+  expect(command).not.toHaveBeenCalled();
+});
 test("named get resolves only the requested public item and returns its stable ID", async () => {
   const menu = "/interface/bridge";
   command.mockResolvedValueOnce("id=*a\r\n").mockResolvedValueOnce("value=1500\r\n");

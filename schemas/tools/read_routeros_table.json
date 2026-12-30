@@ -8,7 +8,7 @@
       "type": "boolean"
     },
     "value_name": {
-      "description": "Read one public CLI field via get. Supply id or item_name, without fields or filters.",
+      "description": "Read one public CLI field via get. Supply id, item_name or a single-match where or filters selector. Omit fields.",
       "type": "string",
       "minLength": 1
     },

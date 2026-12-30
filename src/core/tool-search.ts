@@ -723,16 +723,34 @@ function literalItemName(value: string, columns: readonly string[]) {
   );
 }
 
+/** RouterOS accepts consecutive field=value pairs as an implicit conjunction in find. */
+function findCondition(input: string) {
+  const text = input.trim();
+  if (/^where(?:[ \t]|$)/i.test(text)) return text.slice(5).trim();
+  const terms = text.match(/(?:[^" \t]|"[^"]*")+/g);
+  return terms?.every((term) => /^[\w./-]+=/.test(term)) &&
+    !text.replace(/"[^"]*"/g, "").includes('"')
+    ? terms.join(" and ")
+    : text;
+}
+
 /** Match a complete public get or find for both tool ranking and invocation examples. */
 export function lookupSelection(
   query: string,
 ): { tool: string; args: InvocationExample } | undefined {
   if (/[;\r\n]/.test(query)) return;
   const text = query.trim();
-  const wrapped = /^:put[ \t]+\[((?:"[^"]*"|[^[\]"])+)\]$/i.exec(text);
+  const wrapped = /^:put[ \t]+\[(.+)\]$/i.exec(text);
   const command = (wrapped?.[1] ?? text).trim();
   if (!command.startsWith("/")) return;
-  const [head, where] = splitWhere(command);
+  // Accept one local find as the complete number operand. Brackets in quoted regexes are literal.
+  const nested =
+    /^((?:"[^"]*"|[^[\]"])+[ \t])(?:number=)?\[find[ \t]+((?:"[^"]*"|[^[\]"])+)\]((?:[ \t].*)?)$/i.exec(
+      command,
+    );
+  const outer = nested ? nested[1]! + nested[3]! : command;
+  if (/[[\]]/.test(outer.replace(/"[^"]*"/g, ""))) return;
+  const [head, where] = splitWhere(outer);
   const tokens = inventoryTokens(head!);
   const op = tokens.findIndex((t) => /^(?:get|find)$/i.test(t));
   if (op < 2) return;
@@ -742,12 +760,25 @@ export function lookupSelection(
   if (!Object.hasOwn(queries, menu)) return;
   const allowed = queries[menu]!.split(",");
   const find = tokens[op]!.toLowerCase() === "find";
-  if (table && !find) allowed.push(...(statusOnlyFlags[menu] ?? []));
-  if ((find && !table) || (!find && where !== undefined)) return;
+  if (
+    (find && !table) ||
+    (!find && where !== undefined) ||
+    (nested && (!table || find || inventoryTokens(nested[1]!).length <= op))
+  )
+    return;
   const args: InvocationExample = { menu };
+  if (nested) {
+    const condition = findCondition(nested[2]!);
+    if (!tableFilters(condition, allowed, menu)) return;
+    args.where = condition;
+  }
+  if (table && !find) allowed.push(...(statusOnlyFlags[menu] ?? []));
   let valueName: string | undefined;
   if (find) args.ids_only = true;
-  for (const token of tokens.slice(op + 1)) {
+  const shorthand =
+    find && where === undefined && /^\/[\w/ \t-]+?[ \t/]find[ \t]+(.+)$/i.exec(command);
+  const implicit = shorthand && !shorthand[1]!.startsWith("values=") ? shorthand[1] : undefined;
+  for (const token of implicit ? [] : tokens.slice(op + 1)) {
     if (
       valueSourceMenus.has(menu) &&
       !args.values &&
@@ -760,7 +791,7 @@ export function lookupSelection(
     else {
       const id = token.replace(/^number=/, "");
       const field = token.replace(/^value-name=/, "");
-      const needsItem = table && !args.id && !args.item_name;
+      const needsItem = table && !nested && !args.id && !args.item_name;
       if (needsItem && validId(menu, id)) args.id = id;
       else if (!valueName && allowed.includes(field)) valueName = field;
       else if (
@@ -773,10 +804,11 @@ export function lookupSelection(
     }
   }
   if (find) {
-    if (where !== undefined) {
-      const match = tableFilters(where, allowed, menu);
+    const condition = implicit ? findCondition(implicit) : where;
+    if (condition !== undefined) {
+      const match = tableFilters(condition, allowed, menu);
       if (!match) return;
-      if (match.render) args.where = where;
+      if (match.render) args.where = condition;
       else {
         if (match.id) args.id = match.id;
         if (match.filters.length) args.filters = match.filters;
@@ -785,7 +817,7 @@ export function lookupSelection(
     }
   } else {
     if (!valueName) return;
-    if (table && !args.item_name) args.id ??= "<id>";
+    if (table && !nested && !args.item_name) args.id ??= "<id>";
     if (
       table &&
       statusOnlyFlags[menu]?.includes(valueName) &&

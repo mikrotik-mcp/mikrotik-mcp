@@ -229,6 +229,34 @@ describe("find_tools", () => {
     expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
   });
   test.each([
+    [
+      '/ip address get [find interface="ether1"] address',
+      { menu: "/ip/address", where: 'interface="ether1"', value_name: "address" },
+    ],
+    [
+      ":put [/system script get [find name=x] owner]",
+      { menu: "/system/script", where: "name=x", value_name: "owner" },
+    ],
+    [
+      ':put [/interface/bridge/get number=[find where (name~"^Lab[AB]" or name=x) and !disabled] value-name=mtu as-string]',
+      {
+        menu: "/interface/bridge",
+        where: '(name~"^Lab[AB]" or name=x) and !disabled',
+        value_name: "mtu",
+        as_string: true,
+      },
+    ],
+    [
+      "/ip address find interface=ether1 disabled=no",
+      {
+        menu: "/ip/address",
+        ids_only: true,
+        filters: [
+          { field: "interface", value: "ether1" },
+          { field: "disabled", value: "no" },
+        ],
+      },
+    ],
     ["/user get admin group", { menu: "/user", item_name: "admin", value_name: "group" }],
     [
       ':put [/interface bridge get number="Lab and C" value-name=mtu]',
@@ -579,7 +607,11 @@ describe("find_tools", () => {
     for (const query of [
       ":put [/system resource get version]; :put 2",
       ":put [/system resource get version] extra",
-      ":put [/system script get [find name=x] owner]",
+      ":put [/system script get [find source=x] owner]",
+      ":put [/system script get [find name=x] source]",
+      ":put [/system script get [find name=[/user get *1 name]] owner]",
+      ":put [/ip address get [find interface=$wan] address]",
+      "/ip address get [find interface=ether1] *2 address",
       "/system script get *1 owner name",
       "/system script get *1 comment",
       "/system script find where source=hidden",
