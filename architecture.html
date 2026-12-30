@@ -1,744 +1,2422 @@
 <!doctype html>
-<html lang="en">
+<html id="embed-map" lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
+    <title>MikroTik MCP — System architecture</title>
     <meta
       name="description"
-      content="Architecture of the MikroTik MCP server, its router transports and its optional observability dashboard."
+      content="Explore the command path from an MCP client to RouterOS and the optional event path to the local dashboard."
     />
-    <title>MikroTik MCP — System architecture</title>
+    <script>
+      // A fragment in the iframe URL can make the browser scroll its parent.
+      if (location.search === "?embed=map" || location.hash === "#embed-map")
+        document.documentElement.setAttribute("data-embed", "");
+    </script>
     <style>
-      :root {
-        --paper: #f5f5f5;
-        --card: #fff;
-        --ink: #2d3142;
-        --muted: #4f5d75;
-        --soft: #5a6580;
-        --line: #c9cdd2;
-        --faint: #e5e6e8;
-        --accent: #aa401f;
-        --warm: #f9ece6;
-        --display: "Instrument Serif", Georgia, "Times New Roman", serif;
-        --sans: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-        --mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-      }
       * {
         box-sizing: border-box;
       }
-      html {
-        color: var(--ink);
-        background: var(--paper);
-        font-family: var(--sans);
+      :root {
+        color-scheme: dark;
+        --ink: #07090a;
+        --text: #f1f7f5;
+        --dim: #a2b3b0;
+        --edge: #98c4bd35;
+        --mint: #8dffcf;
+        --copper: #ffbc83;
+        --mono: ui-monospace, Consolas, monospace;
+        font:
+          16px/1.5 "Segoe UI",
+          Arial,
+          sans-serif;
+        background: var(--ink);
+        color: var(--text);
       }
-      body {
-        margin: 0;
-      }
-      a {
-        color: inherit;
-      }
-      a:focus-visible,
-      .diagram-container:focus-visible,
-      summary:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 4px;
-      }
-      .sheet {
-        max-width: 1376px;
-        padding: 0 clamp(16px, 4.7vw, 72px);
-        margin: 0 auto;
-      }
-      .mast {
-        min-height: 67px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-bottom: 1px solid var(--ink);
-        gap: 20px;
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        font-size: 15px;
-        font-weight: 700;
-        letter-spacing: -0.025em;
-      }
-      .brand-mark {
-        width: 23px;
-        height: 22px;
-        display: grid;
-        align-content: space-evenly;
-      }
-      .brand-mark i {
-        display: block;
-        height: 3px;
-        background: var(--accent);
-        transform: skewX(-26deg);
-      }
-      .brand-mark i:nth-child(2) {
-        width: 76%;
-      }
-      .brand-mark i:last-child {
-        width: 48%;
-      }
-      nav {
-        display: flex;
-        gap: 24px;
-        font-size: 13px;
-        font-weight: 550;
-      }
-      nav a {
-        text-underline-offset: 5px;
-        text-decoration-color: var(--line);
-      }
-      nav a:hover,
-      nav a:focus-visible {
-        color: var(--accent);
-        text-decoration-color: currentColor;
-      }
-      .hero {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 32px;
-        padding: clamp(32px, 4.5vw, 67px) 0 clamp(26px, 3vw, 44px);
-        align-items: end;
-      }
+      body,
       h1,
       h2,
       h3,
-      p,
-      dl,
-      dd,
-      figure {
+      p {
         margin: 0;
       }
+      main,
+      body > header,
+      footer {
+        width: min(90vw, 1480px);
+        margin: auto;
+      }
+      header,
+      nav,
+      .top,
+      .toolbar,
+      .legend,
+      .titlebar,
+      footer {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer,
+      .top,
+      .toolbar,
+      .titlebar {
+        justify-content: space-between;
+      }
+      header,
+      footer {
+        padding: 22px 0;
+        border-bottom: 1px solid var(--edge);
+      }
+      header b {
+        font-size: 19px;
+        letter-spacing: -0.7px;
+      }
+      header b span {
+        background: #ff683b;
+        color: white;
+        padding: 2px 6px;
+        border-radius: 6px;
+        margin-right: 8px;
+      }
+      nav,
+      .legend {
+        gap: 22px;
+      }
+      a,
+      summary {
+        color: inherit;
+        text-underline-offset: 5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      a:hover,
+      summary:hover {
+        color: var(--mint);
+      }
+      a {
+        text-decoration: none;
+      }
+      button {
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+      :focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 3px;
+      }
+      svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.55;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .hero {
+        margin: clamp(38px, 6vw, 88px) 0 42px;
+      }
       h1,
-      h2,
-      h3 {
-        font-family: var(--display);
-        font-weight: 400;
+      h2 {
+        font-weight: 500;
+        line-height: 1.05;
+        letter-spacing: -0.054em;
+        text-wrap: balance;
       }
       h1 {
-        font-size: clamp(46px, 6.1vw, 90px);
-        letter-spacing: -0.06em;
-        line-height: 0.99;
+        font-size: clamp(44px, 6.1vw, 96px);
+        margin: 14px 0 22px;
       }
-      h1 em {
-        font-weight: 400;
+      h1 span,
+      .example b,
+      .eyebrow {
+        color: var(--mint);
       }
-      .intro {
-        max-width: 625px;
-        margin-top: 16px;
-        color: var(--muted);
-        font-size: clamp(15px, 1.25vw, 18px);
-        line-height: 1.55;
+      .hero p:last-child {
+        font-size: clamp(16px, 1.4vw, 20px);
+        color: var(--dim);
+        max-width: 62ch;
       }
-      .stats {
-        display: flex;
-        gap: 26px;
-        border-left: 1px solid var(--line);
-        padding: 0 0 0 22px;
+      .eyebrow,
+      .zone,
+      .node small,
+      .badge,
+      .source,
+      footer {
+        font: 500 11px/1.45 var(--mono);
+        letter-spacing: 0.08em;
       }
-      .stats div {
-        display: flex;
-        flex-direction: column-reverse;
-        gap: 5px;
+      .eyebrow,
+      .zone,
+      .badge {
+        text-transform: uppercase;
       }
-      .stats dd {
-        font: 400 clamp(25px, 2.4vw, 36px)/1 var(--display);
+      #map,
+      #implementation {
+        scroll-margin: 20px;
       }
-      .stats dt {
-        color: var(--muted);
-        font-size: 12px;
+      .explorer {
+        border: 1px solid var(--edge);
+        border-radius: 20px;
+        overflow: clip;
+        isolation: isolate;
+        background: radial-gradient(ellipse at 86% 37%, #14473b52, transparent 46%), #0a0e10;
       }
-      figure {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-top: 2px solid var(--ink);
-      }
-      .fig-head {
-        display: flex;
+      .toolbar {
+        background: #0d1315ed;
+        min-height: 62px;
+        padding: 8px clamp(14px, 2vw, 30px);
+        gap: 12px;
         flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px 24px;
-        border-bottom: 1px solid var(--faint);
-        padding: 14px 22px;
       }
-      .fig-head h2 {
-        font-size: 25px;
-        letter-spacing: -0.035em;
+      .toolbar {
+        border-bottom: 1px solid var(--edge);
+      }
+      .example {
+        font: 500 14px/1.4 var(--mono);
+        color: var(--dim);
+        white-space: nowrap;
+        letter-spacing: -0.03em;
+      }
+      .example b {
+        font-weight: 500;
+      }
+      .example span {
+        margin: 0 12px;
+        color: #dcfff8;
+      }
+      .toolbar button {
+        color: var(--mint);
+        display: inline-grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        transition:
+          background 0.2s,
+          color 0.2s;
+      }
+      .toolbar button:hover {
+        background: #20332e;
+        color: var(--mint);
+      }
+      .toolbar button:disabled {
+        opacity: 0.36;
+        cursor: default;
+      }
+      #embed-map[data-embed] [data-action="motion"],
+      [data-action="motion"][aria-label="Pause animation"] .resume,
+      [data-action="motion"][aria-label="Resume animation"] .pause {
+        display: none;
       }
       .legend {
-        display: flex;
+        color: var(--dim);
+        font-size: 13px;
         flex-wrap: wrap;
-        gap: 8px 18px;
-        font-size: 12px;
-        color: var(--muted);
+        row-gap: 6px;
       }
       .legend span {
         display: inline-flex;
-        gap: 7px;
         align-items: center;
+        gap: 6px;
+        transition: color 0.45s;
       }
-      .swatch {
-        display: inline-block;
-        width: 24px;
-        border-top: 2px solid var(--ink);
+      .legend span::before {
+        content: "→";
+        color: var(--mint);
+        font-size: 17px;
       }
-      .swatch.async {
-        border-color: var(--soft);
-        border-top-style: dashed;
+      .legend span:nth-child(2)::before {
+        content: "←";
+        color: #96ddff;
       }
-      .diagram-container {
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        scrollbar-color: #9da5ae #f1f2f3;
+      .legend span:last-child::before {
+        content: "";
+        width: 18px;
+        border-top: 1.5px dashed var(--copper);
       }
-      .diagram-container svg {
-        display: block;
-        width: 100%;
-        min-width: 1200px;
-        height: auto;
+      .legend span[aria-current="step"] {
+        color: var(--signal);
+        box-shadow: 0 1px currentColor;
       }
-      svg {
-        font-family: var(--sans);
+      @media (min-width: 940px) and (max-width: 1070px) {
+        .legend {
+          gap: 10px;
+          font-size: 12px;
+        }
+        .example {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 360px) {
+        .legend span {
+          font-size: 11px;
+        }
+      }
+      .window {
+        position: relative;
+        overflow: clip;
+        background: radial-gradient(#b8fff116 0.8px, transparent 1px) center/18px 18px;
+      }
+      .plane {
+        position: relative;
+        transform-origin: 0 0;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr) 1.56fr;
+        grid-template-rows: 1fr 1fr;
+        gap: clamp(42px, 4.2vw, 68px) clamp(26px, 3.35vw, 62px);
+        padding: clamp(45px, 4.7vw, 72px) 2.8% clamp(24px, 3.1vw, 48px);
       }
       .zone {
-        font: 650 11px var(--mono);
-        letter-spacing: 1.45px;
-        fill: var(--muted);
-      }
-      .node-title {
-        font: 650 17px var(--sans);
-        letter-spacing: -0.4px;
-        fill: var(--ink);
-      }
-      .node-sub {
-        font: 13px var(--sans);
-        fill: var(--muted);
-      }
-      .small {
-        font: 12px var(--sans);
-        fill: var(--muted);
-      }
-      .tech {
-        font: 12px var(--mono);
-        fill: var(--ink);
-      }
-      .icon {
-        fill: none;
-        stroke: var(--ink);
-        stroke-width: 1.7;
-        stroke-linejoin: round;
-        stroke-linecap: round;
-      }
-      .wire {
-        fill: none;
-        stroke: var(--ink);
-        stroke-width: 1.8;
-        marker-end: url(#arrow);
-      }
-      .wire.optional {
-        stroke: var(--soft);
-        stroke-dasharray: 4 5;
-        marker-end: url(#arrow-optional);
+        position: absolute;
+        top: calc(-1 * clamp(32px, 3.2vw, 48px));
+        font-size: 10px;
+        white-space: nowrap;
+        color: var(--dim);
+        pointer-events: none;
       }
       .node {
-        fill: var(--card);
-        stroke: #9ca3af;
-      }
-      /* The documentation homepage frames the same map at #embed-map. */
-      #embed-map:target {
-        padding: 0;
-        max-width: none;
-      }
-      #embed-map:target :is(.mast, .hero, .fig-head, .figure-note, .notes, footer) {
-        display: none;
-      }
-      #embed-map:target figure {
-        border: 0;
-      }
-      #embed-map:target .diagram-container {
-        overflow: visible;
-      }
-      #embed-map:target .diagram-container svg {
+        position: relative;
+        text-align: left;
+        --tone: var(--mint);
+        --rgb: 113, 252, 205;
         min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        padding: clamp(12px, 1.25vw, 21px);
+        background: linear-gradient(125deg, #192326de, #0c1316ed);
+        border: 1px solid #91b0b344;
+        border-radius: 14px;
+        box-shadow:
+          inset 0 1px #ffffff08,
+          0 6px 25px #0002;
+        transition:
+          box-shadow 0.3s,
+          border-color 0.3s,
+          background-color 0.3s;
       }
-      .figure-note {
-        border-top: 1px solid var(--faint);
-        padding: 12px 22px;
-        color: var(--muted);
-        font-size: 13px;
-        line-height: 1.5;
+      .node svg {
+        width: 24px;
+        height: 24px;
+        color: var(--tone);
+        margin-bottom: 13px;
       }
-      .pan {
-        display: none;
-        font-size: 12px;
-        color: var(--soft);
-        font-style: italic;
+      .node small {
+        color: #9eafaf;
+        position: absolute;
+        top: 14px;
+        right: 13px;
+        font-size: 10px;
       }
-      .notes {
-        margin: 32px 0 40px;
-      }
-      .notes h2 {
-        font-size: 30px;
-        letter-spacing: -0.04em;
-        margin-bottom: 12px;
-      }
-      .notes-grid {
-        display: grid;
-        grid-template-columns: 1fr 1.15fr 1.1fr;
-        gap: clamp(20px, 3.8vw, 52px);
-      }
-      .notes article {
-        border-top: 1px solid var(--ink);
-        padding-top: 14px;
-        min-width: 0;
-      }
-      .notes h3 {
-        font-size: 22px;
-        letter-spacing: -0.035em;
-        margin-bottom: 8px;
-      }
-      .notes p {
-        color: var(--muted);
-        font-size: 14px;
-        line-height: 1.6;
-      }
-      code {
-        font: 0.9em var(--mono);
-        overflow-wrap: anywhere;
-      }
-      details {
-        margin-top: 11px;
-        font-size: 12px;
-        color: var(--soft);
-      }
-      summary {
-        width: fit-content;
-        cursor: pointer;
-        color: var(--accent);
+      .node strong {
+        font-size: clamp(14px, 1.35vw, 21px);
+        line-height: 1.15;
+        letter-spacing: -0.032em;
         font-weight: 600;
       }
-      details ul {
-        list-style: none;
-        padding: 0;
-        margin: 8px 0 0;
-        line-height: 1.7;
+      .node em {
+        font-size: clamp(12px, 1.03vw, 15px);
+        line-height: 1.3;
+        color: #b1bfbe;
+        margin-top: 5px;
+        font-style: normal;
       }
-      footer {
+      .node.event {
+        --tone: var(--copper);
+        --rgb: 255, 177, 116;
+      }
+      /* The icon sits above a tilted pair of light rings. Only the active
+   node animates. The focus indicator remains independent of selection. */
+      #map {
+        --signal: var(--mint);
+        --signal-rgb: 113, 252, 205;
+      }
+      #map[data-phase="response"] {
+        --signal: #96ddff;
+        --signal-rgb: 118, 202, 255;
+      }
+      #map[data-phase="event"] {
+        --signal: var(--copper);
+        --signal-rgb: 255, 177, 116;
+      }
+      .node.related {
+        border-color: rgba(var(--rgb), 0.28);
+      }
+      .node:not(#router):hover {
+        border-color: rgba(var(--rgb), 0.55);
+      }
+      .node:not(#router)[aria-pressed="true"] {
+        --tone: var(--signal);
+        --rgb: var(--signal-rgb);
+        background-color: rgba(var(--rgb), 0.18);
+        box-shadow:
+          inset 0 0 32px rgba(var(--rgb), 0.07),
+          0 0 30px rgba(var(--rgb), 0.08);
+        border-color: rgba(var(--rgb), 0.28);
+      }
+      .node:not(#router)::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border-radius: inherit;
+        background:
+          radial-gradient(ellipse at 18% 34%, rgba(var(--rgb), 0.17), transparent 58%),
+          linear-gradient(90deg, transparent, rgba(var(--rgb), 0.87), transparent) center bottom /
+            80% 1px no-repeat;
+        opacity: 0;
+        transition: opacity 0.55s;
+      }
+      .node:not(#router)[aria-pressed="true"]::before {
+        opacity: 1;
+      }
+      .node strong,
+      .node small,
+      .node em {
+        transition: color 0.45s;
+      }
+      .node[aria-pressed="true"] small,
+      .node[aria-pressed="true"] strong {
+        color: var(--tone);
+      }
+      .node[aria-pressed="true"] em {
+        color: var(--text);
+      }
+      .node small:before {
+        content: "";
+        display: inline-block;
+        background: currentColor;
+        width: 5px;
+        height: 5px;
+        vertical-align: 2px;
+        border-radius: 50%;
+        box-shadow: 0 0 8px currentColor;
+        opacity: 0;
+        margin-right: 6px;
+        transition: opacity 0.35s;
+      }
+      .node[aria-pressed="true"] small:before {
+        opacity: 1;
+      }
+      .emitter {
+        position: relative;
+        display: grid;
+        place-items: center;
+        isolation: isolate;
+        width: 34px;
+        height: 29px;
+        margin: 0 0 13px -4px;
+        color: var(--tone);
+      }
+      .node .emitter > svg {
+        margin: 0;
+        grid-area: 1/1;
+        transition:
+          transform 0.65s cubic-bezier(0.16, 0.84, 0.27, 1),
+          filter 0.5s,
+          color 0.4s;
+      }
+      .emitter::before,
+      .emitter::after,
+      .emitter i {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.45s;
+        z-index: -1;
+      }
+      .emitter::before {
+        width: 46px;
+        height: 42px;
+        bottom: -4px;
+        background: linear-gradient(0deg, rgba(var(--rgb), 0.38), transparent 95%);
+        clip-path: polygon(12% 100%, 0 0, 100% 0, 88% 100%);
+        mask-image: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+      }
+      .emitter::after {
+        width: 2px;
+        height: 2px;
+        left: 1px;
+        bottom: 2px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow:
+          35px -3px currentColor,
+          -2px -10px currentColor,
+          30px -20px currentColor,
+          7px -25px currentColor,
+          31px 1px currentColor;
+      }
+      .emitter i {
+        height: 13px;
+        width: 46px;
+        bottom: -9px;
+        left: 50%;
+        translate: -50% 0;
+        filter: drop-shadow(0 0 3px rgba(var(--rgb), 0.65));
+      }
+      .node .emitter i svg {
+        width: 100%;
+        height: 100%;
+        filter: none;
+        transform: none;
+        stroke-width: 1.15;
+      }
+      .emitter ellipse:last-child {
+        opacity: 0.68;
+      }
+      .node[aria-pressed="true"] .emitter > svg {
+        transform: translateY(-3px);
+        filter: drop-shadow(0 0 5px rgba(var(--rgb), 0.6));
+      }
+      .node[aria-pressed="true"] .emitter::before,
+      .node[aria-pressed="true"] .emitter i {
+        opacity: 1;
+      }
+      .node[aria-pressed="true"] .emitter::after {
+        opacity: 0.7;
+      }
+      @media screen and (prefers-reduced-motion: no-preference) {
+        .node[aria-pressed="true"] .emitter i ellipse:first-child {
+          animation: rotateTrack 6s linear infinite;
+        }
+        .node[aria-pressed="true"] .emitter i ellipse:last-child {
+          animation: rotateTrack 9s linear reverse infinite;
+        }
+        .node[aria-pressed="true"] .emitter::after {
+          animation: rise 2.65s ease-in-out infinite;
+        }
+        .node[aria-pressed="true"] .emitter::before {
+          animation: ignite 0.85s ease-out;
+        }
+        @keyframes ignite {
+          from {
+            transform: translateY(4px) scaleY(0.1);
+            opacity: 0;
+          }
+          55% {
+            filter: brightness(1.7);
+          }
+          to {
+            transform: none;
+            opacity: 1;
+          }
+        }
+      }
+      #map[data-frozen] .emitter::before,
+      #map[data-frozen] .emitter::after,
+      #map[data-frozen] .emitter i ellipse:first-child,
+      #map[data-frozen] .emitter i ellipse:last-child {
+        animation-play-state: paused;
+      }
+      @media (max-width: 939px) {
+        .node .emitter {
+          grid-column: 1;
+          grid-row: 1/3;
+          margin: 0 0 4px -3px;
+          scale: 0.85;
+        }
+      }
+      /* The receiving node starts to rise on contact. Its halo settles
+         as the wave on the connecting wire disperses. */
+      @media screen and (prefers-reduced-motion: no-preference) {
+        .node[data-arrival] .emitter {
+          animation: projectGlyph 0.76s cubic-bezier(0.16, 0.76, 0.26, 1) both;
+        }
+        .node[data-arrival] .emitter i {
+          animation: openOrbit 0.68s cubic-bezier(0.18, 0.7, 0.25, 1) both;
+        }
+        @keyframes projectGlyph {
+          0% {
+            transform: translateY(3px);
+            filter: brightness(1);
+          }
+          38% {
+            transform: translateY(-1px);
+            filter: brightness(1.6);
+          }
+          100% {
+            transform: none;
+            filter: none;
+          }
+        }
+        @keyframes openOrbit {
+          0% {
+            transform: scale(0.3, 0.18);
+          }
+          62% {
+            transform: scale(1.08, 1.15);
+          }
+          100% {
+            transform: scale(1);
+          }
+        }
+        #map[data-frozen] .node[data-arrival] .emitter,
+        #map[data-frozen] .node[data-arrival] .emitter i {
+          animation-play-state: paused;
+        }
+      }
+      #router {
+        grid-column: 5;
+        grid-row: 1/3;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 16px 0;
+        text-align: center;
+        border-color: transparent;
+        background: none;
+        box-shadow: none;
+      }
+      #router .badge {
         display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 10px;
-        border-top: 1px solid var(--line);
-        color: var(--muted);
-        padding: 15px 0 24px;
-        font-size: 12px;
+        align-items: center;
+        gap: 8px;
+        color: var(--mint);
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        margin-bottom: 6px;
       }
-      @media (max-width: 1320px) {
-        .pan {
-          display: inline;
+      .node:focus-visible {
+        outline: none;
+      }
+      .node:focus-visible strong {
+        outline: 2px solid var(--mint);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      #router strong {
+        transition:
+          color 0.25s,
+          text-shadow 0.25s;
+      }
+      #router:hover strong,
+      #router[aria-pressed="true"] strong {
+        color: var(--mint);
+        text-shadow: 0 0 18px #76ffd954;
+      }
+      #router:not([aria-pressed="true"]) .step-id {
+        display: none;
+      }
+      .step-id {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        opacity: 0;
+        transition: opacity 0.25s;
+      }
+      .step-id::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 9px currentColor;
+      }
+      #router[aria-pressed="true"] .step-id {
+        opacity: 1;
+      }
+      /* SVG shares the timing of the 3D surface. Keep transforms off the
+         measured device element so the model and pulse share one centre. */
+      .projection {
+        opacity: 0;
+        transition: opacity 0.25s ease-out;
+      }
+      #router[aria-pressed="true"] .projection {
+        opacity: 1;
+        transition: opacity 0.48s ease-out;
+      }
+      .orbit {
+        fill: none;
+        stroke: #7dffdb;
+        stroke-width: 1.55;
+        stroke-linecap: round;
+        filter: drop-shadow(0 0 3px #23ffce);
+      }
+      .orbit.inner {
+        stroke: #5acada;
+        stroke-width: 1.15;
+      }
+      .drift {
+        fill: #a0ffe9;
+        filter: drop-shadow(0 0 2px #76ffee);
+      }
+      .scan {
+        opacity: 0;
+      }
+      @media screen and (prefers-reduced-motion: no-preference) {
+        #router[aria-pressed="true"] .orbit {
+          animation: rotateTrack 12s linear infinite;
+        }
+        #router[aria-pressed="true"] .inner {
+          animation: rotateTrack 16s linear reverse infinite;
+        }
+        #router[aria-pressed="true"] .pulse {
+          animation: pulse 4s ease-in-out infinite;
+        }
+        #router[aria-pressed="true"] .drift {
+          animation: rise 3.8s ease-in-out infinite;
+        }
+        #router[aria-pressed="true"] .drift.late {
+          animation-delay: -1.9s;
+        }
+        #router[aria-pressed="true"] .scan {
+          animation: glassScan 0.65s 0.25s ease-in-out both;
+        }
+        @keyframes rotateTrack {
+          to {
+            stroke-dashoffset: -100;
+          }
+        }
+        @keyframes pulse {
+          50% {
+            opacity: 0.68;
+          }
+        }
+        @keyframes rise {
+          0%,
+          100% {
+            opacity: 0;
+          }
+          50% {
+            opacity: 1;
+          }
+          100% {
+            transform: translateY(-28px);
+          }
+        }
+        @keyframes glassScan {
+          0% {
+            transform: translateY(58px);
+            opacity: 0;
+          }
+          28%,
+          70% {
+            opacity: 0.86;
+          }
+          100% {
+            transform: translateY(-15px);
+            opacity: 0;
+          }
         }
       }
-      @media screen and (min-width: 1180px) {
-        .diagram-container svg {
-          min-width: 0;
-        }
-        .pan {
+      #map[data-frozen] #router .projection {
+        transition: none;
+      }
+      #map[data-frozen] #router #device * {
+        animation-play-state: paused;
+      }
+      #map[data-frozen] #router .scan {
+        visibility: hidden;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [data-action="motion"] {
           display: none;
         }
       }
-      @media (max-width: 760px) {
-        .hero {
+      @media (forced-colors: active) {
+        .node:focus-visible strong {
+          outline-color: Highlight;
+        }
+        #router[aria-pressed="true"] strong {
+          text-decoration: underline;
+        }
+      }
+      @media print {
+        #router #device .projection,
+        #router #device .scan {
+          display: none;
+        }
+      }
+      #device {
+        position: absolute;
+        top: -3%;
+        width: 95%;
+        height: 72%;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+      }
+      #device svg {
+        width: 100%;
+        height: 100%;
+        stroke: none;
+        margin: 0;
+      }
+      #event {
+        grid-column: 3;
+        grid-row: 2;
+      }
+      #dashboard {
+        grid-column: 2;
+        grid-row: 2;
+      }
+      #browser {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .wires,
+      .light {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: visible;
+      }
+      .plane[data-tracking] .node:not(#router),
+      .plane[data-tracking] #router > :not(#device),
+      .plane[data-tracking] .wires {
+        opacity: var(--surround);
+      }
+      .plane[data-tracking] .light .core {
+        filter: none;
+      }
+      .wires g {
+        color: var(--mint);
+        opacity: 0.45;
+        transition:
+          color 0.45s,
+          opacity 0.45s;
+      }
+      .wires g.optional {
+        color: var(--copper);
+      }
+      #map[data-phase="response"] .wires g:not(.optional) {
+        color: var(--signal);
+      }
+      .wires path {
+        stroke: currentColor;
+        stroke-width: 1.3;
+        fill: none;
+      }
+      .wires .optional .track {
+        stroke-dasharray: 4 5;
+      }
+      .wires g.passed {
+        opacity: 0.78;
+      }
+      .wires g.hot {
+        opacity: 1;
+      }
+      .wires polygon {
+        fill: currentColor;
+        stroke: none;
+      }
+      .socket {
+        fill: #0a191b;
+        stroke: currentColor;
+        stroke-width: 1.25;
+      }
+      .socket circle + circle {
+        fill: currentColor;
+        stroke: none;
+        filter: drop-shadow(0 0 3px currentColor);
+      }
+      .light {
+        color: var(--signal);
+        transition: color 0.5s;
+        stroke: none;
+        z-index: 1;
+      }
+      .light[visibility="hidden"] {
+        display: none;
+      }
+      .light .wake {
+        fill: currentColor;
+        filter: drop-shadow(0 0 3px currentColor);
+      }
+      .light .core {
+        filter: drop-shadow(0 0 2px currentColor);
+      }
+      @media print, (prefers-reduced-motion: reduce) {
+        .light {
+          display: none;
+        }
+      }
+      .detail {
+        transition: background-color 0.45s;
+      }
+      .detail .source {
+        color: var(--signal);
+        transition: color 0.45s;
+      }
+      .detail {
+        padding: 20px clamp(14px, 2vw, 30px);
+        display: grid;
+        grid-template-columns: 22% 1fr auto;
+        align-items: center;
+        gap: 14px;
+        background: #0d1517f5;
+        border-block: 1px solid var(--edge);
+        min-height: 94px;
+      }
+      .detail strong {
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+      .detail p {
+        color: #c1cdcb;
+        font-size: 14px;
+        max-width: 74ch;
+      }
+      .source {
+        color: var(--mint);
+        letter-spacing: 0;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      .notes {
+        margin: 80px auto;
+      }
+      .notes h2 {
+        font-size: clamp(32px, 4vw, 60px);
+        margin-bottom: 32px;
+      }
+      .notes-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4vw;
+      }
+      .notes article {
+        border-top: 1px solid var(--edge);
+        padding: 20px 0;
+      }
+      .notes h3 {
+        font-size: 20px;
+        letter-spacing: -0.025em;
+        font-weight: 600;
+      }
+      .notes p,
+      footer {
+        color: var(--dim);
+      }
+      .notes p {
+        margin: 10px auto 16px;
+      }
+      .notes li {
+        overflow-wrap: anywhere;
+      }
+      .notes summary {
+        color: var(--mint);
+        font-size: 14px;
+      }
+      footer {
+        border-block: 1px solid var(--edge);
+        border-bottom: none;
+      }
+      #embed-map[data-embed] {
+        background: transparent;
+        color-scheme: normal;
+      }
+      #embed-map[data-embed] :is(header, .hero, .notes, footer) {
+        display: none;
+      }
+      #embed-map[data-embed] main {
+        width: 100%;
+      }
+      #embed-map[data-embed].live .explorer {
+        background: linear-gradient(105deg, #0b1115e6 0%, #091213bd 52%, transparent 84%);
+      }
+      #embed-map[data-embed].live #device svg {
+        display: none;
+      }
+      #embed-map[data-embed].live .window {
+        background: radial-gradient(#b8fff112 0.8px, transparent 1px) center/18px 18px;
+      }
+      @media (min-width: 940px) and (max-width: 1180px) {
+        .plane {
+          grid-template-columns: repeat(4, 1fr) 1.35fr;
+          padding-inline: 14px;
+          column-gap: 22px;
+        }
+        .node strong {
+          font-size: 14px;
+        }
+        .node small {
+          right: 7px;
+        }
+      }
+      @media (min-width: 940px) and (max-width: 1150px) {
+        .plane {
+          column-gap: 24px;
+          padding-inline: 20px;
+        }
+        .node {
+          padding: 12px 9px;
+        }
+        .node em {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 939px) {
+        .zone {
+          display: none;
+        }
+
+        .detail {
           grid-template-columns: 1fr;
-          gap: 20px;
-        }
-        .stats {
-          border-left: 0;
-          padding: 0;
-          gap: 23px;
-        }
-        .stats div {
-          flex-direction: row-reverse;
-          align-items: baseline;
-          gap: 6px;
-        }
-        .stats dd {
-          font-size: 23px;
+          gap: 5px;
+          min-height: 154px;
         }
         .notes-grid {
           grid-template-columns: 1fr;
-          gap: 20px;
-        }
-        .fig-head,
-        .figure-note {
-          padding-left: 14px;
-          padding-right: 14px;
         }
         nav {
-          gap: 14px;
+          font-size: 13px;
+        }
+        .legend {
+          order: 3;
+          flex: 1 0 100%;
+        }
+      }
+      @media (max-width: 939px) {
+        main,
+        body > header,
+        footer {
+          width: 92vw;
+        }
+        nav a:first-child {
+          display: none;
+        }
+        .plane {
+          display: flex;
+          flex-direction: column;
+          gap: 23px;
+          padding: 16px;
+        }
+        .node,
+        #router {
+          display: grid;
+          grid-template-columns: 27px 1fr;
+          align-items: center;
+          gap: 3px 12px;
+          padding: 11px 14px;
+          text-align: left;
+        }
+        .node svg,
+        #router:before {
+          grid-column: 1;
+          grid-row: 1/3;
+          margin: 0;
+        }
+        .node strong,
+        #router strong {
+          grid-column: 2;
+          grid-row: 1;
+          font-size: 16px;
+          padding-right: 24px;
+        }
+        .node em,
+        #router .badge {
+          margin: 0;
+          grid-column: 2;
+          grid-row: 2;
+          font-size: 12px;
+        }
+        .node small {
+          top: 12px;
+          right: 10px;
+          font-size: 9px;
+        }
+        .node.event {
+          margin-left: 28px;
+        }
+        .node[data-expanded]::after {
+          content: attr(data-detail);
+          color: var(--dim);
+          grid-column: 1/-1;
+          font-size: 13px;
+          margin-top: 8px;
+        }
+        #router {
+          border: 1px solid var(--edge);
+          background: #0e1c1c;
+        }
+        #router[aria-pressed="true"] {
+          background: linear-gradient(100deg, #12362f, #0e1c1c);
+          border-color: transparent;
+        }
+        #router:focus-visible strong {
+          outline-offset: 2px;
+        }
+        .toolbar {
+          padding: 10px 12px;
+          gap: 6px;
+        }
+
+        .legend {
+          gap: 12px;
+          font-size: 12px;
+        }
+        .example {
+          font-size: 13px;
+          width: 100%;
+        }
+        .toolbar button {
+          width: 38px;
+          height: 38px;
+        }
+        .detail {
+          min-height: 176px;
+        }
+        .source {
+          font-size: 11px;
+        }
+        header b {
+          font-size: 16px;
+        }
+        header b span {
+          display: none;
+        }
+        .notes {
+          margin: 44px 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+      @media (forced-colors: active) {
+        .node:not(#router)[aria-pressed="true"] {
+          outline: 2px solid Highlight;
+        }
+        .wires path {
+          stroke: CanvasText;
         }
       }
       @media print {
         @page {
           size: landscape;
-          margin: 8mm;
+          margin: 12mm;
         }
         :root {
-          --paper: #fff;
+          color-scheme: light;
+          --text: #111;
+          --dim: #344;
+          --mint: #064d41;
+          --copper: #803600;
+          --edge: #999;
+          background: white;
         }
-        .sheet {
-          max-width: none;
-          padding: 0;
+        * {
+          box-shadow: none !important;
+          text-shadow: none !important;
         }
-        .mast {
-          min-height: 26px;
+        .explorer,
+        .toolbar,
+        .detail,
+        .node,
+        .window {
+          background: white !important;
         }
-        .hero {
-          padding: 14px 0;
+        .node em,
+        .node small,
+        .detail p {
+          color: #234;
         }
-        h1 {
-          font-size: 42px;
-        }
-        .intro {
-          font-size: 12px;
-          margin-top: 6px;
-        }
-        .stats dd {
-          font-size: 22px;
-        }
-        nav,
-        .pan,
-        details {
-          display: none;
-        }
-        .diagram-container {
-          overflow: visible;
-        }
-        .diagram-container svg {
-          width: 100%;
-          min-width: 0;
-        }
-        figure {
+        .node {
+          border-color: #777;
           break-inside: avoid;
         }
-        .fig-head {
-          padding: 5px 12px;
+        .plane {
+          transform: none !important;
         }
-        .figure-note {
-          padding: 5px 12px;
-          font-size: 10px;
+        .toolbar button,
+        nav,
+        footer {
+          display: none !important;
+        }
+        .hero {
+          margin: 14px auto;
+        }
+        h1 {
+          font-size: 36px;
         }
         .notes {
-          margin: 12px 0;
+          break-before: page;
+        }
+        main,
+        body > header {
+          width: 100%;
+        }
+        #map {
+          break-inside: avoid;
+        }
+      }
+      @media (min-width: 940px) {
+        #embed-map[data-embed] .plane {
+          padding-block: 52px 25px;
+          row-gap: 42px;
+        }
+        #embed-map[data-embed] .zone {
+          top: -33px;
+        }
+        #embed-map[data-embed] .node {
+          padding-block: 14px;
+        }
+        #embed-map[data-embed] .node svg:not(#device svg) {
+          margin-bottom: 9px;
+        }
+        #embed-map[data-embed] .detail {
+          padding-block: 12px;
+          min-height: 90px;
+        }
+        #embed-map[data-embed] .toolbar {
+          min-height: 56px;
+          padding-block: 6px;
+        }
+      }
+
+      @media (max-width: 939px) {
+        #router #device {
+          display: grid;
+          position: static;
+          width: 47px;
+          height: 40px;
+          grid-column: 1;
+          grid-row: 1/3;
+          margin-left: -9px;
+        }
+        #router {
+          grid-template-columns: 37px 1fr;
+        }
+        #router #device svg {
+          grid-column: 1;
+          grid-row: 1;
+        }
+      }
+      @media (max-width: 360px) {
+        .legend {
+          gap: 7px;
+        }
+        .legend span {
+          gap: 5px;
+        }
+      }
+
+      @media (max-width: 939px) {
+        #embed-map[data-embed].portrait #router #device {
+          display: none;
+        }
+        #embed-map[data-embed].portrait #router[aria-pressed="true"]:before {
+          background: radial-gradient(circle, var(--mint) 25%, transparent 32%);
+          outline: 1px solid #82ffcf60;
+          outline-offset: 4px;
+        }
+        #embed-map[data-embed].portrait #router:before {
+          content: "";
+          width: 12px;
+          height: 12px;
+          border-radius: 50%;
+          border: 2px solid var(--mint);
+          box-shadow: 0 0 14px #72ffc855;
+        }
+      }
+      @media (min-width: 940px) and (max-width: 1150px) {
+        #embed-map[data-embed] .detail {
+          min-height: 112px;
+        }
+      }
+
+      @media print {
+        body > header,
+        .hero p {
+          display: none;
+        }
+        h1 {
+          margin: 0 0 12px;
+        }
+        .plane {
+          padding-block: 46px 18px;
+          row-gap: 36px;
+        }
+        .toolbar,
+        .detail {
+          padding-block: 12px;
+          min-height: 54px;
+        }
+        .notes {
+          margin: 0;
         }
         .notes h2 {
-          font-size: 20px;
-          margin-bottom: 6px;
+          margin-bottom: 20px;
         }
-        .notes-grid {
-          display: grid;
-          grid-template-columns: 1fr 1.15fr 1.1fr;
-          gap: 20px;
+        .notes li {
+          font-size: 13px;
         }
-        .notes article {
-          padding-top: 6px;
-        }
-        .notes h3 {
-          font-size: 16px;
-        }
-        .notes p {
-          font-size: 10px;
-        }
-        footer {
-          padding: 5px 0;
-          font-size: 9px;
+        .node.related,
+        .node {
+          border-color: #777;
         }
       }
     </style>
+    <noscript
+      ><style>
+        .toolbar button,
+        .detail {
+          display: none;
+        }
+        .node {
+          cursor: default;
+        }
+      </style></noscript
+    >
   </head>
   <body>
-    <div class="sheet" id="embed-map">
-      <header class="mast">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>MikroTik MCP
-        </div>
-        <nav aria-label="On this page">
-          <a href="#map">System map</a><a href="#implementation">Implementation</a>
-        </nav>
-      </header>
-      <main>
-        <section class="hero" aria-labelledby="heading">
-          <div>
-            <h1 id="heading">System <em>architecture</em></h1>
-            <p class="intro">
-              Follow a tool call from an MCP client to a MikroTik router, then trace how the
-              optional dashboard receives the result.
-            </p>
+    <header>
+      <b><span>M</span> MikroTik MCP</b>
+      <nav aria-label="On this page">
+        <a href="#map">System map</a><a href="#implementation">Implementation</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <p class="eyebrow">MikroTik MCP &nbsp; / &nbsp; Architecture reference</p>
+        <h1>System architecture<span>.</span></h1>
+        <p>
+          Follow a request from your MCP client to RouterOS. Select any component to inspect its
+          role and see where dashboard events branch off.
+        </p>
+      </section>
+      <section class="explorer" id="map" aria-label="System map">
+        <div class="toolbar">
+          <div class="example"><b>list_interfaces</b><span>→</span>/interface print</div>
+          <div class="legend" aria-label="Trace phases" role="group">
+            <span data-phase="command">Command</span><span data-phase="response">Response</span
+            ><span data-phase="event">Optional event</span>
           </div>
-          <dl class="stats" aria-label="Unfiltered tool catalog at the documented revision">
-            <div>
-              <dt>tool definitions</dt>
-              <dd>1,046</dd>
-            </div>
-            <div>
-              <dt>modules</dt>
-              <dd>167</dd>
-            </div>
-          </dl>
-        </section>
-        <figure id="map" aria-labelledby="map-heading">
-          <figcaption class="fig-head">
-            <h2 id="map-heading">System map</h2>
-            <div class="legend">
-              <span><i class="swatch" aria-hidden="true"></i>Command path</span
-              ><span><i class="swatch async" aria-hidden="true"></i>Optional event delivery</span>
-            </div>
-          </figcaption>
-          <div
-            class="diagram-container"
-            tabindex="0"
-            role="region"
-            aria-label="System map. Scroll horizontally on small screens."
+          <button
+            disabled
+            data-action="motion"
+            title="Pause animation"
+            aria-label="Pause animation"
           >
-            <svg
-              viewBox="0 0 1200 400"
-              xmlns="http://www.w3.org/2000/svg"
-              role="img"
-              aria-labelledby="architecture-title architecture-desc"
-            >
-              <title id="architecture-title">MikroTik MCP system architecture</title>
-              <desc id="architecture-desc">
-                An MCP client calls the Bun server, whose registry dispatches a tool handler through
-                a device connector to RouterOS, while an optional recorder delivers redacted tool
-                events to the browser dashboard.
-              </desc>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path class="pause" d="M8 5v14 M16 5v14" />
+              <path class="resume" d="M6 4l13 8-13 8z" />
+            </svg>
+          </button>
+        </div>
+        <noscript
+          ><p style="padding: 16px">
+            Commands travel from the MCP client through the server, registry and connector to the
+            router. Responses follow the same route in reverse. The registry can also send events to
+            the recorder, dashboard and browser.
+          </p></noscript
+        >
+        <div class="window" role="group" aria-label="Command and event paths">
+          <div class="plane">
+            <svg class="wires" aria-hidden="true"></svg>
+            <svg class="light" aria-hidden="true" visibility="hidden">
               <defs>
-                <marker
-                  id="arrow"
-                  markerWidth="7"
-                  markerHeight="7"
-                  refX="6"
-                  refY="3.5"
-                  orient="auto"
-                >
-                  <path d="M0 0 7 3.5 0 7Z" fill="#2d3142" />
-                </marker>
-                <marker
-                  id="arrow-optional"
-                  markerWidth="7"
-                  markerHeight="7"
-                  refX="6"
-                  refY="3.5"
-                  orient="auto"
-                >
-                  <path d="M0 0 7 3.5 0 7Z" fill="#5a6580" />
-                </marker>
-                <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
-                  <circle cx="1" cy="1" r=".7" fill="#d2d4d7" />
-                </pattern>
+                <radialGradient id="radiance">
+                  <stop stop-color="#fff" stop-opacity=".96" />
+                  <stop offset=".13" stop-color="currentColor" stop-opacity=".83" />
+                  <stop offset=".38" stop-color="currentColor" stop-opacity=".34" />
+                  <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+                </radialGradient>
               </defs>
-              <rect width="1200" height="400" fill="#fcfcfb" />
-              <path
-                d="M208 52H944V376H208Z"
-                fill="#f3f3f1"
-                stroke="#a9adb2"
-                stroke-dasharray="4 4"
-              />
-              <path d="M209 53H943V375H209Z" fill="url(#grid)" opacity=".6" />
-              <text x="24" y="33" class="zone">CLIENTS</text>
-              <text x="228" y="33" class="zone">SERVER HOST / BUN RUNTIME</text>
-              <text x="980" y="33" class="zone">DEVICE</text>
-
-              <!-- Commands flow to the right. The dashboard event path flows to the left. -->
-              <path class="wire" d="M176 140H230" />
-              <path class="wire" d="M412 140H454" />
-              <path class="wire" d="M680 140H722" />
-              <path class="wire" d="M920 140H978" />
-              <path class="wire optional" d="M568 204V262" />
-              <path class="wire optional" d="M456 308H414" />
-              <path class="wire optional" d="M232 308H178" />
-
-              <g>
-                <rect class="node" x="24" y="88" width="152" height="104" rx="6" />
-                <g class="icon" transform="translate(40 101)">
-                  <rect x="0" y="0" width="24" height="17" rx="2" />
-                  <path d="m5 5 4 4-4 3m7 0h6" />
-                </g>
-                <text x="40" y="148" class="node-title">MCP client</text>
-                <text x="40" y="172" class="node-sub">IDE or agent app</text>
-              </g>
-              <g>
-                <rect class="node" x="232" y="76" width="180" height="128" rx="6" />
-                <g class="icon" transform="translate(248 94)">
-                  <path d="M1 4h19m-4-4 4 4-4 4M21 15H2m4-4-4 4 4 4" />
-                </g>
-                <text x="248" y="143" class="node-title">MCP server</text>
-                <text x="248" y="167" class="node-sub">stdio or</text>
-                <text x="248" y="186" class="node-sub">Streamable HTTP</text>
-              </g>
-              <g>
-                <rect
-                  x="456"
-                  y="76"
-                  width="224"
-                  height="128"
-                  rx="6"
-                  fill="#f9ece6"
-                  stroke="#aa401f"
-                  stroke-width="1.5"
-                />
-                <g
-                  transform="translate(472 95)"
-                  fill="none"
-                  stroke="#aa401f"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M1 3h7v7H1zm13 0h7v7h-7zM1 15h7v7H1zm13 0h7v7h-7z" />
-                </g>
-                <text x="472" y="143" class="node-title" fill="#8b3319">Tool registry</text>
-                <text x="472" y="167" class="node-sub">Check access to the device.</text>
-                <text x="472" y="186" class="node-sub">Dispatch the tool handler.</text>
-              </g>
-              <g>
-                <rect class="node" x="724" y="76" width="196" height="276" rx="6" />
-                <g class="icon" transform="translate(740 93)">
-                  <path d="M1 10h8m0 0 6-7h6M9 10l6 8h6" />
-                  <circle cx="2" cy="10" r="2" fill="#fff" />
-                </g>
-                <text x="740" y="143" class="node-title">Device connector</text>
-                <text x="740" y="167" class="node-sub">Route the command to</text>
-                <text x="740" y="186" class="node-sub">the selected device.</text>
-                <path d="M740 207h164" stroke="#d7d9de" />
-                <text x="740" y="233" class="tech">SSH</text>
-                <text x="740" y="251" class="small">Pooled by default</text>
-                <text x="740" y="276" class="tech">RouterOS REST</text>
-                <text x="740" y="294" class="small">When configured</text>
-                <text x="740" y="319" class="tech">MAC-Telnet</text>
-                <text x="740" y="337" class="small">Local Layer 2</text>
-              </g>
-              <g>
-                <rect x="980" y="76" width="196" height="128" rx="6" fill="#2d3142" />
-                <g
-                  transform="translate(996 96)"
-                  fill="none"
-                  stroke="#fff"
-                  stroke-width="1.5"
-                  stroke-linejoin="round"
-                >
-                  <path d="M1 9h52v10H1zM1 9l8-5h36l8 5m-8 5h4m-12 0h4" />
-                  <circle cx="7" cy="14" r="1.25" fill="#fff" />
-                  <circle cx="13" cy="14" r="1.25" fill="#fff" />
-                </g>
-                <text x="996" y="143" style="fill: white" class="node-title">MikroTik router</text>
-                <text x="996" y="169" style="fill: #e2e4ea" class="node-sub">
-                  RouterOS executes
-                </text>
-                <text x="996" y="188" style="fill: #e2e4ea" class="node-sub">the operation.</text>
-              </g>
-              <g>
-                <rect class="node" x="456" y="264" width="224" height="88" rx="6" />
-                <text x="472" y="292" class="node-title">Event recorder</text>
-                <text x="472" y="316" class="node-sub">Redact and persist tool calls</text>
-                <text x="472" y="336" class="tech">events.db · SQLite</text>
-              </g>
-              <g>
-                <rect class="node" x="232" y="264" width="180" height="88" rx="6" />
-                <text x="248" y="292" class="node-title">Dashboard server</text>
-                <text x="248" y="316" class="node-sub">HTTP API</text>
-                <text x="248" y="336" class="node-sub">WebSocket or SSE</text>
-              </g>
-              <g>
-                <rect class="node" x="24" y="264" width="152" height="88" rx="6" />
-                <g class="icon" transform="translate(40 277)">
-                  <rect width="22" height="15" rx="2" />
-                  <path d="M0 5h22" />
-                </g>
-                <text x="40" y="317" class="node-title">Browser</text>
-                <text x="40" y="337" class="node-sub">React dashboard</text>
+              <g class="wake"></g>
+              <circle class="wave" r="1" stroke="currentColor" stroke-width="1" fill="none" />
+              <g class="pulse-head">
+                <circle class="wash" fill="url(#radiance)" />
+                <circle class="bloom" r="20" fill="url(#radiance)" />
+                <circle class="core" r="3.1" fill="#fff" />
               </g>
             </svg>
+            <button
+              disabled
+              id="client"
+              class="node"
+              data-source="src/server.ts"
+              data-note="Starts a tool call with list_interfaces and waits for the server’s result."
+            >
+              <span class="zone" aria-hidden="true">Client</span><small aria-hidden="true">01</small
+              ><span class="emitter" aria-hidden="true"
+                ><i
+                  ><svg viewBox="0 0 46 13">
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="22"
+                      ry="5.6"
+                      pathLength="100"
+                      stroke-dasharray="34 5 8 3"
+                    />
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="16.5"
+                      ry="3.5"
+                      pathLength="100"
+                      stroke-dasharray="3 2"
+                    /></svg></i
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M4 3h16v18H4z M7 8l3 3-3 3 M12 14h5" /></svg></span
+              ><strong>MCP client</strong><em>IDE or agent</em>
+            </button>
+            <button
+              disabled
+              id="server"
+              class="node"
+              data-source="src/server.ts"
+              data-note="Receives the request over stdio or Streamable HTTP and passes it to the registered tool."
+            >
+              <span class="zone" aria-hidden="true">Server host / Bun</span
+              ><small aria-hidden="true">02</small
+              ><span class="emitter" aria-hidden="true"
+                ><i
+                  ><svg viewBox="0 0 46 13">
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="22"
+                      ry="5.6"
+                      pathLength="100"
+                      stroke-dasharray="34 5 8 3"
+                    />
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="16.5"
+                      ry="3.5"
+                      pathLength="100"
+                      stroke-dasharray="3 2"
+                    /></svg></i
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 4h18v6H3z M3 14h18v6H3z M7 7h1 M7 17h1" /></svg></span
+              ><strong>MCP server</strong><em>stdio or HTTP</em>
+            </button>
+            <button
+              disabled
+              id="registry"
+              class="node"
+              data-source="src/core/registry.ts"
+              data-note="Checks device access and configured approvals, then dispatches the handler. Optional dashboard events branch here."
+            >
+              <small aria-hidden="true">03</small
+              ><span class="emitter" aria-hidden="true"
+                ><i
+                  ><svg viewBox="0 0 46 13">
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="22"
+                      ry="5.6"
+                      pathLength="100"
+                      stroke-dasharray="34 5 8 3"
+                    />
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="16.5"
+                      ry="3.5"
+                      pathLength="100"
+                      stroke-dasharray="3 2"
+                    /></svg></i
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" /></svg></span
+              ><strong>Tool registry</strong><em>Access checks</em>
+            </button>
+            <button
+              disabled
+              id="connector"
+              class="node"
+              data-source="src/core/connector.ts"
+              data-note="Sends /interface print to the selected router. Supported transports include SSH, RouterOS REST and local MAC-Telnet."
+            >
+              <small aria-hidden="true">04</small
+              ><span class="emitter" aria-hidden="true"
+                ><i
+                  ><svg viewBox="0 0 46 13">
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="22"
+                      ry="5.6"
+                      pathLength="100"
+                      stroke-dasharray="34 5 8 3"
+                    />
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="16.5"
+                      ry="3.5"
+                      pathLength="100"
+                      stroke-dasharray="3 2"
+                    /></svg></i
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 7h16l-4-4 M21 17H5l4 4 M7 11v2 M12 11v2 M17 11v2" /></svg></span
+              ><strong>Connector</strong><em>Device transport</em>
+            </button>
+            <button
+              disabled
+              id="router"
+              class="node"
+              data-source="src/tools/interfaces.ts"
+              data-note="RouterOS runs /interface print. The interface list travels back through the connector, registry and server to the client."
+            >
+              <span class="zone" aria-hidden="true">Device</span
+              ><span id="device"
+                ><svg viewBox="0 0 300 180" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="glass" x2="1" y2="1">
+                      <stop stop-color="#bfffea" stop-opacity=".5" />
+                      <stop offset=".35" stop-color="#102c31" stop-opacity=".5" />
+                      <stop offset=".8" stop-color="#163336" stop-opacity=".75" />
+                      <stop offset="1" stop-color="#9cffe4" stop-opacity=".55" />
+                    </linearGradient>
+                    <clipPath id="top-panel"><path d="M49 46 5 0h223l46 46Z" /></clipPath>
+                    <linearGradient id="shine" x1="0" x2="0" y1="0" y2="1">
+                      <stop stop-color="#52ffde" stop-opacity="0" />
+                      <stop offset=".46" stop-color="#bafff5" stop-opacity=".85" />
+                      <stop offset=".55" stop-color="#89fff1" stop-opacity=".46" />
+                      <stop offset="1" stop-color="#4cfdd2" stop-opacity="0" />
+                    </linearGradient>
+                    <radialGradient id="pool">
+                      <stop stop-color="#48ffd6" stop-opacity=".25" />
+                      <stop offset="1" stop-color="#48ffd6" stop-opacity="0" />
+                    </radialGradient>
+                  </defs>
+                  <ellipse cx="145" cy="111" rx="150" ry="68" fill="url(#pool)" />
+                  <g class="projection">
+                    <g class="pulse" transform="rotate(-7 149 124)">
+                      <ellipse cx="149" cy="124" rx="148" ry="48" fill="url(#pool)" />
+                      <ellipse
+                        cx="149"
+                        cy="124"
+                        rx="143"
+                        ry="45"
+                        fill="none"
+                        stroke="#5cffcd"
+                        stroke-opacity=".27"
+                      />
+                      <ellipse
+                        class="orbit"
+                        cx="149"
+                        cy="124"
+                        rx="143"
+                        ry="45"
+                        pathLength="100"
+                        stroke-dasharray="25 9 10 6"
+                      />
+                      <ellipse
+                        cx="149"
+                        cy="124"
+                        rx="136"
+                        ry="40"
+                        stroke="#7cfed7"
+                        stroke-opacity=".72"
+                        stroke-width="2.5"
+                        stroke-dasharray=".9 5"
+                        fill="none"
+                      />
+                      <ellipse
+                        class="orbit inner"
+                        cx="149"
+                        cy="124"
+                        rx="128"
+                        ry="35"
+                        pathLength="100"
+                        stroke-dasharray="18 7"
+                      />
+                    </g>
+                    <g class="drift">
+                      <circle cx="22" cy="141" r="1.7" />
+                      <circle cx="42" cy="99" r="1" />
+                      <circle cx="205" cy="164" r="1.35" />
+                      <circle cx="254" cy="41" r="1.5" />
+                      <circle cx="284" cy="100" r="1.1" />
+                    </g>
+                    <g class="drift late">
+                      <circle cx="46" cy="160" r="1" />
+                      <circle cx="16" cy="119" r="1.3" />
+                      <circle cx="268" cy="146" r="1.4" />
+                      <circle cx="275" cy="67" r="1.6" />
+                      <circle cx="101" cy="157" r="1.5" />
+                    </g>
+                  </g>
+                  <g
+                    transform="translate(9 51) rotate(-8 140 50)"
+                    stroke="#77b8ae"
+                    stroke-width="1"
+                  >
+                    <path d="M5 0l44 46v56L5 56Z" fill="#13292c" />
+                    <path d="M49 46h225v56H49Z" fill="#071013" />
+                    <path d="M49 46 5 0h223l46 46Z" fill="url(#glass)" stroke="#afe3d7" />
+                    <g transform="translate(28 6) skewX(42) scale(1 .59)">
+                      <path d="M0 6v41m145-41v41" stroke="#34736a" stroke-width="4" />
+                      <path d="M8 6v41m145-41v41" stroke="#34736a" stroke-width="4" />
+                      <path d="M16 6v41m145-41v41" stroke="#34736a" stroke-width="4" />
+                      <path d="M24 6v41m145-41v41" stroke="#34736a" stroke-width="4" />
+                      <path d="M32 6v41m145-41v41" stroke="#34736a" stroke-width="4" />
+                      <path d="M40 6v41m145-41v41" stroke="#34736a" stroke-width="4" />
+                      <rect x="68" width="56" height="56" rx="6" fill="#0b2628" />
+                      <path
+                        d="M79 43V13l17 16 17-16v20M113 43v1"
+                        fill="none"
+                        stroke="#8affda"
+                        stroke-width="6"
+                      />
+                    </g>
+                    <g transform="translate(56 55)">
+                      <rect width="37" height="36" rx="3" fill="#103332" />
+                      <path d="M3 6h31v19h-9v6H12v-6H3z" fill="#05090b" stroke="none" />
+                      <path d="M5 3h5m17 0h5" stroke="#7dffdc" stroke-width="3" />
+                      <path
+                        d="M10 8h17"
+                        stroke-dasharray="1 1.5"
+                        stroke-width="5"
+                        stroke="#ebb272"
+                      />
+                    </g>
+                    <g transform="translate(99 55)">
+                      <rect width="37" height="36" rx="3" fill="#103332" />
+                      <path d="M3 6h31v19h-9v6H12v-6H3z" fill="#05090b" stroke="none" />
+                      <path d="M5 3h5m17 0h5" stroke="#7dffdc" stroke-width="3" />
+                      <path
+                        d="M10 8h17"
+                        stroke-dasharray="1 1.5"
+                        stroke-width="5"
+                        stroke="#ebb272"
+                      />
+                    </g>
+                    <g transform="translate(142 55)">
+                      <rect width="37" height="36" rx="3" fill="#103332" />
+                      <path d="M3 6h31v19h-9v6H12v-6H3z" fill="#05090b" stroke="none" />
+                      <path d="M5 3h5m17 0h5" stroke="#7dffdc" stroke-width="3" />
+                      <path
+                        d="M10 8h17"
+                        stroke-dasharray="1 1.5"
+                        stroke-width="5"
+                        stroke="#ebb272"
+                      />
+                    </g>
+                    <g transform="translate(185 55)">
+                      <rect width="37" height="36" rx="3" fill="#103332" />
+                      <path d="M3 6h31v19h-9v6H12v-6H3z" fill="#05090b" stroke="none" />
+                      <path d="M5 3h5m17 0h5" stroke="#7dffdc" stroke-width="3" />
+                      <path
+                        d="M10 8h17"
+                        stroke-dasharray="1 1.5"
+                        stroke-width="5"
+                        stroke="#ebb272"
+                      />
+                    </g>
+                    <g transform="translate(228 55)">
+                      <rect width="37" height="36" rx="3" fill="#103332" />
+                      <path d="M3 6h31v19h-9v6H12v-6H3z" fill="#05090b" stroke="none" />
+                      <path d="M5 3h5m17 0h5" stroke="#7dffdc" stroke-width="3" />
+                      <path
+                        d="M10 8h17"
+                        stroke-dasharray="1 1.5"
+                        stroke-width="5"
+                        stroke="#ebb272"
+                      />
+                    </g>
+                    <g clip-path="url(#top-panel)">
+                      <rect
+                        class="scan"
+                        x="0"
+                        y="-10"
+                        width="285"
+                        height="22"
+                        fill="url(#shine)"
+                        stroke="none"
+                      />
+                    </g>
+                    <path d="M8 52l43 46h220" stroke="#8effd0" fill="none" stroke-width="2" />
+                  </g></svg></span
+              ><span class="badge"><span class="step-id" aria-hidden="true">05</span>RouterOS</span
+              ><strong>MikroTik router</strong>
+            </button>
+            <button
+              disabled
+              id="event"
+              class="node event"
+              data-source="src/observability/recorder.ts"
+              data-note="With the dashboard enabled, the registry records a redacted tool event in events.db. This is separate from the command response."
+            >
+              <small aria-hidden="true">E1</small
+              ><span class="emitter" aria-hidden="true"
+                ><i
+                  ><svg viewBox="0 0 46 13">
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="22"
+                      ry="5.6"
+                      pathLength="100"
+                      stroke-dasharray="34 5 8 3"
+                    />
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="16.5"
+                      ry="3.5"
+                      pathLength="100"
+                      stroke-dasharray="3 2"
+                    /></svg></i
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0 M4 6v12a8 3 0 0 0 16 0V6 M4 12a8 3 0 0 0 16 0"
+                  /></svg></span
+              ><strong>Event recorder</strong><em>Redact and store</em>
+            </button>
+            <button
+              disabled
+              id="dashboard"
+              class="node event"
+              data-source="src/observability/dashboard.ts"
+              data-note="Exposes history through the local HTTP API and publishes events over WebSocket or server-sent events."
+            >
+              <small aria-hidden="true">E2</small
+              ><span class="emitter" aria-hidden="true"
+                ><i
+                  ><svg viewBox="0 0 46 13">
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="22"
+                      ry="5.6"
+                      pathLength="100"
+                      stroke-dasharray="34 5 8 3"
+                    />
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="16.5"
+                      ry="3.5"
+                      pathLength="100"
+                      stroke-dasharray="3 2"
+                    /></svg></i
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 12h5l3-9 4 18 2-9h4" /></svg></span
+              ><strong>Dashboard</strong><em>WebSocket / SSE</em>
+            </button>
+            <button
+              disabled
+              id="browser"
+              class="node event"
+              data-source="ui/observability/main.tsx"
+              data-note="Displays recorded calls and their timing in the local dashboard. The MCP client receives its response independently."
+            >
+              <small aria-hidden="true">E3</small
+              ><span class="emitter" aria-hidden="true"
+                ><i
+                  ><svg viewBox="0 0 46 13">
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="22"
+                      ry="5.6"
+                      pathLength="100"
+                      stroke-dasharray="34 5 8 3"
+                    />
+                    <ellipse
+                      cx="23"
+                      cy="6.5"
+                      rx="16.5"
+                      ry="3.5"
+                      pathLength="100"
+                      stroke-dasharray="3 2"
+                    /></svg></i
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 4h18v16H3z M3 9h18 M6 6.5h1 M10 6.5h1" /></svg></span
+              ><strong>Browser</strong><em>React dashboard</em>
+            </button>
           </div>
-          <p class="figure-note">
-            For example, <code>list_interfaces</code> runs <code>/interface print</code> and returns
-            the result to the MCP client. Catalog discovery can finish inside Bun.
-            <span class="pan">Scroll the map horizontally to follow the arrows.</span>
-          </p>
-        </figure>
+        </div>
+        <div class="detail" id="step-details">
+          <strong>MCP client</strong>
+          <p>Starts the request.</p>
+          <code class="source"></code>
+        </div>
+      </section>
+      <section class="notes" id="implementation" aria-labelledby="notes-heading">
+        <h2 id="notes-heading">Implementation notes</h2>
+        <div class="notes-grid">
+          <article>
+            <h3>Dispatch and policy</h3>
+            <p>
+              At startup, the CLI loads device configuration and builds the tool catalog. Direct
+              calls and gateway invocation share access checks, including configured approvals.
+              Handlers build RouterOS commands with shared argument-quoting helpers.
+            </p>
+            <details>
+              <summary>Source files</summary>
+              <ul>
+                <li><code>src/cli.ts</code></li>
+                <li><code>src/config.ts</code></li>
+                <li><code>src/server.ts</code></li>
+                <li><code>src/core/registry.ts</code></li>
+                <li><code>src/tools/index.ts</code></li>
+                <li><code>src/tools/interfaces.ts</code></li>
+                <li><code>src/core/routeros.ts</code></li>
+              </ul>
+            </details>
+          </article>
+          <article>
+            <h3>Device access</h3>
+            <p>
+              Each call carries its target device. SSH can use a jump host. Safe Mode routes
+              eligible commands through a persistent SSH shell. SFTP handles file transfers. A
+              device configured by MAC address uses MAC-Telnet on its local network.
+            </p>
+            <details>
+              <summary>Source files</summary>
+              <ul>
+                <li><code>src/core/connector.ts</code></li>
+                <li><code>src/core/transport.ts</code></li>
+                <li><code>src/ssh/client.ts</code></li>
+                <li><code>src/ssh/safe-mode.ts</code></li>
+                <li><code>src/mac-telnet/client.ts</code></li>
+              </ul>
+            </details>
+          </article>
+          <article>
+            <h3>Telemetry and history</h3>
+            <p>
+              The dashboard has its own HTTP listener. A separate collector polls SOCKS5, WhatsApp
+              and Telegram relays for per-connection counters and stores them in
+              <code>proxy-usage.db</code>. A configured syslog sink can receive tool events
+              independently.
+            </p>
+            <details>
+              <summary>Source files</summary>
+              <ul>
+                <li><code>src/observability/recorder.ts</code></li>
+                <li><code>src/observability/dashboard.ts</code></li>
+                <li><code>src/observability/proxy-sessions.ts</code></li>
+                <li><code>src/observability/proxy-session-store.ts</code></li>
+                <li><code>ui/observability/main.tsx</code></li>
+              </ul>
+            </details>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>MikroTik MCP · Architecture reference</span><a href="#map">Back to map ↑</a>
+    </footer>
+    <script>
+      (() => {
+        const $ = (selector) => document.querySelector(selector);
+        const buttons = [...document.querySelectorAll(".node")];
+        const map = $("#map"),
+          plane = $(".plane"),
+          svg = $(".wires");
+        const embedded =
+          window.parent !== window && document.documentElement.hasAttribute("data-embed");
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-        <section class="notes" id="implementation" aria-labelledby="notes-heading">
-          <h2 id="notes-heading">Implementation notes</h2>
-          <div class="notes-grid">
-            <article>
-              <h3>Dispatch and policy</h3>
-              <p>
-                At startup, the CLI loads device configuration and builds the tool catalog. Direct
-                calls and gateway invocation share access checks, including configured approvals.
-                Handlers build RouterOS commands with shared argument-quoting helpers.
-              </p>
-              <details>
-                <summary>Source files</summary>
-                <ul>
-                  <li><code>src/cli.ts</code></li>
-                  <li><code>src/config.ts</code></li>
-                  <li><code>src/server.ts</code></li>
-                  <li><code>src/core/registry.ts</code></li>
-                  <li><code>src/tools/index.ts</code></li>
-                  <li><code>src/tools/interfaces.ts</code></li>
-                  <li><code>src/core/routeros.ts</code></li>
-                </ul>
-              </details>
-            </article>
-            <article>
-              <h3>Device access</h3>
-              <p>
-                Each call carries its target device. SSH can use a jump host. Safe Mode routes
-                eligible commands through a persistent SSH shell. SFTP handles file transfers. A
-                device configured by MAC address uses MAC-Telnet on its local network.
-              </p>
-              <details>
-                <summary>Source files</summary>
-                <ul>
-                  <li><code>src/core/connector.ts</code></li>
-                  <li><code>src/core/transport.ts</code></li>
-                  <li><code>src/ssh/client.ts</code></li>
-                  <li><code>src/ssh/safe-mode.ts</code></li>
-                  <li><code>src/mac-telnet/client.ts</code></li>
-                </ul>
-              </details>
-            </article>
-            <article>
-              <h3>Telemetry and history</h3>
-              <p>
-                The dashboard has its own HTTP listener. A separate collector polls SOCKS5, WhatsApp
-                and Telegram relays for per-connection counters and stores them in
-                <code>proxy-usage.db</code>. A configured syslog sink can receive tool events
-                independently.
-              </p>
-              <details>
-                <summary>Source files</summary>
-                <ul>
-                  <li><code>src/observability/recorder.ts</code></li>
-                  <li><code>src/observability/dashboard.ts</code></li>
-                  <li><code>src/observability/proxy-sessions.ts</code></li>
-                  <li><code>src/observability/proxy-session-store.ts</code></li>
-                  <li><code>ui/observability/main.tsx</code></li>
-                </ul>
-              </details>
-            </article>
-          </div>
-        </section>
-      </main>
-      <footer>
-        <span>MikroTik MCP · Architecture reference</span
-        ><span>Source revision <code>2516c2a2</code></span>
-      </footer>
-    </div>
+        // Revisit the registry before tracing its optional branch. There is no
+        // direct connection from the client (or the router) to the recorder.
+        const stages = [
+          [
+            "client",
+            "command",
+            "The client asks for the router’s interfaces with list_interfaces.",
+          ],
+          ["server", "command", "The MCP server receives the tool call over stdio or HTTP."],
+          [
+            "registry",
+            "command",
+            "The registry checks access to the device and calls the tool handler.",
+          ],
+          ["connector", "command", "The connector sends /interface print to the selected router."],
+          ["router", "command", "RouterOS lists the interfaces and returns the result."],
+          ["connector", "response", "The connector passes the router’s reply back to the handler."],
+          ["registry", "response", "The handler returns the interface list to the MCP server."],
+          ["server", "response", "The server formats the result as an MCP response."],
+          [
+            "client",
+            "response",
+            "The client receives the interface list. The request is complete.",
+          ],
+          ["registry", "event", "With the dashboard enabled, the registry also records the call."],
+          [
+            "event",
+            "event",
+            "The recorder redacts sensitive data and saves the event in events.db.",
+          ],
+          ["dashboard", "event", "The dashboard server streams the event over WebSocket or SSE."],
+          ["browser", "event", "The browser shows the tool call and its timing in the dashboard."],
+        ];
+        const router = $("#router");
+        const legend = [...map.querySelectorAll(".legend span")];
+        const motion = $('[data-action="motion"]');
+        const edges = [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+          [3, 4],
+          [2, 5],
+          [5, 6],
+          [6, 7],
+        ];
+        const paths = edges.map(([from, to], i) => {
+          const group = document.createElementNS(svg.namespaceURI, "g");
+          if (i > 3) group.classList.add("optional");
+          const part = (name) =>
+            group.appendChild(document.createElementNS(svg.namespaceURI, name));
+          const track = part("path"),
+            arrow = part("polygon");
+          track.classList.add("track");
+          svg.append(group);
+          return { group, track, arrow, from: buttons[from].id, to: buttons[to].id };
+        });
+        const socket = document.createElementNS(svg.namespaceURI, "g");
+        socket.classList.add("socket");
+        for (const r of [5, 2]) {
+          const circle = document.createElementNS(svg.namespaceURI, "circle");
+          circle.setAttribute("r", r);
+          socket.append(circle);
+        }
+        paths[3].group.append(socket);
+        let step = 0,
+          timer = 0,
+          inspecting = false;
+        let visible = embedded,
+          hostVisible = !embedded,
+          userPaused = false;
+        const frozen = () =>
+          !visible || !hostVisible || document.hidden || userPaused || reduced.matches;
+        const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
+        function wires() {
+          const vertical = matchMedia("(max-width:939px)").matches;
+          socket.style.display = vertical ? "none" : "";
+          paths.forEach(({ track, arrow }, i) => {
+            const [a, b] = edges[i].map((index) => buttons[index]);
+            let x = a.offsetLeft + a.offsetWidth / 2,
+              y = a.offsetTop + a.offsetHeight / 2;
+            let u = b.offsetLeft + b.offsetWidth / 2,
+              v = b.offsetTop + b.offsetHeight / 2;
+            let d, angle;
+            if (vertical && i === 4) {
+              x = a.offsetLeft + 12;
+              y += a.offsetHeight / 2;
+              u = b.offsetLeft;
+              d =
+                "M" + x + " " + y + " v4 q0 6 -6 6 H12 q-5 0 -5 5 V" + (v - 7) + " q0 7 7 7 H" + u;
+              angle = 0;
+            } else if (vertical || i === 4) {
+              // Keep a clear vertical channel beside the labels on phones.
+              if (vertical) x = a.offsetLeft + a.offsetWidth - (a.offsetWidth < 210 ? 36 : 46);
+              y += a.offsetHeight / 2;
+              v -= b.offsetHeight / 2;
+              d = "M" + x + " " + y + " V" + v;
+              u = x;
+              angle = 90;
+            } else {
+              const dir = i < 4 ? 1 : -1;
+              y = a.offsetTop + a.offsetHeight * 0.4;
+              x += (dir * a.offsetWidth) / 2;
+              u -= (dir * b.offsetWidth) / 2;
+              v = y;
+              angle = dir === 1 ? 0 : 180;
+              d = "M" + x + " " + y + " H" + u;
+              if (b === router) {
+                socket.setAttribute("transform", "translate(" + u + " " + v + ")");
+                u -= 9;
+              }
+            }
+            if (i < 4 && map.dataset.phase === "response") {
+              u = x;
+              v = y;
+              angle += 180;
+            }
+            track.setAttribute("d", d);
+            arrow.setAttribute("points", "-8,-4 0,0 -8,4");
+            arrow.setAttribute("transform", "translate(" + u + " " + v + ") rotate(" + angle + ")");
+          });
+          layoutFlow(vertical);
+        }
+        function report() {
+          if (!embedded) return;
+          const rect = $("#device").getBoundingClientRect();
+          parent.postMessage(
+            {
+              kind: "map-size",
+              height: map.offsetHeight,
+              x: rect.left + rect.width / 2,
+              y: rect.top + rect.height / 2,
+              width: matchMedia("(min-width:940px)").matches ? rect.width : 0,
+            },
+            location.origin,
+          );
+        }
+        function reportSelection() {
+          if (embedded)
+            parent.postMessage(
+              { kind: "map-selection", router: stages[step][0] === router.id },
+              location.origin,
+            );
+        }
+        // Alternate interior curves and wires on one clock. Distances are
+        // measured in the plane's own coordinates.
+        const flow = stages.map(([id], index) => {
+          const next = stages[index + 1];
+          const link = paths.find((p) =>
+            next?.[1] === "response"
+              ? p.to === id && p.from === next[0]
+              : p.from === id && p.to === next?.[0],
+          );
+          return {
+            node: document.getElementById(id),
+            inside: document.createElementNS(svg.namespaceURI, "path"),
+            link,
+            reverse: next?.[1] === "response",
+          };
+        });
+
+        const trace = document.createElementNS(svg.namespaceURI, "path");
+        $(".light").prepend(trace);
+        trace.setAttribute("fill", "none");
+        trace.setAttribute("stroke", "currentColor");
+        trace.setAttribute("stroke-linejoin", "round");
+        trace.setAttribute("stroke-width", "1.25");
+        trace.setAttribute("opacity", "0");
+
+        // A single path ends at the processor. Reverse its arc length for
+        // the reply so every bend and the port match on both journeys.
+        function routeDevice(run, vertical) {
+          const { inside, inlet } = run;
+          const { x, y } = inlet;
+          const left = router.offsetLeft,
+            top = router.offsetTop;
+          const w = router.offsetWidth,
+            h = router.offsetHeight;
+          let d = `M${x} ${y}`;
+          const device = $("#device");
+          if (vertical && !device.offsetWidth) {
+            const low = top + h - 5;
+            d += `V${low - 12} q0 12 -12 12 H${left + 40} q-15 0 -15 -10`;
+            inside.setAttribute("d", d);
+            run.port = inside.getTotalLength();
+            d += `L${left + 23} ${top + h / 2}`;
+          } else {
+            const cx = left + device.offsetLeft + device.offsetWidth / 2;
+            const cy = top + device.offsetTop + device.offsetHeight / 2;
+            const scale = Math.min(device.offsetWidth / 300, device.offsetHeight / 180);
+            // Local coordinates of the first jack and traces in the offline SVG.
+            const points = [-64, 43, -69, 27, -75, 15, -84, 4, -78, -4, -50, -8, -39, -16, -6, -17];
+            const px = cx + points[0] * scale,
+              py = cy + points[1] * scale;
+            if (vertical) {
+              const low = top + h - 5;
+              d += `V${low - 12} q0 12 -12 12 H${px + 18} Q${px} ${low} ${px} ${py}`;
+            } else
+              d += `C${x + w * 0.11} ${y} ${x + w * 0.03} ${py + h * 0.15} ${px - w * 0.06} ${py + h * 0.11}
+                  Q${px} ${py + h * 0.1} ${px} ${py}`;
+            inside.setAttribute("d", d);
+            run.port = inside.getTotalLength();
+            for (let i = 2; i < points.length; i += 2)
+              d += `L${cx + points[i] * scale} ${cy + points[i + 1] * scale}`;
+          }
+          inside.setAttribute("d", d);
+          trace.setAttribute("d", d);
+          run.length = inside.getTotalLength() * 2;
+          run.cross = embedded && map.hasAttribute("data-cinematic") ? 13800 : 6400;
+        }
+
+        function layoutFlow(vertical) {
+          // Keep the relative position within the current segment on resize.
+          const current = flow[step];
+          const progress = flight
+            ? flight.outside
+              ? (flight.age - current.cross) / current.transit
+              : flight.age / current.cross
+            : 0;
+          for (const [index, run] of flow.entries()) {
+            const { node, inside, link, reverse } = run;
+            const prev = flow[index - 1];
+            const x = node.offsetLeft,
+              y = node.offsetTop;
+            const w = node.offsetWidth,
+              h = node.offsetHeight;
+            const origin = {
+              x: x + (vertical ? (node.id === "registry" ? w - 46 : 28) : w * 0.18),
+              y: y + (vertical ? h / 2 : h * 0.25),
+            };
+            const a = prev?.link
+              ? prev.link.track.getPointAtLength(prev.reverse ? 0 : prev.span)
+              : origin;
+            run.span = link ? link.track.getTotalLength() : 0;
+            const b = link ? link.track.getPointAtLength(reverse ? run.span : 0) : origin;
+
+            let d = `M${a.x} ${a.y}`;
+            if (node === router) {
+              run.inlet = a;
+              run.vertical = vertical;
+              routeDevice(run, vertical);
+              run.transit = clamp(220 + run.span * 5, 340, 2100);
+              continue;
+            } else if (vertical) {
+              if (!prev?.link || !link || node.id === "event") {
+                // Skirt the text along the bottom of the mobile card.
+                const low = y + h - 5;
+                const turn = Math.sign(b.x - a.x) * 18;
+                if (node.id === "event") d += "q20 0 20 12";
+                const start = node.id === "event" ? a.x + 20 : a.x;
+                d += `Q${start} ${low} ${start + turn} ${low}
+                      H${b.x - turn} Q${b.x} ${low} ${b.x} ${b.y}`;
+              } else {
+                const mid = (a.y + b.y) / 2;
+                d += `C${a.x} ${mid} ${b.x + 6} ${mid} ${b.x} ${b.y}`;
+              }
+            } else if (node.id === "registry" && !prev?.link) {
+              d += `C${x + w * 0.57} ${a.y} ${x + w * 0.91} ${a.y} ${x + w * 0.91} ${y + h * 0.66}
+                    S${b.x} ${b.y - 16} ${b.x} ${b.y}`;
+            } else if (node.id === "event") {
+              d += `Q${a.x} ${b.y} ${b.x} ${b.y}`;
+            } else {
+              // Enter and leave horizontally, rising above the node title.
+              const mid = (a.x + b.x) / 2;
+              const high = y + h * 0.33;
+              const bend = (b.x - a.x) * 0.21;
+              d += `C${a.x + bend} ${a.y} ${mid - bend} ${high} ${mid} ${high}
+                    S${b.x - bend} ${b.y} ${b.x} ${b.y}`;
+            }
+            inside.setAttribute("d", d);
+            run.length = inside.getTotalLength();
+            run.cross = clamp(1050 + run.length * 3, 1500, 2050);
+            run.transit = link ? clamp(220 + run.span * 5, 340, 2100) : 0;
+          }
+          if (flight)
+            flight.age = flight.outside
+              ? current.cross + progress * current.transit
+              : progress * current.cross;
+        }
+
+        const light = $(".light"),
+          head = $(".pulse-head"),
+          bloom = $(".bloom"),
+          wash = $(".wash"),
+          core = $(".core"),
+          wave = $(".wave");
+        const wake = Array.from({ length: 22 }, (_, i) => {
+          const dot = document.createElementNS(svg.namespaceURI, "circle");
+          const weight = 1 - i / 22;
+          dot.setAttribute("opacity", weight * weight);
+          $(".wake").append(dot);
+          return dot;
+        });
+        let flight = null,
+          frame = 0;
+        const ease = (t) => t * t * (3 - 2 * t);
+        let tracking = false,
+          magnification = 1;
+        function followPacket(run, u, progress, returning) {
+          if (embedded && map.hasAttribute("data-cinematic")) {
+            parent.postMessage({ kind: "map-packet", u, returning }, location.origin);
+            tracking = true;
+            return;
+          }
+          // A quintic envelope reaches zero velocity and acceleration at both ends.
+          const k = clamp(u / 0.56, 0, 1);
+          const focus = k ** 3 * (10 + k * (6 * k - 15));
+          const scale = run.vertical ? 1 : 1 + focus * 3.35;
+          trace.setAttribute("stroke-width", 1.25 / Math.sqrt(scale));
+          magnification = scale;
+          let dx = 0,
+            dy = 0;
+          if (!run.vertical && focus > 0) {
+            const half = run.length / 2;
+            // Average a short stretch of track to round off the PCB corners.
+            const aim = sample(run, run.port + (half - run.port) * ease(progress));
+            for (const delta of [0.09, 0.18]) {
+              for (const sign of [-1, 1]) {
+                const q = sample(
+                  run,
+                  run.port + (half - run.port) * ease(clamp(progress + delta * sign, 0, 1)),
+                );
+                aim.x += q.x;
+                aim.y += q.y;
+              }
+            }
+            aim.x /= 5;
+            aim.y /= 5;
+            dx = focus * (plane.clientWidth * 0.51 - aim.x) - (scale - 1) * aim.x;
+            dy = focus * (plane.clientHeight * 0.54 - aim.y) - (scale - 1) * aim.y;
+          }
+
+          if (
+            !run.vertical &&
+            (!embedded || !document.documentElement.classList.contains("live"))
+          ) {
+            plane.style.translate = dx + "px " + dy + "px";
+            plane.style.scale = String(scale);
+            plane.style.setProperty("--surround", String(1 - ease(Math.min(1, focus * 2.4))));
+          }
+          plane.toggleAttribute("data-tracking", !run.vertical && focus > 0);
+          tracking = true;
+        }
+        function restoreCamera() {
+          if (!tracking) return;
+          tracking = false;
+          magnification = 1;
+          plane.removeAttribute("data-tracking");
+          plane.style.translate = plane.style.scale = "";
+          if (embedded)
+            parent.postMessage({ kind: "map-packet", u: 0, returning: false }, location.origin);
+        }
+        function stopFlight() {
+          restoreCamera();
+          cancelAnimationFrame(frame);
+          frame = 0;
+          flight = null;
+          trace.setAttribute("opacity", "0");
+          light.setAttribute("visibility", "hidden");
+        }
+
+        // Match speed on both sides of each port. The middle of a segment
+        // absorbs differences in length without stopping at either end.
+        function distance(t, length, ms) {
+          const linear = Math.min(0.075 * ms, length * 1.3);
+          return linear * t + (length - linear) * ease(t);
+        }
+        function sample(run, offset) {
+          if (offset <= run.length)
+            return run.inside.getPointAtLength(
+              run.node === router ? Math.min(offset, run.length - offset) : offset,
+            );
+          const along = offset - run.length;
+          return run.link.track.getPointAtLength(run.reverse ? run.span - along : along);
+        }
+
+        function travel(now) {
+          frame = 0;
+          if (frozen()) return;
+          const f = (flight ??= { age: 0, last: 0, outside: false });
+          if (f.last) f.age += clamp(now - f.last, 0, 64);
+          f.last = now;
+          let run = flow[step];
+          if (f.age >= run.cross + run.transit) {
+            // Carry the fractional frame into the next curve, including
+            // the tail that is still travelling along the incoming wire.
+            f.age -= run.cross + run.transit;
+            f.outside = false;
+            select((step + 1) % flow.length, false, true);
+            run = flow[step];
+          }
+          if (!f.outside && run.link && f.age >= run.cross) {
+            f.outside = true;
+            const phase = stages[step + 1][1];
+            if (phase !== map.dataset.phase) {
+              showPhase(phase);
+              wires();
+            }
+            run.link.group.classList.add("hot");
+          }
+
+          const prev = flow[step - 1];
+          let offset = f.outside
+            ? run.length + distance((f.age - run.cross) / run.transit, run.span, run.transit)
+            : distance(f.age / run.cross, run.length, run.cross);
+          let flash = 0;
+          if (run.node === router && !f.outside) {
+            const t = f.age / run.cross;
+            const returning = t > 0.5;
+            const half = run.length / 2;
+            const u = 2 * Math.min(t, 1 - t);
+            const along =
+              u < 0.52
+                ? distance(u / 0.52, run.port, run.cross * 0.26)
+                : run.port + (half - run.port) * (1 - (1 - (u - 0.52) / 0.48) ** 1.5);
+            offset = returning ? run.length - along : along;
+            const progress = clamp((along - run.port) / (half - run.port), 0, 1);
+            if (returning && map.dataset.phase !== "response") {
+              showPhase("response");
+              wires();
+            }
+            const contact = Math.exp(-(((u - 0.52) / 0.085) ** 2));
+            flash = Math.exp(-((t - 0.5) ** 2) * 215) + contact * 0.56;
+            trace.setAttribute("stroke-dasharray", [along, half + 1].join(" "));
+            trace.setAttribute("opacity", 0.22 + 0.24 * progress);
+            followPacket(run, u, progress, returning);
+          } else {
+            restoreCamera();
+            trace.setAttribute("opacity", "0");
+          }
+          const p = sample(run, offset);
+          const enter = prev?.link ? 1 : ease(Math.min(1, f.age / 320));
+          const exit = run.link ? 1 : ease(Math.min(1, (run.cross - f.age) / 360));
+          const inside = f.outside ? 0 : Math.sin((Math.PI * f.age) / run.cross);
+          const ripple = 1 - (1 - Math.min(1, f.age / 620)) ** 3;
+          light.setAttribute("visibility", "visible");
+          light.style.opacity = enter * exit;
+          head.setAttribute("transform", `translate(${p.x} ${p.y})`);
+          core.setAttribute("r", (3.1 - inside * 0.8) / Math.sqrt(magnification));
+          bloom.setAttribute("r", (17 + 6 * inside + 21 * flash) / Math.sqrt(magnification));
+          bloom.setAttribute("opacity", 1 - 0.36 * inside + 0.36 * flash);
+          wash.setAttribute("r", (24 + 46 * inside) / Math.sqrt(magnification));
+          wash.setAttribute("opacity", inside * 0.27);
+          const port = sample(run, 0);
+          wave.setAttribute("cx", port.x);
+          wave.setAttribute("cy", port.y);
+          wave.setAttribute("r", 4 + 30 * ripple);
+          wave.setAttribute("opacity", 0.54 * Math.sin(Math.PI * ripple));
+          wake.forEach((dot, i) => {
+            const pos = offset - ((i + 1) * 1.95) / Math.sqrt(magnification);
+            dot.setAttribute("r", (0.65 + 1.65 * (1 - i / wake.length)) / Math.sqrt(magnification));
+            if (pos < 0 && !prev?.link) {
+              dot.setAttribute("visibility", "hidden");
+              return;
+            }
+            const point = pos < 0 ? sample(prev, prev.length + prev.span + pos) : sample(run, pos);
+            dot.setAttribute("visibility", "visible");
+            dot.setAttribute("cx", point.x);
+            dot.setAttribute("cy", point.y);
+          });
+          frame = requestAnimationFrame(travel);
+        }
+        function showPhase(phase) {
+          map.dataset.phase = phase;
+          for (const label of legend) {
+            if (label.dataset.phase === phase) label.setAttribute("aria-current", "step");
+            else label.removeAttribute("aria-current");
+          }
+        }
+        function select(index, manual = false, arrived = false) {
+          if (!arrived) stopFlight();
+          const previous = stages[step][0];
+          step = index;
+          const [id, phase, caption] = stages[step],
+            node = document.getElementById(id);
+          if (id !== previous && (id === router.id || previous === router.id)) reportSelection();
+          showPhase(phase);
+          const reverse = phase === "response",
+            branch = phase === "event";
+          const animate = !frozen();
+          buttons.forEach((b, i) => {
+            if (b !== node) b.removeAttribute("data-arrival");
+            b.setAttribute("aria-pressed", String(b === node));
+            b.toggleAttribute("data-expanded", manual && b === node);
+            b.classList.toggle("related", branch ? i >= 5 || b.id === "registry" : i <= 4);
+          });
+          const text = manual ? node.dataset.note : caption;
+          node.toggleAttribute("data-arrival", arrived);
+          node.dataset.detail = text;
+          if (!arrived || !flow[index - 1]?.link) wires();
+          paths.forEach((path, i) => {
+            path.group.classList.remove("hot");
+            path.group.classList.toggle(
+              "passed",
+              // The first four links carry the command and its reply.
+              branch ? i >= 4 && i - 4 < step - 9 : reverse ? i < 4 && i >= 8 - step : i < step,
+            );
+          });
+          const detail = $(".detail");
+          // Only user-requested descriptions should interrupt a screen reader.
+          detail.setAttribute("aria-live", manual ? "polite" : "off");
+          detail.querySelector("strong").textContent = node.querySelector("strong").textContent;
+          detail.querySelector("p").textContent = text;
+          detail.querySelector("code").textContent = node.dataset.source;
+          if (animate)
+            for (const child of detail.children) {
+              child.getAnimations().forEach((a) => a.cancel());
+              child.animate(
+                [
+                  { opacity: 0.35, transform: "translateY(4px)" },
+                  { opacity: 1, transform: "translateY(0)" },
+                ],
+                { duration: 420, easing: "ease-out" },
+              );
+            }
+        }
+        function schedule() {
+          clearTimeout(timer);
+          if (frozen()) {
+            if (reduced.matches) restoreCamera();
+            cancelAnimationFrame(frame);
+            frame = 0;
+            if (flight) flight.last = 0;
+            return;
+          }
+          if (inspecting) {
+            timer = setTimeout(() => {
+              inspecting = false;
+              select(step);
+              schedule();
+            }, 7500);
+          } else if (!frame) frame = requestAnimationFrame(travel);
+        }
+        function syncPlayback() {
+          map.toggleAttribute("data-frozen", frozen());
+          schedule();
+        }
+        function inspect(index) {
+          inspecting = true;
+          select(
+            stages.findIndex(([id]) => id === buttons[index].id),
+            true,
+          );
+          schedule();
+        }
+        motion.addEventListener("click", () => {
+          userPaused = !userPaused;
+          motion.title = userPaused ? "Resume animation" : "Pause animation";
+          motion.setAttribute("aria-label", motion.title);
+          syncPlayback();
+        });
+        buttons.forEach((button, index) => button.addEventListener("click", () => inspect(index)));
+        document.addEventListener("visibilitychange", syncPlayback);
+        reduced.addEventListener("change", syncPlayback);
+        if (!embedded)
+          new IntersectionObserver(
+            ([entry]) => {
+              visible = entry.isIntersecting && entry.intersectionRatio >= 0.12;
+              syncPlayback();
+            },
+            { threshold: [0, 0.12] },
+          ).observe(map);
+        window.addEventListener("beforeprint", wires);
+        window.addEventListener("afterprint", wires);
+        const size = new ResizeObserver(() => {
+          wires();
+          report();
+        });
+        size.observe(map);
+        size.observe(plane);
+        if (embedded)
+          window.addEventListener("message", (e) => {
+            if (e.origin !== location.origin || e.source !== parent) return;
+            if (e.data?.kind === "measure-map") {
+              report();
+              reportSelection();
+              return;
+            }
+            if (e.data?.kind !== "map-frame") return;
+            const { live, portrait, active } = e.data;
+            map.toggleAttribute("data-cinematic", !!e.data.cinematic);
+            document.documentElement.classList.toggle("portrait", !!portrait);
+            document.documentElement.classList.toggle("live", !!live);
+            wires();
+
+            hostVisible = active;
+            if (!active) {
+              inspecting = false;
+              select(0);
+            }
+            syncPlayback();
+          });
+        map.querySelectorAll("button").forEach((button) => (button.disabled = false));
+        report();
+        select(0);
+        syncPlayback();
+      })();
+    </script>
   </body>
 </html>
