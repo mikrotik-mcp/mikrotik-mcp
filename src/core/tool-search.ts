@@ -609,6 +609,7 @@ tableRoutes.set("caps-man interface scan", "sample_routeros_radio");
 tableRoutes.set("interface wireless spectral-scan", "sample_routeros_radio");
 tableRoutes.set("interface wireless spectral-history", "sample_routeros_radio");
 tableRoutes.set("interface wifi spectral-scan", "sample_routeros_radio");
+tableRoutes.set("interface wifi devel", "sample_routeros_radio");
 tableRoutes.set("interface wifi spectral-history", "sample_routeros_radio");
 tableRoutes.set("system ntp monitor-peers", "inspect_routeros_metadata");
 tableRoutes.set("iot mqtt subscriptions monitor-data", "inspect_routeros_metadata");

@@ -364,6 +364,77 @@ const wifiHistory = "/interface/wifi/spectral-history";
 const wirelessScan = "/interface/wireless/spectral-scan";
 const wirelessHistory = "/interface/wireless/spectral-history";
 
+const devel = "/interface/wifi/devel";
+test("WiFi devel discovery includes the documented mode and driver options", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  expect(cliToolForQuery(devel)).toBe("sample_routeros_radio");
+  expect(cliToolForQuery("/interface wifi devel number=*2 mode=sta")).toBe("sample_routeros_radio");
+  expect(bindings(devel, [])).toContainEqual(
+    expect.objectContaining({
+      tool: "sample_routeros_radio",
+      fields: ["number", "mode", "duration", "freeze-frame-interval", "as-value", "without-paging"],
+    }),
+  );
+});
+
+test.each(["ap", "sta"] as const)(
+  "WiFi devel mode %s uses a single bound ID without proplist",
+  async (mode) => {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(
+        "signal=-57;frequency=5180;ssid=private;mac=00:11:22:33:44:55;noise-floor=-103 dBm",
+      );
+    expect(
+      await spectrum(devel, {
+        mode,
+        duration: "1s",
+        as_value: true,
+        freeze_frame_interval: "250ms",
+      }),
+    ).toBe("signal=-57\nfrequency=5180\nnoise-floor=-103 dBm");
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      "/interface wifi print count-only where .id=*2 and bound=yes",
+      `:put [/interface wifi devel number=*2 duration=1s mode=${mode} freeze-frame-interval=250ms as-value without-paging]`,
+    ]);
+  },
+);
+
+test("WiFi devel keeps an omitted mode separate from !mode and withholds unknown driver output", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("signal: -52\r\nprivate=secret")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("password=hidden\nchannel=5180 debug text");
+  expect(await spectrum(devel)).toBe("signal: -52");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/interface wifi devel number=*2 duration=3s without-paging",
+  );
+  expect(await spectrum(devel, { unset_mode: true })).toMatch(/^Error: .*withheld\.$/);
+  expect(command.mock.calls[3]?.[0]).toBe(
+    "/interface wifi devel number=*2 duration=3s !mode without-paging",
+  );
+});
+
+test("WiFi devel rejects incompatible options and unbound interfaces before sampling", async () => {
+  await expect(spectrum(devel, { mode: "station" })).rejects.toThrow();
+  for (const opts of [
+    { mode: "ap", unset_mode: true },
+    { proplist: ["freq"] },
+    { range: "2400-2500" },
+    { samples: 3 },
+    { confirm_target: "wrong" },
+  ])
+    expect(await spectrum(devel, opts)).toMatch(/^Error:/);
+  expect(await spectrum(wirelessScan, { mode: "ap" })).toMatch(/^Error:/);
+  expect(await spectrum(wifiScan, { range: "2400-2500", unset_mode: true })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await spectrum(devel, { mode: "sta" })).toContain("bound local WiFi interface");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("WiFi spectrum uses MHz endpoints, signal statistics and explicit projection", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("freq=2412 magn=-70");
   expect(

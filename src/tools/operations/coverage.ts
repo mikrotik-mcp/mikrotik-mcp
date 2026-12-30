@@ -28,6 +28,7 @@ import {
   snapshotCommands,
   spectralFields,
   spectralCommonFields,
+  wifiDevelFields,
 } from "../../core/routeros-menus";
 import {
   rowAddFields,
@@ -485,6 +486,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
           ? ["as-value"]
           : [],
     );
+  if (path === "/interface/wifi/devel")
+    add("sample_routeros_radio", ["number", ...wifiDevelFields, "without-paging"]);
   if (Object.hasOwn(spectralFields, path))
     add("sample_routeros_radio", [
       "number",

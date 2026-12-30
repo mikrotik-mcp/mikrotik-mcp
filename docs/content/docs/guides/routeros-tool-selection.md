@@ -2213,6 +2213,24 @@ Use `list_serial_ppp` to find the client ID. Pass that `id` and `action="/interf
 
 The optional [user command](https://manual.mikrotik.com/docs/cli-reference/interface/ppp-client/info/) accepts `AT+CSQ` for signal quality or `AT+CGMR` for firmware revision. RouterOS may report the signal as `signal-strength` and `frame-error-rate` instead of a `user-command` line. For a direct query, use `inspect_lte_modem` with `interface_type="ppp-client"` and the same command in `input`.
 
+## Sample WiFi driver diagnostics
+
+Use `sample_routeros_radio` with [`/interface/wifi/devel`](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/devel/) on a bound interface. Read its current `.id` from `read_routeros_table` on `/interface/wifi`. Confirm the exact ID with the operator before sampling. The driver may interrupt service.
+
+```json
+{
+  "action": "/interface/wifi/devel",
+  "id": "*8",
+  "confirm_target": "/interface/wifi/devel *8",
+  "mode": "sta",
+  "duration": "1s",
+  "freeze_frame_interval": "250ms",
+  "as_value": true
+}
+```
+
+Use `ap` or `sta`, omit both mode options for the default, or use `unset_mode=true` to send `!mode`. This command takes `number` and rejects `proplist`. Samples last up to three seconds. The tool returns only recognized numeric radio readings and withholds unknown output. On CHR 7.25.3 and 7.26rc4 the command parsed but the virtual interface was unbound. Actual readings depend on the radio and driver.
+
 ## Limit radio and sensor data
 
 - `decode_bluetooth_sensor_sample` reads [one supplied advertisement](https://manual.mikrotik.com/docs/internet-of-things/bluetooth/). For an encrypted MikroTik tag, supply its 32-digit hexadecimal `mtik_key` through a trusted client. Verify the key independently. RouterOS can return plausible values for a wrong key. The dashboard omits the sample and key.

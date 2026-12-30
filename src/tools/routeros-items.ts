@@ -3,6 +3,7 @@ import {
   snapshotCommands,
   spectralFields,
   spectralCommonFields,
+  wifiDevelFields,
   serviceActions,
   itemActions,
   itemSelector,
@@ -571,6 +572,7 @@ const hardwareInput = {
     .describe("Required for repair or modem upgrades. Confirm backups and a recovery plan."),
 };
 const signalCommands = {
+  "/interface/wifi/devel": ["/interface/wifi", "number", ""],
   "/interface/wifi/spectral-history": ["/interface/wifi", "number", "freq,dbm,interference"],
   "/interface/wifi/spectral-scan": ["/interface/wifi", "number", "freq,magn,peak,interference"],
   "/interface/wireless/spectral-history": [
@@ -611,10 +613,26 @@ function spectralRange(value: string) {
   );
 }
 
+/** The driver defines devel output. Only expose named, numeric radio readings. */
+function wifiDevelSample(raw: string) {
+  const values = raw
+    .split(/[;\r\n]/)
+    .map((s) => s.trim())
+    .filter((s) =>
+      /^(?:freq|frequency|channel|noise-floor|signal|signal-strength|snr|tx-power|rssi|nf|load|registered-peers|authorized-peers)(?:\s*[:=]\s*|\s+)-?\d+(?:\.\d+)?(?:\s*(?:dBm|dB|MHz|%))?$/i.test(
+        s,
+      ),
+    );
+  return values.length
+    ? values.join("\n").slice(0, 4096)
+    : "Error: No recognized numeric WiFi readings. Driver output withheld.";
+}
+
 const signalInput = {
   action: z.enum([
     "/interface/wifi/spectral-history",
     "/interface/wifi/spectral-scan",
+    "/interface/wifi/devel",
     "/interface/wireless/spectral-history",
     "/interface/wireless/spectral-scan",
     "/caps-man/interface/scan",
@@ -628,6 +646,16 @@ const signalInput = {
     .string()
     .describe(
       "Repeat the action and interface .id, then save_file_name if set, separated by spaces.",
+    ),
+  mode: z
+    .enum(["ap", "sta"])
+    .optional()
+    .describe("WiFi devel only. Select ap or sta for this sample."),
+  unset_mode: z
+    .literal(true)
+    .optional()
+    .describe(
+      "WiFi devel only. Send !mode instead of mode=ap or mode=sta. Omit both to use the driver default.",
     ),
   range: z
     .union([
@@ -691,12 +719,15 @@ const signalInput = {
     "Spectral history line interval from 20ms to 5s. Also accepted on WiFi spectral-scan if advertised.",
   ),
   duration: measurementTime(1, 3000).describe(
-    "Spectrum measurement duration up to 3s. Defaults to 3s.",
+    "Spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
   ),
   freeze_frame_interval: measurementTime(20, 30000).describe(
-    "Spectrum display refresh from 20ms to 30s.",
+    "Spectrum or WiFi devel display refresh from 20ms to 30s.",
   ),
-  as_value: z.boolean().optional().describe("Return spectral-scan rows as values."),
+  as_value: z
+    .boolean()
+    .optional()
+    .describe("Request spectral-scan or WiFi devel results as values."),
   proplist: z
     .array(z.enum(["freq", "magn", "peak", "interference", "graph", "dbm", "avg", "min", "max"]))
     .min(1)
@@ -2038,7 +2069,7 @@ export const itemTools: ToolModule = [
     title: "Sample spectrum or signal quality on one radio",
     annotations: DANGEROUS,
     description:
-      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
     inputSchema: signalInput,
     async handler(input, ctx) {
       const { action, id, confirm_target, ...options } = z.object(signalInput).parse(input);
@@ -2046,14 +2077,20 @@ export const itemTools: ToolModule = [
       if (confirm_target !== [action, id, ...(file ? [file] : [])].join(" "))
         return "Error: Confirm action, interface and any output filename.";
       const [menu, selector, fields] = signalCommands[action];
-      const allowed = spectralFields[action]?.split(" ").concat(spectralCommonFields);
+      const devel = action === "/interface/wifi/devel";
+      if (options.unset_mode && options.mode !== undefined)
+        return "Error: Supply mode or unset_mode, not both.";
+      const allowed = devel
+        ? wifiDevelFields
+        : spectralFields[action]?.split(" ").concat(spectralCommonFields);
       const history = action.endsWith("spectral-history");
       const columns = fields.split(",");
-      if (allowed && !history) columns.push("graph");
+      if (allowed && !history && !devel) columns.push("graph");
       if (history && menu === "/interface/wireless") columns.push("interference");
       if (options.proplist?.some((field) => !columns.includes(field)))
         return "Error: Unsupported spectrum column for this action.";
       if (
+        !devel &&
         allowed &&
         menu === "/interface/wifi" &&
         (!options.range ||
@@ -2066,7 +2103,7 @@ export const itemTools: ToolModule = [
       const cmd = new Cmd(cliMenu(action))
         .set(selector, id)
         .set("duration", options.duration ?? "3s")
-        .set(
+        .opt(
           "proplist",
           options.proplist?.join(",") ??
             (options.value === "interference" ? "freq,interference" : fields),
@@ -2075,6 +2112,10 @@ export const itemTools: ToolModule = [
       for (const [key, value] of Object.entries(options)) {
         if (value === undefined) continue;
         const field = key.replaceAll("_", "-");
+        if (devel && key === "unset_mode") {
+          cmd.switch("mode", false);
+          continue;
+        }
         if (!allowed?.includes(field))
           return `Error: Unsupported spectrum option for this action: ${key}`;
         // Documented options absent from both the 7.25.3 and 7.26rc4 command trees.
@@ -2089,8 +2130,10 @@ export const itemTools: ToolModule = [
         else if (typeof value === "boolean") cmd.bool(field, value);
         else cmd.set(field, value);
       }
-      if ((await countById(cliMenu(menu), id, ctx)) !== 1)
-        return "Error: Expected one radio interface.";
+      if ((await countById(cliMenu(menu), id, ctx, devel ? "bound=yes" : undefined)) !== 1)
+        return devel
+          ? "Error: WiFi devel requires one bound local WiFi interface."
+          : "Error: Expected one radio interface.";
       if (needsProbe.length) {
         const supported = await inspectArguments(action, ctx, true).catch(() => undefined);
         const missing = needsProbe.find((field) => !supported?.has(field));
@@ -2114,6 +2157,7 @@ export const itemTools: ToolModule = [
       }
       if (looksLikeError(raw) || !raw.trim())
         return "Error: No measurements. Verify driver and device support.";
+      if (devel) return wifiDevelSample(raw);
       if (/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload)\b/i.test(raw))
         return "Error: Unexpected identifying fields in sample.";
       return redactSecrets(raw).slice(0, 4096);

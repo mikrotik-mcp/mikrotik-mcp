@@ -11394,7 +11394,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
+      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. May temporarily disconnect the radio or modem. WiFi spectrum requires a spectral-capable radio and an explicit MHz range. Only legacy wireless spectral-scan can save measurements to a confirmed new file. /interface/wifi/devel accepts mode ap or sta on a bound interface and returns recognized numeric metrics only. No SSIDs, station addresses, packet bytes, streaming or custom filters requested.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11404,6 +11404,7 @@
             "enum": [
               "/interface/wifi/spectral-history",
               "/interface/wifi/spectral-scan",
+              "/interface/wifi/devel",
               "/interface/wireless/spectral-history",
               "/interface/wireless/spectral-scan",
               "/caps-man/interface/scan",
@@ -11421,6 +11422,16 @@
           "confirm_target": {
             "type": "string",
             "description": "Repeat the action and interface .id, then save_file_name if set, separated by spaces."
+          },
+          "mode": {
+            "description": "WiFi devel only. Select ap or sta for this sample.",
+            "type": "string",
+            "enum": ["ap", "sta"]
+          },
+          "unset_mode": {
+            "description": "WiFi devel only. Send !mode instead of mode=ap or mode=sta. Omit both to use the driver default.",
+            "type": "boolean",
+            "const": true
           },
           "range": {
             "description": "Spectrum only. WiFi requires start-end in MHz within 2400-7000, e.g. 2400-2500. Legacy wireless also accepts a band or current-channel.",
@@ -11519,17 +11530,17 @@
             "maxLength": 32
           },
           "duration": {
-            "description": "Spectrum measurement duration up to 3s. Defaults to 3s.",
+            "description": "Spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
             "type": "string",
             "maxLength": 32
           },
           "freeze_frame_interval": {
-            "description": "Spectrum display refresh from 20ms to 30s.",
+            "description": "Spectrum or WiFi devel display refresh from 20ms to 30s.",
             "type": "string",
             "maxLength": 32
           },
           "as_value": {
-            "description": "Return spectral-scan rows as values.",
+            "description": "Request spectral-scan or WiFi devel results as values.",
             "type": "boolean"
           },
           "proplist": {

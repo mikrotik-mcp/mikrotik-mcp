@@ -2446,6 +2446,8 @@ export const spectralFields: Readonly<Record<string, string>> = {
   "/interface/wireless/spectral-history":
     "range samples average-samples classify-samples buckets value audible interval",
 };
+// The WiFi development command has no proplist or spectral range.
+export const wifiDevelFields = ["mode", "duration", "freeze-frame-interval", "as-value"];
 export const spectralCommonFields = ["duration", "freeze-frame-interval", "proplist"];
 
 export const snapshotCommands = {

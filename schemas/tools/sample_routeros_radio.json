@@ -8,6 +8,7 @@
       "enum": [
         "/interface/wifi/spectral-history",
         "/interface/wifi/spectral-scan",
+        "/interface/wifi/devel",
         "/interface/wireless/spectral-history",
         "/interface/wireless/spectral-scan",
         "/caps-man/interface/scan",
@@ -25,6 +26,16 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat the action and interface .id, then save_file_name if set, separated by spaces."
+    },
+    "mode": {
+      "description": "WiFi devel only. Select ap or sta for this sample.",
+      "type": "string",
+      "enum": ["ap", "sta"]
+    },
+    "unset_mode": {
+      "description": "WiFi devel only. Send !mode instead of mode=ap or mode=sta. Omit both to use the driver default.",
+      "type": "boolean",
+      "const": true
     },
     "range": {
       "description": "Spectrum only. WiFi requires start-end in MHz within 2400-7000, e.g. 2400-2500. Legacy wireless also accepts a band or current-channel.",
@@ -113,17 +124,17 @@
       "maxLength": 32
     },
     "duration": {
-      "description": "Spectrum measurement duration up to 3s. Defaults to 3s.",
+      "description": "Spectrum or WiFi devel measurement duration up to 3s. Defaults to 3s.",
       "type": "string",
       "maxLength": 32
     },
     "freeze_frame_interval": {
-      "description": "Spectrum display refresh from 20ms to 30s.",
+      "description": "Spectrum or WiFi devel display refresh from 20ms to 30s.",
       "type": "string",
       "maxLength": 32
     },
     "as_value": {
-      "description": "Return spectral-scan rows as values.",
+      "description": "Request spectral-scan or WiFi devel results as values.",
       "type": "boolean"
     },
     "proplist": {
