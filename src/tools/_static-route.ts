@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import {
   Cmd,
@@ -9,6 +10,8 @@ import {
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import { rowId } from "./_row-operation";
+
+export const staticDestination = z.union([z.cidrv4(), z.cidrv6(), z.ipv4(), z.ipv6()]);
 
 export const routeCopyFrom = rowId
   .optional()
@@ -33,6 +36,70 @@ interface AddRouteArgs {
   suppress_hw_offload?: boolean;
   type?: "unicast" | "blackhole";
   route_tag?: number;
+}
+
+/** Include hidden route overrides and keep the host prefix length in the confirmation. */
+export async function readStaticRoute(ctx: ToolContext, path: string, id: string) {
+  const get = new Cmd(`${path} get`).set("number", id);
+  const read = `:local state [${get.build()}]; :set ($state->"dst-address") [:tostr ($state->"dst-address")]; :put [:serialize to=json options=json.no-string-conversion value=$state]`;
+  try {
+    const row = JSON.parse(await executeMikrotikCommand(read, ctx));
+    if (
+      row?.[".id"] === id.toUpperCase() &&
+      row.static === true &&
+      !row.dynamic &&
+      typeof row.disabled === "boolean" &&
+      staticDestination.safeParse(row["dst-address"]).success &&
+      (row.gateway === undefined || typeof row.gateway === "string") &&
+      (row.blackhole === undefined || typeof row.blackhole === "boolean") &&
+      typeof row["routing-table"] === "string" &&
+      row["routing-table"]
+    )
+      return JSON.stringify(row);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reset only the approved static prefix and verify both its destination and forwarding mode. */
+export function staticRouteReset(
+  path: string,
+  id: string,
+  cmd: Cmd,
+  before: string,
+  overrides: Record<string, string | number | boolean>,
+) {
+  const row = JSON.parse(before);
+  const combined = path === "/routing route";
+  const expected = {
+    "dst-address": row["dst-address"],
+    "routing-table": row["routing-table"],
+    disabled: row.disabled,
+    blackhole: combined && row.blackhole === true,
+    gateway: combined ? row.gateway : undefined,
+    ...overrides,
+  };
+  if (!expected.disabled && !expected.blackhole && !expected.gateway)
+    return "Error: An enabled unicast route needs a gateway. Repeat it or stage with disabled=true.";
+  const match = () => new Cmd(`${path} find where`).set(".id", id).raw("and static=yes");
+  const target = match()
+    .raw("and")
+    .set("dst-address", row["dst-address"])
+    .raw("and")
+    .set("routing-table", row["routing-table"])
+    .raw(row.disabled ? "and disabled=yes" : "and !disabled");
+  const check = match();
+  for (const [key, value] of Object.entries(expected)) {
+    check.raw("and");
+    if (value === false || value === undefined || (key === "comment" && value === ""))
+      check.switch(key, false);
+    else if (value === true) check.bool(key, true);
+    else check.set(key, value);
+  }
+  return {
+    command: `:if ([:len [${target.build()}]]=1) do={ ${cmd.build()} } else={ :put "skipped" }`,
+    verify: `:put [:len [${check.build()}]]`,
+  };
 }
 
 export async function addStaticRoute(

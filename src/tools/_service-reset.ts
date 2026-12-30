@@ -105,7 +105,14 @@ function protectedProjection(menu: string, path: string) {
   );
 }
 
+const routeWarning =
+  "Static routes only. Repeat the gateway or blackhole flag to retain it. Omitting both removes the next hop. The comment may persist. Check the management path before confirming.";
+
 export const resetWarnings: Readonly<Record<string, string>> = {
+  "/ip/route": routeWarning,
+  "/ipv6/route": routeWarning,
+  "/routing/route":
+    "Static routes only. Reset can retain the gateway or blackhole flag and comment while clearing distance, scope, preferred source, gateway checks and VRF interface. Check the management path. Use change_static_route for a targeted edit.",
   [ssh]:
     "Repeat host-key-type, host-key-size (RSA only), forwarding-enabled, password-authentication and publickey-authentication-options unchanged. Supply the current secure ciphers or an explicit AES list when moving from auto. Set strong-crypto and known-hosts-validation true and clear known-hosts-trusted-subnets with an empty string. Check known hosts and keep independent management access during the reset.",
   [gps]:

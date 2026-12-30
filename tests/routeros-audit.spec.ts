@@ -2882,6 +2882,24 @@ test.each([
     );
   }
 });
+test.each([
+  ["192.0.2.2", 32],
+  ["2001:db8:390::3", 128],
+] as const)("combined host routes restore the prefix width for %s", async (dst_address, width) => {
+  const args = { action: "set", route_id: "*80000002", dst_address, comment: "host" };
+  const preview = z
+    .string()
+    .parse(await run("change_static_route", args))
+    .split("confirm_target: ")[1];
+  const prefix = `${dst_address}/${width}`;
+  expect(preview).toContain(dst_address);
+  command.mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(await run("change_static_route", { ...args, confirm_target: preview })).toContain(
+    "verified",
+  );
+  for (const [text] of command.mock.calls)
+    expect(text).toContain(`( dst-address=${dst_address} or dst-address=${prefix} )`);
+});
 test("combined routes reject ordinals, mismatched actions and ambiguous replies", async () => {
   const tool = "change_static_route";
   const args = { action: "set", route_id: "*1", dst_address: "192.0.2.0/24" };

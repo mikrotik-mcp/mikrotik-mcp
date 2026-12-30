@@ -89,6 +89,15 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## Reset a static route
+
+Read the current `.id`, `dst-address`, `routing-table` and forwarding settings with `read_routeros_table`. Use `change_static_route` for a targeted edit. If the listing returns a bare address, it checks that host with and without `/32` or `/128` on the same static row.
+
+For `reset_routeros_properties`, supply the menu, a stable `id` and `properties`. Check the preview and management path before repeating the request with `confirm_target`. A reset can affect reachability. Stage changes with `disabled=true` when appropriate.
+
+- The [combined route table](https://manual.mikrotik.com/docs/cli-reference/routing/route/) is documented as read-only. CHR 7.26rc4 accepted `/routing/route/reset` on static IPv4 and IPv6 routes with `disabled` and `comment`. The gateway or blackhole flag survived. Distance, scope, target scope, gateway checks, preferred source and VRF interface overrides were cleared. Omitted comments persisted. Use an empty comment to clear one.
+- On `/ip/route` and `/ipv6/route`, repeat the gateway or `blackhole=true` to retain it. Omitting both can remove the next hop. The tool rejects an enabled unicast route without a gateway and rejects a gateway combined with `blackhole=true`. Review omitted settings after the reset.
+
 ## Reset an isolated Fantasy routing rule
 
 Use `read_routeros_table` for `/routing/fantasy` with `show_ids=true`. Inspect the device with `describe_routeros_fields`, `operation=reset` and `live=true`. Preview a disabled lab rule with `manage_fantasy_routes` and repeat the returned `confirm_target` to apply the change.

@@ -1545,6 +1545,7 @@ export const tunnelResetFields: FieldMap = {
   "/interface/6to4": rowSetFields["/interface/6to4"]!,
 };
 const otherResetFields: FieldMap = {
+  "/routing/route": { values: "comment", switches: "disabled" },
   ...tunnelResetFields,
   "/file/sync": rowSetFields["/file/sync"]!,
   "/port/remote-access": rowSetFields["/port/remote-access"]!,

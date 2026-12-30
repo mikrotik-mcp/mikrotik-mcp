@@ -3,7 +3,7 @@ import { rowId } from "./_row-operation";
 import { checkGateway, routeDistance, unsetProperties } from "../core/schema";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
-import { addStaticRoute, routeCopyFrom } from "./_static-route";
+import { addStaticRoute, routeCopyFrom, staticDestination } from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
@@ -102,9 +102,9 @@ export const routeTools: ToolModule = [
     inputSchema: {
       action: z.enum(["set", "enable", "disable"]),
       route_id: rowId,
-      dst_address: z
-        .union([z.cidrv4(), z.cidrv6()])
-        .describe("Exact destination prefix from the listing, including prefix length."),
+      dst_address: staticDestination.describe(
+        "Exact destination from the listing. A bare host address means /32 or /128.",
+      ),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: z.array(z.enum(staticRouteUnset)).min(1).max(staticRouteUnset.length).optional(),
@@ -119,7 +119,8 @@ export const routeTools: ToolModule = [
         return "Error: Only set accepts and requires comment, disabled or unset.";
       if (a.unset && new Set(a.unset).size !== a.unset.length)
         return "Error: Duplicate unset field.";
-      const path = a.dst_address.includes(":") ? "/ipv6 route" : "/ip route";
+      const ipv6 = a.dst_address.includes(":");
+      const path = ipv6 ? "/ipv6 route" : "/ip route";
       const cmd = new Cmd(`${path} ${a.action}`)
         .set("numbers", a.route_id)
         .bool("disabled", a.disabled)
@@ -128,10 +129,16 @@ export const routeTools: ToolModule = [
       const target = JSON.stringify([ctx.device ?? "default", a.dst_address, cmd.build()]);
       if (a.confirm_target === undefined) return `Preview only. Supply confirm_target: ${target}`;
       if (a.confirm_target !== target) return "Error: Confirm the exact route change.";
-      const match = new Cmd(`${path} find where`)
-        .set(".id", a.route_id)
-        .raw("and static=yes and")
-        .set("dst-address", a.dst_address);
+      const match = new Cmd(`${path} find where`).set(".id", a.route_id).raw("and static=yes and");
+      // JSON can drop /128. RouterOS distinguishes a bare host from an explicit host prefix.
+      if (a.dst_address.includes("/")) match.set("dst-address", a.dst_address);
+      else
+        match
+          .raw("(")
+          .set("dst-address", a.dst_address)
+          .raw("or")
+          .set("dst-address", `${a.dst_address}/${ipv6 ? 128 : 32}`)
+          .raw(")");
       const write = new Cmd(`:if ([:len [${match.build()}]] = 1) do={`)
         .raw(cmd.build())
         .raw('; :put "changed" } else={ :put "skipped" }');

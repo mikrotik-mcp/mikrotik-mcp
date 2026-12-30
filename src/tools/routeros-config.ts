@@ -166,6 +166,7 @@ import {
   serviceResetFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
+import { readStaticRoute, staticRouteReset } from "./_static-route";
 import { addressInterval, numeric } from "../core/address-interval";
 import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
@@ -5270,6 +5271,19 @@ export const routerConfigTools: ToolModule = [
         const issue = routerBootResetError(properties, parsed.confirm_routerboot);
         if (issue) return issue;
       }
+      const staticRoute =
+        menu === "/ip/route" || menu === "/ipv6/route" || menu === "/routing/route";
+      if (staticRoute && typeof properties.blackhole === "string")
+        properties.blackhole = properties.blackhole === "yes";
+      if (
+        staticRoute &&
+        properties.gateway !== undefined &&
+        (typeof properties.gateway !== "string" ||
+          (properties.gateway !== "" && !properties.gateway.trim()))
+      )
+        return "Error: Use a gateway string, or empty text to clear it.";
+      if (staticRoute && properties.blackhole === true && properties.gateway !== undefined)
+        return "Error: A blackhole route discards the gateway. Supply only one forwarding mode.";
       const args = resetArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -5285,7 +5299,7 @@ export const routerConfigTools: ToolModule = [
         : new Cmd(`${path} print`).build();
       const guard = ipsecRow
         ? "and !default"
-        : menu === "/ip/route" || menu === "/ipv6/route"
+        : staticRoute
           ? "and static=yes"
           : resetHasDynamic.has(menu)
             ? "and !dynamic"
@@ -5361,6 +5375,7 @@ export const routerConfigTools: ToolModule = [
         if (menu === logActionMenu && id) return logResetState(ctx, id);
         if (service) return readServiceState(ctx, menu, path, args);
         if (id && !policy && !(await exists(path, id, ctx, guard, currentName))) return;
+        if (id && staticRoute) return readStaticRoute(ctx, path, id);
         if (id && (dhcp || list || policy)) {
           // Bind the policy, including pauses but excluding counters. Keep URLs and scripts on the router.
           const fields = fieldsOf(spec, true);
@@ -5514,7 +5529,11 @@ export const routerConfigTools: ToolModule = [
         ? protectedReset(menu, cmd, properties, JSON.parse(before), accounts)
         : undefined;
       if (typeof account === "string") return account;
+      const route =
+        id && staticRoute ? staticRouteReset(path, id, cmd, before, properties) : undefined;
+      if (typeof route === "string") return route;
       const command =
+        route?.command ??
         account?.preview ??
         (cmr_identity_secret
           ? disabledCmr(path, new Cmd(cmd.build()).set("local-id", "<cmr_identity_secret>").build())
@@ -5673,6 +5692,12 @@ export const routerConfigTools: ToolModule = [
           ).trim() === "1"
             ? "Reset accepted. Address-list target, disabled state and lifetime mode verified."
             : "Error: Address-list reset unconfirmed. Verify state before retrying.";
+        }
+        if (route) {
+          if (reply.trim() === "skipped") return "Error: Static route changed. Reset skipped.";
+          if (reply.trim() || (await executeMikrotikCommand(route.verify, ctx)).trim() !== "1")
+            return "Error: Static route reset unconfirmed. Verify the destination and next hop before retrying.";
+          return "Static route reset verified. Review omitted settings and route selection.";
         }
         const after = reply.trim() ? undefined : await snapshot();
         if (firewall) {

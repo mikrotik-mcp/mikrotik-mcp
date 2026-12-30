@@ -7148,7 +7148,89 @@ test("reset can restore singleton defaults, quotes overrides and never retries u
   expect(command.mock.calls.filter(([s]) => s === plan.command)).toHaveLength(1);
 });
 
+const resetRoute = {
+  ".id": "*A",
+  static: true,
+  disabled: true,
+  "routing-table": "lab",
+  "dst-address": "2001:db8::1/128",
+  gateway: "2001:db8::2",
+  distance: 44,
+  "vrf-interface": "ether1",
+};
+test.each(["/routing/route", "/ipv6/route"])(
+  "reset binds the table and prefix, then verifies forwarding via %s",
+  async (menu) => {
+    const combined = menu === "/routing/route";
+    const path = menu.replace("/route", " route");
+    const properties = combined
+      ? { disabled: true, comment: "" }
+      : {
+          disabled: true,
+          comment: "",
+          gateway: "2001:db8::3",
+          "check-gateway": "ping",
+          distance: 52,
+        };
+    const req = { menu, id: "*A", properties };
+    const fields = ["numbers", ...Object.keys(properties)];
+    let state: Record<string, unknown> = { ...resetRoute };
+    let reply = "",
+      result = "1",
+      writes = 0;
+    command.mockImplementation(async (text) => {
+      if (text.includes("/console inspect"))
+        return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+      if (text.includes("print count-only")) return "1";
+      if (text.includes(" get number=*A")) return JSON.stringify(state);
+      if (text.includes(" reset numbers=")) {
+        writes++;
+        return reply;
+      }
+      if (text.startsWith(":put [:len [")) return result;
+      throw new Error("Unexpected route command");
+    });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, req)));
+    expect(plan.command).toContain(
+      `${path} find where .id=*A and static=yes and dst-address=2001:db8::1/128 and routing-table=lab and disabled=yes`,
+    );
+    expect(plan.command).toContain(`${path} reset numbers=*A`);
+    const apply = { ...req, confirm_target: plan.confirm_target };
+    for (const patch of [
+      { static: false },
+      { ".id": "*B" },
+      { dynamic: true },
+      { "dst-address": "" },
+    ]) {
+      state = { ...resetRoute, ...patch };
+      expect(await run(resetTool, apply)).toContain("static reset target");
+    }
+    state = { ...resetRoute, "vrf-interface": "ether2" };
+    expect(await run(resetTool, apply)).toContain("changed");
+    expect(writes).toBe(0);
+    state = resetRoute;
+    reply = "skipped";
+    expect(await run(resetTool, apply)).toContain("skipped");
+    reply = "";
+    expect(await run(resetTool, apply)).toContain("reset verified");
+    const read = command.mock.calls.at(-1)![0];
+    expect(read).toContain("and !comment");
+    expect(read).toContain(combined ? "gateway=2001:db8::2" : "gateway=2001:db8::3");
+    if (!combined) expect(read).toContain("check-gateway=ping");
+    result = "0";
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+    if (!combined) {
+      state = { ...resetRoute, disabled: false, "dst-address": "2001:db8::1" };
+      expect(await run(resetTool, { ...req, properties: { comment: "new" } })).toContain("gateway");
+      expect(
+        await run(resetTool, { ...req, properties: { ...properties, blackhole: true } }),
+      ).toContain("discards");
+    }
+  },
+);
+
 test.each([
+  ["/routing/route", "and static=yes"],
   ["/ip/route", "and static=yes"],
   ["/ipv6/route", "and static=yes"],
   ["/routing/table", "and !dynamic"],
@@ -7179,6 +7261,9 @@ test.each([
 
 test.each([
   ["/ip/route", { distance: 256 }],
+  ["/ip/route", { gateway: "  " }],
+  ["/ip/route", { gateway: "ether1", blackhole: "yes" }],
+  ["/ipv6/route", { "check-gateway": "invalid" }],
   ["/ipv6/route", { "target-scope": -1 }],
   ["/routing/bfd/configuration", { multiplier: 0 }],
   ["/routing/rpki", { port: 65536 }],
@@ -7220,7 +7305,9 @@ test.each([
     command
       .mockResolvedValueOnce(`self reset cmd\n${fields}`)
       .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("*F name=lab");
+      .mockResolvedValueOnce(
+        menu === "/ip/route" ? JSON.stringify({ ...resetRoute, ".id": "*F" }) : "*F name=lab",
+      );
     const plan = JSON.parse((await run(resetTool, { menu, id: "*F", properties })) as string);
     expect(plan.command).toContain(`reset numbers=*F ${expected}`);
     expect(command).toHaveBeenCalledTimes(3);

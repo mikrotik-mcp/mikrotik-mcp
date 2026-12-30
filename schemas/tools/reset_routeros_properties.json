@@ -462,6 +462,7 @@
         "/interface/ovpn-client",
         "/ppp/secret",
         "/interface/xfrm",
+        "/routing/route",
         "/interface/gre",
         "/interface/ipip",
         "/interface/eoip",
