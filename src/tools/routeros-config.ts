@@ -316,6 +316,12 @@ import {
   igmpInterval,
   igmpSubnets,
   igmpRobustness,
+  pimGroup,
+  pimGroupError,
+  pimInstanceError,
+  pimTimers,
+  pimSources,
+  pimSptInterval,
   ldpTimers,
   rpkiIntervals,
   rpkiSeconds,
@@ -1205,6 +1211,23 @@ const capsInterfaceFields = {
 const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
 const timeProperties = (fields: Record<string, z.ZodString>) =>
   Object.fromEntries(Object.entries(fields).map(([field, timer]) => [field, scalarText(timer)]));
+const pimCandidate = {
+  instance: serviceName,
+  address: z
+    .string()
+    .refine((value) => {
+      const [ip, iface, extra] = value.split("%");
+      return (
+        serviceAddress.safeParse(ip).success &&
+        extra === undefined &&
+        (iface === undefined || iface.trim().length > 0)
+      );
+    })
+    .describe(
+      "Candidate IP with %interface, e.g. 192.0.2.1%ether2. Only disabled rows may omit the interface.",
+    ),
+  priority: byteField,
+};
 const igmpSettings = {
   ...timeProperties({
     "query-interval": igmpInterval,
@@ -1873,6 +1896,35 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/routing/bfd/configuration": {
     ...timeProperties({ "min-rx": bfdInterval, "min-tx": bfdInterval }),
     addresses: bfdAddresses,
+  },
+  "/routing/pimsm/instance": {
+    name: serviceName,
+    vrf: serviceName,
+    "rp-hash-mask-length": integer(0, 128).describe("Use 0..32 bits for IPv4 or 0..128 for IPv6."),
+    "ssm-range": pimGroup,
+    "switch-to-spt-interval": scalarText(pimSptInterval),
+    "switch-to-spt-bytes": uint32Field,
+  },
+  "/routing/pimsm/interface-template": {
+    ...timeProperties(pimTimers),
+    instance: serviceName,
+    priority: uint32Field,
+    "source-addresses": pimSources,
+  },
+  "/routing/pimsm/igmp-interface-template": { ...igmpSettings, instance: serviceName },
+  "/routing/pimsm/static-rp": { instance: serviceName, address: serviceAddress, group: pimGroup },
+  "/routing/pimsm/bsr/candidate": {
+    ...pimCandidate,
+    "hash-mask-length": integer(0, 127).describe("Use 0..31 bits for IPv4 or 0..127 for IPv6."),
+    scope4: pimGroup
+      .refine((v) => !v.includes(":"))
+      .describe("IPv4 multicast scope. Check for an inactive candidate after setting it."),
+    scope6: uint32Field,
+  },
+  "/routing/pimsm/bsr/rp-candidate": {
+    ...pimCandidate,
+    group: pimGroup,
+    holdtime: integer(150, 65535).describe("Use 150..65535 seconds."),
   },
   "/routing/igmp-proxy": igmpSettings,
   "/routing/igmp-proxy/interface": {
@@ -3308,7 +3360,6 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .partial(),
   "/iot/lora/channels": z.object({ "freq-off": integer(-400000, 400000) }).partial(),
   "/ip/packing": z.object({ "aggregated-size": integer(20, 16384) }).partial(),
-  "/routing/pimsm/bsr/rp-candidate": z.object({ holdtime: integer(150, 65535) }).partial(),
   "/routing/settings": z.object({ "check-gateway-ping-count": integer(0, 65535) }).partial(),
   "/system/leds": z.object({ "modem-signal-threshold": integer(-113, -51) }).partial(),
   "/user/settings": z
@@ -3424,8 +3475,8 @@ function isisLinkError(row: Record<string, unknown>) {
   }
 }
 
-/** Read one configured row. Live IS-IS interface and neighbor IDs are not writable. */
-async function isisRow(ctx: ToolContext, menu: string, id: string) {
+/** Read one configured row by stable ID and exclude dynamic routing entries. */
+async function readStaticRow(ctx: ToolContext, menu: string, id: string) {
   const read = new Cmd(`${cli(menu)} print as-value where`).set(".id", id).jsonResult(true);
   try {
     const rows = JSON.parse(await executeMikrotikCommand(read, ctx));
@@ -3516,7 +3567,7 @@ async function editIsisTemplate(
   changes: NonNullable<z.infer<typeof properties>>,
   unset: string[] = [],
 ) {
-  const current = () => isisRow(ctx, isisTemplate, id);
+  const current = () => readStaticRow(ctx, isisTemplate, id);
   const before = await current();
   if (!before) return "Error: Could not read the selected IS-IS template. No changes made.";
   const merged = { ...before, ...changes };
@@ -3550,6 +3601,33 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (menu === "/routing/pimsm/instance") {
+    const problem = pimInstanceError(
+      changes.afi,
+      changes["rp-hash-mask-length"],
+      changes["ssm-range"],
+    );
+    if (problem) return `Error: ${problem}`;
+  }
+  if (menu === "/routing/pimsm/static-rp" || menu === "/routing/pimsm/bsr/rp-candidate") {
+    const problem = pimGroupError(changes.address, changes.group);
+    if (problem) return `Error: ${problem}`;
+  }
+  if (menu === "/routing/pimsm/bsr/candidate" || menu === "/routing/pimsm/bsr/rp-candidate") {
+    // The CLI rejects the second scope even if one of the two operations is an unset.
+    if (["scope4", "scope6"].every((key) => Object.hasOwn(changes, key) || unset.includes(key)))
+      return "Error: Change scope4 and scope6 in separate commands.";
+    const address = changes.address;
+    if (typeof address === "string") {
+      const [ip, iface] = address.split("%");
+      if (!iface && changes.disabled !== true)
+        return "Error: Supply the candidate address with %interface, e.g. 192.0.2.1%ether2.";
+      if (!ip!.includes(":") && Number(changes["hash-mask-length"]) > 31)
+        return "Error: IPv4 BSR hash masks cannot exceed 31 bits.";
+    }
+    if (changes.disabled !== true && [0, 1, 2, 15].includes(Number(changes.scope6)))
+      return "Error: RouterOS rejects non-routable scope6 values 0, 1, 2 and 15.";
+  }
   if (menu === "/cmr/layout/node") {
     if (changes.device !== undefined && changes["target-layout"] !== undefined)
       return "Error: Select either device or target-layout, never both.";
@@ -3789,6 +3867,29 @@ async function applyFields(
         return "Error: action-data requires an existing redirect or url-append action.";
     } else if (changes.action !== "redirect" && changes.action !== "url-append")
       return "Error: action-data requires action=redirect or url-append.";
+  }
+  // These builds accept the scope but immediately deactivate the elected BSR.
+  if (
+    menu === "/routing/pimsm/bsr/candidate" &&
+    changes.disabled !== true &&
+    (changes.scope4 !== undefined || changes.scope6 !== undefined || changes.disabled === false)
+  ) {
+    const version = await routerOSVersion(ctx.device);
+    if (
+      version?.raw === "7.26rc4" ||
+      (version?.major === 7 && version.minor === 25 && version.patch === 3)
+    ) {
+      const source = row ?? changes["copy-from"];
+      const prior = typeof source === "string" ? await readStaticRow(ctx, menu, source) : undefined;
+      if (source && !prior)
+        return "Error: Cannot verify the existing BSR candidate. Refresh the table.";
+      if (changes.disabled === false || !prior?.disabled) {
+        const address = String(changes.address ?? prior?.address ?? "");
+        const scope = address.split("%")[0]!.includes(":") ? "scope6" : "scope4";
+        if (!unset.includes(scope) && (changes[scope] ?? prior?.[scope]) !== undefined)
+          return `Error: RouterOS ${version.raw} leaves this BSR candidate inactive with explicit ${scope}. Omit it or clear the existing override before enabling.`;
+      }
+    }
   }
   if (menu === "/disk/btrfs/subvolume") {
     const version = await routerOSVersion(ctx.device);
@@ -5913,7 +6014,7 @@ export const routerConfigTools: ToolModule = [
         if (firewall && id) return firewallSnapshot(ctx, path, id);
         if (menu === logActionMenu && id) return logResetState(ctx, id);
         if (service) return readServiceState(ctx, menu, path, args);
-        if (id && isis) return JSON.stringify(await isisRow(ctx, menu, id));
+        if (id && isis) return JSON.stringify(await readStaticRow(ctx, menu, id));
         if (id && !policy && !(await exists(path, id, ctx, guard, currentName))) return;
         if (id && staticRoute) return readStaticRoute(ctx, path, id);
         if (id && (dhcp || list || policy)) {
@@ -7367,6 +7468,16 @@ export const routerConfigTools: ToolModule = [
         (await routerOSVersion(ctx.device))?.raw === "7.26rc4"
       )
         return "Error: RouterOS 7.26rc4 rejects HTTPS on SCEP registration authority creation. No change made.";
+      if (!changes["copy-from"]) {
+        if (menu === "/routing/pimsm/igmp-interface-template" && !changes.instance)
+          return "Error: Supply the PIM-SM instance.";
+        if (
+          (menu === "/routing/pimsm/bsr/candidate" || menu === "/routing/pimsm/bsr/rp-candidate") &&
+          changes.disabled !== true &&
+          (!changes.instance || !changes.address)
+        )
+          return "Error: An enabled PIM-SM candidate requires instance and address with %interface.";
+      }
       if (menu === "/system/ntp/client/servers") {
         const error = await ntpSourceError(changes, true, ctx);
         if (error) return error;

@@ -316,6 +316,38 @@ Check `radius-mac-format` for the selected menu using `describe_routeros_fields`
 
 For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
 
+## Configure PIM-SM
+
+Start with `add_pimsm_instance`. Use `afi=ip` or `afi=ipv6`. The `ipv4` alias maps to `ip`. The [instance](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/instance/) RP hash mask permits 0 to 32 bits for IPv4 and 0 to 128 for IPv6. The manual marks `ssm-range`, `crp-advertise-contained` and `bsm-forward-back` as unimplemented. RouterOS can store those fields without applying their intended routing behavior.
+
+Use `list_pimsm_instances`, `list_pimsm_interface_templates` and `list_pimsm_rps` to obtain stable IDs. On RouterOS 7, a new [interface template](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/interface-template/) requires an instance. You can omit `interfaces`. A copy can inherit both fields. Use comma-separated host addresses without a prefix or interface suffix for `source_addresses`. A static RP uses a single host address and an optional multicast group or prefix of the same family. Copies can inherit these values.
+
+| Settings                                                                                                   | Input                                                                               |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `switch_to_spt_interval`, `hello_period`, `hello_delay`, `join_prune_period`                               | 0 to 4294967295 whole seconds                                                       |
+| `override_interval`, `propagation_delay`                                                                   | 0 to 4294967295 whole milliseconds, for example `2.5s`                              |
+| [IGMP/MLD template](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/igmp-interface-template/) | All three query timers take 1 to 3600 whole seconds. Robustness ranges from 1 to 7. |
+| [BSR candidate](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/bsr/candidate/)               | Priority from 0 to 255. Hash mask from 0 to 31 bits for IPv4 or 0 to 127 for IPv6.  |
+| [RP candidate](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/bsr/rp-candidate/)             | Priority from 0 to 255 and holdtime from 150 to 65535 seconds.                      |
+
+Use `add_routeros_item` for the IGMP template and both candidate menus. For example, on an existing instance with the local address 192.0.2.11 on ether2, stage a disabled BSR candidate with the following arguments.
+
+```json
+{
+  "menu": "/routing/pimsm/bsr/candidate",
+  "confirm_menu": "/routing/pimsm/bsr/candidate",
+  "properties": {
+    "instance": "edge",
+    "address": "192.0.2.11%ether2",
+    "priority": 20,
+    "hash-mask-length": 31,
+    "disabled": true
+  }
+}
+```
+
+Check the instance and local interface before enabling either candidate. Disabled rows can store incomplete settings. Use `edit_routeros_item` to change or clear one of `scope4` and `scope6` at a time. CHR 7.25.3 and 7.26rc4 rejected both scopes together, including in reset and unset. An explicit `scope4` on an IPv4 candidate produced `invalid scope4 afi` in the lab. On these builds the tool checks for that override and the corresponding IPv6 `scope6` when setting a scope or enabling a candidate. For the default scope, omit it and check the status in `/routing/pimsm/bsr`. Read `/routing/pimsm/bsr/rp-set` to confirm learned rendezvous points.
+
 ## Configure BFD and IGMP proxy timers
 
 For [BFD configuration](https://manual.mikrotik.com/docs/cli-reference/routing/bfd/configuration/), use `add_bfd_configuration` with interfaces, addresses, an address list or a VRF. Omitting `vrf` matches all VRFs on RouterOS 7. Use `match_all=true` only for an intentional catch-all without selectors or a source row. Order matters. Start disabled and check the stable ID with `list_bfd_configurations` before enabling. Use individual hosts or network prefixes with zero host bits. For example, `192.0.2.5,2001:db8::/32` matches one IPv4 host and one IPv6 network.

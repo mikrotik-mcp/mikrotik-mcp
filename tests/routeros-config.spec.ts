@@ -91,6 +91,13 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu.startsWith("/routing/pimsm/bsr/"))
+    return {
+      properties: { instance: "lab", address: "192.0.2.1%ether2" },
+      expected: 'instance=lab address="192.0.2.1%ether2"',
+    };
+  if (menu === "/routing/pimsm/igmp-interface-template")
+    return { properties: { instance: "lab" }, expected: "instance=lab" };
   if (menu === "/interface/vpls" && spec === rowAddFields[menu])
     return {
       properties: { peer: "192.0.2.1", "cisco-static-id": 0 },
@@ -1787,6 +1794,19 @@ test("only documented writable properties can be cleared, including dotted and n
         await run(tool, { menu, id: "*A", confirm_target: `${menu} *A 02:00:00:00:00:01`, unset }),
       ).toContain("verified");
       expect(command.mock.calls[0]?.[0]).toContain("set numbers=$hits !ip-range !mac-address");
+      menus++;
+      fields += unset.length;
+      continue;
+    }
+    if (menu === "/routing/pimsm/bsr/candidate") {
+      // RouterOS accepts only one scope per command, even when clearing both.
+      for (const key of unset) {
+        command.mockClear();
+        await run(tool, { menu, ...confirm, unset: [key] });
+        expect(command.mock.calls[1]?.[0]).toBe(
+          `/routing pimsm bsr candidate set numbers=*A !${key}`,
+        );
+      }
       menus++;
       fields += unset.length;
       continue;
@@ -7958,6 +7978,54 @@ test.each([
   expect(await run(resetTool, { ...args, properties })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+test("PIM-SM rejects incompatible scopes and malformed candidate addresses before connecting", async () => {
+  const menu = "/routing/pimsm/bsr/candidate";
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  const entry = { instance: "pim", address: "192.0.2.1%ether2" };
+  for (const patch of [
+    { address: "192.0.2.1" },
+    { address: "bad%ether2" },
+    { address: "192.0.2.1%" },
+    { priority: 256 },
+    { "hash-mask-length": 32 },
+    { scope6: 15 },
+    { scope4: "239.0.0.0/8", scope6: 4 },
+  ])
+    expect(await add({ ...entry, ...patch })).toMatch(/^Error:/);
+  expect(await add({ instance: "pim" })).toMatch(/^Error:/);
+  for (const [properties, unset] of [
+    [{ scope4: "239.0.0.0/8" }, ["scope6"]],
+    [{}, ["scope4", "scope6"]],
+  ] as const)
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*5",
+        confirm_target: `${menu} *5`,
+        properties,
+        unset,
+      }),
+    ).toContain("separate commands");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["/routing/pimsm/instance", { "switch-to-spt-interval": "500ms" }],
+  ["/routing/pimsm/instance", { afi: "ip", "rp-hash-mask-length": 33 }],
+  ["/routing/pimsm/interface-template", { "hello-period": "1.5s" }],
+  ["/routing/pimsm/interface-template", { "propagation-delay": "99us" }],
+  ["/routing/pimsm/igmp-interface-template", { "query-response-interval": "3601s" }],
+  ["/routing/pimsm/igmp-interface-template", { robustness: 8 }],
+  ["/routing/pimsm/bsr/rp-candidate", { holdtime: 149 }],
+  ["/routing/pimsm/bsr/candidate", { scope4: "239.0.0.0/8", scope6: 5 }],
+  ["/routing/pimsm/bsr/candidate", { priority: 256 }],
+  ["/routing/pimsm/static-rp", { group: "192.0.2.0/24" }],
+] as const)("PIM-SM checks %s fields before reset", async (menu, properties) => {
+  expect(await run(resetTool, { menu, id: "*A", properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("LDP rejects truncated seconds on creation and edit", async () => {
   const menu = "/mpls/ldp/interface";
   for (const field of ["hello-interval", "hold-time"]) {

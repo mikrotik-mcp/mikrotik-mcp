@@ -2177,6 +2177,7 @@ test.each([
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
     "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
+    "/routing/pimsm/igmp-interface-template": { instance: "lab", disabled: true },
     "/routing/filter/select-rule": { chain: "test", "do-take": 1 },
     "/interface/lte": { master: "lte1", name: "lte-2", "apn-profile": "work", disabled: true },
     "/iot/mqtt/subscriptions": { broker: "lab", topic: "telemetry" },

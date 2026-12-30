@@ -347,6 +347,49 @@ export const ospfLinkTimer = z
   .describe("OSPF interval from 1 to 65535 whole seconds, e.g. 10s.");
 
 export const peerAddress = z.union([z.ipv4(), z.ipv6()]);
+export const pimGroup = z
+  .union([peerAddress, z.cidrv4(), z.cidrv6()])
+  .refine(
+    (value) => ipaddr.parse(value.split("/")[0]!).range() === "multicast",
+    "Expected a multicast group address or prefix.",
+  )
+  .describe("One multicast address or prefix, e.g. 239.0.0.0/8 or ff00::/8.");
+export const pimSources = z
+  .string()
+  .trim()
+  .refine(
+    (list) => list.split(",").every((entry) => peerAddress.safeParse(entry).success),
+    "Expected comma-separated IPv4 or IPv6 addresses without prefixes or interface suffixes.",
+  )
+  .describe("Comma-separated IPv4 or IPv6 addresses without prefixes or interface suffixes.");
+export const pimTimers = {
+  "hello-period": wholeSecondTimer("30s"),
+  "hello-delay": wholeSecondTimer("5s"),
+  "join-prune-period": wholeSecondTimer("1m"),
+  "override-interval": wholeMillisecondTimer(0),
+  "propagation-delay": wholeMillisecondTimer(0),
+};
+export const pimSptInterval = wholeSecondTimer("1m");
+
+/** Validate only the family supplied by the caller. A copy can inherit the source AFI. */
+export function pimInstanceError(afi: unknown, length: unknown, range: unknown) {
+  if (afi === undefined) return;
+  const ipv6 = afi === "ipv6";
+  if (!ipv6 && Number(length) > 32) return "IPv4 RP hash masks cannot exceed 32 bits.";
+  if (typeof range === "string" && range.includes(":") !== ipv6)
+    return "The SSM range must match the instance address family.";
+}
+
+/** A mismatched RP and group can be stored but remain inactive. */
+export function pimGroupError(address: unknown, group: unknown) {
+  if (
+    typeof address === "string" &&
+    typeof group === "string" &&
+    address.split("%")[0]!.includes(":") !== group.includes(":")
+  )
+    return "Use the same address family for the RP and multicast group.";
+}
+
 export const zerotierNetwork = z.string().regex(/^[a-fA-F0-9]{16}$/);
 export const zerotierPriorities = z
   .string()

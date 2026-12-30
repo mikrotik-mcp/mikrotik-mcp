@@ -46697,7 +46697,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all PIM-SM protocol instances (`/routing pimsm instance`). Each instance enables PIM Sparse-Mode multicast routing for a specific address family (ipv4 or ipv6) and VRF. For interface bindings within an instance use list_pimsm_interface_templates; for static RP entries use list_pimsm_rps; for discovered PIM peers use list_pimsm_neighbors. Returns a detail printout of every instance, or 'No PIM-SM instances found.' if none exist.",
+      "description": "List all PIM-SM protocol instances (`/routing pimsm instance`). Each instance enables PIM Sparse-Mode multicast routing for a specific address family (ipv4 or ipv6) and VRF. For interface bindings within an instance use list_pimsm_interface_templates; for static RP entries use list_pimsm_rps; for discovered PIM peers use list_pimsm_neighbors. Returns instance details and stable IDs on RouterOS 7.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -46712,7 +46712,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a PIM-SM protocol instance (`/routing pimsm instance`). An instance is required before any interface templates or static RPs can be added — it anchors the address family (ipv4/ipv6) and VRF that multicast routing runs in. Once created, bind interfaces with add_pimsm_interface_template and add RPs with add_pimsm_rp. Returns the detail of the newly created instance including its name and settings.",
+      "description": "Create a PIM-SM protocol instance (`/routing pimsm instance`). An instance is required before any interface templates or static RPs can be added — it anchors the address family (ipv4/ipv6) and VRF that multicast routing runs in. Once created, bind interfaces with add_pimsm_interface_template and add RPs with add_pimsm_rp. Returns the new instance details or the stable ID of a verified copy.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -46733,18 +46733,44 @@
             "enum": ["ip", "ipv4", "ipv6"]
           },
           "vrf": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "rp_set": {
-            "description": "Static RP-set name, if used",
+            "description": "Legacy only. RouterOS 7.25+ uses static RP entries.",
             "type": "string"
           },
           "ssm_range": {
-            "description": "Source-Specific Multicast group range(s) for this instance",
-            "type": "string"
+            "description": "Single multicast range in the instance family. The 7.26 manual marks SSM range processing as unimplemented.",
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ipv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ]
           },
           "rp_hash_mask_length": {
-            "description": "RP hash mask length for group-to-RP mapping",
+            "description": "RP hash mask for group-to-RP mapping, 0..32 bits for IPv4 or 0..128 for IPv6.",
             "type": "integer",
             "minimum": 0,
             "maximum": 128
@@ -46761,18 +46787,18 @@
             "description": "Traffic threshold in bytes before switching to the SPT",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "switch_to_spt_interval": {
-            "description": "SPT switchover measurement interval, e.g. \"1m\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1m or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "bsm_forward_back": {
-            "description": "Forward bootstrap (BSM) messages back out the receiving interface",
+            "description": "Stored BSM forwarding flag. The 7.26 manual marks this behavior as unimplemented.",
             "type": "boolean"
           },
           "crp_advertise_contained": {
-            "description": "Candidate-RP advertises only contained group ranges",
+            "description": "Stored candidate-RP flag. The 7.26 manual marks this behavior as unimplemented.",
             "type": "boolean"
           },
           "comment": {
@@ -46816,7 +46842,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List PIM-SM interface templates (`/routing pimsm interface-template`) — the per-interface bindings that activate PIM on physical or logical interfaces within a named instance. Shows the interface or interface-list, DR election priority, and hello interval for each template. For the parent instance configuration use list_pimsm_instances; for dynamically discovered PIM peers on those interfaces use list_pimsm_neighbors. Returns a detail printout of all interface templates, or 'No PIM-SM interface templates found.'",
+      "description": "List PIM-SM interface templates (`/routing pimsm interface-template`) — the per-interface bindings that activate PIM on physical or logical interfaces within a named instance. Shows the interface or interface-list, DR election priority, and hello interval for each template. For the parent instance configuration use list_pimsm_instances; for dynamically discovered PIM peers on those interfaces use list_pimsm_neighbors. Returns template details and stable IDs on RouterOS 7.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -46831,7 +46857,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Activate PIM-SM on one or more interfaces by creating an interface template (`/routing pimsm interface-template`). Binds a physical or logical interface (or interface-list) to an existing PIM-SM instance and sets DR election priority and hello interval (e.g. hello_period=\"30s\"). Requires the parent instance to exist first — use add_pimsm_instance. To configure static RPs for that instance use add_pimsm_rp instead. Returns the new template's `.id` (e.g. '*1') if RouterOS echoes it back from the add command, or a plain success message; use list_pimsm_interface_templates to look it up afterwards.",
+      "description": "Activate PIM-SM on one or more interfaces by creating an interface template (`/routing pimsm interface-template`). Binds a physical or logical interface (or interface-list) to an existing PIM-SM instance and sets DR election priority and hello interval (e.g. hello_period=\"30s\"). Requires the parent instance to exist first — use add_pimsm_instance. To configure static RPs for that instance use add_pimsm_rp instead. On RouterOS 7 the new template ID is checked after creation. Use list_pimsm_interface_templates to see stable IDs.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -46847,12 +46873,14 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "instance": {
+            "description": "Required for new entries. Copies inherit the source instance.",
             "type": "string",
-            "description": "PIM-SM instance name"
+            "minLength": 1
           },
           "interfaces": {
+            "description": "Interface or interface list. Optional on RouterOS 7. Copies inherit the original selection.",
             "type": "string",
-            "description": "Interface or interface-list name"
+            "minLength": 1
           },
           "priority": {
             "description": "DR election priority",
@@ -46861,32 +46889,32 @@
             "maximum": 4294967295
           },
           "hello_period": {
-            "description": "Hello interval, e.g. \"30s\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 30s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "hello_delay": {
-            "description": "Max random delay before the first Hello, e.g. \"5s\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 5s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "join_prune_period": {
-            "description": "Interval between periodic Join/Prune messages, e.g. \"1m\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use 1m or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "join_tracking_support": {
             "description": "Enable explicit Join/Prune tracking support",
             "type": "boolean"
           },
           "override_interval": {
-            "description": "Randomized Join override interval, e.g. \"2s500ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
           },
           "propagation_delay": {
-            "description": "Expected link propagation delay, e.g. \"500ms\"",
-            "type": "string"
+            "type": "string",
+            "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
           },
           "source_addresses": {
-            "description": "Source IP address(es) used for PIM messages on these interfaces",
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated IPv4 or IPv6 addresses without prefixes or interface suffixes."
           },
           "comment": {
             "description": "Legacy only. RouterOS 7.25+ templates have no comment field.",
@@ -46895,8 +46923,7 @@
           "disabled": {
             "type": "boolean"
           }
-        },
-        "required": ["instance", "interfaces"]
+        }
       }
     },
     {
@@ -46915,7 +46942,8 @@
         "properties": {
           "template_id": {
             "type": "string",
-            "description": "Template id, e.g. \"*1\""
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["template_id"]
@@ -46945,7 +46973,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Register a static Rendezvous Point (RP) for a multicast group range (`/routing pimsm static-rp`). Tells PIM-SM routers which IP address is the root of the shared distribution tree for a given multicast prefix. The group field accepts a multicast prefix e.g. '239.0.0.0/8'; omit to cover the default multicast range. Requires the target instance to exist — use add_pimsm_instance first. To enable PIM on interfaces (not configure an RP) use add_pimsm_interface_template. Returns a success message; use list_pimsm_rps to retrieve the new entry's `.id`.",
+      "description": "Register a static Rendezvous Point (RP) for a multicast group range (`/routing pimsm static-rp`). Tells PIM-SM routers which IP address is the root of the shared distribution tree for a given multicast prefix. The group field accepts a multicast prefix e.g. '239.0.0.0/8'; omit to cover the default multicast range. Requires the target instance to exist — use add_pimsm_instance first. To enable PIM on interfaces (not configure an RP) use add_pimsm_interface_template. Returns the verified `.id`. Copies can inherit the source instance and address.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -46956,16 +46984,53 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "instance": {
+            "description": "Required for new entries. Copies inherit the source instance.",
             "type": "string",
-            "description": "PIM-SM instance name"
+            "minLength": 1
           },
           "address": {
-            "type": "string",
-            "description": "RP IP address"
+            "description": "RP IPv4 or IPv6 address. Required for an enabled new entry.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
           },
           "group": {
-            "description": "Multicast group range, e.g. \"239.0.0.0/8\"",
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ipv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ],
+            "description": "One multicast address or prefix, e.g. 239.0.0.0/8 or ff00::/8."
           },
           "comment": {
             "type": "string"
@@ -46973,8 +47038,7 @@
           "disabled": {
             "type": "boolean"
           }
-        },
-        "required": ["instance", "address"]
+        }
       }
     },
     {
@@ -46993,7 +47057,8 @@
         "properties": {
           "rp_id": {
             "type": "string",
-            "description": "RP id, e.g. \"*1\""
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["rp_id"]
@@ -47047,8 +47112,33 @@
             ]
           },
           "group": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ipv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ],
+            "description": "One multicast address or prefix, e.g. 239.0.0.0/8 or ff00::/8."
           },
           "comment": {
             "type": "string"

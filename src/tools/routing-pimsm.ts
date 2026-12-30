@@ -1,5 +1,14 @@
 /** PIM-SM — `/routing pimsm` (instance, interface-template, rp, neighbor) — RouterOS v7. */
-import { rowOperation } from "./_row-operation";
+import {
+  peerAddress,
+  pimGroup,
+  pimGroupError,
+  pimInstanceError,
+  pimSources,
+  pimTimers,
+  pimSptInterval,
+} from "../core/schema";
+import { rowId, rowOperation } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -29,11 +38,13 @@ export const routingPimsmTools: ToolModule = [
       "multicast routing for a specific address family (ipv4 or ipv6) and VRF. " +
       "For interface bindings within an instance use list_pimsm_interface_templates; " +
       "for static RP entries use list_pimsm_rps; for discovered PIM peers use list_pimsm_neighbors. " +
-      "Returns a detail printout of every instance, or 'No PIM-SM instances found.' if none exist.",
+      "Returns instance details and stable IDs on RouterOS 7.",
     async handler(_a, ctx) {
       ctx.info("Listing PIM-SM instances");
       const result = await executeMikrotikCommand(
-        (await isRouterOS6(ctx)) ? "/routing pim print" : "/routing pimsm instance print detail",
+        (await isRouterOS6(ctx))
+          ? "/routing pim print"
+          : "/routing pimsm instance print detail show-ids",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -50,24 +61,25 @@ export const routingPimsmTools: ToolModule = [
       "interface templates or static RPs can be added — it anchors the address family (ipv4/ipv6) and VRF " +
       "that multicast routing runs in. " +
       "Once created, bind interfaces with add_pimsm_interface_template and add RPs with add_pimsm_rp. " +
-      "Returns the detail of the newly created instance including its name and settings.",
+      "Returns the new instance details or the stable ID of a verified copy.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       name: z.string().trim().min(1).describe("Unique instance name"),
       afi: z.enum(["ip", "ipv4", "ipv6"]).optional().describe("Address family"),
-      vrf: z.string().optional(),
-      rp_set: z.string().optional().describe("Static RP-set name, if used"),
-      ssm_range: z
-        .string()
+      vrf: z.string().trim().min(1).optional(),
+      rp_set: z.string().optional().describe("Legacy only. RouterOS 7.25+ uses static RP entries."),
+      ssm_range: pimGroup
         .optional()
-        .describe("Source-Specific Multicast group range(s) for this instance"),
+        .describe(
+          "Single multicast range in the instance family. The 7.26 manual marks SSM range processing as unimplemented.",
+        ),
       rp_hash_mask_length: z
         .number()
         .int()
         .min(0)
         .max(128)
         .optional()
-        .describe("RP hash mask length for group-to-RP mapping"),
+        .describe("RP hash mask for group-to-RP mapping, 0..32 bits for IPv4 or 0..128 for IPv6."),
       rp_static_override: z
         .boolean()
         .optional()
@@ -80,26 +92,34 @@ export const routingPimsmTools: ToolModule = [
         .number()
         .int()
         .min(0)
+        .max(4294967295)
         .optional()
         .describe("Traffic threshold in bytes before switching to the SPT"),
-      switch_to_spt_interval: z
-        .string()
-        .optional()
-        .describe('SPT switchover measurement interval, e.g. "1m"'),
+      switch_to_spt_interval: pimSptInterval.optional(),
       bsm_forward_back: z
         .boolean()
         .optional()
-        .describe("Forward bootstrap (BSM) messages back out the receiving interface"),
+        .describe(
+          "Stored BSM forwarding flag. The 7.26 manual marks this behavior as unimplemented.",
+        ),
       crp_advertise_contained: z
         .boolean()
         .optional()
-        .describe("Candidate-RP advertises only contained group ranges"),
+        .describe(
+          "Stored candidate-RP flag. The 7.26 manual marks this behavior as unimplemented.",
+        ),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if ((a.rp_set !== undefined || a.comment !== undefined) && (await isRouterOS725OrLater(ctx)))
         return "Error: PIM-SM instances do not accept rp-set or comment. Configure static RPs with add_pimsm_rp.";
+      const error = pimInstanceError(
+        a.afi ?? (a.copy_from ? undefined : "ip"),
+        a.rp_hash_mask_length,
+        a.ssm_range,
+      );
+      if (error) return `Error: ${error}`;
       ctx.info(`Adding PIM-SM instance: ${a.name}`);
       const cmd = new Cmd("/routing pimsm instance add")
         .set("name", a.name)
@@ -166,13 +186,13 @@ export const routingPimsmTools: ToolModule = [
       "interface-list, DR election priority, and hello interval for each template. " +
       "For the parent instance configuration use list_pimsm_instances; " +
       "for dynamically discovered PIM peers on those interfaces use list_pimsm_neighbors. " +
-      "Returns a detail printout of all interface templates, or 'No PIM-SM interface templates found.'",
+      "Returns template details and stable IDs on RouterOS 7.",
     async handler(_a, ctx) {
       ctx.info("Listing PIM-SM interface templates");
       const result = await executeMikrotikCommand(
         (await isRouterOS6(ctx))
           ? "/routing pim interface print detail"
-          : "/routing pimsm interface-template print detail",
+          : "/routing pimsm interface-template print detail show-ids",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -192,38 +212,34 @@ export const routingPimsmTools: ToolModule = [
       'DR election priority and hello interval (e.g. hello_period="30s"). ' +
       "Requires the parent instance to exist first — use add_pimsm_instance. " +
       "To configure static RPs for that instance use add_pimsm_rp instead. " +
-      "Returns the new template's `.id` (e.g. '*1') if RouterOS echoes it back from the add command, " +
-      "or a plain success message; use list_pimsm_interface_templates to look it up afterwards.",
+      "On RouterOS 7 the new template ID is checked after creation. Use list_pimsm_interface_templates to see stable IDs.",
     inputSchema: {
       ...addSelectors,
-      instance: z.string().describe("PIM-SM instance name"),
-      interfaces: z.string().describe("Interface or interface-list name"),
+      instance: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Required for new entries. Copies inherit the source instance."),
+      interfaces: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe(
+          "Interface or interface list. Optional on RouterOS 7. Copies inherit the original selection.",
+        ),
       priority: z.number().int().min(0).max(4294967295).optional().describe("DR election priority"),
-      hello_period: z.string().optional().describe('Hello interval, e.g. "30s"'),
-      hello_delay: z
-        .string()
-        .optional()
-        .describe('Max random delay before the first Hello, e.g. "5s"'),
-      join_prune_period: z
-        .string()
-        .optional()
-        .describe('Interval between periodic Join/Prune messages, e.g. "1m"'),
+      hello_period: pimTimers["hello-period"].optional(),
+      hello_delay: pimTimers["hello-delay"].optional(),
+      join_prune_period: pimTimers["join-prune-period"].optional(),
       join_tracking_support: z
         .boolean()
         .optional()
         .describe("Enable explicit Join/Prune tracking support"),
-      override_interval: z
-        .string()
-        .optional()
-        .describe('Randomized Join override interval, e.g. "2s500ms"'),
-      propagation_delay: z
-        .string()
-        .optional()
-        .describe('Expected link propagation delay, e.g. "500ms"'),
-      source_addresses: z
-        .string()
-        .optional()
-        .describe("Source IP address(es) used for PIM messages on these interfaces"),
+      override_interval: pimTimers["override-interval"].optional(),
+      propagation_delay: pimTimers["propagation-delay"].optional(),
+      source_addresses: pimSources.optional(),
       comment: z
         .string()
         .optional()
@@ -235,12 +251,15 @@ export const routingPimsmTools: ToolModule = [
       if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: RouterOS 7.25+ PIM-SM interface templates do not accept comment.";
       const legacy = await isRouterOS6(ctx);
-      if (legacy && a.instance !== "default")
+      if (!a.instance && !a.copy_from) return "Error: Supply the PIM-SM instance.";
+      if (legacy && !a.interfaces && !a.copy_from)
+        return "Error: RouterOS 6 requires an interface.";
+      if (legacy && a.instance && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";
       const menu = legacy ? "/routing pim interface" : "/routing pimsm interface-template";
       const cmd = new Cmd(`${menu} add`)
         .opt("instance", legacy ? undefined : a.instance)
-        .set(legacy ? "interface" : "interfaces", a.interfaces)
+        .opt(legacy ? "interface" : "interfaces", a.interfaces)
         .opt("priority", a.priority)
         .opt("hello-period", a.hello_period)
         .opt("hello-delay", a.hello_delay)
@@ -251,7 +270,7 @@ export const routingPimsmTools: ToolModule = [
         .opt("source-addresses", a.source_addresses)
         .opt("comment", a.comment)
         .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
-      if (a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
+      if (!legacy || a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -274,7 +293,7 @@ export const routingPimsmTools: ToolModule = [
       "To tear down the entire PIM instance use remove_pimsm_instance; " +
       "to remove a static RP entry use remove_pimsm_rp. " +
       "Confirms success or returns the RouterOS error on failure.",
-    inputSchema: { template_id: z.string().describe('Template id, e.g. "*1"') },
+    inputSchema: { template_id: rowId },
     async handler(a, ctx) {
       ctx.info(`Removing PIM-SM interface template ${a.template_id}`);
       const result = await executeMikrotikCommand(
@@ -320,29 +339,36 @@ export const routingPimsmTools: ToolModule = [
       "prefix. The group field accepts a multicast prefix e.g. '239.0.0.0/8'; omit to cover the default " +
       "multicast range. Requires the target instance to exist — use add_pimsm_instance first. " +
       "To enable PIM on interfaces (not configure an RP) use add_pimsm_interface_template. " +
-      "Returns a success message; use list_pimsm_rps to retrieve the new entry's `.id`.",
+      "Returns the verified `.id`. Copies can inherit the source instance and address.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      instance: z.string().describe("PIM-SM instance name"),
-      address: z.string().describe("RP IP address"),
-      group: z.string().optional().describe('Multicast group range, e.g. "239.0.0.0/8"'),
+      instance: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Required for new entries. Copies inherit the source instance."),
+      address: peerAddress
+        .optional()
+        .describe("RP IPv4 or IPv6 address. Required for an enabled new entry."),
+      group: pimGroup.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding PIM-SM RP ${a.address}`);
+      if (!a.copy_from && (!a.instance || (!a.disabled && !a.address)))
+        return "Error: Supply the PIM-SM instance and an RP address for enabled entries.";
+      const error = pimGroupError(a.address, a.group);
+      if (error) return `Error: ${error}`;
+      ctx.info("Adding a static PIM-SM RP");
       const cmd = new Cmd("/routing pimsm static-rp add")
-        .set("instance", a.instance)
-        .set("address", a.address)
+        .opt("instance", a.instance)
+        .opt("address", a.address)
         .opt("group", a.group)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
 
-      if (a.copy_from) return addVerifiedRow("/routing pimsm static-rp", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add PIM-SM RP: ${result}`;
-      return `PIM-SM RP '${a.address}' added successfully.`;
+      return addVerifiedRow("/routing pimsm static-rp", cmd, ctx, a);
     },
   }),
 
@@ -357,7 +383,7 @@ export const routingPimsmTools: ToolModule = [
       "To remove an interface template instead use remove_pimsm_interface_template; " +
       "to tear down the whole PIM instance use remove_pimsm_instance. " +
       "Confirms success or returns the RouterOS error on failure.",
-    inputSchema: { rp_id: z.string().describe('RP id, e.g. "*1"') },
+    inputSchema: { rp_id: rowId },
     async handler(a, ctx) {
       ctx.info(`Removing PIM-SM RP ${a.rp_id}`);
       const result = await executeMikrotikCommand(
@@ -400,10 +426,11 @@ export const routingPimsmTools: ToolModule = [
     path: "/routing pimsm static-rp",
     operation: "set",
     description: "Edit one static multicast rendezvous point by ID",
+    validate: (a) => pimGroupError(a.address, a.group),
     fields: {
       instance: z.string().trim().min(1).optional(),
-      address: z.union([z.ipv4(), z.ipv6()]).optional(),
-      group: z.string().trim().min(1).optional(),
+      address: peerAddress.optional(),
+      group: pimGroup.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

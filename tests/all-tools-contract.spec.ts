@@ -396,6 +396,8 @@ function fixture(name: string) {
     delete input.numbers;
   }
   if (name === "add_bfd_configuration") input.interfaces = "ether1";
+  if (name === "add_pimsm_interface_template") input.instance = "lab";
+  if (name === "add_pimsm_rp") Object.assign(input, { instance: "lab", address: "192.0.2.1" });
   if (name === "add_bgp_connection") input.remote_address = "192.0.2.2";
   if (name === "add_ipv6_nd_prefix")
     Object.assign(input, { interface: "ether1", prefix: "2001:db8::/64" });

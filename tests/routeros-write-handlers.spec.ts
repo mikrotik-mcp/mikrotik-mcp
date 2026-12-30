@@ -233,6 +233,9 @@ const cases = moduleCatalog.flatMap((module) => {
       Object.assign(args, { dst_address: "2001:db8:2::/64", gateway: "2001:db8:1::1" });
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
+    if (tool.name === "add_pimsm_interface_template") args.instance = "lab";
+    if (tool.name === "add_pimsm_rp")
+      Object.assign(args, { instance: "lab", address: "192.0.2.1" });
     if (tool.name === "add_bgp_connection") args.remote_address = "192.0.2.2";
     if (tool.name === "add_ipv6_nd") args.interface = "ether1";
     if (tool.name === "add_ipv6_nd_prefix")

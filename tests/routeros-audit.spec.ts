@@ -174,6 +174,91 @@ test("add_pimsm_instance builds the requested command", async () => {
   expect(issued().match(/afi=ip\b/g)).toHaveLength(2);
 });
 
+test("PIM-SM distinguishes seconds and milliseconds and accepts an unbound template", async () => {
+  const name = "add_pimsm_interface_template";
+  const data = {
+    instance: "edge",
+    hello_period: "30s",
+    hello_delay: "0s",
+    join_prune_period: "1m",
+    override_interval: "2.5s",
+    propagation_delay: "501ms",
+    source_addresses: "192.0.2.1,2001:db8::1",
+  };
+  for (const patch of [
+    { hello_period: "1500ms" },
+    { hello_delay: "1ms" },
+    { join_prune_period: "1.01s" },
+    { override_interval: "1.5ms" },
+    { propagation_delay: "4294967296ms" },
+    { source_addresses: "192.0.2.1/24" },
+  ])
+    expect(() => parse(name, { ...data, ...patch })).toThrow();
+  expect(await run(name, { interfaces: "ether2" })).toContain("instance");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(name, data)).toContain("verified *F");
+  expect(issued()).toContain("override-interval=2.5s propagation-delay=501ms");
+  expect(issued()).not.toContain("interfaces=");
+  await run("list_pimsm_interface_templates", {});
+  expect(issued()).toContain("interface-template print detail show-ids");
+});
+
+test("PIM-SM preserves elected candidates when an explicit scope would deactivate them", async () => {
+  const menu = "/routing/pimsm/bsr/candidate";
+  const scope4 = "239.0.0.0/8";
+  const address = "192.0.2.1%ether2";
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { instance: "lab", address, scope4 },
+    }),
+  ).toContain("inactive");
+  expect(command).not.toHaveBeenCalled();
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties });
+  command.mockResolvedValueOnce(JSON.stringify([{ ".id": "*A", address }]));
+  expect(await edit({ scope4 })).toContain("inactive");
+  command.mockResolvedValueOnce(JSON.stringify([{ ".id": "*A", address, disabled: true, scope4 }]));
+  expect(await edit({ disabled: false })).toContain("clear");
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(issued()).not.toContain(" set ");
+});
+
+test("PIM-SM validates the supplied address family before a write", async () => {
+  for (const patch of [{ rp_hash_mask_length: 33 }, { afi: "ipv4", ssm_range: "ff00::/8" }])
+    expect(await run("add_pimsm_instance", { name: "site", ...patch })).toMatch(/^Error:/);
+  for (const patch of [
+    { switch_to_spt_interval: "1.5s" },
+    { switch_to_spt_bytes: 4294967296 },
+    { ssm_range: "192.0.2.0/24" },
+  ])
+    expect(() => parse("add_pimsm_instance", { name: "site", ...patch })).toThrow();
+  const rp = { instance: "site", address: "192.0.2.1", group: "ff02::1" };
+  expect(await run("add_pimsm_rp", rp)).toMatch(/^Error:/);
+  expect(await run("update_pimsm_rp", { ...rp, id: "*A", confirm: true })).toMatch(/^Error:/);
+  expect(() => parse("remove_pimsm_rp", { rp_id: "*1,*2" })).toThrow();
+  expect(() => parse("remove_pimsm_interface_template", { template_id: "1" })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+  await run("add_pimsm_instance", {
+    name: "v6",
+    afi: "ipv6",
+    rp_hash_mask_length: 128,
+    ssm_range: "ff00::/8",
+  });
+  expect(issued()).toContain("ssm-range=ff00::/8 rp-hash-mask-length=128");
+});
+
+test.each(["add_pimsm_interface_template", "add_pimsm_rp"])(
+  "%s inherits the source row on copy",
+  async (name) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*B").mockResolvedValueOnce("1");
+    expect(await run(name, { copy_from: "*A", disabled: true })).toContain("verified *B");
+    expect(issued()).toContain("add disabled=yes copy-from=*A");
+  },
+);
+
 test("list_pimsm_rps builds the requested command", async () => {
   await run("list_pimsm_rps", {});
   expect(issued()).toContain("static-rp");
