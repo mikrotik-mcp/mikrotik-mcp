@@ -46,9 +46,15 @@ export function singleWifiClient(address: unknown, mask: unknown) {
     (mask === undefined || (typeof mask === "string" && mask.toUpperCase() === "FF:FF:FF:FF:FF:FF"))
   );
 }
+export const wifiDistance = z
+  .union([z.number(), z.string()])
+  .refine((v) => /^\d+(?:\.\d{1,3})?$/.test(String(v)) && Number(v) <= 4294967.295)
+  .describe("Use 0..4294967.295 km with up to three decimals (one meter).");
 const distance = z
   .union([z.number().nonnegative(), z.string().regex(/^(?:dynamic|indoors|\d+(?:\.\d+)?)$/)])
-  .describe("Link distance in km. Legacy wireless also accepts dynamic or indoors.");
+  .describe(
+    "Link distance in km. Wi-Fi accepts 0..4294967.295 with up to three decimals. Legacy wireless also accepts dynamic or indoors.",
+  );
 const power = z.number().int().min(-30).max(40);
 const gain = uint.max(50);
 function list(choices: string[], allowEmpty = false) {
@@ -510,7 +516,7 @@ const modern = cliOptions(
     "configuration.beacon-interval": wifiBeacon,
     "configuration.chains": chains,
     "configuration.country": value,
-    "configuration.distance": distance,
+    "configuration.distance": wifiDistance,
     "configuration.dtim-period": uint.min(1).max(255),
     "configuration.hide-ssid": z.boolean(),
     "configuration.hw-protection-mode": z.enum(["cts-to-self", "none", "rts-cts"]),
@@ -805,9 +811,7 @@ export const wifiInterfaceReset = z.strictObject({
   comment: z.string().optional(),
   disabled: z.literal(true),
   "configuration.mode": wifiMode.optional(),
-  "configuration.distance": z
-    .union([z.number().nonnegative(), z.string().regex(/^\d+(?:\.\d+)?$/)])
-    .optional(),
+  "configuration.distance": wifiDistance.optional(),
   "configuration.antenna-gain": uint.max(30).optional(),
   "configuration.tx-power": uint.max(40).optional(),
   "channel.band": wifiBand.optional(),
@@ -896,8 +900,8 @@ export function applyWirelessSettings(
     return "Error: Unsupported band for this wireless driver.";
   if (a.channel_width && !(wifi ? wifiWidth : legacyWidth).safeParse(a.channel_width).success)
     return "Error: Unsupported channel width for this wireless driver.";
-  if (wifi && (a.distance === "dynamic" || a.distance === "indoors"))
-    return "Error: Wi-Fi distance must be in kilometers.";
+  if (wifi && a.distance !== undefined && !wifiDistance.safeParse(a.distance).success)
+    return `Error: Wi-Fi distance must be in kilometers. ${wifiDistance.description}`;
   if (wifi && ((a.tx_power ?? 0) < 0 || (a.antenna_gain ?? 0) > 30))
     return "Error: Wi-Fi requires tx_power 0..40 and antenna_gain 0..30.";
   driver

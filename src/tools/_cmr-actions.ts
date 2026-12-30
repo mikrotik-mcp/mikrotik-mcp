@@ -2,8 +2,128 @@ import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
+import { assignmentMatches } from "./_profile-reset";
 import { eventScriptName } from "../core/schema";
 import { addVerifiedRow } from "./_create-rule";
+
+type Row = Record<string, string | number | boolean>;
+export const cmrResetWarnings: Readonly<Record<string, string>> = {
+  "/cmr/layout": "Reset can clear the background and scale. The comment can persist.",
+  "/cmr/layout/node":
+    "Supply either device or target-layout. Omitted coordinates can be cleared. The parent layout cannot change.",
+  "/cmr/layout/link":
+    "Repeat the layout and both endpoints to keep them. The parent layout cannot change.",
+  "/cmr/device":
+    "Use an inactive, disconnected device. Repeat the pairing requirement if configured. Omitted labels can change VLAN and radio selection.",
+  "/cmr/vlan":
+    "Repeat port-labels and any configured labels and role on a disabled rule. Specify vlan-ids and disabled=true. Access uses only the first VLAN.",
+  "/cmr/wifi/radio":
+    "Repeat the device labels and disabled=true on a disabled rule. Omitted radio overrides can be cleared.",
+};
+
+/** Bind the reviewed settings to one topology entry, inactive device or disabled assignment. */
+export function cmrRowReset(
+  ctx: ToolContext,
+  menu: string,
+  path: string,
+  id: string,
+  cmd: Cmd,
+  values: Row,
+) {
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  const device = menu === "/cmr/device",
+    vlan = menu === "/cmr/vlan";
+  const rule = vlan || menu === "/cmr/wifi/radio";
+  if (rule) {
+    if (values.disabled !== true) return "Error: Specify disabled=true for a disabled CMR rule.";
+    if (vlan && (!values["port-labels"] || !values["vlan-ids"]))
+      return "Error: Supply port-labels and vlan-ids.";
+    find.raw("and disabled=yes");
+    if (vlan) find.raw(values.role === undefined ? "and !role" : `and role=${quoted(values.role)}`);
+    for (const k of vlan ? ["labels", "port-labels"] : ["labels"])
+      find.raw(values[k] === undefined ? `and !${k}` : `and ${k}=${quoted(values[k]!)}`);
+  }
+  if (device) {
+    find.raw("and inactive=yes and !controller and !pending and !remote-pending and !connected");
+    if (values.ids !== undefined) find.raw(`and ids=${quoted(String(values.ids).toUpperCase())}`);
+    find.raw(
+      values["pairing-requirement"] === undefined
+        ? "and !pairing-requirement"
+        : `and pairing-requirement=${quoted(values["pairing-requirement"])}`,
+    );
+  }
+  if (menu === "/cmr/layout/node" && !values.device && !values["target-layout"])
+    return "Error: Supply device or target-layout for the node.";
+  if (values.layout !== undefined) find.raw(`and layout=${quoted(values.layout)}`);
+  const guards = [`([:len [${find.build()}]]=1)`];
+  const references: string[] = [];
+  for (const key of ["layout", "device", "target-layout", "node1", "node2"]) {
+    const value = values[key];
+    if (value === undefined) continue;
+    const node = key === "node1" || key === "node2";
+    const byId = /^\*[a-f0-9]+$/i.test(String(value));
+    const target = key === "device" ? "/cmr device" : node ? "/cmr layout node" : "/cmr layout";
+    const lookup = new Cmd(`${target} find where`).set(
+      byId ? ".id" : key === "device" ? "identity" : "name",
+      value,
+    );
+    if (node)
+      lookup.raw(
+        `and layout=${values.layout === undefined ? `[/cmr layout link get ${quoted(id)} layout]` : quoted(values.layout)}`,
+      );
+    guards.push(`([:len [${lookup.build()}]]=1)`);
+    if (byId)
+      references.push(
+        `:if ([:len [${path} find where .id=${quoted(id)} and ${key}=${quoted(value)}]]=1) do={ :set ($row->"${key}") ${quoted(value)} }`,
+      );
+  }
+  const guard = (body: string) =>
+    `:if (${guards.join(" and ")}) do={ ${body} } else={ :put "skipped" }`;
+  const get = new Cmd(`${path} get`).set("number", id);
+  const read = guard(
+    `:local row [${get.build()}]; :set ($row->"links"); ${references.join("; ")}${references.length ? ";" : ""} :put [:serialize to=json options=json.no-string-conversion value=$row]`,
+  );
+  const command = guard(cmd.build());
+  return {
+    command,
+    preview: command,
+    approval: command,
+    async snapshot() {
+      try {
+        const row = JSON.parse(await executeMikrotikCommand(read, ctx));
+        if (row?.[".id"] !== id.toUpperCase()) return;
+        if (
+          rule &&
+          (row.disabled !== true ||
+            (vlan && row.role !== values.role) ||
+            ["labels", ...(vlan ? ["port-labels"] : [])].some((k) =>
+              values[k] === undefined ? row[k]?.length : !assignmentMatches(k, row[k], values[k]!),
+            ))
+        )
+          return;
+        if (
+          device &&
+          (row.inactive !== true ||
+            row.connected !== false ||
+            row.controller ||
+            row.pending ||
+            row["remote-pending"] ||
+            row["pairing-requirement"] !== values["pairing-requirement"] ||
+            !row.ids ||
+            (values.ids !== undefined && !assignmentMatches("ids", row.ids, values.ids)))
+        )
+          return;
+        return JSON.stringify(row);
+      } catch {
+        return undefined;
+      }
+    },
+    verified(after: string) {
+      const row = JSON.parse(after);
+      return Object.entries(values).every(([k, v]) => assignmentMatches(k, row[k], v));
+    },
+  };
+}
 
 export const cmrActionFields = {
   "action.script": "script.name",

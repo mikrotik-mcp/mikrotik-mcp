@@ -47,7 +47,14 @@ import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { profileReset, sharedCapsProfile } from "./_profile-reset";
 import { bgpTcpKey } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
-import { cmrActions, cmrActionFields, writeCmrActions, describeCmrAction } from "./_cmr-actions";
+import {
+  cmrActions,
+  cmrActionFields,
+  writeCmrActions,
+  describeCmrAction,
+  cmrResetWarnings,
+  cmrRowReset,
+} from "./_cmr-actions";
 import {
   routerBootHelp,
   routerBootResetHelp,
@@ -301,6 +308,7 @@ import {
   wifiVersionError,
   capsModes,
   capsRateFields,
+  wifiDistance,
   wifiMacCaching,
   wifiInterimUpdate,
   wifiSignalGrace,
@@ -1043,6 +1051,68 @@ const capsChannelFields = {
       ),
   ),
 };
+const chainList = scalarText(
+  z
+    .string()
+    .regex(/^(?:[0-7](?:,[0-7])*)?$/)
+    .describe("Use comma-separated chain indices from 0 to 7."),
+);
+const wifiRadioFields = {
+  "configuration.distance": wifiDistance,
+  "configuration.chains": chainList,
+  "configuration.tx-chains": chainList,
+  "channel.reselect-interval": capsChannelFields["reselect-interval"],
+  "channel.reselect-time": scalarText(
+    z
+      .string()
+      .refine((v) => {
+        const range = v.split("..");
+        return (
+          range.length <= 2 &&
+          range.every((item) => {
+            const n = routerOSDurationNanos(item);
+            return n !== null && n % 1000000000n === 0n && n < 86400000000000n;
+          })
+        );
+      })
+      .describe("Use a time or range within one day, e.g. 02:00..03:00, in whole seconds."),
+  ),
+  "channel.frequency": scalarText(
+    z
+      .string()
+      .refine(
+        (v) =>
+          !v ||
+          v.split(",").every((item) => {
+            const m =
+              /^(\d+(?:\.\d{1,3})?)(?:-(\d+(?:\.\d{1,3})?))?(?::(\d+(?:\.\d{1,3})?))?$/.exec(item);
+            return (
+              m !== null &&
+              [m[1], m[2] ?? m[1]].every((n) => Number(n) >= 85 && Number(n) <= 75000) &&
+              (m[3] === undefined || (+m[3] >= 0.1 && +m[3] <= 1000))
+            );
+          }),
+      )
+      .describe(
+        "Use comma-separated MHz from 85 to 75000, e.g. 5180-5240:20,5500. Optional step 0.1..1000 MHz, up to three decimals.",
+      ),
+  ),
+  "channel.secondary-frequency": scalarText(
+    z
+      .string()
+      .refine(
+        (v) =>
+          !v ||
+          v
+            .split(",")
+            .every(
+              (item) => item === "disabled" || (/^\d+$/.test(item) && Number(item) <= 4294967295),
+            ),
+      )
+      .describe("Use comma-separated whole MHz or disabled."),
+  ),
+};
+const layoutCoordinate = integer(-2147483648, 2147483647).describe("Use a signed 32-bit integer.");
 const capsMtu = integer(32, 2290).describe("Use 32..2290 bytes.");
 const capsDataFields = {
   mtu: capsMtu,
@@ -1506,9 +1576,22 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       "Use an OpenFlow port ID from 1 to 4294967040.",
     ),
   },
+  "/cmr/device": {
+    ids: z
+      .string()
+      .regex(/^[0-9a-f]{64}(?:\/[0-9a-f]{64})?$/i)
+      .describe(
+        "Supply a 64-digit hexadecimal remote ID, optionally followed by / and the 64-digit local ID.",
+      ),
+  },
+  "/cmr/layout": { scale: integer(10, 1000).describe("Use 10..1000 percent.") },
+  "/cmr/layout/node": { x: layoutCoordinate, y: layoutCoordinate },
+  "/cmr/wifi/radio": wifiRadioFields,
+  "/interface/wifi/network/radio": wifiRadioFields,
+  "/interface/wifi": { "configuration.distance": wifiDistance },
   "/cmr/wifi": wifiTiming,
   "/interface/wifi/network": wifiProfile,
-  "/interface/wifi/configuration": wifiProfile,
+  "/interface/wifi/configuration": { ...wifiProfile, distance: wifiDistance },
   "/interface/wifi/aaa": {
     "mac-caching": scalarText(wifiMacCaching),
     "interim-update": scalarText(wifiInterimUpdate),
@@ -3344,6 +3427,12 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (menu === "/cmr/layout/node") {
+    if (changes.device !== undefined && changes["target-layout"] !== undefined)
+      return "Error: Select either device or target-layout, never both.";
+    if (changes.layout !== undefined && changes.layout === changes["target-layout"])
+      return "Error: A node cannot target its own layout.";
+  }
   if (menu === "/ppp/profile") {
     const queueError = await pppQueueError(ctx, changes["queue-type"]);
     if (queueError) return queueError;
@@ -4991,6 +5080,7 @@ export const routerConfigTools: ToolModule = [
         (menu === systemDashboard
           ? "Omit uplink-interfaces to clear the dashboard override. An empty string explicitly selects no uplinks."
           : undefined) ??
+        cmrResetWarnings[menu] ??
         tunnelWarning ??
         hardwareResetWarning(menu) ??
         ipsecResetWarnings[menu] ??
@@ -5369,8 +5459,10 @@ export const routerConfigTools: ToolModule = [
             )
           : undefined;
       if (typeof access === "string") return access;
+      const cmrRow = Object.hasOwn(cmrResetWarnings, menu);
       const guarded =
         access ??
+        (cmrRow && id ? cmrRowReset(ctx, menu, path, id, cmd, properties) : undefined) ??
         (container && id
           ? containerReset(ctx, menu, path, id, cmd, properties, containerSecrets)
           : (profile || bgp || routing || manager) && id
@@ -5683,6 +5775,7 @@ export const routerConfigTools: ToolModule = [
         menu === routerBootMenu ? await routerBootResetState(ctx, properties, args) : undefined;
       if (typeof boot === "string") return boot;
       const before = boot?.state ?? (await snapshot());
+      if (!before && cmrRow) return `Error: Check the CMR row ID and current selection. ${warning}`;
       if (!before && (button || menu === healthMenu))
         return `Error: Cannot verify current hardware settings. ${warning}`;
       if (!before && eventRow)
@@ -5805,6 +5898,10 @@ export const routerConfigTools: ToolModule = [
         const reply = await executeMikrotikCommand(actual, ctx);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
+          if (cmrRow)
+            return after && guarded.verified(after)
+              ? "CMR reset verified. Review the saved settings before deployment."
+              : "Error: CMR reset unconfirmed. Verify the saved row before retrying.";
           if (protectedAccess && id) {
             const label =
               guardedLabel ??
@@ -7039,6 +7136,14 @@ export const routerConfigTools: ToolModule = [
       }
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      if (Object.hasOwn(cmrResetWarnings, menu) && !changes["copy-from"]) {
+        for (const key of requiredOnCreate[menu]?.split(" ") ?? [])
+          if (!String(changes[key] ?? "").trim()) return `Error: Supply ${key} for ${menu}.`;
+        if (menu === "/cmr/layout/node" && !changes.device && !changes["target-layout"])
+          return "Error: Supply device or target-layout for the node.";
+        if (menu === "/cmr/device" && !changes.ids)
+          return "Error: Supply the remote device identity in ids.";
+      }
       if (verifiedIpRows.has(menu)) {
         const error = await ipRowError(ctx, menu, "add", changes);
         if (error) return error;

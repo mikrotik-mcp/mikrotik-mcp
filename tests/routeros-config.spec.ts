@@ -89,6 +89,23 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/cmr/layout/node")
+    return {
+      properties: { layout: "Office", name: "N", "target-layout": "Other" },
+      expected: "layout=Office name=N target-layout=Other",
+    };
+  if (menu === "/cmr/layout/link")
+    return {
+      properties: { layout: "Office", node1: "Desk", node2: "Door" },
+      expected: "layout=Office node1=Desk node2=Door",
+    };
+  if (menu === "/cmr/device")
+    return { properties: { ids: "ab".repeat(32) }, expected: `ids=${"ab".repeat(32)}` };
+  if (menu === "/cmr/vlan")
+    return {
+      properties: { "port-labels": "ether1", "vlan-ids": "12", disabled: true },
+      expected: "port-labels=ether1 vlan-ids=12 disabled=yes",
+    };
   if (menu === "/caps-man/rates")
     return { properties: { basic: "1Mbps" }, expected: "basic=1Mbps" };
   if (menu === dashboardMenu)
@@ -5570,6 +5587,132 @@ function profileRead(
   });
 }
 
+test("CMR resets keep disabled rules bound to the reviewed device and port labels", async () => {
+  const menu = "/cmr/vlan",
+    id = "*A";
+  const properties = {
+    labels: "branch",
+    "port-labels": "uplink",
+    disabled: true,
+    role: "trunk",
+    "vlan-ids": "20,30-33",
+  };
+  const row = {
+    ".id": id,
+    labels: ["branch"],
+    "port-labels": ["uplink"],
+    disabled: true,
+    role: "trunk",
+    "vlan-ids": ["10"],
+  };
+  const request = { menu, id, properties };
+  profileRead(menu, row, { ...row, "vlan-ids": ["20", "30-33"] });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+  const apply = { ...request, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, apply)).toContain("verified");
+  expect(command.mock.calls.find(([c]) => c.includes(" reset numbers="))?.[0]).toContain(
+    'disabled=yes and role="trunk" and labels="branch" and port-labels="uplink"',
+  );
+  for (const change of [
+    { disabled: false },
+    { labels: ["other"] },
+    { "port-labels": ["other"] },
+    { role: "access" },
+  ]) {
+    profileRead(menu, { ...row, ...change });
+    expect(await run(resetTool, apply)).toContain("current selection");
+    expect(command.mock.calls.some(([c]) => c.includes(" reset numbers="))).toBe(false);
+  }
+});
+test("CMR preserves an unset VLAN role without assigning a new one", async () => {
+  const menu = "/cmr/vlan",
+    id = "*4";
+  const properties = { disabled: true, "port-labels": "ether2", "vlan-ids": "16" };
+  const row = { ".id": id, disabled: true, "port-labels": ["ether2"], "vlan-ids": ["16"] };
+  profileRead(menu, row);
+  const plan = JSON.parse(z.string().parse(await run(resetTool, { menu, id, properties })));
+  expect(plan.command).toContain("and !role and !labels");
+  expect(
+    await run(resetTool, { menu, id, properties, confirm_target: plan.confirm_target }),
+  ).toContain("verified");
+});
+test("CMR rejects pending devices, conflicting node references and incomplete new links", async () => {
+  const menu = "/cmr/device",
+    id = "*A",
+    ids = "ab".repeat(32);
+  profileRead(menu, {
+    ".id": id,
+    ids: ids.toUpperCase(),
+    pending: true,
+    inactive: true,
+    connected: false,
+  });
+  expect(await run(resetTool, { menu, id, properties: { ids } })).toContain("current selection");
+  expect(
+    await run(resetTool, {
+      menu: "/cmr/layout/node",
+      id,
+      properties: { device: "office", "target-layout": "Lab" },
+    }),
+  ).toContain("either device");
+  const link = "/cmr/layout/link";
+  expect(
+    await run("add_routeros_item", {
+      menu: link,
+      confirm_menu: link,
+      properties: { layout: "Lab", node1: "A" },
+    }),
+  ).toContain("node2");
+});
+test.each(["/cmr/wifi/radio", "/interface/wifi/network/radio"])(
+  "%s verifies normalized radio units and masks, and detects an unexpected distance",
+  async (menu) => {
+    const id = "*A";
+    const properties = {
+      disabled: true,
+      labels: "branch",
+      "configuration.distance": 2.125,
+      "configuration.chains": "1,0",
+      "channel.frequency": "5180-5200:20.0",
+      "channel.reselect-time": "02:00..03:00",
+      "channel.preamble-puncturing": true,
+    };
+    const row = { ".id": id, disabled: true, labels: ["branch"], managed: false };
+    const saved = {
+      ...row,
+      "configuration.distance": 2125,
+      "configuration.chains": ["0", "1"],
+      "channel.frequency": ["5180-5200:20"],
+      "channel.reselect-time": "02:00:00..03:00:00",
+      "channel.preamble-puncturing": "yes",
+    };
+    profileRead(menu, row, saved);
+    const request = { menu, id, properties };
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    expect(await run(resetTool, apply)).toContain("verified");
+    profileRead(menu, row, { ...saved, "configuration.distance": 2 });
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+  },
+);
+test.each([
+  ["layout", "scale", 9],
+  ["layout/node", "x", 1.25],
+  ["device", "ids", "abcd"],
+  ["wifi/radio", "configuration.distance", 2.1254],
+  ["wifi/radio", "channel.frequency", "5180-5200:0"],
+  ["wifi/radio", "channel.reselect-time", "25:30"],
+  ["wifi/radio", "channel.secondary-frequency", "5500.5"],
+  ["wifi/radio", "configuration.tx-chains", "2,8"],
+] as const)("CMR %s rejects invalid %s before writing", async (path, field, value) => {
+  const menu = `/cmr/${path}`;
+  const properties =
+    path === "layout/node" ? { layout: "Lab", device: "A", [field]: value } : { [field]: value };
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+    "Error:",
+  );
+  expect(command).not.toHaveBeenCalled();
+});
 function containerRead(menu: string, after = "ok", state = "a") {
   const spec = resetFields[menu]!;
   const fields = [
@@ -6779,6 +6922,7 @@ test.each(Object.keys(wifiResetFields))(
       "radio-mac": "02:00:00:00:AA:01",
       "mac-address": "02:00:00:00:AA:02",
       "interworking.hessid": "02:00:00:00:AA:03",
+      "channel.frequency": "5180",
       "configuration.beacon-interval": "125ms",
       "rates.basic": "1Mbps",
       "rates.supported": "1Mbps",

@@ -87,7 +87,7 @@ function sameDuration(value: unknown, want: Values[string]) {
 function capsMatches(key: string, value: unknown, want: Values[string]) {
   const field = key.split(".").at(-1)!;
   if (field === "bridge-horizon" && want === "none") return value === 0;
-  if (field === "reselect-interval") {
+  if (field === "reselect-interval" || field === "reselect-time") {
     const [min, max = min] = String(want).split("..");
     const [low, high = low] = String(value).split("..");
     return sameDuration(low, min!) && sameDuration(high, max!);
@@ -112,6 +112,36 @@ function capsMatches(key: string, value: unknown, want: Values[string]) {
       );
   }
   return matches(key, value, want);
+}
+
+/** CMR and Wi-Fi normalize the same radio controls. Keep the order of channel lists and labels. */
+export function assignmentMatches(key: string, actual: unknown, expected: Values[string]) {
+  if (key === "ids") return actual === String(expected).toUpperCase();
+  if (key === "channel.preamble-puncturing") return actual === (expected ? "yes" : "no");
+  if (key === "configuration.distance" || key === "distance")
+    return actual === Math.round(Number(expected) * 1000);
+  if (
+    key === "channel.reselect-time" ||
+    key === "channel.reselect-interval" ||
+    key === "channel.secondary-frequency"
+  )
+    return capsMatches(key, actual, expected);
+  if (Array.isArray(actual)) {
+    if (expected === "") return actual.length === 0;
+    const items = String(expected).split(",");
+    if (key.endsWith("chains"))
+      return (
+        JSON.stringify(actual.map(String).sort()) === JSON.stringify([...new Set(items)].sort())
+      );
+    if (key === "channel.frequency")
+      return (
+        JSON.stringify(actual) ===
+        JSON.stringify(items.map((v) => v.replace(/\d+(?:\.\d+)?/g, (n) => String(Number(n)))))
+      );
+  }
+  if (typeof actual === "number" && String(expected).trim() !== "")
+    return actual === Number(expected);
+  return matches(key, actual, expected);
 }
 
 /** CAPsMAN profiles have no disabled flag and can affect multiple provisioned radios. */
@@ -654,6 +684,12 @@ export async function profileReset(
           )
             return sameDuration(row[k], v);
         }
+        if (
+          menu === "/interface/wifi/network/radio" ||
+          (menu.startsWith("/interface/wifi") &&
+            (k === "configuration.distance" || k === "distance"))
+        )
+          return assignmentMatches(k, row[k], v);
         return caps ? capsMatches(k, row[k], v) : matches(k, row[k], v);
       });
     },

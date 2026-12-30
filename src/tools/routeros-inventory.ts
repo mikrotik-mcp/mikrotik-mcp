@@ -126,6 +126,13 @@ type ValueInput = z.infer<z.ZodObject<typeof valueInput>> & {
 };
 
 // CHR casts values such as 64512:148 to time before JSON serialization.
+// Wi-Fi accepts kilometers and stores whole meters.
+function wifiDistanceKey(menu: string) {
+  if (menu === "/interface/wifi/configuration") return "distance";
+  if (["/interface/wifi", "/interface/wifi/network/radio", "/cmr/wifi/radio"].includes(menu))
+    return "configuration.distance";
+}
+
 // CAPsMAN uses kHz for native primary frequency arrays. Secondary channels already use MHz.
 function capsFrequencyKey(menu: string) {
   if (menu === "/caps-man/channel") return "frequency";
@@ -222,6 +229,13 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     return "Error: Value unavailable. Check the row, field and menu support.";
   }
   let value = raw.slice(6).replace(/\r?\n$/, "");
+  if (
+    a.value_name === wifiDistanceKey(a.menu) &&
+    a.as_string === undefined &&
+    a.as_string_value === undefined &&
+    /^\d+$/.test(value)
+  )
+    value = String(Number(value) / 1000);
   if (
     a.value_name === capsFrequencyKey(a.menu) &&
     a.as_string === undefined &&
@@ -1018,6 +1032,8 @@ export const inventoryTools: ToolModule = [
             if (Object.hasOwn(row, source))
               item[key] =
                 health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
+          const distance = wifiDistanceKey(a.menu);
+          if (distance && typeof item[distance] === "number") item[distance] /= 1000;
           const frequency = capsFrequencyKey(a.menu);
           if (frequency && Array.isArray(item[frequency]))
             item[frequency] = item[frequency].map((khz) =>

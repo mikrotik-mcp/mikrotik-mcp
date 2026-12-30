@@ -379,6 +379,7 @@ test.each([
   { driver: "wireless", ft: false },
   { driver: "wifi", wds_mode: "dynamic" },
   { driver: "wifi", distance: "indoors" },
+  { driver: "wifi", distance: 2.1259 },
   { driver: "wifi", channel_width: "40mhz-turbo" },
   { driver: "wireless", band: "6ghz-be" },
   { driver: "wifi", unset: ["unknown"] },

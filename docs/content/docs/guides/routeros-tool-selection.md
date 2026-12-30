@@ -1011,6 +1011,16 @@ For [channels](https://manual.mikrotik.com/docs/cli-reference/caps-man/channel/)
 - For a disabled [provisioning rule](https://manual.mikrotik.com/docs/cli-reference/caps-man/provisioning/), repeat `radio-mac`, set `disabled: true` and explicitly select `action`. Use exact configuration names. For a disabled custom [manager interface](https://manual.mikrotik.com/docs/cli-reference/caps-man/manager/interface/), repeat `interface`, set `disabled: true` and specify `forbid`. Review omitted match conditions and profile assignments before enabling a rule.
 - In [CAPsMAN AAA](https://manual.mikrotik.com/docs/cli-reference/caps-man/aaa/), set `mac-caching` and `interim-update` to `disabled` or a positive whole-second duration. RouterOS can silently turn a subsecond value into `disabled`.
 
+## Reset CMR layouts, devices and assignments
+
+Use `reset_routeros_properties` with a stable row ID and review the preview before sending `confirm_target`. On RouterOS 7.26 with the CMR package, check the following before confirming.
+
+- For layouts, repeat any background file and scale you want to keep. A node needs one device or one target layout. A link belongs to its original layout. Specify both endpoints when creating a link.
+- For devices, use a disconnected, inactive row without pending pairing. Keep the existing pairing requirement. Omitting labels can change VLAN and radio assignments.
+- For VLAN and WiFi radio rules, disable the rule first, supply `disabled=true` and repeat the device labels. For VLAN rules, also repeat the port labels, retain the role if set and supply the VLAN IDs. Review the saved selection before enabling the rule.
+
+Modern WiFi and CMR radio distance values use kilometers with up to three decimals. The default table and single-value reads convert the native meters to kilometers. For native meters request a single field with `as_string=false`.
+
 ## Reset WiFi CAP or CAPsMAN settings
 
 Use `configure_routeros_settings` to change individual overrides. For example, `unset: ["caps-man-names"]` removes the manager name filter. An empty list such as `interfaces=""` stays configured. Use full names for interfaces, interface lists, certificates and datapaths. RouterOS can expand a prefix to an unintended object.

@@ -602,6 +602,28 @@ test.each(["channel", "configuration", "interface", "actual-interface-configurat
   },
 );
 
+test.each([
+  "/interface/wifi",
+  "/interface/wifi/configuration",
+  "/interface/wifi/network/radio",
+  "/cmr/wifi/radio",
+])("%s reads distance in kilometers unless native output is explicit", async (menu) => {
+  const id = "*1",
+    value_name = menu.endsWith("/configuration") ? "distance" : "configuration.distance";
+  command
+    .mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [{ ".id": id, [value_name]: 2125 }] }))
+    .mockResolvedValueOnce("value=2125")
+    .mockResolvedValueOnce("value=2125");
+  const table = JSON.parse(
+    (await run("read_routeros_table", { menu, fields: [value_name] })) as string,
+  );
+  expect(table.rows[0][value_name]).toBe(2.125);
+  expect(await run("read_routeros_table", { menu, id, value_name })).toContain("2.125");
+  expect(await run("read_routeros_table", { menu, id, value_name, as_string: false })).toContain(
+    "2125",
+  );
+});
+
 test("the actual CAPsMAN table reads inherited values and allows explicit native get", async () => {
   const menu = "/caps-man/actual-interface-configuration",
     id = "*6",
@@ -2058,7 +2080,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
     "/ip/hotspot/ip-binding": { address: "192.0.2.10", disabled: true },
     "/cmr/layout/link": { comment: "new link" },
-    "/cmr/device": { ids: "lab172" },
+    "/cmr/device": { ids: `${"ab".repeat(32)}/${"bc".repeat(32)}` },
     "/cmr/alert": { name: "new-entry", disabled: true },
     "/routing/ospf/interface": { interface: "lo", disabled: true },
     "/cmr/wifi": { ssid: "lab", disabled: true },
