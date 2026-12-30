@@ -1532,23 +1532,29 @@ test("IS-IS keeps the copied switches unless explicitly cleared and blocks ignor
     command
       .mockReset()
       .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce('{"*1":"lo"}')
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*7")
-      .mockResolvedValueOnce("1");
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce('[{".id":"*7","instance":"lab","interfaces":["lo"]}]');
     expect(await run("add_isis_interface_template", { ...args, ...flags })).toContain(
       "verified *7",
     );
-    expect(command.mock.calls[2]?.[0]).toContain(
+    expect(command.mock.calls[3]?.[0]).toContain(
       `levels=l1${"ptp" in flags ? " !passive !ptp" : ""} copy-from=*4]`,
     );
   }
   Object.assign(version, { minor: 25, patch: 3 });
-  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"*1":"lo"}');
   try {
     expect(await run("add_isis_interface_template", { ...args, place_before: "*4" })).toContain(
       "ignores place-before",
     );
-    expect(command).toHaveBeenCalledTimes(2);
+    expect(command).toHaveBeenCalledTimes(3);
   } finally {
     Reflect.deleteProperty(version, "patch");
   }
@@ -5443,8 +5449,10 @@ test.each([
     "liberal-tcp-tracking=no tcp-unacked-timeout=2m",
   ],
 ] as const)("%s uses documented CLI spelling", async (name, args, expected) => {
+  if (name === "add_isis_interface_template")
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
   await run(name, args);
-  expect(command.mock.calls[name === "add_isis_interface_template" ? 1 : 0]?.[0]).toContain(
+  expect(command.mock.calls[name === "add_isis_interface_template" ? 2 : 0]?.[0]).toContain(
     expected,
   );
 });
@@ -5871,6 +5879,8 @@ test.each([
 ] as const)(
   "%s emits RouterOS properties with the documented spelling",
   async (name, input, expected) => {
+    if (name === "add_isis_interface_template")
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
     await run(name, input);
     const sent = command.mock.calls.map(([cmd]) => cmd).join("\n");
     expect(sent).toContain(expected);
@@ -5905,6 +5915,10 @@ test("IS-IS insertion checks the instance and rejects incompatible timers before
 
 test("CHR 7.26rc4 ignores IS-IS placement, so no template is added", async () => {
   Object.assign(version, { raw: "7.26rc4" });
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"*1":"lo"}');
   try {
     expect(
       await run("add_isis_interface_template", {
@@ -5914,7 +5928,7 @@ test("CHR 7.26rc4 ignores IS-IS placement, so no template is added", async () =>
         place_before: "*2",
       }),
     ).toContain("ignores place-before");
-    expect(command).toHaveBeenCalledTimes(2);
+    expect(command).toHaveBeenCalledTimes(3);
   } finally {
     Reflect.deleteProperty(version, "raw");
   }
@@ -5949,6 +5963,7 @@ test("IS-IS accepts unsigned CLI numbers and rejects invalid timers before I/O",
     }),
   ).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*1":"lo"}');
   await run("add_isis_interface_template", {
     ...add,
     hello_interval: "0s",
@@ -5957,7 +5972,7 @@ test("IS-IS accepts unsigned CLI numbers and rejects invalid timers before I/O",
     disabled: true,
     ptp_hello_3way: false,
   });
-  expect(command.mock.calls[1]?.[0]).toContain(
+  expect(command.mock.calls[2]?.[0]).toContain(
     "!ptp.hello-3way bcast.l1.hello-interval=0 bcast.l2.hello-interval=0 disabled=yes bcast.l1.priority=129 bcast.l2.metric=4294967295",
   );
 });
@@ -6017,6 +6032,88 @@ test("IS-IS distinguishes clearing a list from omitting or unsetting it", async 
   expect(command).not.toHaveBeenCalled();
 });
 
+test("IS-IS resolves ordered interfaces and lists and checks the created row", async () => {
+  const add = (interfaces: string) =>
+    run("add_isis_interface_template", { instance: "lab", levels: "l1", interfaces });
+  for (const invalid of ["lo,", " ,lo", "lo,,all"]) await expect(add(invalid)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const [actual, result] of [
+    [["lo", "Lab WAN"], "verified *7"],
+    [["Lab WAN", "lo"], "unconfirmed"],
+    [[], "unconfirmed"],
+  ] as const) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce('{"*1":"lo","*A":"Lab WAN"}')
+      .mockResolvedValueOnce("*7")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(
+        JSON.stringify([{ ".id": "*7", instance: "lab", interfaces: actual }]),
+      );
+    expect(await add("lo, *a")).toContain(result);
+    expect(command.mock.calls[2]?.[0]).toContain("interfaces=*1,*A");
+    expect(command.mock.calls[4]?.[0]).toContain("proplist=instance,interfaces where .id=*7");
+  }
+});
+
+test("IS-IS rejects shortened interface names on add, edit and reset before writing", async () => {
+  const menu = "/routing/isis/interface-template";
+  command.mockResolvedValueOnce("1").mockResolvedValue('{"*2":"ether1"}');
+  const properties = { interfaces: "eth" };
+  expect(
+    await run("add_isis_interface_template", { instance: "lab", levels: "l1", ...properties }),
+  ).toContain("exact IS-IS interface");
+  for (const name of ["edit_routeros_item", "reset_routeros_properties"])
+    expect(
+      await run(name, {
+        menu,
+        id: "*2",
+        properties,
+        ...(name === "edit_routeros_item" ? { confirm_target: `${menu} *2` } : {}),
+      }),
+    ).toContain("exact IS-IS interface");
+  expect(command.mock.calls).toHaveLength(4);
+  expect(command.mock.calls.map(([cmd]) => cmd).join("\n")).not.toContain(
+    "/routing isis interface-template",
+  );
+});
+
+test("IS-IS clearing keeps the mandatory property and requires a stored empty list", async () => {
+  const menu = "/routing/isis/interface-template";
+  for (const operation of ["set", "reset"]) {
+    const info = await run("describe_routeros_fields", { menu, operation, field: "interfaces" });
+    expect(JSON.parse(z.string().parse(info)).fields[0]).toMatchObject({
+      type: "string",
+      input_hint: expect.stringContaining("empty string"),
+    });
+  }
+  const edit = (properties?: Record<string, string>) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*2",
+      confirm_target: `${menu} *2`,
+      properties,
+      unset: ["interfaces"],
+    });
+  expect(await edit({ interfaces: "lo" })).toContain("Cannot set and unset");
+  expect(command).not.toHaveBeenCalled();
+  const row = { ".id": "*2", levels: ["l1"] };
+  for (const interfaces of [undefined, "", ["lo"], []]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce(JSON.stringify([{ ...row, interfaces: ["lo"] }]))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify([{ ...row, interfaces }]));
+    expect(await edit()).toContain(
+      Array.isArray(interfaces) && !interfaces.length ? "verified" : "unconfirmed",
+    );
+    expect(command.mock.calls[1]?.[0]).toBe(
+      '/routing isis interface-template set numbers=*2 interfaces=""',
+    );
+  }
+});
+
 test("IS-IS add, edit and reset reject an abbreviated instance name before changing templates", async () => {
   const menu = "/routing/isis/interface-template";
   const properties = { instance: "lab", interfaces: "lo", levels: "l1" };
@@ -6069,7 +6166,9 @@ test.each(["instance", "interface-template"])(
     let wrote = false,
       stale = false;
     const fields = ["numbers", ...Object.keys(properties), "bcast.l2.metric"];
+    let target = "lo";
     command.mockImplementation(async (text) => {
+      if (text.includes("/interface list print as-value")) return JSON.stringify({ "*1": target });
       if (text.includes("/console inspect"))
         return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
       if (text.includes("print as-value"))
@@ -6096,6 +6195,15 @@ test.each(["instance", "interface-template"])(
         : ".id=*2 and name=core and disabled=yes",
     );
     const apply = { ...request, confirm_target: plan.confirm_target };
+    if (template) {
+      expect(plan.command).toContain("interfaces=*1");
+      target = "renamed";
+      expect(
+        await run(reset, { ...apply, properties: { ...properties, interfaces: "*1" } }),
+      ).toContain("changed");
+      expect(wrote).toBe(false);
+      target = "lo";
+    }
     stale = true;
     expect(await run(reset, apply)).toContain("changed");
     expect(wrote).toBe(false);

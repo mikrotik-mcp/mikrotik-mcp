@@ -325,16 +325,17 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
     for (const [mod, name, args] of cases) {
       command.mockReset();
       const checkInstance = name === "add_isis_interface_template";
-      if (checkInstance) command.mockResolvedValueOnce("1");
+      if (checkInstance)
+        command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
       command.mockResolvedValueOnce("failure: already have interface with such name");
       const out = await getTool(mod, name).handler(args as never, ctx);
       expect(out, `${name} must report failure`).toContain(
-        name === "add_special_login" ? "RouterOS rejected creation" : "Failed to",
+        name === "add_special_login" || checkInstance ? "RouterOS rejected creation" : "Failed to",
       );
-      if (name === "add_back_to_home_user" || name === "add_special_login")
+      if (name === "add_back_to_home_user" || name === "add_special_login" || checkInstance)
         expect(out).not.toContain("already have");
       else expect(out).toContain("already have");
-      expect(command).toHaveBeenCalledTimes(checkInstance ? 2 : 1); // No follow-up print on failure
+      expect(command).toHaveBeenCalledTimes(checkInstance ? 3 : 1); // No follow-up print on failure
     }
   });
 

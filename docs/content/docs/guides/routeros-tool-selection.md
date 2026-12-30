@@ -268,7 +268,11 @@ For IS-IS, select `view=neighbor` or `view=lsp` in `list_isis_instances` and use
 
 On two connected CHR 7.26rc4 guests, the console advertised `reset` but rejected live IDs in the IS-IS interface, neighbor and LSP tables and the OSPF neighbor table. `find_tools` gives a read-only projection of each table. Use the matching interface template to change link settings.
 
-For IS-IS, give the exact instance name when adding a template or changing its instance. RouterOS can resolve an abbreviation to an unintended instance. For `reset_routeros_properties` on `/routing/isis/interface-template`, repeat `interfaces`. Omitted levels persist, but point-to-point mode, timers and metrics can be cleared. Repeat `ptp=true` for a point-to-point link and specify the levels whose parameters you need.
+For [IS-IS interface templates](https://manual.mikrotik.com/docs/cli-reference/routing/isis/interface-template/), give the exact instance name when adding a template or changing its instance. For `interfaces`, use comma-separated exact interface names, interface list names or stable IDs. The tools resolve them before writing and verify the stored names in order. RouterOS can interpret an abbreviation like `eth` as `ether1`.
+
+To detach all interfaces while retaining the template, pass `unset: ["interfaces"]` to `edit_routeros_item` with the row ID and `confirm_target`. CHR 7.26rc4 rejected native `unset interfaces` but accepted `interfaces=""`. The tool verifies an empty list. This can withdraw active circuits. An explicit empty string also selects no interfaces on add or reset.
+
+For `reset_routeros_properties` on `/routing/isis/interface-template`, repeat `interfaces`. Omitted levels persist, but point-to-point mode, timers and metrics can be cleared. Repeat `ptp=true` for a point-to-point link and specify the levels whose parameters you need.
 
 Changing an [IS-IS instance](https://manual.mikrotik.com/docs/cli-reference/routing/isis/instance/) restarts its adjacencies. On `/routing/isis/instance`, review filters and redistribution before confirming a reset. The system ID, areas, address families, VRF and comment can survive. For `create_isis_instance` and `update_isis_instance` use `af`, `l1_redistribute` and `l2_redistribute`. An empty string explicitly clears a list. Use `afi`, `l1.redistribute` and `l2.redistribute` inside reset properties. For a targeted edit, `unset=["l1_redistribute"]` removes the override.
 

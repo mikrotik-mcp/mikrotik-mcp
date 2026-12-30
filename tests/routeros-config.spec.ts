@@ -1754,7 +1754,10 @@ test("only documented writable properties can be cleared, including dotted and n
     }
     await run(tool, { menu, ...confirm, unset });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
-    const expected = `${base} !${unset.join(" !")}`;
+    const expected =
+      menu === "/routing/isis/interface-template"
+        ? `${base} interfaces="" !${unset.slice(1).join(" !")}`
+        : `${base} !${unset.join(" !")}`;
     if (menu === "/cmr" || menu === "/cmr/client")
       expect(command.mock.calls[0]?.[0]).toContain(`get enabled]="no") do={ ${expected} }`);
     else expect(command.mock.calls[row ? 1 : 0]?.[0]).toBe(expected);
@@ -7667,7 +7670,7 @@ test.each([
   [
     "/routing/isis/interface-template",
     { interfaces: "lo", "ptp.hello-3way": false, ptp: true },
-    "interfaces=lo !ptp.hello-3way ptp",
+    "!ptp.hello-3way ptp interfaces=*1",
   ],
   [
     "/queue/type",
@@ -7682,6 +7685,7 @@ test.each([
 ] as const)(
   "reset encodes native flags and boolean values for %s",
   async (menu, properties, expected) => {
+    if (menu === "/routing/isis/interface-template") command.mockResolvedValueOnce('{"*1":"lo"}');
     const fields = ["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`).join("\n");
     command
       .mockResolvedValueOnce(`self reset cmd\n${fields}`)
@@ -7695,7 +7699,7 @@ test.each([
       );
     const plan = JSON.parse((await run(resetTool, { menu, id: "*F", properties })) as string);
     expect(plan.command).toContain(`reset numbers=*F ${expected}`);
-    expect(command).toHaveBeenCalledTimes(menu === "/routing/isis/interface-template" ? 2 : 3);
+    expect(command).toHaveBeenCalledTimes(3);
   },
 );
 

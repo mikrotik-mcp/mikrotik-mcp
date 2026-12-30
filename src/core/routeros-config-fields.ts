@@ -1230,7 +1230,7 @@ export const rowSetFields: FieldMap = {
   },
   "/routing/isis/interface-template": {
     unset:
-      "bcast.l1.csnp-interval bcast.l1.hello-interval bcast.l1.hello-interval-dr bcast.l1.hello-multiplier bcast.l1.metric bcast.l1.priority bcast.l1.psnp-interval bcast.l2.csnp-interval bcast.l2.hello-interval bcast.l2.hello-interval-dr bcast.l2.hello-multiplier bcast.l2.metric bcast.l2.priority bcast.l2.psnp-interval passive ptp ptp.hello-3way ptp.hello-interval ptp.hello-multiplier ptp.l1.csnp-interval ptp.l1.metric ptp.l1.psnp-interval ptp.l2.csnp-interval ptp.l2.metric ptp.l2.psnp-interval",
+      "interfaces bcast.l1.csnp-interval bcast.l1.hello-interval bcast.l1.hello-interval-dr bcast.l1.hello-multiplier bcast.l1.metric bcast.l1.priority bcast.l1.psnp-interval bcast.l2.csnp-interval bcast.l2.hello-interval bcast.l2.hello-interval-dr bcast.l2.hello-multiplier bcast.l2.metric bcast.l2.priority bcast.l2.psnp-interval passive ptp ptp.hello-3way ptp.hello-interval ptp.hello-multiplier ptp.l1.csnp-interval ptp.l1.metric ptp.l1.psnp-interval ptp.l2.csnp-interval ptp.l2.metric ptp.l2.psnp-interval",
     bare: "passive ptp ptp.hello-3way",
     values:
       "bcast.l1.csnp-interval bcast.l1.hello-interval bcast.l1.hello-interval-dr bcast.l1.hello-multiplier bcast.l1.metric bcast.l1.priority bcast.l1.psnp-interval bcast.l2.csnp-interval bcast.l2.hello-interval bcast.l2.hello-interval-dr bcast.l2.hello-multiplier bcast.l2.metric bcast.l2.priority bcast.l2.psnp-interval comment instance interfaces levels ptp.hello-interval ptp.hello-multiplier ptp.l1.csnp-interval ptp.l1.metric ptp.l1.psnp-interval ptp.l2.csnp-interval ptp.l2.metric ptp.l2.psnp-interval",

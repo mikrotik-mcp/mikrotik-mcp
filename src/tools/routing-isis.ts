@@ -1,5 +1,6 @@
 /** IS-IS routing and Routing Engine Stats — `/routing isis` & `/routing stats`. */
 import { cliOptions } from "./_cli-options";
+import { resolveInterfaceRefs } from "./_interface-refs";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import type { ToolContext } from "../core/context";
@@ -53,6 +54,26 @@ export async function exactIsisInstance(ctx: ToolContext, name: string) {
   const check = new Cmd("/routing isis instance print count-only where").set("name", name);
   return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
 }
+export const isisInterfaces = z
+  .string()
+  .regex(/^(?:\s*[^,\s][^,]*(?:,\s*[^,\s][^,]*)*)?$/)
+  .refine((value) => !value.includes("\0"))
+  .describe(
+    "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces.",
+  );
+
+/** Keep the requested order and prevent RouterOS from expanding abbreviated interface names. */
+export function resolveIsisInterfaces(ctx: ToolContext, value: string) {
+  if (value === "") return { ids: "", names: "" };
+  return resolveInterfaceRefs(
+    ctx,
+    value
+      .split(",")
+      .map((s) => s.trim())
+      .join(","),
+  );
+}
+
 const ptpOptions = cliOptions({
   "ptp.hello-multiplier": uint32,
   "ptp.l1.csnp-interval": uint32,
@@ -262,7 +283,7 @@ export const routingIsisTools: ToolModule = [
       "Adds an interface template to an IS-IS instance (`/routing isis interface-template add`).",
     inputSchema: {
       instance: label.describe("IS-IS instance name"),
-      interfaces: label.describe("Comma-separated interface names"),
+      interfaces: isisInterfaces,
       levels: isisLevels,
       passive: z.boolean().optional(),
       ptp: z.boolean().optional(),
@@ -332,9 +353,12 @@ export const routingIsisTools: ToolModule = [
       }
       if (!(await exactIsisInstance(ctx, a.instance)))
         return "Error: Supply the exact IS-IS instance name.";
-      const builder = new Cmd("/routing isis interface-template add")
+      const resolved = await resolveIsisInterfaces(ctx, a.interfaces);
+      if (!resolved) return "Error: Supply exact IS-IS interface or list names or stable IDs.";
+      const path = "/routing isis interface-template";
+      const builder = new Cmd(`${path} add`)
         .set("instance", a.instance)
-        .set("interfaces", a.interfaces)
+        .set("interfaces", resolved.ids)
         .set("levels", a.levels)
         .switch("passive", a.passive)
         .switch("ptp", a.ptp)
@@ -351,15 +375,26 @@ export const routingIsisTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       const cmd = options.append(builder, a);
-      if (a.copy_from || a.place_before)
-        return addVerifiedRow("/routing isis interface-template", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add IS-IS interface template: ${result}`;
-      const details = await executeMikrotikCommand(
-        "/routing isis interface-template print detail",
-        ctx,
-      );
-      return `IS-IS interface template added successfully:\n\n${details}`;
+      return addVerifiedRow(path, cmd, ctx, a, async (id) => {
+        const read = new Cmd(`${path} print as-value proplist=instance,interfaces where`)
+          .set(".id", id)
+          .jsonResult(true);
+        try {
+          const rows = JSON.parse(await executeMikrotikCommand(read, ctx));
+          if (
+            Array.isArray(rows) &&
+            rows.length === 1 &&
+            rows[0]?.[".id"] === id &&
+            rows[0].instance === a.instance &&
+            Array.isArray(rows[0].interfaces) &&
+            rows[0].interfaces.join(",") === resolved.names
+          )
+            return;
+        } catch {
+          // A failed read does not mean the add failed.
+        }
+        return `Error: IS-IS template ${id} added but membership is unconfirmed. Inspect before retrying.`;
+      });
     },
   }),
 

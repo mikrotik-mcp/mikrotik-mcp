@@ -175,7 +175,8 @@ import {
   serviceResetFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
-import { exactIsisInstance } from "./routing-isis";
+import { exactIsisInstance, isisInterfaces, resolveIsisInterfaces } from "./routing-isis";
+import { resolveInterfaceRefs } from "./_interface-refs";
 import { readStaticRoute, staticRouteReset } from "./_static-route";
 import { addressInterval, numeric } from "../core/address-interval";
 import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/routeros-menus";
@@ -1773,7 +1774,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "l1.redistribute": isisRedistribute,
     "l2.redistribute": isisRedistribute,
   },
-  [isisTemplate]: isisNumbers(isisTemplate, /^(?:ptp|bcast)\./),
+  [isisTemplate]: { ...isisNumbers(isisTemplate, /^(?:ptp|bcast)\./), interfaces: isisInterfaces },
   [serverProfile]: {
     "login-by": z
       .string()
@@ -3312,6 +3313,8 @@ function isisMatches(menu: string, row: Record<string, unknown>, changes: Record
     if (["disabled", "ptp", "passive", "ptp.hello-3way"].includes(key)) {
       if (actual !== undefined && typeof actual !== "boolean") return false;
       if (isisFlag(actual) !== isisFlag(value)) return false;
+    } else if (key === "interfaces") {
+      if (!Array.isArray(actual) || actual.join(",") !== value) return false;
     } else if (key === "levels" || key === "afi" || key.endsWith(".redistribute")) {
       if (!Array.isArray(actual)) return false;
       const requested = new Set(String(value) === "" ? [] : String(value).split(","));
@@ -3389,44 +3392,15 @@ async function editIsisTemplate(
   const after = await current();
   if (
     !after ||
-    unset.some((key) => Object.hasOwn(after, key)) ||
+    unset.some((key) =>
+      key === "interfaces"
+        ? !Array.isArray(after.interfaces) || after.interfaces.length !== 0
+        : Object.hasOwn(after, key),
+    ) ||
     !isisMatches(isisTemplate, after, changes)
   )
     return uncertain;
   return "Edit accepted. IS-IS template changes verified.";
-}
-
-/** Resolve only the requested dashboard uplinks. Writes take IDs but RouterOS reports ordered names. */
-async function dashboardUplinks(ctx: ToolContext, value: string) {
-  const wanted = value
-    .split(",")
-    .map((item) => (stableId.safeParse(item).success ? item.toUpperCase() : item));
-  const read = new Cmd(
-    `:local wanted {${wanted.map(quoted).join(";")}}; :local found [:toarray ""];`,
-  )
-    .raw(
-      ':foreach row in=([/interface print as-value proplist=name],[/interface list print as-value proplist=name]) do={ :local id [:tostr ($row->".id")]; :local n ($row->"name");',
-    )
-    .raw(
-      ':if (([:typeof [:find $wanted $id]]="num") || ([:typeof [:find $wanted $n]]="num")) do={ :set ($found->$id) $n } }; :put [:serialize to=json options=json.no-string-conversion value=$found]',
-    );
-  try {
-    const found = z
-      .record(stableId, z.string().regex(/^[^,]+$/))
-      .parse(JSON.parse(await executeMikrotikCommand(read.build(), ctx)));
-    const rows = Object.entries(found);
-    const ids: string[] = [],
-      names: string[] = [];
-    for (const entry of wanted) {
-      const matches = rows.filter(([id, name]) => id === entry || name === entry);
-      if (matches.length !== 1) return;
-      ids.push(matches[0]![0]);
-      names.push(matches[0]![1]);
-    }
-    return { ids: ids.join(","), names: names.join(",") };
-  } catch {
-    return undefined;
-  }
 }
 
 async function applyFields(
@@ -3454,7 +3428,9 @@ async function applyFields(
     if (!clearable.includes(key))
       return "Error: Field cannot be unset here. Preview the menu to see supported fields.";
     if (Object.hasOwn(changes, key)) return "Error: Cannot set and unset the same field.";
-    cmd.switch(key, false);
+    // A template requires the interfaces property even when it has no members.
+    if (menu === isisTemplate && key === "interfaces") cmd.set(key, "");
+    else cmd.switch(key, false);
   }
   if (menu === selectRule) {
     const count = Object.keys(changes).filter((key) => key.startsWith("do-")).length;
@@ -3536,8 +3512,9 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      if (menu === isisTemplate && key === "interfaces") continue;
       if (menu === systemDashboard && key === "uplink-interfaces" && scalar !== "") {
-        const uplinks = await dashboardUplinks(ctx, String(scalar));
+        const uplinks = await resolveInterfaceRefs(ctx, String(scalar));
         if (!uplinks)
           return "Error: Supply exact existing interface or interface list names or stable IDs for uplink-interfaces.";
         cmd.set(key, uplinks.ids);
@@ -3568,15 +3545,20 @@ async function applyFields(
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
   if (menu === isisTemplate) {
-    for (const key of ["interfaces", "instance"])
-      if (key in changes && !label.safeParse(changes[key]).success)
-        return `Error: Supply a nonempty ${key} value.`;
+    if ("instance" in changes && !label.safeParse(changes.instance).success)
+      return "Error: Supply a nonempty instance value.";
     if (!row) {
       const error = isisLinkError(changes);
       if (error) return error;
     }
     if (typeof changes.instance === "string" && !(await exactIsisInstance(ctx, changes.instance)))
       return "Error: Supply the exact IS-IS instance name.";
+    if (typeof changes.interfaces === "string") {
+      const resolved = await resolveIsisInterfaces(ctx, changes.interfaces);
+      if (!resolved) return "Error: Supply exact IS-IS interface or list names or stable IDs.";
+      cmd.set("interfaces", resolved.ids);
+      changes.interfaces = resolved.names;
+    }
   }
   if (menu === "/iot/lora/servers") {
     const udp = ["up-port", "down-port", "netid", "joineui"].some((key) => key in changes);
@@ -5574,7 +5556,7 @@ export const routerConfigTools: ToolModule = [
         )
           return `Error: OpenFlow reset requires disabled and ${required.join(", ")}. Omitted identifiers can be lost.`;
       }
-      if (menu === isisTemplate && !properties.interfaces)
+      if (menu === isisTemplate && properties.interfaces === undefined)
         return "Error: IS-IS template reset requires interfaces.";
       if (menu === "/interface/bridge") {
         const issue = bridgeModeError(
@@ -5920,7 +5902,11 @@ export const routerConfigTools: ToolModule = [
           ? [command, account.expected]
           : (guarded?.approval ??
             (cmr_identity_secret ? [command, properties["local-id"]] : command)),
-        menu === systemDashboard ? [state, properties["uplink-interfaces"]] : state,
+        menu === systemDashboard
+          ? [state, properties["uplink-interfaces"]]
+          : menu === isisTemplate
+            ? [state, properties.interfaces]
+            : state,
       ]);
       if (confirm_target === undefined)
         return JSON.stringify({ menu, id, command, warning, confirm_target: approval });

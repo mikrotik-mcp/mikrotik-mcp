@@ -32024,8 +32024,8 @@
           },
           "interfaces": {
             "type": "string",
-            "minLength": 1,
-            "description": "Comma-separated interface names"
+            "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$",
+            "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
           },
           "levels": {
             "type": "string",
