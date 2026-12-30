@@ -1304,6 +1304,24 @@ Call `reset_routeros_properties` with `menu` alone to review supported inputs. U
 
 CHR 7.26rc4 dropped the peer address and port and changed an initiator to a responder on reset. It also replaced both policy prefixes with `::/0`. Review the additional `set` in the preview. It restores those selectors on the same row. If verification fails, inspect the disabled row before retrying. Confirm negotiation, policy order and packet handling separately before using the configuration.
 
+## Change tunnel IPsec settings
+
+Use a trusted client and keep the tunnel disabled while changing its security settings. On new IPv4 GRE, IPIP and EoIP tunnels, supplying `ipsec_secret` disables FastPath. For an existing tunnel with FastPath on, include `allow_fast_path=false` to disable it explicitly. An explicit `allow_fast_path=true` conflicts with the key. On all seven tunnel types the creation and update tools check for a stored key without returning it. A presence check cannot confirm peer authentication.
+
+To remove the local key, use `edit_routeros_item` with the exact menu and ID of a stopped, disabled static tunnel.
+
+```json
+{
+  "menu": "/interface/gre",
+  "id": "*5",
+  "unset": ["ipsec-secret"],
+  "confirm_target": "/interface/gre *5 ipsec-secret",
+  "reason": "Remove the retired key from the offline lab tunnel"
+}
+```
+
+With `update_gre_tunnel`, `update_ipip_tunnel` or `update_eoip_tunnel`, supply the exact name and `unset=["ipsec-secret"]` alone. For `update_ipv6_tunnel`, also supply `type` as `gre6`, `ipipv6`, `eoipv6` or `6to4`. Both key spellings (`ipsec-secret` and `ipsec_secret`) work on these named tools. Removing the key can leave traffic unprotected. Verify the IPsec policy before enabling the tunnel.
+
 ## Reset a disabled GRE, IPIP, EoIP or 6to4 interface
 
 Use `reset_routeros_properties` with the exact `/interface/gre`, `gre6`, `ipip`, `ipipv6`, `eoip`, `eoipv6` or `6to4` menu and the stable row `id`. Repeat `disabled=true`, `name` and both current unicast IP addresses in `local-address` and `remote-address`. Use IPv4 for 6to4. Repeat `mac-address` and `tunnel-id` for either EoIP variant. Include any settings you need to retain. A keepalive period without a retry count uses ten retries on reset.

@@ -406,7 +406,7 @@ const macsecHint =
   "Treat cak and ckn as secrets. A copy needs a new name, an unused Ethernet parent and disabled=true. Omitted key fields get fresh values.";
 const macsecProfile = "/interface/macsec/profile";
 const credentialClearHint =
-  "To clear local WiFi, CAPsMAN or routing credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. LDP keys require RouterOS 7.26+. Check authentication and inherited settings before enabling.";
+  "To clear local WiFi, CAPsMAN, routing or tunnel credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. LDP keys require RouterOS 7.26+. Removing ipsec-secret can leave tunnel traffic unprotected. Check authentication and inherited settings before enabling.";
 const netinstallClearHint =
   "To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction.";
 function preview(menu: string, spec: FieldList, creating = false) {
@@ -8727,7 +8727,7 @@ export const routerConfigTools: ToolModule = [
                         ? "string"
                         : "string | number",
             can_unset: credentialClear
-              ? !setter || setter === "update_bgp_connection"
+              ? !setter || setter === "update_bgp_connection" || name === "ipsec-secret"
               : editor
                 ? ((editor.unset ?? rowEditFields[a.menu]?.unset)?.split(" ").includes(name) ??
                   false)

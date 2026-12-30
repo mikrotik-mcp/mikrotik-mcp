@@ -1861,6 +1861,8 @@ test.each([...rowCredentialUnsets])(
         "/caps-man interface find where .id=*A and disabled=yes and !dynamic and !running and !security.passphrase",
       );
     if (menu.endsWith("/network")) expect(script).toContain("and managed=no");
+    if (unset.includes("ipsec-secret"))
+      expect(script).toContain("and disabled=yes and !dynamic and !running and !ipsec-secret");
     if (menu.startsWith("/routing/")) expect(script).toContain("disabled=yes and !dynamic");
     expect(await run(tool, target)).toContain("Check the row ID");
     for (let i = 0; i < 2; i++)

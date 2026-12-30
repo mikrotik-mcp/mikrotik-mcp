@@ -6,9 +6,11 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes } from "../core/schema";
 
 import { addSelectors, addVerifiedRow } from "./_create-rule";
+import type { TunnelPath } from "./_row-operation";
+import { clearRowCredentials, resolveSingleRowId } from "./_row-operation";
 import { cliOptions } from "./_cli-options";
 import { Arp, DontFragment, TunnelDscp, bridgePortFields } from "./_interface-options";
 
@@ -20,12 +22,20 @@ const eoipv6Options = cliOptions({
   "tunnel-id": z.number().int().min(0).max(65535).describe("Required for eoipv6 (0-65535)"),
 });
 
-const tunnelSecret = z
+export const tunnelSecret = z
   .string()
   .min(1)
+  .refine((value) => !value.includes("\0"), "IPsec keys cannot contain NUL.")
   .optional()
   .describe(
     "IPsec pre-shared key for the dynamic peer. Verify the default IPsec proposal and stage changes on a disabled tunnel.",
+  );
+// RouterOS accepts !ipsec as a key removal. Restrict names before building the command.
+export const tunnelUnset = z
+  .array(z.enum(["keepalive", "comment", "ipsec-secret", "ipsec_secret"]))
+  .optional()
+  .describe(
+    "Clear keepalive or comment. Submit ipsec-secret alone on a disabled static tunnel. Check IPsec protection before enabling.",
   );
 const TunnelType = z.enum(["gre6", "ipipv6", "eoipv6", "6to4"]);
 
@@ -139,19 +149,62 @@ export async function copyTunnel(
   }).catch(() => "Error: Tunnel copy unconfirmed. Inspect the interface before retrying.");
 }
 
+/** Pin a named tunnel to its stable ID and refuse to combine key removal with activation. */
+export async function clearTunnelKey(
+  ctx: ToolContext,
+  path: TunnelPath,
+  input: { name: string; unset?: string[]; keepalive?: string; comment?: string },
+) {
+  if (!input.unset?.length) return;
+  if (
+    new Set(input.unset).size !== input.unset.length ||
+    input.unset.some((k) => (k === "keepalive" || k === "comment") && input[k] !== undefined)
+  )
+    return "Error: Select each field once and omit its replacement value.";
+  if (!input.unset.some((k) => k.replaceAll("_", "-") === "ipsec-secret")) return;
+  if (
+    input.unset.length !== 1 ||
+    Object.entries(input).some(
+      ([k, v]) => !["type", "name", "unset"].includes(k) && v !== undefined,
+    )
+  )
+    return "Error: Clear ipsec-secret separately on a disabled tunnel.";
+  const id = await resolveSingleRowId(path, "name", input.name, undefined, ctx);
+  if (!id) return "Error: Expected one tunnel with the exact name.";
+  const find = new Cmd(`${path} find where`)
+    .set(".id", id)
+    .raw("and")
+    .set("name", input.name)
+    .raw("and disabled=yes");
+  return clearRowCredentials(ctx, path, id, ["ipsec-secret"], find);
+}
+
 // Transport errors can echo the command. Confirm public fields only and never replay a write.
-async function writeWithTunnelSecret(
+export async function writeWithTunnelSecret(
   ctx: ToolContext,
   command: string,
   path: string,
   name: string,
-  input: { disabled?: boolean; dscp?: number | string },
+  input: { disabled?: boolean; dscp?: number | string; allow_fast_path?: boolean },
+  originalName?: string,
 ) {
   try {
+    const ipv4 =
+      path === "/interface gre" || path === "/interface ipip" || path === "/interface eoip";
+    if (originalName !== undefined) {
+      const count = new Cmd(`${path} print count-only where`).set("name", originalName);
+      if (ipv4 && input.allow_fast_path === undefined) count.raw("and allow-fast-path=no");
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return ipv4 && input.allow_fast_path === undefined
+          ? "Error: Check the tunnel name. If FastPath is enabled, include allow_fast_path=false to disable it."
+          : "Error: Expected one existing tunnel.";
+    }
     if (looksLikeError(await executeMikrotikCommand(command, ctx)))
       return "Error: RouterOS rejected the tunnel change.";
     const check = new Cmd(`${path} print count-only where`).set("name", name);
     if (input.disabled !== undefined) check.raw("and").bool("disabled", input.disabled);
+    check.raw('and ipsec-secret~"."');
+    if (ipv4) check.raw("and allow-fast-path=no");
     if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "1") {
       if (input.dscp !== undefined) {
         const issue = await verifyTunnelDscp(ctx, path, { name }, input.dscp);
@@ -288,13 +341,16 @@ export const ipv6TunnelTools: ToolModule = [
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
-      unset: unsetProperties,
+      unset: tunnelUnset,
     },
     async handler(a, ctx) {
       if (a.type !== "eoipv6" && eoipv6Options.supplied(a))
         return "Only eoipv6 supports tunnel_id, MAC, ARP and loop protection settings.";
       ctx.info(`Updating ${a.type} tunnel: name=${a.name}`);
-      const base = `/interface ${a.type} set [find name=${quoted(a.name)}]`;
+      const path: TunnelPath = `/interface ${TunnelType.parse(a.type)}`;
+      const cleared = await clearTunnelKey(ctx, path, a);
+      if (cleared) return cleared;
+      const base = `${path} set [find name=${quoted(a.name)}]`;
       const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("remote-address", a.remote_address)
@@ -310,32 +366,20 @@ export const ipv6TunnelTools: ToolModule = [
         .unset(a.unset);
       const cmd = eoipv6Options.append(builder, a).build();
       if (cmd === base) return "No updates specified.";
-      if (a.ipsec_secret !== undefined) {
-        if (a.unset?.some((k: string) => k.replaceAll("_", "-") === "ipsec-secret"))
-          return "Error: Cannot set and unset ipsec-secret together.";
-        const path = `/interface ${a.type}`;
-        const count = new Cmd(`${path} print count-only where`).set("name", a.name);
-        if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
-          return "Error: Expected one existing tunnel.";
-        return writeWithTunnelSecret(ctx, cmd, path, a.new_name ?? a.name, a);
-      }
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd, path, a.new_name ?? a.name, a, a.name);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))
         return `Failed to update ${a.type} tunnel: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
-        `/interface ${a.type} print detail where name=${quoted(a.new_name ?? a.name)}`,
+        `${path} print detail where name=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
       if (isEmpty(details)) return `${a.type.toUpperCase()} tunnel '${a.name}' not found.`;
       if (looksLikeError(details))
         return "Error: Tunnel update unconfirmed. Inspect the interface before retrying.";
       if (a.dscp !== undefined) {
-        const error = await verifyTunnelDscp(
-          ctx,
-          `/interface ${a.type}`,
-          { name: a.new_name ?? a.name },
-          a.dscp,
-        );
+        const error = await verifyTunnelDscp(ctx, path, { name: a.new_name ?? a.name }, a.dscp);
         if (error) return error;
       }
       return `${a.type.toUpperCase()} tunnel updated successfully:\n\n${redactSecrets(details)}`;

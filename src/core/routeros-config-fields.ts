@@ -2056,6 +2056,7 @@ const stationCredentials = {
 // These are clear-only names, never ordinary properties or interactive edit values.
 const stationKeys = Object.keys(stationCredentials);
 export const rowCredentialUnsets = new Map<string, string[]>([
+  ...Object.keys(tunnelResetFields).map((menu): [string, string[]] => [menu, ["ipsec-secret"]]),
   ["/mpls/ldp", ["tcp-md5-key"]],
   ["/routing/bgp/connection", ["tcp-md5-key"]],
   ["/routing/ospf/interface", ["auth-key"]],

@@ -3675,7 +3675,7 @@ test.each(["gre6", "6to4", "eoipv6", "ipipv6"])(
     const details = await lookup(field);
     expect(details.edit).toMatchObject({ tool, selector_key: "name", fixed_arguments: { type } });
     expect(details.fields).toMatchObject([
-      { name: field, input_key: "ipsec_secret", sensitive: true },
+      { name: field, input_key: "ipsec_secret", sensitive: true, can_unset: true },
     ]);
     expect(bindings(`${menu}/set`, []).find((b) => b.tool === tool)?.fields).toEqual([
       "numbers",
@@ -3699,7 +3699,40 @@ test.each(["gre6", "6to4", "eoipv6", "ipipv6"])(
       `/interface ${type} set [find name="lab"] name=next ipsec-secret=fixture-value disabled=yes`,
     );
     expect(command.mock.calls[2]?.[0]).toBe(
-      `/interface ${type} print count-only where name=next and disabled=yes`,
+      `/interface ${type} print count-only where name=next and disabled=yes and ipsec-secret~"."`,
+    );
+  },
+);
+test.each(["gre", "ipip", "eoip", "gre6", "ipipv6", "eoipv6", "6to4"])(
+  "pin %s key removal to a single stopped tunnel",
+  async (type) => {
+    const ipv4 = ["gre", "ipip", "eoip"].includes(type);
+    const tool = ipv4 ? `update_${type}_tunnel` : "update_ipv6_tunnel";
+    const args = { name: "lab tunnel", ...(ipv4 ? {} : { type }), unset: ["ipsec_secret"] };
+    for (const key of ["ipsec", "ipsec-s", "ipsec_secre"])
+      await expect(run(tool, { ...args, unset: [key] })).rejects.toThrow();
+    for (const extra of [
+      { disabled: false },
+      { ipsec_secret: "private" },
+      { unset: ["ipsec-secret", "keepalive"] },
+      { unset: ["keepalive"], keepalive: "2s,3" },
+    ])
+      expect(await run(tool, { ...args, ...extra })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("*1;*2")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("skipped")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("true");
+    expect(await run(tool, args)).toMatch(/^Error:/);
+    expect(await run(tool, args)).toContain("stopped");
+    expect(await run(tool, { ...args, unset: ["ipsec-secret"] })).toContain("remains disabled");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `/interface ${type} set numbers=*A !ipsec-secret;`,
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      'find where .id=*A and name="lab tunnel" and disabled=yes and !dynamic and !running and !ipsec-secret',
     );
   },
 );
@@ -9832,6 +9865,8 @@ test.each(["/mpls/ldp", "/mpls/ldp/neighbor"])(
 test("BGP key removal pins a unique disabled connection and checks the name again", async () => {
   const tool = "update_bgp_connection";
   const args = { name: "lab peer", unset: ["tcp_md5_key"] };
+  for (const key of ["tcp", "tcp-md5", "tcp_md5_k"])
+    expect(await run(tool, { ...args, unset: [key] })).toContain("complete tcp-md5-key");
   for (const patch of [
     { tcp_md5_key: "private" },
     { disabled: true },

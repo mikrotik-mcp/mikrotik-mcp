@@ -84,16 +84,52 @@ describe.each([
 });
 
 test("GRE optional fields preserve explicit false and quote the secret", async () => {
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("verified");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("1");
   await run("create_gre_tunnel", {
     name: "gre1",
     remote_address: "192.0.2.2",
     local_address: "192.0.2.1",
     ipsec_secret: "a b",
     clamp_tcp_mss: false,
-    allow_fast_path: true,
+    allow_fast_path: false,
   });
   expect(command.mock.calls[0]?.[0]).toContain('ipsec-secret="a b"');
   expect(command.mock.calls[0]?.[0]).toContain("clamp-tcp-mss=no");
-  expect(command.mock.calls[0]?.[0]).toContain("allow-fast-path=yes");
+  expect(command.mock.calls[0]?.[0]).toContain("allow-fast-path=no");
 });
+
+test.each(["gre", "ipip", "eoip"])(
+  "protect %s IPsec writes and verify key presence",
+  async (type) => {
+    const create = `create_${type}_tunnel`,
+      update = `update_${type}_tunnel`;
+    const args = {
+      name: "lab",
+      remote_address: "192.0.2.2",
+      ...(type === "eoip" ? { tunnel_id: 429 } : {}),
+      ipsec_secret: "private-test-key",
+      disabled: true,
+    };
+    for (const tool of [create, update]) {
+      expect(await run(tool, { ...args, allow_fast_path: true })).toContain(
+        "allow_fast_path=false",
+      );
+      await expect(run(tool, { ...args, ipsec_secret: "" })).rejects.toThrow();
+    }
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(await run(create, args)).toContain("without reading");
+    expect(command.mock.calls[0]?.[0]).toContain("allow-fast-path=no");
+    expect(command.mock.calls[1]?.[0]).toContain('and ipsec-secret~"." and allow-fast-path=no');
+    command.mockResolvedValueOnce("0");
+    expect(await run(update, args)).toContain("allow_fast_path=false");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("where name=lab and allow-fast-path=no");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(await run(update, args)).toContain("without reading");
+    expect(command.mock.calls.at(-2)?.[0]).not.toContain("allow-fast-path");
+    command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error(args.ipsec_secret));
+    const result = await run(update, args);
+    expect(result).toContain("unconfirmed");
+    expect(result).not.toContain(args.ipsec_secret);
+  },
+);

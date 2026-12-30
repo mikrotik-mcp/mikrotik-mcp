@@ -24,6 +24,8 @@ export async function clearRowCredentials(
     const invalid = await ldpKeyVersionError(ctx);
     if (invalid) return `Error: ${invalid}`;
   }
+  const tunnel = keys.includes("ipsec-secret");
+  if (tunnel) find.raw("and !dynamic and !running");
   const eligible = `[:len [${find.build()}]]=1${unused}`;
   const write = new Cmd(`${path} set`).set("numbers", id);
   for (const key of keys) {
@@ -34,6 +36,10 @@ export async function clearRowCredentials(
     `:if (${eligible}) do={ ${write.build()}; :put ([:len [${find.build()}]]=1) } else={ :put "skipped" }`,
   );
   const result = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
+  if (tunnel && result === "skipped")
+    return "Error: Check the row ID. Only a stopped, disabled static tunnel can be changed.";
+  if (tunnel && result === "true")
+    return "Unset verified. The tunnel remains disabled. Verify IPsec protection before enabling.";
   if (result === "skipped")
     return path.startsWith("/routing ") || path.startsWith("/mpls ")
       ? "Error: Check the row ID. Only a disabled static routing row can be changed."
@@ -97,6 +103,9 @@ export function matchLeaseServer(cmd: Cmd, server?: string) {
   return server === "all" ? cmd.raw(sharedLeaseCondition) : cmd.opt("server", server);
 }
 
+export type TunnelPath =
+  `/interface ${"gre" | "ipip" | "eoip" | "gre6" | "ipipv6" | "eoipv6" | "6to4"}`;
+
 /** Never replay a name or MAC search inside a write. New matches could join between calls. */
 export async function resolveSingleRowId(
   menu:
@@ -130,6 +139,7 @@ export async function resolveSingleRowId(
     | "/ipv6 pool"
     | "/interface dot1x server"
     | "/interface dot1x client"
+    | TunnelPath
     | "/interface wifi"
     | "/interface wifiwave2"
     | "/interface wireless"

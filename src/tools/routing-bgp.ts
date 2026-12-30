@@ -565,7 +565,13 @@ export const routingBgpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating BGP connection: ${a.name}`);
       const legacy = await isRouterOS6(ctx);
-      if (!legacy && a.unset?.some((key: string) => key.replaceAll("_", "-") === "tcp-md5-key")) {
+      // Even !tcp clears the key on RouterOS 7.25.3 and 7.26rc4.
+      if (
+        !legacy &&
+        a.unset?.some((key: string) => "tcp-md5-key".startsWith(key.replaceAll("_", "-")))
+      ) {
+        if (a.unset[0]?.replaceAll("_", "-") !== "tcp-md5-key")
+          return "Error: Use the complete tcp-md5-key field name.";
         if (
           a.unset.length !== 1 ||
           Object.entries(a).some(([k, v]) => k !== "name" && k !== "unset" && v !== undefined)

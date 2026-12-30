@@ -9,7 +9,13 @@ import { planVpn, vpnInput } from "../core/vpn-resilience";
 import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
-import { copyTunnel } from "./ipv6-tunnels";
+import {
+  copyTunnel,
+  clearTunnelKey,
+  tunnelSecret,
+  tunnelUnset,
+  writeWithTunnelSecret,
+} from "./ipv6-tunnels";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { interfaceName, mtuBytes, portNumber, unsetProperties, vlanId } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -18,6 +24,11 @@ import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 import { Arp, DontFragment, TunnelDscp, bridgePortFields, eoipOptions } from "./_interface-options";
+
+const ipv4TunnelSecret = tunnelSecret.describe(
+  'IPsec pre-shared key. New tunnels with a key disable FastPath. For existing tunnels with FastPath on, include allow_fast_path=false. To remove it, submit unset=["ipsec-secret"] separately on a disabled tunnel.',
+);
+const fastPathError = "Error: IPsec requires allow_fast_path=false.";
 
 const VtepsIpVersion = z.enum(["ipv4", "ipv6"]);
 
@@ -70,16 +81,14 @@ export const tunnelTools: ToolModule = [
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
-      ipsec_secret: z
-        .string()
-        .optional()
-        .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
+      ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.ipsec_secret !== undefined && a.allow_fast_path) return fastPathError;
       ctx.info(`Creating GRE tunnel: name=${a.name}, remote_address=${a.remote_address}`);
       const cmd = new Cmd("/interface gre add")
         .set("name", a.name)
@@ -88,13 +97,15 @@ export const tunnelTools: ToolModule = [
         .opt("keepalive", a.keepalive)
         .opt("dont-fragment", a.dont_fragment)
         .bool("clamp-tcp-mss", a.clamp_tcp_mss)
-        .bool("allow-fast-path", a.allow_fast_path)
+        .bool("allow-fast-path", a.ipsec_secret !== undefined ? false : a.allow_fast_path)
         .opt("ipsec-secret", a.ipsec_secret)
         .opt("dscp", a.dscp)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       if (a.copy_from) return copyTunnel("/interface gre", cmd, ctx, a);
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd.build(), "/interface gre", a.name, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create GRE tunnel: ${redactSecrets(result)}`;
 
@@ -180,17 +191,17 @@ export const tunnelTools: ToolModule = [
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
-      ipsec_secret: z
-        .string()
-        .optional()
-        .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
+      ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional().describe("Tunnel MTU in bytes, e.g. 1476"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
-      unset: unsetProperties,
+      unset: tunnelUnset,
     },
     async handler(a, ctx) {
+      const cleared = await clearTunnelKey(ctx, "/interface gre", a);
+      if (cleared) return cleared;
+      if (a.ipsec_secret !== undefined && a.allow_fast_path) return fastPathError;
       ctx.info(`Updating GRE tunnel: name=${a.name}`);
       const cmd = new Cmd(`/interface gre set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)
@@ -212,6 +223,8 @@ export const tunnelTools: ToolModule = [
         return "No updates specified.";
       }
 
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd, "/interface gre", a.new_name ?? a.name, a, a.name);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update GRE tunnel: ${redactSecrets(result)}`;
 
@@ -274,16 +287,14 @@ export const tunnelTools: ToolModule = [
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
-      ipsec_secret: z
-        .string()
-        .optional()
-        .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
+      ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.ipsec_secret !== undefined && a.allow_fast_path) return fastPathError;
       ctx.info(`Creating IPIP tunnel: name=${a.name}, remote_address=${a.remote_address}`);
       const cmd = new Cmd("/interface ipip add")
         .set("name", a.name)
@@ -292,13 +303,15 @@ export const tunnelTools: ToolModule = [
         .opt("keepalive", a.keepalive)
         .opt("dont-fragment", a.dont_fragment)
         .bool("clamp-tcp-mss", a.clamp_tcp_mss)
-        .bool("allow-fast-path", a.allow_fast_path)
+        .bool("allow-fast-path", a.ipsec_secret !== undefined ? false : a.allow_fast_path)
         .opt("ipsec-secret", a.ipsec_secret)
         .opt("dscp", a.dscp)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       if (a.copy_from) return copyTunnel("/interface ipip", cmd, ctx, a);
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd.build(), "/interface ipip", a.name, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create IPIP tunnel: ${redactSecrets(result)}`;
 
@@ -381,14 +394,17 @@ export const tunnelTools: ToolModule = [
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
-      ipsec_secret: z.string().optional().describe("Pre-shared key for IPsec policy"),
+      ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional().describe("Tunnel MTU in bytes"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
-      unset: unsetProperties,
+      unset: tunnelUnset,
     },
     async handler(a, ctx) {
+      const cleared = await clearTunnelKey(ctx, "/interface ipip", a);
+      if (cleared) return cleared;
+      if (a.ipsec_secret !== undefined && a.allow_fast_path) return fastPathError;
       ctx.info(`Updating IPIP tunnel: name=${a.name}`);
       const cmd = new Cmd(`/interface ipip set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)
@@ -410,6 +426,8 @@ export const tunnelTools: ToolModule = [
         return "No updates specified.";
       }
 
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd, "/interface ipip", a.new_name ?? a.name, a, a.name);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update IPIP tunnel: ${redactSecrets(result)}`;
 
@@ -480,10 +498,7 @@ export const tunnelTools: ToolModule = [
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
-      ipsec_secret: z
-        .string()
-        .optional()
-        .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
+      ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mac_address: z
         .string()
@@ -496,6 +511,7 @@ export const tunnelTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.ipsec_secret !== undefined && a.allow_fast_path) return fastPathError;
       ctx.info(
         `Creating EoIP tunnel: name=${a.name}, remote_address=${a.remote_address}, tunnel_id=${a.tunnel_id}`,
       );
@@ -507,7 +523,7 @@ export const tunnelTools: ToolModule = [
         .opt("keepalive", a.keepalive)
         .opt("dont-fragment", a.dont_fragment)
         .bool("clamp-tcp-mss", a.clamp_tcp_mss)
-        .bool("allow-fast-path", a.allow_fast_path)
+        .bool("allow-fast-path", a.ipsec_secret !== undefined ? false : a.allow_fast_path)
         .opt("ipsec-secret", a.ipsec_secret)
         .opt("dscp", a.dscp)
         .opt("mac-address", a.mac_address)
@@ -518,6 +534,8 @@ export const tunnelTools: ToolModule = [
         .bool("disabled", a.disabled);
       const cmd = eoipOptions.append(builder, a);
       if (a.copy_from) return copyTunnel("/interface eoip", cmd, ctx, a);
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd.build(), "/interface eoip", a.name, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create EoIP tunnel: ${redactSecrets(result)}`;
 
@@ -602,7 +620,7 @@ export const tunnelTools: ToolModule = [
       dont_fragment: DontFragment.optional(),
       clamp_tcp_mss: z.boolean().optional(),
       allow_fast_path: z.boolean().optional(),
-      ipsec_secret: z.string().optional(),
+      ipsec_secret: ipv4TunnelSecret,
       dscp: TunnelDscp.optional(),
       mac_address: z.string().optional(),
       arp: Arp.optional(),
@@ -610,9 +628,12 @@ export const tunnelTools: ToolModule = [
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
-      unset: unsetProperties,
+      unset: tunnelUnset,
     },
     async handler(a, ctx) {
+      const cleared = await clearTunnelKey(ctx, "/interface eoip", a);
+      if (cleared) return cleared;
+      if (a.ipsec_secret !== undefined && a.allow_fast_path) return fastPathError;
       ctx.info(`Updating EoIP tunnel: name=${a.name}`);
       const builder = new Cmd(`/interface eoip set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)
@@ -638,6 +659,8 @@ export const tunnelTools: ToolModule = [
         return "No updates specified.";
       }
 
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd, "/interface eoip", a.new_name ?? a.name, a, a.name);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update EoIP tunnel: ${redactSecrets(result)}`;
 

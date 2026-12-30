@@ -38,8 +38,9 @@
       "type": "boolean"
     },
     "ipsec_secret": {
-      "description": "Pre-shared key to auto-create an IPsec policy securing the tunnel",
-      "type": "string"
+      "description": "IPsec pre-shared key. New tunnels with a key disable FastPath. For existing tunnels with FastPath on, include allow_fast_path=false. To remove it, submit unset=[\"ipsec-secret\"] separately on a disabled tunnel.",
+      "type": "string",
+      "minLength": 1
     },
     "dscp": {
       "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
@@ -68,11 +69,11 @@
       "type": "boolean"
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Clear keepalive or comment. Submit ipsec-secret alone on a disabled static tunnel. Check IPsec protection before enabling.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["keepalive", "comment", "ipsec-secret", "ipsec_secret"]
       }
     }
   },

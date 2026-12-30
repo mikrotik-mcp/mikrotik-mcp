@@ -364,6 +364,8 @@ function fixture(name: string) {
     delete input.ramdisk_size;
   }
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
+  if (["update_gre_tunnel", "update_ipip_tunnel", "update_eoip_tunnel"].includes(name))
+    input.allow_fast_path = false;
   if (name === "import_certificate") input.file_name = "lab.crt";
   if (name === "inspect_lte_modem") input.metric = "signal";
   if (
