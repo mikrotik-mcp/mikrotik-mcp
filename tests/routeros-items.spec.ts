@@ -642,6 +642,40 @@ test("switch-to binds the preview to a separate task view and requires an exact 
   }
 });
 
+test("a task without a file returns only its own completed screen and no reusable row ID", async () => {
+  const input = { source: "/system clock print" };
+  const snapshot = (opts: Record<string, unknown> = {}) =>
+    run("add_routeros_task", { ...input, ...opts });
+  const { command: cmd, confirm_target } = JSON.parse(z.string().parse(await snapshot()));
+  expect(cmd).toBe(
+    '/task add source="/system clock print" max-lines=128 switch-to no-header-paging',
+  );
+  for (const options of [
+    { switch_to: false },
+    { copy_from: "*1" },
+    { append: true },
+    { max_size: 65536 },
+    { save_timestamp: false },
+    { save_interval: "10s" },
+    { max_lines: 256 },
+    { file_name: task.file_name },
+  ])
+    expect(await snapshot({ ...options, confirm_target })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("time: 12:00:00\npassword=private");
+  const result = await snapshot({ switch_to: true, confirm_target });
+  expect(JSON.parse(z.string().parse(result))).toEqual({
+    started: true,
+    untrusted_view: 'time: 12:00:00\npassword="***"',
+  });
+  expect(command).toHaveBeenCalledExactlyOnceWith(cmd, ctx, { taskPty: "view", maxMs: 25000 });
+  for (const bad of ["", "failure: unsupported"]) {
+    command.mockResolvedValueOnce(bad);
+    expect(await snapshot({ confirm_target })).toMatch(/^Error/);
+  }
+  expect(command.mock.calls.every(([c]) => c === cmd)).toBe(true);
+});
+
 test("copy-from pins a completed task with the same source through the PTY guard", async () => {
   const copy_from = "*A";
   await expect(addTask({ copy_from: "1" })).rejects.toThrow();

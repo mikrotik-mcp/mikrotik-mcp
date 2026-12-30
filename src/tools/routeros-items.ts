@@ -1283,7 +1283,10 @@ const taskInput = {
   file_name: z
     .string()
     .regex(/^mcp-task-[A-Za-z0-9_-]{1,48}\.txt$/)
-    .describe("Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending."),
+    .optional()
+    .describe(
+      "Router-local mcp-task-<label>.txt. Omit for a terminal snapshot without a file. Use a new name unless explicitly appending.",
+    ),
   copy_from: stableId
     .optional()
     .describe(
@@ -1293,7 +1296,7 @@ const taskInput = {
     .boolean()
     .optional()
     .describe(
-      "Open the task in its own SSH terminal and return its final screen. Does not switch an existing Shell session.",
+      "Return the final screen in a separate SSH terminal. Defaults to true without file_name and false with a file. Does not switch an existing Shell session.",
     ),
   append: z.boolean().default(false),
   save_interval: z
@@ -1309,16 +1312,21 @@ const taskInput = {
         ns % 1_000_000_000n === 0n
       );
     }, "Use 10s through 1h in whole seconds.")
-    .describe("Autosave interval from 10s to 1h in whole seconds. RouterOS reads 1:00 as one hour.")
-    .default("10s"),
+    .optional()
+    .describe(
+      "File autosave interval from 10s to 1h in whole seconds. Defaults to 10s. RouterOS reads 1:00 as one hour.",
+    ),
   max_lines: z.int().min(64).max(4096).default(128),
   max_size: z
     .int()
     .min(16384)
     .max(1048576)
-    .default(65536)
-    .describe("File limit in bytes. This tool caps it at 1 MiB."),
-  save_timestamp: z.boolean().default(true),
+    .optional()
+    .describe("File limit in bytes. Defaults to 65536. This tool caps it at 1 MiB."),
+  save_timestamp: z
+    .boolean()
+    .optional()
+    .describe("Add timestamps to the file. Defaults to true with file_name."),
   no_header_paging: z.boolean().default(true),
   confirm_target: z
     .string()
@@ -1329,23 +1337,34 @@ const taskInput = {
 export const itemTools: ToolModule = [
   defineTool({
     name: "add_routeros_task",
-    title: "Save a background RouterOS status snapshot",
+    title: "View or save a RouterOS task snapshot",
     annotations: DANGEROUS,
     description:
-      "Start /task add over SSH with one fixed, finite status command and save its output to a router file. Use switch_to for a snapshot of the completed task view. No arbitrary scripts. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.",
+      "Start /task add over SSH with one fixed, finite status command. Omit file_name to view the completed screen without saving a file. Supply file_name to save output and switch_to=true to also view it. Copying and file options require file_name. No arbitrary scripts. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.",
     inputSchema: taskInput,
     async handler(input, ctx) {
       const a = z.object(taskInput).parse(input);
+      const view = a.switch_to ?? !a.file_name;
+      if (
+        !a.file_name &&
+        (!view ||
+          a.copy_from ||
+          a.append ||
+          a.save_interval !== undefined ||
+          a.max_size !== undefined ||
+          a.save_timestamp !== undefined)
+      )
+        return "Error: Supply file_name for copy_from, append, save_interval, max_size, save_timestamp or switch_to=false.";
       const cmd = new Cmd("/task add")
         .opt("copy-from", a.copy_from)
         .set("source", a.source)
-        .set("file-name", a.file_name)
-        .set("save-interval", a.save_interval)
+        .opt("file-name", a.file_name)
+        .opt("save-interval", a.file_name ? (a.save_interval ?? "10s") : undefined)
         .set("max-lines", a.max_lines)
-        .set("max-size", a.max_size)
-        .switch("switch-to", a.switch_to || undefined)
+        .opt("max-size", a.file_name ? (a.max_size ?? 65536) : undefined)
+        .switch("switch-to", view || undefined)
         .switch("append", a.append || undefined)
-        .switch("save-timestamp", a.save_timestamp || undefined)
+        .switch("save-timestamp", a.file_name && a.save_timestamp !== false ? true : undefined)
         .switch("no-header-paging", a.no_header_paging || undefined)
         .build();
       const target = [ctx.device ?? "default", cmd];
@@ -1367,6 +1386,13 @@ export const itemTools: ToolModule = [
         return JSON.stringify({ command: cmd, confirm_target: confirmation });
       if (a.confirm_target !== confirmation)
         return "Error: Confirm the exact task preview for this device.";
+      if (!a.file_name) {
+        // Only the completed screen belongs to this PTY. Its row ID can be reused after disconnect.
+        const screen = await executeMikrotikCommand(cmd, ctx, { taskPty: "view", maxMs: 25000 });
+        if (!screen.trim() || looksLikeError(screen))
+          return "Error: Could not confirm a completed task view.";
+        return JSON.stringify({ started: true, untrusted_view: redactSecrets(screen) });
+      }
       // RouterOS stores file-name without .txt and keeps completed tasks briefly.
       const filename = a.file_name.slice(0, -4);
       const check = new Cmd("/file print count-only where").set("name", a.file_name).build();
@@ -1386,14 +1412,10 @@ export const itemTools: ToolModule = [
         .raw('} else={ :put "task-conflict" }')
         .build();
       const output = await executeMikrotikCommand(guarded, ctx, {
-        taskPty: a.switch_to ? "view" : "add",
+        taskPty: view ? "view" : "add",
         maxMs: 25000,
       });
-      if (
-        a.switch_to
-          ? !output.trim()
-          : !output.includes(`Executing "${a.source}" in the background.`)
-      )
+      if (view ? !output.trim() : !output.includes(`Executing "${a.source}" in the background.`))
         return "Error: Could not confirm task launch. Inspect /task and the output file before retrying.";
       const match = new Cmd(":put [/task find where")
         .set("file-name", filename)
@@ -1408,7 +1430,7 @@ export const itemTools: ToolModule = [
         id,
         file_name: a.file_name,
         started: true,
-        ...(a.switch_to ? { untrusted_view: redactSecrets(output) } : {}),
+        ...(view ? { untrusted_view: redactSecrets(output) } : {}),
         file_present: (await executeMikrotikCommand(check, ctx)).trim() === "1",
       });
     },

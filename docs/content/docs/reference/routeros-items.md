@@ -5,7 +5,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 
 ## Tools
 
-- [Save a background RouterOS status snapshot](#add_routeros_task)
+- [View or save a RouterOS task snapshot](#add_routeros_task)
 - [Pair CMR peers, edit a layout or maintain a CMR device](#manage_cmr_operation)
 - [Read a RouterOS dashboard or CMR device list](#read_routeros_dashboard)
 - [Check for an app or container update](#check_routeros_image_update)
@@ -30,24 +30,24 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 
 ## add_routeros_task
 
-**Save a background RouterOS status snapshot** · Risk: **dangerous**
+**View or save a RouterOS task snapshot** · Risk: **dangerous**
 
-Start /task add over SSH with one fixed, finite status command and save its output to a router file. Use switch_to for a snapshot of the completed task view. No arbitrary scripts. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.
+Start /task add over SSH with one fixed, finite status command. Omit file_name to view the completed screen without saving a file. Supply file_name to save output and switch_to=true to also view it. Copying and file options require file_name. No arbitrary scripts. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.
 
-| Parameter          | Required | Definition                                                                                                                                                                        |
-| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source`           | Yes      | `{"type":"string","enum":["/system resource print","/system resource cpu print","/system health print","/system clock print","/system identity print"]}`                          |
-| `file_name`        | Yes      | Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending. `{"type":"string","pattern":"^mcp-task-[A-Za-z0-9_-]{1,48}\\.txt$"}`                               |
-| `copy_from`        | No       | Fresh .id of a completed task with the same permitted source. The output filename and options come from this request. `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`           |
-| `switch_to`        | No       | Open the task in its own SSH terminal and return its final screen. Does not switch an existing Shell session. `{"type":"boolean"}`                                                |
-| `append`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
-| `save_interval`    | No       | Autosave interval from 10s to 1h in whole seconds. RouterOS reads 1:00 as one hour. `{"default":"10s","type":"string","maxLength":128}`                                           |
-| `max_lines`        | No       | `{"default":128,"type":"integer","minimum":64,"maximum":4096}`                                                                                                                    |
-| `max_size`         | No       | File limit in bytes. This tool caps it at 1 MiB. `{"default":65536,"type":"integer","minimum":16384,"maximum":1048576}`                                                           |
-| `save_timestamp`   | No       | `{"default":true,"type":"boolean"}`                                                                                                                                               |
-| `no_header_paging` | No       | `{"default":true,"type":"boolean"}`                                                                                                                                               |
-| `confirm_target`   | No       | Repeat the exact device and command confirmation from the preview. `{"type":"string"}`                                                                                            |
-| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter          | Required | Definition                                                                                                                                                                                       |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `source`           | Yes      | `{"type":"string","enum":["/system resource print","/system resource cpu print","/system health print","/system clock print","/system identity print"]}`                                         |
+| `file_name`        | No       | Router-local mcp-task-<label>.txt. Omit for a terminal snapshot without a file. Use a new name unless explicitly appending. `{"type":"string","pattern":"^mcp-task-[A-Za-z0-9_-]{1,48}\\.txt$"}` |
+| `copy_from`        | No       | Fresh .id of a completed task with the same permitted source. The output filename and options come from this request. `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                          |
+| `switch_to`        | No       | Return the final screen in a separate SSH terminal. Defaults to true without file_name and false with a file. Does not switch an existing Shell session. `{"type":"boolean"}`                    |
+| `append`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                             |
+| `save_interval`    | No       | File autosave interval from 10s to 1h in whole seconds. Defaults to 10s. RouterOS reads 1:00 as one hour. `{"type":"string","maxLength":128}`                                                    |
+| `max_lines`        | No       | `{"default":128,"type":"integer","minimum":64,"maximum":4096}`                                                                                                                                   |
+| `max_size`         | No       | File limit in bytes. Defaults to 65536. This tool caps it at 1 MiB. `{"type":"integer","minimum":16384,"maximum":1048576}`                                                                       |
+| `save_timestamp`   | No       | Add timestamps to the file. Defaults to true with file_name. `{"type":"boolean"}`                                                                                                                |
+| `no_header_paging` | No       | `{"default":true,"type":"boolean"}`                                                                                                                                                              |
+| `confirm_target`   | No       | Repeat the exact device and command confirmation from the preview. `{"type":"string"}`                                                                                                           |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                |
 
 ## manage_cmr_operation
 

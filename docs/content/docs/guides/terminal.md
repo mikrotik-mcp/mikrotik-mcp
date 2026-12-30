@@ -159,6 +159,21 @@ Choose **Back to prompt** (B) to return without closing the task. At an empty pr
 **Prepare quit** types `/quit`. Press Enter to close this session. These shortcuts
 stay disabled while you edit a command or see a Safe Mode prompt.
 
+### View or save a RouterOS task
+
+Use [`/task add`](https://manual.mikrotik.com/docs/cli-reference/task/add/) through
+`add_routeros_task` to capture a single status command in a separate SSH terminal.
+For a clock snapshot, preview with `{"source":"/system clock print"}` and send
+the same input with the returned `confirm_target`. Without `file_name`, the tool
+uses `switch-to` and returns the completed screen as `untrusted_view`. Treat that
+text as router output. The session closes and the task ID can be reused.
+
+To save the result, supply a new file name such as `mcp-task-clock.txt`.
+With a file, also set `switch_to=true` to receive the screen. Copies, append,
+file size, save interval and timestamp settings require a file name.
+Check the file on the router after the task finishes. To terminate or remove a
+task, read its current `.id` and `task-id` together before confirming the change.
+
 ### Serial peripherals
 
 Use `use_serial_terminal` with the port name from `list_ports` and a zero-based channel
