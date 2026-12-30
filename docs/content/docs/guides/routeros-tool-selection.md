@@ -278,6 +278,32 @@ On 6.49.18 and 7.17.2 omit `freeze_frame_interval`, `fetch_changelog` and `propl
 
 `firmware_check` uses the fresh channel response for each device. `firmware_stage` checks the channel and both versions again before download. If they changed, check the device again before staging.
 
+## Follow package download and installation
+
+`firmware_stage` starts a [download](https://manual.mikrotik.com/docs/cli-reference/system/package/update/download/). `firmware_upgrade` with `confirm=true` starts an [installation](https://manual.mikrotik.com/docs/cli-reference/system/package/update/install/) that can reboot the device. Verify backup and recovery access first. Both operations accept `ignore_missing`. Enabling it allows the main RouterOS package to proceed when other packages are missing.
+
+To start a download and sample it once, pass the following to `firmware_stage`
+
+```json
+{
+  "once": true,
+  "as_value": true,
+  "proplist": ["channel", "installed-version", "latest-version", "status"]
+}
+```
+
+Use `duration` with an optional `interval` instead of `once=true` for a bounded window. The same 5 second and 25 interval limits apply. Sampling does not stop the operation. For immediate package operations, `describe_routeros_fields` supports `menu="/system/package/update"` with `operation="download"` or `"install"`. CHR 7.25.3 advertised seven columns and 7.26rc4 also advertised `vrf`. Neither advertised `changelog` for these operations. The tool checks status even when omitted from `proplist`.
+
+An early sample may still show `finding out latest version...`. Inspect `firmware_status` before retrying or installing. After reboot, reconnect and check the installed version. A dropped connection alone cannot confirm installation.
+
+For a scheduled upgrade, omit progress options and provide `schedule_time` as `HH:MM:SS`. With no date, the tool uses the next occurrence on the router clock. An explicit `schedule_date` requires a time and must be in the future. Review an existing `mcp-firmware-upgrade` entry before scheduling another upgrade. The tool checks the router's actual `next-run` on a harmless temporary entry before attaching the install command. If the time differs, it removes only that new entry.
+
+## Check device-mode and license progress
+
+For [device-mode changes](https://manual.mikrotik.com/docs/system-information-and-utilities/device-mode/), set progress options directly on `update_device_mode_features`. Each request can consume an attempt. A sample with `update` reports the pending physical confirmation. The `activation_timeout` window lasts 10 seconds to one day and is independent of the sampling window. A normal reboot cannot confirm the change. Inspect `get_device_mode` before further action.
+
+For [CHR renewal](https://manual.mikrotik.com/docs/cli-reference/system/license/renew/), place progress options inside `manage_chr_license`'s `request` with `action="renew"`. Confirm the system ID and requested level. Only `status` is returned for sampled renewal. Check `get_license` and the account before any retry. Neither device-mode nor license progress supports `proplist`.
+
 ## Check the selected IPv4 next hop
 
 Use `check_ip_route` to ask RouterOS which next hop it selects for one destination. The [route check reference](https://manual.mikrotik.com/docs/cli-reference/ip/route/check/) lists the optional source and three output fields.

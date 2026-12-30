@@ -187,16 +187,19 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/routing/rpki/rpki-check": "prefix group origin-as as-value",
   "/routing/rpki/rpki-query": "group prefix exact as-value",
   "/system/device-mode/update":
-    "mode flagged flagging-enabled scheduler socks fetch pptp l2tp bandwidth-test traffic-gen sniffer ipsec romon proxy hotspot smb email zerotier container install-any-version partitions routerboard activation-timeout",
-  "/system/license/renew": "account password level",
+    "mode flagged flagging-enabled scheduler socks fetch pptp l2tp bandwidth-test traffic-gen sniffer ipsec romon proxy hotspot smb email zerotier container install-any-version partitions routerboard activation-timeout once duration interval freeze-frame-interval as-value without-paging",
+  "/system/license/renew":
+    "account password level once duration interval freeze-frame-interval as-value without-paging",
   "/system/logging/action/clear": "action as-value",
   "/system/package/apply-changes": "ignore-missing",
   "/system/check-installation":
     "once duration interval freeze-frame-interval as-value without-paging",
   "/system/package/update/check-for-updates":
     "fetch-changelog once duration interval freeze-frame-interval as-value without-paging proplist",
-  "/system/package/update/download": "ignore-missing",
-  "/system/package/update/install": "ignore-missing",
+  "/system/package/update/download":
+    "ignore-missing once duration interval freeze-frame-interval as-value without-paging proplist",
+  "/system/package/update/install":
+    "ignore-missing once duration interval freeze-frame-interval as-value without-paging proplist",
   "/system/resource/hardware/authorize": "numbers allow",
   "/system/resource/hardware/usb-power-reset": "duration bus slot",
   "/system/routerboard/usb/power-reset": "duration bus",

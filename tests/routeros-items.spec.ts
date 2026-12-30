@@ -564,6 +564,55 @@ test("fixed read commands advertise only public fields and their native switches
   expect(command).not.toHaveBeenCalled();
 });
 
+test.each([
+  ["/system/package/update", "download", "firmware_stage"],
+  ["/system/package/update", "install", "firmware_upgrade"],
+  ["/system/device-mode", "update", "update_device_mode_features"],
+  ["/system/license", "renew", "manage_chr_license"],
+])("discover %s %s progress without running maintenance", async (menu, operation, tool) => {
+  const path = `${menu}/${operation}`;
+  const transfer = menu === "/system/package/update";
+  const args = { menu, operation };
+  const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", args)));
+  expect(doc.monitor).toMatchObject({ tool, id_required: false });
+  expect(doc.warning).toBeTruthy();
+  expect(cliToolForQuery(path)).toBe(tool);
+  expect(bindings(path, [])[0]?.fields).toEqual(
+    expect.arrayContaining([
+      "once",
+      "duration",
+      "interval",
+      "freeze-frame-interval",
+      "without-paging",
+      "as-value",
+      ...(transfer ? ["ignore-missing", "proplist"] : []),
+    ]),
+  );
+  expect(command).not.toHaveBeenCalled();
+  if (!transfer) {
+    expect(doc.fields).toEqual([{ name: operation === "update" ? "update" : "status" }]);
+    if (operation === "renew")
+      expect(doc.monitor).toMatchObject({
+        selector_key: "system_id",
+        fixed_arguments: { request: { action: "renew", as_value: true } },
+      });
+    expect(await run("describe_routeros_fields", { ...args, live: true })).toMatch(/no proplist/);
+    expect(command).not.toHaveBeenCalled();
+    return;
+  }
+  expect(doc.fields).toHaveLength(8);
+  expect(doc.fields).not.toContainEqual(expect.objectContaining({ name: "changelog" }));
+  command.mockResolvedValueOnce('[{"type":"completion","completion":"status"}]');
+  const live = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { ...args, live: true, field: "status" })),
+  );
+  expect(live.fields).toEqual([{ name: "status", advertised: true, input_key: "proplist" }]);
+  expect(command.mock.calls[0]?.[0]).toContain(`/system package update ${operation} proplist=`);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("system checks advertise fixed installation status and selectable update columns", async () => {
   for (const [menu, operation, tool] of [
     ["/system", "check-installation", "run_routeros_health_check"],

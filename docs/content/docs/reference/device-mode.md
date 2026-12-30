@@ -20,10 +20,16 @@ No tool-specific parameters.
 
 **Request Device Mode Feature Update** · Risk: **dangerous**
 
-Request any RouterOS device-mode feature or mode setting. Changing mode replaces existing per-feature overrides; inspect get_device_mode first. Clearing flagged requires a security audit. Every update needs physical confirmation and a reboot; the command response only confirms a pending request. Read back after confirmation. Unsupported properties depend on RouterOS version and hardware.
+Request any RouterOS device-mode feature or mode setting. Changing mode replaces existing per-feature overrides; inspect get_device_mode first. Clearing flagged requires a security audit. Each update consumes an attempt. A sample can show a pending physical confirmation. A normal reboot cannot confirm it. Read back after confirmation. Unsupported properties depend on RouterOS version and hardware.
 
 | Parameter                         | Required | Definition                                                                                                                                                                        |
 | --------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `once`                            | No       | Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation. `{"type":"boolean"}`                                              |
+| `duration`                        | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                        |
+| `interval`                        | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                               |
+| `freeze_frame_interval`           | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                              |
+| `without_paging`                  | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                      |
+| `as_value`                        | No       | Return a JSON progress sample. Confirm the outcome separately before retrying. `{"type":"boolean"}`                                                                               |
 | `mode`                            | No       | Changes the entire mode and resets prior per-feature overrides; include any overrides to keep in this request. `{"type":"string","enum":["home","basic","advanced","rose"]}`      |
 | `scheduler`                       | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `socks`                           | No       | `{"type":"boolean"}`                                                                                                                                                              |
@@ -44,7 +50,7 @@ Request any RouterOS device-mode feature or mode setting. Changing mode replaces
 | `install_any_version`             | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `partitions`                      | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `routerboard`                     | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `activation_timeout`              | No       | Physical confirmation window, 10 seconds to 1 day (RouterOS duration, e.g. 5m or 00:05:00). `{"type":"string","minLength":1,"maxLength":20}`                                      |
+| `activation_timeout`              | No       | Physical confirmation window, 10 seconds to 1 day (RouterOS duration, e.g. 5m or 00:05:00). `{"type":"string"}`                                                                   |
 | `flagging_enabled`                | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `flagged`                         | No       | Set false only after a security audit of the router configuration. `{"type":"boolean"}`                                                                                           |
 | `confirm_mode_resets_overrides`   | No       | Required with mode: existing per-feature overrides will be reset unless included in this request. `{"type":"boolean","const":true}`                                               |

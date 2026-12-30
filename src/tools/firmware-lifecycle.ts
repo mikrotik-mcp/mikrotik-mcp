@@ -5,11 +5,21 @@
  * Zero-touch RouterOS upgrade pipeline: discover available releases, compare
  * against running versions, stage packages, capture pre-upgrade health
  * snapshots, execute upgrades (with optional maintenance-window scheduling),
- * and verify post-upgrade health — leveraging RouterOS's built-in fallback
- * mechanism for automatic reversion on failure.
+ * and verify post-upgrade health after reconnecting.
  */
 import { packageUpdateChannel } from "../core/schema";
-import { checkUpdates, ignoreMissingDescription, unverifiedUpdateCheck } from "./_update-check";
+import {
+  checkUpdates,
+  ignoreMissingDescription,
+  unverifiedUpdateCheck,
+  transferOptions,
+  applyProgress,
+  progressResult,
+  rejectedProgress,
+} from "./_update-check";
+import { packageProgressFields } from "../core/routeros-menus";
+import { hasMonitorOptions } from "./_monitor";
+import { schedulerDate } from "./scheduler";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
@@ -33,7 +43,7 @@ import type { ToolModule } from "../core/registry";
 import { listDevices, resolveDeviceName } from "../core/runtime";
 import { invalidateCapabilities } from "../core/capability-cache";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
-import { parseKeyValues, parseRecords } from "../core/routeros-parse";
+import { parseKeyValues, parseRecords, parseRouterosDate } from "../core/routeros-parse";
 import { safe } from "../utils/safe-exec";
 
 /** Parse `/system package print` into PackageInfo[]. */
@@ -71,10 +81,20 @@ function parseUpdateInfo(raw: string): UpdateInfo | null {
   const latest = kv["latest-version"] ?? "";
   const status = (kv.status ?? "").toLowerCase();
   // A "once" check can return while the channel is still being queried.
-  if (!installed || !latest || /finding out|checking|error|failed|unavailable/.test(status))
+  if (
+    !installed ||
+    !latest ||
+    !kv.channel ||
+    rejectedProgress(raw) ||
+    !(
+      installed === latest
+        ? /already up[ -]to[ -]date|already running the latest/i
+        : /^(?:new version is available|downloaded)\b/i
+    ).test(status)
+  )
     return null;
   return {
-    channel: kv.channel ?? "unknown",
+    channel: kv.channel,
     installedVersion: installed,
     latestVersion: latest,
     updateAvailable: latest !== installed,
@@ -86,8 +106,7 @@ async function freshUpdate(ctx: ToolContext) {
   const check = await checkUpdates(ctx);
   if (looksLikeError(check) || unverifiedUpdateCheck(check) || !/^\s*status:\s*\S/im.test(check))
     return null;
-  const info = parseUpdateInfo(check);
-  return info?.channel === "unknown" ? null : info;
+  return parseUpdateInfo(check);
 }
 
 /** Fetch full firmware state from a device. */
@@ -252,8 +271,9 @@ export const firmwareLifecycleTools: ToolModule = [
       "Use after `firmware_check` confirms an update is available. " +
       "Once staged, use `firmware_upgrade` to install during a maintenance window. " +
       "The download runs in the background on the device; re-run `firmware_status` to " +
-      "verify the download completed.",
+      "verify the download completed. With progress options, return the requested sample instead of claiming packages are staged.",
     inputSchema: {
+      ...transferOptions,
       ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
       channel: packageUpdateChannel
         .optional()
@@ -264,6 +284,12 @@ export const firmwareLifecycleTools: ToolModule = [
     async handler(a, ctx) {
       const device = resolveDeviceName(ctx.device);
       ctx.info(`Staging firmware on '${device}'`);
+      const download = new Cmd("/system package update download").bool(
+        "ignore-missing",
+        a.ignore_missing,
+      );
+      const invalid = applyProgress(download, a);
+      if (invalid) return invalid;
 
       if (a.channel) {
         const chResult = await executeMikrotikCommand(
@@ -297,23 +323,25 @@ export const firmwareLifecycleTools: ToolModule = [
         );
       }
 
-      // Download packages
-      const download = new Cmd("/system package update download").bool(
-        "ignore-missing",
-        a.ignore_missing,
-      );
-      const dlResult = await executeMikrotikCommand(download.build(), ctx);
-
-      if (looksLikeError(dlResult)) {
-        return `Failed to download update packages: ${dlResult}`;
-      }
+      const dlResult = await executeMikrotikCommand(
+        a.as_value ? download.jsonResult(true) : download.build(),
+        ctx,
+      ).catch(() => undefined);
+      const failure =
+        "Error: Failed to download update packages or verify progress. Inspect firmware_status before retrying.";
+      if (dlResult === undefined || looksLikeError(dlResult) || rejectedProgress(dlResult))
+        return failure;
+      if (hasMonitorOptions(a))
+        return progressResult(dlResult, a, "status", failure, packageProgressFields.split(" "));
 
       // Verify download status
       const postRaw = await safe("/system package update print", ctx);
       const postStatus = parseKeyValues(postRaw);
       if (
+        rejectedProgress(postRaw) ||
         !/^downloaded\b/i.test(postStatus.status ?? "") ||
         postStatus.channel !== updateInfo.channel ||
+        postStatus["installed-version"] !== updateInfo.installedVersion ||
         postStatus["latest-version"] !== updateInfo.latestVersion
       )
         return "Error: Package download was not confirmed. Inspect firmware_status before installing.";
@@ -345,17 +373,17 @@ export const firmwareLifecycleTools: ToolModule = [
       "Execute the RouterOS upgrade pipeline on a device. Takes a pre-upgrade health " +
       "snapshot, installs staged packages (device reboots automatically), and optionally " +
       "schedules the upgrade for a future maintenance window. " +
-      "RouterOS has a built-in fallback mechanism: if the device fails to boot after an " +
-      "upgrade, it automatically reverts to the previous firmware. " +
+      "Prepare backups and independent recovery first. Progress samples are for immediate installs only and do not verify reboot. " +
       "Use `firmware_check` first to verify an update is available, and `firmware_stage` " +
       "to pre-download packages. After the device reboots, use `firmware_status` to " +
       "verify the upgrade and run the post-upgrade health comparison. " +
-      "Requires `confirm=true` — the device WILL REBOOT and be offline for 1-3 minutes.",
+      "Requires `confirm=true`. Expect downtime. Verify the target version after reconnecting.",
     inputSchema: {
       confirm: z.boolean().describe("Must be true to execute the upgrade. Device will reboot."),
+      ...transferOptions,
       ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
-      schedule_time: z
-        .string()
+      schedule_time: z.iso
+        .time({ precision: 0 })
         .optional()
         .describe(
           "Schedule the upgrade for a future time instead of immediate execution. " +
@@ -363,17 +391,17 @@ export const firmwareLifecycleTools: ToolModule = [
         ),
       schedule_date: z
         .string()
+        .refine(schedulerDate, "Use a valid calendar date from 1970-01-01 through 2106-02-07.")
         .optional()
         .describe(
-          "Date for scheduled upgrade. Format: 'jan/01/2026'. " +
+          "Requires schedule_time. Use YYYY-MM-DD or mmm/DD/YYYY. " +
             "Omit to use today (or the next occurrence of schedule_time).",
         ),
       upgrade_routerboard: z
         .boolean()
         .default(false)
         .describe(
-          "Also upgrade RouterBOARD firmware after RouterOS upgrade " +
-            "(`/system routerboard upgrade`). Requires a second reboot.",
+          "Request a RouterBOARD firmware upgrade before starting the RouterOS installation. Verify both versions after reboot.",
         ),
       capture_health: z
         .boolean()
@@ -387,6 +415,16 @@ export const firmwareLifecycleTools: ToolModule = [
       const device = resolveDeviceName(ctx.device);
       ctx.info(`Firmware upgrade on '${device}'`);
 
+      if (a.schedule_date !== undefined && !a.schedule_time)
+        return "Error: schedule_date requires schedule_time. No immediate installation requested.";
+      if (a.schedule_time && hasMonitorOptions(a))
+        return "Error: Scheduled installs cannot return progress. Omit sampling options.";
+      const installCommand = new Cmd("/system package update install").bool(
+        "ignore-missing",
+        a.ignore_missing,
+      );
+      const invalid = applyProgress(installCommand, a);
+      if (invalid) return invalid;
       // Verify update is available
       const updateRaw = await safe("/system package update print", ctx);
       const updateInfo = parseUpdateInfo(updateRaw);
@@ -414,31 +452,45 @@ export const firmwareLifecycleTools: ToolModule = [
       }
 
       // Scheduled upgrade
-      const installCommand = new Cmd("/system package update install")
-        .bool("ignore-missing", a.ignore_missing)
-        .build();
       if (a.schedule_time) {
         ctx.info(`Scheduling upgrade for ${a.schedule_time}`);
         const schedulerName = "mcp-firmware-upgrade";
 
         // Build the upgrade script
-        let script = installCommand;
+        let script = installCommand.build();
         if (a.upgrade_routerboard) {
           script = `:delay 3s; /system routerboard upgrade; :delay 2s; ${script}`;
         }
 
-        // Remove any existing upgrade scheduler
-        await executeMikrotikCommand(
-          `/system scheduler remove [find name=${quoted(schedulerName)}]`,
+        const schedule = new Cmd("/system scheduler print count-only where").set(
+          "name",
+          schedulerName,
+        );
+        if ((await executeMikrotikCommand(schedule.build(), ctx)).trim() !== "0")
+          return "Error: Cannot confirm a free upgrade schedule name. Review mcp-firmware-upgrade before scheduling.";
+
+        const clock = await safe(
+          ':put ([/system clock get date]." ".[/system clock get time])',
           ctx,
         );
+        const now = parseRouterosDate(clock);
+        if (now === null) return "Error: Cannot verify the router clock. No upgrade scheduled.";
+        const day = a.schedule_date
+          ? schedulerDate(a.schedule_date)
+          : new Date(now).toISOString().slice(0, 10);
+        if (!day) return "Error: Invalid upgrade date.";
+        let target = parseRouterosDate(`${day} ${a.schedule_time}`);
+        if (target === null || (a.schedule_date && target <= now))
+          return "Error: Choose a future maintenance window on the router clock.";
+        if (target <= now) target += 86400000;
+        const expected = new Date(target).toISOString().slice(0, 19).replace("T", " ");
 
-        // Create the scheduler
+        // A stored start-date can be correct even when next-run wraps to an earlier year.
         const cmd = new Cmd("/system scheduler add")
           .set("name", schedulerName)
-          .set("on-event", script)
+          .set("on-event", ":put 0")
           .set("start-time", a.schedule_time)
-          .opt("start-date", a.schedule_date)
+          .set("start-date", expected.slice(0, 10))
           .set("interval", "0")
           .set("policy", "ftp,reboot,read,write,policy,test,password,sniff,sensitive,romon")
           .set(
@@ -447,24 +499,27 @@ export const firmwareLifecycleTools: ToolModule = [
           )
           .build();
 
-        const schResult = await executeMikrotikCommand(cmd, ctx);
-        if (looksLikeError(schResult)) {
-          return `Failed to schedule upgrade: ${schResult}`;
-        }
-
+        const nextRun = `[:tostr [/system scheduler get $slot next-run]]=${quoted(expected)}`;
+        const attach = new Cmd("/system scheduler set $slot").set("on-event", script);
+        const scheduleCommand = new Cmd(`:local slot [${cmd}];`)
+          .raw(`:if (${nextRun}) do={ ${attach.build()} };`)
+          .raw(
+            `:if ((${nextRun}) && ([/system scheduler get $slot on-event]=${quoted(script)})) do={ :put "scheduled" } else={ /system scheduler remove $slot; :put "mismatch" }`,
+          );
+        const schResult = await safe(scheduleCommand.build(), ctx);
+        if (schResult.trim() !== "scheduled")
+          return "Error: Failed to schedule the verified window. Inspect mcp-firmware-upgrade before retrying.";
         lines.push(`FIRMWARE UPGRADE SCHEDULED — ${device}`);
         lines.push("");
         lines.push(`  Upgrade:     ${updateInfo.installedVersion} → ${updateInfo.latestVersion}`);
         lines.push(`  Channel:     ${updateInfo.channel}`);
-        lines.push(
-          `  Scheduled:   ${a.schedule_time}${a.schedule_date ? ` on ${a.schedule_date}` : ""}`,
-        );
+        lines.push(`  Scheduled:   ${expected} (router clock)`);
         lines.push(`  Scheduler:   ${schedulerName}`);
         if (a.upgrade_routerboard) {
           lines.push(`  RouterBOARD: Will also upgrade board firmware`);
         }
         lines.push("");
-        lines.push("The device will reboot at the scheduled time.");
+        lines.push("The upgrade is scheduled. Verify the installed version after reboot.");
         lines.push("To cancel: remove the scheduler entry named 'mcp-firmware-upgrade'.");
         lines.push("After reboot: use `firmware_status` with `post_check=true` to verify health.");
 
@@ -492,20 +547,31 @@ export const firmwareLifecycleTools: ToolModule = [
 
       // Execute the upgrade — this triggers a reboot
       ctx.info("Installing firmware update (device will reboot)");
-      const install = await executeMikrotikCommand(installCommand, ctx);
-      if (looksLikeError(install) || /status:\s*(error|failed)/i.test(install))
-        return `Error: RouterOS rejected the package installation: ${install}`;
+      const install = await executeMikrotikCommand(
+        a.as_value ? installCommand.jsonResult(true) : installCommand.build(),
+        ctx,
+      ).catch(() => undefined);
+      if (install === undefined) {
+        invalidateCapabilities(ctx.device);
+        return "Error: Installation outcome unknown. Reconnect and verify firmware_status before retrying.";
+      }
+      if (looksLikeError(install) || rejectedProgress(install))
+        return "Error: RouterOS rejected the package installation. Inspect firmware_status before retrying.";
 
       // The version, and possibly the package set, are about to change — drop
       // the cached capability probe so the next call reprobes rather than gating
       // on facts from the previous firmware.
       invalidateCapabilities(ctx.device);
 
-      lines.push("  UPGRADE INITIATED — device is rebooting.");
-      lines.push("  The device will be offline for 1-3 minutes.");
-      lines.push("");
-      lines.push("  RouterOS built-in fallback: if the device fails to boot with the new");
-      lines.push("  firmware, it will automatically revert to the previous version.");
+      if (hasMonitorOptions(a))
+        return progressResult(
+          install,
+          a,
+          "status",
+          "Error: Installation progress unconfirmed. Reconnect and verify firmware_status before retrying.",
+          packageProgressFields.split(" "),
+        );
+      lines.push("  UPGRADE INITIATED — reboot and installed version are unconfirmed.");
       lines.push("");
       lines.push("  After the device comes back online:");
       lines.push("  1. Run `firmware_status` to verify the new version");

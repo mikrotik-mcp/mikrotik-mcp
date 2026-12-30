@@ -339,7 +339,9 @@ function fixture(name: string) {
   if (name === "add_ipv6_address_list_entry") input.address = "2001:db8::1";
   if (/^create_(l2tp|sstp|pptp)_client$/.test(name)) input.password = "fixture-password";
   // An update with no optional fields stops before contacting RouterOS.
-  if (/^(update_|set_)/.test(name)) {
+  // Keep the background device-mode request separate from mutually exclusive sampling options.
+  if (name === "update_device_mode_features") input.scheduler = true;
+  else if (/^(update_|set_)/.test(name)) {
     for (const [key, field] of Object.entries(tool.inputSchema ?? {})) {
       if (field instanceof z.ZodOptional && key !== "unset" && key !== "device") {
         const value = field.safeParse(synthValue(field.unwrap() as z.ZodTypeAny, key));

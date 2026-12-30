@@ -3,7 +3,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, hasConsoleError, isEmpty } from "../core/routeros";
 import { z } from "zod";
 import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
-import { summaryFields } from "../core/routeros-menus";
+import { packageProgressFields, summaryFields } from "../core/routeros-menus";
 import { monitorOptions, monitorJSON, monitorTiming, hasMonitorOptions } from "./_monitor";
 import { redactSecrets } from "../utils/redact-secrets";
 
@@ -23,6 +23,91 @@ export const checkOptions = {
     "Return one JSON status object, including the last sample for a timed check.",
   ),
 };
+export const progressOptions = {
+  ...checkOptions,
+  once: monitorOptions.once.describe(
+    "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+  ),
+  as_value: monitorOptions.as_value.describe(
+    "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+  ),
+};
+export const transferOptions = {
+  ...progressOptions,
+  proplist: z
+    .array(z.enum(packageProgressFields.split(" ")))
+    .min(1)
+    .max(8)
+    .optional()
+    .describe(
+      "Distinct progress columns for immediate download or install. Status is always checked. No changelog.",
+    ),
+};
+type Progress = z.infer<z.ZodObject<typeof transferOptions>>;
+
+/** Limit observation of a single maintenance request without resubmitting the operation. */
+export function applyProgress(cmd: Cmd, a: Progress) {
+  if (!hasMonitorOptions(a)) return;
+  if (a.duration ? a.once : a.once === false || a.interval !== undefined)
+    return "Error: Choose one sample or supply duration for repeated progress.";
+  if (a.proplist && new Set(a.proplist).size !== a.proplist.length)
+    return "Error: Choose distinct progress columns.";
+  const timing = monitorTiming(a.duration, a.interval, a.freeze_frame_interval);
+  if (typeof timing === "string") return timing;
+  const fields = a.proplist && [...new Set([...a.proplist, "status"])];
+  cmd
+    .raw(a.duration ? undefined : "once")
+    .opt("duration", timing.windowMs && `${timing.windowMs}ms`)
+    .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
+    .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
+    .raw(a.without_paging ? "without-paging" : undefined)
+    .raw(a.as_value ? "as-value" : undefined)
+    .opt("proplist", fields?.join(","));
+}
+
+const progressError =
+  /\b(?:error|failed|failure|unavailable|rejected|cancelled|canceled|could not|unable to|not enough|interrupted|denied)\b/i;
+
+/** Check native status lines before treating the operation as accepted. */
+export function rejectedProgress(text: string) {
+  return text.split(/\r?\n/).some((line) => /^\s*status:/i.test(line) && progressError.test(line));
+}
+
+/** Keep failures visible even when the caller requests only version columns. */
+export function progressResult(
+  raw: string,
+  a: Progress,
+  field: "status" | "update",
+  failure: string,
+  columns: string[] = [field],
+  secrets: string[] = [],
+) {
+  if (hasConsoleError(raw) || !raw.trim()) return failure;
+  const rejected = (status: string) =>
+    !status.trim() ||
+    progressError.test(status) ||
+    secrets.some((secret) => status.includes(secret));
+  if (!a.as_value) {
+    const lines = raw.trim().split(/\r?\n/);
+    const status = lines.filter((line) => line.trimStart().startsWith(`${field}:`));
+    if (!status.length || status.some((line) => rejected(line.slice(line.indexOf(":") + 1))))
+      return failure;
+    const visible = lines
+      .filter((line) => (a.proplist ?? columns).includes(line.split(":", 1)[0]!.trim()))
+      .join("\n")
+      .trim();
+    return visible ? redactSecrets(visible).slice(0, 4096) : failure;
+  }
+  try {
+    const value = z.string().parse(JSON.parse(raw)?.[field]);
+    if (rejected(value)) return failure;
+    const result = monitorJSON(raw, a.proplist ?? columns, failure);
+    return result.length <= 4096 ? result : failure;
+  } catch {
+    return failure;
+  }
+}
+
 export const updateOptions = {
   ...checkOptions,
   fetch_changelog: z

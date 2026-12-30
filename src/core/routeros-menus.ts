@@ -881,6 +881,8 @@ export const fixedReadFields: Readonly<
     { values: string; selector?: string; mode?: string; operation?: "test" | "wizard" }
   >
 > = {
+  "/system/license/renew": { values: "status", selector: "system_id" },
+  "/system/device-mode/update": { values: "update" },
   "/interface/lte/at-chat": { values: "output", selector: "id" },
   "/interface/ppp-client/at-chat": { values: "output", selector: "id" },
   "/interface/lte/esim/esim-id": { values: "eid", selector: "id" },
@@ -955,6 +957,8 @@ export const wifiHistoryFields: Readonly<Record<string, { values: string; defaul
 };
 
 // Each diagnostic verb exposes its own public columns and selection rules.
+export const packageProgressFields =
+  "channel mode check-certificate ip-version vrf installed-version latest-version status";
 export const summaryFields: Readonly<
   Record<
     string,
@@ -1004,8 +1008,7 @@ export const summaryFields: Readonly<
   "/system": { operation: "check-installation", values: "status" },
   "/system/package/update": {
     operation: "check-for-updates",
-    values:
-      "channel mode check-certificate ip-version vrf installed-version latest-version status changelog",
+    values: `${packageProgressFields} changelog`,
   },
   "/ip/route": { operation: "check", values: "status interface nexthop" },
   "/system/ntp": {

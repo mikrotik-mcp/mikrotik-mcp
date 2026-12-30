@@ -30,6 +30,9 @@ beforeEach(() => {
   );
   command.mockReset();
   command.mockImplementation(async (text) => {
+    if (text.startsWith("/system scheduler print count-only")) return "0";
+    if (text.includes("clock get date")) return "2026-10-24 20:12:34";
+    if (text.startsWith(":local slot [")) return "scheduled";
     if (text === "/system resource print")
       return "version: 7.20\narchitecture-name: arm64\nboard-name: lab\nuptime: 1d\ncpu-load: 12\nfree-memory: 536870912\ntotal-memory: 1073741824";
     if (text === "/system package print detail")
@@ -177,13 +180,17 @@ test("scheduled upgrade captures health and creates one scheduler entry", async 
   expect(result).toContain("FIRMWARE UPGRADE SCHEDULED");
   expect(result).toContain("PRE-UPGRADE HEALTH SNAPSHOT");
   const issued = command.mock.calls.map(([text]) => text);
-  expect(issued.some((text) => text.includes("/system scheduler remove"))).toBe(true);
+  expect(issued.some((text) => text.includes("/system scheduler remove [find"))).toBe(false);
   expect(
     issued.some(
       (text) =>
         text.includes("/system scheduler add") &&
         text.includes("03:00:00") &&
-        text.includes("oct/25/2026"),
+        text.includes('on-event=":put 0"') &&
+        text.includes("start-date=2026-10-25") &&
+        text.includes('get $slot next-run]]="2026-10-25 03:00:00"') &&
+        text.includes("scheduler set $slot on-event=") &&
+        text.includes("scheduler remove $slot"),
     ),
   ).toBe(true);
   expect(issued).not.toContain("/system package update install");
@@ -210,10 +217,109 @@ test("package selection reaches the download and both install paths", async () =
   await tool("firmware_upgrade").handler(input, ctx);
   const issued = command.mock.calls.map(([text]) => text);
   expect(issued).toContain("/system package update download ignore-missing=no");
-  expect(issued.find((text) => text.startsWith("/system scheduler add"))).toContain(
+  expect(issued.find((text) => text.includes("/system scheduler add"))).toContain(
     "/system package update install ignore-missing=yes",
   );
   expect(issued).toContain("/system package update install ignore-missing=yes");
+});
+
+test.each([
+  ["firmware_stage", "download"],
+  ["firmware_upgrade", "install"],
+])("%s samples only one package request and checks hidden status", async (name, verb) => {
+  const t = tool(name);
+  const parse = (options: Record<string, unknown>) =>
+    z.object(t.inputSchema!).parse({ confirm: true, capture_health: false, ...options }) as never;
+  for (const options of [
+    { once: true, duration: "1s" },
+    { interval: "200ms" },
+    { duration: "1s", interval: "20ms" },
+    { proplist: ["status", "status"] },
+  ]) {
+    expect(await t.handler(parse({ ...options, channel: "testing" }), ctx)).toMatch(/^Error/);
+  }
+  expect(() => parse({ proplist: ["changelog"] })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const original = command.getMockImplementation()!;
+  const prefix = `/system package update ${verb}`;
+  let reply = '{"status":"finding out latest version...","channel":"stable","secret":"hide"}';
+  command.mockImplementation(async (c, context) =>
+    c.includes(prefix) ? reply : original(c, context),
+  );
+  const options = parse({
+    as_value: true,
+    ignore_missing: false,
+    duration: "0.5s",
+    interval: "200ms",
+    freeze_frame_interval: "200ms",
+    without_paging: true,
+    proplist: ["channel"],
+  });
+  expect(await t.handler(options, ctx)).toBe('{"channel":"stable"}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    `${prefix} ignore-missing=no duration=500ms interval=200ms freeze-frame-interval=200ms without-paging as-value proplist=channel,status]]`,
+  );
+  for (const bad of [
+    '{"status":"ERROR: could not resolve dns name","channel":"stable"}',
+    '{"channel":"stable"}',
+    "[]",
+  ]) {
+    reply = bad;
+    expect(await t.handler(options, ctx)).toMatch(/^Error/);
+  }
+  reply = "channel: stable\r\n status: finding out latest version...";
+  expect(await t.handler(parse({ once: true, proplist: ["channel"] }), ctx)).toBe(
+    "channel: stable",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toBe(`${prefix} once proplist=channel,status`);
+  expect(command.mock.calls.filter(([c]) => c.includes(prefix))).toHaveLength(5);
+});
+
+test("firmware scheduling cannot fall through to immediate install or overwrite another window", async () => {
+  const t = tool("firmware_upgrade");
+  const schema = z.object(t.inputSchema!);
+  const run = (opts: Record<string, unknown>) =>
+    t.handler(schema.parse({ confirm: true, capture_health: false, ...opts }) as never, ctx);
+  for (const args of [
+    { schedule_time: "24:00:00" },
+    { schedule_time: "" },
+    { schedule_date: "2026-02-29" },
+  ])
+    expect(() => run(args)).toThrow();
+  expect(await run({ schedule_date: "2026-12-24" })).toContain("requires schedule_time");
+  const schedule_time = "01:30:00";
+  expect(await run({ schedule_time, as_value: true })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  expect(await run({ schedule_time, schedule_date: "oct/24/2026" })).toContain("future");
+  command.mockResolvedValueOnce(available).mockResolvedValueOnce("1");
+  expect(await run({ schedule_time })).toContain("free upgrade schedule name");
+  expect(
+    command.mock.calls.some(
+      ([c]) =>
+        c.includes("scheduler add") ||
+        c.includes("update install") ||
+        c.includes("scheduler remove"),
+    ),
+  ).toBe(false);
+  expect(await run({ schedule_time })).toContain("2026-10-25 01:30:00");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("start-date=2026-10-25");
+  const previous = command.getMockImplementation()!;
+  command.mockImplementation(async (c, context) =>
+    c.includes("scheduler add") ? "mismatch" : previous(c, context),
+  );
+  expect(await run({ schedule_time, schedule_date: "2028-12-30" })).toContain("Failed to schedule");
+});
+
+test("incomplete download and lost installation replies cannot confirm a reboot", async () => {
+  const t = tool("firmware_upgrade");
+  const run = () => t.handler({ confirm: true, capture_health: false }, ctx);
+  for (const status of ["downloading 1%", "interrupted", "not enough disk space", "unknown", ""]) {
+    command.mockResolvedValueOnce(available.replace("New version is available", status));
+    expect(await run()).toContain("No verified update");
+  }
+  command.mockResolvedValueOnce(available).mockRejectedValueOnce(new Error("SSH closed"));
+  expect(await run()).toContain("outcome unknown");
+  expect(command.mock.calls.filter(([c]) => c.includes("update install"))).toHaveLength(1);
 });
 
 test("post-upgrade status compares versions and reports pending RouterBOARD firmware", async () => {
@@ -289,12 +395,11 @@ test("incomplete or missing firmware inventories do not fabricate versions", asy
   }
 });
 test("the scheduler can reject an upgrade and RouterBOOT warnings remain visible", async () => {
-  command.mockImplementation(async (text) =>
-    text.includes("update print")
-      ? available
-      : text.includes("scheduler add") || text.includes("routerboard upgrade")
-        ? "failure: denied"
-        : "",
+  const previous = command.getMockImplementation()!;
+  command.mockImplementation(async (text, context) =>
+    text.includes("scheduler add") || text.includes("routerboard upgrade")
+      ? "failure: denied"
+      : previous(text, context),
   );
   const upgrade = tool("firmware_upgrade");
   expect(await upgrade.handler({ confirm: true, schedule_time: "01:00:00" }, ctx)).toContain(

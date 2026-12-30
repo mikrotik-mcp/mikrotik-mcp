@@ -1,5 +1,8 @@
 /** RouterOS device-mode capabilities; updates require physical confirmation. */
 import { z } from "zod";
+import { wholeSecondTimer } from "../core/schema";
+import { hasMonitorOptions } from "./_monitor";
+import { progressOptions, applyProgress, progressResult } from "./_update-check";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -22,8 +25,9 @@ export const deviceModeTools: ToolModule = [
     title: "Request Device Mode Feature Update",
     annotations: DANGEROUS,
     description:
-      "Request any RouterOS device-mode feature or mode setting. Changing mode replaces existing per-feature overrides; inspect get_device_mode first. Clearing flagged requires a security audit. Every update needs physical confirmation and a reboot; the command response only confirms a pending request. Read back after confirmation. Unsupported properties depend on RouterOS version and hardware.",
+      "Request any RouterOS device-mode feature or mode setting. Changing mode replaces existing per-feature overrides; inspect get_device_mode first. Clearing flagged requires a security audit. Each update consumes an attempt. A sample can show a pending physical confirmation. A normal reboot cannot confirm it. Read back after confirmation. Unsupported properties depend on RouterOS version and hardware.",
     inputSchema: {
+      ...progressOptions,
       mode: z
         .enum(["home", "basic", "advanced", "rose"])
         .optional()
@@ -49,10 +53,7 @@ export const deviceModeTools: ToolModule = [
       install_any_version: z.boolean().optional(),
       partitions: z.boolean().optional(),
       routerboard: z.boolean().optional(),
-      activation_timeout: z
-        .string()
-        .min(1)
-        .max(20)
+      activation_timeout: wholeSecondTimer("5m", 10, 86400)
         .optional()
         .describe(
           "Physical confirmation window, 10 seconds to 1 day (RouterOS duration, e.g. 5m or 00:05:00).",
@@ -103,11 +104,29 @@ export const deviceModeTools: ToolModule = [
         .bool("container", a.container)
         .bool("install-any-version", a.install_any_version)
         .bool("partitions", a.partitions)
-        .bool("routerboard", a.routerboard)
+        .bool("routerboard", a.routerboard);
+      if (
+        cmd.build() === "/system device-mode update" &&
+        a.flagging_enabled === undefined &&
+        a.flagged === undefined
+      )
+        return "No feature changes specified.";
+      cmd
         .opt("activation-timeout", a.activation_timeout)
         .bool("flagging-enabled", a.flagging_enabled)
         .bool("flagged", a.flagged);
-      if (cmd.build() === "/system device-mode update") return "No feature changes specified.";
+      if (hasMonitorOptions(a)) {
+        const invalid = applyProgress(cmd, a);
+        if (invalid) return invalid;
+        const failure =
+          "Error: Could not verify pending device-mode progress. Inspect get_device_mode before retrying.";
+        const raw = await executeMikrotikCommand(
+          a.as_value ? cmd.jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 12000 },
+        ).catch(() => "");
+        return progressResult(raw, a, "update", failure);
+      }
       // The update holds SSH open until physical confirmation or expiry. Only
       // report a pending request when this exact job survived validation.
       const request = new Cmd(":local job [:execute {")

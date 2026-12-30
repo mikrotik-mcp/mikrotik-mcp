@@ -71,19 +71,20 @@ async function scriptMatches(
 const second = 1_000_000_000n;
 const day = 86400n * second;
 const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-function validStartDate(value: string) {
+/** Reject dates RouterOS would roll forward into another maintenance window. */
+export function schedulerDate(value: string) {
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
   const old = /^([a-z]{3})\/(\d{1,2})\/(\d{4})$/i.exec(value);
-  if (!iso && !old) return false;
+  if (!iso && !old) return;
   const year = iso ? iso[1] : old![3];
   const month = iso ? iso[2] : String(months.indexOf(old![1].toLowerCase()) + 1);
   const date = iso ? iso[3] : old![2];
   const normalized = `${year}-${month.padStart(2, "0")}-${date.padStart(2, "0")}`;
-  return (
-    normalized >= "1970-01-01" &&
+  return normalized >= "1970-01-01" &&
     normalized <= "2106-02-07" &&
     z.iso.date().safeParse(normalized).success
-  );
+    ? normalized
+    : undefined;
 }
 const scheduleFields = {
   days: z
@@ -124,7 +125,7 @@ const scheduleFields = {
   start_date: z
     .string()
     .trim()
-    .refine(validStartDate, "Use a calendar date from 1970-01-01 through 2106-02-07.")
+    .refine(schedulerDate, "Use a calendar date from 1970-01-01 through 2106-02-07.")
     .optional()
     .describe(
       "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028. Omit for startup.",

@@ -215,6 +215,41 @@ test("CHR ID changes require a never-licensed free instance and a matching ID", 
   expect(await run("manage_chr_license", input)).toContain("submitted");
   expect(command.mock.calls.at(-1)?.[0]).toBe("/system license generate-new-id");
 });
+test("CHR renewal returns only status after confirming the ID and level", async () => {
+  const base = { system_id: "abc123", confirm_target: "renew abc123 p1" };
+  const request = { action: "renew", account: "lab@example.org", password: "PRIVATE", level: "p1" };
+  const renew = (opts: Record<string, unknown>) =>
+    run("manage_chr_license", { ...base, request: { ...request, ...opts } });
+  expect(await renew({ once: true, duration: "1s" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const reply = (value: string) =>
+    command
+      .mockResolvedValueOnce('{"system-id":"abc123","level":"free"}')
+      .mockResolvedValueOnce(value);
+  reply('{"status":"contacting","account":"lab@example.org","password":"PRIVATE"}');
+  expect(
+    await renew({
+      duration: "1s",
+      interval: "0.5s",
+      without_paging: true,
+      freeze_frame_interval: "200ms",
+      as_value: true,
+    }),
+  ).toBe('{"status":"contacting"}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "level=p1 duration=1000ms interval=500ms freeze-frame-interval=200ms without-paging as-value",
+  );
+  reply("account: lab@example.org\nstatus: contacting\npassword: PRIVATE");
+  expect(await renew({ once: true })).toBe("status: contacting");
+  for (const status of ["PRIVATE", "lab@example.org", "failed", ""]) {
+    reply(JSON.stringify({ status }));
+    const result = await renew({ as_value: true });
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toMatch(/PRIVATE|lab@example/);
+  }
+  expect(command).toHaveBeenCalledTimes(12);
+});
+
 test("renewal does not echo credential or transport failures", async () => {
   const input = {
     request: { action: "renew", account: "example", password: "private", level: "p1" },

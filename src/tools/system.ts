@@ -12,6 +12,10 @@ import { addSelectors } from "./_create-rule";
 import { inspectArguments } from "./_checked-write";
 import {
   checkOptions,
+  progressOptions,
+  applyProgress,
+  progressResult,
+  rejectedProgress,
   updateOptions,
   readSystemCheck,
   ignoreMissingDescription,
@@ -815,6 +819,7 @@ export const systemTools: ToolModule = [
         }),
         z.strictObject({
           action: z.literal("renew"),
+          ...progressOptions,
           account: z.string().trim().min(1).max(254),
           password: z.string().min(1).max(512),
           level: z.enum(["p1", "p10", "p-unlimited"]),
@@ -834,6 +839,16 @@ export const systemTools: ToolModule = [
         [r.action, a.system_id, init ? undefined : r.level].filter(Boolean).join(" ")
       )
         return "Error: Confirm action and license target.";
+      const cmd = init
+        ? new Cmd("/system license generate-new-id")
+        : new Cmd("/system license renew")
+            .set("account", r.account)
+            .set("password", r.password)
+            .set("level", r.level);
+      if (!init) {
+        const invalid = applyProgress(cmd, r);
+        if (invalid) return invalid;
+      }
       const read = new Cmd("/system license print as-value").jsonResult(true);
       try {
         const raw = await executeMikrotikCommand(read, ctx);
@@ -843,14 +858,16 @@ export const systemTools: ToolModule = [
         if (status["system-id"] !== a.system_id) return "Error: CHR ID changed or unavailable.";
         if (init && (status.level.toLowerCase() !== "free" || !r.never_licensed_clone))
           return "Error: Only a new free CHR clone is eligible.";
-        const cmd = init
-          ? new Cmd("/system license generate-new-id")
-          : new Cmd("/system license renew")
-              .set("account", r.account)
-              .set("password", r.password)
-              .set("level", r.level);
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
-        if (looksLikeError(result)) return "Error: License request rejected.";
+        const result = await executeMikrotikCommand(
+          !init && r.as_value ? cmd.jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 60000 },
+        );
+        const failure =
+          "Error: License request rejected or unconfirmed. Verify account status before retrying.";
+        if (looksLikeError(result) || rejectedProgress(result)) return failure;
+        if (!init && hasMonitorOptions(r))
+          return progressResult(result, r, "status", failure, ["status"], [r.account, r.password]);
         return "Request submitted. Inspect get_license and the account before any retry.";
       } catch {
         return "Error: CHR request unconfirmed. Verify license and account status before retrying.";

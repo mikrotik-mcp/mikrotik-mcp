@@ -201,6 +201,7 @@ import {
   fixedReadFields,
   wifiHistoryFields,
   radioScanFields,
+  packageProgressFields,
 } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, bridgeTimers, bridgeLimits } from "./bridge";
@@ -8490,7 +8491,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, check-installation, check-for-updates, download, install, update, renew, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8534,6 +8535,10 @@ export const routerConfigTools: ToolModule = [
         "push-button",
         "check-installation",
         "check-for-updates",
+        "download",
+        "install",
+        "update",
+        "renew",
         "head",
         "tail",
         "show-clients",
@@ -8563,8 +8568,14 @@ export const routerConfigTools: ToolModule = [
       const path = `${a.menu}/${a.operation}`;
       const diagnostic = diagnosticFields[path];
       const fixed = fixedReadFields[path];
-      const summary =
-        summaryFields[a.menu]?.operation === a.operation ? summaryFields[a.menu] : undefined;
+      const transfer =
+        a.menu === "/system/package/update" &&
+        (a.operation === "download" || a.operation === "install");
+      const summary = transfer
+        ? { operation: a.operation, values: packageProgressFields }
+        : summaryFields[a.menu]?.operation === a.operation
+          ? summaryFields[a.menu]
+          : undefined;
       const history = wifiHistoryFields[path];
       const scan = radioScanFields[path];
       const radio = scan?.selector === "id";
@@ -8780,6 +8791,14 @@ export const routerConfigTools: ToolModule = [
       else if (fixed?.operation === "wizard")
         guidance =
           "The wizard creates a rule. Confirm an unused, unreferenced review chain and inspect the stored rule before attaching it.";
+      else if (transfer)
+        guidance =
+          "A sample may precede download or reboot. Verify firmware_status after reconnecting. Scheduled installs do not return progress.";
+      else if (path === "/system/device-mode/update")
+        guidance = "Physical confirmation is required. Do not retry a pending request.";
+      else if (path === "/system/license/renew")
+        guidance =
+          "Confirm the current system ID and license level. Check the account before retrying.";
       else if (provisioning)
         guidance =
           "Carrier codes may be single-use. Confirm the modem and activation choices. ICCID is masked. Never retry automatically.";
@@ -8831,18 +8850,20 @@ export const routerConfigTools: ToolModule = [
                           action: path,
                           upgrade: summary?.operation === "firmware-upgrade" ? false : undefined,
                         }
-                      : modemRead
-                        ? {
-                            as_value: true,
-                            interface_type:
-                              a.menu === "/interface/ppp-client" ? "ppp-client" : "lte",
-                            metric: a.operation === "esim-id" ? "eid_suffix" : undefined,
-                          }
-                        : fixed?.operation
-                          ? { request: { operation: fixed.operation, as_value: true } }
-                          : fixed
-                            ? { as_value: true, mode: fixed.mode }
-                            : undefined,
+                      : path === "/system/license/renew"
+                        ? { request: { action: "renew", as_value: true } }
+                        : modemRead
+                          ? {
+                              as_value: true,
+                              interface_type:
+                                a.menu === "/interface/ppp-client" ? "ppp-client" : "lte",
+                              metric: a.operation === "esim-id" ? "eid_suffix" : undefined,
+                            }
+                          : fixed?.operation
+                            ? { request: { operation: fixed.operation, as_value: true } }
+                            : fixed
+                              ? { as_value: true, mode: fixed.mode }
+                              : undefined,
               id_required:
                 summary || history
                   ? wifiDashboard || hardware || mesh || provisioning

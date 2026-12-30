@@ -124,6 +124,45 @@ test("device-mode update is a pending physical request, not a claim of activatio
   expect(result).toContain("physical confirmation is required");
 });
 
+test("device-mode separates physical timeout from the progress window and sends one request", async () => {
+  const tool = deviceModeTools.find((t) => t.name === "update_device_mode_features")!;
+  const schema = z.object(tool.inputSchema!);
+  const input = {
+    physical_confirmation_available: true,
+    scheduler: true,
+    activation_timeout: "10s",
+  };
+  const update = (opts: Record<string, unknown>) =>
+    tool.handler(schema.parse({ ...input, ...opts }) as never, ctx);
+  for (const activation_timeout of ["9s", "1d1s", "10.5s", "invalid"])
+    expect(() => update({ activation_timeout })).toThrow();
+  expect(await update({ once: true, duration: "1s" })).toMatch(/^Error/);
+  expect(await update({ scheduler: undefined, once: true })).toMatch(/No feature/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(
+    '{"update":"turn off power in 9s to activate changes","secret":"hide"}',
+  );
+  expect(
+    await update({
+      duration: "500ms",
+      interval: "200ms",
+      freeze_frame_interval: "200ms",
+      without_paging: true,
+      as_value: true,
+    }),
+  ).toBe('{"update":"turn off power in 9s to activate changes"}');
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "scheduler=yes activation-timeout=10s duration=500ms interval=200ms freeze-frame-interval=200ms without-paging as-value",
+  );
+  command.mockResolvedValueOnce("update: turn off power in 10s to activate changes");
+  expect(await update({ once: true })).toContain("10s");
+  for (const sample of ['{"update":""}', '{"update":"failed"}', "{}"]) {
+    command.mockResolvedValueOnce(sample);
+    expect(await update({ as_value: true })).toMatch(/^Error/);
+  }
+  expect(command).toHaveBeenCalledTimes(5);
+});
+
 test("device-mode refuses an unverified background request", async () => {
   command.mockResolvedValue("0");
   expect(

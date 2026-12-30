@@ -3,6 +3,33 @@
   "title": "update_device_mode_features",
   "type": "object",
   "properties": {
+    "once": {
+      "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+      "type": "boolean"
+    },
+    "duration": {
+      "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "interval": {
+      "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "freeze_frame_interval": {
+      "description": "Display refresh from 20ms to 30s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "as_value": {
+      "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+      "type": "boolean"
+    },
     "mode": {
       "description": "Changes the entire mode and resets prior per-feature overrides; include any overrides to keep in this request.",
       "type": "string",
@@ -67,9 +94,7 @@
     },
     "activation_timeout": {
       "description": "Physical confirmation window, 10 seconds to 1 day (RouterOS duration, e.g. 5m or 00:05:00).",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 20
+      "type": "string"
     },
     "flagging_enabled": {
       "type": "boolean"
