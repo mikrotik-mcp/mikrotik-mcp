@@ -11141,7 +11141,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
+      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. Disk LED identification and read tests also support multiple disks. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11170,6 +11170,16 @@
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "additional_disk_ids": {
+            "description": "Only for /disk/test and /disk/blink. Select more disks alongside id. Use distinct stable IDs from the same /disk listing.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            }
           },
           "upgrade": {
             "description": "For LTE or PPP firmware-upgrade. Set false to check only. Defaults to true for existing callers.",

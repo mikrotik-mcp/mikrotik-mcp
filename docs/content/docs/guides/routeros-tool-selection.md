@@ -535,6 +535,22 @@ For an inline pair, provide one PEM certificate followed by its matching private
 
 Use `as_value=true` to get JSON import counters. The default response is text. For a public export, supply an unused filename stem. The default `type=pem` creates a `.crt` file. Use `type=pkcs12` only with a certificate that has no private key. RouterOS 7.26rc4 produced a public `.p12` archive without an integrity MAC. Verify the SHA-256 certificate fingerprint independently after download.
 
+## Identify or read several disks
+
+Use `run_routeros_hardware_task` with [`/disk/blink`](https://manual.mikrotik.com/docs/cli-reference/disk/blink/) to identify disks on hardware with slot LEDs. For a [read test](https://manual.mikrotik.com/docs/cli-reference/disk/test/), select stable IDs from the same `/disk` listing. For example, preview a three-second read on two devices with this request.
+
+```json
+{
+  "action": "/disk/test",
+  "id": "*1",
+  "additional_disk_ids": ["*2"],
+  "duration_seconds": 3,
+  "disk_test": { "direction": "read", "pattern": "random", "block_size": 4096 }
+}
+```
+
+Check the preview and repeat the request with its exact `confirm_target`. Each ID must resolve to a different disk. The read test can increase storage latency. Use `type: "filesystem"` inside `disk_test` only for mounted filesystems. A low `entries_to_show` can leave only the aggregate `TOT` row. Omit `additional_disk_ids` for a single target and for all other actions.
+
 ## Reset one disk entry
 
 Use `set_disk` for a targeted change. To reset [disk properties](https://manual.mikrotik.com/docs/cli-reference/disk/), back up the data and review consumers first. Call `reset_routeros_properties` with `menu="/disk"` to list the supported fields. Use the existing row `id`, `slot`, `type` and `disabled=true`. The entry must already be disabled, unmounted, idle, outside active swap and free of dependent disks. A hardware disk needs a serial number. Opal-enabled disks are excluded.

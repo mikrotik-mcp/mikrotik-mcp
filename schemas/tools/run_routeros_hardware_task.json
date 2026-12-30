@@ -28,6 +28,16 @@
       "pattern": "^\\*[0-9A-Fa-f]+$",
       "description": "Stable .id from a fresh device listing, never a row number"
     },
+    "additional_disk_ids": {
+      "description": "Only for /disk/test and /disk/blink. Select more disks alongside id. Use distinct stable IDs from the same /disk listing.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\*[0-9A-Fa-f]+$",
+        "description": "Stable .id from a fresh device listing, never a row number"
+      }
+    },
     "upgrade": {
       "description": "For LTE or PPP firmware-upgrade. Set false to check only. Defaults to true for existing callers.",
       "type": "boolean"

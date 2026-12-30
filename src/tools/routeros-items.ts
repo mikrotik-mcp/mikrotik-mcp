@@ -469,6 +469,13 @@ const hardwareInput = {
     ],
   ),
   id: stableId,
+  additional_disk_ids: z
+    .array(stableId)
+    .min(1)
+    .optional()
+    .describe(
+      "Only for /disk/test and /disk/blink. Select more disks alongside id. Use distinct stable IDs from the same /disk listing.",
+    ),
   upgrade: z
     .boolean()
     .optional()
@@ -1771,7 +1778,7 @@ export const itemTools: ToolModule = [
     title: "Request maintenance on a specific device component",
     annotations: DANGEROUS,
     description:
-      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
+      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. Disk LED identification and read tests also support multiple disks. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
     inputSchema: hardwareInput,
     async handler(input, ctx) {
       const {
@@ -1780,6 +1787,7 @@ export const itemTools: ToolModule = [
         confirm_target,
         backup_verified,
         duration_seconds,
+        additional_disk_ids,
         disk_test,
         disks_safe,
         upgrade,
@@ -1790,6 +1798,10 @@ export const itemTools: ToolModule = [
       const power = action === "/system/resource/hardware/power-cycle";
       const benchmark = action === "/disk/test";
       const blink = action === "/disk/blink";
+      if (additional_disk_ids && !blink && !benchmark)
+        return "Error: Only /disk/blink and /disk/test accept additional disk IDs.";
+      const ids = [id, ...(additional_disk_ids ?? [])];
+      const selection = ids.join(",");
       if ((power && duration_seconds === undefined) || (!power && disks_safe !== undefined))
         return "Error: Only power-cycle requires a duration and accepts disks_safe.";
       if (duration_seconds !== undefined && !power && !benchmark && !blink)
@@ -1818,7 +1830,7 @@ export const itemTools: ToolModule = [
       const source = firmware_file ?? update_channel ?? "stable";
       const target = [
         action,
-        id,
+        selection,
         action === "/interface/w60g/align" ? "interrupt-link" : undefined,
         disk_test ? readOptions : duration_seconds,
         hid_test_type,
@@ -1848,9 +1860,14 @@ export const itemTools: ToolModule = [
           .raw("and type=usb");
         if ((await executeMikrotikCommand(usb.build(), ctx)).trim() !== "1")
           return "Error: Select one available USB component.";
+      } else if (additional_disk_ids) {
+        const check = new Cmd("/disk print count-only where").set(".id", id);
+        for (const other of additional_disk_ids) check.raw("or").set(".id", other);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== String(ids.length))
+          return "Error: Select distinct accessible disks from a fresh listing.";
       } else if ((await countById(menu, id, ctx)) !== 1)
         return "Error: Select one accessible component.";
-      const cmd = new Cmd(cliMenu(action)).set(selector, id);
+      const cmd = new Cmd(cliMenu(action)).set(selector, selection);
       if (flags) cmd.raw(flags);
       if (action === "/system/ups/self-test") cmd.set("hid-test-type", hid_test_type ?? "quick");
       if (modem) {
@@ -1877,6 +1894,14 @@ export const itemTools: ToolModule = [
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
       if (looksLikeError(raw) || /status[:=]\s*"?(?:failed|error|interrupted)\b/i.test(raw))
         return "Error: Hardware task rejected. Inspect status and prerequisites.";
+      if (benchmark) {
+        if (!raw.trim() || /^[ \t]*[NR]*F[NR]*\s+(?:TOT|\d+)\s/m.test(raw))
+          return "Error: Disk test failed or returned no sample. Check disk status.";
+        const output = redactSecrets(raw);
+        return output.length > 4096
+          ? `Request accepted. Showing the latest disk samples.\n${output.slice(-4096).replace(/^[^\n]*\n/, "")}`
+          : `Request accepted. Verify the disk samples. ${output}`;
+      }
       if ((modem && !install) || action === "/interface/w60g/align")
         return raw.trim()
           ? redactSecrets(raw).slice(0, 4096)

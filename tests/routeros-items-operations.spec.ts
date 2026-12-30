@@ -246,6 +246,54 @@ test("disk reads bind the complete test options to confirmation and forbid write
   expect(await run(name, { ...input, confirm_target })).toContain("rate=256");
   expect(command.mock.calls[2]?.[0]).toBe(`/disk test disk=*A ${flags}`);
 });
+test.each([
+  ["/disk/test", "disk", "direction=read type=device thread-count=1 duration=3s"],
+  ["/disk/blink", "slots", "duration=5s"],
+])(
+  "%s verifies and confirms the complete selection before execution",
+  async (action, selector, options) => {
+    const name = "run_routeros_hardware_task";
+    const input = { action, id: "*A", additional_disk_ids: ["*2", "*C"] };
+    const confirm_target = `${action} *A,*2,*C`;
+    const cmd = `${action.replace("/disk/", "/disk ")} ${selector}=*A,*2,*C ${options}`;
+    for (const changed of [undefined, ["*2"], ["*2", "*D"]]) {
+      expect(await run(name, { ...input, additional_disk_ids: changed, confirm_target })).toMatch(
+        /^Error/,
+      );
+    }
+    for (const ids of [[], ["0"], ["*A,*2"], ["*2;quit"]])
+      await expect(run(name, { ...input, additional_disk_ids: ids })).rejects.toThrow();
+    for (const wrong of ["/disk/repair", "/system/ups/beep", "/disk/check"])
+      expect(await run(name, { ...input, action: wrong })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("3")
+      .mockResolvedValueOnce("2")
+      .mockResolvedValueOnce("3")
+      .mockResolvedValueOnce("ok");
+    expect(await run(name, input)).toContain(`${cmd}. Confirm ${confirm_target}`);
+    expect(await run(name, { ...input, confirm_target })).toMatch(/^Error/);
+    expect(await run(name, { ...input, confirm_target })).toContain("accepted");
+    const check = "/disk print count-only where .id=*A or .id=*2 or .id=*C";
+    expect(command.mock.calls.map(([text]) => text)).toEqual([check, check, check, cmd]);
+  },
+);
+
+test("disk test detects failed threads and keeps recent samples when the table grows", async () => {
+  const input = { action: "/disk/test", id: "*1", confirm_target: "/disk/test *1" };
+  const runTest = (raw: string) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(raw);
+    return run("run_routeros_hardware_task", input);
+  };
+  expect(await runTest("")).toMatch(/^Error/);
+  expect(await runTest("Flags: F - FAILED\r\nF TOT  0bps 0 0 pcie1\r\n  TOT  0bps")).toMatch(
+    /^Error/,
+  );
+  const result = await runTest(`${"N TOT  0bps 0 0 pcie1\r\n".repeat(240)}R TOT  95Mbps  pcie1`);
+  expect(result).toContain("95Mbps");
+  expect(typeof result === "string" && result.length).toBeLessThan(4200);
+});
+
 test("blink duration and LTE sample age stay on their respective commands", async () => {
   const name = "diagnose_routeros_item";
   const args = { id: "*1", max_age_seconds: 0 };
