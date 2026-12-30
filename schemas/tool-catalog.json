@@ -34165,7 +34165,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Full detail for the DHCP client on an interface (`/ip dhcp-client print detail where interface=...`) — bound address, gateway, lease time, status, and options. Use list_dhcp_clients to find interfaces. Returns the detail block or a not-found message.",
+      "description": "Returns public DHCP client details for an exact interface name, including status, address, gateway and lease time. Omits scripts and reconfiguration keys. Use list_dhcp_clients to find the complete name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34288,7 +34288,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID. Use an empty string to clear script. Script changes verify the selected ID and script without returning its text.",
+      "description": "Updates one DHCP client by exact interface name (`/ip dhcp-client set numbers=...`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID. Use an empty string to clear script. Script changes verify the selected ID and script without returning its text.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34414,7 +34414,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Removes the DHCP client from an interface (`/ip dhcp-client remove [find interface=...]`) — the interface stops obtaining an address from DHCP (set a static address separately if needed). Confirms removal or reports not-found.",
+      "description": "Removes one DHCP client by exact interface name (`/ip dhcp-client remove numbers=...`) — the interface stops obtaining an address from DHCP (set a static address separately if needed). Confirms removal or reports not-found.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36449,7 +36449,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns public details including status, assigned address and delegated prefix. Omits scripts and reconfiguration keys.",
+      "description": "Fetches public detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns public details including status, assigned address and delegated prefix. Omits scripts and reconfiguration keys.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

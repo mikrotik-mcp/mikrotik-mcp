@@ -11,9 +11,8 @@ import {
 import { z } from "zod";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
-import { dhcpInterfaceCondition } from "./_terse";
 import { tableFilters } from "../core/table-where";
-import { jobScriptCondition, sharedLeaseCondition } from "./_row-operation";
+import { dhcpInterfaceCondition, jobScriptCondition, sharedLeaseCondition } from "./_row-operation";
 import {
   inventoryItemName,
   accountingStatus,

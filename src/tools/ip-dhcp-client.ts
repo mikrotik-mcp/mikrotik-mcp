@@ -1,15 +1,16 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { addClient, changeClient, getClient } from "./_dhcp-client";
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
-import { addSelectors, addWithDetails } from "./_create-rule";
-import { copyDhcpRow, prepareEventChange, replacementInterface } from "./_checked-write";
+import { addSelectors } from "./_create-rule";
+import { prepareEventChange, replacementInterface } from "./_checked-write";
 import { dhcpClientStatus, routeDistance } from "../core/schema";
-import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { yesno, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { yesno, Cmd } from "../core/routeros";
 
+const menu = "/ip dhcp-client";
 const DefaultRoute = z.union([z.boolean(), z.enum(["yes", "no", "special-classless"])]);
 
 export const ipDhcpClientTools: ToolModule = [
@@ -46,19 +47,11 @@ export const ipDhcpClientTools: ToolModule = [
     title: "Get DHCP Client Detail",
     annotations: READ,
     description:
-      "Full detail for the DHCP client on an interface (`/ip dhcp-client print detail where " +
-      "interface=...`) — bound address, gateway, lease time, status, and options. Use list_dhcp_clients " +
-      "to find interfaces. Returns the detail block or a not-found message.",
+      "Returns public DHCP client details for an exact interface name, including status, address, gateway and lease time. Omits scripts and reconfiguration keys. Use list_dhcp_clients to find the complete name.",
     inputSchema: { interface: z.string().describe("Interface name, e.g. 'ether1'") },
     async handler(a, ctx) {
       ctx.info(`Getting DHCP client: ${a.interface}`);
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-client print detail where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? `No DHCP client on '${a.interface}'.`
-        : `DHCP CLIENT DETAILS:\n\n${result}`;
+      return getClient(menu, ctx, a.interface);
     },
   }),
 
@@ -134,8 +127,7 @@ export const ipDhcpClientTools: ToolModule = [
         .bool("allow-reconfigure", a.allow_reconfigure)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.copy_from) return copyDhcpRow("/ip dhcp-client", cmd, ctx, a, a.script);
-      return addWithDetails("/ip dhcp-client", cmd, "DHCP client", ctx);
+      return addClient(menu, ctx, cmd, a);
     },
   }),
 
@@ -144,7 +136,7 @@ export const ipDhcpClientTools: ToolModule = [
     title: "Update DHCP Client",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle " +
+      "Updates one DHCP client by exact interface name (`/ip dhcp-client set numbers=...`) — toggle " +
       "`add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is " +
       "supplied. Use new_interface to move a static client and verify its stable ID. Use an empty string to clear script. Script changes verify the selected ID and script without returning its text.",
     inputSchema: {
@@ -185,12 +177,11 @@ export const ipDhcpClientTools: ToolModule = [
       )
         return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
       ctx.info(`Updating DHCP client on ${a.interface}`);
-      const move = await prepareEventChange(ctx, "/ip dhcp-client", a.interface, a.new_interface, {
+      const row = await prepareEventChange(ctx, menu, a.interface, a.new_interface ?? a.interface, {
         script: a.script,
       });
-      if (typeof move === "string") return move;
-      const base = move?.base ?? `/ip dhcp-client set [find interface=${quoted(a.interface)}]`;
-      const cmd = new Cmd(base)
+      if (!row || typeof row === "string") return row ?? "Error: Missing DHCP client selector.";
+      const cmd = new Cmd(row.base)
         .opt("interface", a.new_interface)
         .opt("name", a.name)
         .opt(
@@ -214,15 +205,8 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .build();
-      if (move) return move.write(cmd);
-      if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update DHCP client: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ip dhcp-client print detail where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      return `DHCP client updated:\n\n${details}`;
+      if (cmd === row.base && a.script === undefined) return "No updates specified.";
+      return row.write(cmd);
     },
   }),
 
@@ -241,16 +225,7 @@ export const ipDhcpClientTools: ToolModule = [
     async handler(a, ctx) {
       const action = a.release ? "release" : "renew";
       ctx.info(`${action} DHCP lease on ${a.interface}`);
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-client ${action} [find interface=${quoted(a.interface)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to ${action} DHCP lease: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ip dhcp-client print detail where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      return `DHCP lease ${action}ed on '${a.interface}':\n\n${details}`;
+      return changeClient(menu, ctx, a.interface, action);
     },
   }),
 
@@ -259,23 +234,13 @@ export const ipDhcpClientTools: ToolModule = [
     title: "Remove DHCP Client",
     annotations: DESTRUCTIVE,
     description:
-      "Removes the DHCP client from an interface (`/ip dhcp-client remove [find interface=...]`) — the " +
+      "Removes one DHCP client by exact interface name (`/ip dhcp-client remove numbers=...`) — the " +
       "interface stops obtaining an address from DHCP (set a static address separately if needed). " +
       "Confirms removal or reports not-found.",
     inputSchema: { interface: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing DHCP client on ${a.interface}`);
-      const count = await executeMikrotikCommand(
-        `/ip dhcp-client print count-only where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `No DHCP client on '${a.interface}'.`;
-      const result = await executeMikrotikCommand(
-        `/ip dhcp-client remove [find interface=${quoted(a.interface)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove DHCP client: ${result}`;
-      return `DHCP client removed from '${a.interface}'.`;
+      return changeClient(menu, ctx, a.interface, "remove");
     },
   }),
 ];

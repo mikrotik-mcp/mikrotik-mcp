@@ -2740,7 +2740,11 @@ test.each([
       const result = await patch(value);
       expect(result).toContain("verified on *F");
       expect(command.mock.calls[1][0]).toContain(`set numbers=*F ${field}=${value || '""'}`);
-      expect(command.mock.calls[2][0]).toContain(`.id=*F and ${selector}=lab`);
+      expect(command.mock.calls[2][0]).toContain(
+        selector === "interface"
+          ? '.id=*F and ([:tostr $"interface"]="lab")'
+          : ".id=*F and name=lab",
+      );
       expect(command.mock.calls[3][0]).toContain(`get number=*F value-name=${field}`);
       expect(command.mock.calls.some(([line]) => line.includes("print detail"))).toBe(false);
     }

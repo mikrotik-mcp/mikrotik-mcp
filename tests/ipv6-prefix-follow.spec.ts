@@ -17,7 +17,9 @@ const run = async (name: string, args: Record<string, unknown>): Promise<string>
     ),
   );
 
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+});
 
 test("the script rewrites the prefix list and one list for each host", () => {
   expect(buildPrefixScript("isp-prefix", [{ name: "web", suffix: "::1:0:0:0:10" }])).toBe(
@@ -51,17 +53,45 @@ test("names and suffixes that could change the stored script are refused", () =>
   ).toBe(false);
 });
 
-const client = (fields: string) => async (cmd?: string) =>
-  String(cmd).startsWith("/ipv6 dhcp-client print") ? ` 0 interface="ether1" ${fields}` : "";
+const client =
+  (request: string, state = "empty") =>
+  async (cmd: string) => {
+    if (cmd.startsWith(":put [/ipv6 dhcp-client find where ")) return "*A";
+    if (cmd.startsWith(":local hook ")) return state;
+    if (cmd.includes("value-name=request")) return request;
+    if (cmd.startsWith(":put ((")) return "true";
+    return "";
+  };
+
+test.each(["follow_ipv6_prefix", "unfollow_ipv6_prefix"])(
+  "%s stops before touching scripts or lists on an ambiguous interface",
+  async (name) => {
+    command.mockResolvedValueOnce("*A;*B");
+    expect(await run(name, { interface: "ether", apply: true })).toContain("No DHCPv6 client");
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      ':put [/ipv6 dhcp-client find where ([:tostr $"interface"]="ether")]',
+    ]);
+  },
+);
+test("unfollow preserves entries when the script change cannot be verified", async () => {
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("false");
+  expect(await run("unfollow_ipv6_prefix", { interface: "ether1" })).toContain("unconfirmed");
+  expect(command.mock.calls[1][0]).toContain("isp-prefix");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("address-list remove"))).toBe(false);
+});
 
 test("it needs a client that requests a prefix, and keeps a script it did not write", async () => {
   command.mockResolvedValue("");
   expect(await run("follow_ipv6_prefix", { interface: "ether1" })).toContain("No DHCPv6 client");
-  command.mockImplementation(client("request=address"));
+  command.mockImplementation(client("address"));
   expect(await run("follow_ipv6_prefix", { interface: "ether1" })).toContain(
     "does not request a prefix",
   );
-  command.mockImplementation(client('request=prefix script=":log info hello"'));
+  command.mockImplementation(client("prefix", "false"));
   expect(await run("follow_ipv6_prefix", { interface: "ether1", apply: true })).toContain(
     "already has a script that this tool did not write",
   );
@@ -69,7 +99,7 @@ test("it needs a client that requests a prefix, and keeps a script it did not wr
 });
 
 test("a dry run shows the script; applying installs it as one quoted value", async () => {
-  command.mockImplementation(client("request=address,prefix"));
+  command.mockImplementation(client("address,prefix"));
   const args = { interface: "ether1", hosts: [{ name: "web", suffix: "::10" }] };
   const dry = await run("follow_ipv6_prefix", args);
   expect(dry).toContain("DRY RUN");
@@ -80,9 +110,7 @@ test("a dry run shows the script; applying installs it as one quoted value", asy
   expect(done).toContain("Installed.");
   const set = command.mock.calls.map((c) => String(c[0])).find((c) => c.includes(" set "))!;
   expect(
-    set.startsWith(
-      '/ipv6 dhcp-client set [find interface="ether1"] script="# pd-follow: isp-prefix\\n',
-    ),
+    set.startsWith('/ipv6 dhcp-client set numbers=*A script="# pd-follow: isp-prefix\\n'),
   ).toBe(true);
   // Inside the value every quote, dollar and newline is escaped: it is one string.
   expect(set).toContain(':if (\\$\\"pd-valid\\" = 1) do={');
@@ -90,18 +118,18 @@ test("a dry run shows the script; applying installs it as one quoted value", asy
 });
 
 test("unfollow clears only its own script and its own list entries", async () => {
-  command.mockImplementation(client('request=prefix script="# pd-follow: isp-prefix\\n:if ..."'));
+  command.mockImplementation(client("prefix", "true"));
   expect(await run("unfollow_ipv6_prefix", { interface: "ether1" })).toBe(
     "Cleared the script and the entries of 'isp-prefix'.",
   );
   const sent = command.mock.calls.map((c) => String(c[0]));
-  expect(sent).toContain('/ipv6 dhcp-client set [find interface="ether1"] script=""');
+  expect(sent).toContain('/ipv6 dhcp-client set numbers=*A script=""');
   expect(sent).toContain(
     '/ipv6 firewall address-list remove [find comment="pd-follow: isp-prefix"]',
   );
 
   command.mockReset();
-  command.mockImplementation(client('request=prefix script=":log info mine"'));
+  command.mockImplementation(client("prefix", "false"));
   expect(await run("unfollow_ipv6_prefix", { interface: "ether1" })).toBe(
     "Cleared the entries of 'isp-prefix'.",
   );

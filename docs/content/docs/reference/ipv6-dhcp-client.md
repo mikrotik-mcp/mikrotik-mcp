@@ -75,7 +75,7 @@ Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — e
 
 **Get IPv6 DHCP Client Details** · Risk: **read**
 
-Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns public details including status, assigned address and delegated prefix. Omits scripts and reconfiguration keys.
+Fetches public detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns public details including status, assigned address and delegated prefix. Omits scripts and reconfiguration keys.
 
 | Parameter   | Required | Definition                                                                                                           |
 | ----------- | -------- | -------------------------------------------------------------------------------------------------------------------- |

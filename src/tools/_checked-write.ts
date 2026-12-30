@@ -1,3 +1,4 @@
+import { dhcpInterfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { eventScriptName } from "../core/schema";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -81,7 +82,11 @@ export async function prepareSelectorChange(
     return "Error: Supply the current selector and omit it and numbers from unset.";
   if (path === "/routing table" && (current === "main" || target === "main"))
     return "Error: The main routing table name is reserved.";
-  const find = new Cmd(`${path} find where`).set(field, current);
+  const match = (cmd: Cmd, value: string) =>
+    path === "/ip dhcp-client" && field === "interface"
+      ? cmd.raw(dhcpInterfaceCondition(value))
+      : cmd.set(field, value);
+  const find = match(new Cmd(`${path} find where`), current);
   if (field === "interface") find.raw("and !dynamic");
   if (field === "slot") find.raw("and mounted=no and raid-master=none and swap=no");
   const id = (
@@ -103,7 +108,7 @@ export async function prepareSelectorChange(
     ].includes(path)
       ? "/interface"
       : path;
-    const check = new Cmd(`${scope} print count-only where`).set(field, target);
+    const check = match(new Cmd(`${scope} print count-only where`), target);
     if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
       return "Error: Duplicate or inaccessible destination selector.";
   }
@@ -118,10 +123,10 @@ export async function prepareSelectorChange(
       try {
         const raw = await executeMikrotikCommand(command, ctx);
         if (looksLikeError(raw)) return "Error: RouterOS rejected the row update.";
-        const saved = new Cmd(`${path} print count-only where`)
-          .set(".id", id)
-          .raw("and")
-          .set(field, target);
+        const saved = match(
+          new Cmd(`${path} print count-only where`).set(".id", id).raw("and"),
+          target,
+        );
         if ((await executeMikrotikCommand(saved.build(), ctx)).trim() === "1") {
           if (verify)
             return (await verify(id))
@@ -419,10 +424,10 @@ export async function copyDhcpRow(
       ? "Error: Cannot inherit an unreviewed DHCP alert script. Supply a reviewed on_alert or use a clean source."
       : "Error: Source may have a DHCP script. Copy with disabled=true to review it before activation.";
   return addVerifiedRow(path, cmd, ctx, input, async (id) => {
-    const check = new Cmd(`${path} print count-only where`)
-      .set(".id", id)
-      .raw("and")
-      .set("interface", input.interface);
+    const check = new Cmd(`${path} print count-only where`).set(".id", id).raw("and");
+    if (path === "/ip dhcp-client" || path === "/ipv6 dhcp-client")
+      check.raw(dhcpInterfaceCondition(input.interface));
+    else check.set("interface", input.interface);
     if (input.disabled !== undefined) check.raw("and").bool("disabled", input.disabled);
     if (
       (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1" ||

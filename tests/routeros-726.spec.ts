@@ -4978,12 +4978,14 @@ test.each([
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce(count);
     expect(await move()).toContain(count === "1" ? "verified on *A" : "unconfirmed");
+    const match = (name: string) =>
+      tool === "set_dhcp_client" ? `([:tostr $"interface"]="${name}")` : `interface=${name}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
-      `:put [${path} find where interface=ether2 and !dynamic]`,
+      `:put [${path} find where ${match("ether2")} and !dynamic]`,
       "/interface print count-only where name=ether3",
-      `${path} print count-only where interface=ether3`,
+      `${path} print count-only where ${match("ether3")}`,
       `${path} set numbers=*A interface=ether3 disabled=yes`,
-      `${path} print count-only where .id=*A and interface=ether3`,
+      `${path} print count-only where .id=*A and ${match("ether3")}`,
     ]);
   }
 });

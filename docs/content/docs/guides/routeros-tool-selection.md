@@ -1942,6 +1942,10 @@ For [DHCP clients, servers and relays](https://manual.mikrotik.com/docs/network-
 | IPv4 relay  | `list_ip_dhcp_relays`    | `{"interface_filter":"bridge","disabled":"no","print_mode":"brief"}`                       |
 | IPv6 relay  | `list_ipv6_dhcp_relays`  | `{"exact_name":"uplink","invalid":true,"print_mode":"detail"}`                             |
 
+Use the complete interface name with the [IPv4 client](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/) and [IPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/) tools, including add and copy destinations. The DHCPv6 `client_id` also accepts a stable row ID such as `*A`. When changing a client, refresh the list if the tool cannot identify one row. Detail reads omit scripts and reconfiguration keys.
+
+Use `renew_dhcp_client` with `release=true` to release an IPv4 lease. DHCPv6 has separate `renew_ipv6_dhcp_client` and `release_ipv6_dhcp_client` tools. Check the client status after the request to confirm a new lease. For delegated prefixes, `unfollow_ipv6_prefix` needs the exact client interface and clears a script only when its marker matches the selected list.
+
 Client filters accept the complete RouterOS status or its spelling without the trailing dots. For example, `requesting` selects `requesting...` and `requesting-info` selects `requesting-info...`. RouterOS can match a stopped client when given an ambiguous status directly.
 
 The IPv4 client keeps `interface_filter` for RouterOS patterns. Use `exact_interface` there and `interface_filter` on the other five tools for a complete interface name. For servers and relays use `exact_name` or a `name_filter` pattern. A boolean flag uses the native bare or negated form. For example, `dynamic=false` matches `!dynamic`, including rows where the flag is absent. The string `"no"` asks for `dynamic=no` and can exclude those rows. Omit the corresponding `*_only` switch when passing an explicit flag.

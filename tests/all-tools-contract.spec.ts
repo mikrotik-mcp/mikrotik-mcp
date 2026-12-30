@@ -724,6 +724,8 @@ create_ipsec_proposal create_sstp_client create_vlan_interface
     .split(/\s+/),
 )("%s reports an unconfirmed change on an empty reply", async (name) => {
   command.mockResolvedValue("");
+  if (name === "add_dhcp_client" || name === "add_ipv6_dhcp_client")
+    command.mockResolvedValueOnce("1");
   expect(await reply(name)).toMatch(
     /unable to verify|unconfirmed|failed to verify|not confirmed|unverified/i,
   );

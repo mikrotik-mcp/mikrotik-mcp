@@ -20,7 +20,9 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
-import { parseRecords } from "../core/routeros-parse";
+import type { ToolContext } from "../core/context";
+import { resolveSingleRowId } from "./_row-operation";
+import { eventScriptsMatch } from "./_checked-write";
 
 const TAG = "pd-follow";
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
@@ -51,7 +53,32 @@ export function buildPrefixScript(list: string, hosts: PrefixHost[]): string {
   ].join("\n");
 }
 
-const isOurs = (script: string | undefined): boolean => (script ?? "").startsWith(`# ${TAG}: `);
+const menu = "/ipv6 dhcp-client";
+
+/** Inspect only the marker for this list. Keep the saved script on the router. */
+async function prefixClient(ctx: ToolContext, name: string, list: string) {
+  const read = { ...ctx, risk: "READ" as const };
+  const id = await resolveSingleRowId(menu, "interface", name, undefined, read);
+  if (!id) return "Error: No DHCPv6 client uniquely matches this exact interface.";
+  const get = new Cmd(`${menu} get`).set("number", id).set("value-name", "script");
+  const marker = `# ${TAG}: ${list}\n`;
+  const inspect = new Cmd(":local hook")
+    .raw(`[${get.build()}];`)
+    .raw(
+      `:if ([:len $hook]=0) do={ :put "empty" } else={ :put ([:pick $hook 0 ${marker.length}]=${quoted(marker)}) }`,
+    );
+  const state = (await executeMikrotikCommand(inspect.build(), read)).trim();
+  if (!["true", "false", "empty"].includes(state))
+    return "Error: Cannot verify the existing DHCPv6 client script.";
+  return { id, state };
+}
+
+async function savePrefixScript(ctx: ToolContext, id: string, script: string) {
+  const cmd = new Cmd(`${menu} set`).set("numbers", id).set("script", script);
+  const result = await executeMikrotikCommand(cmd.build(), ctx);
+  if (looksLikeError(result) || !(await eventScriptsMatch(ctx, menu, id, { script })))
+    return "Error: DHCPv6 script update unconfirmed. Verify the client before retrying.";
+}
 
 export const ipv6PrefixFollowTools: ToolModule = [
   defineTool({
@@ -93,32 +120,24 @@ export const ipv6PrefixFollowTools: ToolModule = [
       apply: z.boolean().default(false).describe("false = show the script; true = install"),
     },
     async handler(a, ctx) {
-      const clients = parseRecords(
-        await executeMikrotikCommand(
-          `/ipv6 dhcp-client print detail where interface=${quoted(a.interface)}`,
-          { ...ctx, risk: "READ" },
-        ),
-      ).rows;
-      const client = clients[0];
-      if (!client)
-        return `No DHCPv6 client is on '${a.interface}'. Add one that requests a prefix (add_ipv6_dhcp_client request=prefix) first.`;
-      if (!(client.request ?? "").includes("prefix"))
-        return `The DHCPv6 client on '${a.interface}' does not request a prefix (request=${client.request ?? "?"}), so there is nothing to follow.`;
-      if (client.script && !isOurs(client.script) && !a.replace)
-        return `The DHCPv6 client on '${a.interface}' already has a script that this tool did not write. Pass replace=true to replace it, or add these lines to your script by hand.`;
+      const client = await prefixClient(ctx, a.interface, a.list);
+      if (typeof client === "string") return client;
+      const request = new Cmd(`${menu} get`).set("number", client.id).set("value-name", "request");
+      const mode = (
+        await executeMikrotikCommand(`:put [${request.build()}]`, { ...ctx, risk: "READ" })
+      ).trim();
+      if (!mode.split(/[,;]/).includes("prefix"))
+        return `The DHCPv6 client on '${a.interface}' does not request a prefix or the request could not be verified.`;
+      if (client.state === "false" && !a.replace)
+        return `The DHCPv6 client on '${a.interface}' already has a script that this tool did not write for this list. Pass replace=true to replace it, or add these lines to your script by hand.`;
 
       const script = buildPrefixScript(a.list, a.hosts);
       const lists = [a.list, ...a.hosts.map((host: PrefixHost) => `${a.list}-${host.name}`)];
       if (!a.apply)
         return `DRY RUN — would install this script on the DHCPv6 client of '${a.interface}'. It maintains: ${lists.join(", ")}. Set apply=true to install.\n\n${script}`;
 
-      const result = await executeMikrotikCommand(
-        new Cmd(`/ipv6 dhcp-client set [find interface=${quoted(a.interface)}]`)
-          .set("script", script)
-          .build(),
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to install the script: ${result}`;
+      const error = await savePrefixScript(ctx, client.id, script);
+      if (error) return error;
       return [
         `Installed. The DHCPv6 client of '${a.interface}' now maintains: ${lists.join(", ")}.`,
         "The lists are filled the next time a prefix is bound. Run renew_ipv6_dhcp_client to fill them now.",
@@ -141,21 +160,12 @@ export const ipv6PrefixFollowTools: ToolModule = [
       list: z.string().regex(NAME).default("isp-prefix"),
     },
     async handler(a, ctx) {
-      const client = parseRecords(
-        await executeMikrotikCommand(
-          `/ipv6 dhcp-client print detail where interface=${quoted(a.interface)}`,
-          { ...ctx, risk: "READ" },
-        ),
-      ).rows[0];
+      const client = await prefixClient(ctx, a.interface, a.list);
+      if (typeof client === "string") return client;
       const done: string[] = [];
-      if (client && isOurs(client.script)) {
-        const cleared = await executeMikrotikCommand(
-          new Cmd(`/ipv6 dhcp-client set [find interface=${quoted(a.interface)}]`)
-            .set("script", "")
-            .build(),
-          ctx,
-        );
-        if (looksLikeError(cleared)) return `Failed to clear the script: ${cleared}`;
+      if (client.state === "true") {
+        const error = await savePrefixScript(ctx, client.id, "");
+        if (error) return error;
         done.push("the script");
       }
       const removed = await executeMikrotikCommand(

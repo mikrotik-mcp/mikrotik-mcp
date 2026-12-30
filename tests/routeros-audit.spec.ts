@@ -348,6 +348,7 @@ test("add_dhcp_client builds the requested command", async () => {
 });
 
 test("set_dhcp_client builds the requested command", async () => {
+  command.mockResolvedValueOnce("*A");
   await run("set_dhcp_client", {
     interface: "wan",
     default_route_tables: "main:1",

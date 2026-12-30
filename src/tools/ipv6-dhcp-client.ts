@@ -1,61 +1,18 @@
 /** DHCPv6 client — `/ipv6 dhcp-client`. */
+import { addClient, changeClient, getClient } from "./_dhcp-client";
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
-import { copyDhcpRow } from "./_checked-write";
 import { dhcp6ClientStatus, routeDistance } from "../core/schema";
-import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import {
-  looksLikeError,
-  isEmpty,
-  Cmd,
-  extractCreatedId,
-  readBackUnavailable,
-} from "../core/routeros";
-import { tableQueryFields, rowId } from "../core/routeros-menus";
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
-import { resolveSingleRowId } from "./_row-operation";
-import type { ToolContext } from "../core/context";
-
+import { Cmd } from "../core/routeros";
 const menu = "/ipv6 dhcp-client";
 const clientId = z
   .string()
   .trim()
   .min(1)
   .describe("Stable .id such as *A or exact interface name. ID syntax always addresses the row.");
-const fields = `comment,${tableQueryFields["/ipv6/dhcp-client"]}`;
-async function readClients(ctx: ToolContext, where: string) {
-  const legacy = await isRouterOS6(ctx);
-  const print = new Cmd("/ipv6 dhcp-client print detail show-ids");
-  if (!legacy) print.set("proplist", fields);
-  const cmd = print.raw(where.trim()).build();
-  return executeMikrotikCommand(legacy ? legacyPrint(cmd, `.id,${fields}`) : cmd, ctx);
-}
-
-async function changeClient(ctx: ToolContext, target: string, op: "renew" | "release" | "remove") {
-  const byId = rowId.test(target);
-  const id = await resolveSingleRowId(
-    menu,
-    "interface",
-    byId ? undefined : target,
-    byId ? target : undefined,
-    ctx,
-  );
-  if (!id) return "Error: DHCPv6 client not found or selector ambiguous.";
-  const cmd = new Cmd(`${menu} ${op}`).set("numbers", id);
-  const result = await executeMikrotikCommand(cmd.build(), ctx);
-  if (looksLikeError(result)) return `Failed to ${op} DHCPv6 client: ${result}`;
-  if (op === "remove") {
-    const verify = new Cmd("/ipv6 dhcp-client print count-only where").set(".id", id);
-    if ((await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() !== "0")
-      return "Error: DHCPv6 client removal unverified. Inspect the client before retrying.";
-  }
-  const outcome = { renew: "renew requested", release: "released", remove: "removed successfully" };
-  return `DHCPv6 client '${id}' ${outcome[op]}.`;
-}
-
 const Request = z.enum(["address", "prefix", "address,prefix", "prefix,address", "info"]);
 const AddDefaultRoute = z.enum(["yes", "no"]);
 
@@ -155,19 +112,7 @@ export const ipv6DhcpClientTools: ToolModule = [
         .opt("custom-iapd-id", a.custom_iapd_id)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.copy_from) return copyDhcpRow("/ipv6 dhcp-client", cmd, ctx, a, a.script);
-      const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx);
-      if (looksLikeError(result))
-        return a.script
-          ? "Failed to add DHCPv6 client. Check the script and client settings."
-          : `Failed to add DHCPv6 client: ${result}`;
-      const id = extractCreatedId(result);
-      if (!id) return "DHCPv6 client creation unverified. Inspect the interface before retrying.";
-      const filter = new Cmd("where").set(".id", id).raw("and").set("interface", a.interface);
-      const details = await readClients(ctx, filter.build()).catch(() => "");
-      return readBackUnavailable(details)
-        ? `DHCPv6 client ${id} added but read-back unverified. Do not retry creation.`
-        : `DHCPv6 client added successfully (.id=${id}):\n\n${details}`;
+      return addClient(menu, ctx, cmd, a);
     },
   }),
 
@@ -195,21 +140,14 @@ export const ipv6DhcpClientTools: ToolModule = [
     title: "Get IPv6 DHCP Client Details",
     annotations: READ,
     description:
-      "Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. " +
+      "Fetches public detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. " +
       "Returns public details including status, assigned address and delegated prefix. Omits scripts and reconfiguration keys.",
     inputSchema: {
       client_id: clientId,
     },
     async handler(a, ctx) {
       ctx.info(`Getting DHCPv6 client details: client_id=${a.client_id}`);
-      const filter = new Cmd("where").set(
-        rowId.test(a.client_id) ? ".id" : "interface",
-        a.client_id,
-      );
-      const result = await readClients(ctx, filter.build());
-      return isEmpty(result)
-        ? `DHCPv6 client '${a.client_id}' not found.`
-        : `DHCPV6 CLIENT DETAILS:\n\n${result}`;
+      return getClient(menu, ctx, a.client_id);
     },
   }),
 
@@ -223,7 +161,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       "To immediately re-acquire a lease use renew_ipv6_dhcp_client instead.",
     inputSchema: { client_id: clientId },
     async handler(a, ctx) {
-      return changeClient(ctx, a.client_id, "release");
+      return changeClient(menu, ctx, a.client_id, "release");
     },
   }),
 
@@ -237,7 +175,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       "To give up the lease first use release_ipv6_dhcp_client.",
     inputSchema: { client_id: clientId },
     async handler(a, ctx) {
-      return changeClient(ctx, a.client_id, "renew");
+      return changeClient(menu, ctx, a.client_id, "renew");
     },
   }),
 
@@ -251,7 +189,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       "Confirms existence before attempting removal and returns an error if the client is not found.",
     inputSchema: { client_id: clientId },
     async handler(a, ctx) {
-      return changeClient(ctx, a.client_id, "remove");
+      return changeClient(menu, ctx, a.client_id, "remove");
     },
   }),
 ];

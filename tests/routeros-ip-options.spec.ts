@@ -46,20 +46,23 @@ test.each(["prefix", "address,prefix", "prefix,address", undefined])(
   },
 );
 test("DHCPv6 creation uses the returned ID and projects public fields only", async () => {
-  command.mockResolvedValueOnce("*F\n").mockResolvedValueOnce("*F interface=wan");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F\n")
+    .mockResolvedValueOnce("*F interface=wan");
   expect(await run("add_ipv6_dhcp_client", { interface: "wan", pool_name: "isp-pd" })).toContain(
     ".id=*F",
   );
-  expect(command.mock.calls[0]?.[0]).toContain("request=prefix pool-name=isp-pd");
-  expect(command.mock.calls[1]?.[0]).toContain("show-ids proplist=");
-  expect(command.mock.calls[1]?.[0]).toContain("where .id=*F and interface=wan");
-  expect(command.mock.calls[1]?.[0]).not.toMatch(/script|reconfigure-key/);
+  expect(command.mock.calls[1]?.[0]).toContain("request=prefix pool-name=isp-pd");
+  expect(command.mock.calls[2]?.[0]).toContain("show-ids proplist=");
+  expect(command.mock.calls[2]?.[0]).toContain('where .id=*F and ([:tostr $"interface"]="wan")');
+  expect(command.mock.calls[2]?.[0]).not.toMatch(/script|reconfigure-key/);
   command.mockClear();
-  command.mockResolvedValueOnce("");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
   expect(await run("add_ipv6_dhcp_client", { interface: "wan", request: "address" })).toContain(
     "unverified",
   );
-  expect(command).toHaveBeenCalledOnce();
+  expect(command).toHaveBeenCalledTimes(2);
 });
 test.each(["renew", "release", "remove"])(
   "DHCPv6 %s only acts on a single, verified ID",
@@ -69,7 +72,7 @@ test.each(["renew", "release", "remove"])(
     expect(await run(name, { client_id: "uplink" })).toMatch(/^Error/);
     expect(await run(name, { client_id: "*A" })).toMatch(/^Error/);
     expect(command.mock.calls.map((c) => c[0])).toEqual([
-      ":put [/ipv6 dhcp-client find where interface=uplink]",
+      ':put [/ipv6 dhcp-client find where ([:tostr $"interface"]="uplink")]',
       ":put [/ipv6 dhcp-client find where .id=*A]",
     ]);
     command.mockResolvedValueOnce("*A").mockResolvedValueOnce("");
@@ -87,13 +90,81 @@ test("DHCPv6 does not claim successful removal when verification fails", async (
   expect(command).toHaveBeenCalledTimes(3);
 });
 
+test.each(["add_dhcp_client", "add_ipv6_dhcp_client"])(
+  "%s rejects missing or abbreviated destinations before add or copy",
+  async (name) => {
+    for (const copy_from of [undefined, "*A"]) {
+      command.mockResolvedValueOnce("0");
+      expect(
+        await run(name, {
+          interface: "wan",
+          name: "new",
+          request: "address",
+          copy_from,
+          disabled: true,
+        }),
+      ).toContain("destination interface");
+    }
+    const lookup = "/interface print count-only where name=wan";
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([lookup, lookup]);
+  },
+);
+
+test.each(["get_dhcp_client", "get_ipv6_dhcp_client"])(
+  "%s reads the exact interface without disclosing lease hooks",
+  async (name) => {
+    command.mockResolvedValueOnce("*A interface=wan");
+    await run(name, { interface: "wan", client_id: "wan" });
+    expect(issued()).toContain("show-ids proplist=comment,");
+    expect(issued()).toContain('where ([:tostr $"interface"]="wan")');
+    expect(issued()).not.toMatch(/script|reconfigure-key|cmr-address/);
+  },
+);
+
+test.each(["renew", "release", "remove"])(
+  "IPv4 %s resolves a single ID and checks its receipt",
+  async (op) => {
+    const tool = op === "remove" ? "remove_dhcp_client" : "renew_dhcp_client";
+    const args = { interface: "wan", release: op === "release" };
+    for (const id of ["", "0", "*A;*B", "failure: lookup"]) {
+      command.mockResolvedValueOnce(id);
+      expect(await run(tool, args)).toMatch(/^Error:/);
+    }
+    expect(
+      command.mock.calls.every(
+        ([cmd]) => cmd === ':put [/ip dhcp-client find where ([:tostr $"interface"]="wan")]',
+      ),
+    ).toBe(true);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(op === "remove" ? "0" : "*A interface=wan");
+    expect(await run(tool, args)).toContain(
+      op === "remove" ? "removed successfully" : `${op} requested`,
+    );
+    expect(command.mock.calls[1]?.[0]).toBe(`/ip dhcp-client ${op} numbers=*A`);
+    expect(command.mock.calls[2]?.[0]).toContain("where .id=*A");
+    expect(issued()).not.toMatch(/script|reconfigure-key/);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockRejectedValueOnce(new Error("offline"));
+    expect(await run(tool, args)).toContain("before retrying");
+    expect(command).toHaveBeenCalledTimes(3);
+  },
+);
+
 test("DHCP clients distinguish IPv4 classless routes from DHCPv6 information requests", async () => {
+  command.mockResolvedValueOnce("*A");
   await run("set_dhcp_client", {
     interface: "ether1",
     name: "wan",
     add_default_route: "special-classless",
   });
   expect(issued()).toContain("name=wan add-default-route=special-classless");
+  command.mockResolvedValueOnce("*A");
   await run("set_dhcp_client", { interface: "ether1", add_default_route: false });
   expect(issued()).toContain("add-default-route=no");
   expect(() =>

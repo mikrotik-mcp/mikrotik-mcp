@@ -335,6 +335,7 @@ beforeEach(() => {
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||
       text.startsWith(":put [/ip pool find where ") ||
       text.startsWith(":put [/ipv6 pool find where ") ||
+      text.startsWith(":put [/ip dhcp-client find where ") ||
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||
       /^:put \[\/ip ipsec (peer|profile|proposal) find where name=/.test(text) ||
       text.startsWith(":put [/queue type find where name=") ||
@@ -356,6 +357,8 @@ test("router mutation contract spans independent RouterOS menus", () => {
 test.each(cases)(
   "$name issues a scoped RouterOS write with a confirmation path",
   async ({ tool, args, menu }) => {
+    if (tool.name === "add_dhcp_client" || tool.name === "add_ipv6_dhcp_client")
+      command.mockResolvedValueOnce("1");
     const result = await tool.handler(args as never, ctx);
     expect(result).toBeTypeOf("string");
     expect(command).toHaveBeenCalled();
@@ -497,9 +500,13 @@ test.each(optionalCases)(
       primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });
     const minimalArgs = argsFor(tool.inputSchema!);
     if (!minimalArgs) throw new Error(`No minimal fixture for ${tool.name}`);
+    if (tool.name === "add_dhcp_client" || tool.name === "add_ipv6_dhcp_client")
+      command.mockResolvedValueOnce("1");
     await tool.handler(minimalArgs as never, ctx);
     const minimalIssued = command.mock.calls.map(([text]) => text);
     command.mockClear();
+    if (tool.name === "add_dhcp_client" || tool.name === "add_ipv6_dhcp_client")
+      command.mockResolvedValueOnce("1");
     const result = await tool.handler(args as never, ctx);
     expect(result).toBeTypeOf("string");
     const issued = command.mock.calls.map(([text]) => text);

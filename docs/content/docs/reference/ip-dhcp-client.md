@@ -34,7 +34,7 @@ Lists IPv4 DHCP clients (`/ip dhcp-client print`) — each interface configured 
 
 **Get DHCP Client Detail** · Risk: **read**
 
-Full detail for the DHCP client on an interface (`/ip dhcp-client print detail where interface=...`) — bound address, gateway, lease time, status, and options. Use list_dhcp_clients to find interfaces. Returns the detail block or a not-found message.
+Returns public DHCP client details for an exact interface name, including status, address, gateway and lease time. Omits scripts and reconfiguration keys. Use list_dhcp_clients to find the complete name.
 
 | Parameter   | Required | Definition                                        |
 | ----------- | -------- | ------------------------------------------------- |
@@ -72,7 +72,7 @@ Adds an IPv4 DHCP client on an interface (`/ip dhcp-client add`) so it obtains a
 
 **Update DHCP Client** · Risk: **write-idempotent**
 
-Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID. Use an empty string to clear script. Script changes verify the selected ID and script without returning its text.
+Updates one DHCP client by exact interface name (`/ip dhcp-client set numbers=...`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID. Use an empty string to clear script. Script changes verify the selected ID and script without returning its text.
 
 | Parameter                | Required | Definition                                                                                                                                                                                     |
 | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -111,7 +111,7 @@ Renews or releases the DHCP lease on an interface (`/ip dhcp-client renew|releas
 
 **Remove DHCP Client** · Risk: **destructive**
 
-Removes the DHCP client from an interface (`/ip dhcp-client remove [find interface=...]`) — the interface stops obtaining an address from DHCP (set a static address separately if needed). Confirms removal or reports not-found.
+Removes one DHCP client by exact interface name (`/ip dhcp-client remove numbers=...`) — the interface stops obtaining an address from DHCP (set a static address separately if needed). Confirms removal or reports not-found.
 
 | Parameter   | Required | Definition          |
 | ----------- | -------- | ------------------- |

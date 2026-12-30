@@ -215,12 +215,15 @@ test.each([
   ["add_dhcp_alert", "on-alert", "valid-server"],
 ] as const)("%s checks source hooks and verifies the copied interface", async (tool, hook, key) => {
   const args = { name: "new-entry", interface: "lan", copy_from: "*A" };
+  const offset = hook === "script" ? 1 : 0;
+  if (offset) command.mockResolvedValueOnce("1");
   command.mockResolvedValueOnce("false");
   expect(await run(tool, args)).toMatch(/^Error:/);
-  expect(command).toHaveBeenCalledOnce();
-  expect(command.mock.calls[0]?.[0]).toContain(`value-name=${hook}`);
+  expect(command).toHaveBeenCalledTimes(offset + 1);
+  expect(command.mock.calls[offset]?.[0]).toContain(`value-name=${hook}`);
+  command.mockClear();
+  if (offset) command.mockResolvedValueOnce("1");
   command
-    .mockClear()
     .mockResolvedValueOnce("true")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
@@ -228,7 +231,7 @@ test.each([
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("true");
   expect(await run(tool, args)).toContain("verified *F");
-  const write = command.mock.calls[2]?.[0];
+  const write = command.mock.calls[offset + 2]?.[0];
   expect(write).toContain("copy-from=*A]");
   for (const field of [
     key,
@@ -239,8 +242,10 @@ test.each([
     "authoritative",
   ])
     expect(write).not.toContain(` ${field}=`);
-  expect(command.mock.calls[4]?.[0]).toContain(".id=*F and interface=lan");
-  expect(command.mock.calls[5]?.[0]).toContain(`value-name=${hook}`);
+  expect(command.mock.calls[offset + 4]?.[0]).toContain(
+    offset ? '.id=*F and ([:tostr $"interface"]="lan")' : ".id=*F and interface=lan",
+  );
+  expect(command.mock.calls[offset + 5]?.[0]).toContain(`value-name=${hook}`);
 });
 test("DHCPv4 server and client copies require new names, fresh servers can use native defaults", async () => {
   for (const tool of ["create_dhcp_server", "add_dhcp_client"])

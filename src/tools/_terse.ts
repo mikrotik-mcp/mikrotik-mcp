@@ -1,3 +1,4 @@
+import { dhcpInterfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { vlanId, dhcpClientWireStatus } from "../core/schema";
 import { containerColumns } from "./_container-safety";
@@ -119,9 +120,20 @@ const dhcpLabels = {
 };
 type ServiceMenu = keyof typeof dhcpLabels;
 
-/** Native interface= resolves unique prefixes. Compare the complete interface name instead. */
-export function dhcpInterfaceCondition(value: string, operator: "=" | "!=" = "=") {
-  return `([:tostr $"interface"]${operator}${quoted(value)})`;
+export function dhcpPrintFields(
+  menu: ServiceMenu,
+  version: Awaited<ReturnType<typeof routerOSVersion>>,
+) {
+  const columns =
+    tableQueryFields[menu.replace(" ", "/") as keyof typeof tableQueryFields].split(",");
+  if (menu !== "/ip dhcp-relay") columns.unshift("comment");
+  return columns
+    .filter(
+      (k) =>
+        (k !== "cmr-address" && k !== "dns-none") ||
+        (version && (version.major > 7 || (version.major === 7 && version.minor >= 26))),
+    )
+    .join(",");
 }
 
 /** Preserve existing default layouts and keep event scripts and keys off the console. */
@@ -166,16 +178,7 @@ export async function printDhcpService(
   const legacy = version?.major === 6;
   if (legacy && (a.print_mode || a.show_ids !== undefined))
     return "Error: Native DHCP layouts require RouterOS 7. Use the default read on RouterOS 6.";
-  const columns =
-    tableQueryFields[menu.replace(" ", "/") as keyof typeof tableQueryFields].split(",");
-  if (menu !== "/ip dhcp-relay") columns.unshift("comment");
-  const fields = columns
-    .filter(
-      (k) =>
-        (k !== "cmr-address" && k !== "dns-none") ||
-        (version && (version.major > 7 || (version.major === 7 && version.minor >= 26))),
-    )
-    .join(",");
+  const fields = dhcpPrintFields(menu, version);
   if (mode === "terse") return tersePrint(menu, where, ctx, ids, fields);
   const cmd = new Cmd(`${menu} print`).raw(mode).raw(ids || legacy ? "show-ids" : undefined);
   if (!legacy) cmd.set("proplist", fields);

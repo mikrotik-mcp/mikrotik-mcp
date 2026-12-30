@@ -25,6 +25,11 @@ export function jobScriptCondition(name: string, operator: "=" | "!=" = "=") {
   return `([:tostr $"script"]${operator}${quoted(name)})`;
 }
 
+/** Native interface= resolves unique prefixes. Compare the complete interface name instead. */
+export function dhcpInterfaceCondition(value: string, operator: "=" | "!=" = "=") {
+  return `([:tostr $"interface"]${operator}${quoted(value)})`;
+}
+
 // Shared leases can omit the server property entirely on RouterOS 7.25.3.
 export const sharedLeaseCondition = "(!server or server=all)";
 export function matchLeaseServer(cmd: Cmd, server?: string) {
@@ -47,6 +52,7 @@ export async function resolveSingleRowId(
     | "/ppp active"
     | "/interface pppoe-server server"
     | "/ip dhcp-server lease"
+    | "/ip dhcp-client"
     | "/ipv6 dhcp-client"
     | "/ipv6 dhcp-server binding"
     | "/ip address"
@@ -68,9 +74,11 @@ export async function resolveSingleRowId(
   if ((value === undefined) === (numbers === undefined)) return undefined;
   const find = new Cmd(`${menu} find where`);
   if (numbers !== undefined) find.set(".id", rowId.parse(numbers));
-  else if (value !== undefined && (value.trim() || field === "service-name"))
-    find.set(field, value);
-  else return undefined;
+  else if (value !== undefined && (value.trim() || field === "service-name")) {
+    if (menu === "/ip dhcp-client" || menu === "/ipv6 dhcp-client")
+      find.raw(dhcpInterfaceCondition(value));
+    else find.set(field, value);
+  } else return undefined;
   const result = await executeMikrotikCommand(`:put [${find.build()}]`, ctx);
   const id = parseItemId(result);
   if (!id?.startsWith("*") || (numbers && id.toLowerCase() !== numbers.toLowerCase()))
