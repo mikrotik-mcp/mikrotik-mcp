@@ -48,7 +48,7 @@
       "minLength": 1
     },
     "network_mode": {
-      "description": "Comma-separated modes: gsm,3g,lte,5g",
+      "description": "Comma-separated gsm,3g,lte,5g. Use lte,5g for NSA or 5g alone for SA only.",
       "type": "string",
       "pattern": "^(?:gsm|3g|lte|5g)(?:,(?:gsm|3g|lte|5g))*$"
     },

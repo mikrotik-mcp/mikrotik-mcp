@@ -90,6 +90,8 @@ export const accessWarnings: Readonly<Record<string, string>> = {
     "Repeat switch, ports and disabled=true on a disabled static ACL. Re-enter every match and action to retain. Omitted filters can broaden access. Empty new-dst-ports requires confirm_drop=true and drops packets. Mirroring and CPU redirection can only be disabled.",
   "/system/script":
     "Repeat the current name and specify policy (empty to clear), dont-require-permissions=false, script_source and confirm_scripts=true. Stop active jobs and review all automatic callers. Omitted owner and comment can persist. Use empty strings to clear them.",
+  "/interface/lte":
+    "Use a disabled, idle static LTE interface. Repeat name, disabled=true, the current APN profile (full apn-profiles list before 7.26) and any master. Set allow-roaming and sms-read to false. Disable the parent first. Physical modems must have no children. Replace any PIN and startup configuration separately using sim_pin and modem_init. Review omitted network and band settings before enabling.",
   "/interface/wireless":
     "Repeat name, mac-address, mode, ssid and wireless-protocol on a disabled radio outside CAP control. Supply disabled=true, allow-sharedkey=false and wps-mode=disabled. Repeat the parent for a virtual AP, or country and frequency-mode=regulatory-domain on a physical radio without virtual interfaces. Repeat a WPA2/AES profile unless using pure Nv2. Supply replacement Nv2 keys separately. Omitted settings can change VLANs, client isolation, channels and transmit power. Review before enabling.",
   [legacySecurity]:
@@ -953,6 +955,43 @@ export function accessReset(
     if (!target) return `Error: ${accessWarnings[menu]}`;
     return protectedReset(ctx, menu, path, id, cmd, inputs, target.find, target.guard);
   }
+  if (menu === "/interface/lte") {
+    const { name, master } = values;
+    const modern = values["apn-profile"] !== undefined;
+    const key = modern ? "apn-profile" : "apn-profiles";
+    const apn = values[key];
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof apn !== "string" ||
+      values.disabled !== true ||
+      values["allow-roaming"] !== false ||
+      values["sms-read"] !== false ||
+      (master !== undefined &&
+        (typeof master !== "string" ||
+          !master.trim() ||
+          master === name ||
+          master === "none" ||
+          inputs.sim_pin ||
+          inputs.modem_init))
+    )
+      return `Error: ${accessWarnings[menu]}`;
+    const find = new Cmd(`${path} find where`)
+      .set(".id", id)
+      .raw("and disabled=yes and !running and")
+      .set("name", name)
+      .raw("and")
+      .set(key, apn);
+    let guard = `[:len [/interface find where !dynamic and disabled=yes and name=${quoted(name)}]]=1`;
+    if (master !== undefined) {
+      find.raw("and").set("master", master);
+      guard += ` and [:len [${path} find where name=${quoted(master)} and disabled=yes and !running and !master]]=1`;
+    } else if (modern) {
+      find.raw("and !master");
+      guard += ` and [:len [${path} find where master=${quoted(name)}]]=0`;
+    }
+    return protectedReset(ctx, menu, path, id, cmd, inputs, find, guard);
+  }
   if (menu === "/interface/wireless") {
     const target = legacyRadioTarget(id, values, inputs);
     if (!target) return `Error: ${accessWarnings[menu]}`;
@@ -1523,6 +1562,7 @@ function protectedReset(
     if (!value) {
       if (
         menu === legacySecurity ||
+        menu === "/interface/lte" ||
         menu === "/interface/wireless" ||
         menu === socksify ||
         menu === "/radius" ||
@@ -1535,7 +1575,8 @@ function protectedReset(
       else find.raw(`and !${field}`);
       continue;
     }
-    if (field === "source") cmd.raw(`source=${quoted(value)}`);
+    if (field === "source" || (menu === "/interface/lte" && field === "pin"))
+      cmd.raw(`${field}=${quoted(value)}`);
     else cmd.set(field, value);
     preview.set(field, `<${input}>`);
     let expected = menu === romonPort ? JSON.stringify(value.split(",")) : value;

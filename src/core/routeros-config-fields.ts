@@ -3104,6 +3104,11 @@ export const resetFields: FieldMap = {
   ...switchResetFields,
   "/system/script": { values: "name owner policy comment", switches: "dont-require-permissions" },
   [legacySecurity]: rowSetFields[legacySecurity]!,
+  "/interface/lte": {
+    values:
+      "apn-profile apn-profiles band comment master mtu name network-mode nr-band operator sms-protocol",
+    switches: "allow-roaming disabled sms-read",
+  },
   "/interface/wireless": {
     values: dedicatedEditFields["/interface/wireless"]!.values!.split(" ")
       .filter((k) => !radioSwitches.includes(k))
@@ -3852,6 +3857,7 @@ export const resetCredentials: Readonly<Record<string, Record<string, string>>> 
     "connection-request-password": "connection_request_password",
   },
   "/system/script": { source: "script_source" },
+  "/interface/lte": { pin: "sim_pin", "modem-init": "modem_init" },
   "/interface/wireless": {
     "nv2-preshared-key": "nv2_preshared_key",
     "nv2-sync-secret": "nv2_sync_secret",

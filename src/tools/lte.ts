@@ -13,7 +13,7 @@ import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { modemDiagnostic, mtuBytes, routeDistance, interfaceName } from "../core/schema";
+import { modemDiagnostic, mtuBytes, interfaceName } from "../core/schema";
 import { prepareRename } from "./_checked-write";
 import { routerOSVersion } from "../core/routeros-v6";
 
@@ -39,6 +39,16 @@ export const lteFields = {
   band: bands,
   "nr-band": bands,
   "network-mode": z.string().regex(/^(?:gsm|3g|lte|5g)(?:,(?:gsm|3g|lte|5g))*$/),
+  "apn-profiles": z
+    .string()
+    .trim()
+    .min(1)
+    .refine((value) => {
+      const names = value.split(",");
+      return (
+        names.every((name) => name && name.trim() === name) && new Set(names).size === names.length
+      );
+    }, "Supply distinct, nonempty APN names separated by commas."),
   "apn-profile": z
     .string()
     .trim()
@@ -60,13 +70,14 @@ export const lteTools: ToolModule = [
       "Lists cellular LTE/5G modem interfaces (`/interface lte print detail`) — APN profile, " +
       "network-mode, band, SIM slot, and running state.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Include stable row IDs for reset."),
       name_filter: z.string().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Listing LTE interfaces");
       const filters = a.name_filter ? [`name~${quoted(a.name_filter)}`] : [];
       const result = await executeMikrotikCommand(
-        `/interface lte print detail${whereClause(filters)}`,
+        `/interface lte print detail${a.show_ids ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
@@ -123,15 +134,12 @@ export const lteTools: ToolModule = [
       apn_profile: lteFields["apn-profile"]
         .optional()
         .describe("One APN profile. Uses apn-profiles before 7.26."),
-      apn_profiles: z
-        .string()
-        .trim()
-        .min(1)
+      apn_profiles: lteFields["apn-profiles"]
         .optional()
         .describe("Legacy APN list. RouterOS 7.26+ accepts only one profile."),
       network_mode: lteFields["network-mode"]
         .optional()
-        .describe("Comma-separated modes: gsm,3g,lte,5g"),
+        .describe("Comma-separated gsm,3g,lte,5g. Use lte,5g for NSA or 5g alone for SA only."),
       band: lteFields.band.optional().describe("Comma-separated LTE bands to lock, e.g. '3,7,20'"),
       pin: z
         .union([ltePin, z.literal("")])
@@ -168,7 +176,7 @@ export const lteTools: ToolModule = [
         .opt("name", a.new_name)
         .opt("master", a.master)
         .opt(
-          old || a.apn_profiles ? "apn-profiles" : "apn-profile",
+          old || (old == null && a.apn_profiles) ? "apn-profiles" : "apn-profile",
           a.apn_profile ?? a.apn_profiles,
         )
         .opt("network-mode", a.network_mode)
@@ -188,13 +196,15 @@ export const lteTools: ToolModule = [
         if (value !== undefined) cmd.set(key, value);
       const write = cmd.unset(unset).build();
       if (write === base) return "No updates specified.";
-      if (rename) return rename.write(write);
       try {
+        if (rename) return await rename.write(write);
         const result = await executeMikrotikCommand(write, ctx);
         if (looksLikeError(result))
           return a.pin !== undefined
             ? "Error: LTE PIN update rejected. Verify the SIM before retrying."
-            : `Failed to update LTE interface: ${redactSecrets(result)}`;
+            : a.modem_init !== undefined
+              ? "Error: LTE initialization update rejected."
+              : `Failed to update LTE interface: ${redactSecrets(result)}`;
         const details = await executeMikrotikCommand(
           `/interface lte print detail where name=${quoted(a.name)}`,
           ctx,
@@ -203,7 +213,7 @@ export const lteTools: ToolModule = [
           return "Error: LTE edit unconfirmed. Verify state before retrying.";
         return `LTE interface updated successfully:\n\n${redactSecrets(details)}`;
       } catch (error) {
-        if (a.pin === undefined) throw error;
+        if (a.pin === undefined && a.modem_init === undefined) throw error;
         return "Error: LTE edit unconfirmed. Check the SIM before retrying.";
       }
     },
@@ -229,7 +239,7 @@ export const lteTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, " +
-      "IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.",
+      "IP type (auto/ipv4/ipv6), default route, and passthrough options.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       ipv6_interface: z.string().trim().min(1).optional(),
@@ -246,7 +256,12 @@ export const lteTools: ToolModule = [
       password: z.string().optional(),
       ip_type: z.enum(["auto", "ipv4", "ipv6"]).optional(),
       add_default_route: z.boolean().optional(),
-      default_route_distance: routeDistance().optional(),
+      default_route_distance: z
+        .int()
+        .min(1)
+        .max(4294967295)
+        .optional()
+        .describe("Used when add_default_route is enabled."),
       use_peer_dns: z.boolean().optional(),
       passthrough_interface: z.string().optional(),
       comment: z.string().optional(),
@@ -280,6 +295,8 @@ export const lteTools: ToolModule = [
         `/interface lte apn print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: APN creation unconfirmed. Check the table before retrying.";
       return `LTE APN profile created successfully:\n\n${redactSecrets(details)}`;
     },
   }),

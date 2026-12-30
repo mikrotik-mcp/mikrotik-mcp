@@ -4135,6 +4135,11 @@ test("LTE APN syntax follows the target version and rejects incompatible updates
   command.mockClear();
   version.minor = 26;
   expect(await update({ apn_profiles: "work,lab" })).toContain("one APN");
+  for (const apn_profiles of ["work,,lab", "work,lab,work", "work, lab"])
+    await expect(update({ apn_profiles })).rejects.toThrow();
+  await update({ apn_profiles: "work" });
+  expect(command.mock.calls[0]?.[0]).toContain("apn-profile=work");
+  command.mockClear();
   expect(await update({ modem_init: "", unset: ["modem-init"] })).toContain("either");
   for (const bad of [
     {},

@@ -2082,6 +2082,19 @@ test("LTE validates passthrough sizes and preserves leading zeroes of operator c
   const base = { name: "apn1", apn: "example" };
   expect(() => parse("create_lte_apn_profile", { ...base, passthrough_subnet_size: 15 })).toThrow();
   expect(() => parse("create_lte_apn_profile", { ...base, ip_type: "ipv4-ipv6" })).toThrow();
+  for (const default_route_distance of [0, 4294967296])
+    expect(() => parse("create_lte_apn_profile", { ...base, default_route_distance })).toThrow();
+  expect(JSON.stringify(redact({ modem_init: "private", "modem-init": "private" }))).not.toContain(
+    "private",
+  );
+  expect(redactAuditText('modem_init="private" modem-init="private"')).not.toContain("private");
+  await run("list_lte_interfaces", { show_ids: true });
+  expect(issued()).toContain("lte print detail show-ids");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("");
+  expect(
+    await run("create_lte_apn_profile", { ...base, default_route_distance: 4294967295 }),
+  ).toContain("unconfirmed");
+  expect(issued()).toContain("default-route-distance=4294967295");
   await run("create_lte_apn_profile", {
     ...base,
     passthrough_subnet_size: 32,

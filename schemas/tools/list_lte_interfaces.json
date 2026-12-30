@@ -3,6 +3,10 @@
   "title": "list_lte_interfaces",
   "type": "object",
   "properties": {
+    "show_ids": {
+      "description": "Include stable row IDs for reset.",
+      "type": "boolean"
+    },
     "name_filter": {
       "type": "string"
     }

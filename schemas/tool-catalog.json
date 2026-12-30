@@ -12237,8 +12237,13 @@
             "type": "boolean",
             "const": true
           },
+          "modem_init": {
+            "description": "Replacement AT%CLCMD or AT^SYSCFGEX configuration for a disabled physical LTE modem.",
+            "type": "string",
+            "maxLength": 512
+          },
           "sim_pin": {
-            "description": "For a disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
+            "description": "For a disabled physical LTE modem, disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
             "type": "string",
             "pattern": "^\\d{4,8}$"
           },
@@ -12400,6 +12405,7 @@
               "/interface/ethernet/switch/rule",
               "/system/script",
               "/interface/wireless/security-profiles",
+              "/interface/lte",
               "/interface/wireless",
               "/dude/device",
               "/dude/device-type",
@@ -15432,6 +15438,7 @@
               "/interface/ethernet/switch/rule",
               "/system/script",
               "/interface/wireless/security-profiles",
+              "/interface/lte",
               "/interface/wireless",
               "/dude/device",
               "/dude/device-type",
@@ -15837,7 +15844,6 @@
               "/interface/ethernet/switch/unicast-fdb",
               "/cmr/alert",
               "/cmr/upgrade",
-              "/interface/lte",
               "/system/keymat-provider",
               "/user-manager/payment",
               "/disk/btrfs/transfer",
@@ -17766,6 +17772,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Include stable row IDs for reset.",
+            "type": "boolean"
+          },
           "name_filter": {
             "type": "string"
           }
@@ -17853,7 +17863,7 @@
             "minLength": 1
           },
           "network_mode": {
-            "description": "Comma-separated modes: gsm,3g,lte,5g",
+            "description": "Comma-separated gsm,3g,lte,5g. Use lte,5g for NSA or 5g alone for SA only.",
             "type": "string",
             "pattern": "^(?:gsm|3g|lte|5g)(?:,(?:gsm|3g|lte|5g))*$"
           },
@@ -17933,7 +17943,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.",
+      "description": "Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, IP type (auto/ipv4/ipv6), default route, and passthrough options.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18002,9 +18012,10 @@
             "type": "boolean"
           },
           "default_route_distance": {
+            "description": "Used when add_default_route is enabled.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 255
+            "maximum": 4294967295
           },
           "use_peer_dns": {
             "type": "boolean"

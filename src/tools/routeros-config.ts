@@ -392,6 +392,7 @@ const guardedRowLabels: Readonly<Record<string, string>> = {
   [chipMenu]: "Hardware switch",
   [chipHost]: "Static switch host",
   [chipRule]: "Switch rule",
+  "/interface/lte": "LTE interface",
   "/interface/wireless": "Legacy wireless interface",
   ...Object.fromEntries(Object.keys(dudeResetFields).map((menu) => [menu, "The Dude"])),
   ...Object.fromEntries(Object.keys(btrfsResetFields).map((menu) => [menu, "Btrfs"])),
@@ -3566,10 +3567,16 @@ const resetInput = {
   ),
   sync_password: syncReplacement,
   confirm_files: confirmFiles,
+  modem_init: lteFields["modem-init"]
+    .refine((value) => value.length > 0)
+    .optional()
+    .describe(
+      "Replacement AT%CLCMD or AT^SYSCFGEX configuration for a disabled physical LTE modem.",
+    ),
   sim_pin: ltePin
     .optional()
     .describe(
-      "For a disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
+      "For a disabled physical LTE modem, disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
     ),
   ...snmpPasswords,
   will_message: z
@@ -4602,6 +4609,7 @@ export const routerConfigTools: ToolModule = [
         cak: parsed.cak,
         ckn: parsed.ckn,
         sim_pin: parsed.sim_pin,
+        modem_init: parsed.modem_init,
         sync_password: parsed.sync_password,
         ipsec_secret: parsed.ipsec_secret,
         send_cookie: parsed.send_cookie,
@@ -4883,6 +4891,26 @@ export const routerConfigTools: ToolModule = [
         properties["on-event"] ??= "";
         properties["hold-time"] ??= "0s..1m";
       }
+      let lteArgs: Set<string> | undefined;
+      if (
+        menu === "/interface/lte" &&
+        (properties["apn-profile"] !== undefined || properties["apn-profiles"] !== undefined)
+      ) {
+        if (properties["apn-profile"] !== undefined && properties["apn-profiles"] !== undefined)
+          return "Error: Supply only one APN parameter.";
+        const key = properties["apn-profile"] !== undefined ? "apn-profile" : "apn-profiles";
+        const apn = lteFields[key].safeParse(properties[key]);
+        if (!apn.success) return "Error: Supply the current APN profile or complete legacy list.";
+        lteArgs = await inspectArguments(`${menu}/reset`, ctx, true);
+        if (!lteArgs?.has("numbers")) return "Error: Cannot verify LTE reset on this router.";
+        const modern = lteArgs.has("apn-profile");
+        if (modern && apn.data.includes(","))
+          return "Error: From 7.26, use one APN per LTE interface.";
+        if (!modern && properties.master !== undefined)
+          return "Error: LTE master requires RouterOS 7.26 or later.";
+        delete properties[key];
+        properties[modern ? "apn-profile" : "apn-profiles"] = apn.data;
+      }
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
       if (queue) {
@@ -5093,7 +5121,7 @@ export const routerConfigTools: ToolModule = [
         const issue = await buttonScriptError(ctx, properties, confirm_scripts);
         if (issue) return issue;
       }
-      const args = await inspectArguments(`${menu}/reset`, ctx, true);
+      const args = lteArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
       if (Object.hasOwn(switchResetFields, menu)) {

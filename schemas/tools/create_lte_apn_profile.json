@@ -67,9 +67,10 @@
       "type": "boolean"
     },
     "default_route_distance": {
+      "description": "Used when add_default_route is enabled.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 255
+      "maximum": 4294967295
     },
     "use_peer_dns": {
       "type": "boolean"

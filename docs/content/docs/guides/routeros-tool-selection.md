@@ -276,6 +276,14 @@ To reset one existing non-secret [global variable](https://manual.mikrotik.com/d
 
 CHR 7.26rc4 ignored environment comments. It advertised `reset` for [running jobs](https://manual.mikrotik.com/docs/cli-reference/system/script/job/) but returned internal error 3 for comment, start time and type on a temporary delay job. These writes are excluded.
 
+## Reset a disabled LTE interface
+
+Use `update_lte_interface` for a single change. [RouterOS 7.26](https://manual.mikrotik.com/docs/mobile-networking/lte-5g/) uses one `apn-profile` per interface. For additional profiles on a supported modem use `add_routeros_item` with `master` and one `apn-profile`. Older versions accept a comma-separated `apn-profiles` list. For 5G NSA include both `lte,5g`. The value `5g` alone selects SA only.
+
+Keep a separate management connection. Use `list_lte_interfaces` with `show_ids=true`. Preview `reset_routeros_properties` for `/interface/lte` with the stable ID and repeat the name and current APN or full legacy list. Set `disabled=true`, `allow-roaming=false` and `sms-read=false`. Repeat the parent for a secondary interface and disable both first. A physical modem must have no children. Supply replacements for a stored `sim_pin` and `modem_init` separately over a trusted connection. An incorrect PIN can lock the SIM.
+
+Review the command before returning `confirm_target`. Check band locks, operator and network mode before enabling. CHR verified APN profile creation and read-back for `auto`, `ipv4` and `ipv6`. The reset checks use simulated modem rows.
+
 ## Reset a disabled legacy wireless interface
 
 For a single change use `update_wireless_interface`. The legacy create and update tools accept `allow_sharedkey=false` to reject unauthenticated WEP shared-key associations.

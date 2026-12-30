@@ -21,9 +21,10 @@ description: "Cellular LTE/5G modems, live signal monitoring, and APN profiles (
 
 Lists cellular LTE/5G modem interfaces (`/interface lte print detail`) — APN profile, network-mode, band, SIM slot, and running state.
 
-| Parameter     | Required | Definition          |
-| ------------- | -------- | ------------------- |
-| `name_filter` | No       | `{"type":"string"}` |
+| Parameter     | Required | Definition                                             |
+| ------------- | -------- | ------------------------------------------------------ |
+| `show_ids`    | No       | Include stable row IDs for reset. `{"type":"boolean"}` |
+| `name_filter` | No       | `{"type":"string"}`                                    |
 
 ## monitor_lte_interface
 
@@ -53,7 +54,7 @@ Updates an LTE/5G interface (`/interface lte set [find name=...]`) — APN profi
 | `master`        | No       | `{"type":"string","minLength":1}`                                                                                                                            |
 | `apn_profile`   | No       | One APN profile. Uses apn-profiles before 7.26. `{"type":"string","minLength":1,"pattern":"^[^,]+$"}`                                                        |
 | `apn_profiles`  | No       | Legacy APN list. RouterOS 7.26+ accepts only one profile. `{"type":"string","minLength":1}`                                                                  |
-| `network_mode`  | No       | Comma-separated modes: gsm,3g,lte,5g `{"type":"string","pattern":"^(?:gsm\|3g\|lte\|5g)(?:,(?:gsm\|3g\|lte\|5g))*$"}`                                        |
+| `network_mode`  | No       | Comma-separated gsm,3g,lte,5g. Use lte,5g for NSA or 5g alone for SA only. `{"type":"string","pattern":"^(?:gsm\|3g\|lte\|5g)(?:,(?:gsm\|3g\|lte\|5g))*$"}`  |
 | `band`          | No       | Comma-separated LTE bands to lock, e.g. '3,7,20' `{"type":"string","pattern":"^(?:[1-9]\\d*(?:,[1-9]\\d*)*)?$"}`                                             |
 | `pin`           | No       | SIM PIN or empty to clear. Incorrect attempts can lock the SIM. `{"anyOf":[{"type":"string","pattern":"^\\d{4,8}$"},{"type":"string","const":""}]}`          |
 | `allow_roaming` | No       | `{"type":"boolean"}`                                                                                                                                         |
@@ -74,7 +75,7 @@ No tool-specific parameters.
 
 **Create LTE APN Profile** · Risk: **write**
 
-Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.
+Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, IP type (auto/ipv4/ipv6), default route, and passthrough options.
 
 | Parameter                 | Required | Definition                                                                                                                                                               |
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -90,7 +91,7 @@ Creates an LTE APN profile (`/interface lte apn add`) with APN name, authenticat
 | `password`                | No       | `{"type":"string"}`                                                                                                                                                      |
 | `ip_type`                 | No       | `{"type":"string","enum":["auto","ipv4","ipv6"]}`                                                                                                                        |
 | `add_default_route`       | No       | `{"type":"boolean"}`                                                                                                                                                     |
-| `default_route_distance`  | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                           |
+| `default_route_distance`  | No       | Used when add_default_route is enabled. `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                            |
 | `use_peer_dns`            | No       | `{"type":"boolean"}`                                                                                                                                                     |
 | `passthrough_interface`   | No       | `{"type":"string"}`                                                                                                                                                      |
 | `comment`                 | No       | `{"type":"string"}`                                                                                                                                                      |

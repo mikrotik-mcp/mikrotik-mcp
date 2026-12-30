@@ -5062,6 +5062,92 @@ test("switch ACL reset checks a confirmed empty destination separately from an a
   expect(command.mock.calls.at(-1)?.[0]).not.toContain("new-dst-ports");
 });
 
+test("LTE reset binds the disabled modem, APN list and protected values to confirmation", async () => {
+  const menu = "/interface/lte";
+  const base = { name: "lte1", disabled: true, "allow-roaming": false, "sms-read": false };
+  const request = { menu, id: "*A", properties: { ...base, "apn-profiles": "work" } };
+  const credentials = { sim_pin: "0876", modem_init: 'AT^SYSCFGEX="03",3FFFFFFF,2,4,40,,' };
+  let modern = true,
+    mismatch = false,
+    write = "";
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return [
+        "self reset cmd",
+        ...[
+          "numbers",
+          ...Object.keys(base),
+          "apn-profiles",
+          "pin",
+          "modem-init",
+          ...(modern ? ["master", "apn-profile"] : []),
+        ].map((k) => `child ${k} arg`),
+      ].join("\n");
+    if (text.includes(":local state [")) return `${"a".repeat(128)}\n${!(mismatch && write)}`;
+    if (text.includes(" reset numbers=")) {
+      write = text;
+      return "";
+    }
+    if (text.includes("print count-only")) return "1";
+    throw new Error("Unexpected request");
+  });
+  for (const patch of [
+    { disabled: false },
+    { "sms-read": true },
+    { "allow-roaming": true },
+    { "apn-profile": "other" },
+    { "apn-profiles": "work,lab" },
+    { master: "lte1" },
+    { master: "none" },
+    { pin: "0876" },
+    { "modem-init": credentials.modem_init },
+  ])
+    expect(
+      await run(resetTool, { ...request, properties: { ...request.properties, ...patch } }),
+    ).toContain("Error:");
+  const child = { ...request, properties: { ...request.properties, master: "lte2" } };
+  expect(await run(resetTool, { ...child, ...credentials })).toContain("Error:");
+  const preview = async (args: Record<string, unknown>) =>
+    JSON.parse(z.string().parse(await run(resetTool, args)));
+  const slave = await preview(child);
+  expect(slave.command).toContain("master=lte2");
+  expect(slave.command).toContain('name="lte2" and disabled=yes and !running and !master');
+  expect(slave.command).toContain('pin="" and modem-init=""');
+  const plan = await preview({ ...request, ...credentials });
+  for (const field of [
+    "!dynamic",
+    "!running",
+    "apn-profile=work",
+    "!master",
+    'master="lte1"',
+    "<sim_pin>",
+    "<modem_init>",
+  ])
+    expect(plan.command).toContain(field);
+  expect(JSON.stringify([plan, command.mock.calls])).not.toMatch(/0876|SYSCFGEX/);
+  const apply = { ...request, ...credentials, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, { ...apply, sim_pin: "9876" })).toContain("changed");
+  expect(
+    await run(resetTool, { ...apply, properties: { ...base, "apn-profile": "other" } }),
+  ).toContain("changed");
+  expect(write).toBe("");
+  expect(await run(resetTool, apply)).toContain("verified");
+  expect(write).toContain('pin="0876"');
+  write = "";
+  mismatch = true;
+  expect(await run(resetTool, apply)).toContain("unconfirmed");
+  modern = false;
+  expect(await run(resetTool, child)).toContain("requires RouterOS 7.26");
+  for (const [field, apn] of [
+    ["apn-profile", "work"],
+    ["apn-profiles", "work,lab"],
+  ] as const) {
+    const legacy = await preview({ ...request, properties: { ...base, [field]: apn } });
+    expect(legacy.command).toContain(`apn-profiles=${apn}`);
+    expect(legacy.command).not.toContain("master");
+  }
+});
+
 test("reset discovery lists only reviewed menus and never allows unset", async () => {
   for (const [menu, spec] of Object.entries(resetFields)) {
     const path = `${menu}/reset`;

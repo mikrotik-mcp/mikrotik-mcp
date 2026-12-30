@@ -160,8 +160,13 @@
       "type": "boolean",
       "const": true
     },
+    "modem_init": {
+      "description": "Replacement AT%CLCMD or AT^SYSCFGEX configuration for a disabled physical LTE modem.",
+      "type": "string",
+      "maxLength": 512
+    },
     "sim_pin": {
-      "description": "For a disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
+      "description": "For a disabled physical LTE modem, disabled serial PPP client or SMS with reception disabled. Replace a stored SIM PIN explicitly. A wrong PIN can lock the SIM.",
       "type": "string",
       "pattern": "^\\d{4,8}$"
     },
@@ -323,6 +328,7 @@
         "/interface/ethernet/switch/rule",
         "/system/script",
         "/interface/wireless/security-profiles",
+        "/interface/lte",
         "/interface/wireless",
         "/dude/device",
         "/dude/device-type",
