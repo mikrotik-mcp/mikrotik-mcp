@@ -3246,6 +3246,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/ntp/server/set", "set_ntp_server"],
   ["/system/reset-configuration", "reset_configuration"],
   ["/system/watchdog/set", "set_watchdog"],
+  // Interactive setup has no CLI arguments. The tool writes the equivalent /app/settings fields.
+  ["/app/setup", "prepare_routeros_app"],
   ["/app/check-update", "check_routeros_image_update"],
   ["/certificate/scep-server/requests/grant", "request_certificate_operation"],
   ["/certificate/sign-certificate-request", "request_certificate_operation"],

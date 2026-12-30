@@ -275,6 +275,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
     if (menu === dashboardMenu) command.mockResolvedValueOnce('{"uplink-interfaces":[]}');
     if (menu === "/interface/wireless/sniffer" || menu === "/interface/wireless/snooper")
       command.mockResolvedValueOnce("receive-errors: no\nmultiple-channels: no");
+    if (menu === "/app/settings") command.mockResolvedValueOnce("4:none,5:false,");
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
     if (

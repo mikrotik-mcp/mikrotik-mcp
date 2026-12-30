@@ -579,7 +579,6 @@ tableRoutes.set("interface w60g scan", "check_local_link_health");
 tableRoutes.set("snmp send-trap", "check_snmp_health");
 tableRoutes.set("tool snmp-walk", "check_snmp_health");
 tableRoutes.set("tool snmp-get", "check_snmp_health");
-tableRoutes.set("app setup", "prepare_routeros_app");
 tableRoutes.set("system keymat-provider qkd-get-key-with-ids", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-key", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-status", "check_qkd_provider");

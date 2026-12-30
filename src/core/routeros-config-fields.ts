@@ -88,6 +88,7 @@ export const globalSetFields: FieldMap = {
   },
   "/app/settings": {
     values: "disk download-path lan-bridge media-path router-ip app-store-urls registry-mirrors",
+    unset: "download-path lan-bridge media-path router-ip",
     switches: "auto-update show-in-webfig",
   },
   "/caps-man/aaa": {

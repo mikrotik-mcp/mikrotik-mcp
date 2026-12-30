@@ -391,9 +391,7 @@ test("app setup bypasses interactive prompts and reads back the three settings",
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce(
-      JSON.stringify({ disk: "usb1", "lan-bridge": "lan", "router-ip": "192.0.2.1" }),
-    );
+    .mockResolvedValueOnce("4:usb1,3:lan,9:192.0.2.1,");
   expect(
     await run("prepare_routeros_app", { ...input, confirm_target: "setup usb1 lan 192.0.2.1" }),
   ).toContain("verified");
@@ -401,6 +399,109 @@ test("app setup bypasses interactive prompts and reads back the three settings",
     "/app settings set disk=usb1 lan-bridge=lan router-ip=192.0.2.1",
   );
 });
+test("app setup maps wizard prompts to settings without running the wizard", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  expect(cliToolForQuery("/app/setup")).toBe("prepare_routeros_app");
+  expect(bindings("/app/setup", [])).toEqual([
+    { path: "/app/setup", tool: "prepare_routeros_app", source: "dedicated", fields: [] },
+  ]);
+  const input = { menu: "/app", operation: "setup" };
+  const describe = (args: Record<string, unknown>) =>
+    run("describe_routeros_fields", { ...input, ...args });
+  const result = JSON.parse(z.string().parse(await describe({})));
+  expect(result.setup).toMatchObject({
+    tool: "prepare_routeros_app",
+    fixed_arguments: { request: { action: "setup" } },
+  });
+  expect(result.fields.map((f: { input_key: string }) => f.input_key)).toEqual([
+    "request.disk",
+    "request.bridge",
+    "request.router_ip",
+  ]);
+  expect(await describe({ menu: "/app/settings" })).toMatch(/^Error/);
+  expect(await describe({ field: "app-store-urls" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("self set cmd\nchild router-ip arg")
+    .mockResolvedValueOnce("bad command name app");
+  const live = JSON.parse(z.string().parse(await describe({ live: true, field: "router-ip-alt" })));
+  expect(live.fields).toEqual([
+    {
+      name: "router-ip-alt",
+      input_key: "request.router_ip",
+      setting: "router-ip",
+      advertised: true,
+    },
+  ]);
+  expect(await describe({ live: true })).toMatch(/^Error/);
+  expect(
+    command.mock.calls.every(
+      ([c]) => c.startsWith("/console inspect") && c.includes("app,settings,set"),
+    ),
+  ).toBe(true);
+});
+
+test("app auto address removes only the override and requires a suitable disk", async () => {
+  const request = { action: "setup", disk: "usb1", bridge: "lan", router_ip: "auto" };
+  const apply = (confirm_target?: string) =>
+    run("prepare_routeros_app", { request, confirm_target });
+  const target = "setup usb1 lan auto";
+  expect(await apply()).toContain("assumed-router-ip");
+  expect(await apply("setup usb1 lan 192.0.2.1")).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await apply(target)).toContain("ext4");
+  expect(command.mock.calls[0]?.[0]).toContain("mounted=yes and (fs=ext4 or fs=btrfs or fs=xfs)");
+  expect(command).toHaveBeenCalledTimes(1);
+  for (const [saved, ok] of [
+    ["4:usb1,3:lan,0:,", true],
+    ["4:usb1,3:lan,9:192.0.2.1,", false],
+    ["4:usb1,3:lan,", false],
+    ["4:usb2,3:lan,0:,", false],
+  ] as const) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(saved);
+    expect(await apply(target)).toContain(ok ? "verified" : "unconfirmed");
+    expect(command.mock.calls.at(-2)?.[0]).toBe(
+      "/app settings set disk=usb1 lan-bridge=lan !router-ip",
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain('{"disk";"lan-bridge";"router-ip"}');
+  }
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("4:none,4:none,0:,");
+  expect(
+    await run("prepare_routeros_app", {
+      request: { ...request, disk: "none", bridge: "none" },
+      confirm_target: "setup none none auto",
+    }),
+  ).toContain("verified");
+});
+
+test("app settings verify unset and preserve unrelated sources", async () => {
+  const menu = "/app/settings";
+  const unset = ["router-ip", "media-path", "download-path", "lan-bridge"];
+  const apply = (properties?: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, unset, properties });
+  for (const properties of [{ "router-ip": "192.0.2.1" }, { "app-store-urls": "" }]) {
+    expect(await apply(properties)).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("4:usb1,0:,0:,0:,0:,");
+  expect(await apply()).toContain("verified");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/app settings set !router-ip !media-path !download-path !lan-bridge",
+  );
+  expect(command.mock.calls[1]?.[0]).not.toMatch(/app-store-urls|registry-mirrors/);
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("4:usb1,0:,0:,0:,3:lan,");
+  expect(await apply()).toContain("unconfirmed");
+  command.mockRejectedValueOnce(new Error("private"));
+  expect(await apply()).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(5);
+});
+
 test("native app generation only creates a disabled single service", async () => {
   const request = { action: "add", name: "site", image: "example/site:1" };
   await expect(

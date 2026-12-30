@@ -16321,7 +16321,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled native app from reviewed tagged images. Use additional_services for other containers and depends_on for startup dependencies. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Use secrets for named references or files. Omit values for RouterOS generation. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes, required USB serial devices and any additional serial port bindings in devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. Review command, entrypoint, restart, user and healthcheck. Inline configs are files mounted into main. Auto-update stays off. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "description": "Set the app disk, LAN bridge and explicit or automatic IPv4 address through /app settings for the setup wizard, or add a disabled native app from reviewed tagged images. Use additional_services for other containers and depends_on for startup dependencies. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Use secrets for named references or files. Omit values for RouterOS generation. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes, required USB serial devices and any additional serial port bindings in devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. Review command, entrypoint, restart, user and healthcheck. Inline configs are files mounted into main. Auto-update stays off. Preview by omitting confirm_target. Does not enable device mode or install packages.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16337,16 +16337,27 @@
                   },
                   "disk": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                    "pattern": "^[A-Za-z0-9._-]{1,63}$",
+                    "description": "Mounted ext4, btrfs or xfs app disk slot, or none to clear the disk selection."
                   },
                   "bridge": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                    "pattern": "^[A-Za-z0-9._-]{1,63}$",
+                    "description": "Existing LAN bridge or none to detach. Review any LAN apps first."
                   },
                   "router_ip": {
-                    "type": "string",
-                    "format": "ipv4",
-                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "ipv4",
+                        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                      },
+                      {
+                        "type": "string",
+                        "const": "auto"
+                      }
+                    ],
+                    "description": "Use a client-reachable IPv4 address or auto to remove the override. Review assumed-router-ip before enabling apps."
                   }
                 },
                 "required": ["action", "disk", "bridge", "router_ip"],
@@ -17417,7 +17428,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17912,6 +17923,7 @@
             "type": "string",
             "enum": [
               "add",
+              "setup",
               "set",
               "comment",
               "unset",

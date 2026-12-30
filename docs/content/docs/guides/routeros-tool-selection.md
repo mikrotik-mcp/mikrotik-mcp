@@ -775,6 +775,31 @@ On CHR 7.26rc4, `/ip pool used set` failed for every field on an active DHCP all
 
 ## Native app service settings
 
+### Review the app disk and LAN
+
+Use `describe_routeros_fields` with `menu: "/app"` and `operation: "setup"` to map the [interactive setup wizard](https://manual.mikrotik.com/docs/cli-reference/app/setup/) to tool inputs. With `live: true`, discovery checks the equivalent [app settings](https://manual.mikrotik.com/docs/cli-reference/app/settings/) without starting the wizard.
+
+Preview `prepare_routeros_app` with the following arguments.
+
+```json
+{
+  "request": {
+    "action": "setup",
+    "disk": "usb1",
+    "bridge": "lan",
+    "router_ip": "192.0.2.1"
+  }
+}
+```
+
+Choose a mounted ext4, btrfs or xfs disk and the LAN bridge that clients use. Check DHCP for LAN apps. Use a reachable IPv4 address for generated URLs and forwarding. To apply, review the impact on installed apps and repeat the exact preview target in `confirm_target`. The example uses `setup usb1 lan 192.0.2.1`. Setting the disk or bridge to `none` clears that selection and can interrupt service.
+
+The wizard field `router-ip-alt` maps to `request.router_ip`. Use `"auto"` to clear the manual address. The tool sends `!router-ip` and verifies that the explicit override is absent. Check `assumed-router-ip` with `read_routeros_settings` before enabling apps. Automatic selection may change when the network changes.
+
+Setup preserves custom media and download paths. To return to the disk defaults, use `configure_routeros_settings` with `menu` and `confirm_menu` both set to `/app/settings` and `unset: ["media-path", "download-path"]`. The same operation supports `lan-bridge` and `router-ip`. Change registry mirrors and app stores separately. On CHR 7.25.3 and 7.26rc4, an ext4 disk used `<disk>/media` and `<disk>/media/downloads` by default. A mounted tmpfs disk was ineligible.
+
+### Stage a disabled app
+
 Use `prepare_routeros_app` to stage a disabled [RouterOS app](https://manual.mikrotik.com/docs/containers/apps/). The tool builds YAML from structured inputs. Review the image, startup command, entry point, file permissions and health probe before enabling the app.
 
 ```json

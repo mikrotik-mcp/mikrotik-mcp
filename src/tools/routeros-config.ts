@@ -384,6 +384,7 @@ import {
 import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues, scaledValue } from "../core/routeros-parse";
+import { projectedRecords } from "./_projected-rows";
 import { Cmd, quoted, looksLikeError, yesno } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -5116,12 +5117,48 @@ async function writeDisabledService(
     ? "Error: Serial settings unconfirmed. Verify state before retrying."
     : "Error: File sync change unconfirmed. Verify state before retrying.";
 }
+/** Verify explicit overrides without reading app stores, mirrors or certificates over SSH. */
+async function writeAppSettings(
+  cmd: Cmd,
+  values: Record<string, string | number | boolean>,
+  unset: string[],
+  ctx: ToolContext,
+) {
+  const unknown = "Error: App settings unconfirmed. Verify state before retrying.";
+  try {
+    if ((await executeMikrotikCommand(cmd.build(), ctx)).trim()) return unknown;
+    const keys = [...new Set(["disk", ...Object.keys(values), ...unset])];
+    const rows = await projectedRecords(new Cmd("/app settings print as-value"), keys, ctx, true);
+    const saved = rows?.[0];
+    if (rows?.length !== 1 || !saved?.disk || unset.some((key) => saved[key] !== ""))
+      return unknown;
+    if (Object.entries(values).some(([key, value]) => saved[key] !== String(value))) return unknown;
+    return "Settings accepted. App settings verified.";
+  } catch {
+    return unknown;
+  }
+}
+const appSetupFields = [
+  { name: "disk", input_key: "request.disk", setting: "disk" },
+  { name: "lan-bridge", input_key: "request.bridge", setting: "lan-bridge" },
+  { name: "router-ip-alt", input_key: "request.router_ip", setting: "router-ip" },
+];
 const appRequest = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("setup"),
-    disk: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
-    bridge: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
-    router_ip: z.ipv4(),
+    disk: z
+      .string()
+      .regex(/^[A-Za-z0-9._-]{1,63}$/)
+      .describe("Mounted ext4, btrfs or xfs app disk slot, or none to clear the disk selection."),
+    bridge: z
+      .string()
+      .regex(/^[A-Za-z0-9._-]{1,63}$/)
+      .describe("Existing LAN bridge or none to detach. Review any LAN apps first."),
+    router_ip: z
+      .union([z.ipv4(), z.literal("auto")])
+      .describe(
+        "Use a client-reachable IPv4 address or auto to remove the override. Review assumed-router-ip before enabling apps.",
+      ),
   }),
   z.strictObject({
     action: z.literal("add"),
@@ -6742,8 +6779,11 @@ export const routerConfigTools: ToolModule = [
       }
       if (fieldChecks[menu] === buttonFields)
         return writeButton(menu, cmd, changes, confirm_scripts, ctx);
-      if (menu === "/app/settings" && appSources.some((key) => changes[key] !== undefined))
+      if (menu === "/app/settings" && appSources.some((key) => changes[key] !== undefined)) {
+        if (unset?.length) return "Error: Clear app overrides separately from source list changes.";
         return writeAppSources(cmd, changes, ctx);
+      }
+      if (menu === "/app/settings") return writeAppSettings(cmd, changes, unset ?? [], ctx);
       if (menu === healthMenu) return writeThermalSettings(cmd, changes, ctx);
       if (trap_community_id) {
         cmd.set("trap-community", trap_community_id);
@@ -8180,7 +8220,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare native RouterOS app settings or a disabled app",
     annotations: DANGEROUS,
     description:
-      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled native app from reviewed tagged images. Use additional_services for other containers and depends_on for startup dependencies. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Use secrets for named references or files. Omit values for RouterOS generation. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes, required USB serial devices and any additional serial port bindings in devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. Review command, entrypoint, restart, user and healthcheck. Inline configs are files mounted into main. Auto-update stays off. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "Set the app disk, LAN bridge and explicit or automatic IPv4 address through /app settings for the setup wizard, or add a disabled native app from reviewed tagged images. Use additional_services for other containers and depends_on for startup dependencies. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Use secrets for named references or files. Omit values for RouterOS generation. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes, required USB serial devices and any additional serial port bindings in devices. Activation may publish ports and grant hardware access. For extra_mounts review each existing router directory, absolute container target and read_only setting. Writable mounts allow changes to router files on activation. Review command, entrypoint, restart, user and healthcheck. Inline configs are files mounted into main. Auto-update stays off. Preview by omitting confirm_target. Does not enable device mode or install packages.",
     inputSchema: {
       request: appRequest,
       confirm_target: z
@@ -8204,35 +8244,31 @@ export const routerConfigTools: ToolModule = [
           .digest("hex")}`;
       }
       if (!a.confirm_target)
-        return `Preview only. Review the container package and confirm ${target}.`;
+        return setup
+          ? `Preview only. Review the app disk and LAN bridge. ${r.disk === "none" || r.bridge === "none" ? "Selecting none can disrupt installed apps. " : ""}Existing app URLs and forwarding can change. ${r.router_ip === "auto" ? "This clears the manual router IP. Check assumed-router-ip before enabling apps. " : ""}Confirm ${target}.`
+          : `Preview only. Review the container package and confirm ${target}.`;
       if (a.confirm_target !== target) return "Error: App target changed.";
       const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
       if (setup) {
         const disk = new Cmd("/disk print count-only where")
           .set("slot", r.disk)
-          .raw("and mounted=yes");
+          .raw("and mounted=yes and (fs=ext4 or fs=btrfs or fs=xfs)");
         const bridge = new Cmd("/interface bridge print count-only where").set("name", r.bridge);
-        if ((await count(disk)) !== "1" || (await count(bridge)) !== "1")
-          return "Error: Verify the mounted disk and LAN bridge.";
-        const cmd = new Cmd("/app settings set")
-          .set("disk", r.disk)
-          .set("lan-bridge", r.bridge)
-          .set("router-ip", r.router_ip);
-        if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
-          return "Error: App setup rejected.";
-        const post = new Cmd("/app settings print as-value").jsonResult(true);
-        try {
-          const raw = JSON.parse(await executeMikrotikCommand(post, ctx));
-          if (
-            raw.disk === r.disk &&
-            raw["lan-bridge"] === r.bridge &&
-            raw["router-ip"] === r.router_ip
-          )
-            return "App settings verified.";
-        } catch {
-          /* Return no device properties. */
-        }
-        return "Error: Settings unconfirmed. Verify app settings manually.";
+        if (
+          (r.disk !== "none" && (await count(disk)) !== "1") ||
+          (r.bridge !== "none" && (await count(bridge)) !== "1")
+        )
+          return "Error: Verify the mounted ext4, btrfs or xfs app disk and LAN bridge.";
+        const values = { disk: r.disk, "lan-bridge": r.bridge };
+        const cmd = new Cmd("/app settings set").set("disk", r.disk).set("lan-bridge", r.bridge);
+        if (r.router_ip === "auto")
+          return writeAppSettings(cmd.switch("router-ip", false), values, ["router-ip"], ctx);
+        return writeAppSettings(
+          cmd.set("router-ip", r.router_ip),
+          { ...values, "router-ip": r.router_ip },
+          [],
+          ctx,
+        );
       }
       const { yaml, commands, lists, mounts, declarations, values, devices, bindings } = appService(
         r.name,
@@ -8562,7 +8598,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8584,6 +8620,7 @@ export const routerConfigTools: ToolModule = [
       }),
       operation: z.enum([
         "add",
+        "setup",
         "set",
         "comment",
         "unset",
@@ -8649,6 +8686,26 @@ export const routerConfigTools: ToolModule = [
     },
     async handler(a, ctx) {
       const path = `${a.menu}/${a.operation}`;
+      if (a.operation === "setup") {
+        if (path !== "/app/setup") return "Error: Unsupported menu and operation.";
+        const fields = appSetupFields.filter((f) => a.field === undefined || f.name === a.field);
+        if (!fields.length) return "Error: Field is outside this operation's allowlist.";
+        const available = a.live
+          ? await inspectArguments("/app/settings/set", ctx, true)
+          : undefined;
+        if (a.live && !available?.size) return "Error: Could not verify app settings support.";
+        return JSON.stringify({
+          path,
+          setup: {
+            tool: dedicatedOperations.get(path),
+            fixed_arguments: { request: { action: "setup" } },
+            settings_path: "/app/settings/set",
+          },
+          fields: fields.map((f) => ({ ...f, advertised: available?.has(f.setting) })),
+          warning:
+            "The wizard is interactive. Live results describe the equivalent settings. Preview the changes and review the exact confirmation target before applying.",
+        });
+      }
       const diagnostic = diagnosticFields[path];
       const fixed = fixedReadFields[path];
       const transfer =

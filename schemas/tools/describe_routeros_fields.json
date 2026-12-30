@@ -493,6 +493,7 @@
       "type": "string",
       "enum": [
         "add",
+        "setup",
         "set",
         "comment",
         "unset",
