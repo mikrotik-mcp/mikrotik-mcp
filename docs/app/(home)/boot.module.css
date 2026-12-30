@@ -1,0 +1,159 @@
+.screen {
+  display: none;
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .screen:not([hidden]) {
+    display: grid;
+    place-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    overflow: hidden;
+    background: var(--ink);
+    color: var(--accent);
+    touch-action: none;
+    /* Release the page even if the application bundle never starts. */
+    animation: expire 6s step-end forwards;
+    transition: opacity 0.5s cubic-bezier(0.45, 0, 0.22, 1);
+  }
+  .screen[data-boot="pending"] ~ :is(main, header, a) {
+    animation: uncover 6s step-end forwards;
+  }
+  .screen[data-boot="pending"] ~ main :global(#intro) :is(span, i, div, p, code),
+  .screen[data-boot="pending"] ~ main :global(#intro) code::after {
+    animation-name: none;
+  }
+  .screen[data-boot="exit"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@keyframes expire {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes uncover {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+.screen::before,
+.screen::after {
+  content: "";
+  position: absolute;
+  width: min(1050px, 125vw);
+  aspect-ratio: 1.6;
+  background: radial-gradient(closest-side, #46ffbf21, transparent);
+  animation: breathe 2.4s ease-in-out 3 alternate;
+}
+.screen::after {
+  background:
+    radial-gradient(circle at 30% 37%, #aeffdf 1px, transparent 1.5px) 0 0/103px 87px,
+    radial-gradient(circle at 72% 21%, #7efac9 1px, transparent 2px) 0 0/187px 143px;
+  mask-image: radial-gradient(closest-side, transparent 18%, #000 46%, transparent);
+  animation: drift 5.8s ease-out both;
+}
+.core {
+  position: relative;
+  width: min(950px, 149vw, 108svh);
+  text-align: center;
+}
+.core svg {
+  width: 100%;
+  mask-image: linear-gradient(90deg, transparent 3%, black 42% 58%, transparent 97%);
+}
+.core text {
+  font: 600 38px Arial;
+  animation: nameIn 0.44s 1.06s backwards;
+}
+.pulse,
+.mark,
+.dot {
+  filter: drop-shadow(0 0 5px #69ffcf) drop-shadow(0 0 14px #4bfcb277);
+}
+.pulse {
+  stroke-dasharray: 14 100;
+  animation: flow 0.56s ease-in-out both;
+}
+.mark {
+  stroke-dasharray: 100;
+  animation: draw 0.52s 0.85s ease-in-out backwards;
+}
+.dot {
+  animation: ignite 0.25s 1.3s backwards;
+}
+.screen[data-short] :is(.pulse, .mark, .dot, text) {
+  animation: none;
+}
+.screen[data-short] .pulse {
+  opacity: 0;
+}
+.screen[data-short]:not([hidden]) {
+  transition-duration: 0.3s;
+}
+
+@keyframes flow {
+  from {
+    stroke-dashoffset: 14;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes ignite {
+  from {
+    opacity: 0;
+  }
+  60% {
+    fill: white;
+  }
+}
+@keyframes nameIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+@keyframes drift {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  12% {
+    opacity: 0.48;
+  }
+  to {
+    opacity: 0.24;
+    transform: translateY(-14px);
+  }
+}
+@media (max-width: 600px) {
+  .screen::after {
+    background-size:
+      120px 112px,
+      183px 170px;
+  }
+  .core svg {
+    mask-image: linear-gradient(90deg, transparent 16%, black 41% 59%, transparent 84%);
+  }
+}
