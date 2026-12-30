@@ -253,6 +253,11 @@ test.each(cases)(
         expect(command).toMatch(
           /^\/interface wireless info (?:allowed-channels|country-list|country-info|hw-info|scan-list|default-scan-list)\b/,
         );
+      } else if (
+        command.startsWith(":put [") &&
+        /^(?:get_ip_address|get_ipv6_address)$/.test(tool.name)
+      ) {
+        expect(command).toMatch(/^:put \[\/(?:ip|ipv6) address find where address=.+\]$/);
       } else {
         expect(command).toMatch(/\b(?:print|get|monitor|:put)\b/);
       }

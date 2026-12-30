@@ -1,7 +1,7 @@
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { unsetProperties } from "../core/schema";
-import { Cmd, looksLikeError, parseItemId, quoted } from "../core/routeros";
+import { Cmd, looksLikeError, parseItemId, quoted, readBackUnavailable } from "../core/routeros";
 import { DANGEROUS, defineTool } from "../core/registry";
 import { executeMikrotikCommand } from "../core/connector";
 
@@ -25,9 +25,19 @@ export function jobScriptCondition(name: string, operator: "=" | "!=" = "=") {
   return `([:tostr $"script"]${operator}${quoted(name)})`;
 }
 
-/** Native interface= resolves unique prefixes. Compare the complete interface name instead. */
-export function dhcpInterfaceCondition(value: string, operator: "=" | "!=" = "=") {
-  return `([:tostr $"interface"]${operator}${quoted(value)})`;
+/** RouterOS accepts unique prefixes for interface and VRF references. Compare the saved name as text. */
+export function interfaceCondition(
+  value: string,
+  operator: "=" | "!=" = "=",
+  field: "interface" | "actual-interface" | "vrf" = "interface",
+) {
+  return `([:tostr $"${field}"]${operator}${quoted(value)})`;
+}
+
+export async function interfaceNameError(ctx: ToolContext, name: string) {
+  const exists = new Cmd("/interface print count-only where").set("name", name);
+  if (!name.trim() || (await executeMikrotikCommand(exists.build(), ctx)).trim() !== "1")
+    return "Error: Expected one existing destination interface. Use the complete name.";
 }
 
 // Shared leases can omit the server property entirely on RouterOS 7.25.3.
@@ -80,7 +90,7 @@ export async function resolveSingleRowId(
   if (numbers !== undefined) find.set(".id", rowId.parse(numbers));
   else if (value !== undefined && (value.trim() || field === "service-name")) {
     if (menu === "/ip dhcp-client" || menu === "/ipv6 dhcp-client")
-      find.raw(dhcpInterfaceCondition(value));
+      find.raw(interfaceCondition(value));
     else find.set(field, value);
   } else return undefined;
   const result = await executeMikrotikCommand(`:put [${find.build()}]`, ctx);
@@ -103,6 +113,43 @@ export function resolveAddressId(
     byId ? selector : undefined,
     ctx,
   );
+}
+
+/** A CIDR can appear on more than one interface. Only inspect a unique result. */
+export async function getInterfaceAddress(
+  menu: "/ip address" | "/ipv6 address",
+  selector: string,
+  ctx: ToolContext,
+) {
+  const id = await resolveAddressId(menu, selector, ctx);
+  const label = menu === "/ip address" ? "IP address" : "IPv6 address";
+  if (!id) return `${label} not found or ambiguous. List addresses and use a stable .id.`;
+  const query = new Cmd(`${menu} print detail show-ids where`).set(".id", id);
+  const output = await executeMikrotikCommand(query.build(), ctx);
+  if (
+    readBackUnavailable(output) ||
+    output.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() !== id.toUpperCase()
+  )
+    return `Error: Could not verify ${label} ${id}.`;
+  return `${label.toUpperCase()} DETAILS:\n\n${output}`;
+}
+
+export async function removeInterfaceAddress(
+  menu: "/ip address" | "/ipv6 address",
+  selector: string,
+  ctx: ToolContext,
+) {
+  const id = await resolveAddressId(menu, selector, ctx);
+  if (!id) return "Error: Address not found or ambiguous. List addresses and use a stable .id.";
+  const result = await executeMikrotikCommand(
+    new Cmd(`${menu} remove`).set("numbers", id).build(),
+    ctx,
+  );
+  if (looksLikeError(result)) return `Failed to remove address: ${result}`;
+  const verify = new Cmd(`${menu} print count-only where`).set(".id", id);
+  if ((await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() !== "0")
+    return "Error: Address removal unverified. Inspect the row before retrying.";
+  return `${menu === "/ip address" ? "IP" : "IPv6"} address '${selector}' removed successfully.`;
 }
 
 export function rowOperation({

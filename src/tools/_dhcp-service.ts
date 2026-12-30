@@ -14,7 +14,7 @@ import { redactSecrets } from "../utils";
 import { dhcpPrintFields } from "./_terse";
 import { addVerifiedRow } from "./_create-rule";
 import { copyDhcpRow } from "./_checked-write";
-import { dhcpInterfaceCondition, resolveSingleRowId } from "./_row-operation";
+import { interfaceCondition, interfaceNameError, resolveSingleRowId } from "./_row-operation";
 
 const labels = {
   "/ip dhcp-client": "DHCP client",
@@ -25,12 +25,6 @@ const labels = {
   "/ipv6 dhcp-relay": "DHCPv6 relay",
 } as const;
 type Menu = keyof typeof labels;
-
-export async function dhcpInterfaceError(ctx: ToolContext, name: string) {
-  const exists = new Cmd("/interface print count-only where").set("name", name);
-  if (!name.trim() || (await executeMikrotikCommand(exists.build(), ctx)).trim() !== "1")
-    return "Error: Expected one existing destination interface. Use the complete name.";
-}
 
 /** Limit detail and write receipts to the same public fields as the list tools. */
 export async function dhcpDetails(
@@ -51,7 +45,7 @@ export async function dhcpDetails(
   }
   if (iface !== undefined) {
     if (id || name !== undefined) print.raw("and");
-    print.raw(dhcpInterfaceCondition(iface));
+    print.raw(interfaceCondition(iface));
   }
   const cmd = print.build();
   const raw = await executeMikrotikCommand(
@@ -87,7 +81,7 @@ export async function addDhcpService(
   input: { interface: string; name?: string; copy_from?: string; disabled?: boolean },
   script?: string,
 ) {
-  const error = await dhcpInterfaceError(ctx, input.interface);
+  const error = await interfaceNameError(ctx, input.interface);
   if (error) return error;
   if (input.copy_from) {
     if (menu !== "/ip dhcp-relay" && menu !== "/ipv6 dhcp-relay")
@@ -96,7 +90,7 @@ export async function addDhcpService(
       const check = new Cmd(`${menu} print count-only where`)
         .set(".id", id)
         .raw("and")
-        .raw(dhcpInterfaceCondition(input.interface));
+        .raw(interfaceCondition(input.interface));
       if (input.name) check.raw("and").set("name", input.name);
       if (input.disabled !== undefined) check.raw("and").switch("disabled", input.disabled);
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")

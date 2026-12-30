@@ -11,7 +11,12 @@ import {
 import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-write";
 import { createPool } from "./ip-pool";
 import { setupDhcpServer } from "./_dhcp-setup";
-import { rowOperation, matchLeaseServer, dhcpInterfaceCondition } from "./_row-operation";
+import {
+  rowOperation,
+  matchLeaseServer,
+  interfaceCondition,
+  interfaceNameError,
+} from "./_row-operation";
 import {
   printDhcpService,
   dhcpServerInput,
@@ -20,12 +25,7 @@ import {
   addressPrintInput,
 } from "./_terse";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
-import {
-  addDhcpService,
-  changeDhcpService,
-  getDhcpService,
-  dhcpInterfaceError,
-} from "./_dhcp-service";
+import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
@@ -363,7 +363,7 @@ export const dhcpTools: ToolModule = [
         return "Error: Supply valid_server or valid_servers, not both.";
       const error = await eventScriptError(ctx, [a.on_alert], a.confirm_scripts);
       if (error) return error;
-      const destination = await dhcpInterfaceError(ctx, a.interface);
+      const destination = await interfaceNameError(ctx, a.interface);
       if (destination) return destination;
       const cmd = new Cmd("/ip dhcp-server alert add")
         .opt("on-alert", a.on_alert)
@@ -383,7 +383,7 @@ export const dhcpTools: ToolModule = [
       const check = new Cmd("/ip dhcp-server alert print count-only where")
         .set(".id", result)
         .raw("and")
-        .raw(dhcpInterfaceCondition(a.interface));
+        .raw(interfaceCondition(a.interface));
       return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1" &&
         (await eventScriptsMatch(ctx, "/ip dhcp-server alert", result, { "on-alert": a.on_alert }))
         ? `DHCP alert verified: ${result}`
@@ -435,7 +435,7 @@ export const dhcpTools: ToolModule = [
       if (error) return error;
       if (cmd.build() === before) return "Error: No changes requested.";
       if (a.interface !== undefined) {
-        const destination = await dhcpInterfaceError(ctx, a.interface);
+        const destination = await interfaceNameError(ctx, a.interface);
         if (destination) return destination;
       }
       const row = new Cmd("/ip dhcp-server alert print count-only where").set(".id", a.id);
@@ -444,7 +444,7 @@ export const dhcpTools: ToolModule = [
         return "Error: Row missing or inaccessible.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
-      if (a.interface !== undefined) row.raw("and").raw(dhcpInterfaceCondition(a.interface));
+      if (a.interface !== undefined) row.raw("and").raw(interfaceCondition(a.interface));
       if ((await executeMikrotikCommand(row.build(), ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
       if (!(await eventScriptsMatch(ctx, "/ip dhcp-server alert", a.id, { "on-alert": hook })))

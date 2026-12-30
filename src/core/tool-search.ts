@@ -878,7 +878,22 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
     for (const { field, value } of match.filters) {
       const key = keys[field]!;
       if (args[key] !== undefined) return;
-      if (keys.invalid && (key === "invalid" || key === "dynamic" || key === "disabled")) {
+      if (
+        keys.invalid &&
+        [
+          "invalid",
+          "dynamic",
+          "disabled",
+          "slave",
+          "link_local",
+          "global",
+          "deprecated",
+          "advertise",
+          "no_dad",
+          "auto_link_local",
+          "eui_64",
+        ].includes(key)
+      ) {
         // A missing flag can match !dynamic but not dynamic=no.
         if (value !== "yes" && value !== "no" && typeof value !== "boolean") return;
         args[key] = value;

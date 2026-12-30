@@ -29735,7 +29735,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a CIDR address (e.g. '192.168.1.1/24') as the router's own address on a network segment — sets the interface's local address, optional network, and broadcast. For IPv6 use add_ipv6_address. Before creating, this checks the existing `/ip address` list and REFUSES to add an address that duplicates or overlaps an already-assigned subnet, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address, set `allow_overlap: true`. Returns the new `.id` and, for direct creation, its details.",
+      "description": "Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a CIDR address (e.g. '192.168.1.1/24') as the router's own address on a network segment — sets the interface's local address, optional network, and broadcast. For IPv6 use add_ipv6_address. Before creating, this checks the existing `/ip address` list and REFUSES to add an address that duplicates or overlaps an already-assigned subnet, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address, set `allow_overlap: true`. Use the complete interface name. A bare address copied without netmask inherits the source prefix. Returns the new `.id` and, for direct creation, its details.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -29790,7 +29790,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address pattern (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags and IDs by default.",
+      "description": "Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address pattern (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags and IDs by default. Use actual_interface for the effective port or bridge, vrf for the routing instance and disabled, dynamic, invalid or slave for explicit flag comparisons.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -29810,12 +29810,20 @@
             "minLength": 1
           },
           "interface_filter": {
+            "description": "Exact configured interface name.",
             "type": "string"
+          },
+          "actual_interface": {
+            "description": "Exact effective interface, such as a bridge for an address configured on a member port.",
+            "type": "string",
+            "minLength": 1
+          },
+          "vrf": {
+            "description": "Exact VRF name.",
+            "type": "string",
+            "minLength": 1
           },
           "address_filter": {
-            "type": "string"
-          },
-          "network_filter": {
             "type": "string"
           },
           "disabled_only": {
@@ -29825,6 +29833,57 @@
           "dynamic_only": {
             "default": false,
             "type": "boolean"
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "slave": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "network_filter": {
+            "type": "string"
           }
         }
       }
@@ -36071,7 +36130,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. Returns the new `.id` and, for direct creation, its details.\n\nBefore creating, this checks the existing `/ipv6 address` list and REFUSES to add an address that duplicates or overlaps an already-assigned prefix, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address set `allow_overlap: true`.\n\nNotes:\n    address: IPv6 with prefix length, e.g. '2001:db8::1/64'. When from_pool\n        is set the host part may be omitted and is taken from the pool.\n    eui_64: derive the host part from the interface MAC (modified EUI-64).\n    advertise: include this prefix in Router Advertisements (ND).",
+      "description": "Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. Use the complete interface name. A bare address inherits the source prefix on copy. Non-/64 copies default to advertise=false. Returns the new `.id` and, for direct creation, its details.\n\nBefore creating, this checks the existing `/ipv6 address` list and REFUSES to add an address that duplicates or overlaps an already-assigned prefix, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address set `allow_overlap: true`.\n\nNotes:\n    address: IPv6 with prefix length, e.g. '2001:db8::1/64'. When from_pool\n        is set the host part may be omitted and is taken from the pool.\n    eui_64: derive the host part from the interface MAC (modified EUI-64).\n    advertise: include this prefix in Router Advertisements (ND).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36089,7 +36148,7 @@
             "enum": ["recommended", "strict", "without-acquire"]
           },
           "address": {
-            "description": "Required unless from_pool is supplied. Defaults to /64 without a prefix, e.g. '2001:db8::1/64'",
+            "description": "Required unless from_pool is supplied. A new address defaults to /64, e.g. '2001:db8::1/64'",
             "anyOf": [
               {
                 "type": "string",
@@ -36147,7 +36206,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address pattern, disabled state, dynamic flag, or link-local flag. For IPv4 interface addresses use list_ip_addresses. For IPv6 routing table entries use list_ipv6_routes. Returns a table of matching address entries; use get_ipv6_address to fetch a single entry's full detail by `.id`.",
+      "description": "List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use this to survey which IPv6 addresses exist on the device, optionally filtered by interface name, address pattern, disabled state, dynamic flag, or link-local flag. For IPv4 interface addresses use list_ip_addresses. For IPv6 routing table entries use list_ipv6_routes. Use actual_interface for the effective port or bridge and vrf for its routing instance. Filter on positive or negative flags including link_local, global, deprecated, advertise and no_dad. Use get_ipv6_address for details by `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36167,7 +36226,18 @@
             "minLength": 1
           },
           "interface_filter": {
+            "description": "Exact configured interface name.",
             "type": "string"
+          },
+          "actual_interface": {
+            "description": "Exact effective interface, such as a bridge for an address configured on a member port.",
+            "type": "string",
+            "minLength": 1
+          },
+          "vrf": {
+            "description": "Exact VRF name.",
+            "type": "string",
+            "minLength": 1
           },
           "address_filter": {
             "type": "string"
@@ -36180,9 +36250,141 @@
             "default": false,
             "type": "boolean"
           },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "invalid": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "slave": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
           "link_local_only": {
             "default": false,
             "type": "boolean"
+          },
+          "link_local": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "global": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "deprecated": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "advertise": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "no_dad": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "auto_link_local": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "eui_64": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           }
         }
       }

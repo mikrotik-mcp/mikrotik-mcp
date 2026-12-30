@@ -2123,6 +2123,7 @@ test("dotted netmasks participate in overlap checks before ID-based read-back", 
   expect(issued()).not.toContain("/ip address add");
   command
     .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("*F address=192.0.2.7/24");
   expect(await run("add_ip_address", base)).toContain("192.0.2.7/24");

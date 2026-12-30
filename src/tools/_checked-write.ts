@@ -1,4 +1,4 @@
-import { dhcpInterfaceCondition } from "./_row-operation";
+import { interfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { eventScriptName } from "../core/schema";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -84,7 +84,7 @@ export async function prepareSelectorChange(
     return "Error: The main routing table name is reserved.";
   const match = (cmd: Cmd, value: string) =>
     path === "/ip dhcp-client" && field === "interface"
-      ? cmd.raw(dhcpInterfaceCondition(value))
+      ? cmd.raw(interfaceCondition(value))
       : cmd.set(field, value);
   const find = match(new Cmd(`${path} find where`), current);
   if (field === "interface") find.raw("and !dynamic");
@@ -425,7 +425,7 @@ export async function copyDhcpRow(
       : "Error: Source may have a DHCP script. Copy with disabled=true to review it before activation.";
   return addVerifiedRow(path, cmd, ctx, input, async (id) => {
     const check = new Cmd(`${path} print count-only where`).set(".id", id).raw("and");
-    check.raw(dhcpInterfaceCondition(input.interface));
+    check.raw(interfaceCondition(input.interface));
     if (input.disabled !== undefined) check.raw("and").bool("disabled", input.disabled);
     if (
       (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1" ||

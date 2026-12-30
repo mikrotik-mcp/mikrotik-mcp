@@ -15,7 +15,7 @@ description: "Interface IP addressing (`/ip address`)."
 
 **Add IPv4 Address to Interface** · Risk: **write**
 
-Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a CIDR address (e.g. '192.168.1.1/24') as the router's own address on a network segment — sets the interface's local address, optional network, and broadcast. For IPv6 use add_ipv6_address. Before creating, this checks the existing `/ip address` list and REFUSES to add an address that duplicates or overlaps an already-assigned subnet, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address, set `allow_overlap: true`. Returns the new `.id` and, for direct creation, its details.
+Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a CIDR address (e.g. '192.168.1.1/24') as the router's own address on a network segment — sets the interface's local address, optional network, and broadcast. For IPv6 use add_ipv6_address. Before creating, this checks the existing `/ip address` list and REFUSES to add an address that duplicates or overlaps an already-assigned subnet, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address, set `allow_overlap: true`. Use the complete interface name. A bare address copied without netmask inherits the source prefix. Returns the new `.id` and, for direct creation, its details.
 
 | Parameter       | Required | Definition                                                                                                                                                                                                                                       |
 | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -33,18 +33,24 @@ Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a C
 
 **List IPv4 Addresses** · Risk: **read**
 
-Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address pattern (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags and IDs by default.
+Lists IPv4 interface address assignments (`/ip address print`). Use this to enumerate which addresses are bound to which interfaces, or to find `.id` values needed by get_ip_address and remove_ip_address. Supports filtering by interface name (interface_filter), address pattern (address_filter), network (network_filter), disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching entries with address/prefix, interface, network, flags and IDs by default. Use actual_interface for the effective port or bridge, vrf for the routing instance and disabled, dynamic, invalid or slave for explicit flag comparisons.
 
-| Parameter          | Required | Definition                                                                                                                 |
-| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}` |
-| `show_ids`         | No       | Include RouterOS IDs. Defaults to true except in value-list, which omits IDs. `{"type":"boolean"}`                         |
-| `exact_address`    | No       | Exact address and prefix. Omit address_filter. `{"type":"string","minLength":1}`                                           |
-| `interface_filter` | No       | `{"type":"string"}`                                                                                                        |
-| `address_filter`   | No       | `{"type":"string"}`                                                                                                        |
-| `network_filter`   | No       | `{"type":"string"}`                                                                                                        |
-| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                       |
-| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}`                                                                                       |
+| Parameter          | Required | Definition                                                                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                   |
+| `show_ids`         | No       | Include RouterOS IDs. Defaults to true except in value-list, which omits IDs. `{"type":"boolean"}`                                                                                           |
+| `exact_address`    | No       | Exact address and prefix. Omit address_filter. `{"type":"string","minLength":1}`                                                                                                             |
+| `interface_filter` | No       | Exact configured interface name. `{"type":"string"}`                                                                                                                                         |
+| `actual_interface` | No       | Exact effective interface, such as a bridge for an address configured on a member port. `{"type":"string","minLength":1}`                                                                    |
+| `vrf`              | No       | Exact VRF name. `{"type":"string","minLength":1}`                                                                                                                                            |
+| `address_filter`   | No       | `{"type":"string"}`                                                                                                                                                                          |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                         |
+| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                         |
+| `disabled`         | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `dynamic`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `invalid`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `slave`            | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `network_filter`   | No       | `{"type":"string"}`                                                                                                                                                                          |
 
 ## get_ip_address
 

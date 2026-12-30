@@ -140,7 +140,7 @@ test("address and route layouts never drop unsupported conditions or projections
     "/ipv6 route print terse where distance=256",
     "/ip route print detail where dst-address~192",
     "/ipv6 address print brief where network=example",
-    "/ip address print detail where !dynamic",
+    "/ip address print detail where dynamic=unknown",
     "/ip address print value-list show-ids",
     "/ipv6 route print value-list show-ids",
   ])

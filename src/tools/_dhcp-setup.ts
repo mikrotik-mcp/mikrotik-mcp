@@ -1,4 +1,4 @@
-import { dhcpInterfaceCondition } from "./_row-operation";
+import { interfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { addressInterval, numeric } from "../core/address-interval";
 import { executeMikrotikCommand } from "../core/connector";
@@ -82,7 +82,7 @@ export const setupDhcpServer = defineTool({
     const check = relay
       ? new Cmd("/interface find where").set("name", a.interface)
       : new Cmd("/ip address find where")
-          .raw(dhcpInterfaceCondition(a.interface))
+          .raw(interfaceCondition(a.interface))
           .raw("and")
           .set("network", a.network.split("/")[0])
           .raw("and !disabled");
@@ -91,7 +91,7 @@ export const setupDhcpServer = defineTool({
     const hasServer = new Cmd("/ip dhcp-server find where")
       .set("name", a.name)
       .raw("or (")
-      .raw(dhcpInterfaceCondition(a.interface))
+      .raw(interfaceCondition(a.interface))
       .raw("and")
       .set("relay", relay ?? "0.0.0.0")
       .raw(")");

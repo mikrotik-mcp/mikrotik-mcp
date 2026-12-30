@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
-import { rowId } from "./_row-operation";
+import { rowId, interfaceCondition, interfaceNameError } from "./_row-operation";
 import { routerOSVersion } from "../core/routeros-v6";
 import {
   Cmd,
@@ -24,12 +24,50 @@ export const addSelectors = {
     .describe("Insert before this stable .id and check the resulting order."),
 };
 
-export async function addWithDetails(path: string, cmd: Cmd, label: string, ctx: ToolContext) {
+/** Read back the configured interface. An enslaved port can have a different actual-interface. */
+export async function addInterfaceAddress(
+  path: "/ip address" | "/ipv6 address",
+  cmd: Cmd,
+  ctx: ToolContext,
+  input: { interface: string; copy_from?: string; disabled?: boolean },
+  cidr?: string,
+) {
+  const error = await interfaceNameError(ctx, input.interface);
+  if (error) return error;
+  const match = (read: Cmd) => {
+    read.raw("and").raw(interfaceCondition(input.interface));
+    if (cidr) read.raw("and").set("address", cidr);
+    if (input.disabled !== undefined) read.raw("and").switch("disabled", input.disabled);
+  };
+  if (input.copy_from)
+    return addVerifiedRow(path, cmd, ctx, input, async (id) => {
+      const check = new Cmd(`${path} print count-only where`).set(".id", id);
+      match(check);
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+        return "Error: Address copy unconfirmed. Verify the destination before retrying.";
+    });
+  return addWithDetails(
+    path,
+    cmd,
+    path === "/ip address" ? "IP address" : "IPv6 address",
+    ctx,
+    match,
+  );
+}
+
+export async function addWithDetails(
+  path: string,
+  cmd: Cmd,
+  label: string,
+  ctx: ToolContext,
+  match?: (read: Cmd) => void,
+) {
   const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx);
   if (looksLikeError(result)) return `Failed to add ${label}: ${result}`;
   const id = extractCreatedId(result);
   if (id) {
     const read = new Cmd(`${path} print detail show-ids where`).set(".id", id);
+    match?.(read);
     const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
     if (!readBackUnavailable(details) && details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1] === id)
       return `${label} added successfully:\n\n${details}`;

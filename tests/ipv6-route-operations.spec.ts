@@ -61,7 +61,9 @@ test.each([
       `${path} print detail show-ids where address="${exact_address}"`,
     );
     await run(list, { print_mode: "value-list", interface_filter: "bridge" });
-    expect(command.mock.lastCall![0]).toBe(`${path} print value-list where interface="bridge"`);
+    expect(command.mock.lastCall![0]).toBe(
+      `${path} print value-list where ([:tostr $"interface"]="bridge")`,
+    );
     await run(list, { print_mode: "terse", show_ids: false, exact_address });
     expect(command.mock.lastCall![0]).toContain(`${path} find where address="${exact_address}"`);
     expect(command.mock.lastCall![0]).toContain(
@@ -74,6 +76,104 @@ test.each([
     expect(await run(list)).toMatch(/^Error:/);
   },
 );
+
+test.each([
+  ["ip", "192.0.2.1/24", "192.0.2.7"],
+  ["ipv6", "2001:db8:20::1/72", "2001:db8:20::7"],
+])(
+  "%s address copies check overlap using the inherited mask and require an exact destination",
+  async (family, source, address) => {
+    const name = `add_${family}_address`,
+      path = `/${family} address`,
+      args = { address, interface: "lab", copy_from: "*A" };
+    command
+      .mockResolvedValueOnce(source)
+      .mockResolvedValueOnce(`0 address=${source} interface=src`);
+    expect(await run(name, args)).toContain("overlap");
+    expect(command.mock.calls[0][0]).toBe(`:put [${path} get number=*A value-name=address]`);
+    command.mockClear().mockResolvedValueOnce("failure: no such item");
+    expect(await run(name, args)).toContain("source prefix");
+    expect(command).toHaveBeenCalledOnce();
+    command
+      .mockClear()
+      .mockResolvedValueOnce(source)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("0");
+    expect(await run(name, args)).toContain("destination interface");
+    expect(command.mock.calls.at(-1)?.[0]).toBe("/interface print count-only where name=lab");
+    command
+      .mockClear()
+      .mockResolvedValueOnce(source)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0");
+    expect(await run(name, args)).toContain("unconfirmed");
+    expect(command.mock.calls[4][0]).toContain(`address=${address}/${source.split("/")[1]}`);
+    if (family === "ipv6") expect(command.mock.calls[4][0]).toContain("advertise=no");
+    expect(command.mock.calls.at(-1)?.[0]).toContain('.id=*F and ([:tostr $"interface"]="lab")');
+  },
+);
+
+test.each(["ip", "ipv6"])(
+  "%s address lookups distinguish a bridge from its port and preserve negated flags",
+  async (family) => {
+    const list = `list_${family}_addresses`;
+    command.mockResolvedValue("0 row");
+    await run(list, {
+      interface_filter: "port",
+      actual_interface: "br",
+      vrf: "main",
+      slave: true,
+      dynamic: false,
+      invalid: "no",
+    });
+    expect(command.mock.calls[0][0]).toContain(
+      'where ([:tostr $"interface"]="port") ([:tostr $"actual-interface"]="br") ([:tostr $"vrf"]="main") !dynamic invalid=no slave',
+    );
+    expect(await run(list, { dynamic: false, dynamic_only: true })).toMatch(/^Error:/);
+    expect(command).toHaveBeenCalledOnce();
+  },
+);
+
+test.each(["ip", "ipv6"])(
+  "%s address detail and deletion reject ambiguous rows and verify IDs",
+  async (family) => {
+    const get = `get_${family}_address`,
+      remove = `remove_${family}_address`;
+    const args = { address_id: family === "ip" ? "192.0.2.3/24" : "2001:db8::1/64" };
+    command.mockResolvedValueOnce("*A;*B");
+    expect(await run(get, args)).toContain("ambiguous");
+    expect(command).toHaveBeenCalledOnce();
+    command.mockResolvedValueOnce("*A").mockResolvedValueOnce("*B address=wrong");
+    expect(await run(get, args)).toMatch(/^Error:/);
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockRejectedValueOnce(new Error("offline"));
+    expect(await run(remove, args)).toContain("unverified");
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`/${family} address print count-only where .id=*A`);
+  },
+);
+
+test("IPv4 reassignments verify the saved interface by stable ID", async () => {
+  const args = { address_id: "*A", interface: "lan" };
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("0");
+  expect(await run("update_ip_address", args)).toContain("destination interface");
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("");
+  expect(await run("update_ip_address", args)).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    'where .id=*A and ([:tostr $"interface"]="lan")',
+  );
+});
 
 test.each([
   ["add_route", "list_routes", "/ip route", "198.51.100.0/24"],

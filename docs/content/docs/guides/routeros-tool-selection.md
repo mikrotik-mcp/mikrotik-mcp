@@ -50,6 +50,22 @@ Use `exact_address` for a single address with its prefix, or `exact_dst` and
 `exact_gateway` for route equality. The existing `address_filter`, `dst_filter` and
 `gateway_filter` inputs match patterns. Choose one form per field.
 
+For [IPv4](https://manual.mikrotik.com/docs/cli-reference/ip/address/) and [IPv6](https://manual.mikrotik.com/docs/cli-reference/ipv6/address/) addresses, `interface_filter` matches the configured port and `actual_interface` matches the effective interface. For a bridge member these can differ. The following example selects static addresses on a bridge member in the main VRF.
+
+```json
+{
+  "interface_filter": "ether2",
+  "actual_interface": "bridge",
+  "vrf": "main",
+  "slave": true,
+  "dynamic": false
+}
+```
+
+Use complete names. Boolean flags select a flag or its negation. Strings `"yes"` and `"no"` request explicit equality. Omit the corresponding legacy `_only` switch when passing a flag. IPv6 also supports `link_local`, `global`, `deprecated`, `advertise`, `eui_64`, `no_dad` and `auto_link_local`.
+
+When copying an address without an explicit prefix or netmask, the tool reads the source prefix before checking overlap. Use an explicit CIDR to change the prefix. IPv6 copies with a prefix other than /64 use `advertise=no`. Use a stable row ID when a CIDR is present on multiple interfaces.
+
 To locate connected routes on a bridge, search for
 `/ip route print detail show-ids where distance=0 and gateway=bridge`.
 The equivalent `list_routes` arguments are

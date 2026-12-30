@@ -18,12 +18,20 @@
       "minLength": 1
     },
     "interface_filter": {
+      "description": "Exact configured interface name.",
       "type": "string"
+    },
+    "actual_interface": {
+      "description": "Exact effective interface, such as a bridge for an address configured on a member port.",
+      "type": "string",
+      "minLength": 1
+    },
+    "vrf": {
+      "description": "Exact VRF name.",
+      "type": "string",
+      "minLength": 1
     },
     "address_filter": {
-      "type": "string"
-    },
-    "network_filter": {
       "type": "string"
     },
     "disabled_only": {
@@ -33,6 +41,57 @@
     "dynamic_only": {
       "default": false,
       "type": "boolean"
+    },
+    "disabled": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "dynamic": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "invalid": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "slave": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "network_filter": {
+      "type": "string"
     }
   }
 }

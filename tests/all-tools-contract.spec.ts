@@ -735,6 +735,8 @@ create_ipsec_proposal create_sstp_client create_vlan_interface
     .split(/\s+/),
 )("%s reports an unconfirmed change on an empty reply", async (name) => {
   command.mockResolvedValue("");
+  if (name === "add_ip_address" || name === "add_ipv6_address")
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("1");
   if (
     [
       "add_dhcp_client",

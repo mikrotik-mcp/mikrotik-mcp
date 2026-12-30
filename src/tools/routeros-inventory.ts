@@ -12,7 +12,7 @@ import { z } from "zod";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { tableFilters } from "../core/table-where";
-import { dhcpInterfaceCondition, jobScriptCondition, sharedLeaseCondition } from "./_row-operation";
+import { interfaceCondition, jobScriptCondition, sharedLeaseCondition } from "./_row-operation";
 import {
   inventoryItemName,
   accountingStatus,
@@ -934,13 +934,16 @@ export const inventoryTools: ToolModule = [
         )
           return jobScriptCondition(value, operator);
         if (
-          field === "interface" &&
           (operator === "=" || operator === "!=") &&
-          /^\/ip(?:v6)?\/dhcp-(client|server|relay)$/.test(a.menu) &&
           value &&
-          !validId("/interface", value)
+          !validId("/interface", value) &&
+          ((field === "interface" &&
+            (a.menu === "/ip/dhcp-server/alert" ||
+              /^\/ip(?:v6)?\/dhcp-(client|server|relay)$/.test(a.menu))) ||
+            ((a.menu === "/ip/address" || a.menu === "/ipv6/address") &&
+              (field === "interface" || field === "actual-interface" || field === "vrf")))
         )
-          return dhcpInterfaceCondition(value, operator);
+          return interfaceCondition(value, operator, field);
         if (a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all") {
           if (operator === "=") return sharedLeaseCondition;
           if (operator === "!=") return `!${sharedLeaseCondition}`;

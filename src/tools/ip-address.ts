@@ -2,14 +2,20 @@
 import { unsetProperties } from "../core/schema";
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
-import { addressPrintInput, printInventory } from "./_terse";
-import { addSelectors, addWithDetails, addVerifiedRow } from "./_create-rule";
-import { resolveAddressId } from "./_row-operation";
+import { addressFilters, printAddresses } from "./_terse";
+import { addSelectors, addInterfaceAddress } from "./_create-rule";
+import {
+  getInterfaceAddress,
+  removeInterfaceAddress,
+  resolveAddressId,
+  interfaceNameError,
+  interfaceCondition,
+} from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, isEmpty, Cmd, quoted, readBackUnavailable } from "../core/routeros";
-import { findAddressConflicts } from "../utils/ip-overlap";
+import { looksLikeError, Cmd, readBackUnavailable } from "../core/routeros";
+import { findAddressConflicts, copyAddressCidr } from "../utils/ip-overlap";
 
 const Netmask = z
   .ipv4()
@@ -19,7 +25,7 @@ const Netmask = z
     "Expected a contiguous IPv4 netmask",
   );
 function effectiveCidr(address: string, mask?: string) {
-  if (!mask) return address;
+  if (!mask) return z.ipv4().or(z.cidrv4()).safeParse(address).success ? address : undefined;
   if (!z.ipv4().safeParse(address).success) return undefined;
   return `${address}/${ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask()}`;
 }
@@ -37,7 +43,7 @@ export const ipAddressTools: ToolModule = [
       " REFUSES to add an address that duplicates or overlaps an already-assigned subnet," +
       " returning the conflicting entries so you can pick a non-overlapping address. To" +
       " intentionally add an overlapping/secondary address, set `allow_overlap: true`." +
-      " Returns the new `.id` and, for direct creation, its details.",
+      " Use the complete interface name. A bare address copied without netmask inherits the source prefix. Returns the new `.id` and, for direct creation, its details.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       netmask: Netmask.optional(),
@@ -62,9 +68,14 @@ export const ipAddressTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding IP address: address=${a.address}, interface=${a.interface}`);
-      const cidr = effectiveCidr(a.address, a.netmask);
+      let cidr = effectiveCidr(a.address, a.netmask);
       if (!cidr)
         return "Error: Use a plain IPv4 address with netmask, or supply only a CIDR address.";
+      if (a.copy_from && !cidr.includes("/")) {
+        cidr = await copyAddressCidr("/ip address", a.copy_from, cidr, ctx);
+        if (!cidr)
+          return "Error: Could not read the source prefix. Supply a complete CIDR address.";
+      }
       if (!a.allow_overlap) {
         const conflicts = await findAddressConflicts("/ip address", cidr, ctx);
         if (conflicts.length > 0) {
@@ -76,15 +87,20 @@ export const ipAddressTools: ToolModule = [
         }
       }
       const cmd = new Cmd("/ip address add")
-        .set("address", a.address)
+        .set("address", a.netmask ? a.address : cidr)
         .set("interface", a.interface)
         .opt("netmask", a.netmask)
         .opt("network", a.network)
         .opt("broadcast", a.broadcast)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/ip address", cmd, ctx, a);
-      return addWithDetails("/ip address", cmd, "IP address", ctx);
+      return addInterfaceAddress(
+        "/ip address",
+        cmd,
+        ctx,
+        a,
+        cidr.includes("/") ? cidr : `${cidr}/32`,
+      );
     },
   }),
 
@@ -98,28 +114,14 @@ export const ipAddressTools: ToolModule = [
       " get_ip_address and remove_ip_address. Supports filtering by interface name" +
       " (interface_filter), address pattern (address_filter), network (network_filter)," +
       " disabled-only, or dynamic-only. For IPv6 use list_ipv6_addresses. Returns all matching" +
-      " entries with address/prefix, interface, network, flags and IDs by default.",
+      " entries with address/prefix, interface, network, flags and IDs by default. Use actual_interface for the effective port or bridge, vrf for the routing instance and disabled, dynamic, invalid or slave for explicit flag comparisons.",
     inputSchema: {
-      ...addressPrintInput,
-      interface_filter: z.string().optional(),
-      address_filter: z.string().optional(),
+      ...addressFilters,
       network_filter: z.string().optional(),
-      disabled_only: z.boolean().default(false),
-      dynamic_only: z.boolean().default(false),
     },
     async handler(a, ctx) {
       ctx.info("Listing IP addresses");
-      const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      if (a.exact_address && a.address_filter)
-        return "Error: Choose exact_address or address_filter.";
-      if (a.exact_address) filters.push(`address=${quoted(a.exact_address)}`);
-      if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
-      if (a.network_filter) filters.push(`network=${quoted(a.network_filter)}`);
-      if (a.disabled_only) filters.push("disabled=yes");
-      if (a.dynamic_only) filters.push("dynamic=yes");
-
-      return printInventory("/ip address", filters, a, ctx);
+      return printAddresses("/ip address", a, ctx);
     },
   }),
 
@@ -138,19 +140,7 @@ export const ipAddressTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Getting IP address details: address_id=${a.address_id}`);
-      let result = await executeMikrotikCommand(
-        `/ip address print detail show-ids where .id=${quoted(a.address_id)}`,
-        ctx,
-      );
-      if (isEmpty(result)) {
-        result = await executeMikrotikCommand(
-          `/ip address print detail show-ids where address=${quoted(a.address_id)}`,
-          ctx,
-        );
-      }
-      return isEmpty(result)
-        ? `IP address '${a.address_id}' not found.`
-        : `IP ADDRESS DETAILS:\n\n${result}`;
+      return getInterfaceAddress("/ip address", a.address_id, ctx);
     },
   }),
 
@@ -185,6 +175,10 @@ export const ipAddressTools: ToolModule = [
         return "Error: Use a plain IPv4 address with netmask, or supply only a CIDR address.";
       const id = await resolveAddressId("/ip address", a.address_id, ctx);
       if (!id) return "Error: Address not found or ambiguous. List addresses and use a stable .id.";
+      if (a.interface !== undefined) {
+        const error = await interfaceNameError(ctx, a.interface);
+        if (error) return error;
+      }
       const builder = new Cmd("/ip address set").set("numbers", id);
       const base = builder.build();
       const cmd = builder
@@ -201,7 +195,9 @@ export const ipAddressTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update IP address: ${result}`;
       const read = new Cmd("/ip address print detail show-ids where").set(".id", id);
-      const details = await executeMikrotikCommand(read.build(), ctx);
+      if (a.interface !== undefined) read.raw("and").raw(interfaceCondition(a.interface));
+      if (cidr?.includes("/")) read.raw("and").set("address", cidr);
+      const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
       if (readBackUnavailable(details))
         return "Error: Address update unconfirmed. Read the row before retrying.";
       return `IP address updated successfully:\n\n${details}`;
@@ -221,14 +217,7 @@ export const ipAddressTools: ToolModule = [
     inputSchema: { address_id: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing IP address: address_id=${a.address_id}`);
-      const id = await resolveAddressId("/ip address", a.address_id, ctx);
-      if (!id) return "Error: Address not found or ambiguous. List addresses and use a stable .id.";
-      const result = await executeMikrotikCommand(
-        new Cmd("/ip address remove").set("numbers", id).build(),
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove IP address: ${result}`;
-      return `IP address '${a.address_id}' removed successfully.`;
+      return removeInterfaceAddress("/ip address", a.address_id, ctx);
     },
   }),
 ];

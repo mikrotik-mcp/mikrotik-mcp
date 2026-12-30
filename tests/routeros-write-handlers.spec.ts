@@ -292,6 +292,7 @@ beforeEach(() => {
     if (text.includes("value-name=on-alert")) return "true";
     if (text.startsWith(":put [/interface ethernet switch find where")) return "*A";
     if (text.startsWith(":put [/interface ethernet switch get number=")) return "false";
+    if (text === "/interface print count-only where name=ether1") return "1";
     if (text.startsWith("/interface print count-only where name=")) return "0";
     if (text.startsWith("/interface ovpn-server print count-only where !dynamic and"))
       return command.mock.calls.some(([cmd]) => cmd.startsWith("/interface ovpn-server add "))

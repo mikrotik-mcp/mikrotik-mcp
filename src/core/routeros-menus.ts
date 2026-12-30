@@ -1129,8 +1129,13 @@ const forwardingSelectors = {
   "on-interface": "on_interface_filter",
 };
 const addressSelectors = {
-  dynamic: "dynamic_only",
+  dynamic: "dynamic",
+  disabled: "disabled",
+  invalid: "invalid",
+  slave: "slave",
   interface: "interface_filter",
+  "actual-interface": "actual_interface",
+  vrf: "vrf",
   address: "exact_address",
 };
 const dhcpRelaySelectors = {
@@ -1253,7 +1258,19 @@ export const tablePrintViews = new Map<
   ],
   [
     "/ipv6/address",
-    { modes: nativePrintModes, filters: { ...addressSelectors, "link-local": "link_local_only" } },
+    {
+      modes: nativePrintModes,
+      filters: {
+        ...addressSelectors,
+        "link-local": "link_local",
+        global: "global",
+        deprecated: "deprecated",
+        advertise: "advertise",
+        "no-dad": "no_dad",
+        "auto-link-local": "auto_link_local",
+        "eui-64": "eui_64",
+      },
+    },
   ],
   ["/ip/route", { modes: routePrintModes, filters: routeSelectors }],
   ["/ipv6/route", { modes: routePrintModes, filters: routeSelectors }],

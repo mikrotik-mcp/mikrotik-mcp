@@ -607,7 +607,17 @@ describe("find_tools", () => {
     [
       "/ipv6/address/print value-list where link-local and interface=Lab",
       "list_ipv6_addresses",
-      { print_mode: "value-list", link_local_only: true, interface_filter: "Lab" },
+      { print_mode: "value-list", link_local: true, interface_filter: "Lab" },
+    ],
+    [
+      "/ip address print detail where !dynamic and actual-interface=br and vrf=main and slave",
+      "list_ip_addresses",
+      { print_mode: "detail", dynamic: false, actual_interface: "br", vrf: "main", slave: true },
+    ],
+    [
+      "/ipv6 address print brief where global and !deprecated and !advertise and no-dad=no",
+      "list_ipv6_addresses",
+      { print_mode: "brief", global: true, deprecated: false, advertise: false, no_dad: "no" },
     ],
     [
       "/interface print show-ids brief where type=macvlan and disabled",

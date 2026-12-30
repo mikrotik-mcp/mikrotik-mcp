@@ -1,10 +1,5 @@
 /** IPv4 DHCP Relay — `/ip dhcp-relay`. */
-import {
-  addDhcpService,
-  changeDhcpService,
-  dhcpInterfaceError,
-  dhcpDetails,
-} from "./_dhcp-service";
+import { addDhcpService, changeDhcpService, dhcpDetails } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpRelayInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
@@ -13,7 +8,7 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { Cmd, readBackUnavailable, looksLikeError } from "../core/routeros";
 import { unsetProperties, dhcpRelayDelay } from "../core/schema";
-import { resolveSingleRowId, dhcpInterfaceCondition } from "./_row-operation";
+import { resolveSingleRowId, interfaceCondition, interfaceNameError } from "./_row-operation";
 import { prepareRename, replacementName } from "./_checked-write";
 
 const dhcpServers = z
@@ -120,7 +115,7 @@ export const ipDhcpRelayTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating IPv4 DHCP relay: name=${a.name}`);
       if (a.interface !== undefined) {
-        const error = await dhcpInterfaceError(ctx, a.interface);
+        const error = await interfaceNameError(ctx, a.interface);
         if (error) return error;
       }
       const rename = await prepareRename("/ip dhcp-relay", a, ctx);
@@ -149,7 +144,7 @@ export const ipDhcpRelayTools: ToolModule = [
             const check = new Cmd("/ip dhcp-relay print count-only where")
               .set(".id", id)
               .raw("and")
-              .raw(dhcpInterfaceCondition(target));
+              .raw(interfaceCondition(target));
             return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
           },
           "Relay name and interface",

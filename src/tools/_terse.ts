@@ -1,4 +1,4 @@
-import { dhcpInterfaceCondition } from "./_row-operation";
+import { interfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { vlanId, dhcpClientWireStatus } from "../core/schema";
 import { containerColumns } from "./_container-safety";
@@ -85,20 +85,101 @@ export const addressPrintInput = {
     .describe("Exact address and prefix. Omit address_filter."),
 };
 
-const dhcpFlag = z
+const nativeFlag = z
   .union([z.boolean(), z.enum(["yes", "no"])])
   .optional()
   .describe(
     "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
   );
+export const addressFilters = {
+  ...addressPrintInput,
+  interface_filter: z.string().optional().describe("Exact configured interface name."),
+  actual_interface: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Exact effective interface, such as a bridge for an address configured on a member port.",
+    ),
+  vrf: z.string().min(1).optional().describe("Exact VRF name."),
+  address_filter: z.string().optional(),
+  disabled_only: z.boolean().default(false),
+  dynamic_only: z.boolean().default(false),
+  disabled: nativeFlag,
+  dynamic: nativeFlag,
+  invalid: nativeFlag,
+  slave: nativeFlag,
+};
+export const ipv6AddressFilters = {
+  ...addressFilters,
+  link_local_only: z.boolean().default(false),
+  link_local: nativeFlag,
+  global: nativeFlag,
+  deprecated: nativeFlag,
+  advertise: nativeFlag,
+  no_dad: nativeFlag,
+  auto_link_local: nativeFlag,
+  eui_64: nativeFlag,
+};
+
+/** Preserve bare flags and explicit yes/no comparisons in all address print layouts. */
+export function printAddresses(
+  menu: "/ip address" | "/ipv6 address",
+  a: Partial<z.infer<z.ZodObject<typeof ipv6AddressFilters>>> & { network_filter?: string },
+  ctx: ToolContext,
+) {
+  if (a.exact_address && a.address_filter) return "Error: Choose exact_address or address_filter.";
+  if (
+    (a.disabled_only && a.disabled !== undefined) ||
+    (a.dynamic_only && a.dynamic !== undefined) ||
+    (a.link_local_only && a.link_local !== undefined)
+  )
+    return "Error: Omit the legacy _only switch when using the corresponding flag.";
+  const filters: string[] = [];
+  if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
+  if (a.actual_interface)
+    filters.push(interfaceCondition(a.actual_interface, "=", "actual-interface"));
+  if (a.vrf) filters.push(interfaceCondition(a.vrf, "=", "vrf"));
+  if (a.exact_address) filters.push(`address=${quoted(a.exact_address)}`);
+  if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
+  if (a.network_filter) filters.push(`network=${quoted(a.network_filter)}`);
+  for (const key of [
+    "disabled",
+    "dynamic",
+    "invalid",
+    "slave",
+    "link_local",
+    "global",
+    "deprecated",
+    "advertise",
+    "no_dad",
+    "auto_link_local",
+    "eui_64",
+  ] as const) {
+    const legacy =
+      key === "disabled" || key === "dynamic" || key === "link_local"
+        ? a[`${key}_only`]
+        : undefined;
+    const value = legacy ? "yes" : a[key];
+    const field = key.replaceAll("_", "-");
+    if (value !== undefined)
+      filters.push(
+        typeof value === "boolean"
+          ? new Cmd("").switch(field, value).build().trim()
+          : `${field}=${value}`,
+      );
+  }
+  return printInventory(menu, filters, a, ctx);
+}
+
 const dhcpServiceInput = {
   print_mode: addressPrintInput.print_mode,
   show_ids: bridgePrintInput.show_ids,
   interface_filter: z.string().optional().describe("Exact interface name."),
-  disabled: dhcpFlag,
-  invalid: dhcpFlag,
+  disabled: nativeFlag,
+  invalid: nativeFlag,
 };
-export const dhcpClientInput = { ...dhcpServiceInput, dynamic: dhcpFlag };
+export const dhcpClientInput = { ...dhcpServiceInput, dynamic: nativeFlag };
 export const dhcpRelayInput = {
   ...dhcpServiceInput,
   exact_name: z.string().min(1).optional().describe("Exact name. Omit name_filter."),
@@ -106,7 +187,7 @@ export const dhcpRelayInput = {
 };
 export const dhcpServerInput = {
   ...dhcpRelayInput,
-  dynamic: dhcpFlag,
+  dynamic: nativeFlag,
   disabled_only: z.boolean().default(false),
   invalid_only: z.boolean().default(false),
 };
@@ -158,7 +239,7 @@ export async function printDhcpService(
   if (a.interface_filter && menu === "/ip dhcp-client")
     filters.push(`interface~${quoted(a.interface_filter)}`);
   else if (a.exact_interface || a.interface_filter)
-    filters.push(dhcpInterfaceCondition(a.exact_interface || a.interface_filter!));
+    filters.push(interfaceCondition(a.exact_interface || a.interface_filter!));
   if (a.status_filter) filters.push(`status=${quoted(dhcpClientWireStatus(a.status_filter))}`);
   for (const key of ["disabled", "invalid", "dynamic"] as const) {
     const value =

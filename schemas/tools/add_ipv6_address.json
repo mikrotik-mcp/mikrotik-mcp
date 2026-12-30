@@ -16,7 +16,7 @@
       "enum": ["recommended", "strict", "without-acquire"]
     },
     "address": {
-      "description": "Required unless from_pool is supplied. Defaults to /64 without a prefix, e.g. '2001:db8::1/64'",
+      "description": "Required unless from_pool is supplied. A new address defaults to /64, e.g. '2001:db8::1/64'",
       "anyOf": [
         {
           "type": "string",

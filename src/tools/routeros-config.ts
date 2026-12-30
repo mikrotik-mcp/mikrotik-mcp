@@ -335,8 +335,7 @@ import {
 } from "./_wifi-options";
 import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
 import { listEntryError, listResetCheck } from "./_address-list";
-import { peerHintWrite, dhcpInterfaceCondition } from "./_row-operation";
-import { dhcpInterfaceError } from "./_dhcp-service";
+import { peerHintWrite, interfaceCondition, interfaceNameError } from "./_row-operation";
 import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues, scaledValue } from "../core/routeros-parse";
@@ -2062,7 +2061,7 @@ async function verifyDhcpReset(
   for (const [key, value] of Object.entries(values)) {
     if (key === dhcpHooks[path]) continue;
     if (key === "interface") {
-      check.raw("and").raw(dhcpInterfaceCondition(String(value)));
+      check.raw("and").raw(interfaceCondition(String(value)));
       continue;
     }
     const fallback =
@@ -5564,7 +5563,7 @@ export const routerConfigTools: ToolModule = [
       if (dhcp) {
         const error =
           dhcpResetError(dhcp, properties) ??
-          (await dhcpInterfaceError(ctx, String(properties.interface)));
+          (await interfaceNameError(ctx, String(properties.interface)));
         if (error) return error;
       }
       if (queue) {
@@ -6786,13 +6785,18 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
-      const dhcpInterface =
-        dhcpPath(menu) || menu === "/ipv6/dhcp-relay" || menu === "/ip/dhcp-relay"
+      const destinationInterface =
+        dhcpPath(menu) ||
+        menu === "/ipv6/dhcp-relay" ||
+        menu === "/ip/dhcp-relay" ||
+        menu === "/ip/address" ||
+        menu === "/ipv6/address"
           ? changes.interface
           : undefined;
-      if (dhcpInterface !== undefined) {
-        if (typeof dhcpInterface !== "string") return "Error: Supply the complete interface name.";
-        const issue = await dhcpInterfaceError(ctx, dhcpInterface);
+      if (destinationInterface !== undefined) {
+        if (typeof destinationInterface !== "string")
+          return "Error: Supply the complete interface name.";
+        const issue = await interfaceNameError(ctx, destinationInterface);
         if (issue) return issue;
       }
       if (verifiedIpRows.has(menu)) {
@@ -7055,13 +7059,13 @@ export const routerConfigTools: ToolModule = [
           (await checkBgpOutput(ctx, "/routing bgp template", id, bgpFile)) ??
           "Edit accepted. BGP save-to verified."
         );
-      if (dhcpInterface !== undefined) {
+      if (destinationInterface !== undefined) {
         const check = new Cmd(`${path} print count-only where`)
           .set(".id", id)
           .raw("and")
-          .raw(dhcpInterfaceCondition(dhcpInterface));
+          .raw(interfaceCondition(destinationInterface));
         if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-          return "Error: DHCP interface update unconfirmed. Verify state before retrying.";
+          return "Error: Interface update unconfirmed. Verify state before retrying.";
       }
       if (verifyScripts)
         return (await verifyScripts(id)) ?? "Edit accepted. Event scripts verified.";
