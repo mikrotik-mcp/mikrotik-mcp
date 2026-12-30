@@ -508,6 +508,8 @@
         "check",
         "inspect",
         "quick",
+        "discover",
+        "ping",
         "test",
         "cable-test",
         "firmware-upgrade",

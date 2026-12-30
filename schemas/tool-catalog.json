@@ -12485,13 +12485,13 @@
     },
     {
       "name": "check_local_link_health",
-      "title": "Check local link health using aggregate results",
+      "title": "Check local link health",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
+      "description": "On an authorized local network only. Count RoMON responses, PPPoE service rows, WiFi dashboard clients or 60 GHz observations. PPPoE and RoMON discovery return only counts unless request.proplist explicitly selects columns. A concentrator can offer multiple services. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12504,6 +12504,45 @@
                   "action": {
                     "type": "string",
                     "const": "romon-count"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Counts always use as-value. Supply proplist to include the selected observations.",
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "proplist": {
+                    "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+                    "minItems": 1,
+                    "maxItems": 9,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "address",
+                        "cost",
+                        "hops",
+                        "path",
+                        "l2mtu",
+                        "identity",
+                        "version",
+                        "board",
+                        "uptime"
+                      ]
+                    }
                   }
                 },
                 "required": ["action"],
@@ -12515,6 +12554,36 @@
                   "action": {
                     "type": "string",
                     "const": "romon-ping"
+                  },
+                  "proplist": {
+                    "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+                    "minItems": 1,
+                    "maxItems": 11,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "seq",
+                        "host",
+                        "time",
+                        "size",
+                        "status",
+                        "sent",
+                        "received",
+                        "packet-loss",
+                        "min-rtt",
+                        "avg-rtt",
+                        "max-rtt"
+                      ]
+                    }
+                  },
+                  "as_value": {
+                    "description": "Return structured per-ping rows with precise round-trip durations.",
+                    "type": "boolean"
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
                   },
                   "mac": {
                     "type": "string",
@@ -12603,7 +12672,36 @@
                   "id": {
                     "type": "string",
                     "pattern": "^\\*[0-9A-Fa-f]+$",
-                    "description": "Stable .id from a fresh device listing, never a row number"
+                    "description": "Stable .id of the authorized local interface."
+                  },
+                  "duration": {
+                    "description": "Defaults to 5s. A short scan can finish before the first offer.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Counts always use as-value. Supply proplist to include the selected observations.",
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "proplist": {
+                    "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["service", "mac-address", "ac-name"]
+                    }
                   }
                 },
                 "required": ["action", "id"],
@@ -17304,7 +17402,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17814,6 +17912,8 @@
               "check",
               "inspect",
               "quick",
+              "discover",
+              "ping",
               "test",
               "cable-test",
               "firmware-upgrade",

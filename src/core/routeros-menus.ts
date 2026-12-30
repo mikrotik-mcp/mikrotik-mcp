@@ -939,6 +939,26 @@ export const wifiSurveyColumns = [
   "srp-load",
 ] as const;
 
+/** Local diagnostics share a tool, but each CLI verb exposes different columns and targets. */
+export const linkSampleFields: Readonly<
+  Record<string, { action: string; values: string; selector?: string }>
+> = {
+  "/interface/pppoe-client/scan": {
+    action: "pppoe-count",
+    selector: "request.id",
+    values: "service mac-address ac-name",
+  },
+  "/tool/romon/discover": {
+    action: "romon-count",
+    values: "address cost hops path l2mtu identity version board uptime",
+  },
+  "/tool/romon/ping": {
+    action: "romon-ping",
+    selector: "request.mac",
+    values: "seq host time size status sent received packet-loss min-rtt avg-rtt max-rtt",
+  },
+};
+
 /** Discover scan columns without starting a disruptive radio measurement. */
 export const cellularScanFields = {
   "/interface/lte/scan": ["operator", "mcc-mnc", "access-technology", "rssi", "rsrp", "rsrq"],
@@ -3800,6 +3820,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/container/update", "maintain_container"],
   ["/iot/modbus/read-holding-registers", "read_modbus_holding_registers"],
   ["/iot/modbus/transceive", "read_modbus_holding_registers"],
+  ["/interface/pppoe-client/scan", "check_local_link_health"],
+  ["/tool/romon/discover", "check_local_link_health"],
   ["/tool/romon/ping", "check_local_link_health"],
   ["/interface/mesh/traceroute", "check_local_link_health"],
   ["/interface/wifi/frequency-scan", "scan_wifi_channels"],

@@ -250,7 +250,10 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/container/repull": "number file remote-image",
   "/iot/modbus/read-holding-registers": "ip port timeout slave-id reg-addr num-regs once as-value",
   "/iot/modbus/transceive": "address function data values rx-switch-offset as-value",
-  "/tool/romon/ping": "id size interval count",
+  "/interface/pppoe-client/scan":
+    "interface duration freeze-frame-interval as-value proplist without-paging",
+  "/tool/romon/discover": "duration freeze-frame-interval as-value proplist without-paging",
+  "/tool/romon/ping": "id size interval count as-value proplist without-paging",
   "/interface/mesh/traceroute":
     "mesh address hoplimit duration freeze-frame-interval proplist without-paging as-value",
   "/interface/wifi/frequency-scan":

@@ -201,6 +201,7 @@ import {
   fixedReadFields,
   wifiHistoryFields,
   radioScanFields,
+  linkSampleFields,
   packageProgressFields,
 } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
@@ -8491,7 +8492,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8505,7 +8506,7 @@ export const routerConfigTools: ToolModule = [
         ...trafficMonitorFields,
         ...summaryFields,
         ...Object.fromEntries(
-          Object.entries(fixedReadFields).map(([path, spec]) => [
+          Object.entries({ ...fixedReadFields, ...linkSampleFields }).map(([path, spec]) => [
             path.slice(0, path.lastIndexOf("/")),
             spec,
           ]),
@@ -8528,6 +8529,8 @@ export const routerConfigTools: ToolModule = [
         "check",
         "inspect",
         "quick",
+        "discover",
+        "ping",
         "test",
         "cable-test",
         "firmware-upgrade",
@@ -8587,6 +8590,7 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       const history = wifiHistoryFields[path];
       const scan = radioScanFields[path];
+      const link = linkSampleFields[path];
       const radio = scan?.selector === "id";
       const provisioning = summary?.operation === "provision";
       const modemRead = a.operation === "at-chat" || a.operation === "esim-id";
@@ -8597,6 +8601,7 @@ export const routerConfigTools: ToolModule = [
         a.operation === "monitor-traffic" ||
         !!diagnostic ||
         !!scan ||
+        !!link ||
         !!history ||
         !!summary ||
         !!fixed;
@@ -8649,7 +8654,7 @@ export const routerConfigTools: ToolModule = [
       const tool = creator ?? setter ?? directReset ?? variableReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (monitoring) spec = scan ?? fixed ?? history ?? summary ?? diagnostic ?? monitor;
+      if (monitoring) spec = link ?? scan ?? fixed ?? history ?? summary ?? diagnostic ?? monitor;
       else if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
@@ -8786,7 +8791,13 @@ export const routerConfigTools: ToolModule = [
         }
       }
       let guidance: string | undefined;
-      if (mesh)
+      if (link)
+        guidance = `Set authorized_network=true only on an authorized local network. ${
+          link.action === "romon-ping"
+            ? "Supply the known peer in request.mac. Set request.as_value=true for structured timings."
+            : "By default only the observation count is returned. Set request.proplist to explicitly include selected columns."
+        }`;
+      else if (mesh)
         guidance =
           "Verify the local network and set authorized_network=true. Supply a known destination in request.mac.";
       else if (pairing)
@@ -8865,8 +8876,9 @@ export const routerConfigTools: ToolModule = [
                 path === "/disk/monitor-traffic"
                   ? path
                   : undefined,
-              fixed_arguments:
-                dashboard || pairing
+              fixed_arguments: link
+                ? { request: { action: link.action } }
+                : dashboard || pairing
                   ? { request: { action: path } }
                   : mesh
                     ? { request: { action: "mesh-status" } }
@@ -8889,14 +8901,16 @@ export const routerConfigTools: ToolModule = [
                             : fixed
                               ? { as_value: true, mode: fixed.mode }
                               : undefined,
-              id_required:
-                summary || history
+              id_required: link
+                ? !!link.selector
+                : summary || history
                   ? wifiDashboard || hardware || mesh || provisioning
                   : scan
                     ? radio
                     : modemRead || (!fixed && !monitor?.singleton && !monitor?.selector),
-              selector_key:
-                wifiDashboard || mesh
+              selector_key: link
+                ? link.selector
+                : wifiDashboard || mesh
                   ? "request.id"
                   : summary?.operation === "quick"
                     ? "interface"
@@ -9007,7 +9021,7 @@ export const routerConfigTools: ToolModule = [
               name,
               input_key: fixedOutput
                 ? undefined
-                : dashboard || mesh || pairing
+                : dashboard || mesh || pairing || link
                   ? "request.proplist"
                   : "proplist",
               advertised: available?.has(name),

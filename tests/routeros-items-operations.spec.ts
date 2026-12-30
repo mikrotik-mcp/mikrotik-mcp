@@ -1519,11 +1519,184 @@ test("Wi-Fi counts stop after a second and reject partial interface selections",
   expect(await query(["*1", "*F"])).toMatch(/^Error/);
   expect(await query(["*1", "*2"])).toBe('{"observations":0}');
   expect(command.mock.calls.at(-1)?.[0]).toBe(
-    ":local sample [/interface wifi dashboard show-clients interface=*1,*2 duration=1s proplist=conn,disconn,fail as-value]; :put [:len $sample]",
+    ':local sample [/interface wifi dashboard show-clients interface=*1,*2 duration=1s proplist=conn,disconn,fail as-value]; :if (([:len $sample] > 0) && ([:typeof ($sample->0)]!="array")) do={ :put 1 } else={ :put [:len $sample] }',
   );
   expect(await query("all")).toBe('{"observations":4}');
   expect(command.mock.calls.at(-1)?.[0]).not.toContain("interface=");
 });
+test.each([
+  ["/interface/pppoe-client", "scan", "pppoe-count", "request.id", "service", 3],
+  ["/tool/romon", "discover", "romon-count", undefined, "hops", 9],
+  ["/tool/romon", "ping", "romon-ping", "request.mac", "avg-rtt", 11],
+] as const)(
+  "discover %s %s without sending network probes",
+  async (menu, operation, action, selector, field, total) => {
+    const path = `${menu}/${operation}`;
+    const { bindings } = await import("../src/tools/operations/coverage");
+    const { cliToolForQuery } = await import("../src/core/tool-search");
+    expect(cliToolForQuery(path)).toBe("check_local_link_health");
+    expect(bindings(path, [])[0]).toMatchObject({
+      tool: "check_local_link_health",
+      fields: expect.arrayContaining([
+        "as-value",
+        "without-paging",
+        "proplist",
+        ...(operation === "ping"
+          ? ["id", "count", "size", "interval"]
+          : ["duration", "freeze-frame-interval"]),
+        ...(operation === "scan" ? ["interface"] : []),
+      ]),
+    });
+    command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: field }]));
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation, live: true })),
+    );
+    expect(doc.monitor).toEqual({
+      tool: "check_local_link_health",
+      id_required: !!selector,
+      selector_key: selector,
+      fixed_arguments: { request: { action } },
+    });
+    expect(doc.fields).toHaveLength(total);
+    expect(doc.fields).toContainEqual({
+      name: field,
+      input_key: "request.proplist",
+      advertised: true,
+    });
+    expect(doc.warning).toContain("authorized_network=true");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]![0]).toContain(
+      `input="/${menu.slice(1).replaceAll("/", " ")} ${operation} proplist="`,
+    );
+  },
+);
+
+test("PPPoE waits for offers and counts service rows without returning names by default", async () => {
+  const input = { request: { action: "pppoe-count", id: "*3" }, authorized_network: true };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("2");
+  expect(await run("check_local_link_health", input)).toBe('{"observations":2}');
+  const cmd = command.mock.calls[1]![0];
+  expect(cmd).toContain("scan interface=*3 duration=5s proplist=service as-value");
+  expect(cmd).toContain('[:typeof ($sample->0)]!="array"');
+  expect(cmd).toContain("do={ :put 1 }");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(
+      '[{"service":"","ac-name":"private"},{"service":"lab","mac-address":"private"}]',
+    );
+  expect(
+    await run("check_local_link_health", {
+      ...input,
+      request: {
+        ...input.request,
+        duration: "4.5s",
+        freeze_frame_interval: "200ms",
+        without_paging: true,
+        proplist: ["service"],
+      },
+    }),
+  ).toBe('{"observations":2,"rows":[{"service":""},{"service":"lab"}]}');
+  expect(command.mock.calls[3]![0]).toContain(
+    "scan interface=*3 duration=4500ms freeze-frame-interval=200ms without-paging proplist=service as-value",
+  );
+});
+
+test("RoMON discovery handles absent and single peers without counting implicit columns", async () => {
+  const query = {
+    request: { action: "romon-count", proplist: ["hops", "uptime"], as_value: true },
+    authorized_network: true,
+  };
+  command
+    .mockResolvedValueOnce("null")
+    .mockResolvedValueOnce(
+      '{".id":"*1","active":true,"hops":1,"uptime":"1m3s","identity":"private"}',
+    );
+  expect(await run("check_local_link_health", query)).toBe('{"observations":0,"rows":[]}');
+  expect(await run("check_local_link_health", query)).toBe(
+    '{"observations":1,"rows":[{"hops":1,"uptime":"1m3s"}]}',
+  );
+  expect(command.mock.calls[1]![0]).toContain("[:tostr $v]");
+  command.mockResolvedValueOnce("1");
+  expect(
+    await run("check_local_link_health", { ...query, request: { action: "romon-count" } }),
+  ).toBe('{"observations":1}');
+  expect(command.mock.calls[2]![0]).toContain('[:typeof ($sample->0)]!="array"');
+});
+
+test("structured RoMON ping preserves sub-second times, zero loss and opt-in host columns", async () => {
+  const mac = "02:11:22:33:44:55";
+  const request = {
+    action: "romon-ping",
+    mac,
+    as_value: true,
+    without_paging: true,
+    count: 1,
+    proplist: ["time", "packet-loss"],
+  };
+  const query = { request, authorized_network: true };
+  command.mockResolvedValueOnce(
+    JSON.stringify({ time: "00:00:00.002", "packet-loss": 0, host: mac }),
+  );
+  expect(await run("check_local_link_health", query)).toBe(
+    '[{"time":"00:00:00.002","packet-loss":0}]',
+  );
+  expect(command.mock.calls[0]![0]).toContain(
+    `ping id=${mac} count=1 without-paging as-value proplist=time,packet-loss`,
+  );
+  expect(command.mock.calls[0]![0]).toContain("[:tostr $x]");
+  command.mockResolvedValueOnce(JSON.stringify([{ host: mac, status: "timeout" }]));
+  expect(
+    await run("check_local_link_health", {
+      ...query,
+      request: { ...request, proplist: ["host", "status"] },
+    }),
+  ).toBe(JSON.stringify([{ host: mac, status: "timeout" }]));
+  command.mockResolvedValueOnce("null").mockRejectedValueOnce(new Error("private"));
+  for (let i = 0; i < 2; i++)
+    expect(await run("check_local_link_health", query)).toMatch(/^Error:(?!.*private)/);
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
+test("RoMON requests the documented default payload when the size column is selected", async () => {
+  for (const size of [undefined, 48]) {
+    const request = {
+      action: "romon-ping",
+      mac: "02:11:22:33:44:55",
+      count: 1,
+      as_value: true,
+      proplist: ["size"],
+      size,
+    };
+    command.mockResolvedValueOnce(JSON.stringify({ size: size ?? 32 }));
+    expect(await run("check_local_link_health", { authorized_network: true, request })).toBe(
+      JSON.stringify([{ size: size ?? 32 }]),
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `count=1 size=${size ?? 32} as-value proplist=size`,
+    );
+  }
+});
+
+test("invalid link columns and timing fail before interface resolution", async () => {
+  const query = (request: Record<string, unknown>) =>
+    run("check_local_link_health", { request, authorized_network: true });
+  const ppp = { action: "pppoe-count", id: "*3" };
+  for (const request of [
+    { ...ppp, proplist: ["hops"] },
+    { ...ppp, duration: "6s" },
+    { action: "romon-count", proplist: ["service"] },
+    { action: "romon-ping", mac: "02:11:22:33:44:55", proplist: ["identity"] },
+  ])
+    await expect(query(request)).rejects.toThrow();
+  for (const request of [
+    { ...ppp, proplist: ["service", "service"] },
+    { ...ppp, duration: "1s", freeze_frame_interval: "2s" },
+    { action: "romon-count", freeze_frame_interval: "4s" },
+  ])
+    expect(await query(request)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("RoMON ping and mesh status use only bounded options for one known peer", async () => {
   const name = "check_local_link_health";
   const mac = "02:11:22:33:44:55";

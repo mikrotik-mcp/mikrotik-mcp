@@ -11,6 +11,45 @@
             "action": {
               "type": "string",
               "const": "romon-count"
+            },
+            "duration": {
+              "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Counts always use as-value. Supply proplist to include the selected observations.",
+              "type": "boolean",
+              "const": true
+            },
+            "proplist": {
+              "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+              "minItems": 1,
+              "maxItems": 9,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "address",
+                  "cost",
+                  "hops",
+                  "path",
+                  "l2mtu",
+                  "identity",
+                  "version",
+                  "board",
+                  "uptime"
+                ]
+              }
             }
           },
           "required": ["action"],
@@ -22,6 +61,36 @@
             "action": {
               "type": "string",
               "const": "romon-ping"
+            },
+            "proplist": {
+              "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+              "minItems": 1,
+              "maxItems": 11,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "seq",
+                  "host",
+                  "time",
+                  "size",
+                  "status",
+                  "sent",
+                  "received",
+                  "packet-loss",
+                  "min-rtt",
+                  "avg-rtt",
+                  "max-rtt"
+                ]
+              }
+            },
+            "as_value": {
+              "description": "Return structured per-ping rows with precise round-trip durations.",
+              "type": "boolean"
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
             },
             "mac": {
               "type": "string",
@@ -110,7 +179,36 @@
             "id": {
               "type": "string",
               "pattern": "^\\*[0-9A-Fa-f]+$",
-              "description": "Stable .id from a fresh device listing, never a row number"
+              "description": "Stable .id of the authorized local interface."
+            },
+            "duration": {
+              "description": "Defaults to 5s. A short scan can finish before the first offer.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Counts always use as-value. Supply proplist to include the selected observations.",
+              "type": "boolean",
+              "const": true
+            },
+            "proplist": {
+              "description": "Distinct request fields. Select identifiers only when authorized to inspect them.",
+              "minItems": 1,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["service", "mac-address", "ac-name"]
+              }
             }
           },
           "required": ["action", "id"],

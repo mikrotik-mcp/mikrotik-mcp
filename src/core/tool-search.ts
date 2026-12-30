@@ -579,8 +579,6 @@ for (const [fields, name] of [
     menuDefaults.set(path.slice(1).replaceAll("/", " "), name);
 }
 tableRoutes.set("interface w60g scan", "check_local_link_health");
-tableRoutes.set("interface pppoe-client scan", "check_local_link_health");
-tableRoutes.set("tool romon discover", "check_local_link_health");
 tableRoutes.set("snmp send-trap", "check_snmp_health");
 tableRoutes.set("tool snmp-walk", "check_snmp_health");
 tableRoutes.set("tool snmp-get", "check_snmp_health");

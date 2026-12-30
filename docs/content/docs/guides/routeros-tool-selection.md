@@ -176,6 +176,34 @@ On RouterOS 7, use whole milliseconds. Duration and interval each accept 20ms th
 
 Use `as_value: true` for one JSON object. RouterOS returns one object even with a duration. Values keep native types and units. In CHR tests, `free-memory` used KiB on 7.25.3 and bytes on 7.26rc4. The plain text includes units. Use the default single text sample on RouterOS 6. The monitor tool excludes script hooks and router file output.
 
+### Check PPPoE offers and RoMON links
+
+Use `check_local_link_health` with `authorized_network=true` only on a local network you are authorized to inspect. To check available columns without sending probes, call `describe_routeros_fields` with the menu and operation below. Set `live=true` to compare the list with the connected router.
+
+| Menu                      | Operation                                                                           | `request.action` | Target                                               |
+| ------------------------- | ----------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------- |
+| `/interface/pppoe-client` | [scan](https://manual.mikrotik.com/docs/cli-reference/interface/pppoe-client/scan/) | `pppoe-count`    | `request.id` is the stable ID of the local interface |
+| `/tool/romon`             | [discover](https://manual.mikrotik.com/docs/cli-reference/tool/romon/discover/)     | `romon-count`    | The local RoMON network                              |
+| `/tool/romon`             | [ping](https://manual.mikrotik.com/docs/cli-reference/tool/romon/ping/)             | `romon-ping`     | `request.mac` is the known peer’s RoMON ID           |
+
+Both count actions return `observations` alone by default. Set `request.proplist` to include `rows` with only the selected columns. Both use `as_value=true` internally. `duration` ranges from 20ms through 5s and `freeze_frame_interval` must fit inside it. The default is 3s for RoMON and 5s for PPPoE. On three CHR versions a three-second scan missed an offer that appeared within five seconds. One concentrator returned two service rows, including one with an empty name. The count measures service rows. A single concentrator can contribute several rows.
+
+```json
+{
+  "authorized_network": true,
+  "request": {
+    "action": "pppoe-count",
+    "id": "*3",
+    "duration": "5s",
+    "proplist": ["service"]
+  }
+}
+```
+
+Replace `*3` with the current interface ID. Select `mac-address` or `ac-name` only if needed. For RoMON discovery use `["hops", "cost"]` for path metrics without peer identifiers.
+
+RoMON ping sends 1–5 requests, default 3. Use `interval_ms` for the gap in milliseconds and `size` for payload bytes. Set `as_value=true` to receive a row per ping with sub-second timing preserved. The default fields are `sent`, `received`, `packet-loss` and `avg-rtt`. Select `status` to see timeouts and `host` to include the peer address. When you select `size` and omit the payload size, the tool sends the documented default of 32 bytes because 7.17.2 otherwise omits this column. All three actions accept `without_paging`.
+
 ### Choose saved or temporary sniffer filters
 
 Use `get_sniffer_settings` first. Check that you have permission to inspect the selected traffic and review any configured file and streaming destination. [Starting the sniffer](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/start/) replaces the previous buffer, overwrites the configured capture file and disables IPv4 FastPath and FastTrack while it runs.

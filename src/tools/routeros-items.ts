@@ -7,6 +7,7 @@ import {
   cellularScanFields,
   wifiDevelFields,
   wifiHistoryFields,
+  linkSampleFields,
   serviceActions,
   structuredServiceActions,
   summaryFields,
@@ -38,7 +39,7 @@ import { ip } from "./operations/read";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { createPublicKey } from "node:crypto";
-import { Cmd, looksLikeError, quoted, emptyActionResult } from "../core/routeros";
+import { Cmd, hasConsoleError, looksLikeError, quoted, emptyActionResult } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -1068,11 +1069,51 @@ async function selectDashboardInterfaces(cmd: Cmd, id: string | string[], ctx: T
 }
 
 const meshColumns = summaryFields["/interface/mesh"]!.values.split(" ");
+/** Expose peer information only when the caller selects it for this specific diagnostic. */
+function linkColumns(path: string) {
+  const columns = linkSampleFields[path]!.values.split(" ");
+  return z
+    .array(z.enum(columns))
+    .min(1)
+    .max(columns.length)
+    .optional()
+    .describe("Distinct request fields. Select identifiers only when authorized to inspect them.");
+}
+const discoveryOptions = {
+  duration: monitorOptions.duration,
+  freeze_frame_interval: monitorOptions.freeze_frame_interval,
+  without_paging: monitorOptions.without_paging,
+  as_value: z
+    .literal(true)
+    .optional()
+    .describe("Counts always use as-value. Supply proplist to include the selected observations."),
+};
+
+/** Native JSON truncates sub-second RoMON times and can turn uptimes into dates. */
+function timedLinkSample(cmd: Cmd) {
+  return new Cmd(`:local sample [${cmd.build()}];`)
+    .raw(
+      ':foreach i,v in=$sample do={ :if ([:typeof $v]="array") do={ :foreach k,x in=$v do={ :if ([:typeof $x]="time") do={ :set ($sample->$i->$k) [:tostr $x] } } } else={ :if ([:typeof $v]="time") do={ :set ($sample->$i) [:tostr $v] } } };',
+    )
+    .raw(":put [:serialize to=json options=json.no-string-conversion value=$sample]")
+    .build();
+}
+
 const linkCheckInput = {
   request: z.discriminatedUnion("action", [
-    z.strictObject({ action: z.literal("romon-count") }),
+    z.strictObject({
+      action: z.literal("romon-count"),
+      ...discoveryOptions,
+      proplist: linkColumns("/tool/romon/discover"),
+    }),
     z.strictObject({
       action: z.literal("romon-ping"),
+      proplist: linkColumns("/tool/romon/ping"),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return structured per-ping rows with precise round-trip durations."),
+      without_paging: monitorOptions.without_paging,
       mac: linkMac,
       count: z.int().min(1).max(5).optional(),
       size: z.int().min(1).max(1400).optional().describe("Payload bytes."),
@@ -1097,7 +1138,15 @@ const linkCheckInput = {
       mac: linkMac,
       hoplimit: z.int().min(1).max(255).optional(),
     }),
-    z.strictObject({ action: z.literal("pppoe-count"), id: stableId }),
+    z.strictObject({
+      action: z.literal("pppoe-count"),
+      id: stableId.describe("Stable .id of the authorized local interface."),
+      ...discoveryOptions,
+      duration: monitorOptions.duration.describe(
+        "Defaults to 5s. A short scan can finish before the first offer.",
+      ),
+      proplist: linkColumns("/interface/pppoe-client/scan"),
+    }),
     z.strictObject({ action: z.literal("w60g-count"), id: stableId }),
     z.strictObject({ action: z.literal("wifi-count"), id: wifiDashboardId }),
   ]),
@@ -3094,19 +3143,27 @@ export const itemTools: ToolModule = [
   defineTool({
     name: "check_local_link_health",
 
-    title: "Check local link health using aggregate results",
+    title: "Check local link health",
     annotations: DANGEROUS,
     description:
-      "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
+      "On an authorized local network only. Count RoMON responses, PPPoE service rows, WiFi dashboard clients or 60 GHz observations. PPPoE and RoMON discovery return only counts unless request.proplist explicitly selects columns. A concentrator can offer multiple services. Check up to five RoMON pings (default three) or mesh status to one known MAC. Mesh status returns timing and status by default. Only request address when authorized to inspect hop MACs. 60 GHz measurement can briefly interrupt the link.",
     inputSchema: linkCheckInput,
     async handler(input, ctx) {
       const { request: r } = z.object(linkCheckInput).parse(input);
       const mesh = r.action === "mesh-status" ? r : undefined;
-      const timing = mesh && monitorTiming(mesh.duration, undefined, mesh.freeze_frame_interval);
+      const discovery = r.action === "romon-count" || r.action === "pppoe-count" ? r : undefined;
+      const ping = r.action === "romon-ping" ? r : undefined;
+      const timed = discovery ?? mesh;
+      const timing = timed && monitorTiming(timed.duration, undefined, timed.freeze_frame_interval);
       if (typeof timing === "string") return timing;
-      if (mesh?.proplist && new Set(mesh.proplist).size !== mesh.proplist.length)
-        return "Error: Select distinct mesh columns.";
-      const columns = mesh?.proplist ?? ["status", "time"];
+      const defaultMs = r.action === "pppoe-count" ? 5000 : 3000;
+      if (timing?.refreshMs && timing.refreshMs > (timing.windowMs ?? defaultMs))
+        return "Error: Refresh interval must fit within the observation window.";
+      const selected = (timed ?? ping)?.proplist;
+      if (selected && new Set(selected).size !== selected.length)
+        return "Error: Select distinct link columns.";
+      const columns =
+        selected ?? (ping ? ["sent", "received", "packet-loss", "avg-rtt"] : ["status", "time"]);
       if ("id" in r && r.action !== "wifi-count") {
         const menu =
           r.action === "mesh-status"
@@ -3119,15 +3176,18 @@ export const itemTools: ToolModule = [
       let cmd: Cmd;
       switch (r.action) {
         case "romon-count":
-          cmd = new Cmd("/tool romon discover").set("duration", "3s").set("proplist", "hops");
+          cmd = new Cmd("/tool romon discover");
           break;
         case "romon-ping":
           cmd = new Cmd("/tool romon ping")
             .set("id", r.mac)
             .set("count", r.count ?? 3)
-            .opt("size", r.size)
+            // RouterOS 7.17.2 omits the size column unless the payload size is explicit.
+            .opt("size", r.size ?? (columns.includes("size") ? 32 : undefined))
             .opt("interval", r.interval_ms === undefined ? undefined : `${r.interval_ms}ms`)
-            .set("proplist", "sent,received,packet-loss,avg-rtt");
+            .raw(r.without_paging ? "without-paging" : undefined)
+            .raw(r.as_value ? "as-value" : undefined)
+            .set("proplist", columns.join(","));
           break;
         case "mesh-status":
           // RouterOS rejects address before mesh in a serialized traceroute.
@@ -3151,31 +3211,58 @@ export const itemTools: ToolModule = [
           cmd = new Cmd("/interface w60g scan").raw(r.id).set("duration", "3s");
           break;
         case "pppoe-count":
-          cmd = new Cmd("/interface pppoe-client scan")
-            .set("interface", r.id)
-            .set("duration", "3s")
-            .set("proplist", "service");
+          cmd = new Cmd("/interface pppoe-client scan").set("interface", r.id);
           break;
       }
-      const aggregate = r.action.endsWith("-count");
+      if (discovery) {
+        cmd
+          .set("duration", timing?.windowMs ? `${timing.windowMs}ms` : `${defaultMs / 1000}s`)
+          .opt("freeze-frame-interval", timing?.refreshMs && `${timing.refreshMs}ms`)
+          .raw(discovery.without_paging ? "without-paging" : undefined)
+          .set(
+            "proplist",
+            selected?.join(",") ?? (discovery.action === "pppoe-count" ? "service" : "hops"),
+          );
+      }
+      const count = r.action.endsWith("-count");
+      const aggregate = count && !selected;
+      if (count) cmd.raw("as-value");
+      // A single response is a dictionary. Its length counts fields, not observations.
       if (aggregate)
-        cmd = new Cmd(`:local sample [${cmd.raw("as-value").build()}]; :put [:len $sample]`);
+        cmd = new Cmd(`:local sample [${cmd.build()}];`).raw(
+          ':if (([:len $sample] > 0) && ([:typeof ($sample->0)]!="array")) do={ :put 1 } else={ :put [:len $sample] }',
+        );
       const maxMs =
         r.action === "romon-ping"
           ? Math.max(10000, (r.count ?? 3) * (r.interval_ms ?? 1000) + 3000)
           : 10000;
-      const raw = (
-        await executeMikrotikCommand(mesh?.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
-          maxMs,
-        })
-      ).trim();
+      const projected = !!(discovery && selected);
+      const read =
+        ping?.as_value || (projected && columns.includes("uptime"))
+          ? timedLinkSample(cmd)
+          : projected || mesh?.as_value
+            ? cmd.jsonResult(true)
+            : cmd.build();
+      const raw = (await executeMikrotikCommand(read, ctx, { maxMs }).catch(() => "")).trim();
       const failure = "Error: No suitable link metric.";
-      if (looksLikeError(raw) || !raw) return failure;
+      if (hasConsoleError(raw) || looksLikeError(raw) || !raw) return failure;
+      if (projected || ping?.as_value) {
+        const list = raw === "null" ? "[]" : raw.startsWith("{") ? `[${raw}]` : raw;
+        const result = monitorJSON(list, columns, failure, "table");
+        if (result === failure || result.length > 8192) return failure;
+        if (!projected) return result === "[]" ? failure : result;
+        const rows: unknown[] = JSON.parse(result);
+        return JSON.stringify({ observations: rows.length, rows });
+      }
       if (mesh?.as_value) {
         const result = monitorJSON(raw, columns, failure, "table");
         return result === "[]" || result.length > 4096 ? failure : result;
       }
-      if (!columns.includes("address") && /(?:[A-F0-9]{2}:){5}[A-F0-9]{2}/i.test(raw))
+      if (
+        !columns.includes("address") &&
+        !columns.includes("host") &&
+        /(?:[A-F0-9]{2}:){5}[A-F0-9]{2}/i.test(raw)
+      )
         return failure;
       if (aggregate)
         return /^\d{1,8}$/.test(raw)
