@@ -218,6 +218,7 @@ function clearsWithEmptyString(name: string) {
   return (
     name === "comment" ||
     name === "log-prefix" ||
+    name === "region-name" ||
     name === "cake-overhead-scheme" ||
     name === "pcq-classifier"
   );

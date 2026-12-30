@@ -6,6 +6,7 @@
  * input schema, a risk preset, and a handler that builds a RouterOS command via
  * `Cmd` and runs it through `executeMikrotikCommand`.
  */
+import { interfaceTimers } from "./_interface-options";
 import { writeInterface } from "./_checked-write";
 import { switchRouting } from "./_switch-update";
 import { z } from "zod";
@@ -50,16 +51,10 @@ export const vlanTools: ToolModule = [
         .describe("RouterOS 7.25+ forced VLAN interface MAC address"),
       use_service_tag: z.boolean().optional().describe("Use 802.1ad service tag (QinQ)"),
       arp: ArpMode.optional(),
-      arp_timeout: z.string().optional(),
+      arp_timeout: interfaceTimers["arp-timeout"].optional(),
       loop_protect: LoopProtect.optional().describe("Loop protection: default, on, off"),
-      loop_protect_disable_time: z
-        .string()
-        .optional()
-        .describe("Time to disable interface on loop detection, e.g. '5m' (0 = forever)"),
-      loop_protect_send_interval: z
-        .string()
-        .optional()
-        .describe("Interval between loop-protect probe packets, e.g. '5s'"),
+      loop_protect_disable_time: interfaceTimers["loop-protect-disable-time"].optional(),
+      loop_protect_send_interval: interfaceTimers["loop-protect-send-interval"].optional(),
     },
     async handler(a, ctx) {
       ctx.info(
@@ -179,16 +174,10 @@ export const vlanTools: ToolModule = [
         .describe("RouterOS 7.25+ forced VLAN interface MAC address"),
       use_service_tag: z.boolean().optional(),
       arp: ArpMode.optional(),
-      arp_timeout: z.string().optional(),
+      arp_timeout: interfaceTimers["arp-timeout"].optional(),
       loop_protect: LoopProtect.optional().describe("Loop protection: default, on, off"),
-      loop_protect_disable_time: z
-        .string()
-        .optional()
-        .describe("Time to disable interface on loop detection, e.g. '5m' (0 = forever)"),
-      loop_protect_send_interval: z
-        .string()
-        .optional()
-        .describe("Interval between loop-protect probe packets, e.g. '5s'"),
+      loop_protect_disable_time: interfaceTimers["loop-protect-disable-time"].optional(),
+      loop_protect_send_interval: interfaceTimers["loop-protect-send-interval"].optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating VLAN interface: name=${a.name}`);

@@ -17,7 +17,6 @@ import {
   DontFragment,
   TunnelDscp,
   bridgePortFields,
-  eoipTimers,
   tunnelMtu,
   tunnelKeepalive,
 } from "./_interface-options";
@@ -25,7 +24,6 @@ import {
 const eoipv6Options = cliOptions({
   ...bridgePortFields,
   arp: Arp,
-  ...eoipTimers,
   "mac-address": z.mac(),
   "tunnel-id": z.number().int().min(0).max(65535).describe("Required for eoipv6 (0-65535)"),
 });

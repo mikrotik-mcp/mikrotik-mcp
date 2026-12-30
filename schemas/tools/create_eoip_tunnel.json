@@ -15,17 +15,17 @@
       "type": "string",
       "enum": ["default", "off", "on"]
     },
-    "loop_protect_send_interval": {
-      "type": "string",
-      "description": "Use 5s or a RouterOS duration in whole seconds (1..4294967295)."
-    },
-    "loop_protect_disable_time": {
-      "type": "string",
-      "description": "Use 5m or a RouterOS duration in whole seconds (0..4294967295)."
-    },
     "arp_timeout": {
       "type": "string",
       "description": "Use auto or a RouterOS duration in whole seconds (0..4294967295)."
+    },
+    "loop_protect_disable_time": {
+      "type": "string",
+      "description": "Whole seconds from 0 to 4294967295. Zero keeps the interface disabled indefinitely after a loop."
+    },
+    "loop_protect_send_interval": {
+      "type": "string",
+      "description": "Use 5s or a RouterOS duration in whole seconds (1..4294967295)."
     },
     "name": {
       "type": "string",

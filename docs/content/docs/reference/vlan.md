@@ -33,10 +33,10 @@ Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent p
 | `forced_mac_address`         | No       | RouterOS 7.25+ forced VLAN interface MAC address `{"type":"string"}`                                                                                                 |
 | `use_service_tag`            | No       | Use 802.1ad service tag (QinQ) `{"type":"boolean"}`                                                                                                                  |
 | `arp`                        | No       | `{"type":"string","enum":["enabled","disabled","proxy-arp","reply-only","local-proxy-arp"]}`                                                                         |
-| `arp_timeout`                | No       | `{"type":"string"}`                                                                                                                                                  |
+| `arp_timeout`                | No       | Use auto or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                |
 | `loop_protect`               | No       | Loop protection: default, on, off `{"type":"string","enum":["default","on","off"]}`                                                                                  |
-| `loop_protect_disable_time`  | No       | Time to disable interface on loop detection, e.g. '5m' (0 = forever) `{"type":"string"}`                                                                             |
-| `loop_protect_send_interval` | No       | Interval between loop-protect probe packets, e.g. '5s' `{"type":"string"}`                                                                                           |
+| `loop_protect_disable_time`  | No       | Whole seconds from 0 to 4294967295. Zero keeps the interface disabled indefinitely after a loop. `{"type":"string"}`                                                 |
+| `loop_protect_send_interval` | No       | Use 5s or a RouterOS duration in whole seconds (1..4294967295). `{"type":"string"}`                                                                                  |
 
 ## list_vlan_interfaces
 
@@ -87,10 +87,10 @@ Modifies properties of an existing VLAN sub-interface (`/interface vlan set [fin
 | `forced_mac_address`         | No       | RouterOS 7.25+ forced VLAN interface MAC address `{"type":"string"}`                                                                                                                                                                                         |
 | `use_service_tag`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `arp`                        | No       | `{"type":"string","enum":["enabled","disabled","proxy-arp","reply-only","local-proxy-arp"]}`                                                                                                                                                                 |
-| `arp_timeout`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `arp_timeout`                | No       | Use auto or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                                                                                                        |
 | `loop_protect`               | No       | Loop protection: default, on, off `{"type":"string","enum":["default","on","off"]}`                                                                                                                                                                          |
-| `loop_protect_disable_time`  | No       | Time to disable interface on loop detection, e.g. '5m' (0 = forever) `{"type":"string"}`                                                                                                                                                                     |
-| `loop_protect_send_interval` | No       | Interval between loop-protect probe packets, e.g. '5s' `{"type":"string"}`                                                                                                                                                                                   |
+| `loop_protect_disable_time`  | No       | Whole seconds from 0 to 4294967295. Zero keeps the interface disabled indefinitely after a loop. `{"type":"string"}`                                                                                                                                         |
+| `loop_protect_send_interval` | No       | Use 5s or a RouterOS duration in whole seconds (1..4294967295). `{"type":"string"}`                                                                                                                                                                          |
 
 ## remove_vlan_interface
 

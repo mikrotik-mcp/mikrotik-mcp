@@ -191,7 +191,7 @@ import { readStaticRoute, staticRouteReset } from "./_static-route";
 import { addressInterval, numeric } from "../core/address-interval";
 import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
-import { bridgeModeError } from "./bridge";
+import { bridgeModeError, bridgeTimers, bridgeLimits } from "./bridge";
 import { getCapabilities } from "../core/capability-cache";
 import {
   limitationFields,
@@ -217,7 +217,9 @@ import {
   TunnelDscp,
   tunnelMtu,
   tunnelKeepalive,
-  eoipTimers,
+  interfaceTimers,
+  vxlanFdbSize,
+  vxlanTtl,
   Arp,
   DontFragment,
   bridgePortFields,
@@ -1189,24 +1191,26 @@ const capsInterfaceFields = {
 };
 const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
 // Generic edits accept numeric seconds as well as native RouterOS duration strings.
-const tunnelTime = (schema: z.ZodString) =>
+const timeProperty = (schema: z.ZodString) =>
   z
     .preprocess((v) => (typeof v === "number" ? String(v) : v), schema)
     .describe(schema.description!);
+const timeProperties = (fields: Record<string, z.ZodString>) =>
+  Object.fromEntries(Object.entries(fields).map(([field, timer]) => [field, timeProperty(timer)]));
+const portTimes = timeProperties(interfaceTimers);
 const tunnelProperties = {
   mtu: numericField(tunnelMtu).describe(tunnelMtu.description!),
-  keepalive: tunnelTime(tunnelKeepalive),
+  keepalive: timeProperty(tunnelKeepalive),
 };
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
   "/interface/gre6": tunnelProperties,
   "/interface/ipipv6": tunnelProperties,
   "/interface/6to4": tunnelProperties,
-  "/interface/eoipv6": {
-    ...tunnelProperties,
-    ...Object.fromEntries(
-      Object.entries(eoipTimers).map(([field, timer]) => [field, tunnelTime(timer)]),
-    ),
-  },
+  "/interface/eoipv6": { ...tunnelProperties, ...portTimes },
+  "/interface/macvlan": portTimes,
+  "/interface/vlan": portTimes,
+  "/interface/vxlan": portTimes,
+  "/interface/bridge": timeProperties(bridgeTimers),
   "/interface/bridge/host": { vid: bridgeVid },
   "/interface/bridge/mdb": { vid: bridgeVid },
   "/interface/bridge/port": { pvid: bridgeVid },
@@ -1889,7 +1893,7 @@ const tunnelReset = tunnelFields.extend({
   keepalive: tunnelKeepalive.optional(),
 });
 const eoipReset = z
-  .object(eoipTimers)
+  .object(interfaceTimers)
   .partial()
   .extend({
     "tunnel-id": integer(0, 65535),
@@ -3058,7 +3062,14 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/bridge": z
     .object({
       pvid: numericField(vlanId()),
-      "max-hops": integer(1, 255),
+      ...bridgeLimits,
+      mtu: numericField(bridgeLimits.mtu),
+      "mlag-priority": numericField(bridgeLimits["mlag-priority"]),
+      "max-hops": numericField(bridgeLimits["max-hops"]),
+      "startup-query-count": uint32Field,
+      "last-member-query-count": uint32Field,
+      "transmit-hold-count": integer(1, 10),
+      "region-revision": integer(0, 65535),
       "dhcp-snooping-vlan-ids": vlanRanges,
     })
     .partial(),
@@ -3079,10 +3090,16 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       master: z.string().trim().min(1),
     })
     .partial(),
-  "/interface/vlan": z.object({ "vlan-id": numericField(vlanId()) }).partial(),
+  "/interface/vlan": z
+    .object({ "vlan-id": numericField(vlanId()), mtu: numericField(mtuBytes()) })
+    .partial(),
+  "/interface/macvlan": z.object({ mtu: numericField(mtuBytes()).optional() }),
   "/interface/vxlan": z
     .object({
       vni: integer(1, 16777215),
+      mtu: numericField(mtuBytes()),
+      "max-fdb-size": numericField(vxlanFdbSize),
+      ttl: numericField(vxlanTtl),
       "bridge-pvid": numericField(vlanId()),
       port: numericField(portNumber()),
     })

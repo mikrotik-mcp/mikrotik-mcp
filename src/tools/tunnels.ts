@@ -28,6 +28,8 @@ import {
   DontFragment,
   TunnelDscp,
   bridgePortFields,
+  vxlanFdbSize,
+  vxlanTtl,
   eoipOptions,
   tunnelKeepalive,
   tunnelMtu,
@@ -43,7 +45,8 @@ const VtepsIpVersion = z.enum(["ipv4", "ipv6"]);
 const vxlanOptions = cliOptions({
   "dont-fragment": z.enum(["disabled", "enabled", "auto", "inherit"]),
   "vtep-vrf": z.string().trim().min(1),
-  ttl: z.union([z.literal("auto"), z.number().int().min(1).max(255)]),
+  ttl: vxlanTtl,
+  "max-fdb-size": vxlanFdbSize,
   learning: z.boolean(),
   checksum: z.boolean(),
   "rem-csum": z.enum(["none", "rx", "tx", "both"]),
@@ -733,13 +736,6 @@ export const tunnelTools: ToolModule = [
       vteps_ip_version: VtepsIpVersion.optional().describe("IP version used for VTEP addressing"),
       mac_address: z.string().optional().describe("MAC address of the VXLAN interface"),
       arp: Arp.optional().describe("Address Resolution Protocol mode for the interface"),
-      arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
-      max_fdb_size: z
-        .number()
-        .int()
-        .min(1)
-        .optional()
-        .describe("Maximum forwarding database (FDB) size"),
       allow_fast_path: z
         .boolean()
         .optional()
@@ -760,8 +756,6 @@ export const tunnelTools: ToolModule = [
         .opt("vteps-ip-version", a.vteps_ip_version)
         .opt("mac-address", a.mac_address)
         .opt("arp", a.arp)
-        .opt("arp-timeout", a.arp_timeout)
-        .opt("max-fdb-size", a.max_fdb_size)
         .bool("allow-fast-path", a.allow_fast_path)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
@@ -853,8 +847,6 @@ export const tunnelTools: ToolModule = [
       vteps_ip_version: VtepsIpVersion.optional(),
       mac_address: z.string().optional(),
       arp: Arp.optional(),
-      arp_timeout: z.string().optional(),
-      max_fdb_size: z.number().int().min(1).optional(),
       allow_fast_path: z.boolean().optional(),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
@@ -873,8 +865,6 @@ export const tunnelTools: ToolModule = [
         .opt("vteps-ip-version", a.vteps_ip_version)
         .opt("mac-address", a.mac_address)
         .opt("arp", a.arp)
-        .opt("arp-timeout", a.arp_timeout)
-        .opt("max-fdb-size", a.max_fdb_size)
         .bool("allow-fast-path", a.allow_fast_path)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)

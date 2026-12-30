@@ -1805,6 +1805,21 @@ For [IPv4 relay](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/),
 
 For `update_bridge`, `update_vlan_interface` and `update_ip_dhcp_relay`, supply the current `name` and the desired `new_name`. The tools check for collisions and verify the replacement on the original row ID. To check a neighboring port, read `lldp-system-name`, `lldp-port-description` and `lldp-ttl` from `/ip/neighbor/lldp` with `read_routeros_table`. Treat these values as claims from the peer.
 
+## Set bridge and overlay limits
+
+For `create_bridge` and `update_bridge`, use `mtu="auto"` to follow the bridge ports. Check `actual-mtu` after membership changes. For MSTP, use `max_hops` from 6 to 40 and a `region_name` of at most 32 UTF-8 bytes. An empty name clears the region. Use the same region settings on participating switches.
+
+| Bridge field                                         | Accepted values                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `ageing_time`                                        | 10 to 1000000 whole seconds                                                                                                     |
+| `forward_delay`, `max_message_age`                   | 4–30 and 6–40 whole seconds respectively                                                                                        |
+| `mlag_priority`, `mlag_heartbeat`, `mlag_init_delay` | 0–128, 1–10 whole seconds or `none`, and 60–3600 whole seconds                                                                  |
+| IGMP and MLD intervals                               | 1s to 42949672.95s in 10ms increments. Use `last_member_query_interval` or its legacy alias `last_member_interval`, never both. |
+| `startup_query_count`, `last_member_query_count`     | 0–4294967295                                                                                                                    |
+| `max_learned_entries`                                | Use `auto` for the RAM-based limit. Zero means `unlimited` and 4294967295 means `auto`. An unlimited table can exhaust memory.  |
+
+On VLAN, MACVLAN and VXLAN interfaces, specify whole seconds for `arp_timeout` and loop protection timers. ARP also accepts `auto`. A send interval starts at one second. A disable time of zero keeps the interface disabled indefinitely after a loop. VXLAN accepts `max_fdb_size` from 1 to 65535.
+
 ## Reset one disabled firewall rule
 
 Use `reset_routeros_properties` for a static, disabled rule in the IPv4 or IPv6 `filter`, `nat`, `mangle` or `raw` table, or in Bridge `filter` or `nat`. Use `reset_firewall_rule_counters` to clear counters alone. Resetting rule properties can remove match conditions and broaden a rule. The existing comment can survive a reset. Supply `"comment": ""` to clear it.

@@ -38,12 +38,6 @@ export const TunnelDscp = z.union([
   z.number().int().min(0).max(63),
   z.string().regex(/^(inherit|[0-9]|[1-5][0-9]|6[0-3])$/),
 ]);
-export const bridgePortFields = {
-  "arp-accept": z.boolean(),
-  "loop-protect": z.enum(["default", "off", "on"]),
-  "loop-protect-send-interval": z.string().trim().min(1),
-  "loop-protect-disable-time": z.string().trim().min(1),
-};
 export const tunnelMtu = z
   .union([z.int().min(68).max(65536), z.literal("auto")])
   .describe("Tunnel MTU in bytes (68..65536) or auto.");
@@ -63,9 +57,22 @@ export const tunnelKeepalive = z
     );
   }, keepaliveHint)
   .describe(keepaliveHint);
-export const eoipTimers = {
+export const vxlanFdbSize = z
+  .int()
+  .min(1)
+  .max(65535)
+  .describe("Maximum forwarding database size, 1..65535 entries.");
+export const vxlanTtl = z.union([z.literal("auto"), z.int().min(1).max(255)]);
+export const interfaceTimers = {
   "arp-timeout": wholeSecondTimer("auto"),
-  "loop-protect-disable-time": wholeSecondTimer("5m"),
+  "loop-protect-disable-time": wholeSecondTimer("5m").describe(
+    "Whole seconds from 0 to 4294967295. Zero keeps the interface disabled indefinitely after a loop.",
+  ),
   "loop-protect-send-interval": wholeSecondTimer("5s", 1),
 };
-export const eoipOptions = cliOptions({ ...bridgePortFields, ...eoipTimers });
+export const bridgePortFields = {
+  "arp-accept": z.boolean(),
+  "loop-protect": z.enum(["default", "off", "on"]),
+  ...interfaceTimers,
+};
+export const eoipOptions = cliOptions(bridgePortFields);

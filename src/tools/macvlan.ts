@@ -14,7 +14,6 @@ const MacvlanMode = z.enum(["bridge", "private"]);
 const macvlanOptions = cliOptions({
   ...bridgePortFields,
   arp: Arp,
-  "arp-timeout": z.string().trim().min(1),
 });
 
 export const macvlanTools: ToolModule = [

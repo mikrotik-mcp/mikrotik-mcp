@@ -19,6 +19,110 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test.each(["create_bridge", "update_bridge"])(
+  "%s preserves STP and snooping timer precision",
+  async (tool) => {
+    const name = "lab";
+    for (const patch of [
+      { mtu: 65536 },
+      { priority: "0x10000" },
+      { region_name: "é".repeat(17) },
+      { max_hops: 5 },
+      { max_hops: 41 },
+      { max_learned_entries: "4294967296" },
+      { mlag_priority: 129 },
+      { mlag_heartbeat: "1500ms" },
+      { mlag_init_delay: "59s" },
+      { ageing_time: "10.5s" },
+      { forward_delay: "3s" },
+      { max_message_age: "41s" },
+      { arp_timeout: "500ms" },
+      { startup_query_count: 4294967296 },
+      { last_member_query_count: -1 },
+      { query_interval: "1.001s" },
+      { last_member_interval: "42949672.96s" },
+      { last_member_query_interval: "990ms" },
+    ])
+      expect(() => parse(tool, { name, ...patch })).toThrow();
+    expect(command).not.toHaveBeenCalled();
+    await run(tool, {
+      name,
+      mtu: "auto",
+      priority: 0,
+      region_name: "",
+      max_learned_entries: 16384,
+      max_hops: 6,
+      mlag_priority: 128,
+      mlag_heartbeat: "none",
+      mlag_init_delay: "1h",
+      ageing_time: "10s",
+      forward_delay: "4s",
+      max_message_age: "40s",
+      arp_timeout: "auto",
+      startup_query_count: 0,
+      last_member_query_count: 4294967295,
+      membership_interval: "42949672.95s",
+      query_interval: "1010ms",
+      last_member_query_interval: "1.5s",
+    });
+    for (const part of [
+      "mtu=auto",
+      "priority=0",
+      'region-name=""',
+      "max-learned-entries=16384",
+      "max-hops=6",
+      "mlag-priority=128",
+      "mlag-heartbeat=none",
+      "mlag-init-delay=1h",
+      "ageing-time=10s",
+      "forward-delay=4s",
+      "max-message-age=40s",
+      "arp-timeout=auto",
+      "startup-query-count=0",
+      "last-member-query-count=4294967295",
+      "membership-interval=42949672.95s",
+      "query-interval=1010ms",
+      "last-member-query-interval=1.5s",
+    ])
+      expect(issued()).toContain(part);
+  },
+);
+test("MST region clear uses an explicit empty name", async () => {
+  await run("update_bridge", { name: "lab", unset: ["region_name"] });
+  expect(issued()).toContain('region-name=""');
+  expect(issued()).not.toContain("!region-name");
+});
+test.each([
+  ["vlan_interface", { interface: "lab", vlan_id: 43 }],
+  ["macvlan_interface", { interface: "lab" }],
+  ["vxlan_tunnel", { vni: 43, max_fdb_size: 65535 }],
+] as const)("%s validates loop and ARP timers on creation and updates", async (kind, options) => {
+  const base = { name: "guest", ...options };
+  for (const tool of [`create_${kind}`, `update_${kind}`]) {
+    for (const patch of [
+      { arp_timeout: "1.5s" },
+      { loop_protect_send_interval: "0s" },
+      { loop_protect_disable_time: "0.5s" },
+      ...(kind === "vxlan_tunnel" ? [{ max_fdb_size: 65536 }] : []),
+    ])
+      expect(() => parse(tool, { ...base, ...patch })).toThrow();
+    command.mockClear();
+    await run(tool, {
+      ...base,
+      arp_timeout: "auto",
+      loop_protect_send_interval: "1s",
+      loop_protect_disable_time: "0s",
+    });
+    for (const k of [
+      "arp-timeout=auto",
+      "loop-protect-send-interval=1s",
+      "loop-protect-disable-time=0s",
+    ])
+      expect(issued()).toContain(k);
+    if (kind === "vxlan_tunnel") expect(issued()).toContain("max-fdb-size=65535");
+  }
+});
+
 test.each([
   ["create_pppoe_client", { name: "uplink", interface: "wan", user: "lab" }],
   ["create_pppoe_server", { interface: "wan", service_name: "lab" }],

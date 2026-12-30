@@ -7,6 +7,8 @@
  * tool-module pattern from `vlan.ts`.
  */
 import { routerOSVersion, legacyBridgeInterval } from "../core/routeros-v6";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { interfaceTimers } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
 import { writeInterface } from "./_checked-write";
 import { z } from "zod";
@@ -18,6 +20,7 @@ import {
   vlanRanges,
   interfaceName,
   mtuBytes,
+  wholeSecondTimer,
   mvrpApplicantState,
   mvrpRegistrarState,
   unsetProperties,
@@ -63,7 +66,55 @@ const PortEdge = z.enum(["auto", "no", "yes", "no-discover", "yes-discover"]);
 const PortPointToPoint = z.enum(["auto", "yes", "no"]);
 const MulticastRouter = z.enum(["disabled", "permanent", "temporary-query"]);
 
-const bridgeInterval = z.string().trim().min(1).max(64);
+// IGMP/MLD timers store hundredths of a second, unlike STP and MLAG timers.
+const intervalHint = "Use 1s through 42949672.95s in 10ms increments.";
+const bridgeInterval = z
+  .string()
+  .trim()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return (
+      ns !== null &&
+      ns >= 1_000_000_000n &&
+      ns <= 42_949_672_950_000_000n &&
+      ns % 10_000_000n === 0n
+    );
+  }, intervalHint)
+  .describe(intervalHint);
+const unsignedText = z
+  .string()
+  .trim()
+  .regex(/^(?:[0-9]+|0x[0-9a-fA-F]+)$/);
+const queryCount = z.int().min(0).max(4294967295);
+export const bridgeLimits = {
+  mtu: z
+    .union([mtuBytes(), z.literal("auto")])
+    .describe("Bridge MTU in bytes, 68..65535 or auto. Check actual-mtu after port changes."),
+  "max-hops": z.int().min(6).max(40),
+  "mlag-priority": z.int().min(0).max(128),
+  "startup-query-count": queryCount,
+  "last-member-query-count": queryCount,
+  "max-learned-entries": z
+    .union([
+      z.enum(["auto", "unlimited"]),
+      z.uint32(),
+      unsignedText.refine((v) => Number(v) <= 4294967295),
+    ])
+    .describe("MAC learning limit. Zero means unlimited and 4294967295 means auto."),
+  priority: z
+    .union([z.int().min(0).max(65535), unsignedText.refine((v) => Number(v) <= 65535)])
+    .describe(
+      "Bridge priority from 0 to 65535, as a number, decimal string or hex such as 0x8000.",
+    ),
+  "region-name": z
+    .string()
+    .refine(
+      (v) => !v.includes("\0") && Buffer.byteLength(v) <= 32,
+      "Use at most 32 UTF-8 bytes without NUL.",
+    )
+    .describe("MST region name up to 32 UTF-8 bytes. Empty text clears it."),
+};
+
 const relayId = z
   .string()
   .min(1)
@@ -76,7 +127,25 @@ const relayId = z
   .describe(
     "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC).",
   );
+export const bridgeTimers = {
+  "arp-timeout": interfaceTimers["arp-timeout"],
+  "ageing-time": wholeSecondTimer("5m", 10, 1000000),
+  "forward-delay": wholeSecondTimer("15s", 4, 30),
+  "max-message-age": wholeSecondTimer("20s", 6, 40),
+  "mlag-init-delay": wholeSecondTimer("2m", 60, 3600),
+  "mlag-heartbeat": wholeSecondTimer("none", 1, 10),
+  "last-member-query-interval": bridgeInterval,
+  "last-member-interval": bridgeInterval.describe(
+    "Deprecated alias of last_member_query_interval. Supply only one. Use 1s through 42949672.95s in 10ms increments.",
+  ),
+  "membership-interval": bridgeInterval,
+  "querier-interval": bridgeInterval,
+  "query-interval": bridgeInterval,
+  "query-response-interval": bridgeInterval,
+  "startup-query-interval": bridgeInterval,
+};
 const bridgeOptions = cliOptions({
+  ...bridgeLimits,
   "hello-time": z
     .string()
     .regex(/^(?:[1-9]|10)s$/)
@@ -86,19 +155,8 @@ const bridgeOptions = cliOptions({
   "dhcpv6-agent-circuit-id": relayId,
   "dhcpv6-agent-remote-id": relayId,
   "forward-reserved-addresses": z.boolean().describe("For protocol-mode=none only."),
-  "max-hops": z.number().int().min(1).max(255),
   "querier-uses-bridge-address": z.boolean(),
-  "startup-query-count": z.number().int().positive(),
-  "last-member-query-count": z.number().int().positive(),
-  "last-member-query-interval": bridgeInterval,
-  "last-member-interval": bridgeInterval.describe(
-    "Deprecated alias of last_member_query_interval. Supply only one.",
-  ),
-  "membership-interval": bridgeInterval,
-  "querier-interval": bridgeInterval,
-  "query-interval": bridgeInterval,
-  "query-response-interval": bridgeInterval,
-  "startup-query-interval": bridgeInterval,
+  ...bridgeTimers,
 });
 
 async function bridgeInputs(input: Record<string, unknown>, device?: string) {
@@ -130,22 +188,15 @@ export const bridgeTools: ToolModule = [
       igmp_version: z.number().int().min(2).max(3).optional(),
       mld_version: z.number().int().min(1).max(2).optional(),
       port_cost_mode: z.enum(["short", "long"]).optional(),
-      max_learned_entries: z.string().trim().min(1).optional(),
-      region_name: z.string().trim().min(1).optional(),
       region_revision: z.number().int().min(0).max(65535).optional(),
       mlag_peer_port: z.string().trim().min(1).optional(),
-      mlag_priority: z.number().int().min(0).max(65535).optional(),
-      mlag_heartbeat: z.string().trim().min(1).optional(),
 
       name: interfaceName("Name for the new bridge, e.g. 'bridge1'"),
       comment: z.string().optional(),
       vlan_filtering: z.boolean().optional().describe("Enable 802.1Q VLAN filtering on the bridge"),
       protocol_mode: ProtocolMode.optional(),
       disabled: z.boolean().optional(),
-      mtu: mtuBytes().optional(),
-      ageing_time: z.string().optional().describe("Host table entry timeout, e.g. '5m'"),
       arp: ArpMode.optional().describe("ARP resolution mode"),
-      arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
       auto_mac: z
         .boolean()
         .optional()
@@ -154,7 +205,6 @@ export const bridgeTools: ToolModule = [
         .string()
         .optional()
         .describe("Static bridge MAC address (requires auto_mac=false)"),
-      priority: z.string().optional().describe("STP/RSTP bridge priority, e.g. '0x8000'"),
       ether_type: EtherType.optional().describe(
         "Service VLAN (S-tag) EtherType when VLAN filtering",
       ),
@@ -181,10 +231,6 @@ export const bridgeTools: ToolModule = [
         .boolean()
         .optional()
         .describe("RouterOS 7.25+ validate IPv4 source against DHCP snooping bindings"),
-      mlag_init_delay: z
-        .string()
-        .optional()
-        .describe("RouterOS 7.25+ MLAG LACP initialization delay"),
       mlag_lacp_fallback: z
         .boolean()
         .optional()
@@ -198,8 +244,6 @@ export const bridgeTools: ToolModule = [
       igmp_snooping: z.boolean().optional().describe("Enable IGMP/MLD snooping"),
       fast_forward: z.boolean().optional().describe("Enable Fast Forward optimization"),
       mvrp: z.boolean().optional().describe("Enable Multiple VLAN Registration Protocol"),
-      forward_delay: z.string().optional().describe("STP forward delay timer, e.g. '15s'"),
-      max_message_age: z.string().optional().describe("STP maximum message age, e.g. '20s'"),
       transmit_hold_count: z
         .number()
         .int()
@@ -248,13 +292,9 @@ export const bridgeTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("vlan-filtering", a.vlan_filtering)
         .opt("protocol-mode", a.protocol_mode)
-        .opt("mtu", a.mtu)
-        .opt("ageing-time", a.ageing_time)
         .opt("arp", a.arp)
-        .opt("arp-timeout", a.arp_timeout)
         .bool("auto-mac", a.auto_mac)
         .opt("admin-mac", a.admin_mac)
-        .opt("priority", a.priority)
         .opt("ether-type", a.ether_type)
         .opt("pvid", a.pvid)
         .opt("frame-types", a.frame_types)
@@ -264,7 +304,6 @@ export const bridgeTools: ToolModule = [
         .opt("dhcp-snooping-vlan-ids", a.dhcp_snooping_vlan_ids)
         .bool("arp-inspection", a.arp_inspection)
         .bool("ip-source-guard", a.ip_source_guard)
-        .opt("mlag-init-delay", a.mlag_init_delay)
         .bool("mlag-lacp-fallback", a.mlag_lacp_fallback)
         .bool("ra-guard", a.ra_guard)
         .bool("dhcpv6-snooping", a.dhcpv6_snooping)
@@ -273,17 +312,11 @@ export const bridgeTools: ToolModule = [
         .opt("igmp-version", a.igmp_version)
         .opt("mld-version", a.mld_version)
         .opt("port-cost-mode", a.port_cost_mode)
-        .opt("max-learned-entries", a.max_learned_entries)
-        .opt("region-name", a.region_name)
         .opt("region-revision", a.region_revision)
         .opt("mlag-peer-port", a.mlag_peer_port)
-        .opt("mlag-priority", a.mlag_priority)
-        .opt("mlag-heartbeat", a.mlag_heartbeat)
         .bool("igmp-snooping", a.igmp_snooping)
         .bool("fast-forward", a.fast_forward)
         .bool("mvrp", a.mvrp)
-        .opt("forward-delay", a.forward_delay)
-        .opt("max-message-age", a.max_message_age)
         .opt("transmit-hold-count", a.transmit_hold_count)
         .bool("disabled", a.disabled);
       const options = await bridgeInputs(a, ctx.device);
@@ -381,12 +414,8 @@ export const bridgeTools: ToolModule = [
       igmp_version: z.number().int().min(2).max(3).optional(),
       mld_version: z.number().int().min(1).max(2).optional(),
       port_cost_mode: z.enum(["short", "long"]).optional(),
-      max_learned_entries: z.string().trim().min(1).optional(),
-      region_name: z.string().trim().min(1).optional(),
       region_revision: z.number().int().min(0).max(65535).optional(),
       mlag_peer_port: z.string().trim().min(1).optional(),
-      mlag_priority: z.number().int().min(0).max(65535).optional(),
-      mlag_heartbeat: z.string().trim().min(1).optional(),
 
       unset: unsetProperties,
       name: z.string().describe("Current name of the bridge to update"),
@@ -395,10 +424,7 @@ export const bridgeTools: ToolModule = [
       vlan_filtering: z.boolean().optional(),
       protocol_mode: ProtocolMode.optional(),
       disabled: z.boolean().optional(),
-      mtu: mtuBytes().optional(),
-      ageing_time: z.string().optional().describe("Host table entry timeout, e.g. '5m'"),
       arp: ArpMode.optional().describe("ARP resolution mode"),
-      arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
       auto_mac: z
         .boolean()
         .optional()
@@ -407,7 +433,6 @@ export const bridgeTools: ToolModule = [
         .string()
         .optional()
         .describe("Static bridge MAC address (requires auto_mac=false)"),
-      priority: z.string().optional().describe("STP/RSTP bridge priority, e.g. '0x8000'"),
       ether_type: EtherType.optional().describe(
         "Service VLAN (S-tag) EtherType when VLAN filtering",
       ),
@@ -434,10 +459,6 @@ export const bridgeTools: ToolModule = [
         .boolean()
         .optional()
         .describe("RouterOS 7.25+ validate IPv4 source against DHCP snooping bindings"),
-      mlag_init_delay: z
-        .string()
-        .optional()
-        .describe("RouterOS 7.25+ MLAG LACP initialization delay"),
       mlag_lacp_fallback: z
         .boolean()
         .optional()
@@ -451,8 +472,6 @@ export const bridgeTools: ToolModule = [
       igmp_snooping: z.boolean().optional().describe("Enable IGMP/MLD snooping"),
       fast_forward: z.boolean().optional().describe("Enable Fast Forward optimization"),
       mvrp: z.boolean().optional().describe("Enable Multiple VLAN Registration Protocol"),
-      forward_delay: z.string().optional().describe("STP forward delay timer, e.g. '15s'"),
-      max_message_age: z.string().optional().describe("STP maximum message age, e.g. '20s'"),
       transmit_hold_count: z
         .number()
         .int()
@@ -481,13 +500,9 @@ export const bridgeTools: ToolModule = [
         .bool("vlan-filtering", a.vlan_filtering)
         .opt("protocol-mode", a.protocol_mode)
         .bool("disabled", a.disabled)
-        .opt("mtu", a.mtu)
-        .opt("ageing-time", a.ageing_time)
         .opt("arp", a.arp)
-        .opt("arp-timeout", a.arp_timeout)
         .bool("auto-mac", a.auto_mac)
         .opt("admin-mac", a.admin_mac)
-        .opt("priority", a.priority)
         .opt("ether-type", a.ether_type)
         .opt("pvid", a.pvid)
         .opt("frame-types", a.frame_types)
@@ -497,7 +512,6 @@ export const bridgeTools: ToolModule = [
         .opt("dhcp-snooping-vlan-ids", a.dhcp_snooping_vlan_ids)
         .bool("arp-inspection", a.arp_inspection)
         .bool("ip-source-guard", a.ip_source_guard)
-        .opt("mlag-init-delay", a.mlag_init_delay)
         .bool("mlag-lacp-fallback", a.mlag_lacp_fallback)
         .bool("ra-guard", a.ra_guard)
         .bool("dhcpv6-snooping", a.dhcpv6_snooping)
@@ -506,17 +520,11 @@ export const bridgeTools: ToolModule = [
         .opt("igmp-version", a.igmp_version)
         .opt("mld-version", a.mld_version)
         .opt("port-cost-mode", a.port_cost_mode)
-        .opt("max-learned-entries", a.max_learned_entries)
-        .opt("region-name", a.region_name)
         .opt("region-revision", a.region_revision)
         .opt("mlag-peer-port", a.mlag_peer_port)
-        .opt("mlag-priority", a.mlag_priority)
-        .opt("mlag-heartbeat", a.mlag_heartbeat)
         .bool("igmp-snooping", a.igmp_snooping)
         .bool("fast-forward", a.fast_forward)
         .bool("mvrp", a.mvrp)
-        .opt("forward-delay", a.forward_delay)
-        .opt("max-message-age", a.max_message_age)
         .opt("transmit-hold-count", a.transmit_hold_count);
       const options = await bridgeInputs(a, ctx.device);
       if (!options)
