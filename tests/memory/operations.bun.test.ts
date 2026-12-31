@@ -115,6 +115,9 @@ test("local lexical index pages, supports Persian, refreshes on replacement and 
   const input = { entityName: "edge", query: "تونل", window: 2 };
   const result = await call("memory_recall_operations", input);
   expect(result.hits[0].id).toBe("fa");
+  expect(result.hits[0].excerpt).toContain("مشکل ارتباط تونل");
+  expect(result.hits[0].excerpt).not.toContain("password");
+  expect(JSON.stringify(result)).not.toContain("secret-value");
   expect(result.nextOffset).toBe(2);
   expect((await call("memory_recall_operations", { ...input, offset: 2 })).hits).toHaveLength(0);
   add("fa", 40, { output: "different" });

@@ -107,7 +107,14 @@ function rowToEvent(r: Row): ToolEvent {
       input = "[Incomplete input omitted]";
     }
   }
-  const diagnostics = r.diagnostics ? JSON.parse(redactAuditText(r.diagnostics)) : {};
+  let diagnostics: Partial<ToolEvent> = {};
+  if (r.diagnostics) {
+    try {
+      diagnostics = JSON.parse(redactAuditText(r.diagnostics)) ?? {};
+    } catch {
+      // A damaged legacy payload must not hide the rest of the audit page.
+    }
+  }
   return {
     id: r.id,
     ts: r.ts,
@@ -164,20 +171,25 @@ const SCHEMA_STATEMENTS = [
      rest_fallback TEXT,
      diagnostics TEXT
    )`,
-  "CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts)",
-  "CREATE INDEX IF NOT EXISTS idx_events_tool ON events(tool)",
-  "CREATE INDEX IF NOT EXISTS idx_events_error ON events(is_error)",
+  "CREATE INDEX IF NOT EXISTS idx_events_page ON events(ts,id)",
+  "CREATE INDEX IF NOT EXISTS idx_events_tool_recent ON events(tool,ts DESC)",
+  "CREATE INDEX IF NOT EXISTS idx_events_device_time ON events(device,ts)",
+  "CREATE INDEX IF NOT EXISTS idx_events_failures ON events(ts,id) WHERE is_error=1",
+  "DROP INDEX IF EXISTS idx_events_ts",
+  "DROP INDEX IF EXISTS idx_events_tool",
+  "DROP INDEX IF EXISTS idx_events_tool_time",
+  "DROP INDEX IF EXISTS idx_events_error",
 ];
 
 /** Column additions for existing databases (idempotent — new DBs already have them). */
-const MIGRATIONS = [
-  "ALTER TABLE events ADD COLUMN task_id TEXT",
-  "ALTER TABLE events ADD COLUMN command_count INTEGER DEFAULT 0",
-  "ALTER TABLE events ADD COLUMN reason TEXT",
-  "ALTER TABLE events ADD COLUMN device_transport TEXT",
-  "ALTER TABLE events ADD COLUMN rest_fallback TEXT",
-  "ALTER TABLE events ADD COLUMN diagnostics TEXT",
-];
+const MIGRATIONS = {
+  task_id: "TEXT",
+  command_count: "INTEGER DEFAULT 0",
+  reason: "TEXT",
+  device_transport: "TEXT",
+  rest_fallback: "TEXT",
+  diagnostics: "TEXT",
+};
 
 class SqliteEventStore implements EventStore {
   readonly tasks?: TaskSessions;
@@ -191,17 +203,24 @@ class SqliteEventStore implements EventStore {
     private readOnly = false,
   ) {
     this.db = db;
+    // Let SQLite map up to 64 MiB of local history for scans, including worker readers.
+    db.run("PRAGMA mmap_size = 67108864");
     if (readOnly) return;
+    db.run("PRAGMA busy_timeout = 5000");
     db.run("PRAGMA journal_mode = WAL");
     db.run("PRAGMA synchronous = NORMAL");
-    for (const stmt of SCHEMA_STATEMENTS) db.run(stmt);
-    for (const m of MIGRATIONS) {
-      try {
-        db.run(m);
-      } catch {
-        /* column already exists */
+    db.transaction(() => {
+      for (const stmt of SCHEMA_STATEMENTS) db.run(stmt);
+      const columns = new Set(
+        db
+          .query<{ name: string }, []>("PRAGMA table_info(events)")
+          .all()
+          .map((row) => row.name),
+      );
+      for (const [name, type] of Object.entries(MIGRATIONS)) {
+        if (!columns.has(name)) db.run(`ALTER TABLE events ADD COLUMN ${name} ${type}`);
       }
-    }
+    }).immediate();
     this.tasks = new TaskSessions(db);
   }
 
@@ -276,7 +295,7 @@ class SqliteEventStore implements EventStore {
     const clause = since == null ? "" : "WHERE ts >= $since";
     const rows = this.db
       .query(`SELECT id, task_id,command_count,ts, tool, title, risk, device, transport, device_transport, duration_ms, is_error, output_bytes, error, has_structured, truncated
-      FROM events ${clause} ORDER BY ts DESC LIMIT $limit`)
+      FROM events ${clause} ORDER BY ts DESC,id DESC LIMIT $limit`)
       .all({
         ...(since == null ? {} : { $since: since }),
         $limit: Math.min(Math.max(limit, 1), 5000),
@@ -330,8 +349,7 @@ class SqliteEventStore implements EventStore {
       params.$device = filter.device;
     }
     if (filter.status) {
-      where.push("is_error = $iserr");
-      params.$iserr = filter.status === "error" ? 1 : 0;
+      where.push(filter.status === "error" ? "is_error = 1" : "is_error = 0");
     }
     if (filter.since != null) {
       where.push("ts >= $since");
@@ -396,37 +414,23 @@ class SqliteEventStore implements EventStore {
 
   delete(ids: string[]): number {
     if (ids.length === 0) return 0;
-    let removed = 0;
-    // Chunk the id list so a large selection stays well under SQLite's
-    // bound-parameter limit (~999) per statement.
-    const CHUNK = 500;
-    for (let i = 0; i < ids.length; i += CHUNK) {
-      const chunk = ids.slice(i, i + CHUNK);
-      const placeholders = chunk.map((_, j) => `$id${j}`).join(",");
-      const params: Record<string, string> = {};
-      chunk.forEach((id, j) => {
-        params[`$id${j}`] = id;
-      });
-      const res = this.db.query(`DELETE FROM events WHERE id IN (${placeholders})`).run(params);
-      removed += Number(res.changes ?? 0);
-    }
-    return removed;
+    return this.db
+      .query("DELETE FROM events WHERE id IN (SELECT value FROM json_each(?))")
+      .run(JSON.stringify(ids)).changes;
   }
 
   clear(): number {
-    const n = this.total();
-    this.db.run("DELETE FROM events");
-    return n;
+    return this.db.query("DELETE FROM events").run().changes;
   }
 
   prune(maxEvents: number): number {
-    const n = this.total();
-    if (n <= maxEvents) return 0;
-    const drop = n - maxEvents;
-    this.db
-      .query("DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY ts ASC LIMIT $drop)")
-      .run({ $drop: drop });
-    return drop;
+    if (!Number.isSafeInteger(maxEvents) || maxEvents < 0)
+      throw new RangeError("Invalid event retention limit");
+    return this.db
+      .query(`DELETE FROM events WHERE (ts,id) <= (
+        SELECT ts,id FROM events ORDER BY ts DESC,id DESC LIMIT 1 OFFSET ?
+      )`)
+      .run(maxEvents).changes;
   }
 
   close(): void {
@@ -488,7 +492,12 @@ export async function openSqliteStore(path: string): Promise<EventStore> {
   }
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });
-  return new SqliteEventStore(db);
+  try {
+    return new SqliteEventStore(db);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 export async function openEventReader(path: string) {

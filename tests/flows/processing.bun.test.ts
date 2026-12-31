@@ -73,6 +73,28 @@ test("real worker writes, reports, dashboard reads and live limits", async () =>
     expect(
       await processJob({ type: "events", path, now: 100, windowMs: 50, buckets: 2 }),
     ).toMatchObject({ total: 0 });
+    const writer = await openSqliteStore(path);
+    try {
+      writer.insert({
+        id: "first",
+        ts: 42,
+        tool: "list_interfaces",
+        title: "Interfaces",
+        risk: "READ",
+        durationMs: 1,
+        isError: false,
+        input: "{}",
+        output: "name=ether1 password=hidden",
+        outputBytes: 27,
+        hasStructured: false,
+        truncated: false,
+      });
+      const read = (q: string) => processJob({ type: "eventPage", path, filter: { q } });
+      expect(await read("ether1")).toEqual({ events: writer.query({ q: "ether1" }), total: 1 });
+      expect(await read("hidden")).toEqual({ events: [], total: 1 });
+    } finally {
+      writer.close();
+    }
     expect(await store.prune(40 * 86400000)).toEqual({ rawDeleted: 2, rollupDeleted: 1 });
     expect(await store.stats()).toMatchObject({ evicted: 3, rawRows: 0, rollupRows: 0 });
   } finally {

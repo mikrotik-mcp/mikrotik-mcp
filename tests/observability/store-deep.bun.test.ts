@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { rejects } from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,6 +77,30 @@ test("event CRUD, filters, pruning, and persistence", async () => {
     expect(store.query({}).map((e) => e.id)).toEqual(["three"]);
     expect(store.clear()).toBe(1);
     expect(store.clear()).toBe(0);
+    for (const id of ["c", "b", "a"]) store.insert(event(id, 40));
+    const legacy = new Database(path);
+    try {
+      legacy.run("UPDATE events SET diagnostics='{' WHERE id='c'");
+      legacy.run("CREATE INDEX idx_events_ts ON events(ts)");
+    } finally {
+      legacy.close();
+    }
+    store.close();
+    store = await openSqliteStore(path);
+    expect(store.query({}).map((e) => e.id)).toEqual(["c", "b", "a"]);
+    expect(() => store.prune(-1)).toThrow(RangeError);
+    expect(store.prune(5)).toBe(0);
+    expect(store.prune(3)).toBe(0);
+    expect(store.summaries?.({ limit: 2 }).map((e) => e.id)).toEqual(["c", "b"]);
+    expect(store.prune(2)).toBe(1);
+    expect(store.query({}).map((e) => e.id)).toEqual(["c", "b"]);
+    store.insert(event("backfill", 3));
+    expect(store.prune(2)).toBe(1);
+    expect(store.get("backfill")).toBeNull();
+    expect(store.delete([...Array.from({ length: 2000 }, () => "a"), "b", "b", "c"])).toBe(2);
+    store.insert(event("last", 50));
+    expect(store.prune(0)).toBe(1);
+    expect(store.total()).toBe(0);
   } finally {
     store.close();
     rmSync(dir, { recursive: true, force: true });

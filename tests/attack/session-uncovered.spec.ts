@@ -71,7 +71,7 @@ beforeEach(() => {
   rig.plan.mockReturnValue(false);
   rig.execute.mockResolvedValue([{ device: "edge", ok: true, detail: "added" }]);
   rig.store.mockResolvedValue({
-    recordBaselineSource: vi.fn(),
+    recordBaselineSources: vi.fn(),
     baselineFor: vi.fn(() => []),
     getIncident: vi.fn(() => null),
     saveIncident: vi.fn(),

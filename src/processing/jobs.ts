@@ -7,6 +7,7 @@ import {
   topTalkers,
 } from "../flows/aggregate";
 import type { TalkerDimension } from "../flows/aggregate";
+import type { EventFilter } from "../observability/store";
 import type { FlowRecord } from "../flows/decode";
 import type { FlowQuery, FlowStore, FlowStoreOptions } from "../flows/store";
 
@@ -66,5 +67,6 @@ export type FlowTask =
 export type Job = { path: string } & (
   | (FlowTask & { options: Omit<FlowStoreOptions, "onEvict"> })
   | { type: "meta" }
+  | { type: "eventPage"; filter: EventFilter }
   | { type: "events"; now: number; windowMs: number; buckets: number }
 );

@@ -156,6 +156,19 @@ interface EntityRow {
   updated_at: number;
 }
 
+type EntityWithContents = EntityRow & { contents: string };
+
+const ENTITY_COLUMNS = `e.*, (SELECT json_group_array(content) FROM (
+  SELECT content FROM observations WHERE entity_name = e.name AND status = 'active'
+    AND (expires_at IS NULL OR expires_at > ?) ORDER BY id
+)) AS contents`;
+
+const FACT_COLUMNS = `o.id, o.entity_name AS entityName, o.content, o.fact_key AS key,
+  COALESCE((SELECT scope FROM memory_scopes WHERE entity_name = o.entity_name), 'device') AS scope,
+  o.kind, o.source, o.confidence, o.pinned, o.expires_at AS expiresAt, o.verified_at AS verifiedAt,
+  o.status, o.created_at AS createdAt, o.updated_at AS updatedAt, o.revision,
+  o.superseded_by AS supersededBy`;
+
 interface RelationRow {
   from_entity: string;
   to_entity: string;
@@ -256,6 +269,9 @@ class SqliteMemoryStore implements MemoryStore {
         this.db.run(
           "CREATE UNIQUE INDEX IF NOT EXISTS idx_obs_key ON observations(entity_name, fact_key) WHERE fact_key IS NOT NULL",
         );
+        this.db.run(
+          "CREATE INDEX IF NOT EXISTS idx_obs_browse ON observations(status,pinned DESC,updated_at DESC,id DESC,expires_at)",
+        );
         this.db.run("CREATE INDEX IF NOT EXISTS idx_obs_state ON observations(status, expires_at)");
         this.db.run(`CREATE TABLE IF NOT EXISTS memory_revisions (
         id INTEGER PRIMARY KEY AUTOINCREMENT, observation_id INTEGER NOT NULL REFERENCES observations(id) ON DELETE CASCADE,
@@ -309,27 +325,17 @@ class SqliteMemoryStore implements MemoryStore {
     }
   }
 
-  private observationsFor(entityName: string): string[] {
-    const rows = this.db
-      .query(
-        "SELECT content FROM observations WHERE entity_name = $name AND status = 'active' AND (expires_at IS NULL OR expires_at > $now) ORDER BY id",
-      )
-      .all({ $name: entityName, $now: Date.now() }) as { content: string }[];
-    return rows.map((r) => r.content);
-  }
-
-  private loadEntity(name: string): Entity | null {
-    const row = this.db
-      .query("SELECT * FROM entities WHERE name = $name")
-      .get({ $name: name }) as EntityRow | null;
-    if (!row) return null;
-    return rowToEntity(row, this.observationsFor(name));
-  }
-
-  private relationsForEntities(names: Set<string>): Relation[] {
-    if (names.size === 0) return [];
-    const all = this.db.query("SELECT * FROM relations").all() as RelationRow[];
-    return all.filter((r) => names.has(r.from_entity) || names.has(r.to_entity)).map(rowToRelation);
+  private graph(rows: EntityWithContents[], all = false): KnowledgeGraph {
+    const entities = rows.map((r) => rowToEntity(r, JSON.parse(r.contents)));
+    if (!entities.length) return { entities, relations: [] };
+    const relations = all
+      ? this.db.query("SELECT * FROM relations ORDER BY id").all()
+      : this.db
+          .query(`SELECT * FROM relations
+          WHERE from_entity IN (SELECT value FROM json_each($names))
+             OR to_entity IN (SELECT value FROM json_each($names)) ORDER BY id`)
+          .all({ $names: JSON.stringify(entities.map((e) => e.name)) });
+    return { entities, relations: (relations as RelationRow[]).map(rowToRelation) };
   }
 
   // ── Entity CRUD ──────────────────────────────────────────────────────────
@@ -347,41 +353,49 @@ class SqliteMemoryStore implements MemoryStore {
       "INSERT OR IGNORE INTO observations (entity_name, content, created_at, updated_at) VALUES ($name, $content, $ts, $ts)",
     );
 
-    for (const e of entities) {
-      const res = insertEntity.run({ $name: e.name, $type: e.entityType, $ts: now });
-      if (Number(res.changes ?? 0) > 0) {
-        const obs = e.observations ?? [];
-        for (const o of obs) insertObs.run({ $name: e.name, $content: o, $ts: now });
-        created.push({
-          name: e.name,
-          entityType: e.entityType,
-          observations: obs,
-          createdAt: now,
-          updatedAt: now,
-        });
-      }
-    }
-    if (created.length > 0) {
-      this.logActivity("create_entity", created.map((e) => e.name).join(", "), {
-        count: created.length,
-        types: created.map((e) => e.entityType),
-      });
-    }
-    return created;
+    return this.db
+      .transaction(() => {
+        for (const e of entities) {
+          const res = insertEntity.run({ $name: e.name, $type: e.entityType, $ts: now });
+          if (Number(res.changes ?? 0) > 0) {
+            const obs = [...new Set(e.observations ?? [])];
+            for (const o of obs) insertObs.run({ $name: e.name, $content: o, $ts: now });
+            created.push({
+              name: e.name,
+              entityType: e.entityType,
+              observations: obs,
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+        }
+        if (created.length > 0) {
+          this.logActivity("create_entity", created.map((e) => e.name).join(", "), {
+            count: created.length,
+            types: created.map((e) => e.entityType),
+          });
+        }
+        return created;
+      })
+      .immediate();
   }
 
   deleteEntities(names: string[]): number {
     if (names.length === 0) return 0;
     let removed = 0;
     const del = this.db.query("DELETE FROM entities WHERE name = $name");
-    for (const name of names) {
-      const res = del.run({ $name: name });
-      removed += Number(res.changes ?? 0);
-    }
-    if (removed > 0) {
-      this.logActivity("delete_entity", names.join(", "), { count: removed });
-    }
-    return removed;
+    return this.db
+      .transaction(() => {
+        for (const name of names) {
+          const res = del.run({ $name: name });
+          removed += Number(res.changes ?? 0);
+        }
+        if (removed > 0) {
+          this.logActivity("delete_entity", names.join(", "), { count: removed });
+        }
+        return removed;
+      })
+      .immediate();
   }
 
   // ── Observation CRUD ─────────────────────────────────────────────────────
@@ -397,33 +411,37 @@ class SqliteMemoryStore implements MemoryStore {
     );
     const touchEntity = this.db.query("UPDATE entities SET updated_at = $ts WHERE name = $name");
 
-    for (const entry of entries) {
-      // Verify entity exists
-      const exists = this.db
-        .query("SELECT 1 FROM entities WHERE name = $name")
-        .get({ $name: entry.entityName });
-      if (!exists) continue;
+    return this.db
+      .transaction(() => {
+        for (const entry of entries) {
+          // Verify entity exists
+          const exists = this.db
+            .query("SELECT 1 FROM entities WHERE name = $name")
+            .get({ $name: entry.entityName });
+          if (!exists) continue;
 
-      const added: string[] = [];
-      for (const content of entry.contents) {
-        const res = insertObs.run({
-          $name: entry.entityName,
-          $content: content,
-          $ts: now,
-        });
-        if (Number(res.changes ?? 0) > 0) added.push(content);
-      }
-      if (added.length > 0) {
-        touchEntity.run({ $name: entry.entityName, $ts: now });
-        results.push({ entityName: entry.entityName, added });
-      }
-    }
-    if (results.length > 0) {
-      this.logActivity("add_observation", results.map((r) => r.entityName).join(", "), {
-        entries: results.map((r) => ({ entity: r.entityName, count: r.added.length })),
-      });
-    }
-    return results;
+          const added: string[] = [];
+          for (const content of entry.contents) {
+            const res = insertObs.run({
+              $name: entry.entityName,
+              $content: content,
+              $ts: now,
+            });
+            if (Number(res.changes ?? 0) > 0) added.push(content);
+          }
+          if (added.length > 0) {
+            touchEntity.run({ $name: entry.entityName, $ts: now });
+            results.push({ entityName: entry.entityName, added });
+          }
+        }
+        if (results.length > 0) {
+          this.logActivity("add_observation", results.map((r) => r.entityName).join(", "), {
+            entries: results.map((r) => ({ entity: r.entityName, count: r.added.length })),
+          });
+        }
+        return results;
+      })
+      .immediate();
   }
 
   deleteObservations(entries: { entityName: string; observations: string[] }[]): number {
@@ -433,23 +451,27 @@ class SqliteMemoryStore implements MemoryStore {
     const touchEntity = this.db.query("UPDATE entities SET updated_at = $ts WHERE name = $name");
     let removed = 0;
     const now = Date.now();
-    for (const entry of entries) {
-      let entryRemoved = 0;
-      for (const obs of entry.observations) {
-        const res = del.run({ $name: entry.entityName, $content: obs });
-        entryRemoved += Number(res.changes ?? 0);
-      }
-      if (entryRemoved > 0) {
-        touchEntity.run({ $name: entry.entityName, $ts: now });
-        removed += entryRemoved;
-      }
-    }
-    if (removed > 0) {
-      this.logActivity("delete_observation", entries.map((e) => e.entityName).join(", "), {
-        count: removed,
-      });
-    }
-    return removed;
+    return this.db
+      .transaction(() => {
+        for (const entry of entries) {
+          let entryRemoved = 0;
+          for (const obs of entry.observations) {
+            const res = del.run({ $name: entry.entityName, $content: obs });
+            entryRemoved += Number(res.changes ?? 0);
+          }
+          if (entryRemoved > 0) {
+            touchEntity.run({ $name: entry.entityName, $ts: now });
+            removed += entryRemoved;
+          }
+        }
+        if (removed > 0) {
+          this.logActivity("delete_observation", entries.map((e) => e.entityName).join(", "), {
+            count: removed,
+          });
+        }
+        return removed;
+      })
+      .immediate();
   }
 
   // ── Relation CRUD ────────────────────────────────────────────────────────
@@ -463,73 +485,65 @@ class SqliteMemoryStore implements MemoryStore {
       "DELETE FROM relations WHERE from_entity = $from AND to_entity = $to AND relation_type = $type",
     );
     let removed = 0;
-    for (const r of relations) {
-      const res = del.run({ $from: r.from, $to: r.to, $type: r.relationType });
-      removed += Number(res.changes ?? 0);
-    }
-    if (removed > 0) {
-      this.logActivity(
-        "delete_relation",
-        relations.map((r) => `${r.from} -[${r.relationType}]-> ${r.to}`).join(", "),
-        { count: removed },
-      );
-    }
-    return removed;
+    return this.db
+      .transaction(() => {
+        for (const r of relations) {
+          const res = del.run({ $from: r.from, $to: r.to, $type: r.relationType });
+          removed += Number(res.changes ?? 0);
+        }
+        if (removed > 0) {
+          this.logActivity(
+            "delete_relation",
+            relations.map((r) => `${r.from} -[${r.relationType}]-> ${r.to}`).join(", "),
+            { count: removed },
+          );
+        }
+        return removed;
+      })
+      .immediate();
   }
 
   // ── Read / search ────────────────────────────────────────────────────────
 
   readGraph(): KnowledgeGraph {
-    const entityRows = this.db.query("SELECT * FROM entities ORDER BY name").all() as EntityRow[];
-    const entities = entityRows.map((r) => rowToEntity(r, this.observationsFor(r.name)));
-    const relationRows = this.db
-      .query("SELECT * FROM relations ORDER BY id")
-      .all() as RelationRow[];
-    return { entities, relations: relationRows.map(rowToRelation) };
+    const rows = this.db
+      .query<EntityWithContents, [number]>(
+        `SELECT ${ENTITY_COLUMNS} FROM entities e ORDER BY e.name`,
+      )
+      .all(Date.now());
+    return this.graph(rows, true);
   }
 
   searchNodes(query: string, limit = 50): KnowledgeGraph {
     const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
-    // Find entities matching by name, type, or observation content
-    const entityRows = this.db
-      .query(
-        `SELECT DISTINCT e.* FROM entities e
-         LEFT JOIN observations o ON o.entity_name = e.name
-         WHERE e.name LIKE $q ESCAPE '\\' OR e.entity_type LIKE $q ESCAPE '\\' OR
-         (o.status = 'active' AND (o.expires_at IS NULL OR o.expires_at > $now) AND o.content LIKE $q ESCAPE '\\')
-         ORDER BY e.name LIMIT $limit`,
+    const now = Date.now();
+    const rows = this.db
+      .query<EntityWithContents, [number, string, string, number, string, number]>(
+        `SELECT ${ENTITY_COLUMNS} FROM entities e
+       WHERE e.name LIKE ? ESCAPE '\\' OR e.entity_type LIKE ? ESCAPE '\\' OR EXISTS (
+         SELECT 1 FROM observations o WHERE o.entity_name = e.name AND o.status = 'active'
+         AND (o.expires_at IS NULL OR o.expires_at > ?) AND o.content LIKE ? ESCAPE '\\')
+       ORDER BY e.name LIMIT ?`,
       )
-      .all({
-        $q: pattern,
-        $limit: Math.max(1, Math.min(100, limit)),
-        $now: Date.now(),
-      }) as EntityRow[];
-
-    const entities = entityRows.map((r) => rowToEntity(r, this.observationsFor(r.name)));
-    const names = new Set(entities.map((e) => e.name));
-    return { entities, relations: this.relationsForEntities(names) };
+      .all(now, pattern, pattern, now, pattern, Math.max(1, Math.min(100, limit)));
+    return this.graph(rows);
   }
 
   openNodes(names: string[]): KnowledgeGraph {
-    if (names.length === 0) return { entities: [], relations: [] };
-    const entities: Entity[] = [];
-    for (const name of names) {
-      const e = this.loadEntity(name);
-      if (e) entities.push(e);
-    }
-    const nameSet = new Set(entities.map((e) => e.name));
-    return { entities, relations: this.relationsForEntities(nameSet) };
+    if (!names.length) return { entities: [], relations: [] };
+    const rows = this.db
+      .query<EntityWithContents, [number, string]>(
+        `SELECT ${ENTITY_COLUMNS} FROM json_each(?) n JOIN entities e ON e.name = n.value ORDER BY n.key`,
+      )
+      .all(Date.now(), JSON.stringify(names));
+    return this.graph(rows);
   }
 
   // ── Dashboard helpers ────────────────────────────────────────────────────
 
   fact(id: number): MemoryFact {
     const row = this.db
-      .query(`SELECT id, entity_name AS entityName, content, fact_key AS key,
-      COALESCE((SELECT scope FROM memory_scopes WHERE entity_name = observations.entity_name), 'device') AS scope,
-      kind, source, confidence, pinned, expires_at AS expiresAt, verified_at AS verifiedAt,
-      status, created_at AS createdAt, updated_at AS updatedAt, revision,
-      superseded_by AS supersededBy FROM observations WHERE id = ?`)
+      .query(`SELECT ${FACT_COLUMNS} FROM observations o WHERE o.id = ?`)
       .get(id) as (Omit<MemoryFact, "pinned"> & { pinned: number }) | null;
     if (!row) throw new Error("Memory not found");
     return { ...row, pinned: Boolean(row.pinned) };
@@ -841,11 +855,13 @@ class SqliteMemoryStore implements MemoryStore {
     ).n;
     const rows = this.db
       .query(
-        `SELECT o.id FROM observations o WHERE ${where} ORDER BY o.pinned DESC, o.updated_at DESC, o.id DESC LIMIT ? OFFSET ?`,
+        `SELECT ${FACT_COLUMNS} FROM observations o WHERE ${where} ORDER BY o.pinned DESC, o.updated_at DESC, o.id DESC LIMIT ? OFFSET ?`,
       )
-      .all(...params, data.limit, data.offset) as { id: number }[];
+      .all(...params, data.limit, data.offset) as (Omit<MemoryFact, "pinned"> & {
+      pinned: number;
+    })[];
     return {
-      items: rows.map((row) => this.fact(row.id)),
+      items: rows.map((row) => ({ ...row, pinned: Boolean(row.pinned) })),
       total,
       limit: data.limit,
       offset: data.offset,
@@ -1316,13 +1332,17 @@ class SqliteMemoryStore implements MemoryStore {
         .get(pattern) as { n: number }
     ).n;
     const rows = this.db
-      .query("SELECT * FROM entities WHERE name LIKE ? ESCAPE '\\' ORDER BY name LIMIT ? OFFSET ?")
-      .all(pattern, Math.min(100, limit), offset) as EntityRow[];
+      .query(`SELECT e.*, COALESCE(s.scope, 'device') AS memoryScope FROM entities e
+        LEFT JOIN memory_scopes s ON s.entity_name=e.name
+        WHERE e.name LIKE ? ESCAPE '\\' ORDER BY e.name LIMIT ? OFFSET ?`)
+      .all(pattern, Math.min(100, limit), offset) as (EntityRow & {
+      memoryScope: MemoryScope["scope"];
+    })[];
     // Inventory is deliberately lightweight; facts load separately with pagination.
     return {
       items: rows.map((row) => ({
         ...rowToEntity(row, []),
-        memoryScope: this.scope(row.name).scope,
+        memoryScope: row.memoryScope,
       })),
       total,
     };

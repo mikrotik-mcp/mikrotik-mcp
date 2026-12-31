@@ -85,6 +85,7 @@ const SCHEMA_STATEMENTS = [
      last_routeros_version TEXT,
      last_agent_model      TEXT
    )`,
+  "CREATE INDEX IF NOT EXISTS idx_feedback_recent ON feedback_issues(last_seen_at DESC)",
   "CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_issues(status, last_seen_at DESC)",
   "CREATE INDEX IF NOT EXISTS idx_feedback_op ON feedback_issues(normalized_operation, last_seen_at DESC)",
   "CREATE INDEX IF NOT EXISTS idx_feedback_occ ON feedback_issues(occurrences DESC, last_seen_at DESC)",
@@ -561,14 +562,21 @@ class SqliteFeedbackStore implements FeedbackStore {
     }
 
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-    const allRows = this.db
-      .query(`SELECT * FROM feedback_issues ${whereSql}`)
-      .all(...params) as IssueRow[];
-
-    let items = allRows.map(rowToIssue);
-
-    // Query filtering (supports both literal substring and canonical token matching)
     const q = parsed.query.trim().toLowerCase();
+    const priority =
+      "CASE impact WHEN 'blocker' THEN 4 WHEN 'degraded' THEN 3 WHEN 'friction' THEN 2 ELSE 1 END";
+    const order = {
+      recent: "last_seen_at DESC, occurrences DESC",
+      first_seen: "first_seen_at DESC",
+      impact: `${priority} DESC, occurrences DESC, last_seen_at DESC`,
+      occurrences: `occurrences DESC, ${priority} DESC, last_seen_at DESC`,
+    }[parsed.sort];
+    // Token matching needs the entire candidate set. Other requests page in SQLite.
+    const paging = q ? "" : "LIMIT ? OFFSET ?";
+    const rows = this.db
+      .query(`SELECT * FROM feedback_issues ${whereSql} ORDER BY ${order}, id ${paging}`)
+      .all(...params, ...(q ? [] : [parsed.limit, parsed.offset])) as IssueRow[];
+    let items = rows.map(rowToIssue);
     if (q) {
       const qTokens = tokenizeCanonical(q);
       const qNormOp = normalizeOperation(q);
@@ -597,40 +605,16 @@ class SqliteFeedbackStore implements FeedbackStore {
       });
     }
 
-    const impactWeight: Record<FeedbackImpact, number> = {
-      blocker: 4,
-      degraded: 3,
-      friction: 2,
-      suggestion: 1,
-    };
-
-    items.sort((a, b) => {
-      if (parsed.sort === "recent") {
-        return b.lastSeenAt - a.lastSeenAt || b.occurrences - a.occurrences;
-      }
-      if (parsed.sort === "first_seen") {
-        return b.firstSeenAt - a.firstSeenAt;
-      }
-      if (parsed.sort === "impact") {
-        return (
-          impactWeight[b.impact] - impactWeight[a.impact] ||
-          b.occurrences - a.occurrences ||
-          b.lastSeenAt - a.lastSeenAt
-        );
-      }
-      // Default: 'occurrences'
-      return (
-        b.occurrences - a.occurrences ||
-        impactWeight[b.impact] - impactWeight[a.impact] ||
-        b.lastSeenAt - a.lastSeenAt
-      );
-    });
-
-    const total = items.length;
-    const paged = items.slice(parsed.offset, parsed.offset + parsed.limit);
+    const total = q
+      ? items.length
+      : this.db
+          .query<{ n: number }, (string | number)[]>(
+            `SELECT count(*) AS n FROM feedback_issues ${whereSql}`,
+          )
+          .get(...params)!.n;
 
     return {
-      items: paged,
+      items: q ? items.slice(parsed.offset, parsed.offset + parsed.limit) : items,
       total,
       limit: parsed.limit,
       offset: parsed.offset,
@@ -859,7 +843,11 @@ class SqliteFeedbackStore implements FeedbackStore {
   }
 
   summary(): FeedbackSummary {
-    const rows = this.db.query("SELECT * FROM feedback_issues").all() as IssueRow[];
+    const rows = this.db
+      .query(
+        "SELECT kind,impact,status,operation,normalized_operation,occurrences FROM feedback_issues ORDER BY id",
+      )
+      .all() as IssueRow[];
     const byKind = Object.fromEntries(feedbackKinds.map((k) => [k, 0])) as Record<
       FeedbackKind,
       number

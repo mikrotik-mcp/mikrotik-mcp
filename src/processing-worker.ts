@@ -4,10 +4,11 @@ import { openFlowStore } from "./flows/store";
 import { computeStats, facets } from "./observability/stats";
 
 async function execute(job: Job) {
-  if (job.type === "events" || job.type === "meta") {
+  if (job.type === "events" || job.type === "meta" || job.type === "eventPage") {
     const { openEventReader } = await import("./observability/store");
     const db = await openEventReader(job.path);
     try {
+      if (job.type === "eventPage") return { events: db.query(job.filter), total: db.total() };
       if (job.type === "meta") return { ...facets(db), total: db.total() };
       const { now, windowMs, buckets } = job;
       return computeStats(db.summaries({ since: now - windowMs, limit: 5000 }), {

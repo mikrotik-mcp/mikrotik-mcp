@@ -36,6 +36,8 @@ describe("redact", () => {
       '{"encryption_key":"hidden"',
       'encryption-key="hidden value"',
       "nvme-tcp-server-password=hidden",
+      `${"x".repeat(4096)}-password-extra=hidden`,
+      "a=1 -password=hidden custom_secret=hidden",
     ])
       expect(redactAuditText(text)).not.toContain("hidden");
   });

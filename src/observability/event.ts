@@ -149,7 +149,7 @@ export function redactAuditText(text: string): string {
       REDACTED,
     )
     .replace(
-      /((?:[\w-]*(?:modem[-_]?init|local[-_]?id|dpp[-_]?uri|mtik[-_]?key|management[-_]?protection[-_]?key|socks5[-_]?user|password|passwd|passphrase|secret|paypal[-_]?signature|(?:activation|confirmation)[-_]?code|matching[-_]?id|loid|registration[-_]?id|pon[-_]serial[-_]number|network[-_]?key|\b(?:cak|ckn|pem)\b|eab[-_]?(?:key[-_]?b64|hmac[-_]?key|kid)|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|auth[-_]?key|encryption[-_]?key|pre[-_]?shared[-_]?key|psk|token|credential|api[-_]?key)[\w-]*)["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)/gi,
+      /(?<![\w-])((?:[\w-]*(?:modem[-_]?init|local[-_]?id|dpp[-_]?uri|mtik[-_]?key|management[-_]?protection[-_]?key|socks5[-_]?user|password|passwd|passphrase|secret|paypal[-_]?signature|(?:activation|confirmation)[-_]?code|matching[-_]?id|loid|registration[-_]?id|pon[-_]serial[-_]number|network[-_]?key|\b(?:cak|ckn|pem)\b|eab[-_]?(?:key[-_]?b64|hmac[-_]?key|kid)|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|auth[-_]?key|encryption[-_]?key|pre[-_]?shared[-_]?key|psk|token|credential|api[-_]?key)[\w-]*)["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)/gi,
       `$1${REDACTED}`,
     )
     .replace(/(authorization["']?\s*[:=]\s*["']?(?:bearer|basic)\s+)\S+/gi, `$1${REDACTED}`);

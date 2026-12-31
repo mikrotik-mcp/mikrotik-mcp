@@ -69,7 +69,14 @@ test("attack history, revocation, baseline, and retention", async () => {
     store.recordBaselineSource("a", "192.0.2.10", now - 200);
     expect(store.baselineFor("a", 100, now)).toEqual({ sources: ["192.0.2.10"], ready: true });
     store.recordBaselineSource("a", "192.0.2.10", now);
-    expect(store.baselineFor("a", 100, now).ready).toBe(false);
+    store.recordBaselineSources("a", [
+      { source: "192.0.2.10", ts: now - 500 },
+      { source: "192.0.2.11", ts: now },
+    ]);
+    expect(store.baselineFor("a", 100, now)).toEqual({
+      sources: ["192.0.2.10", "192.0.2.11"],
+      ready: false,
+    });
     store.close();
     store = await openAttackStore(path);
     expect(store.getIncident("i1")?.narrative).toBe("updated");

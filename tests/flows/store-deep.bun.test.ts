@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,6 +109,89 @@ test("cap eviction and retention remove the correct tiers and report losses", as
     expect(store.stats()).toMatchObject({ rawRows: 0, rollupRows: 0, evicted: 3 });
     expect(events[1]).toMatchObject({ rows: 5, reason: expect.stringContaining("retention") });
   } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("endpoint pages merge both directions once, with stable ties and exporter filters", async () => {
+  const store = await openFlowStore(":memory:");
+  try {
+    const base: FlowRecord = {
+      start: 5,
+      end: 15,
+      src: "a",
+      dst: "b",
+      srcPort: 1,
+      dstPort: 2,
+      protocol: 6,
+      packets: 1,
+      bytes: 5,
+      version: 9,
+      exporter: "r1",
+    };
+    store.insert([
+      base,
+      { ...base, src: "b", dst: "a", bytes: 6 },
+      { ...base, dst: "a", bytes: 7 },
+      { ...base, exporter: "r2", bytes: 8 },
+    ]);
+    const q = { from: 10, to: 20, address: "a", exporter: "r1" };
+    expect(store.query(q).map((r) => r.bytes)).toEqual([7, 6, 5]);
+    expect(store.query({ ...q, limit: 2 }).map((r) => r.bytes)).toEqual([7, 6]);
+    expect(
+      store
+        .query({ ...q, tuple: { src: "a", dst: "b", srcPort: 1, dstPort: 2, protocol: 6 } })
+        .map((r) => r.bytes),
+    ).toEqual([5]);
+  } finally {
+    store.close();
+  }
+});
+
+test("rollup batches preserve exact counters, minute and endpoint boundaries and roll back together", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "flow-batch-"));
+  const path = join(dir, "flows.db");
+  const store = await openFlowStore(path);
+  const db = new Database(path);
+  const first: FlowRecord = {
+    start: 59_999,
+    end: 60_000,
+    src: "2001:db8::1",
+    dst: "2001:db8::2",
+    srcPort: 101,
+    dstPort: 443,
+    protocol: 6,
+    packets: 1,
+    bytes: 1,
+    version: 9,
+  };
+  try {
+    store.insert([
+      { ...first, bytes: Number.MAX_SAFE_INTEGER },
+      { ...first, srcPort: 102, bytes: 2 },
+      { ...first, srcPort: 103, bytes: 3 },
+      { ...first, start: 60_000 },
+      { ...first, dstPort: 53, protocol: 17 },
+      { ...first, src: first.dst, dst: first.src },
+    ]);
+    store.insert([first, first]);
+    expect(store.stats()).toMatchObject({ rawRows: 8, rollupRows: 4 });
+    expect(
+      db
+        .query(
+          "SELECT CAST(bytes AS TEXT) AS exact,packets,flows FROM flow_rollups WHERE minute=0 AND src=? AND dst_port=443",
+        )
+        .get(first.src),
+    ).toEqual({ exact: "9007199254740998", packets: 5, flows: 5 });
+    db.run(
+      "CREATE TRIGGER reject_rollup BEFORE INSERT ON flow_rollups WHEN NEW.dst_port=8080 BEGIN SELECT RAISE(ABORT,'reject'); END",
+    );
+    expect(() => store.insert([first, first, { ...first, dstPort: 8080 }])).toThrow("reject");
+    expect(store.stats()).toMatchObject({ rawRows: 8, rollupRows: 4 });
+    expect(db.query("SELECT sum(flows) AS n FROM flow_rollups").get()).toEqual({ n: 8 });
+  } finally {
+    db.close();
     store.close();
     rmSync(dir, { recursive: true, force: true });
   }

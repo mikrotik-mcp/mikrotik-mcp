@@ -102,8 +102,10 @@ const SCHEMA_STATEMENTS = [
      version   INTEGER NOT NULL
    )`,
   "CREATE INDEX IF NOT EXISTS idx_flows_time ON flows(start)",
-  "CREATE INDEX IF NOT EXISTS idx_flows_src ON flows(src)",
-  "CREATE INDEX IF NOT EXISTS idx_flows_dst ON flows(dst)",
+  "CREATE INDEX IF NOT EXISTS idx_flows_src_time ON flows(src,start)",
+  "CREATE INDEX IF NOT EXISTS idx_flows_dst_time ON flows(dst,start)",
+  "DROP INDEX IF EXISTS idx_flows_src",
+  "DROP INDEX IF EXISTS idx_flows_dst",
   `CREATE TABLE IF NOT EXISTS flow_rollups (
      minute    INTEGER NOT NULL,
      src       TEXT NOT NULL,
@@ -115,7 +117,8 @@ const SCHEMA_STATEMENTS = [
      flows     INTEGER NOT NULL,
      PRIMARY KEY (minute, src, dst, dst_port, protocol)
    )`,
-  "CREATE INDEX IF NOT EXISTS idx_rollups_minute ON flow_rollups(minute)",
+  // The rollup primary key already starts with minute.
+  "DROP INDEX IF EXISTS idx_rollups_minute",
 ];
 
 interface FlowRow {
@@ -211,14 +214,26 @@ class SqliteFlowStore implements FlowStore {
     // by several exports in one minute must ADD, not replace.
     const upsertRollup = this.db.query(
       `INSERT INTO flow_rollups (minute, src, dst, dst_port, protocol, bytes, packets, flows)
-       VALUES ($minute,$src,$dst,$dstPort,$protocol,$bytes,$packets,1)
+       VALUES (?,?,?,?,?,?,?,?)
        ON CONFLICT(minute, src, dst, dst_port, protocol) DO UPDATE SET
          bytes = bytes + excluded.bytes,
          packets = packets + excluded.packets,
-         flows = flows + 1`,
+         flows = flows + excluded.flows`,
     );
+    const writeRollup = (row: FlowRollup) =>
+      upsertRollup.run(
+        row.minute,
+        row.src,
+        row.dst,
+        row.dstPort,
+        row.protocol,
+        row.bytes,
+        row.packets,
+        row.flows,
+      );
 
     const excess = this.db.transaction(() => {
+      const totals = new Map<string, FlowRollup>();
       for (const r of records) {
         insertFlow.run({
           $start: r.start,
@@ -236,20 +251,31 @@ class SqliteFlowStore implements FlowStore {
           $inputIf: r.inputIf ?? null,
           $outputIf: r.outputIf ?? null,
         });
-        upsertRollup.run({
-          $minute: Math.floor(r.start / MINUTE) * MINUTE,
-          $src: r.src,
-          $dst: r.dst,
-          $dstPort: r.dstPort,
-          $protocol: r.protocol,
-          $bytes: r.bytes,
-          $packets: r.packets,
-        });
+        const minute = Math.floor(r.start / MINUTE) * MINUTE;
+        const { src, dst, dstPort, protocol, bytes, packets } = r;
+        const key = JSON.stringify([minute, src, dst, dstPort, protocol]);
+        const sum = totals.get(key);
+        if (
+          sum &&
+          Number.isSafeInteger(sum.bytes + bytes) &&
+          Number.isSafeInteger(sum.packets + packets)
+        ) {
+          sum.bytes += bytes;
+          sum.packets += packets;
+          sum.flows++;
+        } else {
+          // Let SQLite add large counters as 64-bit integers without JS rounding.
+          if (sum) writeRollup(sum);
+          totals.set(key, { minute, src, dst, dstPort, protocol, bytes, packets, flows: 1 });
+        }
       }
+      for (const sum of totals.values()) writeRollup(sum);
       const over = this.count("flows") - this.maxRows;
       if (over <= 0) return 0;
       return this.db
-        .query("DELETE FROM flows WHERE id IN (SELECT id FROM flows ORDER BY start ASC LIMIT $n)")
+        .query(
+          "DELETE FROM flows WHERE id IN (SELECT id FROM flows ORDER BY start ASC,id ASC LIMIT $n)",
+        )
         .run({ $n: over }).changes;
     })();
     if (excess) {
@@ -265,10 +291,6 @@ class SqliteFlowStore implements FlowStore {
       clauses.push("exporter = $exporter");
       params.$exporter = q.exporter;
     }
-    if (q.address) {
-      clauses.push("(src = $address OR dst = $address)");
-      params.$address = q.address;
-    }
     if (q.tuple) {
       clauses.push(
         "src = $src AND dst = $dst AND src_port = $srcPort AND dst_port = $dstPort AND protocol = $protocol",
@@ -276,8 +298,15 @@ class SqliteFlowStore implements FlowStore {
       for (const [key, value] of Object.entries(q.tuple)) params[`$${key}`] = value;
     }
     params.$limit = q.limit ?? 100_000;
+    const select = `SELECT * FROM flows WHERE ${clauses.join(" AND ")}`;
+    let sql = select;
+    if (q.address) {
+      params.$address = q.address;
+      // Merge the two time-ordered endpoint indexes without duplicating loopback traffic.
+      sql = `${select} AND src = $address UNION ALL ${select} AND dst = $address AND src != $address`;
+    }
     const rows = this.db
-      .query(`SELECT * FROM flows WHERE ${clauses.join(" AND ")} ORDER BY start DESC LIMIT $limit`)
+      .query(`${sql} ORDER BY start DESC,id DESC LIMIT $limit`)
       .all(params) as FlowRow[];
     return rows.map(rowToRecord);
   }
@@ -312,12 +341,15 @@ class SqliteFlowStore implements FlowStore {
   prune(now: number): { rawDeleted: number; rollupDeleted: number } {
     const rawCutoff = now - this.retentionHours * 3_600_000;
     const rollupCutoff = now - this.rollupDays * 86_400_000;
-    const rawDeleted = this.db
-      .query("DELETE FROM flows WHERE start < $cutoff")
-      .run({ $cutoff: rawCutoff }).changes;
-    const rollupDeleted = this.db
-      .query("DELETE FROM flow_rollups WHERE minute < $cutoff")
-      .run({ $cutoff: rollupCutoff }).changes;
+    const { rawDeleted, rollupDeleted } = this.db.transaction(() => {
+      const rawDeleted = this.db
+        .query("DELETE FROM flows WHERE start < $cutoff")
+        .run({ $cutoff: rawCutoff }).changes;
+      const rollupDeleted = this.db
+        .query("DELETE FROM flow_rollups WHERE minute < $cutoff")
+        .run({ $cutoff: rollupCutoff }).changes;
+      return { rawDeleted, rollupDeleted };
+    })();
     if (rawDeleted > 0 || rollupDeleted > 0) {
       this.evicted += rawDeleted;
       this.onEvict?.(

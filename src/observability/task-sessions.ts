@@ -152,7 +152,10 @@ export class TaskSessions {
     );
     db.run("CREATE INDEX IF NOT EXISTS task_entries_task ON task_entries(task,ts)");
     db.run("CREATE INDEX IF NOT EXISTS task_owner ON task_sessions(owner,updated)");
-    db.run("CREATE INDEX IF NOT EXISTS events_task ON events(task_id,ts)");
+    db.run(
+      "CREATE INDEX IF NOT EXISTS events_task_page ON events(task_id,ts,id) WHERE task_id IS NOT NULL",
+    );
+    db.run("DROP INDEX IF EXISTS events_task");
     db.run(`CREATE TABLE IF NOT EXISTS task_tools(
     task TEXT NOT NULL,name TEXT NOT NULL,found INTEGER NOT NULL,described INTEGER NOT NULL,
     parameters INTEGER NOT NULL,updated INTEGER NOT NULL,PRIMARY KEY(task,name))`);

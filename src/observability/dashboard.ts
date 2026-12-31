@@ -2504,6 +2504,13 @@ export async function runDashboard(
       const compact =
         url.searchParams.get("summary") === "1" &&
         [...url.searchParams.keys()].every((k) => ["summary", "limit", "token"].includes(k));
+      // Scanning legacy captures includes redaction before filtering and pagination.
+      if (
+        cfg.dbPath !== ":memory:" &&
+        process.versions.bun &&
+        (filter.q || (!compact && (filter.limit ?? 200) >= 200))
+      )
+        return json(await processJob({ type: "eventPage", path: cfg.dbPath, filter }));
       const events = compact ? db.summaries?.({ limit: filter.limit }) : undefined;
       return json({ events: events ?? db.query(filter), total: db.total() });
     }

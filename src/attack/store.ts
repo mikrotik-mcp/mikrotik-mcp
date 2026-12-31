@@ -52,6 +52,7 @@ export interface AttackStore {
 
   /** Sources that authenticated successfully in the window — the baseline. */
   recordBaselineSource(device: string, source: string, ts: number): void;
+  recordBaselineSources(device: string, entries: { source: string; ts: number }[]): void;
   baselineFor(device: string, windowMs: number, now: number): { sources: string[]; ready: boolean };
 
   prune(now: number, retainDays: number): number;
@@ -130,6 +131,7 @@ const SCHEMA = [
      PRIMARY KEY (device, source)
    )`,
   "CREATE INDEX IF NOT EXISTS idx_attack_incidents_ts ON attack_incidents(last_ts)",
+  "CREATE INDEX IF NOT EXISTS idx_attack_responses_ts ON attack_responses(ts)",
   "CREATE INDEX IF NOT EXISTS idx_attack_responses_src ON attack_responses(source, ts)",
 ];
 
@@ -304,9 +306,16 @@ class SqliteAttackStore implements AttackStore {
     this.db
       .query(
         `INSERT INTO attack_baseline (device, source, ts) VALUES ($device,$source,$ts)
-         ON CONFLICT(device, source) DO UPDATE SET ts = $ts`,
+         ON CONFLICT(device, source) DO UPDATE SET ts = $ts WHERE ts < $ts`,
       )
       .run({ $device: device, $source: source, $ts: ts });
+  }
+
+  recordBaselineSources(device: string, entries: { source: string; ts: number }[]): void {
+    if (!entries.length) return;
+    this.db.transaction(() => {
+      for (const { source, ts } of entries) this.recordBaselineSource(device, source, ts);
+    })();
   }
 
   baselineFor(
@@ -326,19 +335,14 @@ class SqliteAttackStore implements AttackStore {
 
   prune(now: number, retainDays: number): number {
     const cutoff = now - retainDays * 86_400_000;
-    const before = (
-      this.db.query("SELECT COUNT(*) AS n FROM attack_incidents").get() as { n: number }
-    ).n;
-    this.db.query("DELETE FROM attack_incidents WHERE last_ts < $cutoff").run({ $cutoff: cutoff });
-    // Responses are kept longer than incidents on purpose: an entry still in a
-    // device's address list must remain explainable.
-    this.db
-      .query("DELETE FROM attack_responses WHERE ts < $cutoff AND revoked_at IS NOT NULL")
-      .run({ $cutoff: cutoff - 30 * 86_400_000 });
-    const after = (
-      this.db.query("SELECT COUNT(*) AS n FROM attack_incidents").get() as { n: number }
-    ).n;
-    return before - after;
+    return this.db.transaction(() => {
+      const removed = this.db.query("DELETE FROM attack_incidents WHERE last_ts < ?").run(cutoff);
+      // Keep response history longer so address list entries remain explainable.
+      this.db
+        .query("DELETE FROM attack_responses WHERE ts < ? AND revoked_at IS NOT NULL")
+        .run(cutoff - 30 * 86_400_000);
+      return removed.changes;
+    })();
   }
 
   close(): void {

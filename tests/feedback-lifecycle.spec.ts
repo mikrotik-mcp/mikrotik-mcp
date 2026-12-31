@@ -88,6 +88,14 @@ test("feedback search, workflow counts and grouped GitHub markdown track distinc
     expect(db.list({ sort: "recent", query: "unknown token" }).items).toHaveLength(0);
     expect(db.list({ sort: "recent" }).total).toBe(5);
     expect(db.list({ query: "mcp__mikrotik-mcp__edit_queue" }).total).toBe(2);
+    for (const sort of ["occurrences", "recent", "impact", "first_seen"] as const) {
+      const all = db.list({ sort });
+      expect(db.list({ sort, limit: 2, offset: 2 })).toMatchObject({
+        total: 5,
+        items: all.items.slice(2, 4),
+      });
+      expect(db.list({ sort, limit: 2, offset: 20 })).toMatchObject({ total: 5, items: [] });
+    }
     expect(db.list({ query: "!!!" }).total).toBe(0);
     expect(formatFeedbackMemoryContent(plain)).toContain("OPEN");
     expect(formatFeedbackMemoryContent(declined)).toContain("WONT_FIX");

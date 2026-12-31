@@ -24,6 +24,15 @@ export function operationText(e: ToolEvent) {
   const text = [e.error, e.reason, e.input, e.output]
     .filter(Boolean)
     .map((s) => redactAuditText(s!))
+    // A redacted credential key in the arguments must not suppress a safe result.
+    .filter((field) => {
+      try {
+        assertMemorySafe(field);
+        return true;
+      } catch {
+        return false;
+      }
+    })
     .join(" ");
   try {
     assertMemorySafe(text);

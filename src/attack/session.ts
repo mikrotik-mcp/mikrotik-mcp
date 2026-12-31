@@ -169,13 +169,12 @@ export async function sweep(
         const events = remember(await fetchLog(device, windowMinutes));
 
         // A successful login is baseline material regardless of what else it is.
-        if (store) {
-          for (const e of events) {
-            if (e.outcome === "success" && e.source) {
-              store.recordBaselineSource(device, e.source, e.ts ?? now);
-            }
-          }
-        }
+        store?.recordBaselineSources(
+          device,
+          events.flatMap((e) =>
+            e.outcome === "success" && e.source ? [{ source: e.source, ts: e.ts ?? now }] : [],
+          ),
+        );
 
         const input: DetectionInput = {
           device,

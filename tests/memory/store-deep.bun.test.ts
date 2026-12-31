@@ -143,3 +143,41 @@ test("keyed revisions roll back on stale edits and FTS follows content changes",
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("graph batches roll back with their log and preserve node and observation order", async () => {
+  const root = mkdtempSync(join(tmpdir(), "memory-batch-"));
+  const path = join(root, "memory.db");
+  const store = await openMemoryStore(path);
+  const db = new Database(path);
+  try {
+    const nodes = ["edge", "core"].map((name) => ({
+      name,
+      entityType: "device",
+      observations: ["z", "a", "z"],
+    }));
+    db.run(
+      `CREATE TRIGGER reject_log BEFORE INSERT ON memory_activity BEGIN SELECT RAISE(ABORT,'log failed'); END`,
+    );
+    expect(() => store.createEntities(nodes)).toThrow("log failed");
+    expect(store.readGraph().entities).toEqual([]);
+    expect(store.facts(BrowseSchema.parse({ query: "z" })).total).toBe(0);
+    db.run("DROP TRIGGER reject_log");
+    const created = store.createEntities(nodes);
+    expect(created[0].observations).toEqual(["z", "a"]);
+    expect(store.openNodes(["edge", "absent", "core", "edge"]).entities).toEqual([
+      created[0],
+      created[1],
+      created[0],
+    ]);
+    db.run("UPDATE observations SET expires_at=1 WHERE content='z'");
+    expect(store.searchNodes("z").entities).toEqual([]);
+    expect(store.openNodes(["edge"]).entities[0].observations).toEqual(["a"]);
+    const facts = store.facts(BrowseSchema.parse({ state: "active" }));
+    expect(facts.total).toBe(2);
+    expect(facts.items).toEqual(facts.items.map((f) => store.fact(f.id)));
+  } finally {
+    db.close();
+    store.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

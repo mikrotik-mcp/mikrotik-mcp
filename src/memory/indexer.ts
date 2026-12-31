@@ -488,9 +488,11 @@ export class MemoryIndex {
       // A replacement may have been promoted while inference was in flight.
       if (this.serving()?.id !== gen.id) return null;
       const where = scope ? ` AND o.entity_name IN (${scope.map(() => "?").join(",")})` : "";
+      // For a single device, walk its observations by rowid instead of scanning the entire generation.
+      const order = scope?.length === 1 ? "o.id" : "v.id";
       const find = this.db
         .query(`SELECT v.id,v.revision,v.data FROM memory_vectors v JOIN observations o ON v.id=o.id AND v.revision=o.revision
- WHERE v.gen=? AND v.id>? AND o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?) ${where} ORDER BY v.id LIMIT 256`);
+ WHERE v.gen=? AND v.id>? AND o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?) ${where} ORDER BY ${order} LIMIT 256`);
       const hits: Candidate[] = [];
       let last = 0,
         healthy = 0,
