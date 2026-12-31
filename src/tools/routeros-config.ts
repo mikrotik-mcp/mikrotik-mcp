@@ -9128,7 +9128,14 @@ export const routerConfigTools: ToolModule = [
                 once: true,
                 ...(summary.operation === "firmware-upgrade" ? { upgrade: false } : {}),
               }
-            : undefined,
+            : transfer
+              ? {
+                  tool: dedicatedOperations.get(path),
+                  once: true,
+                  confirmation: "confirm_file",
+                  immediate_only: true,
+                }
+              : undefined,
         monitor: monitoring
           ? {
               tool:

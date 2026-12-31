@@ -458,11 +458,17 @@ For [sup-output](https://manual.mikrotik.com/docs/cli-reference/system/sup-outpu
 
 The parent must exist and `usb1/site.rif` must be unused. Repeat the filename as supplied, including the suffix if present. To use the default, omit `filename` and confirm `/system/sup-output supout.rif`. Set `output_width` to 80–999 columns or use `unset_output_width=true` to send `!output-width`.
 
+The native `append` flag can replace an existing support report. On CHR 7.17.2, 7.25.3 and 7.26rc4 the first bytes of the old report changed. Always choose a fresh name. With `append=true`, confirm `/system/sup-output usb1/site append`.
+
 The tool waits for 100% and checks that the file is nonempty. For a progress sample, use `once=true` or `duration` (20 ms to 5 seconds) with optional `interval` (up to 25 intervals). `as_value=true` returns the last `created` percentage and `verified` flag. The router may keep working after the sample. Check the file before retrying. `without_paging` disables the console pager. `freeze_frame_interval` requires support on the selected command and was absent on RouterOS 7.17.2.
 
 ## Follow package download and installation
 
 `firmware_stage` starts a [download](https://manual.mikrotik.com/docs/cli-reference/system/package/update/download/). `firmware_upgrade` with `confirm=true` starts an [installation](https://manual.mikrotik.com/docs/cli-reference/system/package/update/install/) that can reboot the device. Verify backup and recovery access first. Both operations accept `ignore_missing`. Enabling it allows the main RouterOS package to proceed when other packages are missing.
+
+Use `ignore_missing="unset"` to send `!ignore-missing` on either operation or on [apply-changes](https://manual.mikrotik.com/docs/cli-reference/system/package/apply-changes/) through `apply_routeros_package_changes`. Omit the option to leave it out of the command.
+
+To save one private text sample during an immediate download or installation, use `file="usb1/update.txt"` with `confirm_file="usb1/update.txt"`. For an existing text file, set `append=true` and `confirm_file="usb1/update.txt append"`. Omit timing and JSON options. The tool checks the status in the newly written bytes. A file may show only initial progress or contain a failure. Verify `firmware_status` after reconnecting and before retrying. Scheduled installations cannot save progress.
 
 To start a download and sample it once, pass the following to `firmware_stage`
 

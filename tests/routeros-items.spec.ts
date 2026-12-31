@@ -949,7 +949,7 @@ test.each([
       "freeze-frame-interval",
       "without-paging",
       "as-value",
-      ...(transfer ? ["ignore-missing", "proplist"] : []),
+      ...(transfer ? ["ignore-missing", "proplist", "file", "append"] : []),
     ]),
   );
   expect(command).not.toHaveBeenCalled();
@@ -964,6 +964,13 @@ test.each([
     expect(command).not.toHaveBeenCalled();
     return;
   }
+  expect(doc.file_output).toEqual({
+    tool,
+    once: true,
+    confirmation: "confirm_file",
+    immediate_only: true,
+  });
+  expect(cliToolForQuery(`${path} file=progress.txt append`)).toBe(tool);
   expect(doc.fields).toHaveLength(8);
   expect(doc.fields).not.toContainEqual(expect.objectContaining({ name: "changelog" }));
   command.mockResolvedValueOnce('[{"type":"completion","completion":"status"}]');

@@ -70288,8 +70288,16 @@
             "const": true
           },
           "ignore_missing": {
-            "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
-            "type": "boolean"
+            "description": "Allow upgrading the main RouterOS package when extra packages are missing. Review compatibility first. Use unset to send !ignore-missing.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "const": "unset"
+              }
+            ]
           },
           "reason": {
             "type": "string",
@@ -70438,6 +70446,10 @@
             "minLength": 1,
             "maxLength": 240,
             "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "append": {
+            "description": "Send the native sup-output append flag only for a new filename. RouterOS can replace an existing report. Add a space and append to confirm_target.",
+            "type": "boolean"
           },
           "confirm_target": {
             "type": "string",
@@ -73220,8 +73232,31 @@
             }
           },
           "ignore_missing": {
-            "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+            "description": "Allow upgrading the main RouterOS package when extra packages are missing. Review compatibility first. Use unset to send !ignore-missing.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "const": "unset"
+              }
+            ]
+          },
+          "file": {
+            "description": "Save one immediate progress sample on the router as a private .txt file. Verify the outcome with firmware_status.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "append": {
+            "description": "Append to an existing .txt file instead of creating a new file.",
             "type": "boolean"
+          },
+          "confirm_file": {
+            "description": "Repeat file exactly. For append add a space and append.",
+            "type": "string"
           },
           "channel": {
             "description": "Set the update channel before downloading. Omit to keep the current channel. Development builds are experimental.",
@@ -73295,8 +73330,31 @@
             }
           },
           "ignore_missing": {
-            "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+            "description": "Allow upgrading the main RouterOS package when extra packages are missing. Review compatibility first. Use unset to send !ignore-missing.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "const": "unset"
+              }
+            ]
+          },
+          "file": {
+            "description": "Save one immediate progress sample on the router as a private .txt file. Verify the outcome with firmware_status.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "append": {
+            "description": "Append to an existing .txt file instead of creating a new file.",
             "type": "boolean"
+          },
+          "confirm_file": {
+            "description": "Repeat file exactly. For append add a space and append.",
+            "type": "string"
           },
           "schedule_time": {
             "description": "Schedule the upgrade for a future time instead of immediate execution. Format: HH:MM:SS (e.g. '03:00:00' for 3 AM). The device will reboot at this time.",

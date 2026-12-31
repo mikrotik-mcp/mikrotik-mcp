@@ -55,6 +55,9 @@ test("package application requires reboot acknowledgement and the complete pendi
   command.mockResolvedValueOnce("wifi-qcom\nextra").mockResolvedValueOnce("");
   await run(apply, { ...input, ignore_missing: true });
   expect(command.mock.calls[4]?.[0]).toBe("/system package apply-changes ignore-missing=yes");
+  command.mockResolvedValueOnce("wifi-qcom\nextra").mockResolvedValueOnce("");
+  await run(apply, { ...input, ignore_missing: "unset" });
+  expect(command.mock.calls[6]?.[0]).toBe("/system package apply-changes !ignore-missing");
 });
 
 test("request release notes on the native check rather than a later settings print", async () => {
@@ -503,6 +506,34 @@ test("resource probes keep available counters and discard unexpected fields", as
     proxy: "unavailable",
   });
   expect(command.mock.calls[2][0]).toContain("proplist=pid,private-mem-blocks,shared-mem-blocks");
+});
+
+test("native support append requires a fresh confirmed filename even on routers that replace files", async () => {
+  const action = "/system/sup-output";
+  const submit = (confirm_target: string, target = action) =>
+    run("run_routeros_health_check", {
+      action: target,
+      filename: "lab",
+      confirm_target,
+      append: true,
+    });
+  const confirmed = `${action} lab append`;
+  expect(await submit(`${action} lab`)).toMatch(/^Error/);
+  expect(await submit(confirmed, "/disk/scan")).toMatch(/only/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(await submit(confirmed)).toContain("unavailable");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("guard");
+  expect(await submit(confirmed)).toContain("unconfirmed");
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("created: 100%")
+    .mockResolvedValueOnce("1");
+  expect(await submit(confirmed)).toContain("Support file present");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(
+    "[:len [/file find where name=lab.rif]]=0) do={ /system sup-output name=lab.rif append }",
+  );
 });
 
 test("support file width is scoped to sup-output", async () => {

@@ -225,15 +225,15 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/package/update/check-for-updates":
     "fetch-changelog once duration interval freeze-frame-interval as-value without-paging proplist",
   "/system/package/update/download":
-    "ignore-missing once duration interval freeze-frame-interval as-value without-paging proplist",
+    "ignore-missing once duration interval freeze-frame-interval as-value without-paging proplist file append",
   "/system/package/update/install":
-    "ignore-missing once duration interval freeze-frame-interval as-value without-paging proplist",
+    "ignore-missing once duration interval freeze-frame-interval as-value without-paging proplist file append",
   "/system/resource/hardware/authorize": "numbers allow",
   "/system/resource/hardware/usb-power-reset": "duration bus slot",
   "/system/routerboard/usb/power-reset": "duration bus",
   "/system/serial-terminal": "port channel write",
   "/system/sup-output":
-    "name output-width once duration interval freeze-frame-interval as-value without-paging",
+    "name output-width once duration interval freeze-frame-interval as-value without-paging append",
   "/tool/dns-update": "dns-server zone name address key-name key ttl",
   "/tool/e-mail/send":
     "server port to cc from subject body file user password tls certificate-verification tls-version",

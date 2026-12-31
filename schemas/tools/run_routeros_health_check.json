@@ -48,6 +48,10 @@
       "maxLength": 240,
       "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
     },
+    "append": {
+      "description": "Send the native sup-output append flag only for a new filename. RouterOS can replace an existing report. Add a space and append to confirm_target.",
+      "type": "boolean"
+    },
     "confirm_target": {
       "type": "string",
       "description": "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename as supplied, or supout.rif for the default support file, separated by a space."

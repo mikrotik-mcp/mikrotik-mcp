@@ -19,7 +19,8 @@ import {
   rejectedProgress,
   updateOptions,
   readSystemCheck,
-  ignoreMissingDescription,
+  ignoreMissing,
+  packageCommand,
 } from "./_update-check";
 import { hasMonitorOptions } from "./_monitor";
 import { terse, tersePrint } from "./_terse";
@@ -107,6 +108,7 @@ const diagnostics = z.enum([
 async function createSupportFile(
   filename: string,
   a: z.infer<z.ZodObject<typeof checkOptions>> & {
+    append?: boolean;
     output_width?: number;
     unset_output_width?: boolean;
   },
@@ -127,10 +129,16 @@ async function createSupportFile(
   }
   const file = new Cmd("/file print count-only where").set("name", path);
   if ((await count(file)) !== "0") return "Error: Support filename unavailable.";
+  // Even with append RouterOS can replace a RIF. Recheck the name at the write.
+  cmd.raw(a.append ? "append" : undefined);
+  const request = a.as_value ? cmd.jsonResult(true) : cmd.build();
+  const guarded = a.append
+    ? `:if ([:len [${new Cmd("/file find where").set("name", path).build()}]]=0) do={ ${request} } else={ :put "guard" }`
+    : request;
   const uncertain = "Error: Support file unconfirmed. Verify files before retrying.";
   try {
     const raw = (
-      await executeMikrotikCommand(a.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+      await executeMikrotikCommand(guarded, ctx, {
         maxMs: 60000,
       })
     ).trim();
@@ -624,7 +632,7 @@ export const systemTools: ToolModule = [
         .min(1)
         .max(128),
       confirm_reboot: z.literal(true),
-      ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
+      ignore_missing: ignoreMissing,
     },
     async handler(a, ctx) {
       if (a.confirm_reboot !== true) return "Error: Confirm the reboot explicitly.";
@@ -646,7 +654,7 @@ export const systemTools: ToolModule = [
       )
         return "Error: Pending package list differs. Review installed packages again.";
       const result = await executeMikrotikCommand(
-        new Cmd("/system package apply-changes").bool("ignore-missing", a.ignore_missing).build(),
+        packageCommand("/system package apply-changes", a.ignore_missing).build(),
         ctx,
       );
       if (looksLikeError(result))
@@ -779,6 +787,12 @@ export const systemTools: ToolModule = [
         .describe(
           "New support file in an existing router directory. The .rif suffix is optional. Defaults to supout.rif.",
         ),
+      append: z
+        .boolean()
+        .optional()
+        .describe(
+          "Send the native sup-output append flag only for a new filename. RouterOS can replace an existing report. Add a space and append to confirm_target.",
+        ),
       confirm_target: z
         .string()
         .describe(
@@ -800,6 +814,8 @@ export const systemTools: ToolModule = [
     async handler(a, ctx) {
       const action = diagnostics.parse(a.action);
       const support = action === "/system/sup-output";
+      if (a.append !== undefined && !support)
+        return "Error: append applies only to /system/sup-output.";
       if (a.unset_output_width !== undefined && !support)
         return "Error: unset_output_width applies only to /system/sup-output.";
       if (a.unset_output_width && a.output_width !== undefined)
@@ -848,7 +864,7 @@ export const systemTools: ToolModule = [
       }
       if (support) {
         const filename = a.filename ?? "supout.rif";
-        if (a.confirm_target !== `${action} ${filename}`)
+        if (a.confirm_target !== `${action} ${filename}${a.append ? " append" : ""}`)
           return "Error: Confirm the support filename.";
         return createSupportFile(filename, a, ctx);
       }

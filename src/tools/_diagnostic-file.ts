@@ -26,18 +26,23 @@ function verifySample(file: string, offset: number, legacy: boolean, action: str
     ? `[:pick [/file get $rows contents] ${offset} (${offset}+2048)]`
     : `([${read.build()}]->"data")`;
   // Blink has no measurement fields. Its header only proves that RouterOS wrote the file.
-  const evidence =
-    action === "/disk/blink" ? "^# .* by RouterOS " : "\\n[ ]*[A-Za-z0-9.-]+:[ ]*[^ \\t\\n\\r]";
+  const transfer = action.endsWith("/download") || action.endsWith("/install");
+  const evidence = transfer
+    ? "\\n[ ]*status:[ ]*[^ \\t\\n\\r]"
+    : action === "/disk/blink"
+      ? "^# .* by RouterOS "
+      : "\\n[ ]*[A-Za-z0-9.-]+:[ ]*[^ \\t\\n\\r]";
+  const checkStatus = transfer || action.endsWith("/firmware-upgrade");
   return new Cmd(`:local rows [${rows.build()}];`)
     .raw(`:if ([:len $rows]=1) do={ :local sz [/file get $rows size]; :if ($sz>${offset}) do={`)
     .raw(`:local body ${data};`)
     .raw(
-      action.endsWith("/firmware-upgrade")
-        ? ':if ([:tostr $body]~"\\n[ ]*status:[ ]*(failed|failure|error|interrupted|could not|not supported|unable to)") do={ :put "failed" } else={'
+      checkStatus
+        ? ':if ([:tostr $body]~"\\n[ ]*status:[ ]*(ERROR|[Ff]ailed|[Ff]ailure|[Ee]rror|[Ii]nterrupted|could not|Could not|not supported|[Uu]nable to|[Nn]ot enough|[Dd]enied|[Rr]ejected|[Uu]navailable|[Cc]ancell?ed)") do={ :put "failed" } else={'
         : undefined,
     )
     .raw(`:if ([:tostr $body]~"${evidence}") do={ :put $sz }`)
-    .raw(action.endsWith("/firmware-upgrade") ? "}" : undefined)
+    .raw(checkStatus ? "}" : undefined)
     .raw("} }")
     .build();
 }
@@ -172,6 +177,28 @@ export const saveDiagnosticFile = defineTool({
   },
 });
 
+/** Use the same path and file mode checks before maintenance and at the write. */
+function diagnosticTarget(file: string, append: boolean, checks: string[]) {
+  const slash = file.lastIndexOf("/");
+  if (slash >= 0) {
+    const parent = new Cmd("/file find where")
+      .set("name", file.slice(0, slash))
+      .raw("and (type=directory or type=disk)");
+    checks.push(`([:len [${parent.build()}]]=1)`);
+  }
+  const dest = new Cmd("/file find where").set("name", file);
+  const guard = (rows: string) => [...checks, `([:len ${rows}]=${append ? 1 : 0})`].join(" and ");
+  return { dest, guard };
+}
+
+/** Reject an unusable file before changing the update channel or queuing board firmware. */
+export async function canWriteDiagnostic(file: string, append: boolean, ctx: ToolContext) {
+  const { dest, guard } = diagnosticTarget(file, append, []);
+  if (append) dest.raw("and").set("type", ".txt file");
+  const check = new Cmd(`:put (${guard(`[${dest.build()}]`)})`);
+  return (await executeMikrotikCommand(check.build(), ctx)).trim() === "true";
+}
+
 /** Guard the destination on the router and verify only the bytes added by this command. */
 export async function writeDiagnosticFile(
   cmd: Cmd,
@@ -186,15 +213,7 @@ export async function writeDiagnosticFile(
   },
 ) {
   const { action, file, append, legacy, checks } = options;
-  const slash = file.lastIndexOf("/");
-  if (slash >= 0) {
-    const parent = new Cmd("/file find where")
-      .set("name", file.slice(0, slash))
-      .raw("and (type=directory or type=disk)");
-    checks.push(`([:len [${parent.build()}]]=1)`);
-  }
-  const dest = new Cmd("/file find where").set("name", file);
-  const guard = (rows: string) => [...checks, `([:len ${rows}]=${append ? 1 : 0})`].join(" and ");
+  const { dest, guard } = diagnosticTarget(file, append, checks);
   const write = new Cmd(`:local rows [${dest.build()}];`)
     .raw(`:if (${guard("$rows")}) do={`)
     .raw(
@@ -238,7 +257,9 @@ export async function writeDiagnosticFile(
       if (attempt) await delay(250);
       const result = (await executeMikrotikCommand(verify, ctx)).trim();
       if (result === "failed")
-        return "Error: Modem version check failed. Inspect the router file before retrying.";
+        return action.startsWith("/system/package/update/")
+          ? "Error: RouterOS reported a package update failure in the progress file."
+          : "Error: Modem version check failed. Inspect the router file before retrying.";
       const size = Number(result);
       if (!Number.isSafeInteger(size) || size <= before) continue;
       if (action === "/disk/blink")

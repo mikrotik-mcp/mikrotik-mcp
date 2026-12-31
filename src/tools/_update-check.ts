@@ -8,8 +8,20 @@ import { monitorOptions, monitorJSON, monitorTiming, hasMonitorOptions } from ".
 import { inspectArguments } from "./_checked-write";
 import { redactSecrets } from "../utils/redact-secrets";
 
-export const ignoreMissingDescription =
-  "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.";
+export const ignoreMissing = z
+  .union([z.boolean(), z.literal("unset")])
+  .optional()
+  .describe(
+    "Allow upgrading the main RouterOS package when extra packages are missing. Review compatibility first. Use unset to send !ignore-missing.",
+  );
+
+/** Preserve the distinction between omission, an explicit yes/no and RouterOS unset. */
+export function packageCommand(path: string, value: z.infer<typeof ignoreMissing>) {
+  const cmd = new Cmd(path);
+  return value === "unset"
+    ? cmd.switch("ignore-missing", false)
+    : cmd.bool("ignore-missing", value);
+}
 
 const updateFields = summaryFields["/system/package/update"]!.values.split(" ");
 export const checkOptions = {

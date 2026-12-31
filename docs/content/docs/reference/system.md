@@ -213,12 +213,12 @@ Schedule enable, disable or uninstall on one named RouterOS package. Use unsched
 
 Apply pending package changes and REBOOT. Read get_installed_packages first. Confirm the full set of package names scheduled for changes, the target router, a maintenance window and a recovery path. An SSH disconnect is not proof of success. Recheck installed packages after reconnecting.
 
-| Parameter        | Required | Definition                                                                                                                                                                        |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages`       | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}}`                                                            |
-| `confirm_reboot` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
-| `ignore_missing` | No       | Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first. `{"type":"boolean"}`                                                  |
-| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                                                   |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages`       | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}}`                                                                                       |
+| `confirm_reboot` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                                            |
+| `ignore_missing` | No       | Allow upgrading the main RouterOS package when extra packages are missing. Review compatibility first. Use unset to send !ignore-missing. `{"anyOf":[{"type":"boolean"},{"type":"string","const":"unset"}]}` |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                            |
 
 ## cycle_usb_bus_power
 
@@ -264,6 +264,7 @@ Rescan local storage, check installation or disk, request a nexthop graph, or cr
 | `without_paging`        | No       | Disable paging in the RouterOS console. `{"type":"boolean"}`                                                                                                                                                                            |
 | `as_value`              | No       | Return installation status, support file progress and verification, or the empty result of a disk scan or supported nexthop dump as JSON. `{"type":"boolean"}`                                                                          |
 | `filename`              | No       | New support file in an existing router directory. The .rif suffix is optional. Defaults to supout.rif. `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}` |
+| `append`                | No       | Send the native sup-output append flag only for a new filename. RouterOS can replace an existing report. Add a space and append to confirm_target. `{"type":"boolean"}`                                                                 |
 | `confirm_target`        | Yes      | For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename as supplied, or supout.rif for the default support file, separated by a space. `{"type":"string"}`  |
 | `output_width`          | No       | Command output width for sup-output, 80 to 999 columns. `{"type":"integer","minimum":80,"maximum":999}`                                                                                                                                 |
 | `unset_output_width`    | No       | Send !output-width for sup-output. Omit output_width. `{"type":"boolean"}`                                                                                                                                                              |

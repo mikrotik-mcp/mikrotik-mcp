@@ -275,6 +275,82 @@ test.each([
   expect(command.mock.calls.filter(([c]) => c.includes(prefix))).toHaveLength(5);
 });
 
+test.each([
+  ["firmware_stage", "download"],
+  ["firmware_upgrade", "install"],
+])("%s verifies a single package file request without retrying maintenance", async (name, verb) => {
+  const t = tool(name);
+  const file = "usb1/update.txt";
+  const submit = (options = {}) =>
+    t.handler(
+      z.object(t.inputSchema!).parse({
+        confirm: true,
+        capture_health: false,
+        file,
+        confirm_file: file,
+        ignore_missing: "unset",
+        ...options,
+      }) as never,
+      ctx,
+    );
+  for (const options of [
+    { file: undefined },
+    { confirm_file: "other" },
+    { append: true },
+    { as_value: true },
+    { once: false },
+    { duration: "1s" },
+    { interval: "1s" },
+  ])
+    expect(await submit({ ...options, channel: "testing", upgrade_routerboard: true })).toMatch(
+      /^Error/,
+    );
+  if (verb === "install")
+    expect(await submit({ schedule_time: "23:00:00" })).toContain("Scheduled");
+  expect(command).not.toHaveBeenCalled();
+  const original = command.getMockImplementation()!;
+  const prefix = `/system package update ${verb}`;
+  let preflight = "false";
+  let receipt = "saved:72";
+  let sample = "180";
+  command.mockImplementation(async (c, context) => {
+    if (c.startsWith("/console inspect"))
+      return `self ${verb} cmd\nchild file arg\nchild append arg\nchild once arg\nchild proplist arg`;
+    if (c.startsWith(":put") && c.includes("/file find")) return preflight;
+    if (c.includes(prefix)) return receipt;
+    if (c.includes("/file read")) return sample;
+    return original(c, context);
+  });
+  expect(await submit({ freeze_frame_interval: "200ms" })).toContain("unavailable");
+  expect(await submit({ channel: "testing", upgrade_routerboard: true })).toContain("directory");
+  expect(
+    command.mock.calls.some(
+      ([c]) => c.includes("update set") || c.includes("routerboard upgrade") || c.includes(prefix),
+    ),
+  ).toBe(false);
+  preflight = "true";
+  const result = await submit({
+    append: true,
+    confirm_file: `${file} append`,
+    proplist: ["channel"],
+  });
+  expect(result).toContain("Appended one sample to usb1/update.txt (108 new bytes)");
+  expect(result).toContain("firmware_status");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(
+    `${prefix} !ignore-missing once proplist=channel,status file=usb1/update.txt append`,
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("offset=72");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("status:[ ]*(ERROR");
+  receipt = "saved:0";
+  sample = "failed";
+  expect(await submit()).toContain("reported a package update failure");
+  receipt = "guard";
+  expect(await submit()).toContain("Nothing written");
+  receipt = "";
+  expect(await submit()).toMatch(/^Error: .*firmware_status/);
+  expect(command.mock.calls.filter(([c]) => c.includes(prefix))).toHaveLength(4);
+});
+
 test("firmware scheduling cannot fall through to immediate install or overwrite another window", async () => {
   const t = tool("firmware_upgrade");
   const schema = z.object(t.inputSchema!);

@@ -10,7 +10,8 @@
 import { packageUpdateChannel } from "../core/schema";
 import {
   checkUpdates,
-  ignoreMissingDescription,
+  ignoreMissing,
+  packageCommand,
   unverifiedUpdateCheck,
   transferOptions,
   applyProgress,
@@ -45,6 +46,76 @@ import { invalidateCapabilities } from "../core/capability-cache";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import { parseKeyValues, parseRecords, parseRouterosDate } from "../core/routeros-parse";
 import { safe } from "../utils/safe-exec";
+import { isRouterOS6 } from "../core/routeros-v6";
+import { inspectArguments } from "./_checked-write";
+import { diagnosticPath, canWriteDiagnostic, writeDiagnosticFile } from "./_diagnostic-file";
+
+const packageOptions = {
+  ...transferOptions,
+  ignore_missing: ignoreMissing,
+  file: diagnosticPath
+    .optional()
+    .describe(
+      "Save one immediate progress sample on the router as a private .txt file. Verify the outcome with firmware_status.",
+    ),
+  append: z
+    .boolean()
+    .optional()
+    .describe("Append to an existing .txt file instead of creating a new file."),
+  confirm_file: z
+    .string()
+    .optional()
+    .describe("Repeat file exactly. For append add a space and append."),
+};
+
+/** Validate file output before other changes, then defer the single write until update checks pass. */
+async function prepareTransfer(
+  cmd: Cmd,
+  verb: "download" | "install",
+  a: z.infer<z.ZodObject<typeof packageOptions>>,
+  ctx: ToolContext,
+) {
+  const { file, append = false } = a;
+  if (!file) {
+    if (a.append !== undefined || a.confirm_file !== undefined)
+      return "Error: append and confirm_file require file.";
+    return applyProgress(cmd, a);
+  }
+  if (a.confirm_file !== file + (append ? " append" : ""))
+    return "Error: Confirm the exact progress filename and append mode.";
+  if (a.duration || a.interval || a.once === false || a.as_value)
+    return "Error: A progress file requires one text sample.";
+  const invalid = applyProgress(cmd, { ...a, once: true });
+  if (invalid) return invalid;
+  const action = `/system/package/update/${verb}`;
+  const legacy = await isRouterOS6(ctx);
+  const fields = legacy
+    ? new Set(["file", "append", "once", "without-paging"])
+    : await inspectArguments(action, ctx, true).catch(() => undefined);
+  const required = [
+    "file",
+    "once",
+    append && "append",
+    a.proplist && "proplist",
+    a.freeze_frame_interval && "freeze-frame-interval",
+    a.without_paging && "without-paging",
+  ];
+  if (required.some((key) => key && !fields?.has(key)))
+    return "Error: Package progress file options unavailable. No transfer started.";
+  if (!(await canWriteDiagnostic(file, append, ctx)))
+    return "Error: Check the progress file directory and mode. No transfer started.";
+  cmd.set("file", file).raw(append ? "append" : undefined);
+  return async () => {
+    const result = await writeDiagnosticFile(cmd, ctx, {
+      file,
+      append,
+      action,
+      legacy,
+      checks: [],
+    });
+    return `${result} Package completion unconfirmed. Verify firmware_status before retrying.`;
+  };
+}
 
 /** Parse `/system package print` into PackageInfo[]. */
 function parsePackages(raw: string): PackageInfo[] {
@@ -273,8 +344,7 @@ export const firmwareLifecycleTools: ToolModule = [
       "The download runs in the background on the device; re-run `firmware_status` to " +
       "verify the download completed. With progress options, return the requested sample instead of claiming packages are staged.",
     inputSchema: {
-      ...transferOptions,
-      ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
+      ...packageOptions,
       channel: packageUpdateChannel
         .optional()
         .describe(
@@ -284,12 +354,9 @@ export const firmwareLifecycleTools: ToolModule = [
     async handler(a, ctx) {
       const device = resolveDeviceName(ctx.device);
       ctx.info(`Staging firmware on '${device}'`);
-      const download = new Cmd("/system package update download").bool(
-        "ignore-missing",
-        a.ignore_missing,
-      );
-      const invalid = applyProgress(download, a);
-      if (invalid) return invalid;
+      const download = packageCommand("/system package update download", a.ignore_missing);
+      const save = await prepareTransfer(download, "download", a, ctx);
+      if (typeof save === "string") return save;
 
       if (a.channel) {
         const chResult = await executeMikrotikCommand(
@@ -323,6 +390,7 @@ export const firmwareLifecycleTools: ToolModule = [
         );
       }
 
+      if (save) return save();
       const dlResult = await executeMikrotikCommand(
         a.as_value ? download.jsonResult(true) : download.build(),
         ctx,
@@ -380,8 +448,7 @@ export const firmwareLifecycleTools: ToolModule = [
       "Requires `confirm=true`. Expect downtime. Verify the target version after reconnecting.",
     inputSchema: {
       confirm: z.boolean().describe("Must be true to execute the upgrade. Device will reboot."),
-      ...transferOptions,
-      ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
+      ...packageOptions,
       schedule_time: z.iso
         .time({ precision: 0 })
         .optional()
@@ -417,14 +484,11 @@ export const firmwareLifecycleTools: ToolModule = [
 
       if (a.schedule_date !== undefined && !a.schedule_time)
         return "Error: schedule_date requires schedule_time. No immediate installation requested.";
-      if (a.schedule_time && hasMonitorOptions(a))
+      if (a.schedule_time && (hasMonitorOptions(a) || a.file))
         return "Error: Scheduled installs cannot return progress. Omit sampling options.";
-      const installCommand = new Cmd("/system package update install").bool(
-        "ignore-missing",
-        a.ignore_missing,
-      );
-      const invalid = applyProgress(installCommand, a);
-      if (invalid) return invalid;
+      const installCommand = packageCommand("/system package update install", a.ignore_missing);
+      const save = await prepareTransfer(installCommand, "install", a, ctx);
+      if (typeof save === "string") return save;
       // Verify update is available
       const updateRaw = await safe("/system package update print", ctx);
       const updateInfo = parseUpdateInfo(updateRaw);
@@ -547,6 +611,11 @@ export const firmwareLifecycleTools: ToolModule = [
 
       // Execute the upgrade — this triggers a reboot
       ctx.info("Installing firmware update (device will reboot)");
+      if (save) {
+        const result = await save();
+        invalidateCapabilities(ctx.device);
+        return result;
+      }
       const install = await executeMikrotikCommand(
         a.as_value ? installCommand.jsonResult(true) : installCommand.build(),
         ctx,
