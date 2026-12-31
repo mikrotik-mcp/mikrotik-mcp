@@ -24,11 +24,36 @@ Container tools reject ambiguous targets and unsafe image-source combinations.
 Use exactly one `id` (stable `.id`), unique `name`, or exact `tag` for lifecycle
 operations. Start/remove and runtime-setting changes require confirmed stopped
 state. Writes are read back; timeouts remain unknown and are never blindly retried.
-`add_container` requires a name, VETH and root path in addition to one image source.
+
+Give [`add_container`](https://manual.mikrotik.com/docs/cli-reference/container/)
+one image source, a VETH and a dedicated root path. For a router-assigned
+name, omit `name`. RouterOS 7.17.2 requires this and generated a UUID in
+the lab. Version 7.25.3 used the archive basename. Follow up by the returned
+`id`. The tool checks the interface and root path on that exact row.
+If the ID is missing or the check fails, inspect the VETH and storage before
+another attempt. A copy still requires an explicit unique name.
+
+On 7.17.2 use `envlist` and `mounts`. For example, after checking the uploaded
+archive and storage, use the following arguments for `add_container`.
+
+```json
+{
+  "file": "service.tar",
+  "interface": "veth-service",
+  "root_dir": "disk1/service",
+  "start_on_boot": false
+}
+```
+
+Wait for `status=stopped` before editing runtime settings. Use `update_container`
+with the same ID. Version 7.17.2 has no editable name or restart policy.
+The copy and source replacement tools require safeguards unavailable there.
+
 Current mount creation uses `list`; `name` remains an explicit legacy alternative.
 Likewise `envlist`/`mounts` are legacy alternatives to `envlists`/`mountlists`;
-inspect the target schema before selecting syntax. `memory_high` (and its deprecated
-`ram_high` input alias) sends the actual RouterOS `memory-high` property.
+inspect the target schema before selecting syntax. For the router-wide
+`set_container_config`, either `memory_high` or `ram_high` writes `ram-high`
+on 7.17.2 and `memory-high` on current releases.
 
 Environment listing retrieves metadata without values. Container command logs omit
 arguments; default activity-history redaction masks env/value/command fields, and

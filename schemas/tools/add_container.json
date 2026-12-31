@@ -224,9 +224,9 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "name": {
+      "description": "Unique name. Omit on RouterOS 7.17.2. Required with copy_from.",
       "type": "string",
-      "minLength": 1,
-      "description": "Unique name for read-back and ambiguous-write recovery"
+      "minLength": 1
     },
     "remote_image": {
       "description": "Reviewed architecture-compatible image with pinned version/digest",
@@ -239,5 +239,5 @@
       "minLength": 1
     }
   },
-  "required": ["interface", "root_dir", "name"]
+  "required": ["interface", "root_dir"]
 }

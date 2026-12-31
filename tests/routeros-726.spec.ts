@@ -12297,3 +12297,84 @@ test("filter resets require a chain and adlist resets cannot enable a list or by
   expect(await reset(ad, { url, disabled: true })).toContain("Duplicate");
   expect(command.mock.calls[0][0]).toContain('and .id!="*1"');
 });
+
+test("container creation without a name verifies the assigned ID, interface, storage and DNS", async () => {
+  const args = { interface: "veth1", root_dir: "disk/one", file: "a.tar", dns: "192.0.2.53" };
+  for (const minor of [17, 25]) {
+    version.minor = minor;
+    version.patch = minor === 17 ? 2 : 3;
+    command
+      .mockReset()
+      .mockResolvedValueOnce("*F\r\n")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("name=assigned");
+    const result = await run("add_container", args);
+    expect(result).toContain("id=*F");
+    expect(result).toContain("name=assigned");
+    const [create, check, read] = command.mock.calls.map(([text]) => text);
+    expect(create).toMatch(/^:put \[\/container add .*\]$/);
+    expect(create).not.toContain("name=");
+    expect(check).toContain(".id=*F and interface=veth1");
+    expect(check).toContain("root-dir=disk/one or root-dir=/disk/one");
+    expect(check).toContain("and dns=192.0.2.53");
+    expect(read).toContain("where .id=*F");
+    expect(command).toHaveBeenCalledTimes(3);
+  }
+});
+
+test("an ambiguous or mismatched auto-name receipt never triggers another add or a guessed lookup", async () => {
+  const args = { interface: "veth1", root_dir: "disk/one", remote_image: "example:1" };
+  for (const receipt of ["", "2", "*A\n*B", "*B; private", "*C"]) {
+    command.mockReset().mockResolvedValueOnce(receipt).mockResolvedValueOnce("0");
+    const result = await run("add_container", args);
+    expect(result).toContain("Do not repeat add");
+    expect(result).not.toContain("private");
+    expect(command).toHaveBeenCalledTimes(receipt === "*C" ? 2 : 1);
+    expect(command.mock.calls.filter(([text]) => text.includes("/container add"))).toHaveLength(1);
+  }
+  command.mockReset().mockRejectedValueOnce(new Error("cmd=private"));
+  await expect(run("add_container", args)).rejects.toThrow(/outcome UNKNOWN/);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("7.17.2 uses the generated container name and cannot silently ignore requested settings", async () => {
+  const args = { interface: "veth1", root_dir: "disk/one", file: "a.tar" };
+  expect(await run("add_container", { ...args, copy_from: "*A" })).toContain("unique name");
+  version.minor = 17;
+  version.patch = 2;
+  for (const fields of [
+    { name: "custom" },
+    { envlists: "env" },
+    { mountlists: "data" },
+    { privileged: false },
+    { restart_policy: "always" },
+  ])
+    expect(await run("add_container", { ...args, ...fields })).toContain("Error:");
+  for (const fields of [
+    { new_name: "changed" },
+    { restart_interval: "5s" },
+    { file: "new.tar", confirm_image_source: true },
+  ])
+    expect(await run("update_container", { id: "*A", ...fields })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("7.17.2 edits a stopped container without reading or injecting a missing restart policy", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  command
+    .mockResolvedValueOnce("1\n*A")
+    .mockResolvedValueOnce("confirmed-stopped")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("status=stopped");
+  const args = { id: "*A", hostname: "next", envlist: "env", mounts: "data" };
+  expect(await run("update_container", args)).toContain("update accepted");
+  const calls = command.mock.calls.map(([text]) => text);
+  expect(calls[1]).toContain("confirmed-stopped");
+  expect(calls[2]).toBe("/container set numbers=*A envlist=env mounts=data hostname=next");
+  expect(calls.join(" ")).not.toContain("restart-policy");
+  expect(calls[3]).toContain("where .id=*A");
+  command.mockReset().mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("not-confirmed-stopped");
+  await expect(run("update_container", args)).rejects.toThrow("not confirmed fully stopped");
+  expect(command).toHaveBeenCalledTimes(2);
+});

@@ -87010,7 +87010,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Copy with copy_from only from a stopped, unprivileged container without custom resources or command overrides. Supply a new name, disabled unused VETH, new relative root_dir, trusted archive or registry image and optional comment. Copies disable autostart and automatic restarts. Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
+      "description": "Copy with copy_from only from a stopped, unprivileged container without custom resources or command overrides. Supply a new name, disabled unused VETH, new relative root_dir, trusted archive or registry image and optional comment. Copies disable autostart and automatic restarts. Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, VETH and dedicated root_dir. Omit name to let RouterOS assign it. This is mandatory on 7.17.2. Follow up by the returned stable ID. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -87236,9 +87236,9 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "name": {
+            "description": "Unique name. Omit on RouterOS 7.17.2. Required with copy_from.",
             "type": "string",
-            "minLength": 1,
-            "description": "Unique name for read-back and ambiguous-write recovery"
+            "minLength": 1
           },
           "remote_image": {
             "description": "Reviewed architecture-compatible image with pinned version/digest",
@@ -87251,7 +87251,7 @@
             "minLength": 1
           }
         },
-        "required": ["interface", "root_dir", "name"]
+        "required": ["interface", "root_dir"]
       }
     },
     {
@@ -87263,7 +87263,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
+      "description": "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. On 7.17.2 use envlist and mounts. Renames, restart policy and guarded image changes are unavailable there. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

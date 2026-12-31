@@ -199,8 +199,11 @@ export async function requireStopped(
     );
 }
 
-/** Never retry ambiguous writes or expose a transport error that embeds a secret. */
-export async function containerWrite(command: string, ctx: ToolContext): Promise<void> {
+/** Only a stable row ID may leave the write path. Replies and transport errors can embed secrets. */
+export async function containerWrite(
+  command: string,
+  ctx: ToolContext,
+): Promise<string | undefined> {
   let result: string;
   try {
     result = await executeMikrotikCommand(command, ctx);
@@ -214,6 +217,8 @@ export async function containerWrite(command: string, ctx: ToolContext): Promise
     throw new Error(
       "Container write rejected by RouterOS. Inspect supported fields and permissions before retrying. Raw reply omitted to protect credentials.",
     );
+  const id = parseItemId(result);
+  return id?.startsWith("*") ? id : undefined;
 }
 
 /** A read-back failure after a write must not invite an automatic replay. */

@@ -338,6 +338,30 @@ function validateSettings(a: Record<string, unknown>): void {
       throw new Error(`Choose either ${current} or ${legacy}, not both.`);
   }
 }
+// Settings shared by add and set on 7.17.2. Creation also takes a source and root path.
+const containerSettings7172 = new Set([
+  "cmd",
+  "comment",
+  "dns",
+  "domain_name",
+  "entrypoint",
+  "envlist",
+  "hostname",
+  "interface",
+  "logging",
+  "mounts",
+  "start_on_boot",
+  "stop_signal",
+  "user",
+  "workdir",
+]);
+function unsupportedSetting7172(keys: string[]) {
+  const key = keys.find((k) => !containerSettings7172.has(k));
+  if (!key) return;
+  const alternative =
+    key === "envlists" ? " Use envlist." : key === "mountlists" ? " Use mounts." : "";
+  return `Error: RouterOS 7.17.2 does not support ${key}.${alternative}`;
+}
 function settings(cmd: Cmd, a: Record<string, unknown>): string {
   for (const [input, property] of Object.entries(fields))
     if (a[input] !== undefined) cmd.set(property, a[input] as string);
@@ -356,6 +380,8 @@ async function verifyContainerSettings(
   a: {
     name?: string;
     new_name?: string;
+    interface?: string;
+    root_dir?: string;
     privileged?: boolean;
     dns?: string;
     hosts?: string;
@@ -396,6 +422,7 @@ async function verifyContainerSettings(
     "healthcheck_retries",
   ] as const;
   if (
+    !(id && a.root_dir) &&
     a.new_name === undefined &&
     a.privileged !== false &&
     keys.every((key) => a[key] === undefined)
@@ -405,6 +432,18 @@ async function verifyContainerSettings(
     id ? ".id" : "name",
     id ?? a.name!,
   );
+  if (id && a.root_dir && a.interface) {
+    // The old package keeps the supplied root. Current versions prepend a slash.
+    const root = mountPath(a.root_dir);
+    verify
+      .raw("and")
+      .set("interface", a.interface)
+      .raw("and (")
+      .set("root-dir", a.root_dir)
+      .raw("or")
+      .set("root-dir", root)
+      .raw(")");
+  }
   if (a.new_name !== undefined) verify.raw("and").set("name", a.new_name);
   if (a.privileged === false) verify.raw("and privileged=no");
   for (const key of keys) {
@@ -414,11 +453,11 @@ async function verifyContainerSettings(
   return (await containerReadBack(verify.build(), ctx)).trim() === "1";
 }
 
-const detailCommand = (id: string, ctx: ToolContext): string =>
+const detailCommand = (value: string, ctx: ToolContext, selector: ".id" | "name" = ".id"): string =>
   new Cmd("/container print detail")
     .set("proplist", containerColumns(ctx))
     .raw("where")
-    .set(".id", id)
+    .set(selector, value)
     .build();
 const vethAddress = z.union([z.cidrv4(), z.cidrv6()]);
 
@@ -905,7 +944,7 @@ const deviceTools: ToolModule = [
     title: "Add Container",
     annotations: WRITE,
     description:
-      "Copy with copy_from only from a stopped, unprivileged container without custom resources or command overrides. Supply a new name, disabled unused VETH, new relative root_dir, trusted archive or registry image and optional comment. Copies disable autostart and automatic restarts. Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
+      "Copy with copy_from only from a stopped, unprivileged container without custom resources or command overrides. Supply a new name, disabled unused VETH, new relative root_dir, trusted archive or registry image and optional comment. Copies disable autostart and automatic restarts. Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, VETH and dedicated root_dir. Omit name to let RouterOS assign it. This is mandatory on 7.17.2. Follow up by the returned stable ID. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
     inputSchema: {
       ...derivedFields,
       ...runtimeSettings,
@@ -914,7 +953,9 @@ const deviceTools: ToolModule = [
       copy_from: addSelectors.copy_from.describe(
         "Stable ID of a reviewed stopped container. Copies settings, not the current filesystem.",
       ),
-      name: textValue.describe("Unique name for read-back and ambiguous-write recovery"),
+      name: textValue
+        .optional()
+        .describe("Unique name. Omit on RouterOS 7.17.2. Required with copy_from."),
       interface: textValue.describe("Previously configured VETH"),
       root_dir: textValue.describe("Dedicated root path on verified storage"),
       remote_image: textValue
@@ -927,27 +968,36 @@ const deviceTools: ToolModule = [
     async handler(a, ctx) {
       if (Boolean(a.remote_image) === Boolean(a.file))
         throw new Error("Provide exactly one image source: remote_image OR file.");
-      if (!a.name || !a.interface || !a.root_dir)
-        throw new Error("Provide name, interface and root_dir.");
       validateSettings(a);
-      await requireFreeContainerName(a.name, ctx);
-      if (a.copy_from) return copyContainer(a, ctx);
+      if (a.copy_from && !a.name) return "Error: Supply a unique name with copy_from.";
+      if (isRouterOS7172(await routerOSVersion(ctx.device))) {
+        if (a.name || a.copy_from)
+          return "Error: RouterOS 7.17.2 assigns the container name. Omit name and copy_from.";
+        const unsupported = unsupportedSetting7172(
+          Object.keys(a).filter((key) => !["root_dir", "remote_image", "file"].includes(key)),
+        );
+        if (unsupported) return unsupported;
+      }
+      if (a.name) {
+        await requireFreeContainerName(a.name, ctx);
+        if (a.copy_from) return copyContainer({ ...a, name: a.name }, ctx);
+      }
       const cmd = new Cmd("/container add")
-        .set("name", a.name)
+        .opt("name", a.name)
         .opt("remote-image", a.remote_image)
         .opt("file", a.file);
-      await containerWrite(settings(cmd, a), ctx);
-      if (!(await verifyContainerSettings(a, ctx)))
-        return "Error: Container settings unconfirmed. Inspect runtime settings, restart policy and privileges before retrying.";
+      const write = settings(cmd, a);
+      const receipt = await containerWrite(a.name ? write : `:put [${write}]`, ctx);
+      const id = a.name ? undefined : receipt;
+      if (!a.name && !id)
+        return "Error: Container add returned no stable ID. Inspect the VETH and root path. Do not repeat add.";
+      if (!(await verifyContainerSettings(a, ctx, id)))
+        return `Error: Container settings unconfirmed${id ? ` for ${id}` : ""}. Inspect identity, runtime settings, restart policy and privileges. Do not repeat add.`;
       const readback = await containerReadBack(
-        new Cmd("/container print detail")
-          .set("proplist", containerColumns(ctx))
-          .raw("where")
-          .set("name", a.name)
-          .build(),
+        detailCommand(id ?? a.name!, ctx, id ? ".id" : "name"),
         ctx,
       );
-      return `Container add accepted; extraction is asynchronous. Inspect the observed state before start; do not repeat add.\n\n${readback}`;
+      return `Container add accepted; extraction is asynchronous. Inspect the observed state before start; do not repeat add.\n\n${id ? `id=${id}\n` : ""}${readback}`;
     },
   }),
   defineTool({
@@ -955,7 +1005,7 @@ const deviceTools: ToolModule = [
     title: "Update Container",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
+      "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. On 7.17.2 use envlist and mounts. Renames, restart policy and guarded image changes are unavailable there. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
     inputSchema: {
       ...derivedFields,
       ...runtimeSettings,
@@ -981,6 +1031,13 @@ const deviceTools: ToolModule = [
         (key) => a[key] !== undefined,
       );
       if (a.new_name !== undefined) changes.push("new_name");
+      const legacy = isRouterOS7172(await routerOSVersion(ctx.device));
+      if (legacy) {
+        const unsupported = unsupportedSetting7172(changes);
+        if (unsupported) return unsupported;
+        if (a.file || a.remote_image || a.confirm_image_source)
+          return "Error: RouterOS 7.17.2 cannot verify the required image source safeguards.";
+      }
       if (a.file || a.remote_image || a.confirm_image_source) {
         if (
           changes.length ||
@@ -995,9 +1052,15 @@ const deviceTools: ToolModule = [
       if (!changes.length) return "No updates specified.";
       // With a positive interval even editing a comment can silently set restart-policy=always.
       const current = { ...a };
-      const id = await target(a, ctx, (policy) => {
-        current.restart_policy ??= policy;
-      });
+      const id = await target(
+        a,
+        ctx,
+        legacy
+          ? undefined
+          : (policy) => {
+              current.restart_policy ??= policy;
+            },
+      );
       if (changes.some((key) => !["logging", "comment", "start_on_boot"].includes(key)))
         await requireStopped(id, ctx);
       if (a.new_name !== undefined) await requireFreeContainerName(a.new_name, ctx);
