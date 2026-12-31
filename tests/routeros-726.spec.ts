@@ -4471,6 +4471,8 @@ test("dedicated set discovery agrees with audited selectors and tool schemas", a
 });
 
 test.each([
+  ["configuration.chains", "chains", "0,7"],
+  ["configuration.tx-chains", "configuration_tx_chains", "4,6"],
   ["aaa.password-format", "aaa_password_format", "MAC"],
   ["configuration.manager", "configuration_manager", "capsman-or-local"],
   ["security.multi-passphrase-group", "security_multi_passphrase_group", "staff"],
@@ -4498,6 +4500,133 @@ test.each([
   expect(command.mock.calls.at(-1)?.[0]).toContain(
     `/interface wifi unset numbers=*A value-name=${field}`,
   );
+});
+
+test.each([
+  [17, 2],
+  [25, 3],
+  [26, 0],
+])(
+  "Wi-Fi reset on 7.%i.%i retains name checks without resending the name on 7.17.2",
+  async (minor, patch) => {
+    version.minor = minor;
+    version.patch = patch;
+    const menu = "/interface/wifi";
+    const id = "*A",
+      properties = { name: "lab", disabled: true, "configuration.chains": "0,7" };
+    const row = {
+      ...properties,
+      ".id": id,
+      running: false,
+      dynamic: false,
+      "configuration.chains": ["0", "7"],
+    };
+    command.mockImplementation(async (c) => {
+      if (c.includes("/console inspect"))
+        return "self reset cmd\nchild numbers arg\nchild name arg\nchild disabled arg\nchild configuration.chains arg\nchild security.passphrase arg\nchild security.eap-password arg";
+      if (c.includes(" get number=")) return JSON.stringify(row);
+      if (c.includes(" reset numbers=")) return "";
+      throw new Error(c);
+    });
+    const req = { menu, id, properties };
+    const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", req)));
+    expect(plan.command).toContain('and name="lab"');
+    const result = await run("reset_routeros_properties", {
+      ...req,
+      confirm_target: plan.confirm_target,
+    });
+    expect(result).toContain("verified");
+    const write = command.mock.calls.find(([c]) => c.includes(" reset numbers="))![0];
+    expect(write).toContain('and name="lab"');
+    expect(write.split(" reset numbers=")[1]!.includes(" name=lab")).toBe(minor !== 17);
+  },
+);
+
+test("Wi-Fi chain lists preserve explicit empty arrays separately from inherited masks", async () => {
+  const iface = { driver: "wifi", name: "lab" };
+  const empty = { chains: "", configuration_tx_chains: "" };
+  await run("create_wireless_interface", {
+    ...iface,
+    ...empty,
+    disabled: true,
+    master_interface: "wifi1",
+  });
+  await run("update_wireless_interface", { ...iface, ...empty });
+  await run("update_wireless_interface", { ...iface, unset: Object.keys(empty) });
+  const writes = command.mock.calls
+    .map(([c]) => c)
+    .filter((c) => c.includes(" add ") || c.includes(" set "));
+  expect(writes).toHaveLength(3);
+  for (const cmd of writes.slice(0, 2))
+    expect(cmd).toContain('configuration.chains="" configuration.tx-chains=""');
+  expect(writes[2]).toContain("!configuration.chains !configuration.tx-chains");
+});
+test("Wi-Fi profiles validate array indices and installation before writing", async () => {
+  const menu = "/interface/wifi/configuration";
+  for (const properties of [{ chains: "0,8" }, { "tx-chains": "0,,1" }, { installation: "any" }]) {
+    expect(
+      await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+    ).toMatch(/^Error:/);
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { name: "lab", ...properties },
+      }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command.mock.calls.some(([c]) => / (add|set) /.test(c))).toBe(false);
+});
+test("7.17.2 guards Wi-Fi profile, interface and access overrides before sending any changes", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const iface = { driver: "wifi", name: "lab" };
+  const menu = "/interface/wifi";
+  for (const [name, args] of [
+    ["create_wireless_interface", { ...iface, mld_name: "mld1" }],
+    ["update_wireless_interface", { ...iface, channel_afc: false }],
+    ["update_wireless_interface", { ...iface, configuration_max_clients: 12 }],
+    ["update_wireless_interface", { ...iface, unset: ["steering-transition-time"] }],
+    [
+      "create_wireless_access_list",
+      { driver: "wifi", mac: "02:00:00:00:11:22", action: "reject", days: "sun" },
+    ],
+    [
+      "create_wireless_security_profile",
+      { driver: "wifi", name: "test", authentication: "owe", beacon_protection: "enabled" },
+    ],
+    [
+      "edit_routeros_item",
+      { menu, id: "*A", confirm_target: `${menu} *A`, unset: ["security.beacon-protection"] },
+    ],
+  ] as const)
+    expect(await run(name, args)).toContain("7.17.2");
+  for (const [section, field, val] of [
+    ["channel", "reselect-time", "01:00"],
+    ["configuration", "hw-protection-mode", "none"],
+    ["configuration", "steering.transition-time", "5s"],
+    ["configuration", "channel.preamble-puncturing", false],
+    ["steering", "2g-probe-delay", false],
+    ["interworking", "realms-raw", "test"],
+    ["datapath", "traffic-processing", "on-cap"],
+    ["security", "beacon-protection", "disabled"],
+  ] as const) {
+    const path = `${menu}/${section}`;
+    const result = await run("edit_routeros_item", {
+      menu: path,
+      id: "*A",
+      confirm_target: `${path} *A`,
+      properties: { [field]: val },
+    });
+    expect(result, field).toContain("7.17.2");
+  }
+  expect(command.mock.calls.some(([c]) => / (add|set|unset) /.test(c))).toBe(false);
+  await run("update_wireless_interface", {
+    driver: "wireless",
+    name: "wlan1",
+    hw_protection_mode: "none",
+  });
+  expect(command.mock.calls.some(([c]) => c.includes(" hw-protection-mode=none"))).toBe(true);
 });
 
 test.each([

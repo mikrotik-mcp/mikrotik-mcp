@@ -868,7 +868,7 @@ For legacy systems:
         return "Error: Select driver wifi or wireless when copying by .id.";
       if (a.copy_from && a.driver === "wifi" && !a.disabled)
         return "Error: Stage a Wi-Fi security profile copy with disabled=true.";
-      const unsupported = await wifiVersionError(ctx, a);
+      const unsupported = await wifiVersionError(ctx, a, [], "/interface/wifi/security");
       if (unsupported) return unsupported;
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path)
@@ -1116,6 +1116,10 @@ For legacy systems:
         (wifiAccess.supplied(a) || a.action === "query-radius" || a.vlan_id === "none")
       )
         return "Error: Modern access options require Wi-Fi.";
+      if (modern && a.days !== undefined) {
+        const unsupported = await wifiVersionError(ctx, a, [], "/interface/wifi/access-list");
+        if (unsupported) return unsupported;
+      }
       accessOptions.append(cmd, a);
       (modern ? wifiAccess : legacyAccess).append(cmd, a);
       if (a.copy_from) {

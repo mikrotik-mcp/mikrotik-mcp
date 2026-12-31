@@ -24710,8 +24710,7 @@
           },
           "chains": {
             "type": "string",
-            "minLength": 1,
-            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+            "description": "Comma-separated radio chain indices 0..7. An empty string stores an empty list. Use unset to inherit."
           },
           "country": {
             "type": "string",
@@ -24797,8 +24796,7 @@
           },
           "configuration_tx_chains": {
             "type": "string",
-            "minLength": 1,
-            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+            "description": "Comma-separated radio chain indices 0..7. An empty string stores an empty list. Use unset to inherit."
           },
           "tx_power": {
             "type": "integer",
@@ -26826,8 +26824,7 @@
           },
           "chains": {
             "type": "string",
-            "minLength": 1,
-            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+            "description": "Comma-separated radio chain indices 0..7. An empty string stores an empty list. Use unset to inherit."
           },
           "country": {
             "type": "string",
@@ -26913,8 +26910,7 @@
           },
           "configuration_tx_chains": {
             "type": "string",
-            "minLength": 1,
-            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+            "description": "Comma-separated radio chain indices 0..7. An empty string stores an empty list. Use unset to inherit."
           },
           "tx_power": {
             "type": "integer",

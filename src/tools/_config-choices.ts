@@ -425,6 +425,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       width: wifiWidth.options,
     },
     "/interface/wifi/configuration": {
+      installation: ["indoor", "outdoor"],
       manager: ["capsman", "capsman-or-local", "easymesh", "local"],
       ...wifiChannel,
       ...wifiInterworking,

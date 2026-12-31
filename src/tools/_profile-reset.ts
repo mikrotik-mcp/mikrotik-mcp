@@ -691,7 +691,7 @@ export async function profileReset(
         if (
           menu === "/interface/wifi/network/radio" ||
           (menu.startsWith("/interface/wifi") &&
-            (k === "configuration.distance" || k === "distance"))
+            (k === "configuration.distance" || k === "distance" || k.endsWith("chains")))
         )
           return assignmentMatches(k, row[k], v);
         return caps ? capsMatches(k, row[k], v) : matches(k, row[k], v);

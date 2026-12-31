@@ -72,7 +72,9 @@ function list(choices: string[], allowEmpty = false) {
     .describe(`Comma-separated values from ${choices.join(", ")}`);
 }
 export const wifiDays = list(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]);
-const chains = list(["0", "1", "2", "3", "4", "5", "6", "7"]);
+export const wifiChains = list(["0", "1", "2", "3", "4", "5", "6", "7"], true).describe(
+  "Comma-separated radio chain indices 0..7. An empty string stores an empty list. Use unset to inherit.",
+);
 const htMcs = value.regex(/^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$/);
 const vhtOptions = ["none", "mcs0-7", "mcs0-8", "mcs0-9"];
 const vhtMcs = list(vhtOptions);
@@ -520,7 +522,7 @@ const modern = cliOptions(
     configuration: value,
     "configuration.antenna-gain": gain,
     "configuration.beacon-interval": wifiBeacon,
-    "configuration.chains": chains,
+    "configuration.chains": wifiChains,
     "configuration.country": value,
     "configuration.distance": wifiDistance,
     "configuration.dtim-period": uint.min(1).max(255),
@@ -534,7 +536,7 @@ const modern = cliOptions(
     "configuration.qos-classifier": z.enum(["dscp-high-3-bits", "priority"]),
     "configuration.ssid": wifiSsid,
     "configuration.station-roaming": z.boolean(),
-    "configuration.tx-chains": chains,
+    "configuration.tx-chains": wifiChains,
     "configuration.tx-power": power,
     datapath: value,
     "datapath.batman-adv": value,
@@ -833,20 +835,58 @@ export const wirelessSettings = {
 };
 type Settings = z.infer<z.ZodObject<typeof wirelessSettings>>;
 
-// Dedicated tools use snake_case, generic rows use RouterOS dotted names.
+// The same profile fields disappear from add, set and reset on CHR 7.17.2.
+const missingProfiles7172: Record<string, string[]> = {
+  channel: ["afc", "deprioritize-unii-3-4", "preamble-puncturing", "reselect-time"],
+  datapath: ["traffic-processing"],
+  interworking: ["3gpp-info-raw", "realms-raw"],
+  security: ["beacon-protection"],
+  steering: [
+    "2g-probe-delay",
+    "transition-request-count",
+    "transition-request-period",
+    "transition-threshold",
+    "transition-threshold-time",
+    "transition-time",
+  ],
+};
+const missingOverrides7172 = Object.entries(missingProfiles7172).flatMap(([group, fields]) =>
+  fields.map((k) => `${group}.${k}`),
+);
+const missingWifi7172: Record<string, string[]> = {
+  ...missingProfiles7172,
+  configuration: [...missingOverrides7172, "hw-protection-mode", "max-clients"],
+  wifi: [
+    ...missingOverrides7172,
+    "configuration.hw-protection-mode",
+    "configuration.max-clients",
+    "mld-interface",
+    "mld-name",
+  ],
+  cap: ["mld-datapath", "mld-static"],
+  provisioning: ["multi-link-mode", "supported-hw-caps"],
+  "access-list": ["days"],
+};
+
+/** Match both dedicated input aliases and native CLI properties before changing a radio. */
 export async function wifiVersionError(
   ctx: { device?: string },
   fields: Record<string, unknown>,
   unset: string[] = [],
+  menu = "/interface/wifi",
 ) {
   if (Number(fields.mtu) > Number(fields.l2mtu)) return "Error: Radio MTU cannot exceed L2MTU.";
-  if (
-    ["steering_transition_threshold", "steering.transition-threshold", "transition-threshold"].some(
-      (k) => fields[k] !== undefined || unset.includes(k),
-    ) &&
-    isRouterOS7172(await routerOSVersion(ctx.device))
-  )
-    return "Error: RouterOS 7.17.2 lacks transition-threshold.";
+  if (menu === "/interface/wifi" || menu.startsWith("/interface/wifi/")) {
+    const unavailable = missingWifi7172[menu.split("/").at(-1)!];
+    const missing = menu.startsWith("/interface/wifi/network")
+      ? menu
+      : unavailable &&
+        [...Object.keys(fields).filter((k) => fields[k] !== undefined), ...unset]
+          .map((k) => modern.names.get(k.replaceAll("-", "_")) ?? k.replaceAll("_", "-"))
+          .find((k) => unavailable.includes(k));
+    if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))
+      return `Error: RouterOS 7.17.2 lacks ${missing}. No change sent.`;
+  }
   const cost = fields.wds_default_cost ?? fields["wds-default-cost"];
   if (cost !== undefined) return bridgePortCostError(ctx, cost);
   const width = fields.channel_width ?? fields["channel.width"] ?? fields.width;
@@ -932,6 +972,9 @@ export function applyWirelessSettings(
     .bool("disabled", a.disabled)
     .opt("comment", a.comment)
     .unset(unset, driver.names);
+  // Cmd.opt skips "", but RouterOS distinguishes an empty array from an inherited mask.
+  if (wifi && a.chains === "") cmd.set("configuration.chains", "");
+  if (wifi && a.configuration_tx_chains === "") cmd.set("configuration.tx-chains", "");
   if (a.wifi_passphrase || a.wifi_eap_password) {
     if (!wifi || !a.disabled || unset?.length)
       return "Error: Stage inline Wi-Fi credentials with disabled=true and without unset.";

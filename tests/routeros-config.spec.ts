@@ -6094,6 +6094,27 @@ test("CMR rejects pending devices, conflicting node references and incomplete ne
     }),
   ).toContain("node2");
 });
+test.each(["/interface/wifi", "/interface/wifi/configuration"])(
+  "%s reset distinguishes reordered and empty radio chain masks from missing overrides",
+  async (menu) => {
+    const prefix = menu.endsWith("/wifi") ? "configuration." : "";
+    const id = "*A",
+      base = { name: "lab", disabled: true };
+    const row = { ...base, ".id": id, managed: false, running: false };
+    const saved = { ...row, [`${prefix}chains`]: ["0", "7"], [`${prefix}tx-chains`]: [] };
+    const request = {
+      menu,
+      id,
+      properties: { ...base, [`${prefix}chains`]: "7,0", [`${prefix}tx-chains`]: "" },
+    };
+    profileRead(menu, row, saved);
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    expect(await run(resetTool, apply)).toContain("verified");
+    profileRead(menu, row, { ...saved, [`${prefix}tx-chains`]: undefined });
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+  },
+);
 test.each(["/cmr/wifi/radio", "/interface/wifi/network/radio"])(
   "%s verifies normalized radio units and masks, and detects an unexpected distance",
   async (menu) => {

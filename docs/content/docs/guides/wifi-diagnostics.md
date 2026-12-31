@@ -95,6 +95,16 @@ also work). Only `apply=true` requests tuning. Keep `freq` and `use` in the
 column list and add `nf` for the noise floor. On both drivers, the optional
 `freeze_frame_interval_ms` ranges from 20 ms to the survey duration.
 
+## Set Wi-Fi radio chains
+
+Check the [radio capabilities](https://manual.mikrotik.com/docs/wireless/wifi/) and keep a wired management connection. On the Wi-Fi driver, use `chains` for receive chains and `configuration_tx_chains` for transmit chains in `create_wireless_interface` or `update_wireless_interface`. For a [configuration profile](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/configuration/), use `chains` and `tx-chains` in `properties`. Choose supported indices from 0 through 7, for example `"0,1"`.
+
+RouterOS sorts these lists. An empty string stores an empty list and can disrupt connectivity. To inherit settings on an existing [Wi-Fi interface](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/), use `unset: ["chains", "configuration_tx_chains"]`. For profile installation choose `indoor` or `outdoor`, or unset it to restore the default.
+
+Use `describe_routeros_fields` with `live: true` to check the selected operation. On CHR 7.17.2, 7.25.3 and 7.26rc4, the Wi-Fi driver rejected `rx-chains`, `guard-interval` and `max-sta-count` despite their appearance in the CLI reference. Only the two later versions accepted `max-clients` in these tests. A successful readback on an unbound radio verifies stored settings only.
+
+For `reset_routeros_properties`, supply the current name and `disabled: true`. Review the preview first. Omitted overrides can be lost. On 7.17.2 the tool checks the interface name before and after the reset and omits the redundant name assignment that causes RouterOS to reject the command.
+
 ## Manage security profiles
 
 Use `set_wireless_security_profile(interface_name, security_profile)` to assign a

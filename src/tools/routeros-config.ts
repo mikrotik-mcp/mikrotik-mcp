@@ -390,6 +390,7 @@ import {
   wifiVersionError,
   capsModes,
   capsRateFields,
+  wifiChains,
   wifiDistance,
   wifiMacCaching,
   wifiInterimUpdate,
@@ -1245,12 +1246,7 @@ const capsChannelFields = {
       ),
   ),
 };
-const chainList = scalarText(
-  z
-    .string()
-    .regex(/^(?:[0-7](?:,[0-7])*)?$/)
-    .describe("Use comma-separated chain indices from 0 to 7."),
-);
+const chainList = scalarText(wifiChains);
 const wifiRadioFields = {
   "configuration.distance": wifiDistance,
   "configuration.chains": chainList,
@@ -2082,7 +2078,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/cmr/layout/node": { x: signedField, y: signedField },
   "/cmr/wifi/radio": wifiRadioFields,
   "/interface/wifi/network/radio": wifiRadioFields,
-  "/interface/wifi": { ...wifiOverrides, "configuration.distance": wifiDistance },
+  "/interface/wifi": {
+    ...wifiOverrides,
+    "configuration.distance": wifiDistance,
+    "configuration.chains": chainList,
+    "configuration.tx-chains": chainList,
+  },
   "/interface/wifi/datapath": wifiDatapath,
   "/interface/wifi/interworking": wifiInterworking,
   "/interface/wifi/steering": wifiSteering,
@@ -2090,7 +2091,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/wireless/interworking-profiles": wanRates,
   "/cmr/wifi": wifiTiming,
   "/interface/wifi/network": wifiProfile,
-  "/interface/wifi/configuration": { ...wifiProfile, distance: wifiDistance },
+  "/interface/wifi/configuration": {
+    ...wifiProfile,
+    distance: wifiDistance,
+    chains: chainList,
+    "tx-chains": chainList,
+  },
   "/interface/wifi/aaa": {
     "mac-caching": scalarText(wifiMacCaching),
     "interim-update": scalarText(wifiInterimUpdate),
@@ -4405,7 +4411,7 @@ async function applyFields(
     menu.startsWith("/interface/wifi/") ||
     menu === "/cmr/wifi/radio"
   )
-    return wifiVersionError(ctx, changes, unset);
+    return wifiVersionError(ctx, changes, unset, menu);
 }
 
 /** Read the new path and service flags before reporting a database change as verified. */
@@ -4880,7 +4886,6 @@ async function exists(
 const unsetSince726: Partial<Record<string, string[]>> = {
   "/interface/bonding": ["esi"],
   "/interface/ethernet/switch/port": ["egress-rate", "ingress-rate"],
-  "/interface/wifi": ["datapath.batman-adv"],
   "/interface/wireguard/peers": ["client-address", "client-allowed-address", "client-dns"],
   "/tool/netwatch": ["http-host", "http-path", "sni", "thr-fail-count", "thr-resolve-time"],
 };
@@ -4908,6 +4913,10 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     return "Error: RouterOS cannot clear layer-dir on an extracted container. Set the path when creating the container.";
   if (new Set(keys).size !== keys.length || keys.some((key) => !allowed.includes(key)))
     return "Error: Select distinct unset fields from the menu preview.";
+  if (menu === "/interface/wifi") {
+    const error = await wifiVersionError(ctx, {}, keys, menu);
+    if (error) return error;
+  }
   if (
     menu === "/tool/netwatch" &&
     netwatchEarlyFields.some((k) => keys.includes(k)) &&
@@ -6228,12 +6237,17 @@ export const routerConfigTools: ToolModule = [
         if (error) return error;
       }
       if (keys.length || menu === selectRule) {
+        // 7.17.2 rejects Wi-Fi reset with name=. Keep the name in the identity guard and readback.
+        const overrides =
+          menu === "/interface/wifi" && isRouterOS7172(await routerOSVersion(ctx.device))
+            ? Object.fromEntries(Object.entries(properties).filter(([key]) => key !== "name"))
+            : properties;
         const problem = await applyFields(
           ctx,
           menu,
           cmd,
           spec,
-          properties,
+          overrides,
           [],
           menu === flowMenu || menu === "/ip/pool" ? id : undefined,
         );
