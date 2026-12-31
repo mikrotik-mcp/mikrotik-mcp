@@ -184,11 +184,11 @@ Permanently deletes a User Manager service/billing profile (`/user-manager profi
 
 Creates a user-profile assignment in User Manager (`/user-manager user-profile add`) — links an existing service profile plan to a specific user so the user inherits the plan's limits (rate, transfer, validity). Both `user` and `profile` must already exist; to create a user use add_user_manager_user; to create a profile use add_user_manager_profile. To view existing assignments use list_user_manager_user_profiles.
 
-| Parameter   | Required | Definition                                                                                                                                                           |
-| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `user`      | Yes      | User to assign the profile to `{"type":"string"}`                                                                                                                    |
-| `profile`   | Yes      | Profile to assign `{"type":"string"}`                                                                                                                                |
+| Parameter   | Required | Definition                                                                                                                                                          |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Stable assignment ID. An active copy can inherit the source state and end time. Omit for a fresh validity period. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `user`      | Yes      | Exact User Manager login name `{"type":"string","minLength":1}`                                                                                                     |
+| `profile`   | Yes      | Exact profile name `{"type":"string","minLength":1}`                                                                                                                |
 
 ## unassign_user_manager_profile
 

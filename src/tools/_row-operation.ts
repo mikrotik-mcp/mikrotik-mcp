@@ -75,7 +75,16 @@ export function interfaceCondition(
 }
 
 export function referenceCondition(
-  field: "interface" | "actual-interface" | "vrf" | "script" | "routing-table" | "6to4-interface",
+  field:
+    | "interface"
+    | "actual-interface"
+    | "vrf"
+    | "script"
+    | "routing-table"
+    | "6to4-interface"
+    | "user"
+    | "profile"
+    | "limitation",
   value: string,
   operator: "=" | "!=" = "=",
 ) {

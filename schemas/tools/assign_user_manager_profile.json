@@ -4,17 +4,19 @@
   "type": "object",
   "properties": {
     "copy_from": {
-      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "description": "Stable assignment ID. An active copy can inherit the source state and end time. Omit for a fresh validity period.",
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "user": {
       "type": "string",
-      "description": "User to assign the profile to"
+      "minLength": 1,
+      "description": "Exact User Manager login name"
     },
     "profile": {
       "type": "string",
-      "description": "Profile to assign"
+      "minLength": 1,
+      "description": "Exact profile name"
     }
   },
   "required": ["user", "profile"]

@@ -304,13 +304,7 @@ beforeEach(() => {
       return command.mock.calls.some(([cmd]) => cmd.startsWith("/interface ovpn-server add "))
         ? "1"
         : "0";
-    if (text.startsWith("/user-manager profile-limitation print count-only")) {
-      return command.mock.calls.some(([cmd]) =>
-        cmd.startsWith("/user-manager profile-limitation add "),
-      )
-        ? "1"
-        : "0";
-    }
+    if (text.startsWith(":local lhs [/user-manager ")) return "*A";
     if (text === ":put [/ip pool find where name=backup]") return "*B";
     if (text.startsWith(":put [:len [/disk find where ")) return "1";
     if (text.includes("/disk set numbers=*2 self-encryption-password=")) return "sent";

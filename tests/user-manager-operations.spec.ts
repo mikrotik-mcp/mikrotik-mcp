@@ -5,18 +5,19 @@ import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
-vi.mock("../src/core/capability-cache", () => ({
-  getCapabilities: async () => ({
-    board: "CHR QEMU",
-    version: { major: 7, minor: 26, raw: "7.26rc4" },
-  }),
-}));
+const caps = vi.hoisted(() => vi.fn());
+vi.mock("../src/core/capability-cache", () => ({ getCapabilities: caps }));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+  caps
+    .mockReset()
+    .mockResolvedValue({ board: "CHR QEMU", version: { major: 7, minor: 26, raw: "7.26rc4" } });
+});
 
 test("filters profile limitation links by both exact names", async () => {
   command.mockResolvedValueOnce("profile=basic limitation=cap");
@@ -27,7 +28,7 @@ test("filters profile limitation links by both exact names", async () => {
     }),
   ).toContain("profile=basic");
   expect(command.mock.calls[0]?.[0]).toBe(
-    '/user-manager profile-limitation print detail show-ids where profile=basic and limitation="daily cap"',
+    '/user-manager profile-limitation print detail show-ids where ([:tostr $"profile"]="basic") and ([:tostr $"limitation"]="daily cap")',
   );
 });
 test("reports missing User Manager separately from empty links", async () => {
@@ -38,13 +39,16 @@ test("reports missing User Manager separately from empty links", async () => {
 
 test("links exactly one profile limitation and rejects duplicates", async () => {
   const input = { profile: "weekly plan", limitation: "cap" };
-  command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("skipped").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   expect(await run("add_user_manager_profile_limitation", input)).toContain("already linked");
   expect(command).toHaveBeenCalledTimes(1);
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
   expect(await run("add_user_manager_profile_limitation", input)).toContain("linked");
-  expect(command.mock.calls[2]?.[0]).toBe(
-    '/user-manager profile-limitation add profile="weekly plan" limitation=cap',
+  expect(command.mock.calls[1]?.[0]).toContain(
+    '/user-manager profile find where name="weekly plan"',
+  );
+  expect(command.mock.calls[1]?.[0]).toContain("/user-manager limitation find where name=cap");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    'where .id=*F and ([:tostr $"profile"]="weekly plan")',
   );
 });
 
@@ -303,18 +307,22 @@ test("profile reads and filters agree on units, while explicit raw get retains h
   ).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(3);
 });
-test("payment preview explains CHR rejection and add stops before writing on 7.26rc4 CHR", async () => {
-  const menu = "/user-manager/payment";
-  expect(await run("add_routeros_item", { menu })).toContain("CHR 7.26rc4");
-  expect(
-    await run("add_routeros_item", {
-      menu,
-      confirm_menu: menu,
-      properties: { currency: "USD", price: 1, profile: "plan", user: "lab" },
-    }),
-  ).toMatch(/^Error: CHR 7.26rc4/);
-  expect(command).not.toHaveBeenCalled();
-});
+test.each(["7.17.2", "7.25.3", "7.26rc4"])(
+  "payment preview and manual add on CHR %s",
+  async (raw) => {
+    caps.mockResolvedValue({ board: "CHR QEMU", version: { raw } });
+    const menu = "/user-manager/payment";
+    expect(await run("add_routeros_item", { menu })).toContain(raw);
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { currency: "USD", price: 1, profile: "plan", user: "lab" },
+      }),
+    ).toContain(`Error: CHR ${raw} rejects`);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
 test("payment message verifies the selected ID and never returns its text", async () => {
   const menu = "/user-manager/payment";
   const input = {
@@ -350,4 +358,104 @@ test("a missing or unverifiable user cannot report success or leak write errors"
   const wire = command.mock.calls.at(-1)?.[0];
   expect(wire).toContain('find where name="one"');
   expect(wire).toContain('where .id=$uid and name="new" and shared-users=2');
+});
+
+test("assignment copies bind both full names and verify a single new id", async () => {
+  const input = { user: "alice", profile: "gold", copy_from: "*A" };
+  command
+    .mockResolvedValueOnce("skipped")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await run("assign_user_manager_profile", input)).toContain("Nothing added");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(await run("assign_user_manager_profile", input)).toContain("unconfirmed");
+  expect(await run("assign_user_manager_profile", input)).toContain("verified *F");
+  const wire = command.mock.calls[0][0];
+  expect(wire).toContain("user find where name=alice");
+  expect(wire).toContain("profile find where name=gold");
+  expect(wire).toContain("user-profile find where .id=*A");
+  expect(wire).toContain("user=[:pick $lhs 0] profile=[:pick $rhs 0] copy-from=*A]");
+  expect(command.mock.lastCall?.[0]).toContain(
+    'where .id=*F and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="gold")',
+  );
+});
+
+test.each([
+  ["/user-manager/user-profile", "user"],
+  ["/user-manager/user-profile", "profile"],
+  ["/user-manager/profile-limitation", "limitation"],
+  ["/user-manager/profile-limitation", "profile"],
+])("exact %s %s filters compare the entire saved name", async (menu, field) => {
+  command.mockResolvedValue("");
+  await run("read_routeros_table", {
+    menu,
+    ids_only: true,
+    filters: [{ field, value: "gold", operator: "!=" }],
+  });
+  expect(command.mock.lastCall?.[0]).toContain(`([:tostr $"${field}"]!="gold")`);
+  if (field === "user") {
+    expect(await run("describe_routeros_fields", { menu, operation: "get", field })).toContain(
+      "user",
+    );
+    command.mockResolvedValue("value=alice");
+    expect(await run("read_routeros_table", { menu, id: "*1", value_name: "user" })).toContain(
+      '"user":"alice"',
+    );
+  }
+});
+
+test("profile activation confirms the assignment, refuses stale previews and checks running-active", async () => {
+  const action = "/user-manager/user-profile/activate-user-profile",
+    id = "*A",
+    input = { action, id },
+    tool = "run_routeros_item_action";
+  const row = (state = "waiting", user = "alice") =>
+    JSON.stringify([{ ".id": id, state, user, profile: "gold" }]);
+  command
+    .mockResolvedValueOnce(row())
+    .mockResolvedValueOnce(row("waiting", "bob"))
+    .mockResolvedValueOnce(row("used"))
+    .mockResolvedValueOnce(row("running-active"));
+  const preview = z.string().parse(await run(tool, input));
+  const confirm_target = JSON.stringify(["test", action, id, "alice", "gold", "waiting"]);
+  expect(preview).toContain(confirm_target);
+  expect(await run(tool, { ...input, confirm_target })).toContain("mismatch");
+  expect(await run(tool, input)).toContain("Only a waiting");
+  expect(await run(tool, input)).toContain("already active");
+  expect(command.mock.calls.every(([cmd]) => !cmd.includes(" activate-user-profile "))).toBe(true);
+  for (const [state, result] of [
+    ["running", "not active"],
+    ["waiting", "unconfirmed"],
+    ["running-active", "verified active"],
+  ]) {
+    command
+      .mockResolvedValueOnce(row())
+      .mockResolvedValueOnce("accepted")
+      .mockResolvedValueOnce(row(state));
+    expect(await run(tool, { ...input, confirm_target })).toContain(result);
+    expect(command.mock.calls.at(-2)?.[0]).toContain(
+      'where .id=*A and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="gold") and state=waiting',
+    );
+    expect(command.mock.calls.at(-2)?.[0]).toContain("activate-user-profile numbers=$hits");
+  }
+});
+
+test("schedule edits reject an abbreviated reference before writing", async () => {
+  const menu = "/user-manager/profile-limitation";
+  command.mockResolvedValue("0");
+  for (const field of ["profile", "limitation"]) {
+    const reply = await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { [field]: "lab" },
+    });
+    expect(reply).toContain(`exact ${field} name`);
+    expect(command.mock.lastCall?.[0]).toBe(
+      `/user-manager ${field} print count-only where name=lab`,
+    );
+  }
+  expect(command.mock.calls.every(([cmd]) => !cmd.includes(" set "))).toBe(true);
 });

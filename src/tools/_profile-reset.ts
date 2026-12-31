@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
+import { referenceCondition } from "./_row-operation";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
@@ -336,7 +337,7 @@ function managerGuard(
     case "/user-manager/profile-limitation":
       if (!values.limitation || !values.weekdays || !values["from-time"] || !values["till-time"])
         return "Error: Repeat limitation and supply weekdays, from-time and till-time.";
-      same("limitation");
+      find.raw("and").raw(referenceCondition("limitation", String(values.limitation)));
       break;
     case "/user-manager/attribute":
       if (
@@ -482,7 +483,9 @@ export async function profileReset(
   // Dropping a CMR label expression can change the devices receiving the network.
   if (cmr)
     find.raw(values.labels === undefined ? "and !labels" : `and labels=${quoted(values.labels)}`);
-  find.raw(wildcard ? "and !mac-address" : `and ${key}=${quoted(identity!)}`);
+  if (menu === "/user-manager/profile-limitation")
+    find.raw("and").raw(referenceCondition("profile", String(identity)));
+  else find.raw(wildcard ? "and !mac-address" : `and ${key}=${quoted(identity!)}`);
   if (access) {
     const mask = values["mac-address-mask"];
     const full = "FF:FF:FF:FF:FF:FF";

@@ -1652,7 +1652,8 @@ test("item actions validate each exact path and restrict the command to the sele
     if (
       action === "/task/terminate" ||
       action === "/routing/stats/process/kill" ||
-      action === "/interface/wifi/liberate"
+      action === "/interface/wifi/liberate" ||
+      action === "/user-manager/user-profile/activate-user-profile"
     )
       continue; // Target binding checked separately.
     const input = { action, id: "*2" };

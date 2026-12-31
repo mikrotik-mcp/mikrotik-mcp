@@ -1083,6 +1083,14 @@ export const inventoryTools: ToolModule = [
       }
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
+        if (
+          (operator === "=" || operator === "!=") &&
+          typeof value === "string" &&
+          ((a.menu === "/user-manager/user-profile" && (field === "user" || field === "profile")) ||
+            (a.menu === "/user-manager/profile-limitation" &&
+              (field === "profile" || field === "limitation")))
+        )
+          return referenceCondition(field, value, operator);
         if (legacyRoute && field === "routing-table") {
           if (a.menu === "/ipv6/route") return String((value === "main") === (operator === "="));
           if (value === "main") return operator === "=" ? "!routing-mark" : "routing-mark";

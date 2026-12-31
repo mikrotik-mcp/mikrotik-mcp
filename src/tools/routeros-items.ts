@@ -44,6 +44,7 @@ import {
   privateSample,
   progressFileCommand,
 } from "./_diagnostic-file";
+import { referenceCondition } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -263,9 +264,62 @@ const itemActionInput = {
     .string()
     .optional()
     .describe(
-      "Repeat the exact preview target. Task termination binds the device and task-id. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Omit for a target preview.",
+      "Repeat the exact preview target. Task termination binds the device and task-id. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Profile activation binds the device, user, profile and assignment state. Omit for a target preview.",
     ),
 };
+/** Activation starts validity immediately, even for first-auth plans. Recheck the assignment before starting it. */
+async function activateUserProfile(id: string, confirmation: string | undefined, ctx: ToolContext) {
+  const path = "/user-manager user-profile";
+  const where = new Cmd("where").set(".id", id);
+  const rows = await projectedRows(
+    new Cmd(`${path} print`),
+    [".id", "user", "profile", "state"],
+    ctx,
+    where,
+  );
+  const row = rows?.length === 1 ? rows[0] : undefined;
+  if (!row?.user || !row.profile || row[".id"]?.toUpperCase() !== id.toUpperCase())
+    return "Error: Expected one User Manager assignment. Refresh /user-manager/user-profile.";
+  const { user, profile, state } = row;
+  if (state === "running-active" || state === "running active")
+    return "Assignment already active. No action performed.";
+  if (state !== "waiting" && state !== "running")
+    return "Error: Only a waiting or running assignment can be activated.";
+  const target = JSON.stringify([
+    ctx.device ?? "default",
+    "/user-manager/user-profile/activate-user-profile",
+    id,
+    user,
+    profile,
+    state,
+  ]);
+  if (confirmation === undefined)
+    return `No action performed. Activation can start validity now and change limits on connected sessions. Confirm ${target}`;
+  if (confirmation !== target)
+    return "Error: Assignment changed or confirmation mismatch. Preview again.";
+  where
+    .raw("and")
+    .raw(referenceCondition("user", user))
+    .raw("and")
+    .raw(referenceCondition("profile", profile));
+  const find = new Cmd(`${path} find`).raw(where.build()).raw("and").set("state", state);
+  const cmd = new Cmd(
+    `:local hits [${find.build()}]; :if ([:len $hits]=1) do={ ${path} activate-user-profile numbers=$hits; :put "accepted" }`,
+  );
+  const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 }).catch(() => "");
+  if (result.trim() === "accepted") {
+    const after = await projectedRows(new Cmd(`${path} print`), [".id", "state"], ctx, where);
+    const saved = after?.length === 1 ? after[0] : undefined;
+    if (saved?.[".id"]?.toUpperCase() === id.toUpperCase()) {
+      if (saved.state === "running-active" || saved.state === "running active")
+        return `User Manager assignment ${id} verified active.`;
+      if (saved.state === "running")
+        return "Error: Validity is running but the assignment is not active. Check profile limitations and schedules before retrying.";
+    }
+  }
+  return "Error: Profile activation unconfirmed. Refresh the assignments before retrying.";
+}
+
 async function liberateWifiNetwork(id: string, confirmation: string | undefined, ctx: ToolContext) {
   const match = new Cmd("where").set(".id", id).raw("and dynamic");
   const rows = await projectedRows(
@@ -2365,10 +2419,12 @@ export const itemTools: ToolModule = [
     title: "Request one named RouterOS maintenance action",
     annotations: DANGEROUS,
     description:
-      "Select one existing row. For /task/terminate, pass the current .id from read_routeros_table as id. The tool detects number or legacy id and verifies task-id again before termination. For /interface/wifi/liberate, select a dynamic Wi-Fi ID from read_routeros_table. All interfaces of that network on this device become static, including the MLD. Future network updates no longer apply to them. Use a wired management connection. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "Select one existing row. For /user-manager/user-profile/activate-user-profile, preview the assignment first. Activation can start validity immediately and change limits on connected sessions. For /task/terminate, pass the current .id from read_routeros_table as id. The tool detects number or legacy id and verifies task-id again before termination. For /interface/wifi/liberate, select a dynamic Wi-Fi ID from read_routeros_table. All interfaces of that network on this device become static, including the MLD. Future network updates no longer apply to them. Use a wired management connection. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
     inputSchema: itemActionInput,
     async handler(input, ctx) {
       const { action, id, confirm_target } = z.object(itemActionInput).parse(input);
+      if (action === "/user-manager/user-profile/activate-user-profile")
+        return activateUserProfile(id, confirm_target, ctx);
       if (action === "/task/terminate") return changeTask("terminate", id, confirm_target, ctx);
       if (action === "/interface/wifi/liberate")
         return liberateWifiNetwork(id, confirm_target, ctx);

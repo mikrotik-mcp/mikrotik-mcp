@@ -20,7 +20,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { commandUnsupported, isEmpty, looksLikeError, quoteValue, Cmd } from "../core/routeros";
 import { parseKeyValues, parseRecords } from "../core/routeros-parse";
-import { editUmRecord, updateUmUserWithProfile } from "./um-user-profile";
+import { createManagerLink, editUmRecord, updateUmUserWithProfile } from "./um-user-profile";
 
 export const UM_NOT_AVAILABLE =
   "User Manager is not available on this device (the user-manager package is not installed).";
@@ -287,6 +287,8 @@ export async function addAaaEntity(
   const error = checkAaaFields(slug, fields);
   if (error) return error;
   if (entity.readonly) return { ok: false, message: `${slug} is read-only.` };
+  if (slug === "um-user-profiles")
+    return createManagerLink(ctx, { user: fields.user, profile: fields.profile });
   // A profile is an assignment, not an attribute accepted by /user-manager user add.
   if (slug === "radius") {
     if (!fields.address) return { ok: false, message: "Supply a RADIUS server address." };
@@ -335,16 +337,8 @@ export async function addAaaEntity(
       message: `User '${fields.name}' was created, but profile '${profile}' could not be confirmed. Check the Assignments tab before assigning it again; do not recreate the user.`,
     };
     try {
-      const assigned = await addAaaEntity(ctx, "um-user-profiles", { user: fields.name, profile });
+      const assigned = await createManagerLink(ctx, { user: fields.name, profile });
       if (!assigned.ok) return partial;
-      const count = await executeMikrotikCommand(
-        new Cmd("/user-manager user-profile print count-only where")
-          .set("user", fields.name)
-          .set("profile", profile)
-          .build(),
-        ctx,
-      );
-      if (!/^\d+$/.test(count.trim()) || Number(count.trim()) < 1) return partial;
       return { ok: true, message: "User created and profile assigned." };
     } catch {
       // A timeout can happen after the router applied the assignment. Never replay either write.
@@ -366,6 +360,12 @@ export async function updateAaaEntity(
   if (error) return error;
   if (entity.readonly) return { ok: false, message: `${slug} is read-only.` };
   const pairs = pickFields(entity, fields);
+  if (slug === "um-user-profiles")
+    return {
+      ok: false,
+      message:
+        "Assignments cannot be edited in place. Review the existing assignment and add the intended profile.",
+    };
   if (slug === "um-users" && fields.profile !== undefined && fields.profile !== "")
     return updateUmUserWithProfile(ctx, id, fields.profile, pairs);
   if (pairs.length === 0) return { ok: false, message: "No updates supplied." };

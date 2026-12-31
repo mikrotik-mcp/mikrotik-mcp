@@ -2226,7 +2226,7 @@ export const tableSummaryFields = {
   "/user": "name,disabled,address,group",
   "/user-manager/profile-limitation": "profile",
   "/user-manager/session": "active,status,started,ended,uptime,download,upload",
-  "/user-manager/user-profile": "state,profile",
+  "/user-manager/user-profile": "state,profile,user",
   "/user-manager/user/group": "name,default,default-name",
   "/user/active": "name,address,group",
   "/user/group": "name",

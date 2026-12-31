@@ -1714,7 +1714,13 @@ Use `unlimited` or a positive whole number of seconds up to 4294967295 for `vali
 
 When editing a User Manager account, the dashboard activates a selected service profile immediately. This starts the validity period even for a profile waiting for first login. Leave the profile selector blank to keep pending assignments intact. The dashboard reuses a single matching waiting assignment and checks its ID after activation.
 
-Use `read_routeros_table` for `/user-manager/payment`. CHR 7.26rc4 rejected manual creation with internal error 3 and left the table empty, even with User Manager and profiles enabled. The payment gateway stayed disabled. On this build the tool stops before adding a payment row. For an existing transaction, `edit_routeros_item` checks the ID and verifies the new `user-message` on the router without returning its text.
+To look up a [User Manager assignment](https://manual.mikrotik.com/docs/cli-reference/user-manager/user-profile/), use `read_routeros_table` with `menu="/user-manager/user-profile"`. Select `user`, `profile`, `state` and `end-time`. Equality filters use full names. Use `list_user_manager_user_profiles` with `user_filter` for a partial match. For `assign_user_manager_profile` and `add_user_manager_profile_limitation`, use the exact names of both records. The tools resolve them to IDs on the router and check the new link by ID.
+
+Omit `copy_from` for a new validity period. On CHR 7.17.2, 7.25.3 and 7.26rc4, copying an active assignment to a second account with the same plan retained `running-active` and the original `end-time`. Check the new row before activating it.
+
+For [immediate activation](https://manual.mikrotik.com/docs/cli-reference/user-manager/user-profile/activate-user-profile/), preview `run_routeros_item_action` with `action="/user-manager/user-profile/activate-user-profile"` and the assignment ID. Review the user, profile and state before repeating the returned `confirm_target`. Starting validity can change limits on connected sessions. A scheduled plan can enter `running` without becoming `running-active`. Check the schedule before trying again.
+
+Use `read_routeros_table` for `/user-manager/payment`. CHR 7.17.2, 7.25.3 and 7.26rc4 rejected manual creation with internal error 3 and left the table empty, even with User Manager and profiles enabled. The payment gateway stayed disabled. On these builds the tool stops before adding a payment row. For an existing transaction, `edit_routeros_item` checks the ID and verifies the new `user-message` on the router without returning its text.
 
 ## SOCKSify records
 

@@ -12,7 +12,7 @@ import {
   profileValidity,
 } from "../core/user-manager-fields";
 import { routerOSVersion } from "../core/routeros-v6";
-import { rowId, rowOperation } from "./_row-operation";
+import { rowId, rowOperation, referenceCondition } from "./_row-operation";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -44,7 +44,7 @@ import {
   quoted,
 } from "../core/routeros";
 import { redactSecrets } from "../utils";
-import { editUmRecord, publicUserFields } from "./um-user-profile";
+import { createManagerLink, editUmRecord, publicUserFields } from "./um-user-profile";
 import { provisionUserManagerRouter } from "./user-manager-nas";
 
 const NOT_AVAILABLE = "User Manager is not available on this device (package not installed).";
@@ -571,21 +571,16 @@ const userManagerToolsDefs: ToolModule = [
       " a user use add_user_manager_user; to create a profile use add_user_manager_profile. To view" +
       " existing assignments use list_user_manager_user_profiles.",
     inputSchema: {
-      copy_from: addSelectors.copy_from,
-      user: z.string().describe("User to assign the profile to"),
-      profile: z.string().describe("Profile to assign"),
+      copy_from: addSelectors.copy_from.describe(
+        "Stable assignment ID. An active copy can inherit the source state and end time. Omit for a fresh validity period.",
+      ),
+      user: z.string().min(1).describe("Exact User Manager login name"),
+      profile: z.string().min(1).describe("Exact profile name"),
     },
     async handler(a, ctx) {
       ctx.info(`Assigning profile '${a.profile}' to user '${a.user}'`);
-      const cmd = new Cmd("/user-manager user-profile add")
-        .set("user", a.user)
-        .set("profile", a.profile);
-      if (a.copy_from) return addVerifiedRow("/user-manager user-profile", cmd, ctx, a);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to assign profile: ${result}`;
-      return `Assigned profile '${a.profile}' to user '${a.user}'.\n\n${result}`;
+      const result = await createManagerLink(ctx, a, undefined, a.copy_from);
+      return result.ok ? result.message : `Error: ${result.message}`;
     },
   }),
 
@@ -603,8 +598,10 @@ const userManagerToolsDefs: ToolModule = [
     async handler(a, ctx) {
       const selector = new Cmd("/user-manager user-profile find where")
         .set(".id", a.id)
-        .set("user", a.user)
-        .set("profile", a.profile)
+        .raw("and")
+        .raw(referenceCondition("user", a.user))
+        .raw("and")
+        .raw(referenceCondition("profile", a.profile))
         .build();
       const count = new Cmd("/user-manager user-profile print count-only where")
         .set(".id", a.id)
@@ -1031,12 +1028,10 @@ const userManagerToolsDefs: ToolModule = [
     },
     async handler(a, ctx) {
       const cmd = new Cmd("/user-manager profile-limitation print detail show-ids");
-      if (a.profile || a.limitation)
-        cmd
-          .raw("where")
-          .opt("profile", a.profile)
-          .raw(a.profile && a.limitation ? "and" : undefined)
-          .opt("limitation", a.limitation);
+      const filters = [];
+      if (a.profile) filters.push(referenceCondition("profile", a.profile));
+      if (a.limitation) filters.push(referenceCondition("limitation", a.limitation));
+      if (filters.length) cmd.raw("where").raw(filters.join(" and "));
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return "Error: Failed to list profile limitations.";
@@ -1065,33 +1060,13 @@ const userManagerToolsDefs: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      const check = new Cmd("/user-manager profile-limitation print count-only where")
-        .set("profile", a.profile)
-        .raw("and")
-        .set("limitation", a.limitation)
-        .build();
-      const existing = await executeMikrotikCommand(check, ctx);
-      if (commandUnsupported(existing)) return NOT_AVAILABLE;
-      if (existing.trim() !== "0")
-        return "Error: Profile limitation already linked or could not be checked.";
-      const cmd = new Cmd("/user-manager profile-limitation add")
-        .set("profile", a.profile)
-        .set("limitation", a.limitation)
+      const options = new Cmd("")
         .opt("from-time", a.from_time)
         .opt("till-time", a.till_time)
         .opt("weekdays", a.weekdays)
         .opt("comment", a.comment);
-      if (a.copy_from)
-        return addVerifiedRow("/user-manager profile-limitation", cmd, ctx, a, async () =>
-          (await executeMikrotikCommand(check, ctx)).trim() === "1"
-            ? undefined
-            : "Error: Link not confirmed. Inspect before retrying.",
-        );
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return "Error: Could not link the limitation. Verify both names.";
-      return (await executeMikrotikCommand(check, ctx)).trim() === "1"
-        ? "Profile limitation linked."
-        : "Error: Link not confirmed. Inspect before retrying.";
+      const result = await createManagerLink(ctx, a, options, a.copy_from);
+      return result.ok ? result.message : `Error: ${result.message}`;
     },
   }),
   defineTool({

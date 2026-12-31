@@ -2,6 +2,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { Cmd, commandUnsupported, looksLikeError, quoted } from "../core/routeros";
+import { referenceCondition, rowId } from "./_row-operation";
 import type { OpResult } from "./aaa-data";
 
 export const publicUserFields = "name,disabled,group,shared-users,caller-id,attributes,comment";
@@ -38,6 +39,62 @@ export async function editUmRecord(
   return !looksLikeError(reply) && /^[ \t]*\*[\dA-F]+\s/im.test(reply) ? reply : undefined;
 }
 
+/** RouterOS accepts unique prefixes for both sides of a User Manager link. Resolve full names on-device. */
+export async function createManagerLink(
+  ctx: ToolContext,
+  link: { user: string; profile: string } | { profile: string; limitation: string },
+  options = new Cmd(""),
+  source?: string,
+): Promise<OpResult> {
+  const assignment = "user" in link;
+  const [left, right] = assignment
+    ? (["user", "profile"] as const)
+    : (["profile", "limitation"] as const);
+  const first = assignment ? link.user : link.profile;
+  const second = assignment ? link.profile : link.limitation;
+  if (typeof first !== "string" || typeof second !== "string" || !first.trim() || !second.trim())
+    return { ok: false, message: "Supply both full names." };
+  const path = `/user-manager ${left}-${right}`;
+  const pair = `${referenceCondition(left, first)} and ${referenceCondition(right, second)}`;
+  const lhs = new Cmd(`/user-manager ${left} find where`).set("name", first);
+  const rhs = new Cmd(`/user-manager ${right} find where`).set("name", second);
+  const add = new Cmd(`${path} add`)
+    .raw(`${left}=[:pick $lhs 0] ${right}=[:pick $rhs 0]`)
+    .raw(options.build().trim() || undefined)
+    .opt("copy-from", source);
+  const guard = ["([:len $lhs]=1)", "([:len $rhs]=1)"];
+  if (source)
+    guard.push(`([:len [${new Cmd(`${path} find where`).set(".id", source).build()}]]=1)`);
+  if (!assignment) guard.push(`([:len [${path} find where ${pair}]]=0)`);
+  const cmd = new Cmd(
+    `:local lhs [${lhs.build()}]; :local rhs [${rhs.build()}]; :if (${guard.join(" && ")}) do={ :put [${add.build()}] } else={ :put "skipped" }`,
+  );
+  const reply = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
+  if (commandUnsupported(reply))
+    return { ok: false, message: "User Manager is not available on this device." };
+  if (reply === "skipped")
+    return {
+      ok: false,
+      message: assignment
+        ? "Check both exact names and the source assignment. Nothing added."
+        : "Profile limitation already linked or a reference is missing. Nothing added.",
+    };
+  const id = rowId.safeParse(reply);
+  if (id.success) {
+    const read = new Cmd(`${path} print count-only where`).set(".id", id.data).raw("and").raw(pair);
+    if ((await executeMikrotikCommand(read.build(), ctx).catch(() => "")).trim() === "1")
+      return {
+        ok: true,
+        message: `${assignment ? "Profile assigned" : "Profile limitation linked"} and verified ${id.data}.`,
+      };
+  }
+  return {
+    ok: false,
+    reviewRequired: true,
+    message: "Link unconfirmed. Inspect the assignments before retrying.",
+  };
+}
+
 const assignmentSchema = z
   .array(
     z.object({
@@ -58,7 +115,7 @@ const active = (row: Assignment) => row.state.replaceAll(" ", "-") === "running-
 async function assignments(ctx: ToolContext, user: string): Promise<Assignment[]> {
   const query = new Cmd("/user-manager user-profile print")
     .raw("as-value where")
-    .set("user", user)
+    .raw(referenceCondition("user", user))
     .build();
   const output = await executeMikrotikCommand(
     `:put [:serialize to=json value=[${query}] options=json.no-string-conversion]`,
@@ -148,12 +205,9 @@ export async function updateUmUserWithProfile(
       if (rows.some((row) => row.profile === profile && row.state !== "used"))
         throw new Error("Assignments changed during save");
       const previousIds = new Set(rows.map((row) => row[".id"]));
-      await write(
-        new Cmd("/user-manager user-profile add")
-          .set("user", renamed)
-          .set("profile", profile)
-          .build(),
-      );
+      writeAttempted = true;
+      const created = await createManagerLink(ctx, { user: renamed, profile });
+      if (!created.ok) throw new Error(created.message);
       rows = await assignments(ctx, renamed);
       const added = rows.filter(
         (row) => !previousIds.has(row[".id"]) && row.profile === profile && row.state !== "used",
@@ -164,8 +218,10 @@ export async function updateUmUserWithProfile(
     if (!active(target)) {
       const selector = new Cmd("find where")
         .set(".id", target[".id"])
-        .set("user", renamed)
-        .set("profile", profile)
+        .raw("and")
+        .raw(referenceCondition("user", renamed))
+        .raw("and")
+        .raw(referenceCondition("profile", profile))
         .build();
       await write(
         new Cmd("/user-manager user-profile activate-user-profile").raw(`[${selector}]`).build(),

@@ -533,7 +533,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
     ...(menu === "/user-manager/payment" &&
       creating && {
         warning:
-          "CHR 7.26rc4 rejects manual payment creation. Read the transaction table with read_routeros_table.",
+          "CHR 7.17.2, 7.25.3 and 7.26rc4 reject manual payment creation. Read the transaction table with read_routeros_table.",
       }),
     credential_inputs: inputs ? Object.values(inputs) : undefined,
     ...(menu === "/cmr/alert" && {
@@ -7768,6 +7768,17 @@ export const routerConfigTools: ToolModule = [
         menu === "/ipv6/nd/proxy"
           ? changes.interface
           : undefined;
+      if (menu === "/user-manager/profile-limitation") {
+        for (const key of ["profile", "limitation"] as const) {
+          const value = changes[key];
+          if (value === undefined) continue;
+          if (typeof value !== "string" || !value.trim())
+            return `Error: Supply the full ${key} name.`;
+          const check = new Cmd(`/user-manager ${key} print count-only where`).set("name", value);
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+            return `Error: Expected an exact ${key} name. Refresh User Manager.`;
+        }
+      }
       if (destinationInterface !== undefined) {
         if (typeof destinationInterface !== "string")
           return "Error: Supply the complete interface name.";
@@ -8290,8 +8301,12 @@ export const routerConfigTools: ToolModule = [
       if (menu === macsec || menu === macsecProfile) return writeMacsec(ctx, menu, cmd, changes);
       if (menu === "/user-manager/payment") {
         const caps = await getCapabilities(ctx.device);
-        if (caps.version?.raw === "7.26rc4" && /^CHR(?: |$)/.test(caps.board))
-          return "Error: CHR 7.26rc4 rejects manual User Manager payment creation. Read existing transactions with read_routeros_table.";
+        if (
+          caps.version &&
+          ["7.17.2", "7.25.3", "7.26rc4"].includes(caps.version.raw) &&
+          /^CHR(?: |$)/.test(caps.board)
+        )
+          return `Error: CHR ${caps.version.raw} rejects manual User Manager payment creation. Read existing transactions with read_routeros_table.`;
       }
       if (
         menu === "/ip/hotspot/profile" &&

@@ -168,7 +168,7 @@ describe("AAA data operations", () => {
     command
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("")
-      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("1");
     const result = await addAaaEntity(ctx, "um-users", { name: "alice", profile: "gold" });
     expect(result.ok).toBe(true);
@@ -176,8 +176,10 @@ describe("AAA data operations", () => {
     expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
       "/user-manager profile print count-only where name=gold",
       "/user-manager user add name=alice",
-      "/user-manager user-profile add user=alice profile=gold",
-      "/user-manager user-profile print count-only where user=alice profile=gold",
+      expect.stringContaining(
+        "/user-manager user-profile add user=[:pick $lhs 0] profile=[:pick $rhs 0]",
+      ),
+      '/user-manager user-profile print count-only where .id=*F and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="gold")',
     ]);
   });
 
@@ -191,7 +193,7 @@ describe("AAA data operations", () => {
     command
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("")
-      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("0");
     const partial = await addAaaEntity(ctx, "um-users", { name: "alice", profile: "gold" });
     expect(partial).toMatchObject({ ok: false, created: true });

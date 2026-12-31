@@ -24,7 +24,7 @@ test("validates the profile first, creates once, assigns and verifies on the sam
   run
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
   const result = await addAaaEntity(ctx, "um-users", {
     name: "alice",
@@ -35,8 +35,16 @@ test("validates the profile first, creates once, assigns and verifies on the sam
   expect(run.mock.calls).toEqual([
     ['/user-manager profile print count-only where name="Monthly plan"', ctx],
     ["/user-manager user add name=alice password=test", ctx],
-    ['/user-manager user-profile add user=alice profile="Monthly plan"', ctx],
-    ['/user-manager user-profile print count-only where user=alice profile="Monthly plan"', ctx],
+    [
+      expect.stringContaining(
+        "/user-manager user-profile add user=[:pick $lhs 0] profile=[:pick $rhs 0]",
+      ),
+      ctx,
+    ],
+    [
+      '/user-manager user-profile print count-only where .id=*F and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="Monthly plan")',
+      ctx,
+    ],
   ]);
 });
 
@@ -65,7 +73,7 @@ test.each(["rejected", "timeout", "unverified"])(
     run.mockResolvedValueOnce("1").mockResolvedValueOnce("");
     if (failure === "timeout") run.mockRejectedValueOnce(new Error("timeout"));
     else if (failure === "rejected") run.mockResolvedValueOnce("failure: not enough permissions");
-    else run.mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    else run.mockResolvedValueOnce("*F").mockResolvedValueOnce("0");
     const result = await addAaaEntity(ctx, "um-users", { name: "alice", profile: "monthly" });
     expect(result).toMatchObject({ ok: false, created: true });
     expect(result.message).toContain("do not recreate");
@@ -82,7 +90,7 @@ test("quotes user and profile names in every command and never passes profile to
   run
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
   expect((await addAaaEntity(ctx, "um-users", { name, profile })).ok).toBe(true);
   const commands = run.mock.calls.map(([cmd]) => cmd as string);
@@ -90,9 +98,8 @@ test("quotes user and profile names in every command and never passes profile to
     `/user-manager profile print count-only where name=${quoteValue(profile)}`,
   );
   expect(commands[1]).toBe(`/user-manager user add name=${quoteValue(name)}`);
-  expect(commands[2]).toBe(
-    `/user-manager user-profile add user=${quoteValue(name)} profile=${quoteValue(profile)}`,
-  );
+  expect(commands[2]).toContain(`/user-manager user find where name=${quoteValue(name)}`);
+  expect(commands[2]).toContain(`/user-manager profile find where name=${quoteValue(profile)}`);
   expect(commands.every((cmd) => !cmd.includes("\n"))).toBe(true);
 });
 
@@ -125,7 +132,9 @@ test("scoped sessions bracket a single guarded unassignment", async () => {
   expect(cmds[0]).toBe('/user-manager session print where user="alice"');
   expect(cmds[5]).toBe(cmds[0]);
   expect(cmds.filter((c) => c.includes(" remove "))).toEqual([
-    expect.stringContaining("user-profile find where .id=*A user=alice profile=gold"),
+    expect.stringContaining(
+      'user-profile find where .id=*A and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="gold")',
+    ),
   ]);
   expect(cmds[3]).not.toContain("/user-manager profile remove");
 });

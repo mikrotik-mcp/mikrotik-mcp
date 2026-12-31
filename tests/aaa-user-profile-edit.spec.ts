@@ -43,7 +43,7 @@ test("profile-only edit reuses and activates an eligible assignment without dele
     .mockResolvedValueOnce(json(row("*1", "Old"), { ...target, state: "running-active" }));
   expect(await edit()).toMatchObject({ ok: true });
   expect(writes()).toEqual([
-    "/user-manager user-profile activate-user-profile [find where .id=*2 user=alice profile=10M-Standard]",
+    '/user-manager user-profile activate-user-profile [find where .id=*2 and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="10M-Standard")]',
   ]);
   expect(run.mock.calls.every(([, context]) => context === ctx)).toBe(true);
 });
@@ -54,14 +54,17 @@ test("creates once, verifies its stable id, activates it and verifies active sta
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce(json(old))
     .mockResolvedValueOnce(json(old))
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce(json(old, target))
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce(json(row("*1", "Old"), { ...target, state: "running active" }));
   expect((await edit()).ok).toBe(true);
   expect(writes()).toEqual([
-    "/user-manager user-profile add user=alice profile=10M-Standard",
-    "/user-manager user-profile activate-user-profile [find where .id=*2 user=alice profile=10M-Standard]",
+    expect.stringContaining(
+      "/user-manager user-profile add user=[:pick $lhs 0] profile=[:pick $rhs 0]",
+    ),
+    '/user-manager user-profile activate-user-profile [find where .id=*2 and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="10M-Standard")]',
   ]);
 });
 
@@ -114,7 +117,8 @@ test("expired assignments are retained but not reactivated", async () => {
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce(json(old, expired))
     .mockResolvedValueOnce(json(old, expired))
-    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce(json(old, expired, target))
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce(json(expired, { ...target, state: "running-active" }));
@@ -142,7 +146,9 @@ test("combined rename and profile change uses the new name and never sends profi
   expect(writes()[0]).toContain(
     `/user-manager user set numbers=$uid name=${quoteValue(user)} comment=Updated`,
   );
-  expect(writes()[1]).toContain(`user=${quoteValue(user)} profile=${quoteValue(profile)}`);
+  expect(writes()[1]).toContain(
+    `([:tostr $"user"]=${quoteValue(user)}) and ([:tostr $"profile"]=${quoteValue(profile)})`,
+  );
   expect(commands().every((cmd) => !cmd.includes("\n"))).toBe(true);
 });
 
@@ -170,7 +176,11 @@ test("a lost add response never causes a duplicate or unverified activation", as
     .mockResolvedValueOnce(json(old))
     .mockRejectedValueOnce(new Error("timeout after write"));
   expect(await edit()).toMatchObject({ ok: false, reviewRequired: true });
-  expect(writes()).toEqual(["/user-manager user-profile add user=alice profile=10M-Standard"]);
+  expect(writes()).toEqual([
+    expect.stringContaining(
+      "/user-manager user-profile add user=[:pick $lhs 0] profile=[:pick $rhs 0]",
+    ),
+  ]);
 });
 
 test("an assignment changed during preflight is not silently replaced or duplicated", async () => {
@@ -212,7 +222,7 @@ test("an assignment waiting for first authentication is activated in place", asy
     .mockResolvedValueOnce(json({ ...target, state: "running-active" }));
   expect((await edit()).ok).toBe(true);
   expect(writes()).toEqual([
-    "/user-manager user-profile activate-user-profile [find where .id=*2 user=alice profile=10M-Standard]",
+    '/user-manager user-profile activate-user-profile [find where .id=*2 and ([:tostr $"user"]="alice") and ([:tostr $"profile"]="10M-Standard")]',
   ]);
 });
 test("zero matching account or profile rows never confirm an edit", async () => {

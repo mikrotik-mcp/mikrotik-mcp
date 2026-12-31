@@ -2253,12 +2253,6 @@ test.each([
     "shared-secret=new",
     "disabled=",
   ],
-  [
-    "assign_user_manager_profile",
-    { user: "alice", profile: "basic" },
-    "user=alice profile=basic",
-    "disabled=",
-  ],
   ["add_system_ups", { name: "backup", port: "serial0" }, "port=serial0", "disabled="],
   ["add_traffic_flow_target", { dst_address: "192.0.2.1" }, "dst-address=192.0.2.1", "port="],
 ] as const)(
@@ -2276,16 +2270,16 @@ test.each([
 
 test("profile limitation copies keep the duplicate check and confirm the new pair", async () => {
   const args = { profile: "weekly", limitation: "daily", copy_from: "*A" };
+  command.mockResolvedValueOnce("skipped").mockResolvedValueOnce("*C").mockResolvedValueOnce("1");
   expect(await run("add_user_manager_profile_limitation", args)).toContain("already linked");
-  command
-    .mockReset()
-    .mockResolvedValueOnce("0")
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("*C")
-    .mockResolvedValue("1");
   expect(await run("add_user_manager_profile_limitation", args)).toContain("verified *C");
-  expect(command.mock.calls[2]?.[0]).toContain("profile=weekly limitation=daily copy-from=*A]");
-  expect(command.mock.calls[4]).toEqual(command.mock.calls[0]);
+  const wire = command.mock.calls[1][0];
+  expect(wire).toContain("find where .id=*A");
+  expect(wire).toContain("profile=[:pick $lhs 0] limitation=[:pick $rhs 0] copy-from=*A]");
+  expect(wire).toContain(
+    'find where ([:tostr $"profile"]="weekly") and ([:tostr $"limitation"]="daily")',
+  );
+  expect(command.mock.calls[2][0]).toContain('where .id=*C and ([:tostr $"profile"]="weekly")');
 });
 
 test("User Manager copies require separate credentials and suppress secret-bearing errors", async () => {
