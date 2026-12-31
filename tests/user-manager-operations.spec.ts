@@ -169,7 +169,10 @@ test("batch length includes the prefix and activation requires explicit approval
   await expect(batch({ password_length: 33 })).rejects.toThrow();
   await expect(batch({ username_characters: ["uppercase", "uppercase"] })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValue("account material");
+  command
+    .mockResolvedValueOnce("*0")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValue("account material");
   expect(
     await batch({
       username_length: 29,
@@ -184,10 +187,14 @@ test("batch length includes the prefix and activation requires explicit approval
     }),
   ).not.toContain("account material");
   expect(command.mock.calls[0]?.[0]).toBe(
-    '/user-manager user add-batch-users username-prefix=lab number-of-users=2 username-length=29 username-characters=numbers,uppercase password-length=24 password-characters=lowercase,numbers profile=basic group=default caller-id=bind shared-users=unlimited comment="lab only" disabled=yes',
+    ":put [/user-manager user group find where name=default]",
+  );
+  expect(command.mock.calls[1]?.[0]).toBe(":put [/user-manager profile find where name=basic]");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    '/user-manager user add-batch-users username-prefix=lab number-of-users=2 username-length=29 username-characters=numbers,uppercase password-length=24 password-characters=lowercase,numbers profile=*B group=*0 caller-id=bind shared-users=unlimited comment="lab only" disabled=yes',
   );
   await batch({ disabled: false }, "batch lab 2 enabled");
-  expect(command.mock.calls[1]?.[0]).toContain(
+  expect(command.mock.calls[3]?.[0]).toContain(
     "password-length=16 password-characters=uppercase,lowercase,numbers disabled=no",
   );
 });
@@ -382,7 +389,82 @@ test("assignment copies bind both full names and verify a single new id", async 
   );
 });
 
+test("abbreviations and ambiguous groups never reach account writes", async () => {
+  const account = { name: "test", group: "sta", disabled: true };
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*1;*2")
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("");
+  expect(await run("add_user_manager_user", { ...account, password: "example" })).toContain(
+    "full User Manager group",
+  );
+  expect(await run("update_user_manager_user", account)).toContain("full User Manager group");
+  expect(
+    await run("prepare_user_manager_output", {
+      request: { action: "batch", prefix: "lab", count: 2, group: "staff", profile: "ba" },
+      confirm_target: "batch lab 2",
+    }),
+  ).toContain("full User Manager profile");
+  expect(command.mock.calls.every(([cmd]) => cmd.includes(" find where name="))).toBe(true);
+});
+
+test("a group edit pins the ID and checks the full saved name", async () => {
+  command.mockResolvedValueOnce("*0").mockResolvedValueOnce("*5 name=amy group=staff");
+  expect(await run("update_user_manager_user", { name: "amy", group: "staff" })).toContain(
+    "successfully",
+  );
+  const cmd = command.mock.lastCall?.[0];
+  expect(cmd).toContain("set numbers=$uid group=*0");
+  expect(cmd).toContain('and ([:tostr $"group"]="staff")');
+});
+
+test.each([17, 25])(
+  "7.%i uses native User Manager methods on list, create and reset",
+  async (minor) => {
+    caps.mockResolvedValue({ version: { major: 7, minor } });
+    const menu = "/user-manager/user/group";
+    const properties = { name: "lab", "outer-auths": "eap-tls", "inner-auths": "" };
+    command
+      .mockResolvedValueOnce("lab eap-tls")
+      .mockResolvedValueOnce("*1")
+      .mockResolvedValueOnce("1");
+    expect(await run("list_user_manager_user_groups")).toContain("eap-tls");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      "/user-manager user group print proplist=name,outer-auths,inner-auths",
+    );
+    await run("add_routeros_item", { menu, properties, confirm_menu: menu });
+    expect(command.mock.calls[1]?.[0]).toContain('outer-auths=eap-tls inner-auths=""');
+    command.mockReset().mockImplementation(async (cmd) => {
+      if (cmd.includes("/console inspect"))
+        return "self reset cmd\nchild numbers arg\nchild name arg\nchild outer-auths arg\nchild inner-auths arg";
+      if (cmd.includes(" reset numbers=")) return "";
+      return JSON.stringify({
+        ".id": "*1",
+        name: "lab",
+        default: false,
+        "outer-auths": ["eap-tls"],
+        "inner-auths": [],
+      });
+    });
+    const req = { menu, id: "*1", properties };
+    const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", req)));
+    expect(plan.command).toContain("outer-auths=eap-tls");
+    expect(
+      await run("reset_routeros_properties", { ...req, confirm_target: plan.confirm_target }),
+    ).toContain("verified");
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { name: "lab", "allowed-auth-methods": "eap-tls" },
+      }),
+    ).toContain("requires outer-auths");
+  },
+);
+
 test.each([
+  ["/user-manager/user", "group"],
   ["/user-manager/user-profile", "user"],
   ["/user-manager/user-profile", "profile"],
   ["/user-manager/profile-limitation", "limitation"],

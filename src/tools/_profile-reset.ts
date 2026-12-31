@@ -359,7 +359,10 @@ function managerGuard(
         ]).get(Number(values["vendor-id"])) ?? values["vendor-id"];
       break;
     case "/user-manager/user/group":
-      if (!values["allowed-auth-methods"] || values["offered-eap-methods"] === undefined)
+      if (values["outer-auths"] !== undefined || values["inner-auths"] !== undefined) {
+        if (!values["outer-auths"] || values["inner-auths"] === undefined)
+          return "Error: Supply outer-auths and inner-auths. Use an empty inner-auths for EAP-TLS.";
+      } else if (!values["allowed-auth-methods"] || values["offered-eap-methods"] === undefined)
         return "Error: Supply allowed-auth-methods and offered-eap-methods.";
       find.raw("and default=no");
       if (values.attributes === undefined) find.raw("and !attributes");
@@ -373,7 +376,7 @@ function managerGuard(
     case "/user-manager/user":
       if (!secrets.secret || !values.group || values["shared-users"] === undefined)
         return "Error: Repeat group and supply shared-users and a replacement password via secret.";
-      same("group");
+      find.raw("and").raw(referenceCondition("group", String(values.group)));
       if (values.attributes === undefined) find.raw("and !attributes");
       if (values["caller-id"] === undefined) find.raw("and !caller-id");
       break;
@@ -670,7 +673,14 @@ export async function profileReset(
       return Object.entries(expected).every(([k, v]) => {
         if (manager) {
           if (
-            ["allowed-auth-methods", "offered-eap-methods", "weekdays", "packet-types"].includes(k)
+            [
+              "allowed-auth-methods",
+              "offered-eap-methods",
+              "outer-auths",
+              "inner-auths",
+              "weekdays",
+              "packet-types",
+            ].includes(k)
           ) {
             return (
               Array.isArray(row[k]) &&

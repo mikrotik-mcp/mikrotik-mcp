@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { createContext } from "../src/core/context";
-import { addAaaEntity } from "../src/tools/aaa-data";
+import { addAaaEntity, updateAaaEntity } from "../src/tools/aaa-data";
 import { userManagerTools } from "../src/tools/user-manager";
 import { quoteValue } from "../src/core/routeros";
 
@@ -8,6 +8,25 @@ const run = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: run }));
 const ctx = createContext(undefined, "profile-test");
 beforeEach(() => run.mockReset());
+
+test("dashboard account changes resolve the full group before writing any user or assignment", async () => {
+  run
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("");
+  expect((await addAaaEntity(ctx, "um-users", { name: "alice", group: "sta" })).ok).toBe(false);
+  expect(
+    (await updateAaaEntity(ctx, "um-users", "alice", { group: "sta", profile: "gold" })).ok,
+  ).toBe(false);
+  expect((await addAaaEntity(ctx, "um-users", { name: "alice", group: "staff" })).ok).toBe(true);
+  expect(run.mock.calls.map(([cmd]) => cmd)).toEqual([
+    ":put [/user-manager user group find where name=sta]",
+    ":put [/user-manager user group find where name=sta]",
+    ":put [/user-manager user group find where name=staff]",
+    "/user-manager user add name=alice group=*2",
+  ]);
+});
 
 test("creates an ordinary user unchanged when no initial profile is selected", async () => {
   run.mockResolvedValue("");

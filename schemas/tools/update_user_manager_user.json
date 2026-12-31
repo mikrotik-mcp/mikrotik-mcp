@@ -22,7 +22,9 @@
       "type": "string"
     },
     "group": {
-      "type": "string"
+      "description": "Exact User Manager group name.",
+      "type": "string",
+      "minLength": 1
     },
     "shared_users": {
       "anyOf": [

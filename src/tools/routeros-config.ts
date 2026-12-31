@@ -383,6 +383,7 @@ import {
   modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
+  legacyManagerGroups,
 } from "../core/routeros-v6";
 import {
   managementKey,
@@ -4029,6 +4030,10 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (menu === "/user-manager/user/group") {
+    const error = normalizeGroupMethods(changes, await legacyManagerGroups(ctx.device), !!row);
+    if (error) return error;
+  }
   if (menu === "/ipv6/address" || menu === "/ipv6/dhcp-server/binding") {
     const unsupported = missingAddressFields(menu, await routerOSVersion(ctx.device)).find(
       (key) => Object.hasOwn(changes, key) || unset.includes(key),
@@ -6243,10 +6248,6 @@ export const routerConfigTools: ToolModule = [
           ? await prepareRowScripts(ctx, menu, properties, confirm_scripts, id)
           : undefined;
       if (typeof verifyHook === "string") return verifyHook;
-      if (menu === "/user-manager/user/group") {
-        const error = normalizeGroupMethods(properties);
-        if (error) return error;
-      }
       if (container) {
         const issue = normalizeContainerReset(menu, properties, parsed.confirm_image_metadata_loss);
         if (issue) return issue;
@@ -8264,10 +8265,6 @@ export const routerConfigTools: ToolModule = [
         return "Error: ospf_auth_key requires /routing/ospf/interface.";
       const verifyScripts = await prepareRowScripts(ctx, menu, changes, args.confirm_scripts);
       if (typeof verifyScripts === "string") return verifyScripts;
-      if (menu === "/user-manager/user/group") {
-        const error = normalizeGroupMethods(changes);
-        if (error) return error;
-      }
       if (menu === media && changes["copy-from"]) {
         if (changes.disabled === false) return "Error: Stage media copies disabled.";
         changes.disabled = true;

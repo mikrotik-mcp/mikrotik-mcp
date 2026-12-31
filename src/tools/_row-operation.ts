@@ -82,6 +82,7 @@ export function referenceCondition(
     | "script"
     | "routing-table"
     | "6to4-interface"
+    | "group"
     | "user"
     | "profile"
     | "limitation",

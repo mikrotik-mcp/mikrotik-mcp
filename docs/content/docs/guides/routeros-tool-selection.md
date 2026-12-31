@@ -1708,6 +1708,10 @@ Credential-bearing menus expose selected non-secret settings only. Traffic gener
 
 ## User Manager profiles and payments
 
+Use the full [group name](https://manual.mikrotik.com/docs/cli-reference/user-manager/user/group/) from `list_user_manager_user_groups`. RouterOS can interpret a shortened name as a match. The dashboard and MCP account tools resolve the exact name to its ID before writing. For [batch creation](https://manual.mikrotik.com/docs/cli-reference/user-manager/user/add-batch-users/), `prepare_user_manager_output` also checks the full profile name before creating any accounts. In `read_routeros_table`, equality and inequality on the user’s `group` compare the full name.
+
+On RouterOS 7.17.2 and 7.25.3, use `outer-auths` and `inner-auths`. For an EAP-TLS group, set `outer-auths` to `eap-tls` and `inner-auths` to an empty string. On 7.26, use `allowed-auth-methods=eap-tls` and `offered-eap-methods=tls`. The tools translate the older pair for creation and reset on 7.26 because a native reset can silently clear both method lists. Review the reset preview with User Manager disabled and check the saved methods before enabling the service.
+
 Enter a profile `price` in the units shown on the router, from 0 to 42949672.95 with up to two decimal places. For example, enter `1.99`. RouterOS returns `199` in raw `print as-value` output. The inventory, reports and price filters use `1.99`. For raw hundredths, request `value_name="price"` and `as_string=false` on one profile ID.
 
 Use `unlimited` or a positive whole number of seconds up to 4294967295 for `validity`. Durations such as `1h30m` work. CHR 7.26rc4 turned `10ms` into unlimited access. New profiles default to `unlimited`. Copies inherit the source validity. Both `shared_users` and `override_shared_users` accept 1 through 2147483647 or `unlimited`. Only the profile override accepts `off` to inherit the user limit.

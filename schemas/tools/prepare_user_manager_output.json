@@ -129,10 +129,12 @@
               }
             },
             "profile": {
+              "description": "Exact User Manager profile name.",
               "type": "string",
               "minLength": 1
             },
             "group": {
+              "description": "Exact User Manager group name.",
               "type": "string",
               "minLength": 1
             },

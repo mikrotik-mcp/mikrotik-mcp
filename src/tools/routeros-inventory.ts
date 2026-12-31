@@ -1086,7 +1086,9 @@ export const inventoryTools: ToolModule = [
         if (
           (operator === "=" || operator === "!=") &&
           typeof value === "string" &&
-          ((a.menu === "/user-manager/user-profile" && (field === "user" || field === "profile")) ||
+          ((a.menu === "/user-manager/user" && field === "group") ||
+            (a.menu === "/user-manager/user-profile" &&
+              (field === "user" || field === "profile")) ||
             (a.menu === "/user-manager/profile-limitation" &&
               (field === "profile" || field === "limitation")))
         )

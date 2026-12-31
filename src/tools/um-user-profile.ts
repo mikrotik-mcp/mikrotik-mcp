@@ -7,6 +7,24 @@ import type { OpResult } from "./aaa-data";
 
 export const publicUserFields = "name,disabled,group,shared-users,caller-id,attributes,comment";
 
+/** RouterOS accepts a unique abbreviation as a group or batch plan. Pin only exact names. */
+export async function managerReferences(ctx: ToolContext, group?: string, profile?: string) {
+  const refs: { group?: string; profile?: string } = {};
+  for (const key of ["group", "profile"] as const) {
+    const name = key === "group" ? group : profile;
+    if (name === undefined) continue;
+    const path = key === "group" ? "/user-manager user group" : "/user-manager profile";
+    const invalid = `Supply the full User Manager ${key} name. Refresh the list before retrying.`;
+    if (typeof name !== "string" || !name.trim()) return invalid;
+    const find = new Cmd(`${path} find where`).set("name", name);
+    const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+    if (commandUnsupported(id)) return "User Manager is not available on this device.";
+    if (!rowId.safeParse(id).success) return invalid;
+    refs[key] = id;
+  }
+  return refs;
+}
+
 // A set with an empty [find] succeeds silently. Bind and read back the same ID even on rename.
 export async function editUmRecord(
   ctx: ToolContext,
@@ -15,6 +33,7 @@ export async function editUmRecord(
   updated: string,
   changes: Cmd,
   limit?: string | number,
+  group?: string,
 ) {
   const path = `/user-manager ${kind}`;
   const fields = kind === "user" ? publicUserFields : "name,price,validity,override-shared-users";
@@ -23,6 +42,7 @@ export async function editUmRecord(
   );
   if (limit !== undefined)
     read.raw("and").set(kind === "user" ? "shared-users" : "override-shared-users", limit);
+  if (group !== undefined) read.raw("and").raw(referenceCondition("group", group));
   const query = new Cmd(
     `:local handle [${path} find where name=${quoted(name)}]; :if ([:len $handle]=1) do={ :local uid [:pick $handle 0];`,
   )
@@ -142,6 +162,7 @@ export async function updateUmUserWithProfile(
   user: string,
   profile: string,
   pairs: [string, string][],
+  group?: string,
 ): Promise<OpResult> {
   if (typeof profile !== "string" || !profile.trim() || !user.trim())
     return { ok: false, message: "A user name and a valid profile name are required." };
@@ -189,7 +210,7 @@ export async function updateUmUserWithProfile(
       for (const [key, value] of pairs) changes.set(key, value);
       writeAttempted = true;
       const limit = pairs.find(([key]) => key === "shared-users")?.[1];
-      if (!(await editUmRecord(ctx, "user", user, renamed, changes, limit)))
+      if (!(await editUmRecord(ctx, "user", user, renamed, changes, limit, group)))
         throw new Error("User update unconfirmed");
     }
     // A rename updates RouterOS references. Re-read before using any assignment ID.

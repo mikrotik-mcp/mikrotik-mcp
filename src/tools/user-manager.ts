@@ -11,7 +11,7 @@ import {
   profilePrice,
   profileValidity,
 } from "../core/user-manager-fields";
-import { routerOSVersion } from "../core/routeros-v6";
+import { legacyManagerGroups, routerOSVersion } from "../core/routeros-v6";
 import { rowId, rowOperation, referenceCondition } from "./_row-operation";
 import {
   DANGEROUS,
@@ -44,9 +44,15 @@ import {
   quoted,
 } from "../core/routeros";
 import { redactSecrets } from "../utils";
-import { createManagerLink, editUmRecord, publicUserFields } from "./um-user-profile";
+import {
+  createManagerLink,
+  editUmRecord,
+  managerReferences,
+  publicUserFields,
+} from "./um-user-profile";
 import { provisionUserManagerRouter } from "./user-manager-nas";
 
+const groupName = z.string().min(1).optional().describe("Exact User Manager group name.");
 const NOT_AVAILABLE = "User Manager is not available on this device (package not installed).";
 
 export const managerDirectory = z
@@ -216,7 +222,9 @@ const userManagerToolsDefs: ToolModule = [
     inputSchema: { name: z.string().min(1).optional() },
     async handler(a, ctx) {
       const cmd = new Cmd(
-        "/user-manager user group print proplist=name,allowed-auth-methods,offered-eap-methods,outer-auths,inner-auths",
+        (await legacyManagerGroups(ctx.device))
+          ? "/user-manager user group print proplist=name,outer-auths,inner-auths"
+          : "/user-manager user group print proplist=name,allowed-auth-methods,offered-eap-methods,outer-auths,inner-auths",
       );
       if (a.name) cmd.raw("where").set("name", a.name);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
@@ -241,7 +249,7 @@ const userManagerToolsDefs: ToolModule = [
       copy_from: addSelectors.copy_from,
       name: z.string().describe("Login name for the user"),
       password: z.string().describe("Login password for the user"),
-      group: z.string().optional(),
+      group: groupName,
       shared_users: sessionLimit.optional(),
       attributes: z.string().optional().describe("Custom RADIUS attributes"),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
@@ -254,10 +262,12 @@ const userManagerToolsDefs: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding User Manager user: name=${a.name}`);
+      const refs = await managerReferences(ctx, a.group);
+      if (typeof refs === "string") return `Error: ${refs}`;
       const cmd = new Cmd("/user-manager user add")
         .set("name", a.name)
         .set("password", a.password)
-        .opt("group", a.group)
+        .opt("group", refs.group)
         .opt("shared-users", a.shared_users)
         .opt("attributes", a.attributes)
         .opt("caller-id", a.caller_id)
@@ -289,11 +299,12 @@ const userManagerToolsDefs: ToolModule = [
       if (looksLikeError(result))
         return `Failed to add User Manager user: ${redactSecrets(result)}`;
 
-      const details = await executeMikrotikCommand(
+      const read = new Cmd(
         `/user-manager user print detail proplist=${publicUserFields} where name=${quoted(a.name)}`,
-        ctx,
       );
-      return details.trim()
+      if (a.group) read.raw("and").raw(referenceCondition("group", a.group));
+      const details = await executeMikrotikCommand(read.build(), ctx);
+      return details.trim() && !looksLikeError(details)
         ? `User Manager user created successfully:\n\n${redactSecrets(details)}`
         : "User Manager user creation completed but unable to verify.";
     },
@@ -382,7 +393,7 @@ const userManagerToolsDefs: ToolModule = [
       name: z.string().describe("Current name of the user to update"),
       new_name: z.string().optional(),
       password: z.string().optional(),
-      group: z.string().optional(),
+      group: groupName,
       shared_users: sessionLimit.optional(),
       attributes: z.string().optional(),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
@@ -392,10 +403,12 @@ const userManagerToolsDefs: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating User Manager user: name=${a.name}`);
+      const refs = await managerReferences(ctx, a.group);
+      if (typeof refs === "string") return `Error: ${refs}`;
       const cmd = new Cmd("")
         .opt("name", a.new_name)
         .opt("password", a.password)
-        .opt("group", a.group)
+        .opt("group", refs.group)
         .opt("shared-users", a.shared_users)
         .opt("attributes", a.attributes)
         .opt("caller-id", a.caller_id)
@@ -411,6 +424,7 @@ const userManagerToolsDefs: ToolModule = [
         a.new_name ?? a.name,
         cmd,
         a.shared_users,
+        a.group,
       );
       if (details === null) return NOT_AVAILABLE;
       if (!details)
@@ -1156,8 +1170,8 @@ const userManagerToolsDefs: ToolModule = [
               "Defaults to 16. Nonrandom passwords are restricted to disabled accounts. Replace them before activation.",
             ),
           password_characters: characterSets.optional(),
-          profile: z.string().trim().min(1).optional(),
-          group: z.string().trim().min(1).optional(),
+          profile: z.string().min(1).optional().describe("Exact User Manager profile name."),
+          group: groupName,
           caller_id: z
             .string()
             .trim()
@@ -1211,6 +1225,8 @@ const userManagerToolsDefs: ToolModule = [
           return "Error: Character sets require generated passwords.";
         if (r.disabled === false && (typeof passwordLength !== "number" || passwordLength < 16))
           return "Error: Enabled accounts require generated passwords of at least 16 characters.";
+        const refs = await managerReferences(ctx, r.group, r.profile);
+        if (typeof refs === "string") return `Error: ${refs}`;
         cmd = new Cmd("/user-manager user add-batch-users")
           .set("username-prefix", r.prefix)
           .set("number-of-users", r.count)
@@ -1223,8 +1239,8 @@ const userManagerToolsDefs: ToolModule = [
               ? (r.password_characters?.join(",") ?? "uppercase,lowercase,numbers")
               : undefined,
           )
-          .opt("profile", r.profile)
-          .opt("group", r.group)
+          .opt("profile", refs.profile)
+          .opt("group", refs.group)
           .opt("caller-id", r.caller_id)
           .opt("shared-users", r.shared_users)
           .opt("comment", r.comment)

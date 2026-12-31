@@ -20,7 +20,12 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { commandUnsupported, isEmpty, looksLikeError, quoteValue, Cmd } from "../core/routeros";
 import { parseKeyValues, parseRecords } from "../core/routeros-parse";
-import { createManagerLink, editUmRecord, updateUmUserWithProfile } from "./um-user-profile";
+import {
+  createManagerLink,
+  editUmRecord,
+  managerReferences,
+  updateUmUserWithProfile,
+} from "./um-user-profile";
 
 export const UM_NOT_AVAILABLE =
   "User Manager is not available on this device (the user-manager package is not installed).";
@@ -254,7 +259,16 @@ function checkAaaFields(slug: string, fields: AaaRow): OpResult | undefined {
 }
 
 /** Keep only whitelisted, non-empty attribute keys for an entity. */
-function pickFields(entity: AaaEntity, fields: AaaRow): [string, string][] {
+async function pickFields(
+  ctx: ToolContext,
+  entity: AaaEntity,
+  fields: AaaRow,
+): Promise<[string, string][] | string> {
+  if (entity.menu === "user-manager user" && fields.group !== undefined && fields.group !== "") {
+    const refs = await managerReferences(ctx, fields.group);
+    if (typeof refs === "string") return refs;
+    fields = { ...fields, ...refs };
+  }
   return entity.fields
     .filter((k) => fields[k] !== undefined && fields[k] !== "")
     .map((k) => [k, fields[k]] as [string, string]);
@@ -322,7 +336,8 @@ export async function addAaaEntity(
           "The selected profile could not be found or verified on this device. Refresh profiles before creating the user.",
       };
   }
-  const pairs = pickFields(entity, fields);
+  const pairs = await pickFields(ctx, entity, fields);
+  if (typeof pairs === "string") return { ok: false, message: pairs };
   if (pairs.length === 0) return { ok: false, message: "No fields supplied." };
   if (slug === "um-profiles" && !fields.validity) pairs.push(["validity", "unlimited"]);
   const cmd = applyFields(new Cmd(`/${entity.menu} add`), pairs).build();
@@ -359,7 +374,8 @@ export async function updateAaaEntity(
   const error = checkAaaFields(slug, fields);
   if (error) return error;
   if (entity.readonly) return { ok: false, message: `${slug} is read-only.` };
-  const pairs = pickFields(entity, fields);
+  const pairs = await pickFields(ctx, entity, fields);
+  if (typeof pairs === "string") return { ok: false, message: pairs };
   if (slug === "um-user-profiles")
     return {
       ok: false,
@@ -367,7 +383,7 @@ export async function updateAaaEntity(
         "Assignments cannot be edited in place. Review the existing assignment and add the intended profile.",
     };
   if (slug === "um-users" && fields.profile !== undefined && fields.profile !== "")
-    return updateUmUserWithProfile(ctx, id, fields.profile, pairs);
+    return updateUmUserWithProfile(ctx, id, fields.profile, pairs, fields.group || undefined);
   if (pairs.length === 0) return { ok: false, message: "No updates supplied." };
   if (slug === "um-users" || slug === "um-profiles") {
     const user = slug === "um-users";
@@ -378,6 +394,7 @@ export async function updateAaaEntity(
       fields.name || id,
       applyFields(new Cmd(""), pairs),
       fields[user ? "shared-users" : "override-shared-users"] || undefined,
+      user ? fields.group || undefined : undefined,
     );
     if (reply === null) return { ok: false, message: UM_NOT_AVAILABLE };
     return reply

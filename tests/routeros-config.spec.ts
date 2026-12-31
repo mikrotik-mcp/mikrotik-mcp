@@ -6587,6 +6587,7 @@ test.each(managerRows)(
     profileRead(menu, row, saved, secret, otp);
     const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
     expect(plan.command).toContain("[/user-manager get enabled]=false");
+    if (user) expect(plan.command).toContain('([:tostr $"group"]="g345")');
     const reset = plan.command.split(" reset numbers=*A ")[1]!.replaceAll('"', "");
     for (const [k, v] of Object.entries(properties))
       expect(reset).toContain(`${k}=${v === true ? "yes" : String(v)}`);

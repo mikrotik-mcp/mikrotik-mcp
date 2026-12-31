@@ -117,6 +117,12 @@ export async function ldpKeyVersionError(ctx: { device?: string }) {
     return "LDP TCP authentication requires a verified RouterOS 7.26 or later.";
 }
 
+/** User Manager introduced separate allowed and offered method lists in RouterOS 7.26. */
+export async function legacyManagerGroups(device?: string) {
+  const v = await routerOSVersion(device);
+  return !!v && v.major === 7 && v.minor < 26;
+}
+
 export async function isRouterOS6(ctx: { device?: string }) {
   return (await routerOSVersion(ctx.device))?.major === 6;
 }

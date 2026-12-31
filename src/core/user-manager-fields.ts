@@ -80,15 +80,23 @@ export const managerDays = choices([
 ]);
 export const packetTypes = choices(["access-accept", "access-challenge"]);
 
-/** RouterOS accepts legacy group flags on add/reset but silently drops both. */
-export function normalizeGroupMethods(values: Record<string, string | number | boolean>) {
+/** Older builds require the original flags. On 7.26 reset can silently discard them. */
+export function normalizeGroupMethods(
+  values: Record<string, string | number | boolean>,
+  legacy: boolean,
+  editing: boolean,
+) {
+  const modern =
+    values["allowed-auth-methods"] !== undefined || values["offered-eap-methods"] !== undefined;
+  if (legacy)
+    return modern
+      ? "Error: This RouterOS version requires outer-auths and inner-auths."
+      : undefined;
   if (values["outer-auths"] === undefined && values["inner-auths"] === undefined) return;
-  if (
-    values["allowed-auth-methods"] !== undefined ||
-    values["offered-eap-methods"] !== undefined ||
-    values["copy-from"] !== undefined
-  )
+  if (modern || values["copy-from"] !== undefined)
     return "Error: Use the modern group methods for copies or omit the old inner-auths and outer-auths.";
+  // Native set preserves the other half of a partial outer/inner edit.
+  if (editing) return;
   const outer = groupMethods["outer-auths"].safeParse(values["outer-auths"] ?? "");
   const inside = groupMethods["inner-auths"].safeParse(values["inner-auths"] ?? "");
   if (!outer.success || !inside.success) return "Error: Invalid outer-auths or inner-auths.";
