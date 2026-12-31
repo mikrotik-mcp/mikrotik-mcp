@@ -243,6 +243,62 @@ test("device-mode separates physical timeout from the progress window and sends 
   expect(command).toHaveBeenCalledTimes(5);
 });
 
+test("device-mode verifies only a fresh countdown and never infers a pending job from the log", async () => {
+  const tool = deviceModeTools.find((item) => item.name === "update_device_mode_features")!;
+  const schema = z.object(tool.inputSchema!);
+  const input = {
+    scheduler: false,
+    physical_confirmation_available: true,
+    progress_file: "mode.txt",
+    confirm_file: "mode.txt append",
+    append: true,
+    as_value: true,
+  };
+  const update = (opts = {}) => tool.handler(schema.parse({ ...input, ...opts }) as never, ctx);
+  expect(() => update({ progress_file: "../mode.txt" })).toThrow();
+  expect(await update({ progress_file: undefined })).toMatch(/^Error/);
+  expect(await update({ confirm_file: "mode.txt" })).toMatch(/^Error/);
+  expect(await update({ once: true, duration: "1s" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("guard");
+  expect(await update()).toContain("No update requested");
+  const value = "turn off power in 29s to activate changes";
+  command.mockResolvedValueOnce("saved:84").mockResolvedValueOnce(`update: ${value}`);
+  expect(JSON.parse(z.string().parse(await update()))).toEqual({
+    update: value,
+    pending_verified: false,
+  });
+  const write = command.mock.calls[1]![0];
+  expect(write).toContain("attempt-count]>=3");
+  expect(write).toContain("/system device-mode update scheduler=no file=mode.txt append");
+  expect(write).not.toContain("as-value");
+  expect(command.mock.calls[2]![0]).toContain(":local start 84;");
+  command.mockResolvedValueOnce("saved:0").mockResolvedValueOnce("update: private text");
+  expect(await update({ append: false, confirm_file: "mode.txt" })).toMatch(
+    /^Error: Device-mode sample unverified/,
+  );
+  expect(
+    command.mock.calls.filter(([cmd]) => cmd.includes("/system device-mode update")),
+  ).toHaveLength(3);
+});
+
+test("device-mode rejects attempt counter resets even when the router shows a countdown", async () => {
+  const input = { scheduler: true, physical_confirmation_available: true };
+  const reset = "too many unsuccessful attempts, turn off power in 4m to reset attempt-count";
+  for (const [options, reply] of [
+    [{}, "limit"],
+    [{ once: true }, `update: ${reset}`],
+    [{ as_value: true }, JSON.stringify({ update: reset })],
+    [{ progress_file: "check.txt", confirm_file: "check.txt" }, "limit"],
+  ] as const) {
+    command.mockResolvedValueOnce(reply);
+    expect(
+      await run(deviceModeTools, "update_device_mode_features", { ...input, ...options }),
+    ).toContain("attempt limit");
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
 test("device-mode refuses an unverified background request", async () => {
   command.mockResolvedValue("0");
   expect(

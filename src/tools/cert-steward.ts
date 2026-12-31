@@ -4,7 +4,7 @@
  * cert, and Let's Encrypt issuance/renewal via RouterOS's built-in ACME client.
  */
 import { applyFileProgress, applyProgress, progressOptions, progressResult } from "./_update-check";
-import { certificateLog, certificateLogError, certificateLogOptions } from "./_diagnostic-file";
+import { certificateLog, progressLogError, confirmedLogOptions } from "./_diagnostic-file";
 import { inspectArguments } from "./_checked-write";
 import { rowId } from "./_row-operation";
 import { z } from "zod";
@@ -119,7 +119,7 @@ export const certStewardTools: ToolModule = [
       "Submit an ACME request for one DNS name. Defaults to Let's Encrypt. RouterOS requires inbound HTTP-01 validation on port 80. Modern releases manage renewal in /certificate. Check the issued certificate and service binding separately. Set directory_url only for a trusted alternate CA on RouterOS with add-acme support. Use as_value for the record ID on modern releases or progress on legacy versions. Sampling intervals and once are legacy only.",
     inputSchema: {
       ...progressOptions,
-      ...certificateLogOptions,
+      ...confirmedLogOptions,
       type: z
         .enum(["http-01", "cloud-dns"])
         .optional()
@@ -150,7 +150,7 @@ export const certStewardTools: ToolModule = [
         return "Error: Confirm the DNS name before replacing the private key.";
       if ((a.eab_kid === undefined) !== (a.eab_hmac_key === undefined))
         return "Error: Supply both the external account ID and its key.";
-      const logError = certificateLogError(a);
+      const logError = progressLogError(a);
       if (logError) return logError;
       const legacy = new Cmd("/certificate enable-ssl-certificate")
         .set("dns-name", a.dns_name)

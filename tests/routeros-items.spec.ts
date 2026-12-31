@@ -940,6 +940,16 @@ test.each([
   const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", args)));
   expect(doc.monitor).toMatchObject({ tool, id_required: false });
   expect(doc.warning).toBeTruthy();
+  if (operation === "update") {
+    expect(doc.file_output).toEqual({
+      tool,
+      input_key: "progress_file",
+      append_key: "append",
+      confirmation: "confirm_file",
+      sample_only: true,
+    });
+    expect(bindings(path, [])[0]?.fields).toEqual(expect.arrayContaining(["file", "append"]));
+  }
   expect(cliToolForQuery(path)).toBe(tool);
   expect(bindings(path, [])[0]?.fields).toEqual(
     expect.arrayContaining([

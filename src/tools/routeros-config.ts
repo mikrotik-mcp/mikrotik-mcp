@@ -9051,7 +9051,8 @@ export const routerConfigTools: ToolModule = [
         guidance =
           "A sample may precede download or reboot. Verify firmware_status after reconnecting. Scheduled installs do not return progress.";
       else if (path === "/system/device-mode/update")
-        guidance = "Physical confirmation is required. Do not retry a pending request.";
+        guidance =
+          "Physical confirmation is required. A sample or file can end the request early and consume an attempt. Do not power cycle based on a sample or retry a pending request.";
       else if (summary?.operation === "quick")
         guidance =
           "Select only authorized interfaces and set confirm=true. Addresses are opt-in. Frame contents are excluded.";
@@ -9143,13 +9144,15 @@ export const routerConfigTools: ToolModule = [
                   confirmation: "confirm_file",
                   immediate_only: true,
                 }
-              : certificateLog
+              : certificateLog || path === "/system/device-mode/update"
                 ? {
                     tool: dedicatedOperations.get(path),
                     input_key: `${certificatePrefix}progress_file`,
                     append_key: `${certificatePrefix}append`,
                     confirmation: `${certificatePrefix}confirm_file`,
-                    legacy_only: a.operation === "enable-ssl-certificate",
+                    ...(certificateLog
+                      ? { legacy_only: a.operation === "enable-ssl-certificate" }
+                      : { sample_only: true }),
                   }
                 : ovpnTransfer || path === "/disk/copy"
                   ? {

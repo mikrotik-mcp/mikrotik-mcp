@@ -236,7 +236,7 @@ export function progressFileCommand(cmd: Cmd, file: string, append = false) {
   return new Cmd(':local receipt "empty";').raw(write).raw("; :put $receipt");
 }
 
-export const certificateLogOptions = {
+export const confirmedLogOptions = {
   progress_file: diagnosticPath
     .optional()
     .describe("Private .txt progress log on the router. A log alone does not establish issuance."),
@@ -247,8 +247,8 @@ export const certificateLogOptions = {
     .describe("Repeat progress_file exactly. For append add a space and append."),
 };
 
-/** Require a distinct acknowledgement before writing certificate progress. */
-export function certificateLogError(a: z.infer<z.ZodObject<typeof certificateLogOptions>>) {
+/** Require a distinct acknowledgement before writing a private progress log. */
+export function progressLogError(a: z.infer<z.ZodObject<typeof confirmedLogOptions>>) {
   if (!a.progress_file) {
     if (a.append !== undefined || a.confirm_file !== undefined)
       return "Error: append and confirm_file require progress_file.";
@@ -273,7 +273,7 @@ export async function certificateLog(
     return "Error: Verify the certificate target, directory and file mode. Nothing requested.";
   const receipt = /^(?:interrupted\r?\n)?(saved:\d+)$/.exec(result)?.[1];
   if (!receipt) return "";
-  const progress = await readFileProgress(file, receipt, ctx, true);
+  const progress = await readFileProgress(file, receipt, ctx, "certificate");
   if (result.startsWith("interrupted") && progress !== "pending") return "";
   return ["done", "pending", "working", "failed", "migration"].includes(progress) ? progress : "";
 }
@@ -283,7 +283,7 @@ export async function readFileProgress(
   file: string,
   receipt: string,
   ctx: ToolContext,
-  certificate = false,
+  kind: "transfer" | "certificate" | "device-mode" = "transfer",
 ) {
   const before = Number(/^saved:(\d+)$/.exec(receipt)?.[1]);
   if (!Number.isSafeInteger(before)) return "";
@@ -295,7 +295,7 @@ export async function readFileProgress(
     "^ *(status: [0-9]+ / [0-9]+ [(][0-9]+%[)]|progress: (config 'ovpn-import[0-9]+' (was imported successfully|import completed with warnings(, please see system log)?)|ovpn client configuration 'client[0-9]+[.]ovpn' file exported)) *$",
   );
   const data =
-    certificate && (await isRouterOS6(ctx))
+    kind === "certificate" && (await isRouterOS6(ctx))
       ? "[:pick [/file get $rows contents] $start $sz]"
       : `([${read.build()}]->"data")`;
   const verify = new Cmd(`:local rows [${rows.build()}];`)
@@ -306,7 +306,12 @@ export async function readFileProgress(
       ':local pos [:find $body "\\n"]; :while ([:typeof $pos]="num") do={ :if ($pos>0) do={ :set last [:pick $body 0 $pos] }; :set body [:pick $body ($pos+1) [:len $body]]; :set pos [:find $body "\\n"] };',
     )
     .raw(":if ([:len $body]=0) do={");
-  if (certificate) {
+  if (kind === "device-mode") {
+    verify.raw(
+      `:if ($last~${quoted("^ *update: turn off power in [0-9wdhms:]+ to activate changes *$")}) do={ :put $last };`,
+    );
+    verify.raw(':if ($last~"^ *update: too many unsuccessful attempts") do={ :put "limit" }');
+  } else if (kind === "certificate") {
     // Keep domains, challenges and external account details on the router.
     verify
       .raw(`:if ($last~${quoted("^ *progress: done *$")}) do={ :put "done" };`)

@@ -70864,13 +70864,13 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Request any RouterOS device-mode feature or mode setting. Changing mode replaces existing per-feature overrides; inspect get_device_mode first. Clearing flagged requires a security audit. Each update consumes an attempt. A sample can show a pending physical confirmation. A normal reboot cannot confirm it. Read back after confirmation. Unsupported properties depend on RouterOS version and hardware.",
+      "description": "Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit progress options for a pending job. Sampling or logging can end the request early. Never power cycle based on a sample alone. Read back after physical confirmation.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "once": {
-            "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+            "description": "One sample can end the request and consume an attempt.",
             "type": "boolean"
           },
           "duration": {
@@ -70895,6 +70895,21 @@
           "as_value": {
             "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
             "type": "boolean"
+          },
+          "progress_file": {
+            "description": "Private .txt sample. Can end the request immediately even with duration. Confirm with confirm_file.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "append": {
+            "description": "Append to an existing progress_file.",
+            "type": "boolean"
+          },
+          "confirm_file": {
+            "description": "Repeat progress_file exactly. For append add a space and append.",
+            "type": "string"
           },
           "mode": {
             "description": "Changes the entire mode and resets prior per-feature overrides; include any overrides to keep in this request.",

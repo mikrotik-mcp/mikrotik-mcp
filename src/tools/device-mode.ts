@@ -2,11 +2,28 @@
 import { z } from "zod";
 import { wholeSecondTimer } from "../core/schema";
 import { hasMonitorOptions } from "./_monitor";
-import { progressOptions, applyProgress, progressResult } from "./_update-check";
+import { progressOptions, applyProgress, applyFileProgress, progressResult } from "./_update-check";
+import {
+  confirmedLogOptions,
+  progressLogError,
+  progressFileCommand,
+  readFileProgress,
+} from "./_diagnostic-file";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
+
+/** A job can stay active for a counter reset even when no feature change is possible. */
+function guardAttempts(cmd: Cmd) {
+  return new Cmd(':if ([/system device-mode get attempt-count]>=3) do={ :put "limit" } else={')
+    .raw(cmd.build())
+    .raw("}")
+    .build();
+}
+
+const limit =
+  "Error: Device-mode attempt limit reached. Inspect get_device_mode before further action.";
 
 export const deviceModeTools: ToolModule = [
   defineTool({
@@ -25,9 +42,14 @@ export const deviceModeTools: ToolModule = [
     title: "Request Device Mode Feature Update",
     annotations: DANGEROUS,
     description:
-      "Request any RouterOS device-mode feature or mode setting. Changing mode replaces existing per-feature overrides; inspect get_device_mode first. Clearing flagged requires a security audit. Each update consumes an attempt. A sample can show a pending physical confirmation. A normal reboot cannot confirm it. Read back after confirmation. Unsupported properties depend on RouterOS version and hardware.",
+      "Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit progress options for a pending job. Sampling or logging can end the request early. Never power cycle based on a sample alone. Read back after physical confirmation.",
     inputSchema: {
       ...progressOptions,
+      once: progressOptions.once.describe("One sample can end the request and consume an attempt."),
+      ...confirmedLogOptions,
+      progress_file: confirmedLogOptions.progress_file.describe(
+        "Private .txt sample. Can end the request immediately even with duration. Confirm with confirm_file.",
+      ),
       mode: z
         .enum(["home", "basic", "advanced", "rose"])
         .optional()
@@ -80,6 +102,8 @@ export const deviceModeTools: ToolModule = [
         .describe("Operator is physically present and has authorized the device-mode change."),
     },
     async handler(a, ctx) {
+      const logError = progressLogError(a);
+      if (logError) return logError;
       if (a.mode && !a.confirm_mode_resets_overrides)
         return "Refusing mode change: confirm_mode_resets_overrides=true is required because mode resets prior per-feature overrides.";
       if (a.flagged === false && !a.confirm_flagged_audit_complete)
@@ -115,25 +139,57 @@ export const deviceModeTools: ToolModule = [
         .opt("activation-timeout", a.activation_timeout)
         .bool("flagging-enabled", a.flagging_enabled)
         .bool("flagged", a.flagged);
+      if (a.progress_file) {
+        const invalid = await applyFileProgress(
+          cmd,
+          { ...a, as_value: undefined },
+          "/system/device-mode/update",
+          ctx,
+        );
+        if (invalid) return invalid;
+        const request = progressFileCommand(cmd, a.progress_file, a.append);
+        const failure =
+          "Error: Device-mode sample unverified. Inspect get_device_mode before retrying.";
+        try {
+          const receipt = (
+            await executeMikrotikCommand(guardAttempts(request), ctx, { maxMs: 12000 })
+          ).trim();
+          if (receipt === "guard")
+            return "Error: Check the log directory and append mode. No update requested.";
+          if (receipt === "limit") return limit;
+          const line = await readFileProgress(a.progress_file, receipt, ctx, "device-mode");
+          if (line === "limit") return limit;
+          const update = /^update: (turn off power in [0-9wdhms:]+ to activate changes)$/.exec(
+            line,
+          )?.[1];
+          if (!update) return failure;
+          return a.as_value
+            ? JSON.stringify({ update, pending_verified: false })
+            : `Sample only. Pending state unverified. Do not power cycle based on this sample.\n${line}`;
+        } catch {
+          return failure;
+        }
+      }
       if (hasMonitorOptions(a)) {
         const invalid = applyProgress(cmd, a);
         if (invalid) return invalid;
         const failure =
           "Error: Could not verify pending device-mode progress. Inspect get_device_mode before retrying.";
         const raw = await executeMikrotikCommand(
-          a.as_value ? cmd.jsonResult(true) : cmd.build(),
+          guardAttempts(a.as_value ? new Cmd(cmd.jsonResult(true)) : cmd),
           ctx,
           { maxMs: 12000 },
         ).catch(() => "");
+        if (raw.trim() === "limit" || /too many unsuccessful attempts/i.test(raw)) return limit;
         return progressResult(raw, a, "update", failure);
       }
       // The update holds SSH open until physical confirmation or expiry. Only
       // report a pending request when this exact job survived validation.
       const request = new Cmd(":local job [:execute {")
         .raw(cmd.build())
-        .raw("}]; :delay 1s; /system script job print count-only where .id=$job")
-        .build();
-      const result = await executeMikrotikCommand(request, ctx);
+        .raw("}]; :delay 1s; /system script job print count-only where .id=$job");
+      const result = await executeMikrotikCommand(guardAttempts(request), ctx);
+      if (result.trim() === "limit") return limit;
       if (looksLikeError(result) || result.trim() !== "1")
         return "Error: Could not verify a pending device-mode request. Check the router before retrying.";
       return "Device-mode update pending. Local physical confirmation is required. Verify device-mode after reboot.";

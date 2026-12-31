@@ -1,6 +1,6 @@
 /** Certificates — `/certificate`. */
 import { applyFileProgress, applyProgress, progressOptions, progressResult } from "./_update-check";
-import { certificateLog, certificateLogError, certificateLogOptions } from "./_diagnostic-file";
+import { certificateLog, progressLogError, confirmedLogOptions } from "./_diagnostic-file";
 import { hasMonitorOptions } from "./_monitor";
 import { certificateRecord, directoryUrl, eabId, eabKey } from "./cert-steward";
 import { readParseAnswer } from "../core/syntax-check";
@@ -174,7 +174,7 @@ const enrollmentInput = {
     z.strictObject({
       action: z.literal("create"),
       ...progressOptions,
-      ...certificateLogOptions,
+      ...confirmedLogOptions,
       template: certLabel,
       key_passphrase: z.string().min(12).max(256),
       challenge_passphrase: z
@@ -823,7 +823,7 @@ export const certificateTools: ToolModule = [
       "Waits for the signing result unless once or duration limits observation. Signing may continue in the background.",
     inputSchema: {
       ...progressOptions,
-      ...certificateLogOptions,
+      ...confirmedLogOptions,
       name: z.string().min(1).describe("Name of the certificate template to sign"),
       signed_name: z
         .string()
@@ -861,7 +861,7 @@ export const certificateTools: ToolModule = [
         .opt("ca-crl-host", a.ca_crl_host?.join(","))
         .bool("ca-on-smart-card", a.ca_on_smart_card);
       const invalid =
-        certificateLogError(a) ??
+        progressLogError(a) ??
         (a.progress_file
           ? await applyFileProgress(cmd, { ...a, as_value: undefined }, "/certificate/sign", ctx)
           : applyProgress(cmd, a, "wait"));
@@ -1147,7 +1147,7 @@ export const certificateTools: ToolModule = [
       if (r.action === "create" && r.challenge_passphrase === r.key_passphrase)
         return "Error: The CSR contains the challenge in clear text. Use a separate value.";
       if (r.action === "create") {
-        const invalid = certificateLogError(r);
+        const invalid = progressLogError(r);
         if (invalid) return invalid;
       }
       if (r.action === "acme" && (r.eab_kid === undefined) !== (r.eab_key_b64 === undefined))

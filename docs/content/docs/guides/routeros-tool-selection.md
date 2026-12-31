@@ -488,7 +488,9 @@ For a scheduled upgrade, omit progress options and provide `schedule_time` as `H
 
 ## Check device-mode and license progress
 
-For [device-mode changes](https://manual.mikrotik.com/docs/system-information-and-utilities/device-mode/), set progress options directly on `update_device_mode_features`. Each request can consume an attempt. A sample with `update` reports the pending physical confirmation. The `activation_timeout` window lasts 10 seconds to one day and is independent of the sampling window. A normal reboot cannot confirm the change. Inspect `get_device_mode` before further action.
+For [device-mode changes](https://manual.mikrotik.com/docs/system-information-and-utilities/device-mode/), inspect `get_device_mode` first. Use `update_device_mode_features` with physical access. Omit progress options to leave the update running and check its job ID. A second request can cancel the first. The tool stops at three attempts. The `activation_timeout` window lasts 10 seconds to one day. A normal reboot cancels the change.
+
+Sampling can consume an attempt and end the request early. To save one private sample, set `progress_file="mode.txt"` and `confirm_file="mode.txt"`. For an existing file use `append=true` and `confirm_file="mode.txt append"`. Even with `duration`, the file can show a countdown after the job has exited. With file output, `as_value=true` returns the last new `update` and `pending_verified=false`. Never power cycle based on a sample alone.
 
 For [CHR renewal](https://manual.mikrotik.com/docs/cli-reference/system/license/renew/), place progress options inside `manage_chr_license`'s `request` with `action="renew"`. Confirm the system ID and requested level. Only `status` is returned for sampled renewal. Check `get_license` and the account before any retry. Neither device-mode nor license progress supports `proplist`.
 
