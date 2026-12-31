@@ -390,7 +390,7 @@ import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues, scaledValue } from "../core/routeros-parse";
 import { projectedRecords } from "./_projected-rows";
-import { Cmd, quoted, looksLikeError, yesno } from "../core/routeros";
+import { Cmd, quoted, looksLikeError, shellCommandHint, yesno } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -8671,7 +8671,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. Use telnet on /system or mac-telnet on /tool to inspect interactive client arguments without connecting to a target. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8694,6 +8694,8 @@ export const routerConfigTools: ToolModule = [
       operation: z.enum([
         "add",
         "setup",
+        "telnet",
+        "mac-telnet",
         "set",
         "comment",
         "unset",
@@ -8770,6 +8772,21 @@ export const routerConfigTools: ToolModule = [
     },
     async handler(a, ctx) {
       const path = `${a.menu}/${a.operation}`;
+      if (a.operation === "telnet" || a.operation === "mac-telnet") {
+        const interactive_shell = shellCommandHint(path);
+        if (!interactive_shell) return "Error: Unsupported menu and operation.";
+        const names = a.operation === "telnet" ? ["address", "port", "vrf"] : ["host", "interface"];
+        const fields = names.filter((name) => a.field === undefined || a.field === name);
+        if (!fields.length) return "Error: Field is outside this operation's allowlist.";
+        const available = a.live ? await inspectArguments(path, ctx, true) : undefined;
+        if (a.live && !available?.size)
+          return "Error: Could not verify interactive command support.";
+        return JSON.stringify({
+          path,
+          interactive_shell,
+          fields: fields.map((name) => ({ name, advertised: available?.has(name) })),
+        });
+      }
       if (a.operation === "setup") {
         if (path !== "/app/setup") return "Error: Unsupported menu and operation.";
         const fields = appSetupFields.filter((f) => a.field === undefined || f.name === a.field);

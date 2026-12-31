@@ -33,6 +33,36 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test.each([
+  ["/system", "telnet", ["address", "port", "vrf"]],
+  ["/tool", "mac-telnet", ["host", "interface"]],
+] as const)("inspects %s/%s without opening a session", async (menu, operation, names) => {
+  const request = { menu, operation };
+  const describe = async (input = {}) =>
+    z.string().parse(await run("describe_routeros_fields", { ...request, ...input }));
+  const path = `${menu}/${operation}`;
+  expect(JSON.parse(await describe())).toEqual({
+    path,
+    interactive_shell: expect.stringContaining("interactive Shell"),
+    fields: names.map((name) => ({ name })),
+  });
+  expect(JSON.parse(await describe({ field: names[0] })).fields).toEqual([{ name: names[0] }]);
+  expect(await describe({ live: true, field: "password" })).toMatch(/^Error:/);
+  expect(await describe({ live: true, menu: menu === "/system" ? "/tool" : "/system" })).toMatch(
+    /^Error:/,
+  );
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce(`self ${operation} cmd\nchild ${names[0]} arg`)
+    .mockResolvedValueOnce("self other cmd\nchild host arg");
+  expect(JSON.parse(await describe({ live: true })).fields).toEqual(
+    names.map((name, i) => ({ name, advertised: i === 0 })),
+  );
+  expect(await describe({ live: true })).toMatch(/^Error:/);
+  const inspect = `/console inspect request=child path=${menu.slice(1)},${operation} without-paging`;
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([inspect, inspect]);
+});
+
 test.each([true, false])("verifies exactly one item transition to enabled=%s", async (enabled) => {
   const input = { menu: "/ip/dns/adlist", id: "*AB", enabled, confirm: true };
   for (const value of ["1", "0", "", "1"]) command.mockResolvedValueOnce(value);

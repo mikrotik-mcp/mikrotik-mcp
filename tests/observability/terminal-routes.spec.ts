@@ -407,16 +407,19 @@ describe("interactive shell shortcuts", () => {
 });
 
 describe("run route", () => {
-  it.each(["/task next", "/task/next", "/quit;"])(
-    "redirects %s to the owning session",
-    async (command) => {
-      const response = await call("/api/terminal/run", { device: "lab", command });
-      if (!response) throw new Error("Missing terminal response");
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toContain("interactive Shell");
-      expect(state.run).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    "/task next",
+    "/task/next",
+    "/quit;",
+    "/system/telnet 192.0.2.1",
+    "/tool mac-telnet interface=none",
+  ])("redirects %s to the owning session", async (command) => {
+    const response = await call("/api/terminal/run", { device: "lab", command });
+    if (!response) throw new Error("Missing terminal response");
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain("interactive Shell");
+    expect(state.run).not.toHaveBeenCalled();
+  });
 
   it("streams output, then an end record, and saves the command", async () => {
     state.run.mockImplementation(async (_command, _ctx, opts) => {

@@ -31,6 +31,10 @@ export function shellCommandHint(input: string): string | undefined {
     return "Use /task next in the interactive Shell pane where the tasks were started. Next task sends Ctrl+T. Press B to return to the prompt.";
   if (/^\/?quit$/i.test(command))
     return "Use /quit in the interactive Shell pane you want to close. Choose Prepare quit and press Enter at the prompt.";
+  if (/^\/?system[ /\t]+telnet(?:[ \t]|$)/i.test(command))
+    return "Use /system telnet in an interactive Shell pane on the source router. Check address, port and vrf with describe_routeros_fields. Prefer SSH for encrypted access.";
+  if (/^\/?tool[ /\t]+mac-telnet(?:[ \t]|$)/i.test(command))
+    return "Use /tool mac-telnet in an interactive Shell pane on the source router. Check host and interface with describe_routeros_fields. Specify a trusted interface, since omitting it sends attempts on all interfaces. Prefer SSH for encrypted access.";
 }
 
 /**

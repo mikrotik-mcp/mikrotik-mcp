@@ -219,6 +219,29 @@ test("direct command inspection shares menu results and distinguishes Shell cont
   ]);
 });
 
+test("client arguments stay visible as interactive only in coverage and diffs", async () => {
+  const operations = [
+    { path: "/system/telnet", arguments: ["address", "port", "vrf"] },
+    { path: "/tool/mac-telnet", arguments: ["host", "interface"] },
+  ];
+  const live = await json("audit_routeros_coverage", {
+    operations,
+    snapshot_id: "clients",
+  });
+  const result = await json("diff_routeros_capabilities", {
+    before: { id: "empty", operations: [] },
+    after: live.snapshot,
+  });
+  expect(live.mapped).toBe(0);
+  for (const [i, op] of operations.entries()) {
+    const hint = live.report[i].interactive_shell;
+    expect(hint).toContain("interactive Shell");
+    expect(live.report[i].unmapped_arguments).toEqual(op.arguments);
+    expect(result.changes[i]).toMatchObject({ path: op.path, interactive_shell: hint });
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("root inspection prioritizes direct requests and preserves unknown arguments in diffs", async () => {
   const verbs = Array.from({ length: 32 }, (_, i) => `verb${i}`);
   command

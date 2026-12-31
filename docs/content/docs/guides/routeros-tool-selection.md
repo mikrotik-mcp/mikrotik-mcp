@@ -15,6 +15,8 @@ Pass the returned snapshot to `diff_routeros_capabilities` as `before` or `after
 
 For `/task/next` and `/quit`, follow `interactive_shell` in the matching dashboard Shell pane. **Next task** sends Ctrl+T. Press B to return to the prompt. **Prepare quit** types `/quit` at an empty prompt. Press Enter to close that session. These shortcuts do not count as MCP tool bindings.
 
+For the interactive clients, use `describe_routeros_fields` with `{"menu":"/system","operation":"telnet"}` for `address`, `port` and `vrf`, or `{"menu":"/tool","operation":"mac-telnet"}` for `host` and `interface`. Add `"live":true` to check the source router's command tree without opening a connection to a target. Follow `interactive_shell` in the [Shell pane](./terminal#interactive-shell). These fields stay in `unmapped_arguments` because MCP does not run either client.
+
 ## Inspect syntax and completions
 
 Use `inspect_routeros_command` to read [RouterOS console help](https://manual.mikrotik.com/docs/developer-guides/scripting/console-inspect/) without executing a command. Both `self` and `child` return the addressed node and its children. The default `child` request returns a table. Other requests default to structured rows. Set `as_value` to select the format explicitly. Text can omit columns on wide tables.

@@ -159,6 +159,13 @@ Choose **Back to prompt** (B) to return without closing the task. At an empty pr
 **Prepare quit** types `/quit`. Press Enter to close this session. These shortcuts
 stay disabled while you edit a command or see a Safe Mode prompt.
 
+Run [Telnet](https://manual.mikrotik.com/docs/cli-reference/system/telnet/) or
+[MAC Telnet](https://manual.mikrotik.com/docs/cli-reference/tool/mac-telnet/) from the source router's **Shell** pane.
+The block terminal and raw MCP command return guidance because the login needs an open console.
+Prefer SSH for regular access. For [MAC Telnet](https://manual.mikrotik.com/docs/management-tools/mac-server/),
+choose a trusted interface explicitly. Omitting it sends connection attempts on every interface.
+Shell output is recorded. Keep credentials out of commands and discovery queries.
+
 ### View or save a RouterOS task
 
 Use [`/task add`](https://manual.mikrotik.com/docs/cli-reference/task/add/) through
