@@ -13,7 +13,7 @@
       "minLength": 1
     },
     "as_string": {
-      "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
+      "description": "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths of the price or Mesh RANN delay, raw kHz on wireless channels, or raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
       "type": "boolean"
     },
     "as_string_value": {

@@ -3,7 +3,8 @@ import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-servi
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
-import { dhcp6ClientStatus, dhcp6PoolLength, routeDistance } from "../core/schema";
+import { isRouterOS7172, routerOSVersion } from "../core/routeros-v6";
+import { dhcpCustomId, dhcp6ClientStatus, dhcp6PoolLength, routeDistance } from "../core/schema";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd } from "../core/routeros";
@@ -41,8 +42,8 @@ export const ipv6DhcpClientTools: ToolModule = [
       validate_server_duid: z.boolean().optional(),
       allow_reconfigure: z.boolean().optional(),
       check_gateway: z.enum(["none", "arp", "ping", "bfd"]).optional(),
-      custom_iana_id: z.string().trim().min(1).optional(),
-      custom_iapd_id: z.string().trim().min(1).optional(),
+      custom_iana_id: dhcpCustomId.optional(),
+      custom_iapd_id: dhcpCustomId.optional(),
 
       interface: z.string().trim().min(1),
       request: Request.optional().describe(
@@ -81,6 +82,11 @@ export const ipv6DhcpClientTools: ToolModule = [
       const request = a.request ?? (a.copy_from ? undefined : "prefix");
       if (request?.includes("prefix") && !a.pool_name?.trim() && !a.copy_from)
         return "Error: pool_name is required when request includes prefix.";
+      if (
+        (a.custom_iana_id !== undefined || a.custom_iapd_id !== undefined) &&
+        isRouterOS7172(await routerOSVersion(ctx.device))
+      )
+        return "Error: RouterOS 7.17.2 lacks custom-iana-id and custom-iapd-id.";
       ctx.info(`Adding DHCPv6 client: interface=${a.interface}`);
       const cmd = new Cmd("/ipv6 dhcp-client add")
         .set("interface", a.interface)

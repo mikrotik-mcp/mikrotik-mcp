@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { dedicatedUnset, wifiInputNames } from "../core/routeros-config-fields";
-import { bridgePortCostError, routerOSVersion } from "../core/routeros-v6";
+import { bridgePortCostError, isRouterOS7172, routerOSVersion } from "../core/routeros-v6";
 import type { Cmd } from "../core/routeros";
 import {
   interfaceName,
@@ -643,7 +643,7 @@ const modern = cliOptions(
     "steering.rrm": z.boolean(),
     "steering.transition-request-count": z.union([uint, z.literal("unlimited")]),
     "steering.transition-request-period": value,
-    "steering.transition-threshold": z.number().int().min(-120).max(0),
+    "steering.transition-threshold": z.int().min(-2147483648).max(2147483647),
     "steering.transition-threshold-time": value,
     "steering.transition-time": value,
     "steering.wnm": z.boolean(),
@@ -840,6 +840,13 @@ export async function wifiVersionError(
   unset: string[] = [],
 ) {
   if (Number(fields.mtu) > Number(fields.l2mtu)) return "Error: Radio MTU cannot exceed L2MTU.";
+  if (
+    ["steering_transition_threshold", "steering.transition-threshold", "transition-threshold"].some(
+      (k) => fields[k] !== undefined || unset.includes(k),
+    ) &&
+    isRouterOS7172(await routerOSVersion(ctx.device))
+  )
+    return "Error: RouterOS 7.17.2 lacks transition-threshold.";
   const cost = fields.wds_default_cost ?? fields["wds-default-cost"];
   if (cost !== undefined) return bridgePortCostError(ctx, cost);
   const width = fields.channel_width ?? fields["channel.width"] ?? fields.width;

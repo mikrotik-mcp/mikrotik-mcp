@@ -30,12 +30,34 @@
       "enum": ["none", "arp", "ping", "bfd"]
     },
     "custom_iana_id": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      ],
+      "description": "Use a 32-bit IAID in decimal or hexadecimal. Unavailable on RouterOS 7.17.2."
     },
     "custom_iapd_id": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      ],
+      "description": "Use a 32-bit IAID in decimal or hexadecimal. Unavailable on RouterOS 7.17.2."
     },
     "interface": {
       "type": "string",

@@ -1485,6 +1485,15 @@ a second member while another failure is present. Use `false` only after
 checking the drive independently. Clearing a flag does not repair hardware.
 If a spare has taken over, refresh the member roles before another preview.
 
+## Mesh, wireless channels and MPLS traffic engineering
+
+Use `read_routeros_table` for current values. With a single `value_name`, set `as_string=false` to see the raw integer. For example, a [Mesh](https://manual.mikrotik.com/docs/cli-reference/interface/mesh/) RANN propagation delay of 0.13 seconds returns 13 in raw mode. A [wireless channel](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/channels/) frequency of 2412.125 MHz returns 2412125. Normal reads and writes use seconds and MHz.
+
+- Mesh accepts `hwmp-rann-propagation-delay` from 0.10 to 5.00 seconds in steps of 0.01, `hwmp-default-hoplimit` from 1 to 255 and `hwmp-preq-retries` from 0 to 10. CHR accepted MTUs from 68 to 1500. On 7.17.2 use `edit_routeros_item` for changes. The advertised Mesh reset fails even with a valid ID.
+- Wireless `frequency` and `width` accept up to three decimal places in MHz. The radio, driver and license determine which channel widths work.
+- Set `setup-priority` and `holding-priority` from 0 to 7 on the [MPLS path](https://manual.mikrotik.com/docs/cli-reference/mpls/traffic-eng/path/). Affinity masks accept unsigned 32-bit numbers, including hex. Reference the path with `primary-path` on the [tunnel](https://manual.mikrotik.com/docs/cli-reference/mpls/traffic-eng/tunnel/). On CHR 7.17.2, 7.25.3 and 7.26rc4, setting either priority or any of the three affinity masks directly on a disabled tunnel returned success yet left the field absent in both get and export.
+- [TE interfaces](https://manual.mikrotik.com/docs/cli-reference/mpls/traffic-eng/interface/) and tunnels take bandwidth in whole bits per second. For example, `2.5Mbps` stores 2500000. Supply a decimal string above 9007199254740991. RouterOS silently caps larger values at 9223372036854775807, so the tools reject requests above that limit.
+
 ## Edit one table row
 
 Use `edit_routeros_item` with only the slash-separated menu to inspect its fields. For example, `/ip/arp` accepts selected ARP attributes. To write, include a fresh `id`, a nonempty `properties` object and `confirm_target` containing the menu, one space and the ID. Review the device and any downstream managed router. The tool checks the row before and after the edit. The second check proves the row is still present. Read it again to verify effective values, especially where RouterOS normalizes addresses, durations or defaults.
@@ -2557,6 +2566,10 @@ For a SIP helper on a test router, preview a change with the following inputs. R
 ```
 
 The device can advertise operations that it cannot perform. On CHR 7.26rc4, `/app/network/reset` returned a RouterOS error for both the built-in `internal` and `lan` rows. The reset tool excludes that operation.
+
+## DHCP network masks and client identifiers
+
+For an [IPv4 DHCP network](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/network/), `netmask` accepts a contiguous dotted mask or a prefix length between 0 and 32. Zero uses the network's prefix. For a [DHCPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/), `custom_iana_id` and `custom_iapd_id` accept unsigned 32-bit numbers, including zero and hexadecimal strings. On 7.17.2 omit both fields. Generic edits use `custom-iana-id` and `custom-iapd-id`.
 
 ## Renew a DHCP client or reserve a lease
 

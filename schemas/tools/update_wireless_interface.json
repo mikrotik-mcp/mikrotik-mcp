@@ -713,8 +713,8 @@
     },
     "steering_transition_threshold": {
       "type": "integer",
-      "minimum": -120,
-      "maximum": 0
+      "minimum": -2147483648,
+      "maximum": 2147483647
     },
     "steering_transition_threshold_time": {
       "type": "string",

@@ -1,5 +1,5 @@
 /** IP addresses — `/ip address`. */
-import { unsetProperties } from "../core/schema";
+import { ipv4Netmask, unsetProperties } from "../core/schema";
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
 import { addressFilters, printAddresses } from "./_terse";
@@ -17,13 +17,6 @@ import type { ToolModule } from "../core/registry";
 import { looksLikeError, Cmd, readBackUnavailable } from "../core/routeros";
 import { findAddressConflicts, copyAddressCidr } from "../utils/ip-overlap";
 
-const Netmask = z
-  .ipv4()
-  .refine(
-    (mask) =>
-      ipaddr.IPv4.isValid(mask) && ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask() !== null,
-    "Expected a contiguous IPv4 netmask",
-  );
 function effectiveCidr(address: string, mask?: string) {
   if (!mask) return z.ipv4().or(z.cidrv4()).safeParse(address).success ? address : undefined;
   if (!z.ipv4().safeParse(address).success) return undefined;
@@ -46,7 +39,7 @@ export const ipAddressTools: ToolModule = [
       " Use the complete interface name. A bare address copied without netmask inherits the source prefix. Returns the new `.id` and, for direct creation, its details.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      netmask: Netmask.optional(),
+      netmask: ipv4Netmask.optional(),
 
       address: z
         .string()
@@ -158,7 +151,7 @@ export const ipAddressTools: ToolModule = [
         .optional()
         .describe("Legacy field. CHR 7.25.3 accepts it but reports no broadcast value."),
 
-      netmask: Netmask.optional(),
+      netmask: ipv4Netmask.optional(),
 
       address_id: z.string().describe("RouterOS .id (e.g. '*1') or current CIDR address"),
       address: z.string().optional().describe("New CIDR address, e.g. '192.168.1.2/24'"),

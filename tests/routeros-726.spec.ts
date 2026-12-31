@@ -680,6 +680,144 @@ test("queue resets require an explicit identity and placement, and use the same 
   expect(await reset("/queue/tree", { name: "q", "burst-time": "0.5s" })).toContain("burst-time");
   expect(command).not.toHaveBeenCalled();
 });
+test.each([
+  ["/interface/mesh", "hwmp-rann-propagation-delay", "0.13", "0.139"],
+  ["/interface/mesh", "hwmp-default-hoplimit", "255", "0"],
+  ["/interface/mesh", "hwmp-preq-retries", "10", "11"],
+  ["/interface/mesh", "mtu", "1500", "1501"],
+  ["/interface/mesh/port", "path-cost", "1.5k", "4294967296"],
+  ["/interface/xfrm", "mtu", "1280", "1279"],
+  ["/interface/sstp-client", "proxy-port", "65535", "65536"],
+  ["/interface/ethernet", "sfp-shutdown-temperature", "90C", "-1"],
+  ["/interface/wireless/channels", "frequency", "2412.125", "2412.1254"],
+  ["/interface/wireless/channels", "width", "20", "4294967.296"],
+  ["/interface/wireless/nstreme", "framer-limit", "100", "99"],
+  ["/interface/wireless/nstreme-dual", "framer-limit", "64", "4001"],
+  ["/caps-man/access-list", "ap-tx-limit", "2.5M", "1.00001k"],
+  ["/caps-man/configuration", "hw-retries", "15", "16"],
+  ["/caps-man/interface", "configuration.max-sta-count", "1k", "2008"],
+  ["/interface/wifi/steering", "transition-threshold", "-125", "2147483648"],
+  ["/ip/dhcp-server/network", "netmask", "255.255.128.0", "255.0.255.0"],
+  ["/ipv6/dhcp-client", "custom-iana-id", "0xFFFFFFFF", "0x100000000"],
+  ["/ipv6/dhcp-server", "preference", "255", "256"],
+  ["/ipv6/dhcp-client/option", "code", "0xAA", "0"],
+  ["/ipv6/dhcp-server/binding", "iaid", "0x11", "-1"],
+  ["/ipv6/dhcp-server", "route-distance", "1", "0"],
+  ["/mpls/traffic-eng/path", "setup-priority", "7", "8"],
+  ["/mpls/traffic-eng/path", "affinity-exclude", "0xffffffff", "0x100000000"],
+  ["/mpls/traffic-eng/interface", "te-metric", "1.5k", "4294967296"],
+  ["/mpls/traffic-eng/interface", "bandwidth", "9223372036854775807", "9223372036854775808"],
+  ["/mpls/traffic-eng/tunnel", "bandwidth", "2.5Mbps", "0x8000000000000000"],
+  ["/mpls/traffic-eng/tunnel", "bandwidth-limit", "55%", "50.5%"],
+  ["/routing/bgp/instance", "multipath", "0", "yes"],
+  ["/system/resource/irq", "cpu", "auto", "-1"],
+])(
+  "%s accepts exact %s operands and rejects truncation and overflow",
+  async (menu, key, valid, invalid) => {
+    const edit = (value: string) =>
+      run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { [key]: value },
+      });
+    expect(await edit(invalid)).toContain(`Error: ${key}`);
+    expect(command).not.toHaveBeenCalled();
+    expect(await edit(valid)).toContain("Edit accepted");
+    expect(
+      command.mock.calls.some(([line]) => line.includes(`${key}=`) && line.includes(valid)),
+    ).toBe(true);
+  },
+);
+
+test.each([
+  ["/console/settings", "tab-width", 8, 9],
+  ["/interface/lte/settings", "link-recovery-timer", 120, 119],
+  ["/interface/wireless/align", "frames-per-second", 1, 101],
+  ["/interface/wireless/align", "frame-size", 200, 199],
+  ["/iot/lora/traffic/options", "pckt-limit", 1024, 1025],
+  ["/ipv6/nd/settings", "router-advertisement-route-distance", 255, 0],
+] as const)(
+  "%s validates %s before changing global settings",
+  async (menu, key, valid, invalid) => {
+    const set = (v: number) =>
+      run("configure_routeros_settings", { menu, confirm_menu: menu, properties: { [key]: v } });
+    expect(await set(invalid)).toContain(key);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValue("");
+    expect(await set(valid)).toContain("accepted");
+    expect(command.mock.calls[0]?.[0]).toContain(`${key}=${valid}`);
+  },
+);
+
+test("MPLS tunnel edits cannot silently lose path settings on affected builds", async () => {
+  const menu = "/mpls/traffic-eng/tunnel";
+  version.minor = 25;
+  version.patch = 3;
+  const properties = {
+    "setup-priority": 1,
+    disabled: true,
+    name: "stage",
+    "to-address": "192.0.2.10",
+  };
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+    "/mpls/traffic-eng/path",
+  );
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { "affinity-include-all": 0 },
+    }),
+  ).toContain("primary-path");
+  expect(command).not.toHaveBeenCalled();
+});
+test("DHCP masks and custom identifiers are checked at creation, including zero", async () => {
+  const network = "192.0.2.0/24";
+  const client = { interface: "ether1", request: "address", disabled: true };
+  for (const netmask of [33, "0x21", "255.0.255.0"])
+    await expect(run("create_dhcp_network", { network, netmask })).rejects.toThrow();
+  for (const custom_iana_id of [4294967296, "0x100000000", "1.2"])
+    await expect(run("add_ipv6_dhcp_client", { ...client, custom_iana_id })).rejects.toThrow();
+  version.minor = 17;
+  version.patch = 2;
+  expect(await run("add_ipv6_dhcp_client", { ...client, custom_iapd_id: 0 })).toContain("7.17.2");
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/interface/mesh",
+      id: "*3",
+      properties: { name: "stage", disabled: true, mtu: 1400 },
+    }),
+  ).toContain("edit_routeros_item");
+  const menu = "/console/settings";
+  expect(
+    await run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "tab-width": 4 },
+    }),
+  ).toContain("7.17.2");
+  expect(command).not.toHaveBeenCalled();
+  await run("create_dhcp_network", { network, netmask: 0 });
+  expect(command.mock.calls[0]?.[0]).toContain("netmask=0");
+});
+test.each([
+  ["/interface/mesh", "hwmp-rann-propagation-delay"],
+  ["/interface/wireless/channels", "frequency"],
+  ["/interface/wireless/channels", "width"],
+])("%s projects %s in writable units with explicit raw get", async (menu, value_name) => {
+  const id = "*A";
+  await run("read_routeros_table", { menu, fields: [value_name] });
+  await run("read_routeros_table", { menu, id, value_name });
+  await run("read_routeros_table", { menu, id, value_name, as_string: false });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    `:set ($selected->"${value_name}") [/${menu.slice(1).replaceAll("/", " ")} get number=($item->".id") value-name=${value_name} as-string]`,
+  );
+  expect(command.mock.calls[1]?.[0]).toContain("as-string");
+  expect(command.mock.calls[2]?.[0]).not.toContain("as-string");
+});
+
 test("queue tables preserve fractional times and format bucket thousandths", async () => {
   await run("read_routeros_table", {
     menu: "/queue/type",

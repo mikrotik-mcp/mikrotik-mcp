@@ -161,6 +161,9 @@ function displayedTextField(menu: string, field: string) {
   // Native queue scalars are in thousandths. Simple queue pairs already include the decimal.
   if (menu === "/queue/tree") return field === "bucket-size";
   if (menu === "/queue/simple") return field === "total-bucket-size";
+  // Mesh uses hundredths of a second and legacy wireless stores kHz instead of MHz.
+  if (menu === "/interface/mesh") return field === "hwmp-rann-propagation-delay";
+  if (menu === "/interface/wireless/channels") return field === "frequency" || field === "width";
   if (menu === "/interface/vpls") return field === "vpls-id";
   if (menu === "/routing/bgp/vpls")
     return ["rd", "export-route-targets", "import-route-targets"].includes(field);
@@ -315,7 +318,7 @@ const inventoryInput = {
     "Read one public CLI field via get. Supply id, item_name or a single-match where or filters selector. Omit fields.",
   ),
   as_string: valueInput.as_string.describe(
-    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths or for raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
+    "Request RouterOS as-string formatting for get. User Manager profile price defaults to the displayed amount. Set false for raw hundredths of the price or Mesh RANN delay, raw kHz on wireless channels, or raw thousandths on queue tree bucket-size and simple queue total-bucket-size. OpenFlow controllers, passive-port and IRQ cpu default to their CLI spelling. On /caps-man/actual-interface-configuration, omit formatting options for inherited values or set false for the native get result.",
   ),
   ids_only: z
     .boolean()
@@ -1237,10 +1240,7 @@ export const inventoryTools: ToolModule = [
             .set("value-name", key)
             .raw("as-string")
             .build();
-          const value =
-            key === "rd" || key === "vpls-id" || key.endsWith("bucket-size")
-              ? `[${get}]`
-              : `[:toarray [${get}]]`;
+          const value = key.endsWith("route-targets") ? `[:toarray [${get}]]` : `[${get}]`;
           const cell = `($selected->${quoted(key)})`;
           return `:if ([:typeof ${cell}]!="nil" && [:typeof ${cell}]!="nothing") do={ :set ${cell} ${value} }; `;
         })

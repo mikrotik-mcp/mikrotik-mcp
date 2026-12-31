@@ -354,6 +354,10 @@ import {
   radioMtu,
   mplsMtu,
   dhcp6PoolLength,
+  dhcpIaid,
+  dhcpCustomId,
+  dhcpNetworkMask,
+  scaledInteger,
   eoipv6Id,
 } from "../core/schema";
 import {
@@ -946,15 +950,9 @@ function ipsecMatches(
 
 const openflow = "/openflow",
   openflowPort = "/openflow/port";
-function openflowNumber(min: number, max: number) {
-  return z.union([z.number(), z.string()]).refine((raw) => {
-    const n = scaledValue(String(raw));
-    return n !== undefined && n >= min && n <= max;
-  });
-}
-const controllerPort = openflowNumber(1, 65535);
+const controllerPort = scaledInteger(1, 65535);
 const controllerAddress = z.union([z.ipv4(), z.ipv6()]);
-const datapathNumber = openflowNumber(0, 65535);
+const datapathNumber = scaledInteger(0, 65535);
 const datapathMac =
   /^(?:[\da-f]{12}|[\da-f]{1,2}(?::[\da-f]{1,2}){5}|[\da-f]{1,2}(?:-[\da-f]{1,2}){5}|[\da-f]{4}(?:\.[\da-f]{4}){2})$/i;
 function allowedPrefixes(family: 4 | 6) {
@@ -1215,7 +1213,7 @@ const wifiRadioFields = {
       .describe("Use comma-separated whole MHz or disabled."),
   ),
 };
-const layoutCoordinate = integer(-2147483648, 2147483647).describe("Use a signed 32-bit integer.");
+const signedField = integer(-2147483648, 2147483647).describe("Use a signed 32-bit integer.");
 const radioMtuField = numericField(radioMtu).describe(radioMtu.description!);
 const radioSizes = { mtu: radioMtuField, l2mtu: radioMtuField };
 const bridgeAttachment = {
@@ -1236,6 +1234,11 @@ function profileOverrides(groups: Record<string, Record<string, z.ZodType>>) {
     ),
   );
 }
+const capsHardware = {
+  "hw-protection-threshold": scaledInteger(0, 65535),
+  "hw-retries": scaledInteger(0, 15),
+  "max-sta-count": scaledInteger(1, 2007),
+};
 const capsOverrides = profileOverrides({
   channel: capsChannelFields,
   rates: capsRateFields,
@@ -1253,6 +1256,7 @@ const wifiInterworking = {
   ),
 };
 const wifiSteering = {
+  "transition-threshold": signedField,
   "transition-request-count": uint32Field
     .or(z.literal("unlimited"))
     .describe("Use unlimited or 0..4294967295."),
@@ -1273,6 +1277,7 @@ const wifiProfile = {
 };
 const capsInterfaceFields = {
   ...capsOverrides,
+  ...profileOverrides({ configuration: capsHardware }),
   ...radioSizes,
   "configuration.ssid": wifiTiming.ssid,
 };
@@ -1329,7 +1334,113 @@ const radioChannelTime = scalarText(
       "Use a multiple of 10ms from 0 to 42949672.95s. The driver truncates smaller fractions.",
     ),
 );
+const scaledUint32 = scaledInteger(0, 4294967295);
+const distanceField = scaledInteger(1, 255);
+const dhcpOptionCode = { code: scaledInteger(1, 65535) };
+const missingOn7172: Readonly<Record<string, readonly string[]>> = {
+  "/console/settings": ["tab-width"],
+  "/interface/lte/settings": ["link-recovery-timer"],
+  "/caps-man/configuration": ["hw-protection-threshold"],
+  "/caps-man/interface": ["configuration.hw-protection-threshold"],
+  "/caps-man/actual-interface-configuration": ["configuration.hw-protection-threshold"],
+  "/ipv6/dhcp-client": ["custom-iana-id", "custom-iapd-id"],
+  "/ipv6/nd/settings": ["router-advertisement-route-distance"],
+  "/iot/lora": ["tx-immediate-delay-us"],
+  "/iot/lora/traffic/options": ["pckt-limit"],
+};
+const tePriority = scaledInteger(0, 7);
+const tePath = {
+  "setup-priority": tePriority,
+  "holding-priority": tePriority,
+  "affinity-exclude": scaledUint32,
+  "affinity-include-all": scaledUint32,
+  "affinity-include-any": scaledUint32,
+};
+const teBandwidth = scaledInteger(0, 9223372036854775807n, "bps").describe(
+  "Whole bits per second through 9223372036854775807. Use a string above 9007199254740991, e.g. 10Mbps or a decimal integer.",
+);
+const tePercent = scaledInteger(0, 4294967295, "%");
+// Reject precision that RouterOS would silently discard on write.
+const channelMHz = z
+  .union([z.number(), z.string()])
+  .refine((v) => {
+    const khz = scaledValue(String(v).replace(/^\./, "0."), 1000n);
+    return khz !== undefined && khz <= 4294967295n;
+  })
+  .describe("Use 0..4294967.295 MHz in whole kHz.");
+const meshDelay = z
+  .union([z.number(), z.string()])
+  .refine((v) => {
+    const ticks = scaledValue(String(v).replace(/^\./, "0."), 100n);
+    return ticks !== undefined && ticks >= 10n && ticks <= 500n;
+  })
+  .describe("Use 0.1..5 seconds in steps of 0.01.");
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/console/settings": { "tab-width": scaledInteger(1, 8) },
+  "/system/resource/irq": {
+    cpu: scaledUint32
+      .or(z.literal("auto"))
+      .describe("Use auto or a CPU index available on the router."),
+  },
+  "/interface/ethernet": {
+    mtu: scaledInteger(0, 65536),
+    l2mtu: scaledInteger(0, 65536),
+    "sfp-shutdown-temperature": scaledInteger(0, 4294967295, "C"),
+  },
+  "/interface/lte/settings": { "link-recovery-timer": scaledInteger(120, 4294967295) },
+  "/interface/mesh": {
+    "hwmp-default-hoplimit": distanceField,
+    "hwmp-preq-retries": scaledInteger(0, 10),
+    "hwmp-rann-propagation-delay": meshDelay,
+    mtu: scaledInteger(68, 1500),
+  },
+  "/interface/mesh/port": { "path-cost": scaledUint32 },
+  "/interface/xfrm": { mtu: scaledInteger(1280, 65535) },
+  "/interface/l2tp-client": { "default-route-distance": distanceField },
+  "/interface/pptp-client": { "default-route-distance": distanceField },
+  "/interface/sstp-client": {
+    "default-route-distance": distanceField,
+    port: listenPort,
+    "proxy-port": listenPort,
+  },
+  "/interface/wireless/align": {
+    "audio-min": signedField,
+    "audio-max": signedField,
+    "frame-size": scaledInteger(200, 1500),
+    "frames-per-second": scaledInteger(1, 100),
+  },
+  "/interface/wireless/channels": { frequency: channelMHz, width: channelMHz },
+  "/interface/wireless/nstreme": { "framer-limit": scaledInteger(100, 4000) },
+  "/iot/lora/radios": {
+    "center-freq": scaledUint32,
+    "tx-freq-max": scaledUint32,
+    "tx-freq-min": scaledUint32,
+  },
+  "/iot/lora/traffic/options": { "pckt-limit": scaledInteger(10, 1024) },
+  "/iot/lora/channels": { datarate: scaledUint32 },
+  "/ip/dhcp-server/network": { netmask: dhcpNetworkMask },
+  "/ipv6/dhcp-client/option": dhcpOptionCode,
+  "/ipv6/dhcp-server/option": dhcpOptionCode,
+  "/ipv6/dhcp-relay/option": dhcpOptionCode,
+  "/ipv6/dhcp-server/binding": {
+    iaid: dhcpIaid.describe("Use a decimal or hexadecimal 32-bit IAID."),
+  },
+  "/ipv6/nd/settings": { "router-advertisement-route-distance": distanceField },
+  "/mpls/traffic-eng/interface": {
+    "te-metric": scaledUint32,
+    "k-factor": scaledUint32,
+    "blockade-k-factor": scaledUint32,
+    bandwidth: teBandwidth,
+  },
+  "/mpls/traffic-eng/path": tePath,
+  "/mpls/traffic-eng/tunnel": {
+    ...tePath,
+    bandwidth: teBandwidth,
+    "bandwidth-limit": tePercent,
+    "auto-bandwidth-reserve": tePercent,
+  },
+  "/routing/bgp/instance": { multipath: scaledUint32 },
+  "/system/console": { channel: scaledUint32 },
   [wirelessSniffer]: {
     "channel-time": radioChannelTime,
     "memory-limit": integer(10, 4294967295).describe(
@@ -1373,11 +1484,19 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "tunnel-id": numericField(eoipv6Id).describe(eoipv6Id.description!),
   },
   "/ipv6/dhcp-client": {
+    "custom-iana-id": dhcpCustomId,
+    "custom-iapd-id": dhcpCustomId,
+    "default-route-distance": distanceField,
     "pool-prefix-length": numericField(dhcp6PoolLength).describe(dhcp6PoolLength.description!),
   },
   "/mpls/interface": { "mpls-mtu": numericField(mplsMtu).describe(mplsMtu.description!) },
   "/interface/wireless/wds": radioSizes,
-  "/interface/wireless/nstreme-dual": radioSizes,
+  "/interface/wireless/nstreme-dual": {
+    ...radioSizes,
+    "framer-limit": scaledInteger(64, 4000),
+    "rx-frequency": scaledUint32,
+    "tx-frequency": scaledUint32,
+  },
   "/interface/macvlan": portTimes,
   "/interface/vlan": portTimes,
   "/interface/vxlan": portTimes,
@@ -1785,7 +1904,11 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "delay-threshold": scalarText(dhcpDelay),
     "bootp-lease-time": scalarText(dhcpBootpTime),
   },
-  "/ipv6/dhcp-server": { "lease-time": scalarText(dhcp6LeaseTime) },
+  "/ipv6/dhcp-server": {
+    "lease-time": scalarText(dhcp6LeaseTime),
+    preference: scaledInteger(0, 255),
+    "route-distance": distanceField,
+  },
   "/ip/dhcp-server/alert": { "alert-timeout": scalarText(dhcpDelay) },
   [ipsecSettings]: {
     "ddos-cookie-threshold": scalarText(
@@ -1843,7 +1966,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       ),
   },
   [openflowPort]: {
-    "port-id": openflowNumber(1, 4294967040).describe(
+    "port-id": scaledInteger(1, 4294967040).describe(
       "Use an OpenFlow port ID from 1 to 4294967040.",
     ),
   },
@@ -1856,7 +1979,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       ),
   },
   "/cmr/layout": { scale: integer(10, 1000).describe("Use 10..1000 percent.") },
-  "/cmr/layout/node": { x: layoutCoordinate, y: layoutCoordinate },
+  "/cmr/layout/node": { x: signedField, y: signedField },
   "/cmr/wifi/radio": wifiRadioFields,
   "/interface/wifi/network/radio": wifiRadioFields,
   "/interface/wifi": { ...wifiOverrides, "configuration.distance": wifiDistance },
@@ -1886,7 +2009,11 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     ...accessSignal,
     days: wifiDays,
   },
-  "/caps-man/access-list": accessSignal,
+  "/caps-man/access-list": {
+    ...accessSignal,
+    "ap-tx-limit": scaledUint32,
+    "client-tx-limit": scaledUint32,
+  },
   "/caps-man/aaa": {
     "mac-caching": scalarText(wholeSecondTimer("disabled", 1)),
     "interim-update": scalarText(wifiInterimUpdate),
@@ -1895,7 +2022,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/caps-man/datapath": capsDataFields,
   "/caps-man/rates": capsRateFields,
   "/caps-man/provisioning": { "hw-supported-modes": capsModes },
-  "/caps-man/configuration": { ...capsOverrides, ssid: wifiTiming.ssid },
+  "/caps-man/configuration": { ...capsOverrides, ...capsHardware, ssid: wifiTiming.ssid },
   "/caps-man/interface": capsInterfaceFields,
   "/caps-man/actual-interface-configuration": capsInterfaceFields,
   "/interface/wireless/access-list": {
@@ -3482,8 +3609,8 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
         uint32Field,
       ),
       "rssi-threshold": integer(-32768, 32767),
-      "tx-immediate-delay-us": numericField(z.int().nonnegative()),
-      alt: numericField(z.int()),
+      "tx-immediate-delay-us": scaledUint32,
+      alt: signedField,
       forward: radioFlags(["crc-validation", "dev-addr-validation", "proprietary-traffic"]),
     })
     .partial(),
@@ -3737,6 +3864,22 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
+  if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))
+    return `Error: RouterOS 7.17.2 lacks ${missing} on ${menu}.`;
+  // These builds accept priority and affinity on tunnels but omit them from get and export.
+  if (
+    menu === "/mpls/traffic-eng/tunnel" &&
+    Object.keys(tePath).some((k) => Object.hasOwn(changes, k))
+  ) {
+    const version = await routerOSVersion(ctx.device);
+    if (
+      isRouterOS7172(version) ||
+      (version?.major === 7 && version.minor === 25 && version.patch === 3) ||
+      version?.raw === "7.26rc4"
+    )
+      return "Error: This RouterOS build does not save tunnel priorities or affinities. Configure them on /mpls/traffic-eng/path and reference it with primary-path.";
+  }
   if (menu === wirelessSniffer) {
     if (
       changes["only-headers"] === false ||
@@ -4142,7 +4285,8 @@ async function applyFields(
   if (
     menu === "/interface/wifi" ||
     menu === "/interface/wireless" ||
-    propertyValidators[menu] === radioSizes ||
+    menu === "/interface/wireless/nstreme-dual" ||
+    menu === "/interface/wireless/wds" ||
     menu.startsWith("/interface/wifi/") ||
     menu === "/cmr/wifi/radio"
   )
@@ -5920,6 +6064,9 @@ export const routerConfigTools: ToolModule = [
         properties["on-event"] ??= "";
         properties["hold-time"] ??= "0s..1m";
       }
+      // This build advertises reset but returns no such item for stable IDs, names and find.
+      if (menu === "/interface/mesh" && isRouterOS7172(await routerOSVersion(ctx.device)))
+        return "Error: Mesh reset fails on RouterOS 7.17.2. Use edit_routeros_item to change individual properties.";
       let resetArgs: Set<string> | undefined;
       if (
         menu === "/interface/lte" &&

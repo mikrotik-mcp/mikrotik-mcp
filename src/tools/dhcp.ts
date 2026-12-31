@@ -2,6 +2,7 @@
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
   dhcpClientMacLimit,
+  dhcpNetworkMask,
   dhcpLeaseStatus,
   dhcpLeaseTime,
   dhcpBootpTime,
@@ -217,7 +218,7 @@ export const dhcpTools: ToolModule = [
         .describe(
           "One gateway, comma-separated addresses, or a list of IPv4 gateways. Omit for no gateway or to inherit.",
         ),
-      netmask: z.string().optional(),
+      netmask: dhcpNetworkMask.optional(),
       dns_servers: z.array(z.string()).optional(),
       domain: z.string().optional(),
       wins_servers: z.array(z.string()).optional(),

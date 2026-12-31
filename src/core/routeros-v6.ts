@@ -15,7 +15,7 @@ export function legacyBridgeInterval(version: Awaited<ReturnType<typeof routerOS
   return !!version && (version.major < 7 || (version.major === 7 && version.minor < 25));
 }
 
-/** Limit legacy Netwatch, Modbus and PIM ranges to the build verified on CHR. */
+/** Apply build-specific CLI limits only to the release verified on CHR. */
 export function isRouterOS7172(v: Awaited<ReturnType<typeof routerOSVersion>>) {
   return v?.major === 7 && v.minor === 17 && v.patch === 2;
 }

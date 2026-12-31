@@ -9,6 +9,7 @@
 import { z } from "zod";
 import ipaddr from "ipaddr.js";
 import { addressInterval, numeric } from "./address-interval";
+import { scaledValue } from "./routeros-parse";
 import { routerOSDurationNanos } from "./routeros-time";
 
 export const routerUint32 = z.int().min(0).max(4294967295);
@@ -106,6 +107,47 @@ export const flowCache = z
   .describe("Flow cache size. Use a power of two from 1k through 32M.");
 export const flowTimeout = wholeSecondTimer("30m", 1);
 export const accountingInterval = wholeSecondTimer("0s");
+/** Validate in native units so a decimal prefix or a hex literal cannot hide overflow. */
+export function scaledInteger(min: number, max: number | bigint, unit?: "bps" | "%" | "C") {
+  const hint = `Use ${min}..${String(max)} whole units${unit ? ` (${unit})` : ""}. Decimal scales and hex are supported.`;
+  return z
+    .union([
+      z
+        .int()
+        .min(min)
+        .max(typeof max === "bigint" ? Number.MAX_SAFE_INTEGER : max),
+      z.string().min(1).max(64),
+    ])
+    .refine((raw) => {
+      const s = String(raw);
+      const n = scaledValue(unit && s.endsWith(unit) ? s.slice(0, -unit.length) : s);
+      return n !== undefined && n >= min && n <= max;
+    }, hint)
+    .describe(hint);
+}
+
+export const ipv4Netmask = z
+  .ipv4()
+  .refine(
+    (mask) =>
+      ipaddr.IPv4.isValid(mask) && ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask() !== null,
+    "Expected a contiguous IPv4 netmask",
+  );
+export const dhcpNetworkMask = z
+  .union([
+    z.int().min(0).max(32),
+    z
+      .string()
+      .regex(/^(?:[0-9]+|0x[0-9a-fA-F]+)$/)
+      .refine((v) => Number(v) <= 32),
+    ipv4Netmask,
+  ])
+  .describe(
+    "Use a prefix length from 0 to 32 or a contiguous dotted mask. Zero uses the network prefix.",
+  );
+export const dhcpCustomId = scaledInteger(0, 4294967295).describe(
+  "Use a 32-bit IAID in decimal or hexadecimal. Unavailable on RouterOS 7.17.2.",
+);
 export const dhcpIaid = z.union([
   z.uint32(),
   z

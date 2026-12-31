@@ -143,8 +143,8 @@ export function parseCertExpiry(detail: string, nowMs: number): CertExpiry[] {
 }
 
 export const sizePattern = /^(\d+)(?:\.(\d+))?(?:([KMGTPEkmgtpe])([iI]?))?[Bb]?$/;
-// Keep user-supplied sizes exact above 2^53 and reject fractional bytes.
-export function exactByteCount(value: string | number) {
+// Work in the field's smallest unit before checking for truncation and signed overflow.
+function exactCount(value: string | number, scale: bigint) {
   if (typeof value === "number" && !Number.isSafeInteger(value)) return;
   const text = String(value);
   if (text.length > 64) return;
@@ -152,18 +152,23 @@ export function exactByteCount(value: string | number) {
   if (!match) return;
   const fraction = match[2] ?? "";
   const unit = BigInt(match[3] ? "KMGTPE".indexOf(match[3].toUpperCase()) + 1 : 0);
-  const scaled = BigInt(match[1]! + fraction) * (match[4] ? 1024n : 1000n) ** unit;
+  const scaled = scale * BigInt(match[1]! + fraction) * (match[4] ? 1024n : 1000n) ** unit;
   const divisor = 10n ** BigInt(fraction.length);
   const count = scaled / divisor;
   if (scaled % divisor === 0n && count <= 9223372036854775807n) return count.toString();
 }
 
+/** Reject fractional bytes and retain exact limits above the safe integer range. */
+export function exactByteCount(value: string | number) {
+  return exactCount(value, 1n);
+}
+
 // Decimal RouterOS quantities (1.5k = 1500) and hex, without truncating fractional units.
-export function scaledValue(raw: string) {
+export function scaledValue(raw: string, scale = 1n) {
   if (raw.length > 64) return;
-  if (/^0x[\da-f]+$/i.test(raw)) return BigInt(raw);
+  if (/^0x[\da-f]+$/i.test(raw)) return BigInt(raw) * scale;
   if (!/^\d+(?:\.\d+)?[kKMGTP]?$/.test(raw)) return;
-  const value = exactByteCount(raw);
+  const value = exactCount(raw, scale);
   return value === undefined ? undefined : BigInt(value);
 }
 
