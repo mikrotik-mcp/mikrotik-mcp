@@ -43306,7 +43306,7 @@
             "type": "string"
           },
           "comment": {
-            "description": "Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries.",
+            "description": "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26rc4. These builds ignore ND interface comments.",
             "type": "string"
           },
           "disabled": {
@@ -43573,7 +43573,7 @@
             "type": "string"
           },
           "comment": {
-            "description": "Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries.",
+            "description": "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26rc4. These builds ignore ND interface comments.",
             "type": "string"
           },
           "disabled": {

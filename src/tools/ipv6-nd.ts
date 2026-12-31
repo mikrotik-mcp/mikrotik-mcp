@@ -1,5 +1,10 @@
 /** IPv6 Neighbor Discovery / Router Advertisements — `/ipv6 nd` and `/ipv6 nd prefix`. */
-import { routerOSVersion } from "../core/routeros-v6";
+import {
+  routerOSVersion,
+  isRouterOS6Or7172,
+  missingAddressFields,
+  printWithRowIds,
+} from "../core/routeros-v6";
 import { wholeSecondTimer } from "../core/schema";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { ndPrintModes } from "../core/routeros-menus";
@@ -107,7 +112,7 @@ const ndOptions = {
     .string()
     .optional()
     .describe(
-      "Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries.",
+      "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26rc4. These builds ignore ND interface comments.",
     ),
   disabled: z.boolean().optional(),
 };
@@ -157,10 +162,19 @@ async function ndWriteError(ctx: ToolContext, menu: string, values: Record<strin
   const defaults = menu === "/ipv6/nd/prefix/default";
   if (!config && !prefix && !defaults && menu !== "/ipv6/nd/proxy" && menu !== "/ipv6/neighbor")
     return;
+  const version = await routerOSVersion(ctx.device);
+  const missing = missingAddressFields(menu, version).find(
+    (field) => values[field.replaceAll("-", "_")] !== undefined,
+  );
+  if (missing) return `Error: This RouterOS version lacks ${missing} on ${menu}.`;
+  if (prefix && values.comment && version?.major === 6)
+    return "Error: RouterOS 6 ignores IPv6 ND prefix comments. Omit comment.";
   if (config) {
+    if (values.advertise_dns === "self" && isRouterOS6Or7172(version))
+      return "Error: This RouterOS version accepts only yes or no for advertise_dns.";
     if (values.comment) {
-      const version = await routerOSVersion(ctx.device);
       if (
+        isRouterOS6Or7172(version) ||
         version?.raw === "7.26rc4" ||
         (version?.major === 7 && version.minor === 25 && version.patch === 3)
       )
@@ -324,6 +338,13 @@ export const ipv6NdTools: ToolModule = [
       pushFlag(filters, "invalid", a.invalid);
       if (a.disabled_only && a.disabled !== undefined)
         return "Error: Choose disabled or disabled_only.";
+      if (a.advertise_dns === "self" || a.ra_preference) {
+        const version = await routerOSVersion(ctx.device);
+        if (a.advertise_dns === "self" && isRouterOS6Or7172(version))
+          return "Error: This RouterOS version accepts only yes or no for advertise_dns.";
+        if (a.ra_preference && version?.major === 6)
+          return "Error: RouterOS 6 lacks ra-preference.";
+      }
       if (a.advertise_dns) filters.push(`advertise-dns=${quoted(a.advertise_dns)}`);
       if (a.ra_preference) filters.push(`ra-preference=${quoted(a.ra_preference)}`);
       pushFlag(filters, "disabled", a.disabled_only ? "yes" : a.disabled);
@@ -402,7 +423,10 @@ export const ipv6NdTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update IPv6 ND config: ${result}`;
       const read = new Cmd("/ipv6 nd print detail show-ids where").set(".id", id);
       matchNdRow(read, a);
-      const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
+      const details = await executeMikrotikCommand(
+        await printWithRowIds(read.build(), ctx),
+        ctx,
+      ).catch(() => "");
       if (
         readBackUnavailable(details) ||
         details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() !== id.toUpperCase()
@@ -527,6 +551,11 @@ export const ipv6NdTools: ToolModule = [
       if (a.prefix_filter && a.exact_prefix) return "Error: Choose exact_prefix or prefix_filter.";
       if (a.dynamic_only && a.dynamic !== undefined)
         return "Error: Choose dynamic or dynamic_only.";
+      if (
+        a.dhcp6_pd_preferred !== undefined &&
+        isRouterOS6Or7172(await routerOSVersion(ctx.device))
+      )
+        return "Error: This RouterOS version lacks dhcp6-pd-preferred.";
       if (a.six_to_four_interface)
         filters.push(referenceCondition("6to4-interface", a.six_to_four_interface));
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);

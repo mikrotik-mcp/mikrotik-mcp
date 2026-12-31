@@ -124,7 +124,8 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
   if ("common_name" in shape && "pem" in shape) input.common_name = "fixture.test";
   if ("radsec_timeout" in shape && "address" in input)
     Object.assign(input, { address: "192.0.2.1", service: "login", secret: "fixture-secret" });
-  if ("comment" in shape) input.comment = "coverage-contract";
+  if ("ra_interval" in shape) input.mtu = 1400;
+  else if ("comment" in shape) input.comment = "coverage-contract";
   if ("eap_methods" in input && "anonymous_identity" in shape) input.eap_methods = "eap-peap";
   if ("connect_to" in shape && "password" in shape && "user" in shape)
     input.password = "fixture-password";
@@ -492,6 +493,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "update_ip_pool") args.next_pool = "backup";
     if (tool.name === "add_ipv6_nd" || tool.name === "update_ipv6_nd")
       Object.assign(args, {
+        comment: undefined,
         interface: "ether1",
         mtu: 1400,
         dns: "2001:db8::1",
@@ -535,7 +537,12 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
 test.each(optionalCases)(
   "$name applies valid optional settings within its RouterOS scope",
   async ({ tool, args, menu }) => {
-    if (tool.name.includes("_dot1x_") || tool.name.endsWith("_ipv6_pool"))
+    if (
+      tool.name.includes("_dot1x_") ||
+      tool.name.endsWith("_ipv6_pool") ||
+      tool.name === "add_ipv6_address" ||
+      tool.name === "add_ipv6_nd_prefix"
+    )
       primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });
     const minimalArgs = argsFor(tool.inputSchema!);
     if (!minimalArgs) throw new Error(`No minimal fixture for ${tool.name}`);

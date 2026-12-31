@@ -1,12 +1,18 @@
 import { inspectFieldNames } from "./_checked-write";
-import { interfaceCondition } from "./_row-operation";
+import { interfaceCondition, addressLiteral } from "./_row-operation";
 import { z } from "zod";
 import { vlanId, dhcpClientWireStatus } from "../core/schema";
 import { containerColumns } from "./_container-safety";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, hasConsoleError, isEmpty, whereClause, quoted, quoteValue } from "../core/routeros";
-import { isRouterOS6, legacyPrint, routerOSVersion } from "../core/routeros-v6";
+import {
+  isRouterOS6,
+  legacyPrint,
+  routerOSVersion,
+  printWithRowIds,
+  missingAddressFields,
+} from "../core/routeros-v6";
 import {
   tableQueryFields,
   dhcpPrintModes,
@@ -140,7 +146,7 @@ export const ipv6AddressFilters = {
 };
 
 /** Preserve bare flags and explicit yes/no comparisons in all address print layouts. */
-export function printAddresses(
+export async function printAddresses(
   menu: "/ip address" | "/ipv6 address",
   a: Partial<z.infer<z.ZodObject<typeof ipv6AddressFilters>>> & { network_filter?: string },
   ctx: ToolContext,
@@ -153,11 +159,16 @@ export function printAddresses(
   )
     return "Error: Omit the legacy _only switch when using the corresponding flag.";
   const filters: string[] = [];
+  const missing = missingAddressFields(menu.replace(" ", "/"), await routerOSVersion(ctx.device));
+  const unsupported = missing.find(
+    (field) => a[field.replaceAll("-", "_") as keyof typeof a] !== undefined,
+  );
+  if (unsupported) return `Error: This RouterOS version lacks ${unsupported} on ${menu}.`;
   if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
   if (a.actual_interface)
     filters.push(interfaceCondition(a.actual_interface, "=", "actual-interface"));
   if (a.vrf) filters.push(interfaceCondition(a.vrf, "=", "vrf"));
-  if (a.exact_address) filters.push(`address=${quoted(a.exact_address)}`);
+  if (a.exact_address) filters.push(`address=${addressLiteral(a.exact_address)}`);
   if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
   if (a.network_filter) filters.push(`network=${quoted(a.network_filter)}`);
   for (const key of [
@@ -336,7 +347,9 @@ export async function printDhcp(
     .raw(lease ? "without-paging" : undefined);
   if (lease && !legacy) cmd.set("proplist", fields);
   cmd.raw(clause.trim());
-  const read = legacy ? legacyPrint(cmd.build(), lease ? `.id,${fields}` : undefined) : cmd.build();
+  const read = legacy
+    ? legacyPrint(cmd.build(), lease ? `.id,${fields}` : undefined)
+    : await printWithRowIds(cmd.build(), ctx);
   const output = await executeMikrotikCommand(read, ctx, { maxMs: 15000 });
   if (hasConsoleError(output)) return "Error: Failed to list DHCP entries.";
   if (menu === "/ipv6 dhcp-server binding")
@@ -378,18 +391,6 @@ export function emptyRoutePrint(output: string) {
   );
 }
 
-/** Keep the stable ID first for pool write verification, including inside expansion scripts. */
-export async function poolPrintWithIds(read: string, ctx: ToolContext) {
-  const rows = read.replace(
-    /^(\/ip(?:v6)? pool print(?: brief| detail| terse without-paging)?) show-ids(?= |$)/,
-    "$1 as-value",
-  );
-  if (rows === read || !(await isRouterOS6(ctx))) return read;
-  return new Cmd(
-    `:foreach row in=[${rows}] do={ :put (($row->".id") . " " . [:tostr $row]) }`,
-  ).build();
-}
-
 /** Preserve address IDs by default and keep bounded terse output on the console path. */
 export async function printInventory(
   menu: keyof typeof inventoryLabels,
@@ -419,7 +420,7 @@ export async function printInventory(
     .raw(layout)
     .raw(ids ? "show-ids" : undefined)
     .raw(where.trim());
-  const read = await poolPrintWithIds(cmd.build(), ctx);
+  const read = await printWithRowIds(cmd.build(), ctx);
   const output = await executeMikrotikCommand(read, ctx);
   const label = inventoryLabels[menu];
   if (hasConsoleError(output)) return `Error: Failed to list ${label}.`;
@@ -455,7 +456,7 @@ export async function tersePrint(
     ? "where .id in [:pick $ids 0 100]"
     : "from=[:pick $ids 0 100]";
   const print = `${menu} print terse without-paging${showIds ? " show-ids" : ""} ${selection}${columns}`;
-  const read = await poolPrintWithIds(print, ctx);
+  const read = await printWithRowIds(print, ctx);
   const cmd = `:do { :local ids [${menu} find${where}]; :if ([:len $ids]>0) do={ ${read} }; :if ([:len $ids]>100) do={:put "# more rows omitted"} }`;
   const raw = await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 });
   if (hasConsoleError(raw)) return "Error: Terse inventory read failed.";

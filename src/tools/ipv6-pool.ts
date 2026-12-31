@@ -1,8 +1,8 @@
 /** IPv6 address/prefix pools — `/ipv6 pool`. */
 import { inspectArguments } from "./_checked-write";
 import { poolCondition, resolveSingleRowId } from "./_row-operation";
-import { bridgePrintInput, printInventory, poolPrintWithIds, nativeFlag } from "./_terse";
-import { legacyPools, routerOSVersion } from "../core/routeros-v6";
+import { bridgePrintInput, printInventory, nativeFlag } from "./_terse";
+import { printWithRowIds, isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -52,10 +52,9 @@ async function poolResult(
     .set("name", expectedName);
   if (input.prefix_length !== undefined) read.raw("and").set("prefix-length", input.prefix_length);
   if (input.from_pool) read.raw("and").set("from-pool", input.from_pool);
-  const details = await executeMikrotikCommand(
-    await poolPrintWithIds(read.build(), ctx),
-    ctx,
-  ).catch(() => "");
+  const details = await executeMikrotikCommand(await printWithRowIds(read.build(), ctx), ctx).catch(
+    () => "",
+  );
   return readBackUnavailable(details) || details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1] !== id
     ? `Error: IPv6 pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
     : `IPv6 pool ${action} successfully (.id=${id}):\n\n${details}`;
@@ -94,7 +93,7 @@ export const ipv6PoolTools: ToolModule = [
         return "Error: Specify prefix or from_pool to create an IPv6 pool.";
       const error = lengthError(a.prefix, a.prefix_length);
       if (error) return error;
-      if (a.from_pool && legacyPools(await routerOSVersion(ctx.device))) return parentError;
+      if (a.from_pool && isRouterOS6Or7172(await routerOSVersion(ctx.device))) return parentError;
       if (a.address_lists && !(await supportsLists("add", ctx)))
         return "Error: Cannot verify IPv6 pool address-lists support on this router.";
       ctx.info(`Creating IPv6 pool: name=${a.name}`);
@@ -156,7 +155,10 @@ export const ipv6PoolTools: ToolModule = [
       if (a.exact_prefix && a.prefix_filter) return "Error: Choose exact_prefix or prefix_filter.";
       if (a.exact_prefix) filters.push(`prefix=${quoted(a.exact_prefix)}`);
       const version = await routerOSVersion(ctx.device);
-      if ((a.actual_prefix || a.from_pool || a.inactive !== undefined) && legacyPools(version))
+      if (
+        (a.actual_prefix || a.from_pool || a.inactive !== undefined) &&
+        isRouterOS6Or7172(version)
+      )
         return "Error: This RouterOS version lacks actual_prefix, from_pool and inactive. Use exact_prefix for the configured prefix.";
       if (a.actual_prefix) filters.push(`actual-prefix=${quoted(a.actual_prefix)}`);
       if (a.from_pool) filters.push(`from-pool=${quoted(a.from_pool)}`);
@@ -246,7 +248,7 @@ export const ipv6PoolTools: ToolModule = [
             "/ipv6 pool",
             "pool",
             a.pool_name,
-            legacyPools(await routerOSVersion(ctx.device)),
+            isRouterOS6Or7172(await routerOSVersion(ctx.device)),
           ),
         );
       if (a.exact_info) filters.push(`info=${quoted(a.exact_info)}`);
@@ -299,7 +301,7 @@ export const ipv6PoolTools: ToolModule = [
       if (error) return error;
       if (
         (a.from_pool || clear.includes("from-pool") || clear.includes("prefix")) &&
-        legacyPools(await routerOSVersion(ctx.device))
+        isRouterOS6Or7172(await routerOSVersion(ctx.device))
       )
         return parentError;
       const cmd = new Cmd("/ipv6 pool set")

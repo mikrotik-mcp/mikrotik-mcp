@@ -6,6 +6,7 @@ import { bridgePrintInput, nativeFlag, pushFlag, printInventory } from "./_terse
 import { READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { quoted } from "../core/routeros";
+import { missingAddressFields, routerOSVersion } from "../core/routeros-v6";
 
 export const ipv6NeighborTools: ToolModule = [
   defineTool({
@@ -44,6 +45,11 @@ export const ipv6NeighborTools: ToolModule = [
         return "Error: Choose exact_address or address_filter.";
       if (a.exact_mac && a.mac_filter) return "Error: Choose exact_mac or mac_filter.";
       if (a.router_only && a.router !== undefined) return "Error: Choose router or router_only.";
+      if (a.vrf || a.disabled !== undefined || a.dynamic !== undefined) {
+        const missing = missingAddressFields("/ipv6/neighbor", await routerOSVersion(ctx.device));
+        if (missing.length)
+          return "Error: This RouterOS version lacks vrf, dynamic and disabled on IPv6 neighbors.";
+      }
       const filters: string[] = [];
       if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
       if (a.vrf) filters.push(interfaceCondition(a.vrf, "=", "vrf"));

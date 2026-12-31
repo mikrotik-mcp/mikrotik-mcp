@@ -6,6 +6,7 @@ import { addressFilters, printAddresses } from "./_terse";
 import { addSelectors, addInterfaceAddress } from "./_create-rule";
 import {
   getInterfaceAddress,
+  addressLiteral,
   removeInterfaceAddress,
   resolveAddressId,
   interfaceNameError,
@@ -14,6 +15,7 @@ import {
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
+import { printWithRowIds } from "../core/routeros-v6";
 import { looksLikeError, Cmd, readBackUnavailable } from "../core/routeros";
 import { findAddressConflicts, copyAddressCidr } from "../utils/ip-overlap";
 
@@ -189,9 +191,16 @@ export const ipAddressTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update IP address: ${result}`;
       const read = new Cmd("/ip address print detail show-ids where").set(".id", id);
       if (a.interface !== undefined) read.raw("and").raw(interfaceCondition(a.interface));
-      if (cidr?.includes("/")) read.raw("and").set("address", cidr);
-      const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
-      if (readBackUnavailable(details))
+      if (cidr?.includes("/")) read.raw("and").raw(`address=${addressLiteral(cidr)}`);
+      if (a.disabled !== undefined) read.raw("and").switch("disabled", a.disabled);
+      const details = await executeMikrotikCommand(
+        await printWithRowIds(read.build(), ctx),
+        ctx,
+      ).catch(() => "");
+      if (
+        readBackUnavailable(details) ||
+        details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() !== id.toUpperCase()
+      )
         return "Error: Address update unconfirmed. Read the row before retrying.";
       return `IP address updated successfully:\n\n${details}`;
     },

@@ -1,6 +1,7 @@
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
-import { ldpKeyVersionError } from "../core/routeros-v6";
+import ipaddr from "ipaddr.js";
+import { ldpKeyVersionError, printWithRowIds } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { Cmd, looksLikeError, parseItemId, quoted, readBackUnavailable } from "../core/routeros";
 import { DANGEROUS, defineTool } from "../core/registry";
@@ -111,6 +112,13 @@ export function matchLeaseServer(cmd: Cmd, server?: string) {
 export type TunnelPath =
   `/interface ${"gre" | "ipip" | "eoip" | "gre6" | "ipipv6" | "eoipv6" | "6to4"}`;
 
+/** Older RouterOS compares the printed CIDR as text, including the host bits. */
+export function addressLiteral(value: string) {
+  if (!z.cidrv6().safeParse(value).success) return quoted(value);
+  const [ip, bits] = ipaddr.IPv6.parseCIDR(value);
+  return quoted(`${ip.toRFC5952String()}/${bits}`);
+}
+
 /** Never replay a name or MAC search inside a write. New matches could join between calls. */
 export async function resolveSingleRowId(
   menu:
@@ -167,6 +175,8 @@ export async function resolveSingleRowId(
       (menu === "/ip dhcp-client" || menu === "/ipv6 dhcp-client" || menu === "/ipv6 nd")
     )
       find.raw(interfaceCondition(value));
+    else if (field === "address" && (menu === "/ip address" || menu === "/ipv6 address"))
+      find.raw(`address=${addressLiteral(value)}`);
     else find.set(field, value);
   } else return undefined;
   if (iface) find.raw("and").raw(interfaceCondition(iface));
@@ -232,7 +242,7 @@ export async function getInterfaceAddress(
   const label = addressLabels[menu];
   if (!id) return `${label} not found or ambiguous. List rows and use a stable .id.`;
   const query = new Cmd(`${menu} print detail show-ids where`).set(".id", id);
-  const output = await executeMikrotikCommand(query.build(), ctx);
+  const output = await executeMikrotikCommand(await printWithRowIds(query.build(), ctx), ctx);
   if (
     readBackUnavailable(output) ||
     output.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() !== id.toUpperCase()

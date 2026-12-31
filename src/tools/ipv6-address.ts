@@ -5,6 +5,7 @@ import { addSelectors, addInterfaceAddress } from "./_create-rule";
 import { getInterfaceAddress, removeInterfaceAddress } from "./_row-operation";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
+import { isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
 import { Cmd } from "../core/routeros";
 import { findAddressConflicts, copyAddressCidr } from "../utils/ip-overlap";
 
@@ -62,6 +63,11 @@ export const ipv6AddressTools: ToolModule = [
     async handler(a, ctx) {
       if (!a.address && (!a.from_pool || a.from_pool === "none"))
         return "Error: Supply an IPv6 address or a pool.";
+      if (
+        (a.auto_link_local !== undefined || a.from_pool_policy !== undefined) &&
+        isRouterOS6Or7172(await routerOSVersion(ctx.device))
+      )
+        return "Error: This RouterOS version lacks auto_link_local and from_pool_policy.";
       let address = a.address;
       if (a.copy_from && address && !address.includes("/")) {
         address = await copyAddressCidr("/ipv6 address", a.copy_from, address, ctx);

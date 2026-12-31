@@ -14,6 +14,7 @@ import {
   routeDistance,
 } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
+import { isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
@@ -208,11 +209,16 @@ export const ipv6DhcpServerTools: ToolModule = [
         z.ipv6().safeParse(host).success &&
         (a.address === host || a.address === `${host}/128`);
       const iaType = a.prefix !== undefined ? "pd" : (a.ia_type ?? (single ? "na" : undefined));
+      const version = await routerOSVersion(ctx.device);
+      if (version?.major === 6 && iaType === "na")
+        return "Error: RouterOS 6 supports DHCPv6 prefix delegation only.";
+      // Older builds require a pool even when the operator supplies a fixed prefix.
+      const fixed = !a.copy_from && (a.prefix || a.address) && isRouterOS6Or7172(version);
       ctx.info(`Adding DHCPv6 binding: duid=${a.duid}`);
       const cmd = new Cmd("/ipv6 dhcp-server binding add")
         .opt("address", a.prefix ?? a.address)
-        .opt("ia-type", iaType)
-        .opt("prefix-pool", a.prefix_pool)
+        .opt("ia-type", version?.major === 6 ? undefined : iaType)
+        .opt("prefix-pool", a.prefix_pool ?? (fixed ? "static-only" : undefined))
         .set("duid", a.duid)
         .opt("iaid", a.iaid)
         .opt("server", a.server)
@@ -268,13 +274,16 @@ export const ipv6DhcpServerTools: ToolModule = [
       if (a.duid && a.duid_filter) return "Error: Choose duid or duid_filter.";
       if (a.dynamic_only && a.dynamic === false)
         return "Error: dynamic_only conflicts with dynamic=false.";
+      const pdOnly = a.ia_type && (await routerOSVersion(ctx.device))?.major === 6;
+      if (pdOnly && a.ia_type === "na")
+        return "Error: RouterOS 6 supports DHCPv6 prefix delegation only.";
       const where = new Cmd("where");
       if (a.server_filter) where.raw(`server=${quoted(a.server_filter)}`);
       if (a.duid_filter) where.raw(`duid~${quoted(a.duid_filter)}`);
       where
         .opt("duid", a.duid)
         .opt("iaid", a.iaid)
-        .opt("ia-type", a.ia_type)
+        .opt("ia-type", pdOnly ? undefined : a.ia_type)
         .opt("address", a.address)
         .opt("status", a.status)
         .bool("dynamic", a.dynamic_only ? true : a.dynamic)

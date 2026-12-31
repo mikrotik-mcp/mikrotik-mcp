@@ -378,7 +378,8 @@ import {
   isRouterOS7172,
   netwatchEarlyFields,
   missingIoT7172,
-  legacyPools,
+  isRouterOS6Or7172,
+  missingAddressFields,
   modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
@@ -4028,10 +4029,16 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (menu === "/ipv6/address" || menu === "/ipv6/dhcp-server/binding") {
+    const unsupported = missingAddressFields(menu, await routerOSVersion(ctx.device)).find(
+      (key) => Object.hasOwn(changes, key) || unset.includes(key),
+    );
+    if (unsupported) return `Error: This RouterOS version lacks ${unsupported} on ${menu}.`;
+  }
   if (
     menu === "/ipv6/pool" &&
     (Object.hasOwn(changes, "from-pool") || unset.includes("from-pool")) &&
-    legacyPools(await routerOSVersion(ctx.device))
+    isRouterOS6Or7172(await routerOSVersion(ctx.device))
   )
     return "Error: This RouterOS version lacks from-pool on /ipv6/pool.";
   const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
@@ -7608,7 +7615,7 @@ export const routerConfigTools: ToolModule = [
           )
             return `Error: RouterOS ${version.raw ?? "7.25.3"} ignores script environment comments.`;
         }
-        if (menu === "/ipv6/nd") {
+        if (menu === "/ipv6/nd" || menu === "/ipv6/nd/prefix") {
           const issue = await checkNdProperties(ctx, menu, changes);
           if (issue) return issue;
         }

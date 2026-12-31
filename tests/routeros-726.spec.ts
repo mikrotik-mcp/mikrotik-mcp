@@ -11273,6 +11273,156 @@ test.each([
     expect(command.mock.lastCall?.[0]).toContain(`([:tostr $"${field}"]${op}"Back")`);
   }
 });
+test("Address read-back quotes host CIDRs and verifies the exact saved ID", async () => {
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*E address=192.0.2.9/24");
+  expect(
+    await run("update_ip_address", { address_id: "*F", address: "192.0.2.9/24", disabled: false }),
+  ).toContain("unconfirmed");
+  expect(command.mock.lastCall?.[0]).toContain(
+    'where .id=*F and address="192.0.2.9/24" and !disabled',
+  );
+  command.mockResolvedValueOnce("*a").mockResolvedValueOnce("*A address=2001:db8::1/64");
+  const cidr = "2001:0DB8:0:0:0:0:0:1/64";
+  expect(await run("get_ipv6_address", { address_id: cidr })).toContain("*A");
+  expect(command.mock.calls.at(-2)?.[0]).toBe(
+    ':put [/ipv6 address find where address="2001:db8::1/64"]',
+  );
+  await run("list_ipv6_addresses", { exact_address: cidr });
+  expect(command.mock.lastCall?.[0]).toContain('where address="2001:db8::1/64"');
+  await run("read_routeros_table", {
+    menu: "/ipv6/address",
+    where: `address=${cidr}`,
+    count_only: true,
+  });
+  expect(command.mock.lastCall?.[0]).toContain('address="2001:db8::1/64"');
+});
+
+test("RouterOS 6 reads address and ND flags by the selected IDs, including limited terse views", async () => {
+  version.major = 6;
+  try {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*a")
+      .mockResolvedValueOnce("*A .id=*A;disabled=true");
+    expect(
+      await run("add_ip_address", {
+        interface: "lab",
+        address: "192.0.2.1/24",
+        disabled: true,
+        allow_overlap: true,
+      }),
+    ).toContain("success");
+    expect(command.mock.lastCall?.[0]).toContain(
+      'print detail as-value where .id=*a and ([:tostr $"interface"]="lab") and address="192.0.2.1/24" and disabled',
+    );
+    for (const [name, menu] of [
+      ["list_ip_addresses", "/ip address"],
+      ["list_ipv6_addresses", "/ipv6 address"],
+      ["list_ipv6_nd", "/ipv6 nd"],
+      ["list_ipv6_nd_prefixes", "/ipv6 nd prefix"],
+      ["list_ipv6_neighbors", "/ipv6 neighbor"],
+    ] as const) {
+      await run(name, { show_ids: true, print_mode: "terse", interface_filter: "lab" });
+      const read = command.mock.lastCall![0];
+      expect(read).toContain(`${menu} find where ([:tostr $"interface"]="lab")`);
+      expect(read).toContain("as-value from=[:pick $ids 0 100]");
+      expect(read).toContain(`[${menu} get $item]`);
+      expect(read).not.toContain("show-ids");
+    }
+    await run("list_ip_addresses", { print_mode: "value-list" });
+    expect(command.mock.lastCall?.[0]).toBe("/ip address print value-list");
+    expect(await run("list_ipv6_addresses", { deprecated: false })).toContain("deprecated");
+    expect(await run("add_ipv6_nd", { interface: "lab", ra_preference: "low" })).toContain(
+      "ra-preference",
+    );
+  } finally {
+    version.major = 7;
+  }
+});
+
+test.each([6, 7])(
+  "RouterOS %i legacy address operations stop before unsupported filters or partial writes",
+  async (major) => {
+    version.major = major;
+    version.minor = 17;
+    version.patch = 2;
+    try {
+      for (const name of ["list_ip_addresses", "list_ipv6_addresses"])
+        expect(await run(name, { vrf: "main" })).toContain("vrf");
+      for (const args of [{ vrf: "main" }, { dynamic: false }, { disabled: true }])
+        expect(await run("list_ipv6_neighbors", args)).toContain("lacks");
+      expect(
+        await run("read_routeros_table", {
+          menu: "/ipv6/neighbor",
+          where: "!dynamic",
+          count_only: true,
+        }),
+      ).toMatch(/^Error:/);
+      expect(await run("read_routeros_table", { menu: "/ip/address", fields: ["vrf"] })).toContain(
+        "lacks",
+      );
+      expect(
+        await run("add_ipv6_address", {
+          address: "2001:db8::1/64",
+          interface: "lab",
+          auto_link_local: false,
+        }),
+      ).toContain("lacks");
+      expect(await run("add_ipv6_nd", { interface: "lab", comment: "ignored" })).toContain(
+        "ignores",
+      );
+      expect(await run("list_ipv6_nd", { advertise_dns: "self" })).toContain("yes or no");
+      expect(await run("list_ipv6_nd_prefixes", { dhcp6_pd_preferred: false })).toContain("lacks");
+      expect(
+        await run("add_ipv6_nd_prefix", {
+          interface: "lab",
+          prefix: "2001:db8::/64",
+          dhcp6_pd_preferred: true,
+        }),
+      ).toContain("lacks");
+      expect(command).not.toHaveBeenCalled();
+    } finally {
+      version.major = 7;
+    }
+  },
+);
+
+test.each([6, 7])(
+  "RouterOS %i legacy DHCPv6 fixed prefixes use static-only and preserve explicit pools",
+  async (major) => {
+    version.major = major;
+    version.minor = 17;
+    version.patch = 2;
+    const input = { duid: "0x00030001020000000535", iaid: 535, prefix: "2001:db8:535::/64" };
+    try {
+      for (const prefix_pool of [undefined, "pd"]) {
+        command.mockResolvedValueOnce("*a").mockResolvedValueOnce("*A address=2001:db8:535::/64");
+        expect(await run("add_ipv6_dhcp_binding", { ...input, prefix_pool })).toContain("success");
+        const add = command.mock.calls.at(-2)![0];
+        expect(add).toContain(`prefix-pool=${prefix_pool ?? "static-only"}`);
+        expect(add.includes("ia-type=pd")).toBe(major === 7);
+      }
+      if (major === 6) {
+        command.mockClear();
+        expect(
+          await run("add_ipv6_dhcp_binding", { duid: input.duid, iaid: 1, address: "2001:db8::1" }),
+        ).toContain("prefix delegation only");
+        expect(await run("list_ipv6_dhcp_bindings", { ia_type: "na" })).toContain(
+          "prefix delegation only",
+        );
+        expect(command).not.toHaveBeenCalled();
+        await run("list_ipv6_dhcp_bindings", { ia_type: "pd", print_mode: "active" });
+        expect(command.mock.lastCall?.[0]).toContain("print active as-value");
+        expect(command.mock.lastCall?.[0]).not.toContain("ia-type");
+      }
+    } finally {
+      version.major = 7;
+    }
+  },
+);
 test("RouterOS 6 verifies the actual pool ID and keeps terse and expansion reads bounded", async () => {
   version.major = 6;
   try {

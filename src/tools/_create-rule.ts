@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
-import { rowId, interfaceCondition, interfaceNameError } from "./_row-operation";
-import { routerOSVersion } from "../core/routeros-v6";
+import { rowId, addressLiteral, interfaceCondition, interfaceNameError } from "./_row-operation";
+import { routerOSVersion, printWithRowIds } from "../core/routeros-v6";
 import {
   Cmd,
   commandUnsupported,
@@ -36,7 +36,7 @@ export async function addInterfaceAddress(
   if (error) return error;
   const match = (read: Cmd) => {
     read.raw("and").raw(interfaceCondition(input.interface));
-    if (cidr) read.raw("and").set("address", cidr);
+    if (cidr) read.raw("and").raw(`address=${addressLiteral(cidr)}`);
     if (input.disabled !== undefined) read.raw("and").switch("disabled", input.disabled);
   };
   if (input.copy_from)
@@ -68,8 +68,14 @@ export async function addWithDetails(
   if (id) {
     const read = new Cmd(`${path} print detail show-ids where`).set(".id", id);
     match?.(read);
-    const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
-    if (!readBackUnavailable(details) && details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1] === id)
+    const details = await executeMikrotikCommand(
+      await printWithRowIds(read.build(), ctx),
+      ctx,
+    ).catch(() => "");
+    if (
+      !readBackUnavailable(details) &&
+      details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() === id.toUpperCase()
+    )
       return `${label} added successfully:\n\n${details}`;
   }
   return `Error: ${label} creation unconfirmed. Inspect the list before retrying.`;

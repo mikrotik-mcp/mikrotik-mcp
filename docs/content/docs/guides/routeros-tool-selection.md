@@ -146,6 +146,10 @@ Set `print_mode` to `brief`, `detail`, `terse` or `value-list`. Routes also acce
 Terse output is limited to 100 matches and 16 KiB. Address lists include IDs by default.
 For routes, request `show_ids=true` to include them. RouterOS omits IDs in `value-list`.
 
+On RouterOS 6, address and ND views with IDs return the ID followed by named values from the selected row. This preserves flags such as `disabled` that a plain `as-value` read can omit. Request `show_ids=false` for the native layout.
+
+On CHR 6.49.18 and 7.17.2, include the host address and prefix length for an exact match. The tools quote the CIDR and normalize expanded IPv6 addresses before comparing them. These builds lack the address `vrf` filter and the IPv6 `auto_link_local` and `from_pool_policy` options. RouterOS 6 also lacks `slave` and IPv6 `deprecated`.
+
 Use `exact_address` for a single address with its prefix, or `exact_dst` and
 `exact_gateway` for route equality. The existing `address_filter`, `dst_filter` and
 `gateway_filter` inputs match patterns. Choose one form per field.
@@ -982,13 +986,15 @@ Changing an [IS-IS instance](https://manual.mikrotik.com/docs/cli-reference/rout
 
 ## IPv6 advertisements and neighbors
 
+On CHR 6.49.18 and 7.17.2, IPv6 neighbor rows lack `vrf`, `dynamic` and `disabled`. Use `interface_filter`, `exact_address` or `router` to identify a neighbor on these builds.
+
 Use `list_ipv6_nd`, `list_ipv6_nd_prefixes` and `list_ipv6_neighbors` with `print_mode=detail` and `show_ids=true` before editing or deleting a row. All three support `terse` and `value-list`. Only the neighbor cache supports `brief`. The value-list layout omits IDs. For exact matches use `interface_filter` and, on neighbors, `vrf`, `exact_address` or `exact_mac`. Use `exact_prefix=none` for option-only advertisements.
 
 An interface can have multiple disabled [ND entries](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/). Use the stable ID if the name is ambiguous. For a repeated prefix or neighbor address, supply the complete `interface` or use the ID. Removing a static neighbor deletes its configuration. Dynamic neighbors may return after traffic resumes.
 
 Use whole seconds for advertisement timers. For `ra_interval`, the minimum must be 3 to 1250 seconds and at most 75% of the maximum (4 to 1800 seconds). Use `ra_lifetime=none` to stop advertising a default router. Set `mtu` or `hop_limit` to `unspecified` to clear the advertised value. Clear explicit DNS servers when switching to `advertise_dns=self`. For [prefixes](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/prefix/), the preferred lifetime cannot exceed the valid lifetime. A 6to4 base requires the first 48 bits of the prefix to be zero.
 
-CHR 7.25.3 and 7.26rc4 ignore comments on ND interface rows, including disabled entries. Omit the comment there. Prefix rows on both versions retained their comments.
+CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4 ignore comments on ND interface rows, including disabled entries. Only the three tested RouterOS 7 builds retained prefix comments. On 6.49.18 and 7.17.2 use `advertise_dns=yes` or `no` and omit `dhcp6_pd_preferred`. RouterOS 6 also lacks `dns`, `pref64` and `ra_preference` on ND interfaces.
 
 ## IP pool allocations
 
@@ -3130,6 +3136,8 @@ The IPv4 client keeps `interface_filter` for RouterOS patterns. Use `exact_inter
 For [DHCP leases](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/lease/) and [IPv6 bindings](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/binding/), `print_mode: "active"` changes the displayed columns. Waiting rows remain visible. Add `filters: [{"field":"status","value":"bound"}]` to select bound rows.
 
 Use `list_dhcp_networks`, `list_dhcp_leases` or `list_ipv6_dhcp_bindings` for native `brief`, `detail`, `terse` and `value-list` layouts. The default is `detail` with IDs. RouterOS omits IDs in `value-list`. Terse output stops at 100 matches or 16 KiB.
+
+For a new fixed DHCPv6 binding on CHR 6.49.18 or 7.17.2, `add_ipv6_dhcp_binding` supplies `prefix-pool=static-only` when you give an address or prefix without a pool. An explicit pool takes precedence and copies inherit their source pool. RouterOS 6 supports prefix delegation only. Omit `ia_type` or use `pd`. Reads with IDs on this version return named values.
 
 - For IPv4 use `{"server":"all","dynamic":false,"print_mode":"active"}` to show active columns for shared static leases, including rows without a stored server. Omit `server` to include leases assigned to specific servers too. Use `status: "bound"` to select bound leases.
 - For DHCPv6 use `{"duid":"0x00030001020000000011","iaid":"0x11","ia_type":"pd"}` to select a delegated prefix when one client has several associations. Use `ia_type: "na"` for an address. `iaid: 0` is valid. Use `duid_filter` instead of `duid` for a pattern.

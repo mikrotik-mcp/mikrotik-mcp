@@ -43,7 +43,7 @@ ra_interval: min-max range, e.g. '3m20s-10m'.
 | `advertise_dns`                 | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","self"]}]}`                                                                                                                                       |
 | `advertise_mac_address`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                |
 | `dns`                           | No       | RDNSS servers. An empty string clears the list. `{"type":"string"}`                                                                                                                                                 |
-| `comment`                       | No       | Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries. `{"type":"string"}`                                                                                                             |
+| `comment`                       | No       | Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26rc4. These builds ignore ND interface comments. `{"type":"string"}`                                                                                                      |
 | `disabled`                      | No       | `{"type":"boolean"}`                                                                                                                                                                                                |
 
 ## list_ipv6_nd
@@ -102,7 +102,7 @@ Modify an existing IPv6 Neighbor Discovery / Router Advertisement configuration 
 | `advertise_dns`                 | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","self"]}]}`                                                                                                                                       |
 | `advertise_mac_address`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                |
 | `dns`                           | No       | RDNSS servers. An empty string clears the list. `{"type":"string"}`                                                                                                                                                 |
-| `comment`                       | No       | Omit on 7.25.3 and 7.26rc4. These releases ignore comments on ND interface entries. `{"type":"string"}`                                                                                                             |
+| `comment`                       | No       | Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26rc4. These builds ignore ND interface comments. `{"type":"string"}`                                                                                                      |
 | `disabled`                      | No       | `{"type":"boolean"}`                                                                                                                                                                                                |
 
 ## remove_ipv6_nd

@@ -30,8 +30,8 @@ export function isRouterOS7172(v: Awaited<ReturnType<typeof routerOSVersion>>) {
   return v?.major === 7 && v.minor === 17 && v.patch === 2;
 }
 
-/** These builds compare pool references by name and lack the newer pool status fields. */
-export function legacyPools(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+/** Limit compatibility overrides to the older dialects verified on CHR. */
+export function isRouterOS6Or7172(version: Awaited<ReturnType<typeof routerOSVersion>>) {
   return version?.major === 6 || isRouterOS7172(version);
 }
 
@@ -39,6 +39,52 @@ export const missingPoolFields = {
   "/ip/pool": ["available", "total", "used"],
   "/ipv6/pool": ["actual-prefix", "from-pool", "inactive"],
 } as const;
+
+/** Columns missing from older address tables can silently match all rows or none. */
+export function missingAddressFields(
+  menu: string,
+  version: Awaited<ReturnType<typeof routerOSVersion>>,
+): readonly string[] {
+  if (!isRouterOS6Or7172(version)) return [];
+  const v6 = version?.major === 6;
+  switch (menu) {
+    case "/ip/address":
+      return v6 ? ["vrf", "slave"] : ["vrf"];
+    case "/ipv6/neighbor":
+      return ["vrf", "dynamic", "disabled"];
+    case "/ipv6/address":
+      return [
+        "vrf",
+        "auto-link-local",
+        "from-pool-policy",
+        ...(v6 ? ["slave", "deprecated", "preferred", "valid"] : []),
+      ];
+    case "/ipv6/nd":
+      return v6 ? ["dns", "pref64", "ra-preference"] : [];
+    case "/ipv6/nd/prefix":
+    case "/ipv6/nd/prefix/default":
+      return ["dhcp6-pd-preferred"];
+    case "/ipv6/dhcp-server/binding":
+      return v6 ? ["ia-type"] : [];
+    default:
+      return [];
+  }
+}
+
+/** Keep stable IDs first. On v6 get includes disabled and dynamic flags omitted by as-value. */
+export async function printWithRowIds(read: string, ctx: { device?: string }) {
+  const match =
+    /^(\/ip(?:v6)? (?:pool|address|firewall address-list)|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server binding)) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
+      read,
+    );
+  if (!match || !(await isRouterOS6(ctx))) return read;
+  const rows = read.replace(" show-ids", " as-value");
+  const menu = match[1]!;
+  const record = menu.endsWith(" pool") || match[2] === " active" ? "$row" : `[${menu} get $item]`;
+  return new Cmd(
+    `:foreach row in=[${rows}] do={ :local item ($row->".id"); :put ($item . " " . [:tostr ${record}]) }`,
+  ).build();
+}
 
 // On 7.17.2 RouterOS lacks these IoT arguments in both reads and writes.
 export const missingIoT7172 = {

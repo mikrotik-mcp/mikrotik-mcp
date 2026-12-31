@@ -268,10 +268,12 @@ describe("(c) invoke_tool reaches every tool, with the direct-call pipeline", ()
     const result = await invoke("list_ip_addresses", {}, "branch");
     expect(result.isError).toBe(false);
     expect(result.text).toContain("192.0.2.1/24");
-    // The device chosen on invoke_tool reached the delegated tool.
-    expect(vi.mocked(executeMikrotikCommand).mock.calls[0][1].device).toBe("branch");
-    // …and a READ target is routed as a read, not as invoke_tool's WRITE.
-    expect(vi.mocked(executeMikrotikCommand).mock.calls[0][1].risk).toBe("READ");
+    // Cold caches probe firmware before the direct and delegated address reads.
+    const reads = vi
+      .mocked(executeMikrotikCommand)
+      .mock.calls.filter(([cmd]) => cmd.startsWith("/ip address print"));
+    expect(reads).toHaveLength(2);
+    for (const [, ctx] of reads) expect(ctx).toMatchObject({ device: "branch", risk: "READ" });
   });
 
   test("the audit record is filed once, under the delegated tool", async () => {

@@ -7,8 +7,9 @@ import {
   legacyBridgeInterval,
   netwatchEarlyFields,
   missingIoT7172,
-  legacyPools,
+  isRouterOS6Or7172,
   missingPoolFields,
+  missingAddressFields,
   modbusTimingFields,
   isRouterOS7172,
   isRouterOS6,
@@ -23,6 +24,7 @@ import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { tableFilters } from "../core/table-where";
 import {
+  addressLiteral,
   referenceCondition,
   poolCondition,
   jobScriptCondition,
@@ -824,12 +826,21 @@ export const inventoryTools: ToolModule = [
       const container = containerFields7172[a.menu];
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
+      const addressTable = [
+        "/ip/address",
+        "/ipv6/address",
+        "/ipv6/neighbor",
+        "/ipv6/nd",
+        "/ipv6/nd/prefix",
+        "/ipv6/dhcp-server/binding",
+      ].includes(a.menu);
       const pool =
         a.menu === "/ip/pool" || a.menu === "/ipv6/pool" ? missingPoolFields[a.menu] : undefined;
       const version =
         previous ||
         container ||
         early ||
+        addressTable ||
         pool ||
         a.menu === "/ip/pool/used" ||
         a.menu === "/ipv6/pool/used" ||
@@ -859,9 +870,20 @@ export const inventoryTools: ToolModule = [
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
       const nativeContainer = container && isRouterOS7172(version) ? container : undefined;
-      const excluded: readonly string[] | undefined =
-        pool && legacyPools(version) ? pool : early && isRouterOS7172(version) ? early : undefined;
+      const excluded: readonly string[] | undefined = addressTable
+        ? missingAddressFields(a.menu, version)
+        : pool && isRouterOS6Or7172(version)
+          ? pool
+          : early && isRouterOS7172(version)
+            ? early
+            : undefined;
       const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
+      if (
+        a.menu === "/ipv6/nd" &&
+        isRouterOS6Or7172(version) &&
+        a.filters?.some(({ field, value }) => field === "advertise-dns" && value === "self")
+      )
+        return "Error: This RouterOS version accepts only yes or no for advertise-dns.";
       if (unsupported)
         return `Error: RouterOS ${version?.major === 6 ? "6" : "7.17.2"} lacks ${unsupported} on ${a.menu}.`;
       const supported = (field: string) =>
@@ -1059,7 +1081,7 @@ export const inventoryTools: ToolModule = [
             a.menu === "/ipv6/pool/used" ? "/ipv6 pool" : "/ip pool",
             field,
             value,
-            legacyPools(version),
+            isRouterOS6Or7172(version),
             operator,
           );
         if (
@@ -1090,7 +1112,12 @@ export const inventoryTools: ToolModule = [
           if (operator === "=") return sharedLeaseCondition;
           if (operator === "!=") return `!${sharedLeaseCondition}`;
         }
-        const literal = quoted(value);
+        const literal =
+          a.menu === "/ipv6/address" &&
+          field === "address" &&
+          (operator === "=" || operator === "!=")
+            ? addressLiteral(value)
+            : quoted(value);
         if ((session && field === "status") || operator === "contains")
           return `(${literal} in ${key})`;
         if (operator === "in") return `(${key} in ${literal})`;
