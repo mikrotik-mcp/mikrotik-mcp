@@ -6,6 +6,7 @@ import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registr
  */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
+import { isRouterOS6 } from "../core/routeros-v6";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
@@ -352,12 +353,20 @@ export const trafficGeneratorTools: ToolModule = [
     inputSchema: {
       exclusive_lab: z.literal(true),
       confirm_fixture: z.literal("mcp-lab mcp-bench lab-selftest"),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return only the two local packet counters as JSON on supported RouterOS 7 devices. All fixture limits stay fixed.",
+        ),
     },
-    async handler(_a, ctx) {
+    async handler(a, ctx) {
+      if (a.as_value && (await isRouterOS6(ctx)))
+        return "Error: Structured fixture counters require RouterOS 7. No self-test started.";
       if (!(await isolatedBench(ctx)))
         return "Error: Expected an isolated local bench with no streams.";
       const fixture = "lab-selftest";
-      const approved = new Cmd("/tool traffic-generator packet-template print count-only where")
+      const approved = new Cmd("/tool traffic-generator packet-template find where")
         .set("name", fixture)
         .raw("and")
         .set("port", labPort)
@@ -365,15 +374,23 @@ export const trafficGeneratorTools: ToolModule = [
         .set("comment", labApproval)
         .raw("and header-stack=mac")
         .build();
-      const rawNames = new Cmd("/tool traffic-generator raw-packet-template print count-only where")
+      // RouterOS automatically creates a dynamic raw row for the approved MAC template.
+      const rawNames = new Cmd("/tool traffic-generator raw-packet-template find where")
         .set("name", fixture)
         .build();
-      const binding = new Cmd("/tool traffic-generator port print count-only where")
+      const mirror = new Cmd(rawNames)
+        .raw("and dynamic=yes and header-length=14 and")
+        .set("port", labPort)
+        .raw("and")
+        .set("comment", labApproval)
+        .build();
+      const binding = new Cmd("/tool traffic-generator port find where")
         .set("name", labPort)
         .raw("and")
         .set("interface", labBridge)
+        .raw("and disabled=no and invalid=no")
         .build();
-      const ports = new Cmd("/interface bridge port print count-only where")
+      const ports = new Cmd("/interface bridge port find where")
         .set("bridge", labBridge)
         .raw("or")
         .set("interface", labBridge)
@@ -387,14 +404,40 @@ export const trafficGeneratorTools: ToolModule = [
         .set("duration", "1s")
         .set("proplist", "tx-packet,rx-packet")
         .raw("without-paging")
-        .build();
-      // Revalidate the exact on-device binding right at the point of use.
+        .raw(a.as_value ? "as-value" : undefined);
+      const read = a.as_value ? sample.jsonResult() : sample.build();
+      // Nested print count-only also writes to stdout, corrupting structured results.
+      const checks = [approved, rawNames, mirror, binding].map((query) => `([:len [${query}]]=1)`);
+      for (const query of [
+        ports,
+        new Cmd("/ip address find where").set("interface", labBridge).build(),
+        "/tool traffic-generator stream find",
+      ])
+        checks.push(`([:len [${query}]]=0)`);
       const cmd = new Cmd(":if").raw(
-        `(([${approved}] = 1) && ([${rawNames}] = 0) && ([${binding}] = 1) && ([${ports}] = 0) && ([/tool traffic-generator stream print count-only] = 0)) do={ ${sample} } else={ :error "lab check failed" }`,
+        `(${checks.join(" && ")}) do={ ${read} } else={ :error "lab check failed" }`,
       );
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
-      if (looksLikeError(result) || /lab check failed/i.test(result))
-        return "Error: Local benchmark rejected. Verify the approved fixture and lab isolation.";
+      const uncertain =
+        "Error: No verified self-test counters. Inspect local status before retrying.";
+      const blocked = "Error: RouterOS device mode does not allow this self-test.";
+      let result: string;
+      try {
+        result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
+        if (/not allowed by device-mode/i.test(result)) return blocked;
+        if (looksLikeError(result) || /lab check failed/i.test(result))
+          return "Error: Local benchmark rejected. Verify the approved fixture and lab isolation.";
+        if (a.as_value) {
+          const value: unknown = JSON.parse(result);
+          const row = Array.isArray(value) && value.length === 1 ? value[0] : value;
+          const counter = z.union([z.literal(0), z.literal(1)]);
+          const parsed = z.object({ "tx-packet": counter, "rx-packet": counter }).safeParse(row);
+          return parsed.success ? JSON.stringify(parsed.data) : uncertain;
+        }
+      } catch (error) {
+        return error instanceof Error && /not allowed by device-mode/i.test(error.message)
+          ? blocked
+          : uncertain;
+      }
       const rows = result
         .trim()
         .split(/\r?\n/)
@@ -408,8 +451,7 @@ export const trafficGeneratorTools: ToolModule = [
               .find((x) => /^(?:\d+\s+)?[01]\s+[01]$/.test(x))
               ?.split(/\s+/)
               .slice(-2);
-      if (!pair)
-        return "Error: No verified self-test counters. Inspect local status before retrying.";
+      if (!pair) return uncertain;
       return `Local fixture counters: TX ${pair[0]}, RX ${pair[1]}. No external connectivity tested.`;
     },
   }),

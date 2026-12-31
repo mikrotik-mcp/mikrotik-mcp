@@ -73,10 +73,44 @@ test("one-frame self-test requires an isolated bench and fixes the port, duratio
   expect(await run(tool, { ...input, pps: 500, port: "ether1" })).toContain("TX 1, RX 0");
   const cmd = command.mock.calls.at(-1)![0];
   expect(cmd).toContain("port=mcp-bench and comment=approved-offline-fixture and header-stack=mac");
-  expect(cmd).toContain("raw-packet-template print count-only where name=lab-selftest] = 0");
-  expect(cmd).toContain("bridge=mcp-lab or interface=mcp-lab] = 0");
+  expect(cmd).toContain("raw-packet-template find where name=lab-selftest]]=1");
+  expect(cmd).toContain(
+    "name=lab-selftest and dynamic=yes and header-length=14 and port=mcp-bench and comment=approved-offline-fixture]]=1",
+  );
+  expect(cmd).toContain("bridge=mcp-lab or interface=mcp-lab]]=0");
+  expect(cmd).toContain("/ip address find where interface=mcp-lab]]=0");
+  expect(cmd).toContain("stream find]]=0");
   expect(cmd).toContain(
     "quick port=mcp-bench tx-template=lab-selftest packet-size=64 packet-count=1 pps=1 duration=1s proplist=tx-packet,rx-packet without-paging",
   );
   expect(cmd).not.toContain("ether1");
+});
+
+test("structured self-test projects only local counters within the fixed one-frame limits", async () => {
+  const input = {
+    exclusive_lab: true,
+    confirm_fixture: "mcp-lab mcp-bench lab-selftest",
+    as_value: true,
+  };
+  const sample = () => run("test_local_generator_fixture", input);
+  const row = { "tx-packet": 1, "rx-packet": 0, ".id": "private" };
+  for (const payload of [row, [row]]) {
+    responses(...isolated, JSON.stringify(payload));
+    expect(await sample()).toBe('{"tx-packet":1,"rx-packet":0}');
+  }
+  const cmd = command.mock.calls.at(-1)![0];
+  expect(cmd).toContain(
+    "packet-count=1 pps=1 duration=1s proplist=tx-packet,rx-packet without-paging as-value]",
+  );
+  expect(cmd).not.toContain("print count-only");
+  for (const bad of [{ ...row, "tx-packet": 2 }, [row, row], { "rx-packet": 0 }, null, "private"]) {
+    responses(...isolated, JSON.stringify(bad));
+    expect(await sample()).toContain("No verified self-test counters");
+  }
+  responses(...isolated, "failure: not allowed by device-mode");
+  expect(await sample()).toContain("device mode");
+  responses(...isolated);
+  command.mockRejectedValueOnce(new Error("failure: not allowed by device-mode"));
+  expect(await sample()).toContain("device mode");
+  expect(command.mock.calls.filter(([line]) => line.includes(" quick "))).toHaveLength(9);
 });

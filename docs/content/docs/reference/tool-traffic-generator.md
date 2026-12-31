@@ -131,4 +131,5 @@ Check the local generator using only the pre-approved standard lab-selftest MAC 
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `exclusive_lab`   | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
 | `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-lab mcp-bench lab-selftest"}`                                                                                                                      |
+| `as_value`        | No       | Return only the two local packet counters as JSON on supported RouterOS 7 devices. All fixture limits stay fixed. `{"type":"boolean"}`                                            |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

@@ -593,6 +593,12 @@ Read [`/system/dashboard/settings`](https://manual.mikrotik.com/docs/cli-referen
 
 In `configure_routeros_settings`, set `menu` and `confirm_menu` to `/system/dashboard/settings`. Pass `{"uplink-interfaces":"ether1,WAN Test"}` in `properties` using exact interface or interface list names, or their stable IDs. The tool resolves the IDs and checks the saved names in order. An empty string sets an empty list. Use `unset: ["uplink-interfaces"]` to restore the default. For `reset_routeros_properties`, preview with `properties: {}` to clear the override and review the command before confirming. To read the resulting bandwidth counters, use `read_routeros_dashboard` with `request.action` set to `/system/dashboard/show`.
 
+### Rotate the current RouterOS password
+
+Use [`change_password`](https://manual.mikrotik.com/docs/cli-reference/password/) for the account used by the current connection. Pass `old_password` and `new_password` through the credential inputs. The tool repeats the new value for `confirm-new-password`. Keep both passwords out of comments and free text. With `as_value=true`, the tool checks the response type and length on the router and returns `[]` for the native empty receipt.
+
+The tool leaves the saved connection settings unchanged. Update the stored credential and verify access on a fresh connection. An existing SSH session can stay open after rotation. If the result is uncertain, verify access before making another change.
+
 ### User Manager credentials
 
 Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
@@ -3024,3 +3030,5 @@ Use `ap` or `sta`, omit both mode options for the default, or use `unset_mode=tr
 `copy_lab_traffic_template` adds a standard or raw template by copying an existing, operator-approved fixture by stable ID. It never accepts or reads header or payload bytes. The local lab must have exclusive access, an enabled bridge named `mcp-lab` with no ports or IPv4 addresses, the generator port `mcp-bench` bound to it and no configured streams. The bridge and source template must carry the comment `approved-offline-fixture`. Copies have the marker `offline-copy`, so copying does not approve another source. The tool checks the new name, marker and port after creation. Review the local state before retrying a failed verification. Support for `copy-from` depends on the device.
 
 `test_local_generator_fixture` uses the same isolated bench. It requires a pre-approved standard MAC-only template named `lab-selftest` and rejects a conflicting raw template. The [quick operation](https://manual.mikrotik.com/docs/cli-reference/tool/traffic-generator/quick/) requests a single 64-byte frame, capped at one packet per second for one second. It rechecks port binding and isolation on the router. Keep exclusive access throughout the test. The result describes only local TX and RX counts. A missing counter or unsupported interface is an error. This test cannot establish external throughput or reachability.
+
+The standard MAC template creates a dynamic raw row. The tool requires a single matching dynamic row with the approved port, comment and 14-byte header length. A separate raw template cannot substitute for it. With `as_value=true`, only `tx-packet` and `rx-packet` are returned as JSON. The one-frame limits remain fixed. RouterOS 6.49.18 rejected the structured options. Device mode prevented execution on CHR 7.17.2, 7.25.3 and 7.26rc4. The JSON checks used simulated counters.

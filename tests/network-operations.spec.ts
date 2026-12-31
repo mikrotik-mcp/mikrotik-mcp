@@ -274,7 +274,7 @@ test("coverage separates fixed lab limits from configurable inputs without runni
     "without-paging",
   ];
   const operations = [
-    { path, arguments: [...fixed, "interface", "stream", "mbps"] },
+    { path, arguments: [...fixed, "as-value", "interface", "stream", "mbps"] },
     ...["packet-template", "raw-packet-template"].map((menu) => ({
       path: `/tool/traffic-generator/${menu}/add`,
       arguments: ["copy-from", "name", "port", "comment", "custom"],
@@ -316,6 +316,22 @@ test("coverage separates fixed lab limits from configurable inputs without runni
     bindings: [{ path, tool: lab, fields: ["custom"] }],
   });
   expect(diff.changes[0].bindings).toEqual([{ tool: lab }, { tool: lab, fixed_arguments: fixed }]);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("password coverage separates caller choices from automatic confirmation", async () => {
+  const { report } = await json("audit_routeros_coverage", {
+    operations: [
+      {
+        path: "/password",
+        arguments: ["old-password", "new-password", "confirm-new-password", "as-value"],
+      },
+    ],
+  });
+  expect(report[0].tools).toEqual([
+    { name: "change_password", source: "dedicated", fixed_arguments: ["confirm-new-password"] },
+  ]);
+  expect(report[0].unmapped_arguments ?? []).toEqual([]);
   expect(command).not.toHaveBeenCalled();
 });
 

@@ -118,12 +118,13 @@ Writes the device's built-in NTP _server_ settings (`/system ntp server set`, Ro
 
 **Change Current User Password** · Risk: **write**
 
-Changes the password of the currently authenticated user (`/password`). Use to rotate the login credential without touching other user accounts; passwords are never echoed in the response. To manage other users' accounts or create new users use `add_user`. Requires `old_password` and `new_password`; returns success or a rejection message (no credentials logged).
+Changes the password of the currently authenticated user (`/password`). Supply old_password and new_password. RouterOS confirmation repeats new_password automatically. The response omits both credentials. Update any stored connection password separately before reconnecting. If the result is uncertain, verify account access before another change.
 
-| Parameter      | Required | Definition                                  |
-| -------------- | -------- | ------------------------------------------- |
-| `old_password` | Yes      | The current password `{"type":"string"}`    |
-| `new_password` | Yes      | The new password to set `{"type":"string"}` |
+| Parameter      | Required | Definition                                                                                                              |
+| -------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `old_password` | Yes      | The current password `{"type":"string"}`                                                                                |
+| `new_password` | Yes      | The new password to set `{"type":"string"}`                                                                             |
+| `as_value`     | No       | Return the native empty receipt [] after RouterOS accepts the change. Does not verify a new login. `{"type":"boolean"}` |
 
 ## list_ports
 

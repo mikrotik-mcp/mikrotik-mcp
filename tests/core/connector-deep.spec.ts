@@ -47,6 +47,31 @@ beforeEach(() => {
 afterEach(() => setConfig(original));
 
 describe("connector transport lifecycle", () => {
+  test.each([false, true])(
+    "password rotation hides all three wire fields from recorded commands and logs (structured=%s)",
+    async (structured) => {
+      const ctx = createContext();
+      const info = vi.fn(),
+        recordCommand = vi.fn();
+      const next = 'value-new "quoted" $\\\nnext-line';
+      const change = new Cmd("/password")
+        .set("old-password", "value-old")
+        .set("new-password", next)
+        .set("confirm-new-password", next);
+      const line = structured ? change.receiptShape() : change.build();
+      await executeMikrotikCommand(line, { ...ctx, info, recordCommand });
+      expect(mocks.run.mock.calls.at(-1)?.[0]).toBe(line);
+      for (const mock of [recordCommand, info]) {
+        expect(mock).toHaveBeenCalledOnce();
+        const logged = mock.mock.calls[0]?.at(-1);
+        expect(logged).toContain(
+          'old-password="***" new-password="***" confirm-new-password="***"',
+        );
+        expect(logged).not.toMatch(/value-old|value-new|quoted|next-line/);
+      }
+    },
+  );
+
   test("one-shot command forwards timeout and disconnects after success", async () => {
     const ctx = createContext();
     expect(await executeMikrotikCommand("/ip address print", ctx, { maxMs: 123 })).toContain(

@@ -276,26 +276,40 @@ export const systemConfigTools: ToolModule = [
     annotations: WRITE,
     description:
       "Changes the password of the currently authenticated user (`/password`). " +
-      "Use to rotate the login credential without touching other user accounts; " +
-      "passwords are never echoed in the response. " +
-      "To manage other users' accounts or create new users use `add_user`. " +
-      "Requires `old_password` and `new_password`; returns success or a rejection message (no credentials logged).",
+      "Supply old_password and new_password. RouterOS confirmation repeats new_password automatically. " +
+      "The response omits both credentials. Update any stored connection password separately before reconnecting. " +
+      "If the result is uncertain, verify account access before another change.",
     inputSchema: {
       old_password: z.string().describe("The current password"),
       new_password: z.string().describe("The new password to set"),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return the native empty receipt [] after RouterOS accepts the change. Does not verify a new login.",
+        ),
     },
     async handler(a, ctx) {
       ctx.info("Changing device password"); // never log the secrets
       const cmd = new Cmd("/password")
         .set("old-password", a.old_password)
         .set("new-password", a.new_password)
-        .set("confirm-new-password", a.new_password)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      // Never echo the passwords back, even in the error path.
-      if (looksLikeError(result))
-        return "Failed to change password: the device rejected the request (check the old password and password policy).";
-      return "Password changed successfully.";
+        .set("confirm-new-password", a.new_password);
+      const rejected =
+        "Failed to change password: the device rejected the request (check the old password and password policy).";
+      const uncertain =
+        "Error: Password change unconfirmed. Verify account access before retrying.";
+      try {
+        const result = (
+          await executeMikrotikCommand(a.as_value ? cmd.receiptShape() : cmd.build(), ctx)
+        ).trim();
+        if (looksLikeError(result)) return rejected;
+        if (result !== (a.as_value ? "array:0" : "")) return uncertain;
+        return a.as_value ? "[]" : "Password changed successfully.";
+      } catch (error) {
+        // An SSH error can include the command and both credentials.
+        return error instanceof Error && error.message.includes("failure:") ? rejected : uncertain;
+      }
     },
   }),
 

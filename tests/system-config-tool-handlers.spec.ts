@@ -105,6 +105,7 @@ test.each([
 test("password rotation never exposes either credential in replies or logging", async () => {
   const oldPassword = "secret-old";
   const newPassword = "secret-new";
+  execute.mockResolvedValueOnce("");
   expect(
     await call("change_password", { old_password: oldPassword, new_password: newPassword }),
   ).toBe("Password changed successfully.");
@@ -119,6 +120,34 @@ test("password rotation never exposes either credential in replies or logging", 
   expect(failure).not.toContain(oldPassword);
   expect(failure).not.toContain(newPassword);
   expect(ctx.info).not.toHaveBeenCalledWith(expect.stringContaining(oldPassword));
+});
+
+test("password changes require the native receipt and never retry or expose SSH errors", async () => {
+  const args = {
+    old_password: "private-old",
+    new_password: 'private-new "quoted"',
+    as_value: true,
+  };
+  const rotate = () => call("change_password", args);
+  execute
+    .mockResolvedValueOnce("array:0\r\n")
+    .mockResolvedValueOnce("array:1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("private-old")
+    .mockRejectedValueOnce(new Error("failure: private-new"))
+    .mockRejectedValueOnce(new Error("timeout private-old"));
+  expect(await rotate()).toBe("[]");
+  const command = execute.mock.calls[0]?.[0];
+  expect(command).toContain(":local receipt [/password old-password=private-old");
+  expect(command).toContain(" as-value]");
+  expect(command).not.toContain(":serialize");
+  for (const reason of ["unconfirmed", "unconfirmed", "unconfirmed", "rejected", "unconfirmed"]) {
+    const result = await rotate();
+    expect(result).toContain(reason);
+    expect(result).not.toContain("private");
+  }
+  expect(execute).toHaveBeenCalledTimes(6);
+  expect(JSON.stringify(vi.mocked(ctx.info).mock.calls)).not.toContain("private");
 });
 
 test("factory reset never sends a command without explicit confirmation", async () => {

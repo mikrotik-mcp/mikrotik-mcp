@@ -99,6 +99,7 @@ const fixedLabSample =
   "port tx-template packet-size packet-count pps duration proplist without-paging";
 const fixedLabCopy = "port comment";
 const fixedByTool: Readonly<Record<string, string>> = {
+  change_password: "confirm-new-password",
   save_routeros_diagnostic: "once",
   test_local_generator_fixture: fixedLabSample,
   copy_lab_traffic_template: fixedLabCopy,
@@ -109,7 +110,7 @@ const fixedByTool: Readonly<Record<string, string>> = {
   send_routeros_https_request: "check-certificate http-max-redirect-count",
 };
 const dedicatedFields: Readonly<Record<string, string>> = {
-  "/tool/traffic-generator/quick": fixedLabSample,
+  "/tool/traffic-generator/quick": `${fixedLabSample} as-value`,
   "/tool/traffic-generator/packet-template/add": `copy-from name ${fixedLabCopy}`,
   "/tool/traffic-generator/raw-packet-template/add": `copy-from name ${fixedLabCopy}`,
   "/container/start": "numbers",
@@ -155,7 +156,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "address command user password port known-hosts-ignore src-address vrf output-to-file as-value",
   "/tool/traceroute":
     "address port size dscp do-not-fragment use-dns count max-hops protocol src-address timeout vrf interface duration freeze-frame-interval proplist as-value without-paging",
-  "/password": "old-password new-password confirm-new-password",
+  "/password": "old-password new-password confirm-new-password as-value",
   "/certificate/export-certificate": "numbers file-name type",
   "/ip/ipsec/active-peers/remove": "numbers",
   "/ip/ipsec/key/psk/generate": "peer count size as-value",

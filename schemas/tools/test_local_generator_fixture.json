@@ -11,6 +11,10 @@
       "type": "string",
       "const": "mcp-lab mcp-bench lab-selftest"
     },
+    "as_value": {
+      "description": "Return only the two local packet counters as JSON on supported RouterOS 7 devices. All fixture limits stay fixed.",
+      "type": "boolean"
+    },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
