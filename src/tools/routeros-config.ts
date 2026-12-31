@@ -415,6 +415,7 @@ import {
 import { listEntryError, listResetCheck } from "./_address-list";
 import {
   resolveNextPool,
+  resolveSingleRowId,
   nextPoolError,
   peerHintWrite,
   clearRowCredentials,
@@ -1464,6 +1465,53 @@ const meshDelay = z
     return ticks !== undefined && ticks >= 10n && ticks <= 500n;
   })
   .describe("Use 0.1..5 seconds in steps of 0.01.");
+const passthroughPeer = z
+  .string()
+  .max(255)
+  .regex(/^(?!\*|\d+$|\s)(?!.*\s$)[^\p{Cc}]+$/u)
+  .describe(
+    "CCR2004-1G-2XS-PCIe only. Use the exact Ethernet peer name or none to detach. Disable both standalone ports first. Submit this field alone over an independent management connection.",
+  );
+
+/** Rewire only an idle pair. PCIe ports may also carry management traffic. */
+async function setEthernetPassthrough(ctx: ToolContext, id: string, peer: string) {
+  const path = "/interface ethernet";
+  const key = "passthrough-interface";
+  const args = await inspectArguments("/interface/ethernet/set", ctx, true).catch(() => undefined);
+  if (!args?.has(key)) return "Error: Cannot verify PCIe passthrough support. No change sent.";
+  const run = async (command: string) =>
+    (await executeMikrotikCommand(command, ctx).catch(() => "")).trim();
+  const get = new Cmd(`${path} get`).set("number", id).set("value-name", key);
+  const current = await run(`:put [${get.build()}]`);
+  if (!passthroughPeer.safeParse(current).success || looksLikeError(current))
+    return "Error: Cannot identify the current PCIe mapping. No change sent.";
+  if (current === peer) return "PCIe mapping already matches. No change.";
+  if (current !== "none" && peer !== "none")
+    return "Error: Detach the current PCIe mapping with none before assigning another port.";
+  const name = peer === "none" ? current : peer;
+  const other = await resolveSingleRowId(path, "name", name, undefined, ctx).catch(() => undefined);
+  if (!other || other.toLowerCase() === id.toLowerCase())
+    return "Error: Expected a distinct Ethernet peer. Use its complete name.";
+  const idle = (row: string) =>
+    new Cmd(`${path} find where`).set(".id", row).raw("and disabled=yes and !running and !slave");
+  const source = idle(id).raw("and").set(key, current);
+  const target = idle(other).raw("and").set("name", name);
+  const guards = [
+    `[:len [${source.build()}]]=1`,
+    `[:len [${target.build()}]]=1`,
+    '[:len [/interface find where name="none"]]=0',
+  ];
+  if (peer !== "none") {
+    const assigned = new Cmd(`${path} find where`).set(key, peer);
+    guards.push(`[:len [${assigned.build()}]]=0`);
+  }
+  const set = new Cmd(`${path} set`).set("numbers", id).set(key, peer);
+  const write = `:if (${guards.join(" and ")}) do={ ${set.build()}; :put "accepted" }`;
+  if ((await run(write)) !== "accepted" || (await run(`:put [${get.build()}]`)) !== peer)
+    return "Error: PCIe mapping unconfirmed. Verify both disabled standalone ports before retrying.";
+  return "PCIe mapping verified. Check both endpoints before enabling the ports.";
+}
+
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
   "/console/settings": { "tab-width": scaledInteger(1, 8) },
   "/system/resource/irq": {
@@ -1472,6 +1520,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .describe("Use auto or a CPU index available on the router."),
   },
   "/interface/ethernet": {
+    "passthrough-interface": passthroughPeer,
     mtu: scaledInteger(0, 65536),
     l2mtu: scaledInteger(0, 65536),
     "sfp-shutdown-temperature": scaledInteger(0, 4294967295, "C"),
@@ -7511,6 +7560,12 @@ export const routerConfigTools: ToolModule = [
       if (menu === "/cmr/alert" && unset?.some((key) => Object.hasOwn(cmrActionFields, key))) {
         if (properties || rotating) return `Error: ${cmrUnsetHint}`;
         return writeCmrActions(ctx, {}, { id, unset });
+      }
+      if (menu === "/interface/ethernet" && Object.hasOwn(changes, "passthrough-interface")) {
+        const peer = passthroughPeer.safeParse(changes["passthrough-interface"]);
+        if (!peer.success || rotating || unset || Object.keys(changes).length !== 1)
+          return `Error: ${passthroughPeer.description}`;
+        return setEthernetPassthrough(ctx, id, peer.data);
       }
       if (isPonChange(menu, changes, rotating)) {
         if (unset) return "Error: Submit PON settings separately from unset.";

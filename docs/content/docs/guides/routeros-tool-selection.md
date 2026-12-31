@@ -1728,6 +1728,12 @@ Use `as_value: true` with [head](https://manual.mikrotik.com/docs/cli-reference/
 
 On older routers without these commands, including 6.49.18 and 7.17.2, the tool reads the complete file into memory only if it fits within 4095 bytes, checks the byte count and selects the requested lines. Use a public file and avoid credential or configuration files.
 
+## Change an Ethernet PCIe mapping
+
+On the [CCR2004-1G-2XS-PCIe](https://manual.mikrotik.com/hardware/ccr2004-1g-2xs-pcie/), check the host interfaces and keep an independent management connection. Two virtual ports normally participate in the management bridge. Use only disabled, standalone ports.
+
+Check `passthrough-interface` with `describe_routeros_fields` on [Ethernet](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/) with `operation: "set"` and `live: true`. Read the existing mapping with `read_routeros_table`. Confirm the source row ID in `edit_routeros_item` and supply only `properties["passthrough-interface"]`. Use the complete peer name to attach or `none` to detach. Detach a previous peer separately. Verify the mapping on the host before enabling either port.
+
 ## Verify PoE settings before changing a port
 
 Use `list_poe` and `get_poe_settings` to identify the port. An input-only port can appear in the [PoE table](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/poe/). Check the attached device, power source and management path before changing power.

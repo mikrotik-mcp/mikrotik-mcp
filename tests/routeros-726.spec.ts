@@ -1494,6 +1494,88 @@ const ponSupport = [
   "self set cmd",
   ...["disabled", ...ponFields, ...Object.keys(ponProfile)].map((name) => `child ${name} arg`),
 ].join("\n");
+test("PCIe passthrough is a hardware-specific Ethernet setter and public column", async () => {
+  const menu = "/interface/ethernet";
+  const key = "passthrough-interface";
+  const fields = (op: string) => bindings(`${menu}/${op}`, []).flatMap((b) => b.fields);
+  expect(fields("set")).toContain(key);
+  expect(fields("reset")).not.toContain(key);
+  expect(tableQueryFields[menu]).toContain(key);
+  const info = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field: key })),
+  );
+  expect(info.fields).toContainEqual(expect.objectContaining({ name: key, type: "string" }));
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("PCIe mappings require an unambiguous disabled pair and verified readback", async () => {
+  const menu = "/interface/ethernet";
+  const key = "passthrough-interface";
+  const change = (peer: unknown, props = {}, other = {}) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*3",
+      confirm_target: `${menu} *3`,
+      properties: { [key]: peer, ...props },
+      ...other,
+    });
+  for (const bad of [false, 0, "0", "*4", "", " port", "a\nb"])
+    expect(await change(bad)).toMatch(/^Error:/);
+  expect(await change("ether4", { disabled: true })).toMatch(/^Error:/);
+  expect(await change("ether4", {}, { unset: ["sfp-shutdown-temperature"] })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const supported = "self set cmd\nchild passthrough-interface arg";
+  command.mockResolvedValueOnce("self set cmd\nchild mtu arg");
+  expect(await change("ether4")).toContain("support");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockReset().mockResolvedValueOnce(supported).mockResolvedValueOnce("ether4");
+  expect(await change("ether4")).toContain("No change.");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const [current, id] of [
+    ["none", "*3"],
+    ["none", "*5;*6"],
+    ["sfp2", ""],
+    ["", ""],
+  ] as const) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce(supported)
+      .mockResolvedValueOnce(current)
+      .mockResolvedValueOnce(id);
+    expect(await change("ether4")).toMatch(/^Error:/);
+    expect(command.mock.calls.some(([s]) => s.includes(" set numbers="))).toBe(false);
+  }
+  for (const [prior, peer, reply, after] of [
+    ["none", "port 4", "accepted", "port 4"],
+    ["port 4", "none", "accepted", "none"],
+    ["none", "port 4", "", "port 4"],
+    ["none", "port 4", "accepted", "none"],
+  ] as const) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce(supported)
+      .mockResolvedValueOnce(prior)
+      .mockResolvedValueOnce("*4")
+      .mockResolvedValueOnce(reply)
+      .mockResolvedValueOnce(after);
+    const result = await change(peer);
+    expect(result).toContain(reply && peer === after ? "mapping verified" : "unconfirmed");
+    expect(command.mock.calls[2]?.[0]).toBe(':put [/interface ethernet find where name="port 4"]');
+    const write = command.mock.calls[3]?.[0];
+    expect(write).toContain(
+      ".id=*3 and disabled=yes and !running and !slave and passthrough-interface=",
+    );
+    expect(write).toContain('.id=*4 and disabled=yes and !running and !slave and name="port 4"');
+    expect(write).toContain('/interface find where name="none"');
+    expect(write).toContain(
+      `set numbers=*3 passthrough-interface=${peer === "none" ? "none" : '"port 4"'}`,
+    );
+    if (peer !== "none") expect(write).toContain('find where passthrough-interface="port 4"');
+    expect(command.mock.calls.filter(([s]) => s.includes(" set numbers="))).toHaveLength(1);
+    expect(command).toHaveBeenCalledTimes(reply ? 5 : 4);
+  }
+});
+
 test.each(["/interface/ethernet", "/interface/ethernet/pon"])(
   "discovers guarded PON fields on %s and keeps credentials out of reads",
   async (menu) => {

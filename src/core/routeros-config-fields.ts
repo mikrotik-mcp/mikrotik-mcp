@@ -626,7 +626,7 @@ export const rowSetFields: FieldMap = {
   "/interface/ethernet": {
     unset: "sfp-shutdown-temperature",
     values:
-      "advertise arp arp-timeout cable-settings combo-mode comment equipment-id hw-version omcc-version sw-version vendor-id fec-mode l2mtu loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name orig-mac-address rx-flow-control sfp-rate-select sfp-shutdown-temperature speed tx-flow-control",
+      "advertise arp arp-timeout cable-settings combo-mode comment equipment-id hw-version omcc-version sw-version vendor-id fec-mode l2mtu loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name orig-mac-address passthrough-interface rx-flow-control sfp-rate-select sfp-shutdown-temperature speed tx-flow-control",
     switches:
       "arp-accept auto-negotiation disable-running-check disabled mdix-enable sfp-ignore-rx-los",
   },
@@ -2925,7 +2925,10 @@ for (const [menu, spec] of Object.entries({
   )
     names.delete("disabled");
   if (menu === "/app") for (const key of Object.keys(appDefinitionFields)) names.add(key);
-  if (menu === "/interface/ethernet") names.delete("cable-settings");
+  if (menu === "/interface/ethernet") {
+    names.delete("cable-settings");
+    names.delete("passthrough-interface");
+  }
   if (menu === "/system/health/settings") names.delete("use-fan2");
   if (names.size) editorFields.set(menu, names);
 }
@@ -3114,7 +3117,7 @@ export const accessPolicyResetFields: FieldMap = {
 export const linkResetFields: FieldMap = {
   "/interface": { values: "comment l2mtu mtu name", switches: "disabled" },
   "/interface/ethernet": {
-    values: rowSetFields["/interface/ethernet"]!.values,
+    values: rowSetFields["/interface/ethernet"]!.values!.replace(" passthrough-interface ", " "),
     switches: rowSetFields["/interface/ethernet"]!.switches,
   },
   "/interface/ethernet/pon": rowSetFields["/interface/ethernet/pon"]!,
