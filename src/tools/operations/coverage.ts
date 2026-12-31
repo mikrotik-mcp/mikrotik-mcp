@@ -349,15 +349,15 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/blink": "duration",
   "/certificate/scep-server/requests/grant": "numbers",
   "/certificate/sign":
-    "number name ca ca-crl-host ca-on-smart-card once duration interval freeze-frame-interval as-value without-paging",
+    "number name ca ca-crl-host ca-on-smart-card once duration interval freeze-frame-interval as-value without-paging file append",
   "/certificate/import": "file-name name pem passphrase trusted trust-store no-key-export as-value",
   "/certificate/enable-ssl-certificate":
-    "dns-name directory-url eab-kid eab-hmac-key reset-private-key once duration interval freeze-frame-interval as-value without-paging",
+    "dns-name directory-url eab-kid eab-hmac-key reset-private-key type once duration interval freeze-frame-interval as-value without-paging file append",
   "/certificate/add-acme": "name domain-names directory-url eab-kid eab-key-b64 as-value",
   "/certificate/add-scep":
     "name template scep-url ca-identity challenge-password on-smart-card refresh as-value",
   "/certificate/create-certificate-request":
-    "template key-passphrase challenge-passphrase once duration interval freeze-frame-interval as-value without-paging",
+    "template key-passphrase challenge-passphrase once duration interval freeze-frame-interval as-value without-paging file append",
   "/certificate/sign-certificate-request": "ca file-name days-valid digest-algorithm as-value",
   "/cmr/alert/show-devices": "number on-only",
   "/cmr/client/pair":

@@ -236,8 +236,55 @@ export function progressFileCommand(cmd: Cmd, file: string, append = false) {
   return new Cmd(':local receipt "empty";').raw(write).raw("; :put $receipt");
 }
 
+export const certificateLogOptions = {
+  progress_file: diagnosticPath
+    .optional()
+    .describe("Private .txt progress log on the router. A log alone does not establish issuance."),
+  append: z.boolean().optional().describe("Append to an existing progress_file."),
+  confirm_file: z
+    .string()
+    .optional()
+    .describe("Repeat progress_file exactly. For append add a space and append."),
+};
+
+/** Require a distinct acknowledgement before writing certificate progress. */
+export function certificateLogError(a: z.infer<z.ZodObject<typeof certificateLogOptions>>) {
+  if (!a.progress_file) {
+    if (a.append !== undefined || a.confirm_file !== undefined)
+      return "Error: append and confirm_file require progress_file.";
+  } else if (a.confirm_file !== `${a.progress_file}${a.append ? " append" : ""}`)
+    return "Error: Confirm the progress filename and append mode.";
+}
+
+/** Preserve the original offset when RouterOS raises a background-work error after the first frame. */
+export async function certificateLog(
+  cmd: Cmd,
+  ctx: ToolContext,
+  file: string,
+  append = false,
+  checks: string[] = [],
+) {
+  cmd.set("file", file).raw(append ? "append" : undefined);
+  const request = new Cmd(":do {").raw(cmd.build()).raw('} on-error={ :put "interrupted" }');
+  const { write } = diagnosticWrite(request, file, append, checks);
+  const script = new Cmd(':local receipt "empty";').raw(write).raw("; :put $receipt");
+  const result = (await executeMikrotikCommand(script.build(), ctx, { maxMs: 60000 })).trim();
+  if (result === "guard")
+    return "Error: Verify the certificate target, directory and file mode. Nothing requested.";
+  const receipt = /^(?:interrupted\r?\n)?(saved:\d+)$/.exec(result)?.[1];
+  if (!receipt) return "";
+  const progress = await readFileProgress(file, receipt, ctx, true);
+  if (result.startsWith("interrupted") && progress !== "pending") return "";
+  return ["done", "pending", "working", "failed", "migration"].includes(progress) ? progress : "";
+}
+
 /** Read the final progress line only from this request, without exposing profile data or earlier entries. */
-export async function readFileProgress(file: string, receipt: string, ctx: ToolContext) {
+export async function readFileProgress(
+  file: string,
+  receipt: string,
+  ctx: ToolContext,
+  certificate = false,
+) {
   const before = Number(/^saved:(\d+)$/.exec(receipt)?.[1]);
   if (!Number.isSafeInteger(before)) return "";
   const rows = new Cmd("/file find where").set("name", file).raw("and").set("type", ".txt file");
@@ -247,21 +294,38 @@ export async function readFileProgress(file: string, receipt: string, ctx: ToolC
   const safe = quoted(
     "^ *(status: [0-9]+ / [0-9]+ [(][0-9]+%[)]|progress: (config 'ovpn-import[0-9]+' (was imported successfully|import completed with warnings(, please see system log)?)|ovpn client configuration 'client[0-9]+[.]ovpn' file exported)) *$",
   );
+  const data =
+    certificate && (await isRouterOS6(ctx))
+      ? "[:pick [/file get $rows contents] $start $sz]"
+      : `([${read.build()}]->"data")`;
   const verify = new Cmd(`:local rows [${rows.build()}];`)
     .raw(`:if ([:len $rows]=1) do={ :local sz [/file get $rows size]; :if ($sz>${before}) do={`)
     .raw(`:local start ${before}; :if (($sz-$start)>2048) do={ :set start ($sz-2048) };`)
-    .raw(`:local body ([${read.build()}]->"data"); :local last "";`)
+    .raw(`:local body ${data}; :local last "";`)
     .raw(
       ':local pos [:find $body "\\n"]; :while ([:typeof $pos]="num") do={ :if ($pos>0) do={ :set last [:pick $body 0 $pos] }; :set body [:pick $body ($pos+1) [:len $body]]; :set pos [:find $body "\\n"] };',
     )
-    .raw(`:if (([:len $body]=0) and ($last~${safe})) do={ :put $last };`)
-    .raw(
-      ':if ($last~"^ *progress: (invalid protocol value|configuration error)") do={ :put "progress: configuration error" } } }',
-    )
-    .build();
+    .raw(":if ([:len $body]=0) do={");
+  if (certificate) {
+    // Keep domains, challenges and external account details on the router.
+    verify
+      .raw(`:if ($last~${quoted("^ *progress: done *$")}) do={ :put "done" };`)
+      .raw(`:if ($last~${quoted("^ *progress: [-|/\\\\] *$")}) do={ :put "pending" };`)
+      .raw(
+        ':if ($last~"^ *progress: .error. ACME certificates have moved.*use /certificate/add-acme") do={ :put "migration" } else={ :if ($last~"^ *progress: .error.") do={ :put "failed" } };',
+      )
+      .raw(':if ($last~"^ *progress: .working.") do={ :put "working" }');
+  } else {
+    verify
+      .raw(`:if ($last~${safe}) do={ :put $last };`)
+      .raw(
+        ':if ($last~"^ *progress: (invalid protocol value|configuration error)") do={ :put "progress: configuration error" }',
+      );
+  }
+  const query = verify.raw("} } }").build();
   for (let attempt = 0; attempt < 7; attempt++) {
     if (attempt) await delay(250);
-    const line = (await executeMikrotikCommand(verify, ctx)).trim();
+    const line = (await executeMikrotikCommand(query, ctx)).trim();
     if (line) return line;
   }
   return "";

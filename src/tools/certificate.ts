@@ -1,5 +1,6 @@
 /** Certificates — `/certificate`. */
-import { applyProgress, progressOptions, progressResult } from "./_update-check";
+import { applyFileProgress, applyProgress, progressOptions, progressResult } from "./_update-check";
+import { certificateLog, certificateLogError, certificateLogOptions } from "./_diagnostic-file";
 import { hasMonitorOptions } from "./_monitor";
 import { certificateRecord, directoryUrl, eabId, eabKey } from "./cert-steward";
 import { readParseAnswer } from "../core/syntax-check";
@@ -82,10 +83,22 @@ async function certificateFilesReady(files: string[], ctx: ToolContext) {
     })
     .join(" and ");
   const key = files[1];
+  const csr =
+    files[0] === csrFiles[0]
+      ? ' and ([:pick [/file get "certificate-request.pem" contents] 0 35]="-----BEGIN CERTIFICATE REQUEST-----")'
+      : "";
   const check = key
-    ? `:if (${present}) do={ :put ([:pick [/file get ${quoted(key)} contents] 0 37]="-----BEGIN ENCRYPTED PRIVATE KEY-----") } else={ :put false }`
+    ? `:if (${present}) do={ :put (([:pick [/file get ${quoted(key)} contents] 0 37]="-----BEGIN ENCRYPTED PRIVATE KEY-----")${csr}) } else={ :put false }`
     : `:put (${present})`;
-  for (const delay of [0, 250, 500, 1000, 2000]) {
+  return certificateOutputReady(check, ctx, !!csr);
+}
+
+/** Signing may outlive its progress window. Poll the outcome without repeating the request. */
+async function certificateOutputReady(check: string, ctx: ToolContext, generating = true) {
+  // A new key pair can take longer than flushing an existing certificate export.
+  const delays = [0, 250, 500, 1000, 2000];
+  if (generating) delays.push(2000, 3000, 3000, 4000);
+  for (const delay of delays) {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     const result = (await executeMikrotikCommand(check, ctx).catch(() => "")).trim();
     if (result !== "false") return result === "true";
@@ -106,6 +119,18 @@ function pendingCertificate(asValue?: boolean) {
 }
 const unknownCertificate =
   "Error: Certificate outcome unknown. Check the certificate store or CSR files before retrying.";
+
+/** A spinner can be the only frame in a successful log. Require the actual local output. */
+async function loggedCertificateResult(
+  progress: string,
+  asValue: boolean | undefined,
+  verify: () => Promise<boolean>,
+) {
+  if (progress.startsWith("Error:")) return progress;
+  if ((progress !== "done" && progress !== "pending") || !(await verify()))
+    return unknownCertificate;
+  return asValue ? JSON.stringify({ progress: "done", verified: true }) : "progress: done";
+}
 
 const enrollmentInput = {
   request: z.discriminatedUnion("action", [
@@ -149,6 +174,7 @@ const enrollmentInput = {
     z.strictObject({
       action: z.literal("create"),
       ...progressOptions,
+      ...certificateLogOptions,
       template: certLabel,
       key_passphrase: z.string().min(12).max(256),
       challenge_passphrase: z
@@ -797,6 +823,7 @@ export const certificateTools: ToolModule = [
       "Waits for the signing result unless once or duration limits observation. Signing may continue in the background.",
     inputSchema: {
       ...progressOptions,
+      ...certificateLogOptions,
       name: z.string().min(1).describe("Name of the certificate template to sign"),
       signed_name: z
         .string()
@@ -833,7 +860,11 @@ export const certificateTools: ToolModule = [
         .opt("name", a.signed_name)
         .opt("ca-crl-host", a.ca_crl_host?.join(","))
         .bool("ca-on-smart-card", a.ca_on_smart_card);
-      const invalid = applyProgress(cmd, a, "wait");
+      const invalid =
+        certificateLogError(a) ??
+        (a.progress_file
+          ? await applyFileProgress(cmd, { ...a, as_value: undefined }, "/certificate/sign", ctx)
+          : applyProgress(cmd, a, "wait"));
       if (invalid) return invalid;
       ctx.info(`Signing certificate: name=${a.name}${a.ca ? ` ca=${a.ca}` : " (self-signed)"}`);
 
@@ -870,6 +901,23 @@ export const certificateTools: ToolModule = [
 
       let result: string;
       try {
+        if (a.progress_file) {
+          const template = new Cmd("/certificate find where")
+            .set("name", a.name)
+            .raw("and !fingerprint")
+            .build();
+          const id = (await executeMikrotikCommand(`:put [${template}]`, ctx)).trim();
+          if (!rowId.safeParse(id).success) return "Error: Expected one unsigned template.";
+          const checks = [`([:tostr [${template}]]=${quoted(id)})`];
+          const target = new Cmd("/certificate find where").set("name", a.signed_name ?? a.name);
+          if (a.signed_name && a.signed_name !== a.name)
+            checks.push(`([:len [${target.build()}]]=0)`);
+          const progress = await certificateLog(cmd, ctx, a.progress_file, a.append, checks);
+          target.raw('and fingerprint~"^[0-9A-Fa-f]+"');
+          return loggedCertificateResult(progress, a.as_value, () =>
+            certificateOutputReady(`:put ([:tostr [${target.build()}]]=${quoted(id)})`, ctx),
+          );
+        }
         result = await executeMikrotikCommand(
           a.as_value ? cmd.jsonResult(true) : cmd.build(),
           ctx,
@@ -1098,6 +1146,10 @@ export const certificateTools: ToolModule = [
       }
       if (r.action === "create" && r.challenge_passphrase === r.key_passphrase)
         return "Error: The CSR contains the challenge in clear text. Use a separate value.";
+      if (r.action === "create") {
+        const invalid = certificateLogError(r);
+        if (invalid) return invalid;
+      }
       if (r.action === "acme" && (r.eab_kid === undefined) !== (r.eab_key_b64 === undefined))
         return "Error: Supply both external account fields.";
       if (confirm_target !== [action, ...target].join(" "))
@@ -1141,8 +1193,24 @@ export const certificateTools: ToolModule = [
               .set("template", r.template)
               .set("key-passphrase", r.key_passphrase)
               .opt("challenge-passphrase", r.challenge_passphrase);
-            const invalid = applyProgress(cmd, r, "wait");
+            const invalid = r.progress_file
+              ? await applyFileProgress(
+                  cmd,
+                  { ...r, as_value: undefined },
+                  "/certificate/create-certificate-request",
+                  ctx,
+                )
+              : applyProgress(cmd, r, "wait");
             if (invalid) return invalid;
+            if (r.progress_file) {
+              const checks = csrFiles.map(
+                (file) => `([:len [${new Cmd("/file find where").set("name", file).build()}]]=0)`,
+              );
+              const progress = await certificateLog(cmd, ctx, r.progress_file, r.append, checks);
+              return loggedCertificateResult(progress, r.as_value, () =>
+                certificateFilesReady(csrFiles, ctx),
+              );
+            }
             break;
           }
           case "sign":

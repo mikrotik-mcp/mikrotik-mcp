@@ -3,7 +3,9 @@
  * tools: a one-call expiry audit so a tunnel never silently dies on an expired
  * cert, and Let's Encrypt issuance/renewal via RouterOS's built-in ACME client.
  */
-import { applyProgress, progressOptions, progressResult } from "./_update-check";
+import { applyFileProgress, applyProgress, progressOptions, progressResult } from "./_update-check";
+import { certificateLog, certificateLogError, certificateLogOptions } from "./_diagnostic-file";
+import { inspectArguments } from "./_checked-write";
 import { rowId } from "./_row-operation";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -117,6 +119,13 @@ export const certStewardTools: ToolModule = [
       "Submit an ACME request for one DNS name. Defaults to Let's Encrypt. RouterOS requires inbound HTTP-01 validation on port 80. Modern releases manage renewal in /certificate. Check the issued certificate and service binding separately. Set directory_url only for a trusted alternate CA on RouterOS with add-acme support. Use as_value for the record ID on modern releases or progress on legacy versions. Sampling intervals and once are legacy only.",
     inputSchema: {
       ...progressOptions,
+      ...certificateLogOptions,
+      type: z
+        .enum(["http-01", "cloud-dns"])
+        .optional()
+        .describe(
+          "Legacy ACME challenge type on routers advertising type. Never migrates to add-acme.",
+        ),
       dns_name: z.string().describe("DNS name that resolves to this router, e.g. vpn.example.com"),
       eab_kid: eabId,
       eab_hmac_key: eabKey,
@@ -133,7 +142,7 @@ export const certStewardTools: ToolModule = [
       directory_url: directoryUrl
         .optional()
         .describe(
-          "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses /certificate add-acme.",
+          "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses add-acme unless a legacy key, type or log option is supplied.",
         ),
     },
     async handler(a, ctx) {
@@ -141,14 +150,22 @@ export const certStewardTools: ToolModule = [
         return "Error: Confirm the DNS name before replacing the private key.";
       if ((a.eab_kid === undefined) !== (a.eab_hmac_key === undefined))
         return "Error: Supply both the external account ID and its key.";
+      const logError = certificateLogError(a);
+      if (logError) return logError;
       const legacy = new Cmd("/certificate enable-ssl-certificate")
         .set("dns-name", a.dns_name)
+        .opt("type", a.type)
         .opt("directory-url", a.directory_url)
         .opt("eab-kid", a.eab_kid)
         .opt("eab-hmac-key", a.eab_hmac_key)
         .bool("reset-private-key", a.reset_private_key);
-      const invalid = applyProgress(legacy, a, "wait");
+      const path = "/certificate/enable-ssl-certificate";
+      const invalid = a.progress_file
+        ? await applyFileProgress(legacy, { ...a, as_value: undefined }, path, ctx)
+        : applyProgress(legacy, a, "wait");
       if (invalid) return invalid;
+      if (a.type && !(await inspectArguments(path, ctx, true).catch(() => undefined))?.has("type"))
+        return "Error: Legacy ACME type unavailable. No request submitted.";
       const describeResult = (result: string) => {
         const failed = looksLikeError(result) || /\[error\]/i.test(result);
         if (failed)
@@ -158,7 +175,20 @@ export const certStewardTools: ToolModule = [
       };
       let result: string;
       try {
-        if (!a.directory_url || a.reset_private_key !== undefined) {
+        if (a.progress_file) {
+          const progress = await certificateLog(legacy, ctx, a.progress_file, a.append);
+          if (progress.startsWith("Error:")) return progress;
+          if (progress === "migration")
+            return "Error: add-acme cannot save legacy progress. No replacement request submitted.";
+          if (progress === "failed")
+            return "Error: RouterOS reported ACME failure. Review the private log before retrying.";
+          if (!progress)
+            return "Error: ACME outcome unknown. Check the certificate store before retrying.";
+          return a.as_value
+            ? JSON.stringify({ progress, verified: false })
+            : `ACME progress: ${progress}. Verify issuance and service binding separately.`;
+        }
+        if (!a.directory_url || a.reset_private_key !== undefined || a.type) {
           try {
             result = await executeMikrotikCommand(
               a.as_value ? legacy.jsonResult(true) : legacy.build(),
@@ -183,6 +213,8 @@ export const certStewardTools: ToolModule = [
         }
         if (a.reset_private_key)
           return "Error: This router requires add-acme, which cannot reset the private key. No replacement request submitted.";
+        if (a.type)
+          return "Error: Cannot migrate the requested challenge type to add-acme. No replacement request submitted.";
         if (a.once || a.duration || a.freeze_frame_interval || a.without_paging)
           return "Error: add-acme does not sample progress. Omit legacy timing and paging options. No replacement request submitted.";
         const cmd = new Cmd("/certificate add-acme")
@@ -196,7 +228,7 @@ export const certStewardTools: ToolModule = [
         );
         return a.as_value ? certificateRecord(raw) : describeResult(raw);
       } catch (error) {
-        if (a.eab_kid || a.as_value || a.once || a.duration)
+        if (a.eab_kid || a.as_value || a.once || a.duration || a.progress_file || a.type)
           return "Error: ACME outcome unknown. Check the certificate store before retrying.";
         throw error;
       }

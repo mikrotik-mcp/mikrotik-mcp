@@ -150,6 +150,44 @@ test("ACME external account binding follows explicit migration and never reflect
   expect(await run(name, args)).not.toContain("YWJjZA");
 });
 
+test("legacy challenge types and log files never fall through to a second ACME request", async () => {
+  const name = "request_letsencrypt_certificate",
+    args = {
+      dns_name: "vpn.test",
+      progress_file: "acme.txt",
+      confirm_file: "acme.txt append",
+      append: true,
+      once: true,
+      as_value: true,
+    };
+  expect(await run(name, { ...args, confirm_file: "other" })).toContain("Confirm");
+  await expect(run(name, { ...args, type: "dns-01" })).rejects.toThrow();
+  expect(mocks.command).not.toHaveBeenCalled();
+  mocks.command.mockResolvedValueOnce("self enable-ssl-certificate cmd\nchild file arg");
+  expect(await run(name, { ...args, type: "cloud-dns" })).toContain("No request submitted");
+  expect(mocks.command).toHaveBeenCalledTimes(1);
+  for (const [frame, pattern] of [
+    ["migration", /No replacement/],
+    ["failed", /^Error/],
+    ["working", /"verified":false/],
+    ["unexpected secret", /unknown/],
+  ] as const) {
+    mocks.command.mockReset();
+    for (const response of ["self enable-ssl-certificate cmd\nchild type arg", "saved:71", frame])
+      mocks.command.mockResolvedValueOnce(response);
+    const result = await run(name, {
+      ...args,
+      type: "http-01",
+      directory_url: "https://ca.test/dir",
+    });
+    expect(result).toMatch(pattern);
+    expect(result).not.toContain("secret");
+    expect(mocks.command.mock.calls[1]?.[0]).toContain("type=http-01 directory-url=");
+    expect(mocks.command.mock.calls[1]?.[0]).toContain("once file=acme.txt append");
+    expect(mocks.command).toHaveBeenCalledTimes(3);
+  }
+});
+
 test("legacy ACME progress and modern record IDs are separate results", async () => {
   const name = "request_letsencrypt_certificate",
     input = { dns_name: "router.test", as_value: true };

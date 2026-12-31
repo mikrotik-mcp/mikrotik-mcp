@@ -19,6 +19,47 @@ const CA_NOT_FOUND = "failure: CA not found (/certificate/sign; line 1)";
 
 beforeEach(() => execute.mockReset());
 
+test("signing with a progress log requires an unused destination and verifies the same template ID", async () => {
+  const args = {
+    name: "ca",
+    signed_name: "issued",
+    progress_file: "usb1/events.txt",
+    append: true,
+    confirm_file: "usb1/events.txt append",
+    as_value: true,
+  };
+  for (const bad of [
+    { confirm_file: "usb1/events.txt" },
+    { progress_file: undefined },
+    { append: false },
+  ])
+    expect(await sign({ ...args, ...bad })).toMatch(/^Error/);
+  expect(execute).not.toHaveBeenCalled();
+  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await sign(args)).toContain("unsigned template");
+  for (const [receipt, frame, match, pattern] of [
+    ["guard", "", "", /Nothing requested/],
+    ["interrupted\r\nsaved:98", "pending", "true", /"verified":true/],
+    ["saved:98", "done", "unexpected", /unknown/],
+    ["saved:98", "failure: private", "true", /unknown/],
+    ["saved:98", "done", "true", /"verified":true/],
+  ] as const) {
+    execute.mockReset();
+    for (const answer of ["1", "*A", receipt, frame, match]) execute.mockResolvedValueOnce(answer);
+    const result = await sign(args);
+    expect(result).toMatch(pattern);
+    expect(result).not.toContain("private");
+    const calls = execute.mock.calls.map(([c]) => c);
+    expect(calls.filter((c) => c.includes("/certificate sign "))).toHaveLength(1);
+    expect(calls[2]).toContain("and !fingerprint");
+    expect(calls[2]).toContain("name=issued]]=0");
+    expect(calls[2]).toContain("sign ca name=issued file=usb1/events.txt append");
+    if (receipt === "guard") expect(calls).toHaveLength(3);
+    else expect(calls[3]).toContain(":local start 98;");
+    if (frame === "done" || frame === "pending") expect(calls.at(-1)).toContain(']="*A"');
+  }
+});
+
 test("a self-sign refused for a template without key-cert-sign says so, and how to go on", async () => {
   execute
     .mockResolvedValueOnce("1")

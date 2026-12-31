@@ -806,6 +806,42 @@ test.each(["pem", "pkcs12"])(
   },
 );
 
+test("logged CSR checks both new PEM headers even when the file contains only a spinner", async () => {
+  const request = {
+    action: "create",
+    template: "site",
+    key_passphrase: "private-123456",
+    challenge_passphrase: "sensitive",
+    progress_file: "request.txt",
+    confirm_file: "request.txt",
+    as_value: true,
+  };
+  const submit = (extra = {}) =>
+    run("request_certificate_operation", {
+      request: { ...request, ...extra },
+      confirm_target: "create site",
+    });
+  expect(await submit({ append: true })).toMatch(/^Error/);
+  await expect(submit({ progress_file: "certificate-request.pem" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const proof of ["true", "unknown"]) {
+    command.mockReset();
+    for (const v of ["1", "0", "0", "interrupted\r\nsaved:0", "pending", "false", proof])
+      command.mockResolvedValueOnce(v);
+    const result = await submit();
+    expect(result).toMatch(proof === "true" ? /"verified":true/ : /^Error/);
+    expect(result).not.toMatch(/sensitive|private-123456/);
+    const calls = command.mock.calls.map(([c]) => c);
+    expect(calls.filter((c) => c.includes("/certificate create-certificate-request"))).toHaveLength(
+      1,
+    );
+    expect(calls[3]).toContain("name=certificate-request_key.pem]]=0");
+    expect(calls[3]).toContain("file=request.txt");
+    expect(calls.at(-1)).toContain("BEGIN CERTIFICATE REQUEST");
+    expect(calls.at(-1)).toContain("BEGIN ENCRYPTED PRIVATE KEY");
+  }
+});
+
 test("CSR sampling never leaks the readable challenge or resubmits after a timeout", async () => {
   const input = {
     action: "create",

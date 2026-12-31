@@ -2575,9 +2575,31 @@ test.each([
       expect.arrayContaining(
         field === ".id"
           ? ["as-value"]
-          : ["as-value", "once", "duration", "interval", "freeze-frame-interval", "without-paging"],
+          : [
+              "as-value",
+              "once",
+              "duration",
+              "interval",
+              "freeze-frame-interval",
+              "without-paging",
+              "file",
+              "append",
+            ],
       ),
     );
+    if (field === "progress") {
+      const prefix = action === "create" ? "request." : "";
+      expect(doc.file_output).toEqual({
+        tool,
+        input_key: `${prefix}progress_file`,
+        append_key: `${prefix}append`,
+        confirmation: `${prefix}confirm_file`,
+        legacy_only: operation === "enable-ssl-certificate",
+      });
+      expect(cliToolForQuery(`${path} file=log.txt append`)).toBe(tool);
+    } else expect(doc.file_output).toBeUndefined();
+    if (operation === "enable-ssl-certificate")
+      expect(bindings(path, [])[0]?.fields).toContain("type");
     expect(command).not.toHaveBeenCalled();
   },
 );

@@ -8789,6 +8789,8 @@ export const routerConfigTools: ToolModule = [
       }
       const diagnostic = diagnosticFields[path];
       const fixed = fixedReadFields[path];
+      const certificateLog = a.menu === "/certificate" && fixed?.values === "progress";
+      const certificatePrefix = fixed?.action === "create" ? "request." : "";
       const ovpnTransfer = fixed?.action === "ovpn-import" || fixed?.action === "ovpn-export";
       const transfer =
         a.menu === "/system/package/update" &&
@@ -9141,15 +9143,23 @@ export const routerConfigTools: ToolModule = [
                   confirmation: "confirm_file",
                   immediate_only: true,
                 }
-              : ovpnTransfer || path === "/disk/copy"
+              : certificateLog
                 ? {
                     tool: dedicatedOperations.get(path),
-                    input_key: "request.progress_file",
-                    append_key: "request.append",
-                    confirmation: "confirm_target",
-                    ...(ovpnTransfer ? {} : { allow_partial: true }),
+                    input_key: `${certificatePrefix}progress_file`,
+                    append_key: `${certificatePrefix}append`,
+                    confirmation: `${certificatePrefix}confirm_file`,
+                    legacy_only: a.operation === "enable-ssl-certificate",
                   }
-                : undefined,
+                : ovpnTransfer || path === "/disk/copy"
+                  ? {
+                      tool: dedicatedOperations.get(path),
+                      input_key: "request.progress_file",
+                      append_key: "request.append",
+                      confirmation: "confirm_target",
+                      ...(ovpnTransfer ? {} : { allow_partial: true }),
+                    }
+                  : undefined,
         monitor: monitoring
           ? {
               tool:

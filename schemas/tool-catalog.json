@@ -56287,6 +56287,21 @@
             "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
             "type": "boolean"
           },
+          "progress_file": {
+            "description": "Private .txt progress log on the router. A log alone does not establish issuance.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "append": {
+            "description": "Append to an existing progress_file.",
+            "type": "boolean"
+          },
+          "confirm_file": {
+            "description": "Repeat progress_file exactly. For append add a space and append.",
+            "type": "string"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -56665,6 +56680,21 @@
                     "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
                     "type": "boolean"
                   },
+                  "progress_file": {
+                    "description": "Private .txt progress log on the router. A log alone does not establish issuance.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240,
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                  },
+                  "append": {
+                    "description": "Append to an existing progress_file.",
+                    "type": "boolean"
+                  },
+                  "confirm_file": {
+                    "description": "Repeat progress_file exactly. For append add a space and append.",
+                    "type": "string"
+                  },
                   "template": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -56899,6 +56929,26 @@
             "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
             "type": "boolean"
           },
+          "progress_file": {
+            "description": "Private .txt progress log on the router. A log alone does not establish issuance.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "append": {
+            "description": "Append to an existing progress_file.",
+            "type": "boolean"
+          },
+          "confirm_file": {
+            "description": "Repeat progress_file exactly. For append add a space and append.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Legacy ACME challenge type on routers advertising type. Never migrates to add-acme.",
+            "type": "string",
+            "enum": ["http-01", "cloud-dns"]
+          },
           "dns_name": {
             "type": "string",
             "description": "DNS name that resolves to this router, e.g. vpn.example.com"
@@ -56925,7 +56975,7 @@
             "type": "boolean"
           },
           "directory_url": {
-            "description": "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses /certificate add-acme.",
+            "description": "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses add-acme unless a legacy key, type or log option is supplied.",
             "type": "string",
             "format": "uri"
           }
