@@ -4275,6 +4275,8 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
     "/iot/bluetooth/decode-ad": ["data", "key", "as-value"],
     "/ip/hotspot/active/login": ["ip", "mac-address", "user", "password", "domain"],
     "/system/keymat-provider/qkd-get-status": ["numbers", "sae-id"],
+    "/system/keymat-provider/qkd-get-key": ["numbers", "number", "additional-sae-ids"],
+    "/system/keymat-provider/qkd-get-key-with-ids": ["numbers", "key-ids"],
     "/tool/sniffer/quick": [
       "interface",
       "direction",

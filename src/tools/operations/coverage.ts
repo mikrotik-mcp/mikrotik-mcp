@@ -479,6 +479,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     add("redeem_hotspot_voucher", ["ip", "mac-address", "user", "password", "domain"]);
   if (path === "/system/keymat-provider/qkd-get-status")
     add("check_qkd_provider", ["numbers", "sae-id"]);
+  if (path === "/system/keymat-provider/qkd-get-key")
+    add("check_qkd_provider", ["numbers", "number", "additional-sae-ids"]);
+  if (path === "/system/keymat-provider/qkd-get-key-with-ids")
+    add("check_qkd_provider", ["numbers", "key-ids"]);
   if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
   if (path === "/snmp/send-trap") add("check_snmp_health", ["oid", "type", "value"]);
   if (path === "/tool/fetch") {

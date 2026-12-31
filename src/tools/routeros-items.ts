@@ -1000,6 +1000,14 @@ const boundOperationInput = {
       "Repeat action, ID, selected path/name/MAC and the requested value, separated by spaces. Hardware values: allow or deny.",
     ),
 };
+// Commas and spaces delimit RouterOS lists and the exact confirmation text.
+const qkdIdentifier = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
+const qkdIdentifiers = z
+  .array(qkdIdentifier)
+  .min(1)
+  .max(16)
+  .refine((ids) => new Set(ids).size === ids.length, "Use distinct IDs.");
+
 const snmpAddress = z
   .string()
   .max(128)
@@ -3077,36 +3085,59 @@ export const itemTools: ToolModule = [
     title: "Check a QKD provider without exporting keys",
     annotations: DANGEROUS,
     description:
-      "Check the QKD store size for an SAE or exercise exactly one key request on an approved test provider. Test requests can consume a key and must not be retried automatically. Only a count leaves the router. No sharing, key export or automatic use. Use status for routine monitoring.",
+      "Check the QKD store size for an SAE or the configured peer. On an approved test provider only, request up to 16 test keys or select them by ID. Additional SAEs also receive access to the requested keys. Confirm all recipients and consumption. Never retry a key request automatically. Only counts are reported. A missing script result does not prove zero inventory or failed consumption.",
     inputSchema: {
       id: stableId,
-      action: z.enum(["status", "request-one", "request-by-id"]),
-      sae_id: z
-        .string()
-        .regex(/^[A-Za-z0-9._:-]{1,128}$/)
-        .optional(),
-      key_id: z
-        .string()
-        .regex(/^[A-Za-z0-9._:-]{1,128}$/)
-        .optional(),
+      action: z.enum(["status", "request-one", "request", "request-by-id"]),
+      sae_id: qkdIdentifier.optional().describe("Status only. Omit for the configured peer SAE."),
+      number: z
+        .int()
+        .min(1)
+        .max(16)
+        .optional()
+        .describe("Required for request. Check the provider's limit first."),
+      additional_sae_ids: qkdIdentifiers
+        .optional()
+        .describe("Request only. Additional authorized recipients of the same keys."),
+      key_id: qkdIdentifier
+        .optional()
+        .describe("One test key ID for request-by-id. Omit when using key_ids."),
+      key_ids: qkdIdentifiers
+        .optional()
+        .describe("Ordered test key IDs for request-by-id. Do not combine with key_id."),
       confirm_consumption: z.boolean().optional(),
       confirm_target: z
         .string()
-        .describe("Repeat action, provider ID and any SAE or key ID separated by spaces."),
+        .describe(
+          "Repeat action and provider ID, then the status SAE, request count and any comma-separated recipients, or comma-separated key IDs. Separate parts with spaces.",
+        ),
     },
     async handler(a, ctx) {
-      const status = a.action === "status",
-        byId = a.action === "request-by-id";
+      const status = a.action === "status";
+      const byId = a.action === "request-by-id";
+      const request = a.action === "request";
+      const ids = a.key_ids ?? (a.key_id ? [a.key_id] : undefined);
       if (
-        status !== (a.sae_id !== undefined) ||
-        byId !== (a.key_id !== undefined) ||
+        (!status && a.sae_id !== undefined) ||
+        (a.key_id && a.key_ids) ||
+        byId !== !!ids ||
+        request !== (a.number !== undefined) ||
+        (!request && a.additional_sae_ids) ||
         (!status && !a.confirm_consumption)
       )
         return "Error: Verify the request and confirm any consumption of key material.";
-      if (a.confirm_target !== [a.action, a.id, a.sae_id, a.key_id].filter(Boolean).join(" "))
-        return "Error: Confirm the exact provider request.";
-      if ((await countById("/system keymat-provider", a.id, ctx)) !== 1)
-        return "Error: Provider missing.";
+      const target = [
+        a.action,
+        a.id,
+        a.sae_id,
+        a.number,
+        a.additional_sae_ids?.join(","),
+        ids?.join(","),
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (a.confirm_target !== target) return "Error: Confirm the exact provider request.";
+      const expected = ids?.length ?? a.number ?? 1;
       const cmd = new Cmd(
         status
           ? "/system keymat-provider qkd-get-status"
@@ -3114,14 +3145,22 @@ export const itemTools: ToolModule = [
             ? "/system keymat-provider qkd-get-key-with-ids"
             : "/system keymat-provider qkd-get-key",
       ).set("numbers", a.id);
-      if (status) cmd.set("sae-id", a.sae_id);
-      else if (byId) cmd.set("key-ids", a.key_id);
-      else cmd.set("number", 1);
-      const count = status ? '($reply->"stored-key-count")' : '[:len ($reply->"keys")]';
-      const query = new Cmd(`:local reply [${cmd.build()}]; :put ${count}`);
+      if (status) cmd.opt("sae-id", a.sae_id);
+      else if (ids) cmd.set("key-ids", ids.join(","));
+      else cmd.set("number", expected).opt("additional-sae-ids", a.additional_sae_ids?.join(","));
+      // Some builds deliver the request but return nil to the script. Never count that as zero.
+      const query = new Cmd(`:local reply [${cmd.build()}];`).raw(
+        status
+          ? ':if ([:typeof ($reply->"stored-key-count")]="num") do={ :put ($reply->"stored-key-count") }'
+          : ':if ([:typeof ($reply->"keys")]="array") do={ :put [:len ($reply->"keys")] }',
+      );
       try {
+        if (
+          (await countById("/system keymat-provider", a.id, ctx, "type=qkd and disabled=no")) !== 1
+        )
+          return "Error: Select one enabled QKD provider.";
         const raw = (await executeMikrotikCommand(query.build(), ctx, { maxMs: 15000 })).trim();
-        if (/^\d{1,10}$/.test(raw) && (status || raw === "1"))
+        if (/^(?:0|[1-9]\d{0,9})$/.test(raw) && (status || raw === String(expected)))
           return JSON.stringify({
             metric: status ? "stored-key-count" : "test-keys-returned",
             count: Number(raw),

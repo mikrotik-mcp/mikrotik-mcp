@@ -344,16 +344,19 @@ Coordinate push-button WPS on a trusted network, roam a WiFi station to its know
 
 **Check a QKD provider without exporting keys** · Risk: **dangerous**
 
-Check the QKD store size for an SAE or exercise exactly one key request on an approved test provider. Test requests can consume a key and must not be retried automatically. Only a count leaves the router. No sharing, key export or automatic use. Use status for routine monitoring.
+Check the QKD store size for an SAE or the configured peer. On an approved test provider only, request up to 16 test keys or select them by ID. Additional SAEs also receive access to the requested keys. Confirm all recipients and consumption. Never retry a key request automatically. Only counts are reported. A missing script result does not prove zero inventory or failed consumption.
 
 | Parameter             | Required | Definition                                                                                                                                                                        |
 | --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                  | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                      |
-| `action`              | Yes      | `{"type":"string","enum":["status","request-one","request-by-id"]}`                                                                                                               |
-| `sae_id`              | No       | `{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}`                                                                                                                          |
-| `key_id`              | No       | `{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}`                                                                                                                          |
+| `action`              | Yes      | `{"type":"string","enum":["status","request-one","request","request-by-id"]}`                                                                                                     |
+| `sae_id`              | No       | Status only. Omit for the configured peer SAE. `{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}`                                                                           |
+| `number`              | No       | Required for request. Check the provider's limit first. `{"type":"integer","minimum":1,"maximum":16}`                                                                             |
+| `additional_sae_ids`  | No       | Request only. Additional authorized recipients of the same keys. `{"minItems":1,"maxItems":16,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}}`     |
+| `key_id`              | No       | One test key ID for request-by-id. Omit when using key_ids. `{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}`                                                              |
+| `key_ids`             | No       | Ordered test key IDs for request-by-id. Do not combine with key_id. `{"minItems":1,"maxItems":16,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}}`  |
 | `confirm_consumption` | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `confirm_target`      | Yes      | Repeat action, provider ID and any SAE or key ID separated by spaces. `{"type":"string"}`                                                                                         |
+| `confirm_target`      | Yes      | Repeat action and provider ID, then the status SAE, request count and any comma-separated recipients, or comma-separated key IDs. Separate parts with spaces. `{"type":"string"}` |
 | `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## apply_routeros_row_operation

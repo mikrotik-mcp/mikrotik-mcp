@@ -1461,6 +1461,16 @@ For `reset_routeros_properties`, select a disabled row by `id` and repeat its na
 
 Changing type clears the previous secret or QKD endpoint, certificate and identifiers. The tools verify saved settings and secret presence on the router. They do not retrieve the secret or test the remote KME.
 
+Use `check_qkd_provider` with an enabled QKD provider. For routine inventory checks, set `action=status` and repeat the action and stable ID in `confirm_target`, for example `status *A`. Omit `sae_id` to use the configured peer, or append the explicit SAE to the confirmation.
+
+Key requests can consume keys. Use an approved test provider only, verify its limits and set `confirm_consumption=true`. These examples show the exact confirmation for each action.
+
+- `request-one *A` requests one key for the configured peer.
+- `request *A 3 alpha,beta` requests `number=3` and grants both entries in `additional_sae_ids` access to the same keys. Omit the list and its confirmation suffix for the peer alone.
+- `request-by-id *A k1,k2` selects `key_ids` in order. For one ID, you can still use `key_id` alone.
+
+The tool limits counts and lists to 1–16 and requires distinct IDs within each list. Only a count leaves the router. A missing result can mean that the KME received the request but RouterOS returned no count. Check the KME before taking further action. Never retry a key request automatically.
+
 ## ZeroTier instances
 
 Use `list_zerotier` for the stable ID and public identity. RouterOS accepts

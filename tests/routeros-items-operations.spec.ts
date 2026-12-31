@@ -1368,26 +1368,114 @@ test.each([
 );
 
 test.each([
-  ["status", { sae_id: "peer" }, " peer", "qkd-get-status numbers=*A sae-id=peer"],
-  ["request-one", {}, "", "qkd-get-key numbers=*A number=1"],
-  ["request-by-id", { key_id: "key1" }, " key1", "qkd-get-key-with-ids numbers=*A key-ids=key1"],
-] as const)("QKD %s returns a counter only", async (action, options, suffix, expected) => {
-  const input = { action, id: "*A", ...options, confirm_target: `${action} *A${suffix}` };
-  if (action !== "status") expect(await run("check_qkd_provider", input)).toMatch(/^Error/);
+  ["status", {}, "", "qkd-get-status numbers=*A", 0],
+  ["status", { sae_id: "peer" }, " peer", "qkd-get-status numbers=*A sae-id=peer", 7],
+  ["request-one", {}, "", "qkd-get-key numbers=*A number=1", 1],
+  [
+    "request",
+    { number: 3, additional_sae_ids: ["a", "b"] },
+    " 3 a,b",
+    "qkd-get-key numbers=*A number=3 additional-sae-ids=a,b",
+    3,
+  ],
+  ["request-by-id", { key_id: "key1" }, " key1", "qkd-get-key-with-ids numbers=*A key-ids=key1", 1],
+  [
+    "request-by-id",
+    { key_ids: ["k1", "k2"] },
+    " k1,k2",
+    "qkd-get-key-with-ids numbers=*A key-ids=k1,k2",
+    2,
+  ],
+] as const)(
+  "QKD %s %j returns a counter only",
+  async (action, options, suffix, expected, count) => {
+    const input = { action, id: "*A", ...options, confirm_target: `${action} *A${suffix}` };
+    if (action !== "status") expect(await run("check_qkd_provider", input)).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(String(count))
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("sensitive raw data");
+    expect(await run("check_qkd_provider", { ...input, confirm_consumption: true })).toBe(
+      JSON.stringify({
+        metric: action === "status" ? "stored-key-count" : "test-keys-returned",
+        count,
+      }),
+    );
+    expect(command.mock.calls[0]?.[0]).toContain("type=qkd and disabled=no");
+    expect(command.mock.calls[1]?.[0]).toContain(`[/system keymat-provider ${expected}];`);
+    expect(command.mock.calls[1]?.[0]).toContain(
+      action === "status"
+        ? '[:typeof ($reply->"stored-key-count")]="num"'
+        : '[:typeof ($reply->"keys")]="array"',
+    );
+    expect(command.mock.calls[1]?.[0]).not.toContain(":put $reply");
+    const error = await run("check_qkd_provider", { ...input, confirm_consumption: true });
+    expect(error).toMatch(/^Error/);
+    expect(error).not.toContain("sensitive");
+  },
+);
+
+test("QKD validates recipients, counts and key selection before contacting the router", async () => {
+  const check = (args: Record<string, unknown>) =>
+    run("check_qkd_provider", {
+      id: "*A",
+      action: "request",
+      confirm_consumption: true,
+      confirm_target: "request *A 2 a,b",
+      ...args,
+    });
+  for (const args of [
+    { number: 2, additional_sae_ids: ["b", "a"] },
+    { number: 1, additional_sae_ids: ["a", "b"] },
+    { confirm_target: "request *A" },
+    { action: "request-one", number: 2, confirm_target: "request-one *A 2" },
+    {
+      action: "request-by-id",
+      key_id: "k1",
+      key_ids: ["k1"],
+      confirm_target: "request-by-id *A k1",
+    },
+    { action: "request-by-id", key_ids: ["k1", "k2"], confirm_target: "request-by-id *A k2,k1" },
+    { action: "status", additional_sae_ids: ["a"], confirm_target: "status *A a" },
+  ])
+    expect(await check(args)).toMatch(/^Error/);
+  for (const args of [
+    { number: 0 },
+    { number: 17 },
+    { number: 1.5 },
+    { additional_sae_ids: ["a", "a"] },
+    { additional_sae_ids: ["a,b"] },
+    { key_ids: [] },
+    { key_ids: ["a", "b;"] },
+    { key_ids: Array.from({ length: 17 }, (_, i) => String(i)) },
+  ])
+    await expect(check(args)).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
-  command
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("sensitive raw data");
-  expect(await run("check_qkd_provider", { ...input, confirm_consumption: true })).toContain(
-    "count",
-  );
-  expect(command.mock.calls[1]?.[0]).toContain(expected);
-  expect(command.mock.calls[1]?.[0]).not.toContain(":put $reply");
-  const error = await run("check_qkd_provider", { ...input, confirm_consumption: true });
-  expect(error).toMatch(/^Error/);
-  expect(error).not.toContain("sensitive");
+});
+
+test("QKD rejects missing providers, unverified counts and transport errors without retries", async () => {
+  const check = () =>
+    run("check_qkd_provider", {
+      id: "*A",
+      action: "request",
+      number: 2,
+      confirm_consumption: true,
+      confirm_target: "request *A 2",
+    });
+  command.mockResolvedValueOnce("0");
+  expect(await check()).toContain("enabled QKD provider");
+  expect(command).toHaveBeenCalledTimes(1);
+  for (const raw of ["", "0", "1", "3", "2\nextra", undefined]) {
+    command.mockReset().mockResolvedValueOnce("1");
+    if (raw === undefined) command.mockRejectedValueOnce(new Error("sensitive"));
+    else command.mockResolvedValueOnce(raw);
+    const error = await check();
+    expect(error).toContain("Do not retry");
+    expect(error).not.toContain("sensitive");
+    expect(command).toHaveBeenCalledTimes(2);
+  }
 });
 
 test.each([
