@@ -1434,7 +1434,9 @@ test("manage_ldp_neighbor requires a stable ID for removal", async () => {
 });
 
 test("manage_switch_vlan builds the requested command", async () => {
-  command.mockResolvedValueOnce("*F");
+  command
+    .mockResolvedValueOnce("self add cmd\nchild switch arg\nchild ports arg\nchild vlan-id arg")
+    .mockResolvedValueOnce("*F");
   await run("manage_switch_vlan", {
     action: "add",
     confirm: true,
@@ -1464,7 +1466,7 @@ test("manage_switch_host builds the requested command", async () => {
   expect(issued()).toContain("share-vlan-learned=no");
 });
 
-test("switch host VLANs include zero, 4095 and auto without widening switch VLAN membership", async () => {
+test("switch host VLANs include zero, 4095 and auto while VLAN membership caps at 4095", async () => {
   for (const vlan_id of [0, 4095, "auto"]) {
     command
       .mockReset()
@@ -1483,7 +1485,7 @@ test("switch host VLANs include zero, 4095 and auto without widening switch VLAN
     expect(issued()).toContain(`vlan-id=${vlan_id} mirror=no copy-to-cpu=no redirect-to-cpu=no`);
   }
   expect(() =>
-    parse("manage_switch_vlan", { action: "set", confirm: true, id: "*A", vlan_id: 4095 }),
+    parse("manage_switch_vlan", { action: "set", confirm: true, id: "*A", vlan_id: 4096 }),
   ).toThrow();
 });
 test("switch ACL numeric limits apply to both creation and editing while edits can still clear values", async () => {

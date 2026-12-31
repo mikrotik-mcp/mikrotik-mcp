@@ -1739,6 +1739,15 @@ The tools read the requested CRS properties on the selected row before sending t
 
 Use an exact name or a fresh RouterOS `.id` for `get_switch` and `get_switch_port`. Reads and writes require a single matching row. The [port VLAN controls](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/) `vlan_mode`, `vlan_header` and `default_vlan_id` depend on the chip. For compatibility, `force_vlan_id` still requires a readable boolean on the port. The tool checks all requested VLAN controls before writing and verifies the saved values afterward.
 
+### VLAN membership and port isolation
+
+Keep a separate management path available. Inspect the chip and list the current rows before changing membership or isolation. Both tools below require `confirm: true`. They check the command's arguments on the device, reject ambiguous tables and verify the requested fields after a write. If verification fails, refresh the table before retrying.
+
+- Use `manage_switch_vlan` with `action: "add"`, a comma-separated `ports` list and `vlan_id`. The [VLAN reference](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/vlan/) documents IDs 0 through 4095 for the table that requires `switch` and supports `independent_learning`. Include the CPU port only if the router needs access.
+- On CRS1xx/2xx omit `switch` and use IDs 1 through 4094. Set `svl` for shared learning, `learn` for source MAC learning and `qos_group` for a named group or `none`. Enabling `flood` bypasses destination MAC lookup within that VLAN.
+- Use `manage_switch_port_isolation_rule` for [CRS isolation rules](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port-isolation/). Add with `ports` and `type` (`src` for ingress, `dst` for egress). For the [DHCP example](https://manual.mikrotik.com/docs/bridging-and-switching/user-guides/crs1xx-2xx-series-switches-examples/), set `protocol_type: "dhcpv4"`, `traffic_type: ""` and `registration_status: ""` explicitly. Omitting either mask leaves its default on creation.
+- Use a fresh static row `id` with `action: "set"` or `"remove"`. On fixed port tables use `update_switch_port_isolation` with `isolation_id` instead. An empty `forwarding_override` can block all forwarding. Clearing the override restores default forwarding.
+
 ### Port QoS, schedules and drop counters
 
 For [CRS switch ports](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/), use `update_switch_port` with the exact `port_id`. Check the chip capabilities and existing values before changing forwarding.

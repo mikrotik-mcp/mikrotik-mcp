@@ -64,7 +64,7 @@ function crsMap(target: number | "color") {
     .describe(help);
 }
 
-function crsList(options: string[], label: string) {
+export function crsList(options: string[], label: string) {
   const help = `${label}. Comma-separated choices from ${options.join(", ")}.`;
   return z
     .string()
@@ -80,7 +80,7 @@ const queueDrops = crsList(
   ["red", "yellow", "green", ...Array.from({ length: 8 }, (_, i) => `queue${i}`)],
   "Queue drop counter flags",
 );
-const vlanDropPorts = z
+export const switchPortNames = z
   .string()
   .max(4096)
   .refine((value) => {
@@ -191,8 +191,8 @@ export const crsPortControls = {
   pcp_or_dscp_based_qos_change_dscp: z.boolean().optional(),
 };
 export const crsChipLists = {
-  drop_if_no_vlan_assignment_on_ports: vlanDropPorts,
-  drop_if_invalid_or_src_port_not_member_of_vlan_on_ports: vlanDropPorts,
+  drop_if_no_vlan_assignment_on_ports: switchPortNames,
+  drop_if_invalid_or_src_port_not_member_of_vlan_on_ports: switchPortNames,
 };
 export const crsChipControls = {
   ...crsChipLists,

@@ -268,6 +268,7 @@ export function rowOperation({
   serverSelector = false,
   required = [],
   validate,
+  verify,
   paths,
 }: {
   name: string;
@@ -282,6 +283,7 @@ export function rowOperation({
     op: string,
     ctx: ToolContext,
   ) => string | undefined | Promise<string | undefined>;
+  verify?: (a: Record<string, unknown>, id: string, ctx: ToolContext) => Promise<boolean>;
   fields: z.ZodRawShape;
   bareSwitches?: readonly string[];
   managedUnset?: readonly string[];
@@ -414,7 +416,8 @@ export function rowOperation({
       const target = id ?? output;
       if (
         !rowId.safeParse(target).success ||
-        (await count(target, newServer)) !== (operation === "remove" ? "0" : "1")
+        (await count(target, newServer)) !== (operation === "remove" ? "0" : "1") ||
+        (operation !== "remove" && verify && !(await verify(a, target, ctx)))
       )
         return "Error: Change unverified. Refresh before retrying.";
       if (newServer)

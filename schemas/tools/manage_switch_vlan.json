@@ -13,16 +13,37 @@
       "minLength": 1
     },
     "ports": {
+      "description": "Comma-separated switch ports. Review access to the management VLAN first.",
       "type": "string",
-      "minLength": 1
+      "maxLength": 4096
     },
     "vlan_id": {
+      "description": "Use 1..4094 on CRS. IDs 0 and 4095 require the switch-specific VLAN table.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 4094
+      "minimum": 0,
+      "maximum": 4095
     },
     "independent_learning": {
       "type": "boolean"
+    },
+    "svl": {
+      "description": "Share MAC learning across VLANs on CRS.",
+      "type": "boolean"
+    },
+    "learn": {
+      "description": "Enable source MAC learning for this VLAN.",
+      "type": "boolean"
+    },
+    "flood": {
+      "description": "Force flooding within the VLAN, ignoring destination MAC lookup. Review isolation and capacity first.",
+      "type": "boolean"
+    },
+    "qos_group": {
+      "description": "CRS QoS group name or none.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}]+$"
     },
     "disabled": {
       "type": "boolean"

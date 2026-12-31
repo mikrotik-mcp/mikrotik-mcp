@@ -727,6 +727,7 @@
       "description": "Hardware port isolation / forwarding overrides (`/interface ethernet switch port-isolation`).",
       "alwaysOn": false,
       "tools": [
+        "manage_switch_port_isolation_rule",
         "add_switch_port_isolation",
         "list_switch_port_isolation",
         "get_switch_port_isolation",
@@ -6313,6 +6314,14 @@
     {
       "name": "update_switch_port",
       "module": "switch-port",
+      "group": "Switch",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_switch_port_isolation_rule",
+      "module": "switch-port-isolation",
       "group": "Switch",
       "noDevice": false,
       "requires": null,

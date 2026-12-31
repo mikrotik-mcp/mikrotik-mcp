@@ -2174,7 +2174,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/container/mounts": { setOnly: "disabled", selector: "id", values: "comment dst list mode src" },
   "/interface": { setOnly: "disabled", selector: "name", values: "comment l2mtu mtu name" },
   "/interface/ethernet/switch/vlan": {
-    setOnly: "disabled",
+    setOnly: "disabled flood learn qos-group svl",
     selector: "id",
     fixed: { action: "set" },
     values: "comment independent-learning ports switch vlan-id",
@@ -2764,9 +2764,19 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/user/aaa": { values: "accounting default-group exclude-groups interim-update use-radius" },
 };
 
+const isolationRuleFields =
+  "comment disabled flow-id forwarding-type mac-profile port-profile ports protocol-type registration-status traffic-type type vlan-profile";
+
 // Some CLI setters split access changes from ordinary row edits.
 export function alternateEditor(menu: string, operation: string) {
   if (operation !== "set" && operation !== "edit") return;
+  if (operation === "set" && menu === "/interface/ethernet/switch/port-isolation")
+    return {
+      tool: "manage_switch_port_isolation_rule",
+      selector: "id",
+      fields: isolationRuleFields.split(" "),
+      fixed_arguments: { action: "set" },
+    };
   if (operation === "set" && menu === "/certificate/settings")
     return {
       tool: "configure_builtin_trust_store",
@@ -3500,7 +3510,15 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
       values: "comment copy-from disabled send-targeted tcp-md5-key transport",
     },
     "/interface/ethernet/switch/vlan": {
-      values: "comment copy-from disabled independent-learning ports switch vlan-id",
+      values:
+        "comment copy-from disabled flood independent-learning learn ports qos-group svl switch vlan-id",
+      fixed: { action: "add" },
+      requiredInputs: ["ports", "vlan_id"],
+    },
+    "/interface/ethernet/switch/port-isolation": {
+      values: isolationRuleFields,
+      fixed: { action: "add" },
+      requiredInputs: ["ports", "type"],
     },
     "/ip/dhcp-server": {
       values:

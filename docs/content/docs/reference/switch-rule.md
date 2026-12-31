@@ -169,15 +169,19 @@ Deactivates a hardware switch ACL/redirect rule without deleting it (`/interface
 
 **Manage switch vlan** · Risk: **dangerous**
 
-Manage switch-chip VLAN membership. Use only on supported chips. Add requires switch, ports and vlan_id. Confirm management reachability first. (/interface ethernet switch vlan manage). Confirm the target. Refresh before retrying an unverified write.
+Manage switch-chip VLAN membership. Add requires ports and vlan_id. On rbswitch/oldswitch also specify switch and optionally independent_learning. On CRS1xx/2xx omit switch and use svl, learn, flood or qos_group. Confirm management reachability first. (/interface ethernet switch vlan manage). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter              | Required | Definition                                                                                                                                                                        |
 | ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`            | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
 | `switch`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `ports`                | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `vlan_id`              | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                                                   |
+| `ports`                | No       | Comma-separated switch ports. Review access to the management VLAN first. `{"type":"string","maxLength":4096}`                                                                    |
+| `vlan_id`              | No       | Use 1..4094 on CRS. IDs 0 and 4095 require the switch-specific VLAN table. `{"type":"integer","minimum":0,"maximum":4095}`                                                        |
 | `independent_learning` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `svl`                  | No       | Share MAC learning across VLANs on CRS. `{"type":"boolean"}`                                                                                                                      |
+| `learn`                | No       | Enable source MAC learning for this VLAN. `{"type":"boolean"}`                                                                                                                    |
+| `flood`                | No       | Force flooding within the VLAN, ignoring destination MAC lookup. Review isolation and capacity first. `{"type":"boolean"}`                                                        |
+| `qos_group`            | No       | CRS QoS group name or none. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\p{Cc}]+$"}`                                                                           |
 | `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `comment`              | No       | `{"type":"string"}`                                                                                                                                                               |
 | `action`               | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |

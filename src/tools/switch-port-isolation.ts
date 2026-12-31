@@ -1,4 +1,7 @@
-/** Switch port isolation — fixed per-port rows, not a rule list. */
+/** Switch port isolation uses fixed port overrides or CRS isolation rules. */
+import { rowOperation } from "./_row-operation";
+import { switchTableChecks } from "./_checked-write";
+import { crsList, routerUint32, switchPortNames } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
@@ -93,7 +96,40 @@ async function changeIsolation(
     : "Forwarding override set. Check current-forwarding-override for the resolved ports.";
 }
 
+const profile = z.enum(["promiscuous", "isolated", "community1", "community2"]).optional();
+
 export const switchPortIsolationTools: ToolModule = [
+  rowOperation({
+    name: "manage_switch_port_isolation_rule",
+    title: "Manage a CRS Port Isolation Rule",
+    ...switchTableChecks("port-isolation"),
+    operation: "manage",
+    description:
+      "Manage one static CRS1xx/2xx isolation or leakage rule. Add with explicit ports and type. Set or remove by stable id. Check management access first. For fixed per-port forwarding overrides use update_switch_port_isolation.",
+    required: ["ports", "type"],
+    fields: {
+      ports: switchPortNames,
+      type: z.enum(["src", "dst"]).optional().describe("src matches ingress, dst matches egress."),
+      forwarding_type: crsList(["bridged", "routed"], "Forwarding types"),
+      traffic_type: crsList(["unicast", "multicast", "broadcast"], "Traffic types")
+        .or(z.literal(""))
+        .describe(
+          "Comma-separated unicast, multicast, broadcast or an explicit empty string for protocol-only rules.",
+        ),
+      registration_status: crsList(["known", "unknown"], "Registration status")
+        .or(z.literal(""))
+        .describe(
+          "Comma-separated known, unknown or an explicit empty string for protocol-only rules.",
+        ),
+      protocol_type: crsList(["arp", "nd", "dhcpv4", "dhcpv6", "ripv1"], "Protocols"),
+      flow_id: routerUint32.optional(),
+      mac_profile: profile,
+      port_profile: routerUint32.optional(),
+      vlan_profile: profile,
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+    },
+  }),
   defineTool({
     name: "add_switch_port_isolation",
     title: "Set an Initial Switch Port Override",

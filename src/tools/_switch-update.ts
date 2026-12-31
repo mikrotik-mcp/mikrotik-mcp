@@ -135,6 +135,14 @@ async function switchValue(ctx: ToolContext, read: string, list: boolean) {
   return raw.startsWith("value=") ? raw.slice(6).replaceAll(";", ",") : undefined;
 }
 
+const switchTableLists = new Set([
+  "ports",
+  "forwarding-type",
+  "traffic-type",
+  "registration-status",
+  "protocol-type",
+]);
+
 /** Counter flags and VLAN port memberships are sets. Queue schedules and QoS precedence are ordered. */
 function switchMatchesValue(key: string, expected: string, actual: string) {
   if (expected === actual) return true;
@@ -144,7 +152,8 @@ function switchMatchesValue(key: string, expected: string, actual: string) {
     key.endsWith("-counter-includes") ||
     key.endsWith("-counter0-includes") ||
     key.endsWith("-counter1-includes") ||
-    key.endsWith("-on-ports")
+    key.endsWith("-on-ports") ||
+    switchTableLists.has(key)
   )
     return expected.split(",").sort().join(",") === actual.split(",").sort().join(",");
   if (
@@ -157,6 +166,37 @@ function switchMatchesValue(key: string, expected: string, actual: string) {
   return (
     chipNumber.test(expected) && chipNumber.test(actual) && Number(actual) === Number(expected)
   );
+}
+
+/** Verify the saved membership or isolation rule, including explicitly empty traffic masks. */
+export async function verifySwitchFields(
+  path: string,
+  fields: [string, unknown][],
+  id: string,
+  ctx: ToolContext,
+) {
+  for (const [key, value] of fields) {
+    if (key === "copy-from") continue;
+    if (key === "comment") {
+      const check = new Cmd(`${path} print count-only where`)
+        .set(".id", id)
+        .raw("and")
+        .set("comment", String(value));
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+        return false;
+      continue;
+    }
+    const read = new Cmd(`${path} get`).set("number", id).set("value-name", key);
+    const current = await switchValue(ctx, read.build(), switchTableLists.has(key));
+    if (
+      current === undefined ||
+      (typeof value === "string" && !switchTableLists.has(key)
+        ? current !== value
+        : !switchMatchesValue(key, String(value), current))
+    )
+      return false;
+  }
+  return true;
 }
 
 export async function applySwitchUpdate(

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "8.1.1",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1513,
+  "toolCount": 1514,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -30864,6 +30864,112 @@
       }
     },
     {
+      "name": "manage_switch_port_isolation_rule",
+      "title": "Manage a CRS Port Isolation Rule",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Manage one static CRS1xx/2xx isolation or leakage rule. Add with explicit ports and type. Set or remove by stable id. Check management access first. For fixed per-port forwarding overrides use update_switch_port_isolation. (/interface ethernet switch port-isolation manage). Confirm the target. Refresh before retrying an unverified write.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ports": {
+            "description": "Comma-separated switch ports. Review access to the management VLAN first.",
+            "type": "string",
+            "maxLength": 4096
+          },
+          "type": {
+            "description": "src matches ingress, dst matches egress.",
+            "type": "string",
+            "enum": ["src", "dst"]
+          },
+          "forwarding_type": {
+            "description": "Forwarding types. Comma-separated choices from bridged, routed.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "traffic_type": {
+            "anyOf": [
+              {
+                "description": "Traffic types. Comma-separated choices from unicast, multicast, broadcast.",
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ],
+            "description": "Comma-separated unicast, multicast, broadcast or an explicit empty string for protocol-only rules."
+          },
+          "registration_status": {
+            "anyOf": [
+              {
+                "description": "Registration status. Comma-separated choices from known, unknown.",
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ],
+            "description": "Comma-separated known, unknown or an explicit empty string for protocol-only rules."
+          },
+          "protocol_type": {
+            "description": "Protocols. Comma-separated choices from arp, nd, dhcpv4, dhcpv6, ripv1.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "flow_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "mac_profile": {
+            "type": "string",
+            "enum": ["promiscuous", "isolated", "community1", "community2"]
+          },
+          "port_profile": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "vlan_profile": {
+            "type": "string",
+            "enum": ["promiscuous", "isolated", "community1", "community2"]
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["add", "set", "remove"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Set true after reviewing the target and impact"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["action", "confirm", "reason"]
+      }
+    },
+    {
       "name": "add_switch_port_isolation",
       "title": "Set an Initial Switch Port Override",
       "risk": "write",
@@ -31689,7 +31795,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Manage switch-chip VLAN membership. Use only on supported chips. Add requires switch, ports and vlan_id. Confirm management reachability first. (/interface ethernet switch vlan manage). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Manage switch-chip VLAN membership. Add requires ports and vlan_id. On rbswitch/oldswitch also specify switch and optionally independent_learning. On CRS1xx/2xx omit switch and use svl, learn, flood or qos_group. Confirm management reachability first. (/interface ethernet switch vlan manage). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -31704,16 +31810,37 @@
             "minLength": 1
           },
           "ports": {
+            "description": "Comma-separated switch ports. Review access to the management VLAN first.",
             "type": "string",
-            "minLength": 1
+            "maxLength": 4096
           },
           "vlan_id": {
+            "description": "Use 1..4094 on CRS. IDs 0 and 4095 require the switch-specific VLAN table.",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 4094
+            "minimum": 0,
+            "maximum": 4095
           },
           "independent_learning": {
             "type": "boolean"
+          },
+          "svl": {
+            "description": "Share MAC learning across VLANs on CRS.",
+            "type": "boolean"
+          },
+          "learn": {
+            "description": "Enable source MAC learning for this VLAN.",
+            "type": "boolean"
+          },
+          "flood": {
+            "description": "Force flooding within the VLAN, ignoring destination MAC lookup. Review isolation and capacity first.",
+            "type": "boolean"
+          },
+          "qos_group": {
+            "description": "CRS QoS group name or none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}]+$"
           },
           "disabled": {
             "type": "boolean"

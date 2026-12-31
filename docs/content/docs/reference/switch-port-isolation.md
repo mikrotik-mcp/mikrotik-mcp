@@ -5,11 +5,37 @@ description: "Hardware port isolation / forwarding overrides (`/interface ethern
 
 ## Tools
 
+- [Manage a CRS Port Isolation Rule](#manage_switch_port_isolation_rule)
 - [Set an Initial Switch Port Override](#add_switch_port_isolation)
 - [List Switch Port Isolation Entries](#list_switch_port_isolation)
 - [Get Switch Port Isolation Entry](#get_switch_port_isolation)
 - [Update Switch Port Isolation Entry](#update_switch_port_isolation)
 - [Clear a Switch Port Forwarding Override](#remove_switch_port_isolation)
+
+## manage_switch_port_isolation_rule
+
+**Manage a CRS Port Isolation Rule** · Risk: **dangerous**
+
+Manage one static CRS1xx/2xx isolation or leakage rule. Add with explicit ports and type. Set or remove by stable id. Check management access first. For fixed per-port forwarding overrides use update_switch_port_isolation. (/interface ethernet switch port-isolation manage). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter             | Required | Definition                                                                                                                                                                                                                                                                 |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ports`               | No       | Comma-separated switch ports. Review access to the management VLAN first. `{"type":"string","maxLength":4096}`                                                                                                                                                             |
+| `type`                | No       | src matches ingress, dst matches egress. `{"type":"string","enum":["src","dst"]}`                                                                                                                                                                                          |
+| `forwarding_type`     | No       | Forwarding types. Comma-separated choices from bridged, routed. `{"type":"string","maxLength":255}`                                                                                                                                                                        |
+| `traffic_type`        | No       | Comma-separated unicast, multicast, broadcast or an explicit empty string for protocol-only rules. `{"anyOf":[{"description":"Traffic types. Comma-separated choices from unicast, multicast, broadcast.","type":"string","maxLength":255},{"type":"string","const":""}]}` |
+| `registration_status` | No       | Comma-separated known, unknown or an explicit empty string for protocol-only rules. `{"anyOf":[{"description":"Registration status. Comma-separated choices from known, unknown.","type":"string","maxLength":255},{"type":"string","const":""}]}`                         |
+| `protocol_type`       | No       | Protocols. Comma-separated choices from arp, nd, dhcpv4, dhcpv6, ripv1. `{"type":"string","maxLength":255}`                                                                                                                                                                |
+| `flow_id`             | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                                                                                                                                                      |
+| `mac_profile`         | No       | `{"type":"string","enum":["promiscuous","isolated","community1","community2"]}`                                                                                                                                                                                            |
+| `port_profile`        | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                                                                                                                                                      |
+| `vlan_profile`        | No       | `{"type":"string","enum":["promiscuous","isolated","community1","community2"]}`                                                                                                                                                                                            |
+| `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                       |
+| `comment`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                                        |
+| `action`              | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                                                                                                          |
+| `id`                  | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                                          |
+| `confirm`             | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                                        |
+| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                          |
 
 ## add_switch_port_isolation
 

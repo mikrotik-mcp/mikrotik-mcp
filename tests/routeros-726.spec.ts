@@ -2267,8 +2267,191 @@ test("7.25.3 ignores IPsec policy group comments on create and edit", async () =
     }),
   ).toContain("verified");
 });
+const isolationRule = "manage_switch_port_isolation_rule";
+const vlanAdd = { action: "add", confirm: true, ports: "ether1,ether2", vlan_id: 22 };
+const crsVlan = "ports vlan-id svl learn flood qos-group copy-from";
+const oldVlan = "ports vlan-id switch independent-learning copy-from";
+const crsIsolation =
+  "ports type registration-status traffic-type protocol-type forwarding-type port-profile";
+function switchArgs(op: string, fields: string) {
+  return [`self ${op} cmd`, ...fields.split(" ").map((k) => `child ${k} arg`)].join("\n");
+}
+
+test("CRS VLAN creation verifies source, stable id, unordered membership and false settings", async () => {
+  const args = {
+    ...vlanAdd,
+    copy_from: "*A",
+    svl: false,
+    learn: true,
+    flood: false,
+    qos_group: "none",
+  };
+  command.mockResolvedValueOnce(switchArgs("add", crsVlan)).mockResolvedValueOnce("0");
+  expect(await run("manage_switch_vlan", args)).toContain("static");
+  expect(command.mock.calls[1]?.[0]).toContain("where .id=*A and dynamic=no");
+  command.mockClear();
+  for (const out of [
+    switchArgs("add", crsVlan),
+    "1",
+    "1",
+    "*F",
+    "1",
+    "value=ether2;ether1",
+    "22",
+    "false",
+    "true",
+    "false",
+    "none",
+  ])
+    command.mockResolvedValueOnce(out);
+  expect(await run("manage_switch_vlan", args)).toContain("verified");
+  expect(command.mock.calls[0]?.[0]).toContain("path=interface,ethernet,switch,vlan,add");
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "add copy-from=*A ports=ether1,ether2 vlan-id=22 svl=no learn=yes flood=no qos-group=none",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("get number=*F value-name=qos-group");
+  for (const action of ["set", "remove"]) {
+    command.mockClear();
+    expect(await run("manage_switch_vlan", { ...args, action, id: "*B" })).toContain(
+      "only valid for add",
+    );
+    expect(command).not.toHaveBeenCalled();
+  }
+});
+test.each([0, 4095])("only the switch-specific VLAN table accepts %i", async (vlan_id) => {
+  const a = { ...vlanAdd, vlan_id };
+  for (const [fields, input] of [
+    [crsVlan, a],
+    [oldVlan, a],
+    [`${oldVlan} svl`, a],
+    [oldVlan, { ...vlanAdd, switch: "sw", svl: false }],
+    [crsVlan, { ...vlanAdd, switch: "sw" }],
+  ] as const) {
+    command.mockClear().mockResolvedValueOnce(switchArgs("add", fields));
+    expect(await run("manage_switch_vlan", input)).toMatch(/^Error:/);
+    expect(command).toHaveBeenCalledOnce();
+  }
+  command.mockClear();
+  for (const out of [
+    switchArgs("add", oldVlan),
+    "*F",
+    "1",
+    "sw",
+    "value=ether1;ether2",
+    String(vlan_id),
+    "false",
+  ])
+    command.mockResolvedValueOnce(out);
+  expect(
+    await run("manage_switch_vlan", { ...a, switch: "sw", independent_learning: false }),
+  ).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toContain(`vlan-id=${vlan_id} independent-learning=no`);
+});
+test("isolation rules preserve the explicit empty masks in the CRS DHCP example", async () => {
+  const a = {
+    action: "add",
+    confirm: true,
+    type: "dst",
+    ports: "ether1",
+    protocol_type: "dhcpv4",
+    forwarding_type: "bridged",
+    port_profile: 2,
+    registration_status: "",
+    traffic_type: "",
+  };
+  for (const mask of ["value=", "", "value=unicast"]) {
+    command.mockReset();
+    for (const out of [
+      switchArgs("add", crsIsolation),
+      "*A",
+      "1",
+      "value=ether1",
+      "dst",
+      "value=bridged",
+      mask,
+      "value=",
+      "value=dhcpv4",
+      "2",
+    ])
+      command.mockResolvedValueOnce(out);
+    expect(await run(isolationRule, a)).toContain(
+      mask === "value=" ? "presence verified" : "unverified",
+    );
+    expect(command.mock.calls[1]?.[0]).toContain(
+      'traffic-type="" registration-status="" protocol-type=dhcpv4 port-profile=2',
+    );
+  }
+});
+test("isolation rule edits and removal refuse fixed ports, dynamic rows and incomplete inspection", async () => {
+  const a = { confirm: true, id: "*A" };
+  for (const action of ["set", "remove"]) {
+    const args = action === "set" ? { ...a, action, port_profile: 1 } : { ...a, action };
+    for (const result of [
+      switchArgs("set", "forwarding-override"),
+      switchArgs("add", crsIsolation),
+      switchArgs("set", crsIsolation),
+    ]) {
+      command.mockReset().mockResolvedValueOnce(result).mockResolvedValueOnce("0");
+      expect(await run(isolationRule, args)).toMatch(/^Error:/);
+      expect(command.mock.calls.some(([c]) => c.includes("numbers="))).toBe(false);
+    }
+    command.mockReset();
+    for (const out of [
+      switchArgs("set", crsIsolation),
+      "1",
+      "1",
+      "",
+      action === "set" ? "1" : "0",
+      "1",
+    ])
+      command.mockResolvedValueOnce(out);
+    expect(await run(isolationRule, args)).toContain("verified");
+    expect(command.mock.calls[3]?.[0]).toContain(`${action} numbers=*A`);
+  }
+});
+test("CRS validation rejects duplicate members and unsupported flags before I/O", async () => {
+  for (const field of [
+    { ports: "ether1,ether1" },
+    { ports: "ether1," },
+    { protocol_type: "nd,nd" },
+    { traffic_type: "any" },
+    { port_profile: -1 },
+    { mac_profile: "community3" },
+  ])
+    await expect(
+      run(isolationRule, { confirm: true, action: "add", type: "src", ports: "ether2", ...field }),
+    ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("switch field discovery routes fixed port overrides and CRS rules separately", async () => {
+  const menu = "/interface/ethernet/switch/port-isolation";
+  expect(cliToolForQuery(`${menu}/set forwarding-override=ether2`)).toBe(
+    "update_switch_port_isolation",
+  );
+  expect(cliToolForQuery(`${menu}/set port-profile=2`)).toBe(isolationRule);
+  for (const operation of ["add", "set"]) {
+    const result = JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation, field: "protocol-type" })),
+    );
+    expect(result[operation === "add" ? "add" : "edit"]).toMatchObject({
+      tool: isolationRule,
+      fixed_arguments: { action: operation },
+    });
+    expect(
+      z.string().parse(
+        await run("describe_routeros_fields", {
+          menu: "/interface/ethernet/switch/vlan",
+          operation,
+          field: "qos-group",
+        }),
+      ),
+    ).toContain("qos_group");
+  }
+});
+
 test.each([
-  ["manage_switch_vlan", { action: "add", switch: "sw", ports: "ether1", vlan_id: 22 }, ""],
   [
     "manage_ldp_mapping",
     { action: "add", direction: "local", dst_address: "192.0.2.0/24", label: 101 },

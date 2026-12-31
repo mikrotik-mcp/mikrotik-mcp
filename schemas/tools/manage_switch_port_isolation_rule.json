@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_switch_port_isolation_rule",
+  "type": "object",
+  "properties": {
+    "ports": {
+      "description": "Comma-separated switch ports. Review access to the management VLAN first.",
+      "type": "string",
+      "maxLength": 4096
+    },
+    "type": {
+      "description": "src matches ingress, dst matches egress.",
+      "type": "string",
+      "enum": ["src", "dst"]
+    },
+    "forwarding_type": {
+      "description": "Forwarding types. Comma-separated choices from bridged, routed.",
+      "type": "string",
+      "maxLength": 255
+    },
+    "traffic_type": {
+      "anyOf": [
+        {
+          "description": "Traffic types. Comma-separated choices from unicast, multicast, broadcast.",
+          "type": "string",
+          "maxLength": 255
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ],
+      "description": "Comma-separated unicast, multicast, broadcast or an explicit empty string for protocol-only rules."
+    },
+    "registration_status": {
+      "anyOf": [
+        {
+          "description": "Registration status. Comma-separated choices from known, unknown.",
+          "type": "string",
+          "maxLength": 255
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ],
+      "description": "Comma-separated known, unknown or an explicit empty string for protocol-only rules."
+    },
+    "protocol_type": {
+      "description": "Protocols. Comma-separated choices from arp, nd, dhcpv4, dhcpv6, ripv1.",
+      "type": "string",
+      "maxLength": 255
+    },
+    "flow_id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "mac_profile": {
+      "type": "string",
+      "enum": ["promiscuous", "isolated", "community1", "community2"]
+    },
+    "port_profile": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "vlan_profile": {
+      "type": "string",
+      "enum": ["promiscuous", "isolated", "community1", "community2"]
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["add", "set", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Set true after reviewing the target and impact"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["action", "confirm", "reason"]
+}

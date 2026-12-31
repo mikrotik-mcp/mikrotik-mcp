@@ -2,7 +2,7 @@
 import { stableId, moveBefore } from "./routeros-items";
 import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { rowOperation } from "./_row-operation";
-import { unsetProperties } from "../core/schema";
+import { switchPortNames, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -19,7 +19,7 @@ import type { ToolContext } from "../core/context";
 import { addSelectors, executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 import { cliOptions } from "./_cli-options";
-import { inspectArguments } from "./_checked-write";
+import { inspectArguments, switchTableChecks } from "./_checked-write";
 import { ruleResolver, notFoundMessage } from "./_resolve-rule-id";
 const scope = "/interface ethernet switch rule";
 const resolveId = ruleResolver(scope);
@@ -485,20 +485,34 @@ export const switchRuleTools: ToolModule = [
   rowOperation({
     name: "manage_switch_vlan",
     title: "Manage switch vlan",
-    path: "/interface ethernet switch vlan",
+    ...switchTableChecks("vlan"),
     operation: "manage",
     description:
-      "Manage switch-chip VLAN membership. Use only on supported chips. Add requires switch, ports and vlan_id. Confirm management reachability first.",
+      "Manage switch-chip VLAN membership. Add requires ports and vlan_id. On rbswitch/oldswitch also specify switch and optionally independent_learning. On CRS1xx/2xx omit switch and use svl, learn, flood or qos_group. Confirm management reachability first.",
     fields: {
       copy_from: addSelectors.copy_from,
       switch: z.string().trim().min(1).optional(),
-      ports: z.string().trim().min(1).optional(),
-      vlan_id: z.number().int().min(1).max(4094).optional(),
+      ports: switchPortNames,
+      vlan_id: z
+        .int()
+        .min(0)
+        .max(4095)
+        .optional()
+        .describe("Use 1..4094 on CRS. IDs 0 and 4095 require the switch-specific VLAN table."),
       independent_learning: z.boolean().optional(),
+      svl: z.boolean().optional().describe("Share MAC learning across VLANs on CRS."),
+      learn: z.boolean().optional().describe("Enable source MAC learning for this VLAN."),
+      flood: z
+        .boolean()
+        .optional()
+        .describe(
+          "Force flooding within the VLAN, ignoring destination MAC lookup. Review isolation and capacity first.",
+        ),
+      qos_group: profileName.optional().describe("CRS QoS group name or none."),
       disabled: z.boolean().optional(),
       comment: z.string().optional(),
     },
-    required: ["switch", "ports", "vlan_id"],
+    required: ["ports", "vlan_id"],
   }),
   rowOperation({
     name: "manage_switch_host",

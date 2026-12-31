@@ -2,7 +2,7 @@ import { interfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { eventScriptName } from "../core/schema";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
-import { routingChangeError } from "./_switch-update";
+import { routingChangeError, verifySwitchFields } from "./_switch-update";
 import type { ToolContext } from "../core/context";
 import {
   Cmd,
@@ -237,6 +237,48 @@ export async function inspectArguments(path: string, ctx: ToolContext, exact = f
   if (looksLikeError(reply)) return;
   if (exact && reply.match(/^\s*self\s+(\S+)\s+cmd\b/m)?.[1] !== path.split("/").at(-1)) return;
   return new Set(Array.from(reply.matchAll(/^\s*child\s+(\S+)\s+arg\b/gm), (m) => m[1]!));
+}
+
+/** The same menu exposes incompatible tables across switch chips, even on one release. */
+export function switchTableChecks(table: "vlan" | "port-isolation") {
+  const path = `/interface ethernet switch ${table}`;
+  const fields = (a: Record<string, unknown>) =>
+    Object.entries(a)
+      .filter(([k, v]) => v !== undefined && !["action", "id", "confirm"].includes(k))
+      .map(([k, v]): [string, unknown] => [k.replaceAll("_", "-"), v]);
+  return {
+    path,
+    async validate(a: Record<string, unknown>, op: string, ctx: ToolContext) {
+      // Remove exposes only numbers. Identify the table by its setter first.
+      const args = await inspectArguments(
+        `/interface/ethernet/switch/${table}/${op === "remove" ? "set" : op}`,
+        ctx,
+        true,
+      ).catch(() => undefined);
+      if (!args?.has("ports")) return "Switch table unavailable on this device. No change sent.";
+      const legacy = table === "vlan" && args.has("switch");
+      if (table === "vlan" && legacy === args.has("svl"))
+        return "Cannot distinguish the switch VLAN tables. No change sent.";
+      if (table === "port-isolation" && (!args.has("type") || args.has("forwarding-override")))
+        return "Expected a CRS isolation rule table. No change sent.";
+      if (legacy && op === "add" && !a.switch) return "This switch requires switch on add.";
+      if (!legacy && (a.vlan_id === 0 || a.vlan_id === 4095))
+        return "Use VLAN IDs 1..4094 on CRS switches.";
+      for (const [key] of fields(a))
+        if (!args.has(key)) return `${key} unavailable. No change sent.`;
+      const target = a.id ?? a.copy_from;
+      if (!legacy && typeof target === "string") {
+        const check = new Cmd(`${path} print count-only where`)
+          .set(".id", target)
+          .raw("and")
+          .bool("dynamic", false);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Expected one static CRS row. No change sent.";
+      }
+    },
+    verify: (a: Record<string, unknown>, id: string, ctx: ToolContext) =>
+      verifySwitchFields(path, fields(a), id, ctx),
+  };
 }
 
 // These documented fields are missing on some builds. Check the actual operation,
