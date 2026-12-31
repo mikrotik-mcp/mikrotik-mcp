@@ -270,6 +270,10 @@ without retrieving the keys. Enable separately and check the link on hardware.
 
 On CHR 7.26rc4 with the wireless package, the native `get` on `/caps-man/actual-interface-configuration` returned an empty SSID when the value came from the configuration profile. Use `read_routeros_table` with the stable `id` and `value_name` set to `configuration.ssid`. The default uses the effective printed row. Set `as_string` to `false` to check the native value for an explicit override. A missing row returns an error. Read `/caps-man/interface` separately for the interface settings.
 
+The [CAPsMAN interface](https://manual.mikrotik.com/docs/cli-reference/caps-man/interface/) and [actual configuration](https://manual.mikrotik.com/docs/cli-reference/caps-man/actual-interface-configuration/) pages list nine settings without their `datapath.` prefix. In `describe_routeros_fields`, search either `bridge-cost` or `datapath.bridge-cost`. Use the returned `name` for `fields`, `value_name`, `properties` and `unset` where supported.
+
+On CHR 7.17.2, 7.25.3 and 7.26rc4 with the wireless package, both `print` and `get` required the prefix for `bridge`, `bridge-cost`, `bridge-horizon`, `client-to-client-forwarding`, `interface-list`, `local-forwarding`, `openflow-switch`, `vlan-id` and `vlan-mode`. For example, request `fields: ["name", "datapath.vlan-id", "datapath.vlan-mode"]` to check VLAN settings. On the separate `/caps-man/datapath` menu the property names remain unprefixed.
+
 ## Verify a WiFi profile before provisioning
 
 Use `read_routeros_table` with explicit `fields` to compare `aaa`, `interworking`, `steering`, `aaa.nas-identifier` and `security.ft-nas-identifier` on `/interface/wifi` and `/interface/wifi/configuration`. Read `configuration.manager` on the interface and `manager` on the profile. These fields identify settings and profiles. A disabled or unbound interface cannot establish actual radio behavior.

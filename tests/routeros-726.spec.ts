@@ -888,6 +888,71 @@ test.each([
   );
 });
 
+test("CAPsMAN interface lookups resolve manual datapath names only within the selected operation", async () => {
+  const keys = [
+    "bridge",
+    "bridge-cost",
+    "bridge-horizon",
+    "client-to-client-forwarding",
+    "interface-list",
+    "local-forwarding",
+    "openflow-switch",
+    "vlan-id",
+    "vlan-mode",
+  ];
+  for (const menu of ["/caps-man/interface", "/caps-man/actual-interface-configuration"]) {
+    const operations = [
+      "print",
+      "get",
+      "set",
+      "reset",
+      "edit",
+      "unset",
+      ...(menu === "/caps-man/interface" ? ["add"] : []),
+    ];
+    for (const field of keys) {
+      const name = `datapath.${field}`;
+      for (const operation of operations) {
+        const lookup = async (key: string) =>
+          JSON.parse(
+            z
+              .string()
+              .parse(await run("describe_routeros_fields", { menu, operation, field: key })),
+          ).fields;
+        const matches = await lookup(field);
+        expect(matches).toEqual([expect.objectContaining({ name })]);
+        expect(matches).toEqual(await lookup(name));
+      }
+    }
+    command.mockResolvedValueOnce("value=1530");
+    const value_name = "datapath.bridge-cost";
+    expect(await run("read_routeros_table", { menu, id: "*6", value_name })).toContain("1530");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      menu === "/caps-man/interface"
+        ? "get number=*6 value-name=datapath.bridge-cost"
+        : "print as-value proplist=datapath.bridge-cost where .id=*6",
+    );
+    expect(
+      await run("read_routeros_table", { menu, id: "*6", value_name: "bridge-cost" }),
+    ).toContain("public");
+    command.mockResolvedValueOnce("self set cmd\nchild bridge-cost arg");
+    const result = await run("describe_routeros_fields", {
+      menu,
+      operation: "set",
+      field: "bridge-cost",
+      live: true,
+    });
+    expect(JSON.parse(z.string().parse(result)).fields).toMatchObject([
+      { name: "datapath.bridge-cost", advertised: false },
+    ]);
+  }
+  for (const menu of ["/interface/wifi", "/caps-man/configuration"]) {
+    expect(
+      await run("describe_routeros_fields", { menu, operation: "set", field: "bridge-cost" }),
+    ).toContain("outside");
+  }
+});
+
 test("the actual CAPsMAN table reads inherited values and allows explicit native get", async () => {
   const menu = "/caps-man/actual-interface-configuration",
     id = "*6",

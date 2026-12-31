@@ -9476,6 +9476,9 @@ export const routerConfigTools: ToolModule = [
         a.menu === "/cmr/alert" && (a.operation === "add" || a.operation === "set")
           ? Object.keys(cmrActionFields)
           : [];
+      // Both CAPsMAN interface pages omit the datapath prefix in the CLI reference.
+      const capsInterface =
+        a.menu === "/caps-man/interface" || a.menu === "/caps-man/actual-interface-configuration";
       const names = (
         readNames ??
         (a.operation === "unset"
@@ -9483,7 +9486,9 @@ export const routerConfigTools: ToolModule = [
           : [...values, ...switches, ...Object.keys(credentials ?? {}), ...cmrFields, ...appFields])
       ).filter(
         (k) =>
-          (a.field === undefined || a.field === k) &&
+          (a.field === undefined ||
+            a.field === k ||
+            (capsInterface && k === `datapath.${a.field}`)) &&
           (a.operation !== "edit" || selected || editorFields.get(a.menu)?.has(k)),
       );
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
@@ -9548,6 +9553,13 @@ export const routerConfigTools: ToolModule = [
               since: string | null;
             }[];
             for (const r of rows) details.set(r.name, r);
+            if (capsInterface) {
+              for (const name of names) {
+                if (!name.startsWith("datapath.") || details.has(name)) continue;
+                const short = details.get(name.slice("datapath.".length));
+                if (short) details.set(name, short);
+              }
+            }
           }, dbPath);
           if (!details.size) warning = "No matching CLI metadata in the installed reference.";
         } catch {
