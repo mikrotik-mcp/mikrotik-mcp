@@ -3,6 +3,33 @@
   "title": "ping_speed",
   "type": "object",
   "properties": {
+    "proplist": {
+      "description": "Return only these reply columns. Some fields exist only on errors or successful replies.",
+      "minItems": 1,
+      "maxItems": 2,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["current", "average"]
+      }
+    },
+    "without_paging": {
+      "description": "Disable console paging.",
+      "type": "boolean"
+    },
+    "as_value": {
+      "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
+      "type": "boolean"
+    },
+    "once": {
+      "description": "Take one early sample. It may show connection setup or zero rates.",
+      "type": "boolean"
+    },
+    "freeze_frame_interval": {
+      "description": "Display refresh from 20ms to 30s.",
+      "type": "string",
+      "maxLength": 32
+    },
     "address": {
       "type": "string",
       "format": "ipv4",

@@ -1433,6 +1433,39 @@ test.each([
 );
 
 test.each([
+  ["bandwidth-test", "bandwidth_test", "rx-total-average", 17],
+  ["ping-speed", "ping_speed", "average", 2],
+  ["speed-test", "speed_test", "time-remaining", 9],
+] as const)(
+  "discover /tool %s columns without sending test traffic",
+  async (operation, tool, field, count) => {
+    const args = { operation, menu: "/tool" };
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", args)));
+    expect(doc.monitor).toMatchObject({ tool, selector_key: "address", id_required: false });
+    expect(doc.fields).toHaveLength(count);
+    expect(command).not.toHaveBeenCalled();
+    expect(bindings(`/tool/${operation}`, [])[0]?.fields).toEqual(
+      expect.arrayContaining([
+        "once",
+        "duration",
+        "interval",
+        "proplist",
+        "as-value",
+        "without-paging",
+        "freeze-frame-interval",
+      ]),
+    );
+    command.mockResolvedValueOnce(JSON.stringify([{ completion: field, type: "completion" }]));
+    const live = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { ...args, live: true })),
+    );
+    expect(live.fields).toContainEqual({ name: field, advertised: true, input_key: "proplist" });
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toContain(`input="/tool ${operation} proplist="`);
+  },
+);
+
+test.each([
   ["/interface/lte", "scan", "sample_routeros_radio", "operator", 6],
   ["/interface/ppp-client", "scan", "sample_routeros_radio", "mcc-mnc", 4],
   ["/interface/lte", "at-chat", "inspect_lte_modem", "output", 1],

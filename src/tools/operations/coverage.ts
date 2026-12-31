@@ -122,8 +122,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/ovpn-server/server/export-client-configuration":
     "server server-address ca-certificate client-certificate client-cert-key once duration interval freeze-frame-interval as-value without-paging",
   "/tool/bandwidth-test":
-    "address protocol local-udp-tx-size remote-udp-tx-size direction connection-count local-tx-speed remote-tx-speed user password duration random-data interval",
-  "/tool/speed-test": "address test-duration connection-count user password",
+    "address protocol local-udp-tx-size remote-udp-tx-size direction connection-count local-tx-speed remote-tx-speed user password duration random-data interval once freeze-frame-interval as-value without-paging proplist",
+  "/tool/speed-test":
+    "address test-duration connection-count user password duration interval once freeze-frame-interval as-value without-paging proplist",
   "/tool/fetch":
     "url http-method tls-version src-address ip-type http-version address port mode host src-path idle-timeout http-percent-encoding duration check-certificate http-max-redirect-count proplist as-value once without-paging",
   "/tool/ping":
@@ -297,7 +298,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/w60g/align":
     "duration once interval freeze-frame-interval proplist without-paging as-value",
   "/tool/ping-speed":
-    "address first-ping-size second-ping-size time-between-pings duration interval",
+    "address first-ping-size second-ping-size time-between-pings duration interval once freeze-frame-interval as-value without-paging proplist",
   "/interface/lte/firmware-upgrade":
     "number upgrade firmware-file update-channel duration once interval freeze-frame-interval proplist without-paging as-value",
   "/interface/ppp-client/firmware-upgrade":

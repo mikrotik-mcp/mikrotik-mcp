@@ -285,6 +285,20 @@ Use `quick_sniffer` only on interfaces you have permission to inspect. The [Rout
 - The default columns are `interface,time,dir,protocol,size`. Request addresses explicitly. The tool forces `show-frame=no` and excludes `raw`. Discover available columns with `describe_routeros_fields` using `menu="/tool/sniffer"`, `operation="quick"` and `live=true`. This lookup does not start a sample.
 - Text shows the final screen. With `as_value=true`, expect an array, including `[]` for an empty sample. Packets may omit inapplicable fields. Native `time` values were in microseconds on 7.25.3 and 7.26rc4. On 7.17.2 they were in milliseconds and `ecn` was unavailable.
 
+### Measure throughput between authorized peers
+
+These tests send traffic. A full speed test can saturate the link. To inspect available output columns first, run `describe_routeros_fields` with `menu="/tool"`, the operation below and `live=true`. This only checks console completion.
+
+| Operation                                                                             | Tool             | Timing and interpretation                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [bandwidth-test](https://manual.mikrotik.com/docs/cli-reference/tool/bandwidth-test/) | `bandwidth_test` | `duration` and `interval` are seconds. A complete run requires `done testing` and the total average for each requested direction. The default cap is 10 Mbps per sender.                                                                                                                |
+| [speed-test](https://manual.mikrotik.com/docs/cli-reference/tool/speed-test/)         | `speed_test`     | `duration` is 5 to 60 seconds **per phase** (`test-duration`). Expect five phases plus pauses. Use `sample_duration` for the overall RouterOS `duration` limit and `interval` for reporting, for example `2s` and `500ms`. A full result includes TCP and UDP rates in both directions. |
+| [ping-speed](https://manual.mikrotik.com/docs/cli-reference/tool/ping-speed/)         | `ping_speed`     | Use one IPv4 address. The ICMP estimate depends on device mode. Set `duration` and `interval` in ms or s. `time_between_pings_ms` controls the spacing within a packet pair.                                                                                                            |
+
+Use `as_value=true` for a JSON snapshot. A `proplist` such as `["status","rx-total-average"]` selects fields from the final bandwidth snapshot. Without either option, text can include intermediate updates. Use `once=true` for a single early sample. Include `status` for bandwidth and speed tests, since setup can return zero rates or only latency. A first sample cannot establish link capacity.
+
+Where supported, `without_paging` disables console paging and `freeze_frame_interval` controls display refresh within the measurement window. RouterOS 6.49.18 lacks native column selection for ping-speed. The tool reads the two rates once and selects `current` or `average` locally.
+
 ### Read interface and disk traffic
 
 Use `describe_routeros_fields` with `operation: "monitor-traffic"` and either `menu: "/interface"` or `menu: "/disk"`. Both tools support the same sampling bounds as status monitors. Omit `as_value` for repeated text readings.

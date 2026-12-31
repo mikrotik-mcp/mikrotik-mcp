@@ -5,7 +5,6 @@ import {
   bandwidthRate,
   bandwidthTxLimit,
   BandwidthJobSchema,
-  parseBandwidthResult,
 } from "../bandwidth/model";
 import {
   copyEventRow,
@@ -27,7 +26,8 @@ import {
 } from "../core/schema";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { rowId } from "./_row-operation";
-import { monitorJSON } from "./_monitor";
+import { monitorJSON, probeOutput } from "./_monitor";
+import { throughputAddress, throughputOptions, runThroughput } from "./_throughput";
 import type { ToolContext } from "../core/context";
 import { tableQueryFields } from "../core/routeros-menus";
 import { legacyPrint, routerOSVersion, tlsVersionError } from "../core/routeros-v6";
@@ -61,28 +61,6 @@ const PING_BUDGET_MS = 40_000;
 const pingFields =
   "seq host size ttl time status sent received packet-loss min-rtt avg-rtt max-rtt".split(" ");
 const traceFields = "address loss sent last avg best worst std-dev status error".split(" ");
-
-/** Select native reply or hop columns without exposing implicit row IDs. */
-function probeOutput(fields: string[]) {
-  return {
-    proplist: z
-      .array(z.enum(fields))
-      .min(1)
-      .max(fields.length)
-      .refine((keys) => new Set(keys).size === keys.length, "Choose distinct columns.")
-      .optional()
-      .describe(
-        "Return only these reply columns. Some fields exist only on errors or successful replies.",
-      ),
-    without_paging: z.boolean().optional().describe("Disable console paging."),
-    as_value: z
-      .boolean()
-      .optional()
-      .describe(
-        "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
-      ),
-  };
-}
 
 /** RouterOS JSON rounds native ping times to whole seconds. Preserve both a single reply and a list. */
 function pingJSON(cmd: Cmd) {
@@ -438,31 +416,9 @@ const txLimit = z
       .refine((v) => bandwidthTxLimit.safeParse(txBps(v)).success),
   ])
   .default(10_000_000);
-function bandwidthEndpoint(value: string) {
-  const [target, vrf, extra] = value.split("@");
-  if (extra !== undefined || vrf === "") return false;
-  const [host, scope, rest] = target.split("%");
-  if (rest !== undefined || scope === "") return false;
-  if (isIP(host) === 6) return !!scope || !/^fe[89ab][0-9a-f]:/i.test(host);
-  return (
-    scope === undefined &&
-    (isIP(host) === 4 || (!/^[\d.]+$/.test(host) && z.hostname().safeParse(host).success))
-  );
-}
 const bandwidthInput = z.object({
-  address: z
-    .string()
-    .trim()
-    .min(1)
-    .max(320)
-    .regex(/^[^\p{Cc}]+$/u)
-    .refine(
-      bandwidthEndpoint,
-      "Use an IP address or hostname. Link-local IPv6 requires %interface.",
-    )
-    .describe(
-      "Authorized RouterOS bandwidth server. Include %interface for link-local IPv6, for example fe80::1%ether2.",
-    ),
+  ...throughputOptions("bandwidth-test"),
+  address: throughputAddress,
   duration: z.number().int().min(1).max(60).default(5).describe("Test duration in seconds."),
   direction: z.enum(["receive", "transmit", "both"]).default("receive"),
   protocol: BandwidthJobSchema.shape.protocol,
@@ -1427,16 +1383,7 @@ export const networkToolTools: ToolModule = [
       ctx.info(
         `Bandwidth test to ${a.address} (duration=${a.duration}s, direction=${a.direction})`,
       );
-      let raw: string;
-      try {
-        raw = await executeMikrotikCommand(cmd, ctx, { maxMs: a.duration * 1000 + 12000 });
-      } catch {
-        return "Error: Failed to run bandwidth test. Check server access and network settings.";
-      }
-      if (isEmpty(raw)) return "Error: No bandwidth test results from the server.";
-      const result = parseBandwidthResult(raw, a.direction);
-      if (result.status !== "ok") return `Error: Failed to run bandwidth test. ${result.message}`;
-      return `BANDWIDTH TEST:\n\n${flattenLiveOutput(raw)}`;
+      return runThroughput("bandwidth-test", new Cmd(cmd), a, a.duration * 1000, ctx);
     },
   }),
 

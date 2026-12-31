@@ -8,6 +8,28 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { redactSecrets } from "../utils/redact-secrets";
 
+/** Select native reply or hop columns without exposing implicit row IDs. */
+export function probeOutput(fields: string[]) {
+  return {
+    proplist: z
+      .array(z.enum(fields))
+      .min(1)
+      .max(fields.length)
+      .refine((keys) => new Set(keys).size === keys.length, "Choose distinct columns.")
+      .optional()
+      .describe(
+        "Return only these reply columns. Some fields exist only on errors or successful replies.",
+      ),
+    without_paging: z.boolean().optional().describe("Disable console paging."),
+    as_value: z
+      .boolean()
+      .optional()
+      .describe(
+        "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
+      ),
+  };
+}
+
 export const monitorHelp =
   " Read once by default, or supply duration for up to 5s of text samples. Use proplist to select columns and as_value for one JSON object.";
 

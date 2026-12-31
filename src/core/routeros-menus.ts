@@ -1085,6 +1085,17 @@ export const wifiHistoryFields: Readonly<Record<string, { values: string; defaul
 };
 
 // Each diagnostic verb exposes its own public columns and selection rules.
+export const throughputFields = {
+  "bandwidth-test":
+    "status duration tx-current tx-10-second-average tx-total-average rx-current rx-10-second-average rx-total-average lost-packets random-data direction tx-size rx-size connection-count local-cpu-load remote-cpu-load tcp-info".split(
+      " ",
+    ),
+  "speed-test":
+    "status time-remaining ping-min-avg-max jitter-min-avg-max loss tcp-download tcp-upload udp-download udp-upload".split(
+      " ",
+    ),
+  "ping-speed": ["current", "average"],
+};
 export const cmrPairFields = {
   "/cmr/client": ["address", "status"],
   "/cmr/device": ["device", "status"],

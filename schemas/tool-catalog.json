@@ -17709,7 +17709,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18227,6 +18227,9 @@
               "firmware-upgrade",
               "align",
               "traceroute",
+              "bandwidth-test",
+              "speed-test",
+              "ping-speed",
               "push-button",
               "pair",
               "check-installation",
@@ -74074,6 +74077,51 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "proplist": {
+            "description": "Return only these reply columns. Some fields exist only on errors or successful replies.",
+            "minItems": 1,
+            "maxItems": 17,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "status",
+                "duration",
+                "tx-current",
+                "tx-10-second-average",
+                "tx-total-average",
+                "rx-current",
+                "rx-10-second-average",
+                "rx-total-average",
+                "lost-packets",
+                "random-data",
+                "direction",
+                "tx-size",
+                "rx-size",
+                "connection-count",
+                "local-cpu-load",
+                "remote-cpu-load",
+                "tcp-info"
+              ]
+            }
+          },
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
+            "type": "boolean"
+          },
+          "once": {
+            "description": "Take one early sample. It may show connection setup or zero rates.",
+            "type": "boolean"
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
           "address": {
             "type": "string",
             "minLength": 1,
@@ -76331,6 +76379,33 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "proplist": {
+            "description": "Return only these reply columns. Some fields exist only on errors or successful replies.",
+            "minItems": 1,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["current", "average"]
+            }
+          },
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
+            "type": "boolean"
+          },
+          "once": {
+            "description": "Take one early sample. It may show connection setup or zero rates.",
+            "type": "boolean"
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
           "address": {
             "type": "string",
             "format": "ipv4",
@@ -78442,37 +78517,87 @@
     {
       "name": "speed_test",
       "title": "Run RouterOS Speed Test",
-      "risk": "read",
+      "risk": "write",
       "annotations": {
-        "readOnlyHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
+        "destructiveHint": false,
+        "openWorldHint": true
       },
-      "description": "Runs a bandwidth and latency speed test from the router to a target RouterOS device (`/tool speed-test`) — measures ping, jitter, and TCP/UDP throughput between two MikroTik/RouterOS nodes. The target `address` must be a reachable RouterOS device; this is NOT a general ICMP ping/traceroute (for that use the ping or traceroute tools). The tool automatically runs both directions (receive and transmit) — there is no direction selector on `/tool speed-test`. Each sub-test runs for `duration` seconds (the tool runs ping + TCP recv/send + UDP recv/send, so total wall time is a few times this). `connection_count` sets the number of parallel streams (default 20, or the core count if higher). Optional `user`/`password` authenticate to the remote device. Returns measured throughput and latency figures.",
+      "description": "Test latency, jitter and TCP/UDP throughput in both directions between authorized RouterOS peers. This can saturate the link and consume CPU. Each of five phases runs for duration seconds, plus pauses. Use once or sample_duration for an early sample. Check status before interpreting results.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "proplist": {
+            "description": "Return only these reply columns. Some fields exist only on errors or successful replies.",
+            "minItems": 1,
+            "maxItems": 9,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "status",
+                "time-remaining",
+                "ping-min-avg-max",
+                "jitter-min-avg-max",
+                "loss",
+                "tcp-download",
+                "tcp-upload",
+                "udp-download",
+                "udp-upload"
+              ]
+            }
+          },
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
+            "type": "boolean"
+          },
+          "once": {
+            "description": "Take one early sample. It may show connection setup or zero rates.",
+            "type": "boolean"
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
           "address": {
             "type": "string",
-            "description": "Target RouterOS device address"
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Authorized RouterOS bandwidth server. Include %interface for link-local IPv6, for example fe80::1%ether2."
           },
           "duration": {
             "default": 10,
-            "description": "Per-test duration in seconds (maps to RouterOS `test-duration`)",
+            "description": "Seconds per phase (RouterOS test-duration).",
             "type": "integer",
             "minimum": 5,
-            "maximum": 9007199254740991
+            "maximum": 60
+          },
+          "sample_duration": {
+            "description": "Optional overall observation limit (RouterOS duration), 20ms to 5m. May end before all phases finish.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Reporting interval from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
           },
           "connection_count": {
-            "description": "Parallel connections to use (RouterOS `connection-count`, default 20)",
+            "description": "Parallel TCP connections. RouterOS defaults to 20 or the CPU count if higher.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 255
           },
           "user": {
             "description": "Username for the target device",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "password": {
             "description": "Password for the target device",

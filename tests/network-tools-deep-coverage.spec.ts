@@ -1,6 +1,8 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { networkToolTools } from "../src/tools/network-tools";
+import { speedTestTools } from "../src/tools/tool-speed-test";
+import { diagnosticExtrasTools } from "../src/tools/tool-diagnostics-extra";
 
 const execute = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: execute }));
@@ -328,6 +330,146 @@ test("bandwidth test keeps incomplete results and diagnostics out of success out
   expect(execute.mock.calls[0]![0]).toContain(
     "protocol=tcp local-tx-speed=10000000 remote-tx-speed=10000000 connection-count=1 random-data=no",
   );
+});
+
+test("bandwidth snapshots verify both directions before filtering and preserve early zeroes", async () => {
+  const input = {
+    address: "192.0.2.2",
+    direction: "both",
+    as_value: true,
+    proplist: ["rx-total-average"],
+    duration: 2,
+    freeze_frame_interval: "200ms",
+    without_paging: true,
+  };
+  const row = {
+    status: "done testing",
+    "rx-total-average": 0,
+    "tx-total-average": 128,
+    ".id": "*1",
+  };
+  execute.mockResolvedValueOnce(JSON.stringify(row));
+  expect(await call("bandwidth_test", input)).toBe('{"rx-total-average":0}');
+  expect(execute.mock.calls[0]?.[0]).toContain(
+    "freeze-frame-interval=200ms without-paging proplist=rx-total-average,status,tx-total-average as-value",
+  );
+  for (const sample of [
+    { ...row, status: "running" },
+    { ...row, "tx-total-average": null },
+    { ...row, "rx-total-average": -1 },
+  ]) {
+    execute.mockResolvedValueOnce(JSON.stringify(sample));
+    expect(await call("bandwidth_test", input)).toMatch(/^Error/);
+  }
+  execute.mockResolvedValueOnce(JSON.stringify({ ...row, status: "connecting" }));
+  expect(
+    await call("bandwidth_test", {
+      ...input,
+      once: true,
+      proplist: ["status", "rx-total-average"],
+    }),
+  ).toBe('{"status":"connecting","rx-total-average":0}');
+  expect(execute.mock.calls.at(-1)?.[0]).toContain(" once ");
+  execute.mockResolvedValueOnce('{"status":"authentication failed"}');
+  expect(await call("bandwidth_test", { ...input, once: true })).toMatch(/^Error/);
+});
+
+test("speed test separates the overall observation window from the five phase durations", async () => {
+  const tool = speedTestTools[0]!;
+  const address = "192.0.2.2";
+  const schema = z.object(tool.inputSchema!);
+  const run = (opts = {}) =>
+    tool.handler(schema.parse({ address, duration: 5, ...opts }) as never, ctx as never);
+  expect(tool.annotations?.readOnlyHint).not.toBe(true);
+  expect(tool.annotations?.openWorldHint).toBe(true);
+  for (const bad of [
+    { duration: 4 },
+    { connection_count: 256 },
+    { proplist: ["loss", "loss"] },
+    { proplist: ["rx-current"] },
+    { address: "fe80::1" },
+  ])
+    expect(schema.safeParse({ address, ...bad }).success).toBe(false);
+  for (const bad of [
+    { password: "secret" },
+    { once: true, sample_duration: "2s" },
+    { sample_duration: "1s", interval: "2s" },
+    { sample_duration: "1s", freeze_frame_interval: "2s" },
+  ])
+    expect(await run(bad)).toMatch(/^Error/);
+  expect(execute).not.toHaveBeenCalled();
+  const sample = { status: "ping", loss: "0% (0/12)", "time-remaining": "00:00:29" };
+  execute.mockResolvedValueOnce(JSON.stringify(sample));
+  expect(
+    await run({
+      sample_duration: "2s",
+      interval: "500ms",
+      connection_count: 255,
+      as_value: true,
+      proplist: ["loss"],
+    }),
+  ).toBe('{"loss":"0% (0/12)"}');
+  expect(execute).toHaveBeenCalledWith(
+    expect.stringContaining(
+      "test-duration=5s connection-count=255 duration=2s interval=500ms proplist=loss,status as-value",
+    ),
+    ctx,
+    { maxMs: 17000 },
+  );
+  execute.mockResolvedValueOnce(JSON.stringify(sample));
+  expect(await run({ once: true, proplist: ["status"] })).toBe("status: ping");
+  const complete = {
+    status: "done",
+    "tcp-download": "1.2Mbps local-cpu-load:2%",
+    "tcp-upload": "123Kbps",
+    "udp-download": "1Mbps",
+    "udp-upload": "2Mbps",
+  };
+  const opts = {
+    as_value: true,
+    proplist: ["tcp-upload"],
+    user: "tester",
+    password: 'sample"pass',
+  };
+  for (const raw of [
+    "null",
+    "[]",
+    "invalid",
+    JSON.stringify(sample),
+    JSON.stringify({ ...complete, "udp-upload": "" }),
+    JSON.stringify({ ...complete, "tcp-upload": '123Kbps sample"pass' }),
+    "failure: private",
+    new Error("private"),
+  ]) {
+    if (typeof raw === "string") execute.mockResolvedValueOnce(raw);
+    else execute.mockRejectedValueOnce(raw);
+    const result = await run(opts);
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("private");
+  }
+  execute.mockResolvedValueOnce(JSON.stringify(complete));
+  expect(await run(opts)).toBe('{"tcp-upload":"123Kbps"}');
+  const text = Object.entries(complete)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\r\n");
+  execute.mockResolvedValueOnce(text);
+  expect(await run()).toContain("udp-upload: 2Mbps");
+  execute.mockResolvedValueOnce(`${text}\r\nstatus: udp upload`);
+  expect(await run()).toMatch(/^Error/);
+});
+
+test("ping-speed returns the selected numeric rate and rejects absent data", async () => {
+  const tool = diagnosticExtrasTools.find((t) => t.name === "ping_speed")!;
+  const input = z
+    .object(tool.inputSchema!)
+    .parse({ address: "192.0.2.1", as_value: true, proplist: ["average"], once: true });
+  const run = () => tool.handler(input as never, ctx as never);
+  execute.mockResolvedValueOnce('{"current":50,"average":0}');
+  expect(await run()).toBe('{"average":0}');
+  for (const response of ["", "{}", '{"current":42}', "failure: not allowed by device-mode"]) {
+    execute.mockResolvedValueOnce(response);
+    expect(await run()).toMatch(/^Error/);
+  }
 });
 test("bandwidth test validates transport, duration, packet range, scope, credentials and limits", async () => {
   const input = { address: "192.0.2.2" };

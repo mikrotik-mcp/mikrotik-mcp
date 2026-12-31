@@ -1,5 +1,7 @@
 /** Extra Diagnostic Tools — `/tool mac-scan`, `/tool ping-speed`, `/tool dns-update`, `/tool sigwatch`. */
 import { isRouterOS6 } from "../core/routeros-v6";
+import { throughputOptions, runThroughput } from "./_throughput";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, defineTool } from "../core/registry";
@@ -48,6 +50,7 @@ export const diagnosticExtrasTools: ToolModule = [
     description:
       "Estimate throughput to one authorized IPv4 host with a short ICMP measurement. Generates traffic and requires device-mode support. No VRF selector.",
     inputSchema: {
+      ...throughputOptions("ping-speed"),
       address: z.ipv4().describe("Authorized IPv4 target"),
       duration: pingTime.default("5s").describe("Run length in ms or s, 100ms to 10s"),
       size: pingSize.optional().describe("First ICMP packet size in bytes"),
@@ -72,11 +75,14 @@ export const diagnosticExtrasTools: ToolModule = [
         .opt(
           "time-between-pings",
           a.time_between_pings_ms === undefined ? undefined : `${a.time_between_pings_ms}ms`,
-        )
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to run ping-speed: ${result}`;
-      return `PING SPEED (${a.address}):\n\n${result}`;
+        );
+      return runThroughput(
+        "ping-speed",
+        cmd,
+        a,
+        Number(routerOSDurationNanos(a.duration)) / 1e6,
+        ctx,
+      );
     },
   }),
 
