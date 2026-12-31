@@ -223,6 +223,35 @@ test("direct command inspection shares menu results and distinguishes Shell cont
   ]);
 });
 
+test("task coverage accepts either selector and preserves the actual version change", async () => {
+  const path = "/task/terminate";
+  const inspect = async (selector: string) => {
+    command.mockResolvedValueOnce(`self terminate cmd\nchild ${selector} arg`);
+    const audit = await json("audit_routeros_coverage", { menus: [path], snapshot_id: selector });
+    expect(audit.report[0]).toMatchObject({
+      tools: [{ name: "run_routeros_item_action" }],
+      unmapped_arguments: [],
+    });
+    expect(audit.snapshot.operations).toEqual([{ path, arguments: [selector] }]);
+    return audit.snapshot;
+  };
+  const before = await inspect("id");
+  const after = await inspect("number");
+  const diff = await json("diff_routeros_capabilities", { before, after });
+  expect(diff.changes).toMatchObject([{ path, added: ["number"], missing: ["id"] }]);
+  const invalid = await json("audit_routeros_coverage", {
+    operations: [
+      { path, arguments: ["task-id", "numbers"] },
+      { path: "/interface/ethernet/blink", arguments: ["numbers", "id"] },
+    ],
+  });
+  expect(invalid.report.map((r: { unmapped_arguments: string[] }) => r.unmapped_arguments)).toEqual(
+    [["task-id", "numbers"], ["id"]],
+  );
+  const probe = "/console inspect request=child path=task,terminate without-paging";
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([probe, probe]);
+});
+
 test("client arguments map to the approved shell tool and keep interactive guidance", async () => {
   const operations = [
     { path: "/system/telnet", arguments: ["address", "port", "vrf"] },

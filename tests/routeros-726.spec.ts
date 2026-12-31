@@ -4480,7 +4480,7 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
   expect(bindings("/cmr/device/upgrade", [])[0]?.fields).toEqual(
     expect.arrayContaining(["labels", "order"]),
   );
-  expect(bindings("/task/terminate", [])[0]?.fields).toEqual(["number"]);
+  expect(bindings("/task/terminate", [])[0]?.fields).toEqual(["number", "id"]);
   expect(bindings("/container/restart", [])[0]?.fields).toEqual(["number"]);
 });
 

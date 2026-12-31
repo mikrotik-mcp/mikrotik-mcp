@@ -2553,13 +2553,14 @@ test("task termination refuses changed tasks and ambiguous selectors before open
     id: "*A",
     confirm_target: "test /task/terminate *A task-id=71",
   };
-  command
-    .mockResolvedValueOnce("72")
-    .mockResolvedValueOnce("71")
-    .mockResolvedValueOnce(taskArgs("number", "id"));
-  for (let i = 0; i < 2; i++)
-    expect(await run("run_routeros_item_action", input)).toMatch(/^Error/);
-  expect(command).toHaveBeenCalledTimes(3);
+  command.mockResolvedValueOnce("72");
+  expect(await run("run_routeros_item_action", input)).toMatch(/^Error/);
+  for (const selectors of [["number", "id"], ["id", "numbers"], ["numbers"], ["id", "id"], []]) {
+    command.mockResolvedValueOnce("71").mockResolvedValueOnce(taskArgs(...selectors));
+    expect(await run("run_routeros_item_action", input)).toContain(
+      "Cannot verify the task termination selector",
+    );
+  }
   expect(command.mock.calls.every(([cmd]) => !cmd.includes("/task terminate"))).toBe(true);
 });
 test("task removal rechecks the same terminated, non-current task from the PTY and verifies absence", async () => {

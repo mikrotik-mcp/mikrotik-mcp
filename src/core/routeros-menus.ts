@@ -2860,8 +2860,9 @@ export const settingsGetFields = {
   "/iot/mqtt": "",
 } as const;
 
-export function itemSelector(action: string) {
-  return action === "/task/terminate" ? "number" : "numbers";
+/** Recognize both task dialects in audits. A write requires exactly one advertised selector. */
+export function itemSelectors(action: string) {
+  return action === "/task/terminate" ? (["number", "id"] as const) : (["numbers"] as const);
 }
 
 export const itemActions = [

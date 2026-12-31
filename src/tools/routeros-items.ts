@@ -15,7 +15,7 @@ import {
   summaryFields,
   cmrPairFields,
   itemActions,
-  itemSelector,
+  itemSelectors,
   removableMenus,
   wirelessSessionMenus,
   counterMenus,
@@ -443,8 +443,9 @@ async function deviceSelector(action: string, ctx: ToolContext, required: string
       return;
     if (required.some((key) => !args.includes(key))) return;
     // Emit only local keys and count repeated advertisements as ambiguous.
-    const allowed = ["number", "numbers"];
-    if (action === "/task/terminate") allowed.push("id");
+    // Also count "numbers" on /task so a mixed or plural-only response fails closed.
+    const allowed =
+      action === "/task/terminate" ? [...itemSelectors(action), "numbers"] : ["number", "numbers"];
     if (action.startsWith("/interface/")) allowed.push("interface");
     const selectors = args.flatMap((arg) => allowed.filter((key) => key === arg));
     return selectors.length === 1 ? selectors[0] : undefined;
@@ -2364,7 +2365,7 @@ export const itemTools: ToolModule = [
     title: "Request one named RouterOS maintenance action",
     annotations: DANGEROUS,
     description:
-      "Select one existing row. For /interface/wifi/liberate, select a dynamic Wi-Fi ID from read_routeros_table. All interfaces of that network on this device become static, including the MLD. Future network updates no longer apply to them. Use a wired management connection. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "Select one existing row. For /task/terminate, pass the current .id from read_routeros_table as id. The tool detects number or legacy id and verifies task-id again before termination. For /interface/wifi/liberate, select a dynamic Wi-Fi ID from read_routeros_table. All interfaces of that network on this device become static, including the MLD. Future network updates no longer apply to them. Use a wired management connection. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
     inputSchema: itemActionInput,
     async handler(input, ctx) {
       const { action, id, confirm_target } = z.object(itemActionInput).parse(input);
@@ -2381,7 +2382,7 @@ export const itemTools: ToolModule = [
         return "Error: Expected one accessible row. Refresh the table.";
       if (confirm_target === undefined)
         return `Target present. No action performed. Review the effect before confirming ${target}.`;
-      const cmd = new Cmd(cliMenu(action)).set(itemSelector(action), id);
+      const cmd = new Cmd(cliMenu(action)).set(itemSelectors(action)[0], id);
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
       if (looksLikeError(raw)) return "Error: RouterOS rejected the item action.";
       return `Request accepted for ${target}. Refresh the affected menu to verify completion. Do not retry an uncertain action automatically.`;

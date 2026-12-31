@@ -1566,7 +1566,9 @@ Use `add_routeros_item` with the menu alone to inspect its creation fields. Chec
 
 ## Single-item maintenance
 
-`run_routeros_item_action` accepts only the enumerated action paths and a stable row ID. For example, `/interface/ethernet/blink` identifies a physical port. Supply the action and ID without `confirm_target` first. The tool checks the row on the selected router without starting the requested operation. After operator review, confirm the action path and ID separated by a space. The registry also requests a reason.
+`run_routeros_item_action` accepts only the enumerated action paths and a stable row ID. For example, `/interface/ethernet/blink` identifies a physical port. Supply the action and ID without `confirm_target` first. The tool checks the row on the selected router without starting the requested operation. After operator review, copy the exact preview target to `confirm_target`. The registry also requests a reason.
+
+For [task termination](https://manual.mikrotik.com/docs/cli-reference/task/terminate/), read `.id` and `task-id` together from `read_routeros_table` on `/task`. Supply the current `.id` as `id`, for example `*A`. Refresh the preview if the task changes. On CHR 7.25.3 the tool sends `id=10`, while on 7.26rc4 it sends `number=*A`. It checks the device's command tree and refuses ambiguous selectors. The audit recognizes both spellings and the snapshot retains the spelling seen on that router.
 
 Some actions can interrupt traffic, invalidate a certificate, replace settings or start long-running disk work. An accepted request is not a completion signal. Inspect the corresponding status before requesting another action, especially after an interrupted session.
 

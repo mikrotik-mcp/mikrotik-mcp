@@ -23,7 +23,7 @@ import {
   counterMenus,
   globalCounterMenus,
   itemActions,
-  itemSelector,
+  itemSelectors,
   serviceActions,
   structuredServiceActions,
   dedicatedOperations,
@@ -606,7 +606,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
                   ? ["message"]
                   : fields,
     });
-  if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
+  if (itemActions.some((a) => a === path))
+    add("run_routeros_item_action", [...itemSelectors(path)]);
   if (serviceActions.some((a) => a === path))
     add(
       "run_routeros_service_action",
