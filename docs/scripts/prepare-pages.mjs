@@ -29,4 +29,9 @@ assert(
   home.includes('src="https://allmcps.com/api/badge/mikrotik-mcp-bun'),
   "Missing AllMCPs badge",
 );
-assert(JSON.parse(read("api/search.json")).type, "Missing search index");
+const search = read("api/search.json");
+assert(
+  Buffer.byteLength(search) <= 25 * 1024 ** 2,
+  "api/search.json exceeds the Cloudflare Pages 25 MiB limit",
+);
+assert(JSON.parse(search).type, "Missing search index");
