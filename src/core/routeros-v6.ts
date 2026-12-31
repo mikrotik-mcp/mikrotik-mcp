@@ -20,6 +20,12 @@ export async function isRouterOS7253(ctx: { device?: string }) {
   return v?.major === 7 && v.minor === 25 && v.patch === 3;
 }
 
+/** Recent IPv4 and IPv6 settings reject neighbor limits above a signed 32-bit integer. */
+export async function neighborLimitError(ctx: { device?: string }, maximum?: number) {
+  if (maximum !== undefined && maximum > 2147483647 && (await isRouterOS725OrLater(ctx)))
+    return "Error: max_neighbor_entries cannot exceed 2147483647 on this RouterOS version.";
+}
+
 /** Older LDP menus do not support TCP keys on either instances or neighbors. */
 export async function ldpKeyVersionError(ctx: { device?: string }) {
   const version = await routerOSVersion(ctx.device);

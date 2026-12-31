@@ -12,7 +12,13 @@ import { z } from "zod";
 import { fingerprintOf } from "../core/approvals";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { isRouterOS6, legacyPrint, specialLoginPrint } from "../core/routeros-v6";
-import { ntpKeyReference, watchdogAddress, watchdogTimeout, watchdogDelay } from "../core/schema";
+import {
+  serialLatency,
+  ntpKeyReference,
+  watchdogAddress,
+  watchdogTimeout,
+  watchdogDelay,
+} from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -509,7 +515,7 @@ export const systemConfigTools: ToolModule = [
       name: z.string().min(1).optional(),
       numbers: rowId.optional(),
       new_name: z.string().trim().min(1).optional(),
-      latency_timer: z.number().int().min(0).optional(),
+      latency_timer: serialLatency.optional(),
       unset: z
         .array(z.enum(["latency-timer", "latency_timer"]))
         .max(1)

@@ -59,7 +59,7 @@
       "description": "OSPF domain tag (MPLS VPN PE-CE OSPF)",
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "use_dn": {
       "description": "Use/ignore DN bit on OSPF routes (MPLS VPN)",

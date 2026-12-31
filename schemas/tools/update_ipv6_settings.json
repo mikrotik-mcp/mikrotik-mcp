@@ -9,7 +9,7 @@
     "stale_neighbor_detect_interval": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "disable_ipv6": {
       "type": "boolean"
@@ -30,29 +30,30 @@
       "type": "string"
     },
     "max_neighbor_entries": {
+      "description": "Hard ceiling above the soft maximum. RouterOS 7.25+ accepts up to 2147483647.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "minimum": 128,
+      "maximum": 4294967295
     },
     "min_neighbor_entries": {
       "description": "Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967294
     },
     "soft_max_neighbor_entries": {
       "description": "Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967294
     },
     "stale_neighbor_timeout": {
-      "description": "Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60').",
+      "description": "Time before stale entries are purged, 0..4294967295 seconds (e.g. '60').",
       "anyOf": [
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         {
           "type": "string",

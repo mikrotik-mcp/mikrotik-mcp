@@ -2,6 +2,7 @@
 import * as dnsPacket from "dns-packet";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
+import { routerUint32, dnsCacheSize, dnsPacketSize, dohLimit } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
 import type { ToolContext } from "../core/context";
@@ -239,12 +240,13 @@ export const dnsTools: ToolModule = [
         .describe(
           "Whether the router answers DNS queries from clients. Leave out to keep the current value: turning it off stops DNS for every client that uses the router as its resolver.",
         ),
-      max_udp_packet_size: z.number().int().min(512).max(65535).optional(),
-      max_concurrent_queries: z.number().int().min(1).optional(),
-      max_concurrent_tcp_sessions: z
-        .number()
-        .int()
-        .min(1)
+      max_udp_packet_size: dnsPacketSize
+        .optional()
+        .describe("Maximum UDP DNS message size in bytes."),
+      max_concurrent_queries: routerUint32
+        .optional()
+        .describe("Maximum simultaneous DNS queries. Zero can prevent resolution."),
+      max_concurrent_tcp_sessions: routerUint32
         .optional()
         .describe("Maximum number of simultaneous TCP DNS sessions"),
       query_server_timeout: z
@@ -255,7 +257,9 @@ export const dnsTools: ToolModule = [
         .string()
         .optional()
         .describe('Total query timeout across all servers, e.g. "10s"'),
-      cache_size: z.number().int().min(64).optional(),
+      cache_size: dnsCacheSize
+        .optional()
+        .describe("Resolver cache in KiB, including adlist entries."),
       cache_max_ttl: z.string().optional(),
       use_doh: z
         .boolean()
@@ -271,16 +275,10 @@ export const dnsTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Whether the DoH server's certificate is checked. Leave out to keep the value."),
-      doh_max_server_connections: z
-        .number()
-        .int()
-        .min(1)
+      doh_max_server_connections: dohLimit
         .optional()
         .describe("Maximum concurrent connections to the DoH server"),
-      doh_max_concurrent_queries: z
-        .number()
-        .int()
-        .min(1)
+      doh_max_concurrent_queries: dohLimit
         .optional()
         .describe("Maximum concurrent queries over DoH"),
       doh_timeout: z.string().optional().describe('DoH request timeout, e.g. "5s"'),

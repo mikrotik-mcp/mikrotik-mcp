@@ -1,7 +1,7 @@
 /** Global IPv4 settings — `/ip settings`. */
 import { projectedRows } from "./_projected-rows";
-import { isRouterOS6 } from "../core/routeros-v6";
-import { portNumber } from "../core/schema";
+import { isRouterOS6, neighborLimitError } from "../core/routeros-v6";
+import { portNumber, routerUint32 } from "../core/schema";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -206,8 +206,11 @@ export const ipSettingsTools: ToolModule = [
       "Returns the updated `/ip settings print` output on success.",
     inputSchema: {
       icmp_errors_use_inbound_interface_address: z.boolean().optional(),
-      ipv4_fragment_time: z.number().int().min(0).optional(),
-      ipv4_high_fragment_thresh: z.number().int().min(0).optional(),
+      ipv4_fragment_time: routerUint32.optional(),
+      ipv4_high_fragment_thresh: routerUint32
+        .min(262145)
+        .optional()
+        .describe("IPv4 fragment memory threshold in bytes, strictly above 256 KiB."),
 
       ip_forward: z.boolean().optional().describe("Enable IPv4 packet forwarding (router mode)."),
       send_redirects: z.boolean().optional().describe("Allow sending ICMP redirect messages."),
@@ -231,14 +234,14 @@ export const ipSettingsTools: ToolModule = [
       tcp_timestamps: TcpTimestamps.optional().describe(
         "TCP timestamps mode: random-offset, enabled, or disabled.",
       ),
-      max_neighbor_entries: z
-        .number()
-        .int()
-        .min(1)
+      max_neighbor_entries: routerUint32
+        .min(1024)
         .optional()
-        .describe("Hard ceiling on the IPv4 ARP/neighbor table."),
+        .describe("IPv4 ARP table limit. RouterOS 7.25+ accepts up to 2147483647."),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or '1m'."),
-      icmp_rate_limit: z.number().int().min(0).optional().describe("ICMP error rate limit."),
+      icmp_rate_limit: routerUint32
+        .optional()
+        .describe("Minimum interval between ICMP errors in milliseconds. Zero disables the limit."),
       icmp_rate_mask: z
         .string()
         .optional()
@@ -255,6 +258,8 @@ export const ipSettingsTools: ToolModule = [
         return "Error: Supply loose_tcp_tracking to update_connection_tracking_settings.";
       if (a.route_cache !== undefined && !(await isRouterOS6(ctx)))
         return "Error: route_cache requires RouterOS v6.";
+      const limitError = await neighborLimitError(ctx, a.max_neighbor_entries);
+      if (limitError) return limitError;
       ctx.info("Updating IPv4 settings");
       const cmd = new Cmd("/ip settings set")
         .bool(

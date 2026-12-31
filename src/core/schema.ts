@@ -11,6 +11,12 @@ import ipaddr from "ipaddr.js";
 import { addressInterval, numeric } from "./address-interval";
 import { routerOSDurationNanos } from "./routeros-time";
 
+export const routerUint32 = z.int().min(0).max(4294967295);
+export const dnsPacketSize = z.int().min(64).max(65507);
+export const dnsCacheSize = routerUint32.min(64);
+export const dohLimit = routerUint32.min(1);
+export const serialLatency = z.int().min(0).max(255);
+
 export function measurementTime(minMs: number, maxMs: number) {
   return z
     .string()

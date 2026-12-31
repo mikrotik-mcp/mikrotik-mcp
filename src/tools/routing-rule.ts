@@ -1,7 +1,7 @@
 /** Policy routing rules — `/routing rule` (RouterOS v7). */
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { isRouterOS6 } from "../core/routeros-v6";
-import { unsetProperties } from "../core/schema";
+import { unsetProperties, routerUint32 } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -24,7 +24,12 @@ const ACTIONS = ["lookup", "lookup-only-in-table", "drop", "unreachable", "mangl
 const ruleOptions = {
   chain: z.string().trim().min(1).optional().describe("Decision chain. RouterOS defaults to user."),
   vrf: z.boolean().optional(),
-  realm: z.number().int().nonnegative().optional(),
+  realm: routerUint32.optional(),
+  min_prefix: routerUint32
+    .optional()
+    .describe(
+      "Hide routes by prefix length. Values above 128 can be stored but exceed both IP address widths.",
+    ),
 };
 
 export const routingRuleTools: ToolModule = [
@@ -109,7 +114,6 @@ export const routingRuleTools: ToolModule = [
       routing_mark: z.string().optional().describe("Match packets carrying this routing-mark"),
       interface: z.string().optional().describe("Match this incoming interface"),
       ...ruleOptions,
-      min_prefix: z.number().int().min(0).max(128).optional(),
       comment: z.string().optional(),
       copy_from: addSelectors.copy_from,
       disabled: z.boolean().optional(),
@@ -177,7 +181,6 @@ export const routingRuleTools: ToolModule = [
       routing_mark: z.string().optional(),
       interface: z.string().optional(),
       ...ruleOptions,
-      min_prefix: z.number().int().min(0).max(128).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

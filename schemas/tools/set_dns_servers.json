@@ -23,20 +23,22 @@
       "type": "boolean"
     },
     "max_udp_packet_size": {
+      "description": "Maximum UDP DNS message size in bytes.",
       "type": "integer",
-      "minimum": 512,
-      "maximum": 65535
+      "minimum": 64,
+      "maximum": 65507
     },
     "max_concurrent_queries": {
+      "description": "Maximum simultaneous DNS queries. Zero can prevent resolution.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "max_concurrent_tcp_sessions": {
       "description": "Maximum number of simultaneous TCP DNS sessions",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "query_server_timeout": {
       "description": "Per-upstream-server query timeout, e.g. \"2s\"",
@@ -47,9 +49,10 @@
       "type": "string"
     },
     "cache_size": {
+      "description": "Resolver cache in KiB, including adlist entries.",
       "type": "integer",
       "minimum": 64,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "cache_max_ttl": {
       "type": "string"
@@ -70,13 +73,13 @@
       "description": "Maximum concurrent connections to the DoH server",
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "doh_max_concurrent_queries": {
       "description": "Maximum concurrent queries over DoH",
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "doh_timeout": {
       "description": "DoH request timeout, e.g. \"5s\"",

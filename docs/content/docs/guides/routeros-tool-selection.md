@@ -587,6 +587,12 @@ Interpret each field in its menu. For example, `expires` is time remaining for a
 
 ## Configure a settings menu
 
+For [DNS](https://manual.mikrotik.com/docs/cli-reference/ip/dns/), `set_dns_servers` accepts `max_udp_packet_size` from 64 to 65507 bytes and `cache_size` from 64 to 4294967295 KiB. Size the cache for the device's memory. The ordinary query and TCP session limits accept zero, which can interrupt service. Keep both DoH limits positive. The same ranges apply to the corresponding hyphenated fields in `reset_routeros_properties`.
+
+For [IPv4](https://manual.mikrotik.com/docs/cli-reference/ip/settings/), `update_ip_settings` requires at least 1024 neighbor entries. Where supported, `ipv4_high_fragment_thresh` must exceed 262144 bytes. For [IPv6](https://manual.mikrotik.com/docs/cli-reference/ipv6/settings/), use `update_ipv6_settings` with `min_neighbor_entries <= soft_max_neighbor_entries < max_neighbor_entries`. The hard limit starts at 128. Check the existing thresholds before a partial edit. On CHR 7.25.3 and 7.26rc4 both hard limits stop at 2147483647. CHR 7.17.2 advertises a wider range.
+
+The [OSPF domain tag](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/instance/) and [routing rule](https://manual.mikrotik.com/docs/cli-reference/routing/rule/) fields `realm` and `min_prefix` accept unsigned 32-bit integers where available. CHR 7.17.2 lacks `realm`. A disabled rule can store `min_prefix=129`, but no IPv4 or IPv6 prefix is that long. Check the intended route selection separately.
+
 `configure_routeros_settings` uses the selected menu's field list. Omit `properties` to see the accepted names without sending a command. For example, `/user/settings` exposes the category and length requirements for new passwords. A settings change requires a reason and a matching `confirm_menu`. Provide booleans for `switches` and scalar strings or numbers for `values`. The server rejects the entire request if any field is invalid. The router validates device-specific values and combinations. Read the settings again after the change. Never include secret material or script source in property values.
 
 ### Choose system dashboard uplinks

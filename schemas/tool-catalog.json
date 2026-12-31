@@ -31997,12 +31997,13 @@
           "ipv4_fragment_time": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "ipv4_high_fragment_thresh": {
+            "description": "IPv4 fragment memory threshold in bytes, strictly above 256 KiB.",
             "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 262145,
+            "maximum": 4294967295
           },
           "ip_forward": {
             "description": "Enable IPv4 packet forwarding (router mode).",
@@ -32044,20 +32045,20 @@
             "enum": ["random-offset", "enabled", "disabled"]
           },
           "max_neighbor_entries": {
-            "description": "Hard ceiling on the IPv4 ARP/neighbor table.",
+            "description": "IPv4 ARP table limit. RouterOS 7.25+ accepts up to 2147483647.",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
+            "minimum": 1024,
+            "maximum": 4294967295
           },
           "arp_timeout": {
             "description": "ARP entry timeout, e.g. '30s' or '1m'.",
             "type": "string"
           },
           "icmp_rate_limit": {
-            "description": "ICMP error rate limit.",
+            "description": "Minimum interval between ICMP errors in milliseconds. Zero disables the limit.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "icmp_rate_mask": {
             "description": "Bitmask of ICMP types subject to rate limit.",
@@ -37095,20 +37096,22 @@
             "type": "boolean"
           },
           "max_udp_packet_size": {
+            "description": "Maximum UDP DNS message size in bytes.",
             "type": "integer",
-            "minimum": 512,
-            "maximum": 65535
+            "minimum": 64,
+            "maximum": 65507
           },
           "max_concurrent_queries": {
+            "description": "Maximum simultaneous DNS queries. Zero can prevent resolution.",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "max_concurrent_tcp_sessions": {
             "description": "Maximum number of simultaneous TCP DNS sessions",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "query_server_timeout": {
             "description": "Per-upstream-server query timeout, e.g. \"2s\"",
@@ -37119,9 +37122,10 @@
             "type": "string"
           },
           "cache_size": {
+            "description": "Resolver cache in KiB, including adlist entries.",
             "type": "integer",
             "minimum": 64,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "cache_max_ttl": {
             "type": "string"
@@ -37142,13 +37146,13 @@
             "description": "Maximum concurrent connections to the DoH server",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "doh_max_concurrent_queries": {
             "description": "Maximum concurrent queries over DoH",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "doh_timeout": {
             "description": "DoH request timeout, e.g. \"5s\"",
@@ -43853,7 +43857,7 @@
           "stale_neighbor_detect_interval": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "disable_ipv6": {
             "type": "boolean"
@@ -43874,29 +43878,30 @@
             "type": "string"
           },
           "max_neighbor_entries": {
+            "description": "Hard ceiling above the soft maximum. RouterOS 7.25+ accepts up to 2147483647.",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
+            "minimum": 128,
+            "maximum": 4294967295
           },
           "min_neighbor_entries": {
             "description": "Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed.",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967294
           },
           "soft_max_neighbor_entries": {
             "description": "Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection.",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967294
           },
           "stale_neighbor_timeout": {
-            "description": "Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60').",
+            "description": "Time before stale entries are purged, 0..4294967295 seconds (e.g. '60').",
             "anyOf": [
               {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 4294967295
               },
               {
                 "type": "string",
@@ -44612,12 +44617,13 @@
           "realm": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "min_prefix": {
+            "description": "Hide routes by prefix length. Values above 128 can be stored but exceed both IP address widths.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 128
+            "maximum": 4294967295
           },
           "comment": {
             "type": "string"
@@ -44694,12 +44700,13 @@
           "realm": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "min_prefix": {
+            "description": "Hide routes by prefix length. Values above 128 can be stored but exceed both IP address widths.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 128
+            "maximum": 4294967295
           },
           "comment": {
             "type": "string"
@@ -47291,7 +47298,7 @@
             "description": "OSPF domain tag (MPLS VPN PE-CE OSPF)",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "use_dn": {
             "description": "Use/ignore DN bit on OSPF routes (MPLS VPN)",
@@ -47388,7 +47395,7 @@
             "description": "OSPF domain tag (MPLS VPN PE-CE OSPF)",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "use_dn": {
             "description": "Use/ignore DN bit on OSPF routes (MPLS VPN)",
@@ -71482,7 +71489,7 @@
           "latency_timer": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 255
           },
           "unset": {
             "maxItems": 1,
@@ -83448,8 +83455,8 @@
           "from_line": {
             "description": "First line to process, starting at 1",
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "reason": {
             "type": "string",

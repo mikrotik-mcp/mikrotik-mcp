@@ -8148,7 +8148,16 @@ test.each([
   ["/routing/bgp/vpls", { "bridge-pvid": 4095 }],
   ["/routing/bgp/vpls", { "pw-l2mtu": 31 }],
   ["/routing/bgp/vpls", { "local-pref": "4294967296" }],
-  ["/ip/dns", { "max-udp-packet-size": 511 }],
+  ["/ip/dns", { "max-udp-packet-size": 63 }],
+  ["/ip/dns", { "max-udp-packet-size": "65508" }],
+  ["/ip/dns", { "cache-size": 63 }],
+  ["/ip/dns", { "doh-max-concurrent-queries": "0" }],
+  ["/ip/dns", { "doh-max-server-connections": 0 }],
+  ["/ip/dns", { "max-concurrent-tcp-sessions": 4294967296 }],
+  ["/routing/rule", { realm: "4294967296" }],
+  ["/routing/rule", { "min-prefix": -1 }],
+  ["/routing/ospf/instance", { "domain-tag": 4294967296 }],
+  ["/port", { "latency-timer": 256 }],
 ] as const)("reset validates %s before inspecting live properties", async (menu, properties) => {
   const args = resetSettingsFields[menu] ? { menu } : { menu, id: "*2" };
   expect(await run(resetTool, { ...args, properties })).toMatch(/^Error:/);

@@ -7338,6 +7338,33 @@ test.each([
   ["set_ip_service", { name: "api-ssl", tls_version: "min-1.2" }, "tls-version=min-1.2"],
   ["set_ip_service", { name: "api-ssl", tls_version: "min-1.3" }, "tls-version=min-1.3"],
   ["update_ip_settings", { tcp_timestamps: "enabled" }, "tcp-timestamps=enabled"],
+  [
+    "set_dns_servers",
+    { max_udp_packet_size: 64, max_concurrent_queries: 0, max_concurrent_tcp_sessions: 0 },
+    "max-udp-packet-size=64 max-concurrent-queries=0 max-concurrent-tcp-sessions=0",
+  ],
+  [
+    "set_dns_servers",
+    { max_udp_packet_size: 65507, cache_size: 64 },
+    "max-udp-packet-size=65507 cache-size=64",
+  ],
+  [
+    "update_ip_settings",
+    { ipv4_high_fragment_thresh: 262145, max_neighbor_entries: 1024 },
+    "ipv4-high-fragment-thresh=262145 max-neighbor-entries=1024",
+  ],
+  [
+    "update_ipv6_settings",
+    {
+      min_neighbor_entries: 0,
+      soft_max_neighbor_entries: 0,
+      max_neighbor_entries: 128,
+      stale_neighbor_timeout: "0",
+    },
+    "max-neighbor-entries=128 min-neighbor-entries=0 soft-max-neighbor-entries=0 stale-neighbor-timeout=0",
+  ],
+  ["add_routing_rule", { min_prefix: 129, realm: 4294967295 }, "min-prefix=129 realm=4294967295"],
+  ["update_ospf_instance", { name: "test", domain_tag: 4294967295 }, "domain-tag=4294967295"],
   ["set_sstp_server", { pfs: "required" }, "pfs=required"],
   ["set_sstp_server", { pfs: false }, "pfs=no"],
   [
@@ -7406,8 +7433,42 @@ test.each([
   ["add_user_manager_router", "protocol", "radius"],
   ["update_system_gps", "coordinate_format", "ddm"],
   ["update_ip_settings", "tcp_timestamps", "raw-ts"],
+  ["set_dns_servers", "max_udp_packet_size", 63],
+  ["set_dns_servers", "max_udp_packet_size", 65508],
+  ["set_dns_servers", "cache_size", 4294967296],
+  ["set_dns_servers", "doh_max_concurrent_queries", 0],
+  ["set_dns_servers", "doh_max_server_connections", 0],
+  ["set_dns_servers", "max_concurrent_queries", 4294967296],
+  ["update_ip_settings", "max_neighbor_entries", 1023],
+  ["update_ip_settings", "ipv4_high_fragment_thresh", 262144],
+  ["update_ip_settings", "icmp_rate_limit", 4294967296],
+  ["update_ipv6_settings", "max_neighbor_entries", 127],
+  ["update_ipv6_settings", "stale_neighbor_timeout", "4294967296"],
+  ["update_ipv6_settings", "stale_neighbor_detect_interval", 4294967296],
+  ["add_ospf_instance", "domain_tag", 4294967296],
+  ["update_ospf_instance", "domain_tag", -1],
+  ["update_routing_rule", "realm", 4294967296],
+  ["add_routing_rule", "min_prefix", 4294967296],
+  ["set_port", "latency_timer", 256],
+  ["import_configuration", "from_line", 4294967296],
 ] as const)("%s rejects unsupported %s=%s", (tool, field, value) => {
   expect(z.safeParse(tools.get(tool)!.inputSchema![field]!, value).success).toBe(false);
+});
+
+test("neighbor thresholds reject impossible combinations before a write", async () => {
+  for (const patch of [
+    { min_neighbor_entries: 2, soft_max_neighbor_entries: 1 },
+    { soft_max_neighbor_entries: 128, max_neighbor_entries: 128 },
+    { min_neighbor_entries: 128, max_neighbor_entries: 128 },
+    { soft_max_neighbor_entries: 2147483647 },
+  ])
+    expect(await run("update_ipv6_settings", patch)).toContain("Error:");
+  for (const name of ["update_ip_settings", "update_ipv6_settings"])
+    expect(await run(name, { max_neighbor_entries: 2147483648 })).toContain("2147483647");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 17;
+  await run("update_ip_settings", { max_neighbor_entries: 2147483648 });
+  expect(command.mock.calls[0]?.[0]).toContain("max-neighbor-entries=2147483648");
 });
 
 test("bridge costs keep the RouterOS 6 range only on ordinary ports", async () => {

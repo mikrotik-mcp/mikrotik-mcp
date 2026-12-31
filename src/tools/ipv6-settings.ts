@@ -1,5 +1,7 @@
 /** Global IPv6 settings — `/ipv6 settings`. */
 import { z } from "zod";
+import { routerUint32 } from "../core/schema";
+import { neighborLimitError } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -50,7 +52,7 @@ export const ipv6SettingsTools: ToolModule = [
       "Returns the updated `/ipv6 settings print` output on success.",
     inputSchema: {
       disable_link_local_address: z.boolean().optional(),
-      stale_neighbor_detect_interval: z.number().int().min(0).optional(),
+      stale_neighbor_detect_interval: routerUint32.optional(),
 
       disable_ipv6: z.boolean().optional(),
       forward: z.boolean().optional(),
@@ -60,31 +62,48 @@ export const ipv6SettingsTools: ToolModule = [
         .string()
         .optional()
         .describe("Interface list on which to accept router advertisements (e.g. 'all')."),
-      max_neighbor_entries: z.number().int().min(1).optional(),
-      min_neighbor_entries: z
-        .number()
-        .int()
-        .min(1)
+      max_neighbor_entries: routerUint32
+        .min(128)
+        .optional()
+        .describe("Hard ceiling above the soft maximum. RouterOS 7.25+ accepts up to 2147483647."),
+      min_neighbor_entries: routerUint32
+        .max(4294967294)
         .optional()
         .describe(
           "Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed.",
         ),
-      soft_max_neighbor_entries: z
-        .number()
-        .int()
-        .min(1)
+      soft_max_neighbor_entries: routerUint32
+        .max(4294967294)
         .optional()
         .describe("Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection."),
       stale_neighbor_timeout: z
-        .union([z.number().int().min(0), z.string().regex(/^\d+$/)])
+        .union([
+          routerUint32,
+          z
+            .string()
+            .regex(/^\d+$/)
+            .refine((value) => Number(value) <= 4294967295, "Use 0..4294967295."),
+        ])
         .optional()
-        .describe("Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60')."),
+        .describe("Time before stale entries are purged, 0..4294967295 seconds (e.g. '60')."),
       multipath_hash_policy: MultipathHashPolicy.optional().describe(
         "Hashing fields for ECMP multipath route selection: l3, l4, or l3-inner.",
       ),
       allow_fast_path: z.boolean().optional().describe("Allow IPv6 FastPath processing."),
     },
     async handler(a, ctx) {
+      const {
+        min_neighbor_entries: min,
+        soft_max_neighbor_entries: soft,
+        max_neighbor_entries: max,
+      } = a;
+      if (
+        (min !== undefined && soft !== undefined && min > soft) ||
+        (max !== undefined && (soft ?? min ?? 0) >= max)
+      )
+        return "Error: Require min_neighbor_entries <= soft_max_neighbor_entries < max_neighbor_entries.";
+      const limitError = await neighborLimitError(ctx, max ?? (soft ?? min ?? 0) + 1);
+      if (limitError) return limitError;
       ctx.info("Updating IPv6 settings");
       const cmd = new Cmd("/ipv6 settings set")
         .bool("disable-link-local-address", a.disable_link_local_address)

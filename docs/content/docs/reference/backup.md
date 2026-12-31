@@ -148,7 +148,7 @@ Check or execute a trusted .rsc file already on the device (/import file-name=..
 | `run_after_reset` | No       | Deprecated. True is rejected because /import cannot defer execution. `{"type":"boolean"}`                                                                                         |
 | `verbose`         | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","progress"]}]}`                                                                                                 |
 | `dry_run`         | No       | Check syntax without applying changes `{"type":"boolean"}`                                                                                                                        |
-| `from_line`       | No       | First line to process, starting at 1 `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                         |
+| `from_line`       | No       | First line to process, starting at 1 `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                        |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## remove_file

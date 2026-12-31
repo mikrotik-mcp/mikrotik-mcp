@@ -345,6 +345,10 @@ import {
   ospfLinkTimer,
   adapterMac,
   unicastMac,
+  dnsPacketSize,
+  dnsCacheSize,
+  dohLimit,
+  serialLatency,
 } from "../core/schema";
 import {
   routerOSVersion,
@@ -1333,6 +1337,19 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/vxlan": portTimes,
   "/interface/bridge": timeProperties(bridgeTimers),
   "/interface/bonding": timeProperties(bondTimers),
+  "/ip/dns": {
+    "max-udp-packet-size": numericField(dnsPacketSize).describe("Use 64..65507 bytes."),
+    "cache-size": numericField(dnsCacheSize).describe("Use 64..4294967295 KiB."),
+    "max-concurrent-queries": uint32Field,
+    "max-concurrent-tcp-sessions": uint32Field,
+    "doh-max-concurrent-queries": numericField(dohLimit).describe("Use 1..4294967295."),
+    "doh-max-server-connections": numericField(dohLimit).describe("Use 1..4294967295."),
+  },
+  "/routing/rule": { realm: uint32Field, "min-prefix": uint32Field },
+  "/routing/ospf/instance": { "domain-tag": uint32Field },
+  "/port": {
+    "latency-timer": numericField(serialLatency).describe("Use 0..255 on FTDI adapters."),
+  },
   "/interface/bridge/host": { vid: bridgeVid },
   "/interface/bridge/mdb": { vid: bridgeVid },
   "/interface/bridge/port": {
@@ -3282,9 +3299,6 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "bridge-pvid": numericField(vlanId()),
       port: numericField(portNumber()),
     })
-    .partial(),
-  "/ip/dns": z
-    .object({ "max-udp-packet-size": integer(512, 65535), "cache-size": integer(64, 4294967295) })
     .partial(),
   "/system/clock": z
     .object({ date: clockDate, time: clockTime, "time-zone-name": clockZone })

@@ -1086,7 +1086,8 @@ export const backupTools: ToolModule = [
       from_line: z
         .number()
         .int()
-        .positive()
+        .min(1)
+        .max(4294967295)
         .optional()
         .describe("First line to process, starting at 1"),
     },

@@ -3,7 +3,7 @@ import { prepareRename, replacementName } from "./_checked-write";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { rowId } from "./_row-operation";
 import type { ToolContext } from "../core/context";
-import { originateDefault, unsetProperties, ospfLinkTimer } from "../core/schema";
+import { originateDefault, unsetProperties, ospfLinkTimer, routerUint32 } from "../core/schema";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
@@ -96,12 +96,7 @@ export const routingOspfTools: ToolModule = [
         .describe("Routing filter chain for redistributed routes"),
       originate_default: originateDefault.optional().describe("never, if-installed, or always"),
       domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
-      domain_tag: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
+      domain_tag: routerUint32.optional().describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
       use_dn: z.boolean().optional().describe("Use/ignore DN bit on OSPF routes (MPLS VPN)"),
       mpls_te_area: z.string().optional().describe("Area used for MPLS traffic engineering"),
       mpls_te_address: z.string().optional().describe("Router address advertised for MPLS TE"),
@@ -168,12 +163,7 @@ export const routingOspfTools: ToolModule = [
       out_filter_chain: z.string().optional(),
       originate_default: originateDefault.optional(),
       domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
-      domain_tag: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
+      domain_tag: routerUint32.optional().describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
       use_dn: z.boolean().optional().describe("Use/ignore DN bit on OSPF routes (MPLS VPN)"),
       mpls_te_area: z.string().optional().describe("Area used for MPLS traffic engineering"),
       mpls_te_address: z.string().optional().describe("Router address advertised for MPLS TE"),
