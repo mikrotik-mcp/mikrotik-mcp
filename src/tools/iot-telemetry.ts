@@ -14,6 +14,7 @@ import {
   isRouterOS6,
   routerOSVersion,
   isRouterOS7172,
+  missingIoT7172,
   isRouterOS725OrLater,
   isRouterOS7253,
 } from "../core/routeros-v6";
@@ -171,8 +172,15 @@ export const iotTelemetryTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
+      const version = await routerOSVersion(ctx.device);
+      const noWill = isRouterOS7172(version);
+      if (a.comment !== undefined && (noWill || (await isRouterOS725OrLater(ctx))))
         return "Error: MQTT brokers do not accept comment on this version.";
+      if (
+        noWill &&
+        [a.will_topic, a.will_message, a.will_retain, a.will_qos].some((v) => v !== undefined)
+      )
+        return "Error: RouterOS 7.17.2 lacks MQTT last-will settings.";
       ctx.info(`Adding MQTT broker: name=${a.name}, address=${a.address}`);
       const builder = new Cmd("/iot mqtt brokers add")
         .set("name", a.name)
@@ -181,7 +189,7 @@ export const iotTelemetryTools: ToolModule = [
         .opt("username", a.username)
         .opt("password", a.password)
         .bool("ssl", a.ssl ?? (a.copy_from ? undefined : false))
-        .bool("auto-connect", (await isRouterOS6(ctx)) ? undefined : a.auto_connect)
+        .bool("auto-connect", version?.major === 6 ? undefined : a.auto_connect)
         .opt("client-id", a.client_id)
         .opt("certificate", a.certificate)
         .opt("will-topic", a.will_topic)
@@ -201,7 +209,17 @@ export const iotTelemetryTools: ToolModule = [
             !a.address.trim()
           )
             return "Error: Supply a new name, address, client_id and auto_connect=false.";
-          if (await isRouterOS6(ctx)) return "Error: MQTT copies require RouterOS 7.";
+          if (version?.major === 6) return "Error: MQTT copies require RouterOS 7.";
+          if (noWill) {
+            const args = await inspectArguments("/iot/mqtt/brokers/add", ctx, true);
+            if (
+              !args?.has("copy-from") ||
+              !args.has("password") ||
+              !args.has("username") ||
+              missingIoT7172["/iot/mqtt/brokers"].some((k) => args.has(k))
+            )
+              return "Error: Cannot verify 7.17.2 MQTT copy arguments.";
+          }
           if (!a.will_topic && a.will_message)
             return "Error: Supply a will topic for the replacement message.";
           const path = "/iot mqtt brokers";
@@ -210,8 +228,8 @@ export const iotTelemetryTools: ToolModule = [
             return "Error: MQTT client ID in use or unavailable.";
           if (!a.username) builder.set("username", "");
           if (!a.password) builder.set("password", "");
-          if (!a.will_topic) builder.set("will-topic", "");
-          if (!a.will_message) builder.set("will-message", "");
+          if (!noWill && !a.will_topic) builder.set("will-topic", "");
+          if (!noWill && !a.will_message) builder.set("will-message", "");
           const findCreated = new Cmd(`${path} find where`).set("name", a.name);
           return await addVerifiedRow(
             path,

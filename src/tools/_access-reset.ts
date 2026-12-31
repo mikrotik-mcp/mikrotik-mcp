@@ -1572,6 +1572,13 @@ export function accessReset(
     if (values["client-id"]) find.raw("and").set("client-id", values["client-id"]);
     else find.raw("and !client-id");
     if (!values.username) find.raw("and !username");
+    // Only the verified 7.17.2 reset path supplies resetArgs here. No last-will fields exist.
+    if (resetArgs) {
+      if (inputs.will_message !== undefined) return "Error: RouterOS 7.17.2 lacks will-message.";
+      return protectedReset(ctx, menu, path, id, cmd, inputs, find, "", undefined, {
+        password: "secret",
+      });
+    }
     if (!inputs.will_message) find.raw('and will-topic=""');
   } else if (menu === socksUser) {
     if (

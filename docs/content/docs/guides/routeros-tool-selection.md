@@ -54,6 +54,24 @@ With `live=true`, the tool asks [console inspect](https://manual.mikrotik.com/do
 
 In `find_tools`, leave the value empty to discover choices, for example `/ip arp print proplist=` or `/system clock get value-name=`. Supply a complete list or name to find the reader.
 
+### IoT measurements and filters
+
+Use `read_routeros_table` for existing records. For example, read the [Bluetooth advertisement table](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/scanners/advertisements/) for signals stronger than −40 dBm.
+
+```json
+{
+  "menu": "/iot/bluetooth/scanners/advertisements",
+  "fields": ["time", "rssi", "length", "address-type"],
+  "where": "rssi > -40"
+}
+```
+
+- For [peripheral devices](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/peripheral-devices/), select `mtik-battery`, `mtik-temperature`, `mtik-acc-x`, `eddy-temperature` or `eddy-uptime` when the tag supplies them. The table preserves native RouterOS values. For a supplied advertisement with explicit unit conversion use `decode_bluetooth_sensor_sample`. Tag keys and raw advertisement data are excluded from table reads.
+- For [LoRa traffic](https://manual.mikrotik.com/docs/cli-reference/iot/lora/traffic/), select `freqhz`, `datarate`, `rssi`, `snr` or `crc`. Read `joineui` and `netid` on `/iot/lora/servers` to see the filter names. Use `joineuis` on `/iot/lora/joineui` and `netids` on `/iot/lora/netid` for the ranges. Packet contents are excluded.
+- To check the [MQTT broker](https://manual.mikrotik.com/docs/cli-reference/iot/mqtt/brokers/) concurrency limit, use `menu="/iot/mqtt/brokers"`, `item_name` and `value_name="parallel-scripts-limit"`. This returns the limit without reading message bodies.
+
+On CHR 7.17.2, omit Bluetooth scanner and advertiser PHY options, advertiser and advertisement `legacy`, LoRa filter `type` and MQTT last-will fields. For broker copies and resets the tool checks the live arguments before using the older syntax. Password checks still apply. CHR 7.25.3 and 7.26rc4 also support the newer fields. The IoT package alone does not supply radio measurements.
+
 ### Health settings on x86
 
 RouterOS uses [two layouts for system health](https://manual.mikrotik.com/docs/cli-reference/system/health/). On x86, use `read_routeros_settings` with `menu="/system/health"` and `get_all=true` to see which sensors have readings. For one value, supply `value_name="cpu-temp"` or `value_name="state"` instead. Use `fields=["state","state-after-reboot"]` to compare current monitoring with the saved startup policy. A sensor can appear in completion even when the device has no reading.

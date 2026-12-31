@@ -2756,6 +2756,7 @@ test("sync copies require an existing source and verify the replacement destinat
 });
 
 test("MQTT copies preserve TLS and ports and clear omitted account and will fields", async () => {
+  ros.minor = 25; // This branch clears last-will fields unavailable on 7.17.2.
   const args = {
     name: "new",
     client_id: "newclient",

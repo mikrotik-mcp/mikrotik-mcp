@@ -6,6 +6,7 @@ import {
   x86Health,
   legacyBridgeInterval,
   netwatchEarlyFields,
+  missingIoT7172,
   modbusTimingFields,
   isRouterOS7172,
   isRouterOS6,
@@ -64,6 +65,15 @@ type Menu = keyof typeof tableQueryFields;
 const legacyFields: Partial<Record<Menu, string>> = {
   "/interface/ethernet/pon": "name,status",
   "/routing/stats/memory": legacyMemoryFields,
+};
+
+// These columns fail the entire print on 7.17.2, even with no matching rows.
+const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
+  ...missingIoT7172,
+  "/iot/bluetooth/scanners/advertisements": ["legacy", "phy", "phy-secondary"],
+  "/iot/lora": [...missingIoT7172["/iot/lora"], "version"],
+  "/iot/mqtt/brokers": [...missingIoT7172["/iot/mqtt/brokers"], "Will message enabled"],
+  "/tool/netwatch": netwatchEarlyFields,
 };
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
@@ -803,8 +813,10 @@ export const inventoryTools: ToolModule = [
         return "Error: x86 health has no sensor rows. Use read_routeros_settings with get_all or value_name.";
       const previous = legacyFields[a.menu];
       const newer = since726[a.menu];
+      const early = unavailable7172[a.menu];
       const version =
         previous ||
+        early ||
         newer ||
         igmpTemplates ||
         a.menu === "/interface/bridge" ||
@@ -830,15 +842,11 @@ export const inventoryTools: ToolModule = [
       };
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
-      const earlyUnavailable = a.menu === "/tool/netwatch" && isRouterOS7172(version);
-      if (
-        earlyUnavailable &&
-        netwatchEarlyFields.some((k) => a.fields?.includes(k) || a.value_name === k)
-      )
-        return "Error: RouterOS 7.17.2 lacks early failure and success detection.";
+      const excluded = early && isRouterOS7172(version) ? early : undefined;
+      const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
+      if (unsupported) return `Error: RouterOS 7.17.2 lacks ${unsupported} on ${a.menu}.`;
       const supported = (field: string) =>
-        (!older || !newer?.includes(field)) &&
-        !(earlyUnavailable && netwatchEarlyFields.some((k) => k === field));
+        (!older || !newer?.includes(field)) && !excluded?.includes(field);
       const available = (legacyColumns ?? tableQueryFields[a.menu]).split(",").filter(supported);
       if (
         older &&

@@ -30,6 +30,16 @@ export function isRouterOS7172(v: Awaited<ReturnType<typeof routerOSVersion>>) {
   return v?.major === 7 && v.minor === 17 && v.patch === 2;
 }
 
+// On 7.17.2 RouterOS lacks these IoT arguments in both reads and writes.
+export const missingIoT7172 = {
+  "/iot/bluetooth/advertisers": ["legacy", "phy"],
+  "/iot/bluetooth/scanners": ["phy"],
+  "/iot/lora": ["tx-immediate-delay-us"],
+  "/iot/lora/joineui": ["type"],
+  "/iot/lora/netid": ["type"],
+  "/iot/mqtt/brokers": ["will-topic", "will-message", "will-qos", "will-retain"],
+} as const;
+
 export const netwatchEarlyFields = ["early-failure-detection", "early-success-detection"] as const;
 export const modbusTimingFields = ["interframe-gap", "rx-switch-offset"] as const;
 

@@ -15,7 +15,7 @@ import {
   menuPrintModes,
   settingsQueryFields,
 } from "../src/core/routeros-menus";
-import { cliToolForQuery, printSelection } from "../src/core/tool-search";
+import { cliToolForQuery, printSelection, lookupSelection } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 import { bindings } from "../src/tools/operations/coverage";
 import {
@@ -8953,6 +8953,121 @@ test("read field discovery preserves CLI spelling and never exposes other device
     expect(cmd).toContain("/console inspect request=completion");
 });
 
+test("IoT queries select measurements, configuration and counters without packet data or keys", async () => {
+  const name = "read_routeros_table";
+  const menu = "/iot/bluetooth/peripheral-devices";
+  const sample = { ".id": "*1", rssi: -38, "mtik-battery": 0, "mtik-encrypted": false };
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 1,
+      rows: [{ ...sample, "last-data": "private", "mtik-key": "secret" }],
+    }),
+  );
+  const reply = await run(name, {
+    menu,
+    fields: ["rssi", "mtik-battery", "mtik-encrypted"],
+    where: "rssi > -40",
+  });
+  expect(JSON.parse(z.string().parse(reply)).rows).toEqual([sample]);
+  expect(command.mock.calls[0]?.[0]).toContain('rssi>"-40"');
+  expect(command.mock.calls[0]?.[0]).not.toMatch(/last-data|mtik-key/);
+  for (const [path, field, hidden] of [
+    [menu, "mtik-temperature", "mtik-key"],
+    [menu, "eddy-battery-voltage", "last-data"],
+    ["/iot/bluetooth/scanners/advertisements", "phy-secondary", "data"],
+    ["/iot/bluetooth/connections/async-data", "uuid", "data-hex"],
+    ["/iot/lora/servers", "joineui", "key"],
+    ["/iot/lora/traffic", "snrmin", "data"],
+    ["/iot/mqtt/brokers", "parallel-scripts-limit", "will-message"],
+    ["/iot/wiliot/bluetooth-traffic", "rssi", "payload"],
+  ] as const) {
+    expect(lookupSelection(`${path}/get number=*1 value-name=${field}`)).toEqual({
+      tool: name,
+      args: { menu: path, id: "*1", value_name: field },
+    });
+    expect(await run(name, { menu: path, id: "*1", value_name: hidden })).toMatch(/^Error:/);
+    expect(await run(name, { menu: path, fields: [hidden] })).toMatch(/^Error:/);
+  }
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("7.17.2 keeps supported IoT columns and rejects unavailable reads and edits", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const name = "read_routeros_table";
+  for (const [menu, field] of [
+    ["/iot/bluetooth/scanners", "phy"],
+    ["/iot/bluetooth/advertisers", "legacy"],
+    ["/iot/lora/joineui", "type"],
+    ["/iot/lora/netid", "type"],
+    ["/iot/mqtt/brokers", "will-qos"],
+  ] as const) {
+    expect(await run(name, { menu, fields: [field] })).toContain("7.17.2");
+    expect(await run(name, { menu, id: "*1", value_name: field })).toContain("7.17.2");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*1",
+        confirm_target: `${menu} *1`,
+        properties: { [field]: "1" },
+      }),
+    ).toContain("7.17.2");
+  }
+  const menu = "/iot/lora/netid";
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "test", netids: "000013-000015", type: "whitelist" },
+    }),
+  ).toContain("7.17.2");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce('{"total":1,"rows":[{".id":"*1","name":"lab"}]}');
+  expect(await run(name, { menu })).toContain("lab");
+  expect(command.mock.calls[0]?.[0]).not.toContain("name,type");
+  command.mockResolvedValueOnce('{"total":1,"rows":[{".id":"*1","netids":["000013-000015"]}]}');
+  expect(await run(name, { menu, id: "*1", get_all: true })).toContain("000013-000015");
+  expect(command.mock.calls[1]?.[0]).not.toContain('"type"');
+});
+
+test("7.17.2 MQTT copies and resets verify the old argument list and retain password guards", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const base = { name: "lab", address: "127.0.0.1" };
+  const copy = { ...base, auto_connect: false, copy_from: "*1", client_id: "new" };
+  const add = "add_iot_mqtt_broker";
+  for (const extra of [
+    { will_retain: false },
+    { will_qos: 0 },
+    { will_message: "" },
+    { will_topic: "state" },
+  ])
+    expect(await run(add, { ...copy, ...extra })).toContain("7.17.2");
+  expect(command).not.toHaveBeenCalled();
+  const inspect = "self add cmd\nchild copy-from arg\nchild password arg\nchild username arg";
+  command.mockResolvedValueOnce(`${inspect}\nchild will-topic arg`);
+  expect(await run(add, copy)).toContain("Cannot verify");
+  command.mockClear().mockResolvedValueOnce(inspect);
+  for (const value of ["0", "1", "0", "*F", "*F", "1", "1"]) command.mockResolvedValueOnce(value);
+  expect(await run(add, copy)).toContain("verified *F");
+  const write = command.mock.calls[4]?.[0];
+  expect(write).toContain('username="" password="" copy-from=*1');
+  expect(write).not.toContain("will-");
+  const properties = { ...base, port: 1883, "auto-connect": false, ssl: true, certificate: "none" };
+  const reset = () =>
+    run("reset_routeros_properties", { menu: "/iot/mqtt/brokers", id: "*1", properties });
+  const reply = [
+    "self reset cmd",
+    ...["numbers", "password", ...Object.keys(properties)].map((key) => `child ${key} arg`),
+  ].join("\n");
+  command.mockClear().mockResolvedValueOnce(`${reply}\nchild will-message arg`);
+  expect(await reset()).toContain("Cannot verify");
+  command.mockResolvedValueOnce(reply).mockResolvedValueOnce(`${"a".repeat(128)}\ntrue`);
+  const plan = JSON.parse(z.string().parse(await reset()));
+  expect(plan.command).toContain("!password");
+  expect(plan.command).not.toContain("will-");
+});
+
 test("public queries preserve dedicated prints and expose only approved fields", async () => {
   for (const [queries, print, tool] of [
     [tableQueryFields, inventoryFields, "read_routeros_table"],
@@ -8969,6 +9084,7 @@ test("public queries preserve dedicated prints and expose only approved fields",
       expect(fields, menu).toEqual(expect.arrayContaining(defaults));
       const metadata = [
         "tcp-syncookies",
+        "parallel-scripts-limit",
         "lldp-port-description",
         "lldp-system-description",
         "l2tpv3-cookie-length",

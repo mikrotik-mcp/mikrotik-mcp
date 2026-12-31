@@ -375,6 +375,7 @@ import {
   tlsVersionError,
   isRouterOS7172,
   netwatchEarlyFields,
+  missingIoT7172,
   modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
@@ -1374,7 +1375,7 @@ const missingOn7172: Readonly<Record<string, readonly string[]>> = {
   "/caps-man/actual-interface-configuration": ["configuration.hw-protection-threshold"],
   "/ipv6/dhcp-client": ["custom-iana-id", "custom-iapd-id"],
   "/ipv6/nd/settings": ["router-advertisement-route-distance"],
-  "/iot/lora": ["tx-immediate-delay-us"],
+  ...missingIoT7172,
   "/iot/lora/traffic/options": ["pckt-limit"],
 };
 const tePriority = scaledInteger(0, 7);
@@ -6097,6 +6098,12 @@ export const routerConfigTools: ToolModule = [
       if (menu === "/interface/mesh" && isRouterOS7172(await routerOSVersion(ctx.device)))
         return "Error: Mesh reset fails on RouterOS 7.17.2. Use edit_routeros_item to change individual properties.";
       let resetArgs: Set<string> | undefined;
+      if (menu === mqttBroker && isRouterOS7172(await routerOSVersion(ctx.device))) {
+        const supported = await inspectArguments(`${menu}/reset`, ctx, true);
+        if (!supported?.has("password") || missingIoT7172[menu].some((k) => supported.has(k)))
+          return "Error: Cannot verify 7.17.2 MQTT reset arguments.";
+        resetArgs = supported;
+      }
       if (
         menu === "/interface/lte" &&
         (properties["apn-profile"] !== undefined || properties["apn-profiles"] !== undefined)
