@@ -528,6 +528,8 @@
         "update",
         "renew",
         "copy",
+        "import-ovpn-configuration",
+        "export-client-configuration",
         "format",
         "sign",
         "create-certificate-request",

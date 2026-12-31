@@ -10,6 +10,7 @@ import { fingerprintOf } from "../core/approvals";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
 import { inspectArguments } from "./_checked-write";
 import { applyFileProgress, progressOptions } from "./_update-check";
+import { progressFileOptions, progressFileCommand, readFileProgress } from "./_diagnostic-file";
 import { listItemIds } from "./_resolve-rule-id";
 import { projectedRecords } from "./_projected-rows";
 import { z } from "zod";
@@ -310,6 +311,7 @@ const vpnFileInput = {
     z.strictObject({
       action: z.literal("ovpn-import"),
       ...progressOptions,
+      ...progressFileOptions,
       file: ovpnFile,
       skip_cert_import: z
         .boolean()
@@ -324,6 +326,7 @@ const vpnFileInput = {
     z.strictObject({
       action: z.literal("ovpn-export"),
       ...progressOptions,
+      ...progressFileOptions,
       file: ovpnFile.describe(
         "Unused .ovpn destination for the verified router-generated profile.",
       ),
@@ -338,7 +341,7 @@ const vpnFileInput = {
     .string()
     .optional()
     .describe(
-      "Repeat action, ID or server when exporting, and filename separated by spaces. For inline WireGuard, omit to preview, then repeat the exact target.",
+      "Repeat action, ID or server when exporting, and filename separated by spaces. Include any progress_file and append flag last. For inline WireGuard, omit to preview, then repeat the exact target.",
     ),
   sensitive_file_approved: z.literal(true),
 };
@@ -358,7 +361,15 @@ function openVpnCommand(cmd: Cmd, request: OpenVpnRequest) {
     .raw(":for n from=$stamp to=($stamp+30) do={ :if ([:len [")
     .raw(lookup)
     .raw("]]>0) do={ :set safe false } }; :if ($safe) do={")
-    .raw(request.as_value ? cmd.jsonResult(true) : cmd.build())
+    .raw(
+      request.progress_file
+        ? progressFileCommand(cmd, request.progress_file, request.append)
+            .raw('; :put ("stamp:" . $stamp)')
+            .build()
+        : request.as_value
+          ? cmd.jsonResult(true)
+          : cmd.build(),
+    )
     .raw('} else={ :put "occupied" }')
     .build();
 }
@@ -1731,7 +1742,15 @@ export const backupTools: ToolModule = [
       if (r.action === "ovpn-import" && r.skip_cert_import && r.key_passphrase !== undefined)
         return "Error: Omit key_passphrase when skipping certificate import.";
       const who = "id" in r ? r.id : "server" in r ? r.server : undefined;
-      if (confirm_target !== [r.action, who, r.file].filter(Boolean).join(" "))
+      const ovpn = r.action === "ovpn-import" || r.action === "ovpn-export" ? r : undefined;
+      if (ovpn?.append !== undefined && !ovpn.progress_file)
+        return "Error: append requires progress_file.";
+      if (
+        confirm_target !==
+        [r.action, who, r.file, ovpn?.progress_file, ovpn?.append && "append"]
+          .filter(Boolean)
+          .join(" ")
+      )
         return "Error: Confirm the exact VPN transfer.";
       let cmd: Cmd;
       switch (r.action) {
@@ -1760,13 +1779,17 @@ export const backupTools: ToolModule = [
             .set("client-cert-key", r.client_key);
           break;
       }
-      const ovpn = r.action === "ovpn-import" || r.action === "ovpn-export" ? r : undefined;
       if (ovpn) {
         const path =
           ovpn.action === "ovpn-import"
             ? "/interface/ovpn-client/import-ovpn-configuration"
             : "/interface/ovpn-server/server/export-client-configuration";
-        const invalid = await applyFileProgress(cmd, ovpn, path, ctx);
+        const invalid = await applyFileProgress(
+          cmd,
+          ovpn.progress_file ? { ...ovpn, as_value: undefined } : ovpn,
+          path,
+          ctx,
+        );
         if (invalid) return invalid;
       }
       const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
@@ -1813,14 +1836,35 @@ export const backupTools: ToolModule = [
         if (/finish in background/i.test(result)) return uncertain;
         if (looksLikeError(result))
           return "Error: VPN transfer rejected. Check local files and router support.";
-        const last = ovpn?.as_value
-          ? z.string().parse(JSON.parse(result)?.progress)
-          : (/^progress:\s+(.+)$/i.exec(
-              result
-                .split(/[\r\n]+/)
-                .at(-1)
-                ?.trim() ?? "",
-            )?.[1] ?? "");
+        let progress = result;
+        if (ovpn?.progress_file) {
+          const receipt = /^(guard|saved:\d+)\r?\nstamp:(\d+)$/.exec(result);
+          if (!receipt) return uncertain;
+          if (receipt[1] === "guard")
+            return "Error: Check the progress file directory and mode. No transfer started.";
+          progress = await readFileProgress(ovpn.progress_file, receipt[1]!, ctx);
+          // A log entry cannot authorize renaming a profile outside the checked auto-name window.
+          const stamp = Number(receipt[2]);
+          const created = Number(/'(?:client|ovpn-import)(\d+)/.exec(progress)?.[1]);
+          if (
+            !progress ||
+            (progress !== "progress: configuration error" &&
+              (!Number.isSafeInteger(stamp) ||
+                !Number.isSafeInteger(created) ||
+                created < stamp ||
+                created > stamp + 30))
+          )
+            return uncertain;
+        }
+        const last =
+          ovpn?.as_value && !ovpn.progress_file
+            ? z.string().parse(JSON.parse(result)?.progress)
+            : (/^progress:\s+(.+)$/i.exec(
+                progress
+                  .split(/[\r\n]+/)
+                  .at(-1)
+                  ?.trim() ?? "",
+              )?.[1] ?? "");
         if (r.action === "ovpn-export") {
           const generated =
             /^ovpn client configuration '(client\d{1,20}\.ovpn)' file exported$/.exec(last)?.[1];

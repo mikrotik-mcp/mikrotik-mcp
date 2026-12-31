@@ -778,6 +778,46 @@ test("OpenVPN import checks the final progress line and verifies exactly one cli
   expect(await submit()).toContain("No transfer started");
 });
 
+test("OpenVPN distinguishes the profile and append log and verifies a fresh client", async () => {
+  const submit = (confirm_target: string, opts = {}) =>
+    run(vpnTool, {
+      request: {
+        action: "ovpn-import",
+        file: "site.ovpn",
+        username: "lab",
+        password: "secret",
+        progress_file: "usb1/events.txt",
+        append: true,
+        ...opts,
+      },
+      sensitive_file_approved: true,
+      confirm_target,
+    });
+  const target = "ovpn-import site.ovpn usb1/events.txt append";
+  expect(await submit("ovpn-import site.ovpn usb1/events.txt")).toMatch(/^Error/);
+  expect(await submit(target, { progress_file: undefined })).toMatch(/^Error/);
+  await expect(submit(target, { progress_file: "site.ovpn" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const next of ["*A", "*B"]) {
+    command.mockReset();
+    for (const answer of [
+      "1",
+      "*A",
+      "saved:83\r\nstamp:120",
+      "progress: config 'ovpn-import120' was imported successfully",
+      next,
+    ])
+      command.mockResolvedValueOnce(answer);
+    const result = await submit(target);
+    expect(result).toMatch(next === "*A" ? /^Error/ : /client present/);
+    expect(command.mock.calls[2]?.[0]).toContain("file-name=site.ovpn");
+    expect(command.mock.calls[2]?.[0]).toContain("file=usb1/events.txt append");
+    expect(command.mock.calls[3]?.[0]).toContain(":local start 83;");
+    expect(command.mock.calls[3]?.[0]).not.toContain("secret");
+    expect(command).toHaveBeenCalledTimes(5);
+  }
+});
+
 test("OpenVPN export moves only the profile named by the final progress sample", async () => {
   const request = {
     action: "ovpn-export",
@@ -809,6 +849,31 @@ test("OpenVPN export moves only the profile named by the final progress sample",
     progress: "ovpn client configuration 'client123.ovpn' file exported",
     extra: "secret",
   });
+  for (const stamp of [90, 120, 125]) {
+    command.mockReset();
+    for (const answer of [
+      "0",
+      "1",
+      "1",
+      "1",
+      "1",
+      `saved:0\nstamp:${stamp}`,
+      "progress: ovpn client configuration 'client123.ovpn' file exported",
+      "1",
+      "1",
+    ])
+      command.mockResolvedValueOnce(answer);
+    const result = await run(vpnTool, {
+      request: { ...request, freeze_frame_interval: undefined, progress_file: "audit.txt" },
+      sensitive_file_approved: true,
+      confirm_target: "ovpn-export main reviewed.ovpn audit.txt",
+    });
+    expect(result).toMatch(stamp === 120 ? /verified":true/ : /^Error/);
+    expect(command.mock.calls[5]?.[0]).toContain("without-paging file=audit.txt");
+    expect(command.mock.calls.filter(([c]) => c.includes("/file set numbers="))).toHaveLength(
+      stamp === 120 ? 1 : 0,
+    );
+  }
   expect(await submit(done, false)).toContain("No transfer started");
   expect(command).toHaveBeenCalledTimes(1);
   const first = submit(done);
@@ -855,6 +920,8 @@ test("OpenVPN export moves only the profile named by the final progress sample",
   ])
     expect(bindings(path, [])[0]?.fields).toEqual(
       expect.arrayContaining([
+        "file",
+        "append",
         "as-value",
         "once",
         "duration",

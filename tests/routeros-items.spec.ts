@@ -2583,6 +2583,33 @@ test.each([
 );
 
 test.each([
+  ["/interface/ovpn-client", "import-ovpn-configuration", "ovpn-import", "request.file"],
+  ["/interface/ovpn-server/server", "export-client-configuration", "ovpn-export", "request.server"],
+])(
+  "discovers %s progress logs without touching a profile",
+  async (menu, operation, action, selector_key) => {
+    const args = { menu, operation };
+    const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", args)));
+    expect(doc.fields).toEqual([{ name: "progress" }]);
+    expect(doc.monitor).toMatchObject({
+      tool: "transfer_local_vpn_profile",
+      selector_key,
+      fixed_arguments: { request: { action, as_value: true } },
+    });
+    expect(doc.file_output).toMatchObject({
+      input_key: "request.progress_file",
+      append_key: "request.append",
+      confirmation: "confirm_target",
+    });
+    expect(cliToolForQuery(`${menu}/${operation} file=audit.txt append`)).toBe(
+      "transfer_local_vpn_profile",
+    );
+    expect(await run("describe_routeros_fields", { ...args, live: true })).toMatch(/no proplist/);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
   ["copy", "check_router_storage", "request.source", "status"],
   ["format", "format_disk", "slot", "output"],
 ])(
@@ -2604,6 +2631,14 @@ test.each([
     expect(doc.warning).toBeTruthy();
     expect(cliToolForQuery(path)).toBe(tool);
     const fields = bindings(path, [])[0]?.fields;
+    if (operation === "copy") {
+      expect(fields).toEqual(expect.arrayContaining(["file", "append"]));
+      expect(doc.file_output).toMatchObject({
+        tool,
+        input_key: "request.progress_file",
+        allow_partial: true,
+      });
+    }
     expect(fields).toEqual(
       expect.arrayContaining(["as-value", "duration", "freeze-frame-interval", "without-paging"]),
     );

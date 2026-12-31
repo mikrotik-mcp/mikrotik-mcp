@@ -294,6 +294,48 @@ test("native copy never limits the write without explicit consent and reports pa
   }
 });
 
+test("disk progress redirection alone needs partial consent and checks only new bytes", async () => {
+  const target = "copy-disk sata1 sata2 4096 0 0";
+  const submit = (options = {}, confirm_target = `${target} copy.txt append`) =>
+    run("check_router_storage", {
+      request: {
+        action: "copy-disk",
+        source: "sata1",
+        destination: "sata2",
+        backup_verified: true,
+        bytes: 4096,
+        progress_file: "copy.txt",
+        append: true,
+        as_value: true,
+        ...options,
+      },
+      confirm_target,
+    });
+  expect(await submit()).toContain("allow_partial");
+  expect(await submit({ allow_partial: true }, target)).toMatch(/^Error/);
+  expect(await submit({ progress_file: undefined, allow_partial: true }, target)).toMatch(/^Error/);
+  await expect(submit({ progress_file: "../disk.txt" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const [receipt, line] of [
+    ["guard", ""],
+    ["saved:98", "status: 2048 / 4096 (50%)"],
+    ["saved:98", "status: 4096 / 4096 (100%)"],
+  ] as const) {
+    command.mockReset();
+    for (const answer of ["1", "0", "1", "0", receipt, line]) command.mockResolvedValueOnce(answer);
+    const result = await submit({ allow_partial: true });
+    expect(command.mock.calls[4]?.[0]).toContain("size=4096 file=copy.txt append");
+    expect(command.mock.calls.filter(([c]) => c.includes("/disk copy"))).toHaveLength(1);
+    if (receipt === "guard") {
+      expect(result).toContain("No copy started");
+      expect(command).toHaveBeenCalledTimes(5);
+    } else {
+      expect(command.mock.calls[5]?.[0]).toContain(":local start 98;");
+      expect(result).toMatch(line.includes("100%") ? /^\{"status":/ : /^Error: Incomplete/);
+    }
+  }
+});
+
 test("whole disk copy uses the remaining size and pins the confirmed range", async () => {
   const input = {
     request: {

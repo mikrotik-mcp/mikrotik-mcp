@@ -136,9 +136,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/wireless/wps-client":
     "number mac-address ssid create-profile duration interval proplist",
   "/interface/ovpn-client/import-ovpn-configuration":
-    "file-name skip-cert-import key-passphrase ovpn-user ovpn-password once duration interval freeze-frame-interval as-value without-paging",
+    "file-name skip-cert-import key-passphrase ovpn-user ovpn-password once duration interval freeze-frame-interval as-value without-paging file append",
   "/interface/ovpn-server/server/export-client-configuration":
-    "server server-address ca-certificate client-certificate client-cert-key once duration interval freeze-frame-interval as-value without-paging",
+    "server server-address ca-certificate client-certificate client-cert-key once duration interval freeze-frame-interval as-value without-paging file append",
   "/tool/bandwidth-test":
     "address protocol local-udp-tx-size remote-udp-tx-size direction connection-count local-tx-speed remote-tx-speed user password duration random-data interval once freeze-frame-interval as-value without-paging proplist",
   "/tool/speed-test":
@@ -266,7 +266,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/disk/btrfs/filesystem/balance-start":
     "numbers data-profile data-usage metadata-profile metadata-usage system-profile system-usage",
   "/disk/copy":
-    "src dst src-offset dst-offset size once duration interval freeze-frame-interval as-value without-paging",
+    "src dst src-offset dst-offset size once duration interval freeze-frame-interval as-value without-paging file append",
   "/disk/nvme-discover": "address port host-name",
   "/container/kill": "number signal",
   "/container/save": "number file name commit",

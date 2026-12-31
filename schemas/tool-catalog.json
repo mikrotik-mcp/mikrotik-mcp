@@ -17898,7 +17898,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18428,6 +18428,8 @@
               "update",
               "renew",
               "copy",
+              "import-ovpn-configuration",
+              "export-client-configuration",
               "format",
               "sign",
               "create-certificate-request",
@@ -83682,6 +83684,17 @@
                     "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
                     "type": "boolean"
                   },
+                  "progress_file": {
+                    "description": "Private .txt progress log on the router. Repeat its name at the end of confirm_target. Can interrupt a disk copy.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240,
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                  },
+                  "append": {
+                    "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+                    "type": "boolean"
+                  },
                   "file": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$"
@@ -83743,6 +83756,17 @@
                     "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
                     "type": "boolean"
                   },
+                  "progress_file": {
+                    "description": "Private .txt progress log on the router. Repeat its name at the end of confirm_target. Can interrupt a disk copy.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240,
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                  },
+                  "append": {
+                    "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+                    "type": "boolean"
+                  },
                   "file": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$",
@@ -83783,7 +83807,7 @@
             ]
           },
           "confirm_target": {
-            "description": "Repeat action, ID or server when exporting, and filename separated by spaces. For inline WireGuard, omit to preview, then repeat the exact target.",
+            "description": "Repeat action, ID or server when exporting, and filename separated by spaces. Include any progress_file and append flag last. For inline WireGuard, omit to preview, then repeat the exact target.",
             "type": "string"
           },
           "sensitive_file_approved": {
@@ -85861,7 +85885,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0. For copy-disk, once and duration can interrupt the write. Omit both for a complete copy. Use as_value to return byte counts.",
+      "description": "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0. For copy-disk, once, duration and progress_file can interrupt the write. Omit all three for a complete copy. Use as_value to return byte counts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -85961,8 +85985,19 @@
                     "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
                     "type": "boolean"
                   },
+                  "progress_file": {
+                    "description": "Private .txt progress log on the router. Repeat its name at the end of confirm_target. Can interrupt a disk copy.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240,
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                  },
+                  "append": {
+                    "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+                    "type": "boolean"
+                  },
                   "allow_partial": {
-                    "description": "Required with once or duration. These can stop a write mid-copy and leave the destination incomplete.",
+                    "description": "Required with once, duration or progress_file. These can stop a write mid-copy and leave the destination incomplete.",
                     "type": "boolean",
                     "const": true
                   },
@@ -86002,7 +86037,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset."
+            "description": "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset. Include any progress_file and append flag last."
           },
           "reason": {
             "type": "string",

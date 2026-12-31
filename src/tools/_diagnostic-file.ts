@@ -199,6 +199,74 @@ export async function canWriteDiagnostic(file: string, append: boolean, ctx: Too
   return (await executeMikrotikCommand(check.build(), ctx)).trim() === "true";
 }
 
+/** Bind the original size to the same guarded write that produces new output. */
+function diagnosticWrite(cmd: Cmd, file: string, append: boolean, checks: string[]) {
+  const { dest, guard } = diagnosticTarget(file, append, checks);
+  const write = new Cmd(`:local rows [${dest.build()}];`)
+    .raw(`:if (${guard("$rows")}) do={`)
+    .raw(
+      append
+        ? ':if ([/file get $rows type]!=".txt file") do={ :set receipt "guard" } else={ :local prev [/file get $rows size];'
+        : ":local prev 0;",
+    )
+    .raw(cmd.build())
+    .raw('; :set receipt ("saved:" . $prev)')
+    .raw(append ? "}" : undefined)
+    .raw('} else={ :set receipt "guard" }')
+    .build();
+  return { dest, guard, write };
+}
+
+export const progressFileOptions = {
+  progress_file: diagnosticPath
+    .optional()
+    .describe(
+      "Private .txt progress log on the router. Repeat its name at the end of confirm_target. Can interrupt a disk copy.",
+    ),
+  append: z
+    .boolean()
+    .optional()
+    .describe("Append to an existing progress_file. Add a space and append to confirm_target."),
+};
+
+/** Redirect only native progress and keep the original offset for verification. */
+export function progressFileCommand(cmd: Cmd, file: string, append = false) {
+  cmd.set("file", file).raw(append ? "append" : undefined);
+  const { write } = diagnosticWrite(cmd, file, append, []);
+  return new Cmd(':local receipt "empty";').raw(write).raw("; :put $receipt");
+}
+
+/** Read the final progress line only from this request, without exposing profile data or earlier entries. */
+export async function readFileProgress(file: string, receipt: string, ctx: ToolContext) {
+  const before = Number(/^saved:(\d+)$/.exec(receipt)?.[1]);
+  if (!Number.isSafeInteger(before)) return "";
+  const rows = new Cmd("/file find where").set("name", file).raw("and").set("type", ".txt file");
+  const read = new Cmd("/file read")
+    .set("file", file)
+    .raw("offset=$start chunk-size=2048 as-value");
+  const safe = quoted(
+    "^ *(status: [0-9]+ / [0-9]+ [(][0-9]+%[)]|progress: (config 'ovpn-import[0-9]+' (was imported successfully|import completed with warnings(, please see system log)?)|ovpn client configuration 'client[0-9]+[.]ovpn' file exported)) *$",
+  );
+  const verify = new Cmd(`:local rows [${rows.build()}];`)
+    .raw(`:if ([:len $rows]=1) do={ :local sz [/file get $rows size]; :if ($sz>${before}) do={`)
+    .raw(`:local start ${before}; :if (($sz-$start)>2048) do={ :set start ($sz-2048) };`)
+    .raw(`:local body ([${read.build()}]->"data"); :local last "";`)
+    .raw(
+      ':local pos [:find $body "\\n"]; :while ([:typeof $pos]="num") do={ :if ($pos>0) do={ :set last [:pick $body 0 $pos] }; :set body [:pick $body ($pos+1) [:len $body]]; :set pos [:find $body "\\n"] };',
+    )
+    .raw(`:if (([:len $body]=0) and ($last~${safe})) do={ :put $last };`)
+    .raw(
+      ':if ($last~"^ *progress: (invalid protocol value|configuration error)") do={ :put "progress: configuration error" } } }',
+    )
+    .build();
+  for (let attempt = 0; attempt < 7; attempt++) {
+    if (attempt) await delay(250);
+    const line = (await executeMikrotikCommand(verify, ctx)).trim();
+    if (line) return line;
+  }
+  return "";
+}
+
 /** Guard the destination on the router and verify only the bytes added by this command. */
 export async function writeDiagnosticFile(
   cmd: Cmd,
@@ -213,19 +281,7 @@ export async function writeDiagnosticFile(
   },
 ) {
   const { action, file, append, legacy, checks } = options;
-  const { dest, guard } = diagnosticTarget(file, append, checks);
-  const write = new Cmd(`:local rows [${dest.build()}];`)
-    .raw(`:if (${guard("$rows")}) do={`)
-    .raw(
-      append
-        ? ':if ([/file get $rows type]!=".txt file") do={ :set receipt "guard" } else={ :local prev [/file get $rows size];'
-        : ":local prev 0;",
-    )
-    .raw(cmd.build())
-    .raw('; :set receipt ("saved:" . $prev)')
-    .raw(append ? "}" : undefined)
-    .raw('} else={ :set receipt "guard" }')
-    .build();
+  const { dest, guard, write } = diagnosticWrite(cmd, file, append, checks);
   // PPP writes the first frame even when it contains only empty labels. Save once while the modem is responding.
   const script = new Cmd(':local receipt "empty";');
   if (options.waitFor) {

@@ -17,6 +17,7 @@ import { addSelectors } from "./_create-rule";
 import { prepareSelectorChange } from "./_checked-write";
 import { rowId } from "./_row-operation";
 import { applyProgress, progressOptions } from "./_update-check";
+import { progressFileOptions, progressFileCommand, readFileProgress } from "./_diagnostic-file";
 import { hasMonitorOptions } from "./_monitor";
 import { cliOptions } from "./_cli-options";
 import { executeMikrotikCommand, withDeviceSftp } from "../core/connector";
@@ -1352,7 +1353,7 @@ export const diskTools: ToolModule = [
     title: "Check an NVMe controller or copy a file or disk range",
     annotations: DANGEROUS,
     description:
-      "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0. For copy-disk, once and duration can interrupt the write. Omit both for a complete copy. Use as_value to return byte counts.",
+      "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0. For copy-disk, once, duration and progress_file can interrupt the write. Omit all three for a complete copy. Use as_value to return byte counts.",
     inputSchema: {
       request: z.discriminatedUnion("action", [
         z.strictObject({
@@ -1371,11 +1372,12 @@ export const diskTools: ToolModule = [
         z.strictObject({
           action: z.literal("copy-disk"),
           ...progressOptions,
+          ...progressFileOptions,
           allow_partial: z
             .literal(true)
             .optional()
             .describe(
-              "Required with once or duration. These can stop a write mid-copy and leave the destination incomplete.",
+              "Required with once, duration or progress_file. These can stop a write mid-copy and leave the destination incomplete.",
             ),
           source: diskSlot,
           destination: diskSlot,
@@ -1394,7 +1396,7 @@ export const diskTools: ToolModule = [
       confirm_target: z
         .string()
         .describe(
-          "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset.",
+          "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset. Include any progress_file and append flag last.",
         ),
     },
     async handler(a, ctx) {
@@ -1417,6 +1419,12 @@ export const diskTools: ToolModule = [
       }
       const src = r.src_offset ?? 0,
         dst = r.dst_offset ?? 0;
+      if (r.action === "copy-disk") {
+        if (r.append !== undefined && !r.progress_file)
+          return "Error: append requires progress_file.";
+        if ((r.duration || r.once || r.progress_file) && !r.allow_partial)
+          return "Error: once, duration and progress_file can stop a disk copy early. Omit them or explicitly set allow_partial=true.";
+      }
       let length = r.bytes;
       if (length === undefined) {
         const disk = new Cmd("/disk find where").set("slot", r.source);
@@ -1429,6 +1437,10 @@ export const diskTools: ToolModule = [
       }
       const target = [r.action, r.source, r.destination, length];
       if (r.action === "copy-disk" || src || dst) target.push(src, dst);
+      if (r.action === "copy-disk" && r.progress_file) {
+        target.push(r.progress_file);
+        if (r.append) target.push("append");
+      }
       if (
         r.source === r.destination ||
         a.confirm_target !== target.join(" ") ||
@@ -1437,8 +1449,6 @@ export const diskTools: ToolModule = [
       )
         return "Error: Confirm distinct endpoints and valid byte ranges.";
       if (r.action === "copy-disk") {
-        if ((r.duration || r.once) && !r.allow_partial)
-          return "Error: once and duration can stop a disk copy early. Omit both or explicitly set allow_partial=true.";
         const copy = new Cmd("/disk copy")
           .set("src", r.source)
           .set("dst", r.destination)
@@ -1446,7 +1456,7 @@ export const diskTools: ToolModule = [
           .set("dst-offset", dst)
           // Pin the confirmed range even if a removable source changes size.
           .set("size", length);
-        const invalid = applyProgress(copy, { ...r, as_value: true }, "wait");
+        const invalid = applyProgress(copy, { ...r, as_value: !r.progress_file }, "wait");
         if (invalid) return invalid;
         if (
           !(await availableDisk(r.source, ctx, src + length, true)) ||
@@ -1454,8 +1464,16 @@ export const diskTools: ToolModule = [
         )
           return "Error: Verify idle disk slots, capacity and a destination with no recognized filesystem.";
         try {
-          const raw = await executeMikrotikCommand(copy.jsonResult(true), ctx, { maxMs: 60000 });
-          const { status } = z.object({ status: z.string() }).parse(JSON.parse(raw));
+          const command = r.progress_file
+            ? progressFileCommand(copy, r.progress_file, r.append).build()
+            : copy.jsonResult(true);
+          const raw = (await executeMikrotikCommand(command, ctx, { maxMs: 60000 })).trim();
+          if (r.progress_file && raw === "guard")
+            return "Error: Check the progress file directory and mode. No copy started.";
+          const status = r.progress_file
+            ? (/^status:\s+(.+)$/.exec(await readFileProgress(r.progress_file, raw, ctx))?.[1] ??
+              "")
+            : z.object({ status: z.string() }).parse(JSON.parse(raw)).status;
           if (status === `${length} / ${length} (100%)`)
             return r.as_value
               ? JSON.stringify({ status })

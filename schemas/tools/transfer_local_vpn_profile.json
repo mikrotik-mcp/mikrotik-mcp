@@ -102,6 +102,17 @@
               "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
               "type": "boolean"
             },
+            "progress_file": {
+              "description": "Private .txt progress log on the router. Repeat its name at the end of confirm_target. Can interrupt a disk copy.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+            },
+            "append": {
+              "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+              "type": "boolean"
+            },
             "file": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$"
@@ -163,6 +174,17 @@
               "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
               "type": "boolean"
             },
+            "progress_file": {
+              "description": "Private .txt progress log on the router. Repeat its name at the end of confirm_target. Can interrupt a disk copy.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+            },
+            "append": {
+              "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+              "type": "boolean"
+            },
             "file": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$",
@@ -195,7 +217,7 @@
       ]
     },
     "confirm_target": {
-      "description": "Repeat action, ID or server when exporting, and filename separated by spaces. For inline WireGuard, omit to preview, then repeat the exact target.",
+      "description": "Repeat action, ID or server when exporting, and filename separated by spaces. Include any progress_file and append flag last. For inline WireGuard, omit to preview, then repeat the exact target.",
       "type": "string"
     },
     "sensitive_file_approved": {

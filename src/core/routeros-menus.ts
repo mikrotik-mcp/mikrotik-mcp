@@ -888,6 +888,16 @@ export const fixedReadFields: Readonly<
   >
 > = {
   "/disk/copy": { values: "status", selector: "request.source", action: "copy-disk" },
+  "/interface/ovpn-client/import-ovpn-configuration": {
+    values: "progress",
+    selector: "request.file",
+    action: "ovpn-import",
+  },
+  "/interface/ovpn-server/server/export-client-configuration": {
+    values: "progress",
+    selector: "request.server",
+    action: "ovpn-export",
+  },
   "/disk/format": { values: "output", selector: "slot" },
   "/certificate/sign": { values: "progress", selector: "name" },
   "/certificate/create-certificate-request": {

@@ -98,8 +98,19 @@
               "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
               "type": "boolean"
             },
+            "progress_file": {
+              "description": "Private .txt progress log on the router. Repeat its name at the end of confirm_target. Can interrupt a disk copy.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+            },
+            "append": {
+              "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+              "type": "boolean"
+            },
             "allow_partial": {
-              "description": "Required with once or duration. These can stop a write mid-copy and leave the destination incomplete.",
+              "description": "Required with once, duration or progress_file. These can stop a write mid-copy and leave the destination incomplete.",
               "type": "boolean",
               "const": true
             },
@@ -139,7 +150,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset."
+      "description": "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset. Include any progress_file and append flag last."
     },
     "reason": {
       "type": "string",
