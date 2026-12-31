@@ -146,7 +146,11 @@ Set `print_mode` to `brief`, `detail`, `terse` or `value-list`. Routes also acce
 Terse output is limited to 100 matches and 16 KiB. Address lists include IDs by default.
 For routes, request `show_ids=true` to include them. RouterOS omits IDs in `value-list`.
 
-On RouterOS 6, address and ND views with IDs return the ID followed by named values from the selected row. This preserves flags such as `disabled` that a plain `as-value` read can omit. Request `show_ids=false` for the native layout.
+On RouterOS 6, address, route and ND views with IDs return the ID followed by named values from the selected row. This preserves flags such as `disabled` that a plain `as-value` read can omit. Request `show_ids=false` for the native layout.
+
+On CHR 6.49.18, both route menus lack `stats` and IPv6 lacks `value-list`. Use `detail` or `terse`. The `routing-table` column in `read_routeros_table` maps an unmarked IPv4 route to `main` and a marked route to its routing mark. IPv6 has only `main` and lacks `type=blackhole`, `vrf-interface` and `pref-src`. On RouterOS 7, omit the table filter to include disabled routes with no explicit table.
+
+For IPv6, `get_ipv6_route` also accepts a destination prefix. Multiple routes can share that prefix. Pass a fresh `.id` such as `*80000001` to `enable_ipv6_route`, `disable_ipv6_route` and `remove_ipv6_route`. Each operation checks that the ID belongs to one static route and verifies the result.
 
 On CHR 6.49.18 and 7.17.2, include the host address and prefix length for an exact match. The tools quote the CIDR and normalize expanded IPv6 addresses before comparing them. These builds lack the address `vrf` filter and the IPv6 `auto_link_local` and `from_pool_policy` options. RouterOS 6 also lacks `slave` and IPv6 `deprecated`.
 

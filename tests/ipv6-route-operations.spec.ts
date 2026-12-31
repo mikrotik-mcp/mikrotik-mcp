@@ -4,16 +4,18 @@ import type { ToolContext } from "../src/core/context";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
-vi.mock("../src/core/capability-cache", () => ({
-  getCapabilities: async () => ({ version: { major: 7, minor: 25 } }),
-}));
+const caps = vi.hoisted(() => vi.fn());
+vi.mock("../src/core/capability-cache", () => ({ getCapabilities: caps }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+  caps.mockReset().mockResolvedValue({ version: { major: 7, minor: 25 } });
+});
 
 test.each([
   ["list_routes", "DAc 192.0.2.0/24 ether1 0"],
@@ -300,3 +302,135 @@ test("does not claim success after a failed route type readback", async () => {
   );
   expect(command).toHaveBeenCalledTimes(3);
 });
+
+test("IPv6 route lookup distinguishes lowercase IDs, quoted prefixes and empty legends", async () => {
+  const header = "Flags: X - disabled, A - active, D - dynamic\r\n # DST-ADDRESS GATEWAY";
+  const route_id = "2001:db8:1::/64";
+  const row = `${header}\n 0 X dst-address=${route_id}`;
+  command.mockResolvedValueOnce(row).mockResolvedValueOnce(row).mockResolvedValue(header);
+  expect(await run("get_ipv6_route", { route_id: "*8000000a" })).toContain(row);
+  expect(command.mock.calls[0]?.[0]).toBe("/ipv6 route print detail where .id=*8000000a");
+  expect(await run("get_ipv6_route", { route_id })).toContain(row);
+  expect(command.mock.calls[1]?.[0]).toBe(
+    `/ipv6 route print detail where dst-address="${route_id}"`,
+  );
+  expect(await run("get_ipv6_route", { route_id })).toContain("not found");
+});
+
+test.each(["enable", "disable", "remove"])(
+  "%s verifies a single static IPv6 route",
+  async (action) => {
+    const tool = `${action}_ipv6_route`;
+    for (const route_id of ["all", "1", "*1,*2", "*1; print"])
+      await expect(run(tool, { route_id })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    const args = { route_id: "*B" };
+    command
+      .mockResolvedValueOnce("skipped")
+      .mockResolvedValueOnce("changed")
+      .mockResolvedValueOnce("failure: no such item")
+      .mockResolvedValueOnce("changed")
+      .mockResolvedValueOnce(action === "remove" ? "0" : "1");
+    expect(await run(tool, args)).toContain("not found");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(await run(tool, args)).toContain("did not match");
+    expect(await run(tool, args)).toContain(`${action}d.`);
+    const match = "/ipv6 route find where .id=*B and static=yes";
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `:if ([:len [${match}]]=1) do={ /ipv6 route ${action === "remove" ? "remove numbers=*B" : `set numbers=*B disabled=${action === "disable" ? "yes" : "no"}`}`,
+    );
+    expect(command.mock.lastCall?.[0]).toBe(
+      `:put [:len [${match}${action === "remove" ? "" : action === "disable" ? " and disabled" : " and !disabled"}]]`,
+    );
+  },
+);
+
+test.each([
+  ["list_routes", "/ip route"],
+  ["list_ipv6_routes", "/ipv6 route"],
+])("RouterOS 6 %s keeps stable IDs and flags", async (list, path) => {
+  caps.mockResolvedValue({ version: { major: 6 } });
+  command.mockResolvedValue("*A disabled=true");
+  await run(list, {
+    print_mode: "detail",
+    show_ids: true,
+    distance_filter: 0,
+    routing_table_filter: "main",
+  });
+  const script = command.mock.lastCall![0];
+  expect(script).toContain(
+    `${path} print detail as-value where ${path === "/ip route" ? "!routing-mark " : ""}distance=0`,
+  );
+  expect(script).toContain(`[:tostr [${path} get $item]]`);
+  await run(list, { print_mode: "terse", show_ids: true });
+  expect(command.mock.lastCall![0]).toContain(
+    "print terse without-paging as-value from=[:pick $ids 0 100]",
+  );
+  expect(await run(list, { print_mode: "stats" })).toContain("RouterOS 6 lacks");
+  if (path === "/ipv6 route") {
+    expect(await run(list, { print_mode: "value-list" })).toContain("RouterOS 6 lacks");
+    expect(await run(list, { routing_table_filter: "lab" })).toContain("No IPv6 routes");
+  }
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("RouterOS 6 IPv6 routes accept main and verify implicit unicast", async () => {
+  caps.mockResolvedValue({ version: { major: 6 } });
+  const dst_address = "2001:db8:1::/64",
+    args = { id: "*B", confirm: true };
+  for (const input of [
+    { routing_table: "lab" },
+    { type: "blackhole" },
+    { vrf_interface: "lab" },
+    { pref_src: "::1" },
+  ]) {
+    expect(await run("add_ipv6_route", { dst_address, gateway: "lab", ...input })).toMatch(
+      /^Error:/,
+    );
+    expect(await run("update_ipv6_route", { ...args, ...input })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce(`dst-address=${dst_address}`)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValue("1");
+  expect(
+    await run("add_ipv6_route", { dst_address, gateway: "lab", routing_table: "main" }),
+  ).toContain("successfully");
+  expect(command.mock.calls[0]?.[0]).not.toMatch(/routing-(mark|table)/);
+  expect(
+    await run("update_ipv6_route", { ...args, routing_table: "main", type: "unicast" }),
+  ).toContain("accepted");
+  expect(command.mock.lastCall?.[0]).toContain("and (type=unicast or !type)");
+  expect(await run("update_ipv6_route", { ...args, routing_table: "main" })).toContain("already");
+  expect(command.mock.lastCall?.[0]).toContain("print count-only");
+});
+
+test.each(["/ip/route", "/ipv6/route"])(
+  "%s inventory on RouterOS 6 reads flags and the main table",
+  async (menu) => {
+    caps.mockResolvedValue({ version: { major: 6 } });
+    const filters = [{ field: "routing-table", value: "main" }];
+    command.mockResolvedValueOnce("1\n2:*B,\n4:true,\n0:,\n").mockResolvedValueOnce("value=");
+    const result = await run("read_routeros_table", {
+      menu,
+      fields: ["disabled", "routing-table"],
+      filters,
+    });
+    expect(JSON.parse(z.string().parse(result)).rows).toEqual([
+      { ".id": "*B", disabled: "true", "routing-table": "main" },
+    ]);
+    expect(command.mock.lastCall![0]).toContain(
+      `find where ${menu === "/ip/route" ? "!routing-mark" : "true"}`,
+    );
+    expect(command.mock.lastCall![0]).toContain("get number=$ref");
+    expect(
+      await run("read_routeros_table", { menu, id: "*B", value_name: "routing-table" }),
+    ).toContain('"routing-table":"main"');
+    expect(command.mock.lastCall![0]).toContain(
+      menu === "/ip/route" ? "value-name=routing-mark" : "value=main",
+    );
+  },
+);

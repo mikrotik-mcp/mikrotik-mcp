@@ -44467,7 +44467,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetches full detail for a single IPv6 route (`/ipv6 route print detail`) by RouterOS `.id` or destination prefix — use when you need all attributes of one specific route rather than the full table. For the complete route table use list_ipv6_routes. For the IPv4 equivalent use get_route. Accepts a `.id` (e.g. '*1', obtained from list_ipv6_routes) or a destination prefix string; tries `.id` first then falls back to a dst-address match. Returns the route's detail block.",
+      "description": "Read /ipv6 route detail by stable .id from list_ipv6_routes or by destination prefix. A prefix can match multiple routes. For IPv4 use get_route.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -44496,7 +44496,8 @@
         "properties": {
           "route_id": {
             "type": "string",
-            "description": "RouterOS .id, e.g. '*5'"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["route_id"]
@@ -44517,7 +44518,9 @@
         "type": "object",
         "properties": {
           "route_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["route_id"]
@@ -44538,7 +44541,9 @@
         "type": "object",
         "properties": {
           "route_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["route_id"]

@@ -259,9 +259,12 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     .raw(a.as_string_value ? "as-string-value" : undefined);
   // CHR returns an empty value for both missing rows and unset properties.
   const health = a.menu === "/container" && a.value_name === "healthcheck-status";
-  const read = health
-    ? `${healthSummary(`[${get.build()}]`)}; :put ("value=" . $brief)`
-    : `:put ("value=" . [:tostr [${get.build()}]])`;
+  const read =
+    column === "routing-mark" && a.menu === "/ipv6/route"
+      ? ':put "value=main"'
+      : health
+        ? `${healthSummary(`[${get.build()}]`)}; :put ("value=" . $brief)`
+        : `:put ("value=" . [:tostr [${get.build()}]])`;
   const printedRow =
     a.id && (await usePrintedRow(a, ctx))
       ? new Cmd(`${path} print as-value`)
@@ -282,6 +285,7 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     return "Error: Value unavailable. Check the row, field and menu support.";
   }
   let value = raw.slice(6).replace(/\r?\n$/, "");
+  if (column === "routing-mark" && a.value_name === "routing-table" && !value) value = "main";
   if (a.menu === "/system/health" && !a.id && !value)
     return "Error: No reading for this x86 sensor. Check state and the available hardware.";
   if (
@@ -822,6 +826,7 @@ export const inventoryTools: ToolModule = [
       const igmpTemplates = a.menu === "/routing/pimsm/igmp-interface-template";
       if (a.menu === "/system/health" && (await x86Health(ctx.device)))
         return "Error: x86 health has no sensor rows. Use read_routeros_settings with get_all or value_name.";
+      const route = a.menu === "/ip/route" || a.menu === "/ipv6/route";
       const previous = legacyFields[a.menu];
       const container = containerFields7172[a.menu];
       const newer = since726[a.menu];
@@ -837,6 +842,7 @@ export const inventoryTools: ToolModule = [
       const pool =
         a.menu === "/ip/pool" || a.menu === "/ipv6/pool" ? missingPoolFields[a.menu] : undefined;
       const version =
+        route ||
         previous ||
         container ||
         early ||
@@ -850,8 +856,21 @@ export const inventoryTools: ToolModule = [
         a.menu === "/interface/vrrp"
           ? await routerOSVersion(ctx.device)
           : null;
+      const legacyRoute = route && version?.major === 6;
+      if (legacyRoute && a.print_mode === "stats")
+        return "Error: RouterOS 6 lacks route stats. Omit print_mode.";
+      if (
+        legacyRoute &&
+        a.filters?.some(
+          ({ field, operator = "=", value }) =>
+            field === "routing-table" &&
+            (typeof value !== "string" || !value || !["=", "!="].includes(operator)),
+        )
+      )
+        return "Error: Match a RouterOS 6 routing table by name with = or !=.";
       // Deprecated names can accept writes but return empty values from get and print.
       const column = (key: string) => {
+        if (legacyRoute && key === "routing-table") return "routing-mark";
         if (
           a.menu === "/interface/bridge" &&
           (key === "last-member-interval" || key === "last-member-query-interval")
@@ -1064,6 +1083,11 @@ export const inventoryTools: ToolModule = [
       }
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
+        if (legacyRoute && field === "routing-table") {
+          if (a.menu === "/ipv6/route") return String((value === "main") === (operator === "="));
+          if (value === "main") return operator === "=" ? "!routing-mark" : "routing-mark";
+          return `([:tostr $"routing-mark"]${operator}${quoted(String(value))})`;
+        }
         if (typeof value === "boolean") return new Cmd("").switch(key, value).build().trim();
         if (
           field === "routing-table" &&
@@ -1360,10 +1384,11 @@ export const inventoryTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && nativeOrder)
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
+      // RouterOS 6 route print as-value omits static, disabled and dynamic flags.
       const request =
-        (ipCalea && !a.get_all) || (legacy && a.get_all)
+        (ipCalea && !a.get_all) || (legacy && (a.get_all || route))
           ? new Cmd(
-              `${prelude}${pageSelection}; :put [:len $ids]; :foreach ref in=$page do={ ${a.get_all ? loadRow : `:local row [${base} get $ref]`}; ${legacyProjection(keys)} }`,
+              `${prelude}${pageSelection}; :put [:len $ids]; :foreach ref in=$page do={ ${a.get_all || route ? loadRow : `:local row [${base} get $ref]`}; ${legacyProjection(keys)} }`,
             ).build()
           : legacy
             ? new Cmd(
@@ -1430,6 +1455,8 @@ export const inventoryTools: ToolModule = [
             if (Object.hasOwn(row, source))
               item[key] =
                 health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
+          if (legacyRoute && allowed.has("routing-table") && !item["routing-table"])
+            item["routing-table"] = "main";
           const distance = wifiDistanceKey(a.menu);
           if (distance && typeof item[distance] === "number") item[distance] /= 1000;
           const frequency = capsFrequencyKey(a.menu);

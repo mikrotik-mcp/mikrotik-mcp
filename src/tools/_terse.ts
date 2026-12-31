@@ -411,6 +411,12 @@ export async function printInventory(
   const ids = options.show_ids ?? (menu.endsWith(" address") && layout !== "value-list");
   if (layout === "value-list" && ids)
     return "Error: RouterOS omits IDs in value-list. Choose brief, detail or terse with show_ids.";
+  if (
+    (layout === "stats" || (layout === "value-list" && menu === "/ipv6 route")) &&
+    (menu === "/ip route" || menu === "/ipv6 route") &&
+    (await isRouterOS6(ctx))
+  )
+    return `Error: RouterOS 6 lacks ${layout} on ${menu}. Use detail or terse.`;
   const where =
     menu.endsWith(" pool used") && filters.length
       ? whereClause([filters.join(" and ")])

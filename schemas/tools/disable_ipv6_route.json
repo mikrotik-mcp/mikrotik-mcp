@@ -4,7 +4,9 @@
   "type": "object",
   "properties": {
     "route_id": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
   },
   "required": ["route_id"]

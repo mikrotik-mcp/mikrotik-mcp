@@ -1,6 +1,6 @@
 /** IPv6 routing table — `/ipv6 route`. */
-import { referenceCondition } from "./_row-operation";
-import { terse, printInventory, routePrintInput } from "./_terse";
+import { referenceCondition, rowId } from "./_row-operation";
+import { emptyRoutePrint, terse, printInventory, routePrintInput } from "./_terse";
 import { checkGateway } from "../core/schema";
 import { isRouterOS6 } from "../core/routeros-v6";
 import {
@@ -13,16 +13,15 @@ import {
 } from "../core/registry";
 
 import { z } from "zod";
-import { addStaticRoute, routeCopyFrom } from "./_static-route";
+import { addStaticRoute, routeCopyFrom, legacyIpv6RouteError } from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
-  yesno,
   routeTypeArg,
   matchClearedRouteField,
   looksLikeError,
-  isEmpty,
+  hasConsoleError,
   Cmd,
   quoted,
   quoteValue,
@@ -32,19 +31,27 @@ import type { ToolContext } from "../core/context";
 /** Same v7 reality as `/ip route`: bare `blackhole`, no unreachable/prohibit. */
 const RouteType = z.enum(["unicast", "blackhole"]);
 
-/** Shared enable/disable body for a single IPv6 route. */
-async function setIpv6RouteDisabled(
+/** Restrict the write to one static route and verify the resulting state. */
+async function changeIpv6Route(
   routeId: string,
-  disabled: boolean,
+  action: "enable" | "disable" | "remove",
   ctx: ToolContext,
 ): Promise<string> {
-  ctx.info(`Updating IPv6 route: route_id=${routeId}`);
-  const result = await executeMikrotikCommand(
-    `/ipv6 route set ${quoteValue(routeId)} disabled=${yesno(disabled)}`,
-    ctx,
-  );
-  if (looksLikeError(result)) return `Failed to update IPv6 route: ${result}`;
-  return `IPv6 route '${routeId}' ${disabled ? "disabled" : "enabled"}.`;
+  const match = new Cmd("/ipv6 route find where").set(".id", routeId).raw("and static=yes");
+  const remove = action === "remove";
+  const cmd = new Cmd(remove ? "/ipv6 route remove" : "/ipv6 route set").set("numbers", routeId);
+  if (!remove) cmd.bool("disabled", action === "disable");
+  const write = new Cmd(`:if ([:len [${match.build()}]]=1) do={`)
+    .raw(cmd.build())
+    .raw('; :put "changed" } else={ :put "skipped" }');
+  const reply = (await executeMikrotikCommand(write.build(), ctx)).trim();
+  if (reply === "skipped") return `Error: Static IPv6 route '${routeId}' not found.`;
+  if (reply !== "changed") return "Error: IPv6 route change unconfirmed. Refresh before retrying.";
+  if (!remove) match.raw("and").switch("disabled", action === "disable");
+  const count = await executeMikrotikCommand(`:put [:len [${match.build()}]]`, ctx);
+  if (count.trim() !== (remove ? "0" : "1"))
+    return "Error: IPv6 route readback did not match. Refresh before retrying.";
+  return `IPv6 route '${routeId}' ${action}d.`;
 }
 
 export const ipv6RouteTools: ToolModule = [
@@ -157,8 +164,12 @@ export const ipv6RouteTools: ToolModule = [
       if (a.exact_gateway) filters.push(`gateway=${quoted(a.exact_gateway)}`);
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
-      if (a.routing_table_filter)
-        filters.push(referenceCondition("routing-table", a.routing_table_filter));
+      if (a.routing_table_filter) {
+        if (await isRouterOS6(ctx)) {
+          if (a.routing_table_filter !== "main")
+            return "No IPv6 routes found matching the criteria.";
+        } else filters.push(referenceCondition("routing-table", a.routing_table_filter));
+      }
       if (a.distance_filter !== undefined)
         filters.push(`distance=${quoteValue(a.distance_filter)}`);
       if (a.static_only) filters.push("static=yes");
@@ -175,27 +186,20 @@ export const ipv6RouteTools: ToolModule = [
     title: "Get IPv6 Route Details",
     annotations: READ,
     description:
-      "Fetches full detail for a single IPv6 route (`/ipv6 route print detail`) by RouterOS `.id` or destination prefix — " +
-      "use when you need all attributes of one specific route rather than the full table. " +
-      "For the complete route table use list_ipv6_routes. For the IPv4 equivalent use get_route. " +
-      "Accepts a `.id` (e.g. '*1', obtained from list_ipv6_routes) or a destination prefix string; " +
-      "tries `.id` first then falls back to a dst-address match. Returns the route's detail block.",
+      "Read /ipv6 route detail by stable .id from list_ipv6_routes or by destination prefix. " +
+      "A prefix can match multiple routes. For IPv4 use get_route.",
     inputSchema: {
       route_id: z.string().describe("RouterOS .id (e.g. '*1') or the destination prefix"),
     },
     async handler(a, ctx) {
       ctx.info(`Getting IPv6 route details: route_id=${a.route_id}`);
-      let result = await executeMikrotikCommand(
-        `/ipv6 route print detail where .id=${quoted(a.route_id)}`,
-        ctx,
-      );
-      if (isEmpty(result)) {
-        result = await executeMikrotikCommand(
-          `/ipv6 route print detail where dst-address=${quoted(a.route_id)}`,
-          ctx,
-        );
-      }
-      return isEmpty(result)
+      // Quoted lowercase IDs miss on 6.49.18 and 7.17.2. Preserve CIDRs as strings.
+      const cmd = new Cmd("/ipv6 route print detail where");
+      if (rowId.safeParse(a.route_id).success) cmd.set(".id", a.route_id);
+      else cmd.raw(`dst-address=${quoted(a.route_id)}`);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (hasConsoleError(result)) return "Error: Unable to read IPv6 routes.";
+      return emptyRoutePrint(result)
         ? `IPv6 route '${a.route_id}' not found.`
         : `IPV6 ROUTE DETAILS:\n\n${result}`;
     },
@@ -213,22 +217,10 @@ export const ipv6RouteTools: ToolModule = [
       "Verifies the route exists before removal and returns an error if not found. " +
       "Dynamic routes injected by routing protocols cannot be removed this way.",
     inputSchema: {
-      route_id: z.string().describe("RouterOS .id, e.g. '*5'"),
+      route_id: rowId,
     },
     async handler(a, ctx) {
-      ctx.info(`Removing IPv6 route: route_id=${a.route_id}`);
-      const count = await executeMikrotikCommand(
-        `/ipv6 route print count-only where .id=${quoted(a.route_id)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `IPv6 route '${a.route_id}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 route remove [find .id=${quoted(a.route_id)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove IPv6 route: ${result}`;
-      return `IPv6 route '${a.route_id}' removed successfully.`;
+      return changeIpv6Route(a.route_id, "remove", ctx);
     },
   }),
 
@@ -241,9 +233,9 @@ export const ipv6RouteTools: ToolModule = [
       "makes the route active and eligible for forwarding decisions again without recreating it. " +
       "To suppress it without deleting it use disable_ipv6_route. " +
       "Obtain the `.id` from list_ipv6_routes. Returns a confirmation string.",
-    inputSchema: { route_id: z.string() },
+    inputSchema: { route_id: rowId },
     async handler(a, ctx) {
-      return setIpv6RouteDisabled(a.route_id, false, ctx);
+      return changeIpv6Route(a.route_id, "enable", ctx);
     },
   }),
 
@@ -256,9 +248,9 @@ export const ipv6RouteTools: ToolModule = [
       "suppresses the route from the forwarding table without deleting it, preserving its config for later re-activation. " +
       "To re-activate it use enable_ipv6_route. To permanently delete it use remove_ipv6_route. " +
       "Obtain the `.id` from list_ipv6_routes. Returns a confirmation string.",
-    inputSchema: { route_id: z.string() },
+    inputSchema: { route_id: rowId },
     async handler(a, ctx) {
-      return setIpv6RouteDisabled(a.route_id, true, ctx);
+      return changeIpv6Route(a.route_id, "disable", ctx);
     },
   }),
   defineTool({
@@ -303,13 +295,16 @@ export const ipv6RouteTools: ToolModule = [
 
       const cmd = new Cmd("/ipv6 route set").set("numbers", a.id);
       const before = cmd.build();
-      const legacy = a.type !== undefined && (await isRouterOS6(ctx));
-      if (legacy) cmd.set("type", a.type!);
-      else cmd.raw(routeTypeArg(a.type, true));
+      const legacy = await isRouterOS6(ctx);
+      if (legacy) {
+        const issue = legacyIpv6RouteError(a);
+        if (issue) return issue;
+        if (a.type) cmd.set("type", a.type);
+      } else cmd.raw(routeTypeArg(a.type, true));
       cmd.bool("suppress-hw-offload", a.suppress_hw_offload);
       if (a.dst_address !== undefined) cmd.set("dst-address", a.dst_address);
       if (a.gateway !== undefined) cmd.set("gateway", a.gateway);
-      if (a.routing_table !== undefined) cmd.set("routing-table", a.routing_table);
+      if (!legacy && a.routing_table !== undefined) cmd.set("routing-table", a.routing_table);
       if (a.pref_src !== undefined) cmd.set("pref-src", a.pref_src);
       if (a.distance !== undefined) cmd.set("distance", a.distance);
       if (a.scope !== undefined) cmd.set("scope", a.scope);
@@ -319,17 +314,18 @@ export const ipv6RouteTools: ToolModule = [
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
       cmd.unset(a.unset);
-      if (cmd.build() === before) return "Error: No changes requested.";
+      if (cmd.build() === before && !a.routing_table) return "Error: No changes requested.";
       const check = new Cmd("/ipv6 route print count-only where")
         .set(".id", a.id)
         .raw("and static=yes");
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Row missing or inaccessible.";
+      if (cmd.build() === before) return "IPv6 route already uses the main table on RouterOS 6.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
       if (a.type !== undefined) {
         check.raw("and");
-        if (legacy) check.set("type", a.type);
+        if (legacy) check.raw("(type=unicast or !type)");
         else check.switch("blackhole", a.type === "blackhole");
       }
       if (a.suppress_hw_offload !== undefined)

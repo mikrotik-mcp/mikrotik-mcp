@@ -606,6 +606,15 @@ update_script update_wireguard_peer
     .trim()
     .split(/\s+/),
 )("%s stops after the existence check when the target is missing", async (name) => {
+  if (name === "remove_ipv6_route") {
+    command.mockResolvedValue("skipped");
+    expect(await reply(name)).toMatch(/not found/i);
+    expect(command).toHaveBeenCalledOnce();
+    expect(command.mock.calls[0][0]).toMatch(
+      /:if .*\[\/ipv6 route find where \.id=\*[0-9a-f]+ and static=yes\]\]=1\) do=\{ \/ipv6 route remove numbers=/i,
+    );
+    return;
+  }
   command.mockResolvedValue(
     [
       "remove_netwatch",

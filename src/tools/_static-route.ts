@@ -38,6 +38,19 @@ interface AddRouteArgs {
   route_tag?: number;
 }
 
+/** RouterOS 6 has only the main IPv6 table and no blackhole type. */
+export function legacyIpv6RouteError(a: Partial<AddRouteArgs> & { unset?: string[] }) {
+  if (a.routing_table !== undefined && a.routing_table !== "main")
+    return "Error: RouterOS 6 IPv6 routes only support the main table.";
+  if (a.type === "blackhole") return "Error: RouterOS 6 lacks IPv6 blackhole routes.";
+  if (
+    a.pref_src !== undefined ||
+    a.vrf_interface !== undefined ||
+    a.unset?.some((k) => k === "pref-src" || k === "vrf-interface")
+  )
+    return "Error: RouterOS 6 IPv6 routes lack pref-src and vrf-interface.";
+}
+
 /** Include hidden route overrides and keep the host prefix length in the confirmation. */
 export async function readStaticRoute(ctx: ToolContext, path: string, id: string) {
   const get = new Cmd(`${path} get`).set("number", id);
@@ -113,7 +126,11 @@ export async function addStaticRoute(
     return "Error: Static IPv6 routes do not accept route-tag.";
   if (!a.copy_from && !a.gateway && a.type !== "blackhole" && !a.disabled)
     return "Error: Supply a gateway for a unicast route.";
-  const legacy = (!ipv6 || a.type !== undefined) && (await isRouterOS6(ctx));
+  const legacy = await isRouterOS6(ctx);
+  if (legacy && ipv6) {
+    const issue = legacyIpv6RouteError(a);
+    if (issue) return issue;
+  }
   const cmd = new Cmd(`${path} add`)
     .opt("copy-from", a.copy_from)
     .set("dst-address", a.dst_address)
@@ -121,7 +138,10 @@ export async function addStaticRoute(
     .opt("distance", a.distance)
     .opt("scope", a.scope)
     .opt("target-scope", a.target_scope)
-    .opt(legacy && !ipv6 ? "routing-mark" : "routing-table", a.routing_table ?? a.routing_mark)
+    .opt(
+      legacy ? "routing-mark" : "routing-table",
+      legacy && ipv6 ? undefined : (a.routing_table ?? a.routing_mark),
+    )
     .opt("comment", a.comment)
     .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined)
     .opt("vrf-interface", a.vrf_interface)

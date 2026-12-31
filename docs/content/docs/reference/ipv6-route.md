@@ -86,7 +86,7 @@ Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspec
 
 **Get IPv6 Route Details** · Risk: **read**
 
-Fetches full detail for a single IPv6 route (`/ipv6 route print detail`) by RouterOS `.id` or destination prefix — use when you need all attributes of one specific route rather than the full table. For the complete route table use list_ipv6_routes. For the IPv4 equivalent use get_route. Accepts a `.id` (e.g. '*1', obtained from list_ipv6_routes) or a destination prefix string; tries `.id` first then falls back to a dst-address match. Returns the route's detail block.
+Read /ipv6 route detail by stable .id from list_ipv6_routes or by destination prefix. A prefix can match multiple routes. For IPv4 use get_route.
 
 | Parameter  | Required | Definition                                                             |
 | ---------- | -------- | ---------------------------------------------------------------------- |
@@ -98,9 +98,9 @@ Fetches full detail for a single IPv6 route (`/ipv6 route print detail`) by Rout
 
 Permanently removes an IPv6 static route (`/ipv6 route remove`) by its RouterOS `.id`. For the IPv4 equivalent use remove_route. Obtain the `.id` (e.g. '*5') from list_ipv6_routes; use it instead of a destination prefix to avoid ambiguity when multiple routes share the same dst-address. Verifies the route exists before removal and returns an error if not found. Dynamic routes injected by routing protocols cannot be removed this way.
 
-| Parameter  | Required | Definition                                  |
-| ---------- | -------- | ------------------------------------------- |
-| `route_id` | Yes      | RouterOS .id, e.g. '*5' `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------- |
+| `route_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## enable_ipv6_route
 
@@ -108,9 +108,9 @@ Permanently removes an IPv6 static route (`/ipv6 route remove`) by its RouterOS 
 
 Enables a disabled IPv6 route (`/ipv6 route set disabled=no`) by its RouterOS `.id` — makes the route active and eligible for forwarding decisions again without recreating it. To suppress it without deleting it use disable_ipv6_route. Obtain the `.id` from list_ipv6_routes. Returns a confirmation string.
 
-| Parameter  | Required | Definition          |
-| ---------- | -------- | ------------------- |
-| `route_id` | Yes      | `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------- |
+| `route_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## disable_ipv6_route
 
@@ -118,9 +118,9 @@ Enables a disabled IPv6 route (`/ipv6 route set disabled=no`) by its RouterOS `.
 
 Disables an active IPv6 route (`/ipv6 route set disabled=yes`) by its RouterOS `.id` — suppresses the route from the forwarding table without deleting it, preserving its config for later re-activation. To re-activate it use enable_ipv6_route. To permanently delete it use remove_ipv6_route. Obtain the `.id` from list_ipv6_routes. Returns a confirmation string.
 
-| Parameter  | Required | Definition          |
-| ---------- | -------- | ------------------- |
-| `route_id` | Yes      | `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------- |
+| `route_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## update_ipv6_route
 
