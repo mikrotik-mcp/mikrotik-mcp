@@ -1125,6 +1125,14 @@ For [`/system ssh`](https://manual.mikrotik.com/docs/cli-reference/system/ssh/),
 - With `as_value`, read `exit-code` and `output`. A RouterOS command can return an error in the output even with a zero shell exit code.
 - To save output on the originating router, give an unused `output_to_file` path under an existing directory. The tool checks file creation. Inspect the file for remote errors because redirected output is absent from the reply. Check both endpoints before retrying an interrupted operation.
 
+### Run a command over RoMON
+
+For [`/tool romon ssh`](https://manual.mikrotik.com/docs/cli-reference/tool/romon/ssh/), call `test_ssh_from_device` with `operation: "romon-ssh"`. Supply the exact nonzero unicast RoMON ID in `address`, the remote `user` and an audit `reason`. The default command reads the remote identity. You can also supply `command` and an unused `output_to_file` on the originating router.
+
+Use an existing RoMON network, a configured SSH key and an SSH management session outside Safe Mode. Omit `port`, `vrf`, `src_address`, `password`, `as_value` and `known_hosts_ignore`. An interrupted session can leave the remote outcome unknown. Check the destination and file before retrying.
+
+CHR 7.25.3 and 7.26rc4 stored the RoMON peer key under the shared `::` entry in [known hosts](https://manual.mikrotik.com/docs/cli-reference/ip/ssh/known-hosts/). Verify the public key and fingerprint independently before provisioning that entry. Check for an existing key first. Replacing it could affect other RoMON connections. Supply `expected_fingerprint` to require a matching entry and enabled host validation without trusted subnet exemptions. The command never accepts a trust prompt. Older versions without known hosts cannot perform this check.
+
 ## SSH identities and local accounts
 
 Use `list_users` or `list_user_groups` with `show_ids=true` for the source `.id`. The `active_only` filter on `list_users` matches local accounts with a non-RADIUS session, including the account running the query.

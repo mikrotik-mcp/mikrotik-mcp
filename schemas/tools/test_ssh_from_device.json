@@ -5,12 +5,12 @@
   "properties": {
     "operation": {
       "default": "ssh-exec",
-      "description": "Select ssh for one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
+      "description": "Use ssh for IP or romon-ssh for a RoMON ID. Each runs one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
       "type": "string",
-      "enum": ["ssh-exec", "ssh"]
+      "enum": ["ssh-exec", "ssh", "romon-ssh"]
     },
     "address": {
-      "description": "Destination IP. Append %interface for link-local IPv6. Supply address or host.",
+      "description": "Destination IP or RoMON ID (unicast MAC) for romon-ssh. Append %interface for link-local IPv6. Supply address or host.",
       "type": "string",
       "minLength": 1
     },
@@ -20,7 +20,7 @@
       "minLength": 1
     },
     "port": {
-      "default": 22,
+      "description": "SSH port, default 22. Omit for RoMON.",
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
@@ -62,7 +62,7 @@
       "minLength": 1
     },
     "expected_fingerprint": {
-      "description": "Independently verified SHA256 server fingerprint in RouterOS known hosts.",
+      "description": "Independently verified SHA256 server fingerprint in RouterOS known hosts. RoMON checks the shared :: entry.",
       "type": "string",
       "pattern": "^SHA256:[A-Za-z0-9+/]{43}=?$"
     },

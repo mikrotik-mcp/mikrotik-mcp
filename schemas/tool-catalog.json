@@ -75690,19 +75690,19 @@
         "destructiveHint": true,
         "openWorldHint": true
       },
-      "description": "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec (default) or /system ssh (key and PTY required). Use the default identity check to test connectivity. A custom command can change the remote host. Prefer a key stored on the router. For password authentication verify and pin the server first with pin_router_ssh_host. For connections from the MCP host use test_ssh_to_device or test_ssh_to_host.",
+      "description": "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec (default), /system ssh or /tool romon ssh (terminal modes require a key and PTY). Use the default identity check to test connectivity. A custom command can change the remote host. Prefer a key stored on the router. For password authentication verify and pin the server first with pin_router_ssh_host. For connections from the MCP host use test_ssh_to_device or test_ssh_to_host.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "operation": {
             "default": "ssh-exec",
-            "description": "Select ssh for one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
+            "description": "Use ssh for IP or romon-ssh for a RoMON ID. Each runs one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
             "type": "string",
-            "enum": ["ssh-exec", "ssh"]
+            "enum": ["ssh-exec", "ssh", "romon-ssh"]
           },
           "address": {
-            "description": "Destination IP. Append %interface for link-local IPv6. Supply address or host.",
+            "description": "Destination IP or RoMON ID (unicast MAC) for romon-ssh. Append %interface for link-local IPv6. Supply address or host.",
             "type": "string",
             "minLength": 1
           },
@@ -75712,7 +75712,7 @@
             "minLength": 1
           },
           "port": {
-            "default": 22,
+            "description": "SSH port, default 22. Omit for RoMON.",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
@@ -75754,7 +75754,7 @@
             "minLength": 1
           },
           "expected_fingerprint": {
-            "description": "Independently verified SHA256 server fingerprint in RouterOS known hosts.",
+            "description": "Independently verified SHA256 server fingerprint in RouterOS known hosts. RoMON checks the shared :: entry.",
             "type": "string",
             "pattern": "^SHA256:[A-Za-z0-9+/]{43}=?$"
           },

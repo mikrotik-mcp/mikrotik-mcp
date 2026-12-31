@@ -104,18 +104,52 @@ const check = async (input: Record<string, unknown>) =>
   call(outbound.name, z.object(outbound.inputSchema!).parse({ user: "operator", ...input }));
 const address = "192.0.2.2";
 const fp = `SHA256:${"A".repeat(43)}`;
+const terminalReply = (body: string, complete = true) =>
+  mocks.command.mockImplementationOnce(async (_cmd, _ctx, { sshPtyEnd: end }) => {
+    const start = end.replace(/-end$/, "-begin");
+    const tail = complete ? `${end}\r\nprivate prompt` : "";
+    return `private banner\r\n\u001B[9999B${start}\r\n\u001B7\u001B8${body}\r\r\n${tail}`;
+  });
+test("RoMON SSH uses the exact ID, shared host pin and no IP-only switches", async () => {
+  const request = {
+    address: "02:00:AA:bb:00:01",
+    operation: "romon-ssh",
+    expected_fingerprint: fp,
+  };
+  for (const arg of [
+    { address },
+    { address: "00:00:00:00:00:00" },
+    { address: "01:00:00:00:00:01" },
+    { address: "02:00:00:00:00:01%lan" },
+    { port: 22 },
+    { src_address: address },
+    { vrf: "main" },
+    { known_hosts_ignore: false },
+    { as_value: true },
+    { password: "secret" },
+  ])
+    expect(await check({ ...request, ...arg })).toMatch(/^Error:/);
+  expect(mocks.command).not.toHaveBeenCalled();
+  terminalReply("name: labpeer\r\nWelcome back!");
+  expect(await check(request)).toContain("RoMON 02:00:AA:bb:00:01 (user operator)");
+  const raw = mocks.command.mock.calls[0][0];
+  expect(raw).toContain("/tool romon get enabled");
+  expect(raw).toContain("host=:: and fingerprint=");
+  expect(raw).toContain(
+    '/tool romon ssh address=02:00:AA:bb:00:01 user=operator command="/system identity print"',
+  );
+  expect(raw).not.toMatch(/ port=|known-hosts-ignore|as-value|\/system ssh/);
+  terminalReply("host key not trusted: private", false);
+  expect(await check(request)).toMatch(/^Error: RoMON host key not trusted/);
+  terminalReply("guard");
+  expect(await check(request)).toContain("SSH was not run");
+});
 test("ssh accepts only a complete terminal response and checks errors after return", async () => {
   const request = { address, operation: "ssh", expected_fingerprint: fp };
   for (const arg of [{ password: "secret" }, { known_hosts_ignore: false }, { as_value: false }])
     expect(await check({ ...request, ...arg })).toContain("require ssh-exec");
   expect(mocks.command).not.toHaveBeenCalled();
-  const reply = (body: string, complete = true) =>
-    mocks.command.mockImplementationOnce(async (_cmd, _ctx, { sshPtyEnd: end }) => {
-      const start = end.replace(/-end$/, "-begin");
-      const tail = complete ? `${end}\r\nprivate prompt` : "";
-      return `private banner\r\n\u001B[9999B${start}\r\n\u001B7\u001B8${body}\r\r\n${tail}`;
-    });
-  reply("name: labpeer\r\r\nWelcome back!");
+  terminalReply("name: labpeer\r\r\nWelcome back!");
   const out = await check(request);
   expect(out).toContain("exit code unavailable");
   expect(out).toMatch(/name: labpeer$/);
@@ -126,13 +160,13 @@ test("ssh accepts only a complete terminal response and checks errors after retu
   );
   expect(raw).toContain(`fingerprint=${fp}`);
   expect(raw).not.toMatch(/known-hosts-ignore|as-value/);
-  reply("input does not match any value of value-name\r\nWelcome back!");
+  terminalReply("input does not match any value of value-name\r\nWelcome back!");
   expect(await check(request)).toMatch(/^Error: Remote SSH/);
   for (const body of ["guard", "Welcome back!", "no return"]) {
-    reply(body);
+    terminalReply(body);
     expect(await check(request)).toMatch(/^Error:/);
   }
-  reply("name: labpeer\r\nWelcome back!", false);
+  terminalReply("name: labpeer\r\nWelcome back!", false);
   expect(await check(request)).toContain("unconfirmed");
 });
 test("ssh-exec checks the actual route, pin and destination file before sending", async () => {

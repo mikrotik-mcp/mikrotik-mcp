@@ -284,9 +284,13 @@ test("coverage separates fixed lab limits from configurable inputs without runni
       arguments: ["filter", "show-frame", "pcap-file", "stream-address"],
     },
     { path: "/system/ssh-exec", arguments: ["address", "known-hosts-ignore"] },
+    {
+      path: "/tool/romon/ssh",
+      arguments: ["address", "user", "command", "output-to-file", "port", "known-hosts-ignore"],
+    },
   ];
   const { report, mapped } = await json("audit_routeros_coverage", { operations });
-  expect(mapped).toBe(5);
+  expect(mapped).toBe(6);
   expect(report[0].tools).toEqual([{ name: lab, source: "dedicated", fixed_arguments: fixed }]);
   expect(report[0].unmapped_arguments).toEqual(["interface", "stream", "mbps"]);
   for (const copy of report.slice(1, 3)) {
@@ -302,6 +306,8 @@ test("coverage separates fixed lab limits from configurable inputs without runni
   expect(report[3].tools[0].fixed_arguments).toEqual(["show-frame"]);
   expect(report[3].unmapped_arguments).toEqual(["pcap-file", "stream-address"]);
   expect(report[4].tools[0].fixed_arguments).toEqual(["known-hosts-ignore"]);
+  expect(report[5].tools).toEqual([{ name: "test_ssh_from_device", source: "dedicated" }]);
+  expect(report[5].unmapped_arguments).toEqual(["port", "known-hosts-ignore"]);
   const scoped = await json("audit_routeros_coverage", { operations, include_arguments: false });
   expect(scoped.report[0].tools[0]).not.toHaveProperty("fixed_arguments");
   const diff = await json("diff_routeros_capabilities", {

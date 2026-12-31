@@ -8,7 +8,7 @@
  *   • test_ssh_to_host    — the MCP HOST connects to an ARBITRARY host:port
  *                           with supplied credentials (pre-flight before adding).
  *   • test_ssh_from_device — a RouterOS DEVICE connects OUT to a remote host
- *                           using its own SSH client (`/system ssh-exec` or `/system ssh`).
+ *                           using its own SSH client (`/system ssh-exec`, `/system ssh` or `/tool romon ssh`).
  *
  * The first two open a real SSH connection from the Bun process running this
  * MCP server (not via the device command channel); the third runs on the device.
@@ -16,7 +16,7 @@
 import { stripVTControlCharacters } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { isIP } from "node:net";
-import { peerAddress, sshFingerprint } from "../core/schema";
+import { adapterMac, peerAddress, sshFingerprint, unicastMac } from "../core/schema";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { ordinaryFile, scopedProbe, sshHostChecks } from "./network-tools";
 import { redactSecrets } from "../utils/redact-secrets";
@@ -137,30 +137,38 @@ export const sshTestTools: ToolModule = [
     title: "Test SSH Outbound From a RouterOS Device",
     annotations: { ...DANGEROUS, openWorldHint: true },
     description:
-      "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec (default) or /system ssh (key and PTY required). " +
+      "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec (default), /system ssh or /tool romon ssh (terminal modes require a key and PTY). " +
       "Use the default identity check to test connectivity. A custom command can change the remote host. " +
       "Prefer a key stored on the router. For password authentication verify and pin the server first with pin_router_ssh_host. " +
       "For connections from the MCP host use test_ssh_to_device or test_ssh_to_host.",
     inputSchema: {
       operation: z
-        .enum(["ssh-exec", "ssh"])
+        .enum(["ssh-exec", "ssh", "romon-ssh"])
         .default("ssh-exec")
         .describe(
-          "Select ssh for one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
+          "Use ssh for IP or romon-ssh for a RoMON ID. Each runs one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
         ),
       address: z
         .string()
         .trim()
         .min(1)
         .optional()
-        .describe("Destination IP. Append %interface for link-local IPv6. Supply address or host."),
+        .describe(
+          "Destination IP or RoMON ID (unicast MAC) for romon-ssh. Append %interface for link-local IPv6. Supply address or host.",
+        ),
       host: z
         .string()
         .trim()
         .min(1)
         .optional()
         .describe("Existing alias for address. Also accepts a host name."),
-      port: z.number().int().min(1).max(65535).default(22),
+      port: z
+        .number()
+        .int()
+        .min(1)
+        .max(65535)
+        .optional()
+        .describe("SSH port, default 22. Omit for RoMON."),
       user: z.string().trim().min(1).describe("Username on the remote host"),
       command: z
         .string()
@@ -185,7 +193,9 @@ export const sshTestTools: ToolModule = [
         ),
       expected_fingerprint: sshFingerprint
         .optional()
-        .describe("Independently verified SHA256 server fingerprint in RouterOS known hosts."),
+        .describe(
+          "Independently verified SHA256 server fingerprint in RouterOS known hosts. RoMON checks the shared :: entry.",
+        ),
       known_hosts_ignore: z
         .literal(false)
         .optional()
@@ -201,7 +211,11 @@ export const sshTestTools: ToolModule = [
         .describe("Return exit-code and output as structured fields."),
     },
     async handler(a, ctx) {
-      const terminal = a.operation === "ssh";
+      const romon = a.operation === "romon-ssh";
+      const terminal = romon || a.operation === "ssh";
+      if (romon && (a.port !== undefined || a.src_address || a.vrf))
+        return "Error: RoMON SSH does not accept port, src_address or vrf.";
+      const port = romon ? undefined : (a.port ?? 22);
       if (
         terminal &&
         (a.password || a.known_hosts_ignore !== undefined || a.as_value !== undefined)
@@ -212,7 +226,9 @@ export const sshTestTools: ToolModule = [
         return "Error: Supply one SSH destination in address or host.";
       const [host = "", zone, ...extra] = address.split("%");
       const family = isIP(host);
-      if (!family && !z.hostname().safeParse(host).success)
+      if (romon && (!adapterMac.safeParse(address).success || !unicastMac(address)))
+        return "Error: Supply the exact nonzero unicast RoMON ID as a MAC address.";
+      if (!romon && !family && !z.hostname().safeParse(host).success)
         return "Error: Invalid SSH destination.";
       if (
         extra.length ||
@@ -224,15 +240,17 @@ export const sshTestTools: ToolModule = [
         return "Error: SSH source and destination IP families must match.";
       if (a.password && !a.expected_fingerprint)
         return "Error: Password authentication requires a verified host fingerprint.";
-      if (a.expected_fingerprint && !family)
+      if (a.expected_fingerprint && !family && !romon)
         return "Error: Use a pinned IP address with expected_fingerprint.";
       const legacy = a.vrf ? await isRouterOS6(ctx) : false;
       if (legacy && a.vrf !== "main")
         return "Error: RouterOS 6 only supports main for outbound SSH.";
+      // RouterOS 7.25 and 7.26 store RoMON host keys under ::, independently of the RoMON ID.
       const checks =
         a.expected_fingerprint || a.known_hosts_ignore === false
-          ? sshHostChecks(host, a.expected_fingerprint)
+          ? sshHostChecks(romon ? "::" : host, a.expected_fingerprint)
           : [];
+      if (romon) checks.push("([/tool romon get enabled]=true)");
       const file = a.output_to_file;
       if (file) {
         const slash = file.lastIndexOf("/");
@@ -245,9 +263,9 @@ export const sshTestTools: ToolModule = [
         const dest = new Cmd("/file find where").set("name", file);
         checks.push(`([:len [${dest.build()}]]=0)`);
       }
-      const cmd = new Cmd(terminal ? "/system ssh" : "/system ssh-exec")
+      const cmd = new Cmd(romon ? "/tool romon ssh" : terminal ? "/system ssh" : "/system ssh-exec")
         .set("address", address)
-        .set("port", a.port)
+        .opt("port", port)
         .set("user", a.user)
         .set("command", a.command)
         .opt("src-address", a.src_address)
@@ -289,6 +307,8 @@ export const sshTestTools: ToolModule = [
           // RouterOS 6 prefixes the first line with cursor controls.
           const first = lines.findIndex((line) => line.endsWith(start));
           const last = lines.indexOf(end);
+          if (romon && first >= 0 && last < 0 && raw.includes("host key not trusted:"))
+            return "Error: RoMON host key not trusted. Verify the peer key independently and check the :: entry in known hosts.";
           if (first < 0 || last <= first)
             return "Error: SSH terminal result unconfirmed. Check the remote state before retrying.";
           result = stripVTControlCharacters(
@@ -299,6 +319,8 @@ export const sshTestTools: ToolModule = [
               .replaceAll("\u001B8", ""),
           ).trim();
         } else result = (await executeMikrotikCommand(guarded, ctx)).trim();
+        if (romon && result === "guard")
+          return "Error: Check RoMON enablement, host key and unused file path. SSH was not run.";
         if (result === "guard")
           return "Error: Check host validation, fingerprint and unused file path. SSH was not run.";
         if (result.startsWith("error: use the exact")) return `Error: ${result.slice(7)}`;
@@ -335,7 +357,8 @@ export const sshTestTools: ToolModule = [
             return "Error: SSH output file is unconfirmed. Inspect the router before retrying.";
         }
         if (a.as_value) return JSON.stringify({ "exit-code": Number(code), output });
-        return `${terminal ? "SSH (exit code unavailable)" : "SSH-exec"} FROM this device to ${address}:${a.port} (user ${a.user}):\n\n${file ? `Output saved to ${file}. Check the file for remote errors.` : output || "Exit code 0, no output."}`;
+        const target = romon ? `RoMON ${address}` : `${address}:${port}`;
+        return `${terminal ? "SSH (exit code unavailable)" : "SSH-exec"} FROM this device to ${target} (user ${a.user}):\n\n${file ? `Output saved to ${file}. Check the file for remote errors.` : output || "Exit code 0, no output."}`;
       } catch {
         return "Error: SSH result unconfirmed. Check host trust, authentication, routing and remote state before retrying.";
       }

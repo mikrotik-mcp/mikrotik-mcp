@@ -4081,6 +4081,7 @@ export const dedicatedOperations = new Map<string, string>([
   ]),
   ["/tool/netinstall/devices/install", "request_routeros_installation"],
   ["/system/package/downgrade", "request_routeros_installation"],
+  ["/tool/romon/ssh", "test_ssh_from_device"],
   ["/tool/romon/print", "get_romon"],
   ["/tool/romon/set", "update_romon"],
   ["/tool/romon/port/add", "add_romon_port"],

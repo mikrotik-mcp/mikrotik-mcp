@@ -145,7 +145,7 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
-  if (/\/system ssh(?:-exec)? /.test(text) && text.includes(" command="))
+  if (/\/(?:system ssh(?:-exec)?|tool romon ssh) /.test(text) && text.includes(" command="))
     return "/system ssh [remote request omitted]";
   if (text.includes("wg-import") && text.includes("config-string="))
     return "/interface wireguard wg-import [profile omitted]";

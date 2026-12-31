@@ -241,6 +241,8 @@ export function resetToolGatewayCache(): void {
 
 /** Never drop a selector or filter from a CLI example and suggest an unfiltered print. */
 function inventoryExamples(name: string, query: string): InvocationExample[] {
+  if (name === "test_ssh_from_device" && /^\/tool[ /\t]+romon[ /\t]+ssh$/i.test(query.trim()))
+    return [{ operation: "romon-ssh", address: "<RoMON ID>", user: "<user>", reason: "<reason>" }];
   if (name === "test_ssh_from_device" && /^\/system[ /\t]+ssh$/i.test(query.trim()))
     return [{ operation: "ssh", address: "<address>", user: "<user>", reason: "<reason>" }];
   if (name === "write_log_message") {

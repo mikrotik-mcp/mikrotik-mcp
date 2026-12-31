@@ -105,6 +105,9 @@ test.each([true, false])(
     expect(
       redactSecrets(':put "begin"; /system ssh user=operator command="private"'),
     ).not.toContain("private");
+    expect(
+      redactSecrets(':put "begin"; /tool romon ssh user=operator command="private"'),
+    ).not.toContain("private");
     expect(redactSecrets('/system ssh-exec address=192.0.2.2 command="private"')).not.toContain(
       "private",
     );
