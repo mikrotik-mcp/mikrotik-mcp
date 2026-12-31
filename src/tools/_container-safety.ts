@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { exactByteCount } from "../core/routeros-parse";
+import { isRouterOS7172 } from "../core/routeros-v6";
 import { peekCapabilities } from "../core/capability-cache";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
@@ -53,6 +54,7 @@ export function containerColumns(ctx: ToolContext) {
   const version = peekCapabilities(ctx.device)?.version;
   if (version?.major === 7 && version.minor < 25) {
     const base = "name,tag,interface,arch,root-dir,hostname,dns,logging,start-on-boot,comment";
+    if (isRouterOS7172(version)) return `${base},status,envlist,mounts`;
     return version.minor >= 21 ? `${base},mountlists,envlists` : `${base},mounts`;
   }
   return "name,tag,interface,arch,os,root-dir,layer-dir,file,image-id,remote-image,mountlists,envlists,hostname,domain-name,dns,default-dns,logging,start-on-boot,stop-on-unhealthy,check-certificate,privileged,stop-time,stop-signal,restart-policy,restart-interval,restart-max-count,restart-count,cpu-list,cpu-usage,memory-high,memory-max,memory-current,swap-max,swap-current,shm-size,container-size,data-size,healthcheck-interval,healthcheck-timeout,healthcheck-retries,healthcheck-start-period,healthcheck-start-interval,comment";

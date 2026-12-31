@@ -2335,12 +2335,21 @@ export const statusOnlyFlags: Readonly<Record<string, readonly string[]>> = {
 export const legacyMemoryFields =
   "name,object-size,objects,pages,procid,unused,used,page-cell-count,page-slack,unused-objects";
 
-/** Discovery spans both memory layouts. The device version selects the permitted columns at execution. */
+// Native 7.17.2 names omit command text, environment contents and registry URLs.
+export const containerFields7172: Readonly<Record<string, string>> = {
+  "/container":
+    "name,status,interface,arch,tag,envlist,mounts,domain-name,dns,start-on-boot,stop-signal,root-dir,user,hostname,logging,os,file,workdir",
+  "/container/envs": "name",
+  "/container/mounts": "name,src,dst",
+  "/container/config": "layer-dir,tmpdir,ram-high",
+};
+
+/** Discover both layouts offline. The device version selects the permitted columns at execution. */
 export function lookupColumns(menu: string, fields: string) {
   const keys = fields.split(",");
-  return menu === "/routing/stats/memory"
-    ? [...new Set([...keys, ...legacyMemoryFields.split(",")])]
-    : keys;
+  const previous =
+    menu === "/routing/stats/memory" ? legacyMemoryFields : containerFields7172[menu];
+  return previous ? [...new Set([...keys, ...previous.split(",")])] : keys;
 }
 
 export const tableQueryFields = {
@@ -2598,6 +2607,7 @@ export const tableQueryFields = {
   "/interface/wireless/registration-table": `${tableSummaryFields["/interface/wireless/registration-table"]},802.1x-port-enabled,ack-timeout,ap-tx-limit,authentication-type,client-tx-limit,compression,distance,encryption,evm-ch0,evm-ch1,evm-ch2,evm-ch3,framing-current-size,framing-limit,framing-mode,group-encryption,last-ip,management-protection,nstreme,nstreme-plus,p-throughput,routeros-version,signal-strength-ch0,signal-strength-ch1,signal-strength-ch2,signal-strength-ch3,strength-at-rates,tdma-retx,tdma-rx-size,tdma-timing-offset,tdma-tx-size,tdma-winfull,tx-evm-ch0,tx-evm-ch1,tx-evm-ch2,tx-evm-ch3,tx-rate-set,tx-signal-strength,tx-signal-strength-ch0,tx-signal-strength-ch1,tx-signal-strength-ch2,tx-signal-strength-ch3,vlan-id,wmm-enabled,wmm-ps-enabled`,
   "/interface/wireless/security-profiles": `${tableSummaryFields["/interface/wireless/security-profiles"]},authentication-types,disable-pmkid,eap-methods,group-ciphers,group-key-update,interim-update,management-protection,radius-called-format,radius-eap-accounting,radius-mac-accounting,radius-mac-authentication,radius-mac-caching,radius-mac-format,radius-mac-mode,static-algo-0,static-algo-1,static-algo-2,static-algo-3,static-sta-private-algo,tls-certificate,tls-mode,unicast-ciphers`,
   "/interface/wireless/wds": `${tableSummaryFields["/interface/wireless/wds"]},arp,arp-timeout,disable-running-check,l2mtu,wds-address`,
+  "/app": `${tableSummaryFields["/app"]},app-size,category,check-update-result,cpu-usage,custom,data-size,default-network,from-app-store,memory-current,required-hw-devices,required-mounts,swap-current`,
   "/app/network": `${tableSummaryFields["/app/network"]},external,allow-outgoing-access,bridge-interface,ip,used-ips`,
   "/certificate": `${tableSummaryFields["/certificate"]},acme-managed,authority,crl,expired,issued,smart-card-key,ca,ca-fingerprint,days-valid,digest-algorithm,invalid-after,invalid-before,key-type,key-usage,req-fingerprint,trust-store,acme-status,akid,skid`,
   "/certificate/builtin": `${tableSummaryFields["/certificate/builtin"]},key-size,key-type,key-usage,state`,
@@ -2607,7 +2617,7 @@ export const tableQueryFields = {
   "/cmr/alert": `${tableSummaryFields["/cmr/alert"]},action.http-method,fired`,
   "/cmr/device": `${tableSummaryFields["/cmr/device"]},controller,inactive,pending,remote-pending,stale,upgrade-available,alerts,allowed-versions,channel,connected-time,disconnected-since,minimum-version,packages,upgrade-rule,uptime`,
   "/cmr/upgrade/job": `${tableSummaryFields["/cmr/upgrade/job"]},disabled,fail-policy,order,packages,run-time`,
-  "/container": `${tableSummaryFields["/container"]},default-user,default-workdir,devices,domain-name,envlists,file,hostname,hosts,layer-dir,layers,mount,mountlists,root-dir,tag,tmpfs,user,workdir,download/extract failed,downloading/extracting,dynamic,healthy,starting,starting-with-healthcheck,stopped,stopping,unhealthy,check-certificate,check-update-result,container-size,cpu-list,data-size,default-dns,default-healthcheck-interval,default-healthcheck-retries,default-healthcheck-start-interval,default-healthcheck-start-period,default-healthcheck-timeout,default-stop-signal,dns,healthcheck-interval,healthcheck-retries,healthcheck-start-interval,healthcheck-start-period,healthcheck-timeout,ignore-remote-image-change,image-id,logging,memory-high,memory-max,os,privileged,restart-interval,restart-max-count,restart-policy,shm-size,start-on-boot,stop-on-unhealthy,stop-signal,stop-time,swap-current,swap-max`,
+  "/container": `${tableSummaryFields["/container"]},deleting,default-user,default-workdir,devices,domain-name,envlists,file,hostname,hosts,layer-dir,layers,mount,mountlists,root-dir,tag,tmpfs,user,workdir,download/extract failed,downloading/extracting,dynamic,healthy,starting,starting-with-healthcheck,stopped,stopping,unhealthy,check-certificate,check-update-result,container-size,cpu-list,data-size,default-dns,default-healthcheck-interval,default-healthcheck-retries,default-healthcheck-start-interval,default-healthcheck-start-period,default-healthcheck-timeout,default-stop-signal,dns,healthcheck-interval,healthcheck-retries,healthcheck-start-interval,healthcheck-start-period,healthcheck-timeout,ignore-remote-image-change,image-id,logging,memory-high,memory-max,os,privileged,restart-interval,restart-max-count,restart-policy,shm-size,start-on-boot,stop-on-unhealthy,stop-signal,stop-time,swap-current,swap-max`,
   "/dude/ros/address": `${tableSummaryFields["/dude/ros/address"]},broadcast,interface,netmask`,
   "/dude/ros/arp": `${tableSummaryFields["/dude/ros/arp"]},DHCP,published`,
   "/dude/ros/health": `${tableSummaryFields["/dude/ros/health"]},active-fan,active-fan2,battery,board-temperature1,board-temperature2,board-temperature3,cpu-overtemp-check,cpu-overtemp-startup-delay,cpu-overtemp-threshold,fan-mode,fan-on-threshold,fan-speed2,fan-switch,fan1-speed,fan2-speed,fan3-speed,fan4-speed,fan5-speed,fan6-speed,psu1-current,psu1-state,psu1-voltage,psu2-current,psu2-state,psu2-voltage,use-fan,use-fan2`,

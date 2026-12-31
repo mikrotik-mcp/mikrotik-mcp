@@ -24,7 +24,7 @@
       "type": "string"
     },
     "ram_high": {
-      "description": "Deprecated alias of memory_high; never sent as ram-high",
+      "description": "Alias of memory_high. RouterOS 7.17.2 uses ram-high and zero for unlimited.",
       "type": "string"
     },
     "username": {

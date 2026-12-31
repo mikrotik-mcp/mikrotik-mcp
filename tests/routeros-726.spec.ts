@@ -26,10 +26,11 @@ import {
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 const version = vi.hoisted(() => ({ major: 7, minor: 26, patch: 0, arch: "" }));
+const peek = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 vi.mock("../src/core/capability-cache", () => ({
   getCapabilities: async () => ({ version, arch: version.arch }),
-  peekCapabilities: () => ({ version }),
+  peekCapabilities: peek,
 }));
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
 const tools = new Map(moduleCatalog.flatMap((m) => m.tools).map((t) => [t.name, t]));
@@ -38,6 +39,7 @@ async function run(name: string, input: Record<string, unknown>) {
   return tool.handler(z.object(tool.inputSchema!).parse(input) as never, ctx);
 }
 beforeEach(() => {
+  peek.mockReset().mockReturnValue({ version });
   version.arch = "";
   version.minor = 26;
   version.patch = 0;
@@ -9132,6 +9134,111 @@ test("public queries preserve dedicated prints and expose only approved fields",
       );
     }
   }
+});
+
+test("app resource projections omit YAML, environment and credentials", async () => {
+  const menu = "/app";
+  const values = { ".id": "*1", custom: true, "from-app-store": false, "memory-current": 0 };
+  const row = { ...values, yaml: "private", secrets: "private", environment: "private" };
+  command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [row] }));
+  const reply = await run("read_routeros_table", {
+    menu,
+    fields: ["custom", "from-app-store", "memory-current", "cpu-usage", "swap-current"],
+  });
+  expect(JSON.parse(z.string().parse(reply)).rows).toEqual([values]);
+  expect(command.mock.calls[0]?.[0]).not.toMatch(/yaml|credentials|environment|secrets/);
+  version.minor = 25;
+  expect(await run("read_routeros_table", { menu, fields: ["check-update-result"] })).toContain(
+    "7.26",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("the first container read awaits the device version even with an empty capability cache", async () => {
+  peek.mockReturnValue(undefined);
+  version.minor = 17;
+  version.patch = 2;
+  command.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("status=extracting");
+  expect(await run("get_container", { id: "*A", runtime_fields: true })).toContain(
+    "status=extracting",
+  );
+  const read = command.mock.calls[1]?.[0];
+  expect(read).toContain('"status"');
+  expect(read).not.toMatch(/"running"|"image-id"|"env"|"cmd"/);
+});
+
+test("7.17.2 reads container status and group names without commands or environment contents", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  for (const [menu, field, value, hidden] of [
+    ["/container", "status", "extracting", "cmd"],
+    ["/container/envs", "name", "fixture", "value"],
+    ["/container/mounts", "name", "fixture", "comment"],
+  ] as const) {
+    const row = { ".id": "*1", [field]: value, [hidden]: "private" };
+    command.mockResolvedValue(JSON.stringify({ total: 1, rows: [row] }));
+    const result = await run("read_routeros_table", { menu, id: "*1", get_all: true });
+    expect(JSON.parse(z.string().parse(result)).values).toEqual({ [field]: value });
+    expect(command.mock.calls.at(-1)?.[0]).not.toContain(`"${hidden}"`);
+    expect(lookupSelection(`${menu}/get number=*1 value-name=${field}`)).toEqual({
+      tool: "read_routeros_table",
+      args: { menu, id: "*1", value_name: field },
+    });
+    expect(await run("read_routeros_table", { menu, fields: [field] })).toContain(value);
+    expect(await run("read_routeros_table", { menu, fields: ["disabled"] })).toMatch(/^Error:/);
+  }
+  command.mockClear();
+  await run("list_containers", { flag_filter: "running" });
+  expect(command.mock.calls[0]?.[0]).toBe("/container print where status=running");
+  await run("list_containers", {
+    name_filter: "lab",
+    tag_filter: "alpine",
+    status_filter: "extracting",
+  });
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'name~"lab" and tag~"alpine" and status~"extracting"',
+  );
+  expect(await run("list_containers", { flag_filter: "deleting" })).toContain("7.17.2");
+  version.minor = 25;
+  await run("list_containers", { flag_filter: "download/extract failed" });
+  expect(command.mock.calls[2]?.[0]).toContain('where $"download/extract failed"');
+  await run("list_containers", { flag_filter: "deleting" });
+  expect(command.mock.calls[3]?.[0]).toContain("where deleting=yes");
+});
+
+test("7.17.2 reads and verifies the router-wide ram-high limit in bytes", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const tool = "set_container_config";
+  const menu = "/container/config";
+  expect(await run(tool, { memory_max: "8M" })).toContain("7.17.2");
+  expect(await run(tool, { swap_max: "0" })).toContain("7.17.2");
+  expect(command).not.toHaveBeenCalled();
+  for (const [input, wire, bytes] of [
+    [{ ram_high: "unlimited" }, "0", "0"],
+    [{ memory_high: "16M" }, "16M", "16777216"],
+    [{ ram_high: "1.5MiB" }, "1572864", "1572864"],
+  ] as const) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("");
+    expect(await run(tool, input)).toContain("accepted");
+    expect(command.mock.calls[0]?.[0]).toBe(`/container config set ram-high=${wire}`);
+    expect(command.mock.calls[1]?.[0]).toContain(`[/container config get ram-high]=${bytes}`);
+  }
+  command.mockResolvedValueOnce('{"ram-high":0,"password":"private"}');
+  const result = await run("read_routeros_settings", { menu, get_all: true });
+  expect(JSON.parse(z.string().parse(result)).values).toEqual({ "ram-high": 0 });
+  command.mockResolvedValueOnce("value=0");
+  expect(await run("read_routeros_settings", { menu, value_name: "ram-high" })).toContain(
+    "ram-high",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("get value-name=ram-high");
+  expect(
+    await run("reset_routeros_properties", { menu, properties: { "memory-high": "16M" } }),
+  ).toContain("7.17.2");
 });
 
 test("select storage and container metadata without reading credentials or environment values", async () => {

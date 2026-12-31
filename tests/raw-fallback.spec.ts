@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { MikrotikConfigSchema } from "../src/config";
+import * as routerOS from "../src/core/routeros-v6";
 import { getConfig, setConfig } from "../src/core/runtime";
 import { registerTools, toolAccess } from "../src/core/registry";
 import { executeMikrotikCommand } from "../src/core/connector";
@@ -199,7 +200,13 @@ test("stored script checks compile without executing or exposing source", async 
   expect(await run("get_script", { name: "x", source_only: true })).toBe(":put 42");
   expect(auditOutput("get_script", {}, ":put 42", false)).not.toContain(":put 42");
 });
-test("container fields use a unique id and avoid environment values", async () => {
+test("container fields use a unique id and avoid environment values", async ({
+  onTestFinished,
+}) => {
+  const version = vi.spyOn(routerOS, "routerOSVersion").mockResolvedValue(null);
+  onTestFinished(() => {
+    version.mockRestore();
+  });
   exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("running=true");
   expect(await run("get_container", { name: "web", runtime_fields: true })).toBe("running=true");
   const cmd = exec.mock.calls[1]![0];

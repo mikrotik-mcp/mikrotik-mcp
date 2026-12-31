@@ -86915,7 +86915,7 @@
             "type": "string"
           },
           "flag_filter": {
-            "description": "Exact flag. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
+            "description": "Exact flag. On 7.17.2 use running, stopped or a status_filter. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
             "type": "string",
             "enum": [
               "running",
@@ -86926,6 +86926,8 @@
               "unhealthy",
               "starting-with-healthcheck",
               "downloading/extracting",
+              "download/extract failed",
+              "deleting",
               "dynamic"
             ]
           },
@@ -86994,7 +86996,7 @@
           },
           "runtime_fields": {
             "default": false,
-            "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
+            "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. On 7.17.2 read status, envlist and mounts with supported runtime fields. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
             "type": "boolean"
           }
         }
@@ -87668,7 +87670,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update router-wide registry/extraction/storage/memory settings and read back. Use verified storage and HTTPS registry; may affect other workloads. memory_high is a soft threshold. ram_high is a compatibility input alias for the same RouterOS memory-high property.",
+      "description": "Update router-wide registry/extraction/storage/memory settings and read back. Use verified storage and HTTPS registry; may affect other workloads. memory_high is a soft threshold. Use memory_high or ram_high. The tool selects ram-high on RouterOS 7.17.2 and memory-high on current releases.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -87694,7 +87696,7 @@
             "type": "string"
           },
           "ram_high": {
-            "description": "Deprecated alias of memory_high; never sent as ram-high",
+            "description": "Alias of memory_high. RouterOS 7.17.2 uses ram-high and zero for unlimited.",
             "type": "string"
           },
           "username": {

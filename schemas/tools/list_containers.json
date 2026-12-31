@@ -24,7 +24,7 @@
       "type": "string"
     },
     "flag_filter": {
-      "description": "Exact flag. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
+      "description": "Exact flag. On 7.17.2 use running, stopped or a status_filter. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
       "type": "string",
       "enum": [
         "running",
@@ -35,6 +35,8 @@
         "unhealthy",
         "starting-with-healthcheck",
         "downloading/extracting",
+        "download/extract failed",
+        "deleting",
         "dynamic"
       ]
     },

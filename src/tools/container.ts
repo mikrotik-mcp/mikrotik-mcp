@@ -6,12 +6,13 @@ import { peerHost, tlsProbe, tlsReport } from "./_container-tls";
 import { dependencyProbe, dependencyReport } from "./_container-dependency";
 import { diagnosticPath, fileProbe, fileReport } from "./_container-file";
 import { memoryProbe, memoryReport } from "./_container-memory";
-import { routerOSVersion } from "../core/routeros-v6";
+import { routerOSVersion, isRouterOS7172 } from "../core/routeros-v6";
+import { containerFields7172 } from "../core/routeros-menus";
 import { terse, tersePrint } from "./_terse";
 import { wholeSecondTimer, wholeMillisecondTimer, interfaceName } from "../core/schema";
 import { z } from "zod";
 import { addSelectors } from "./_create-rule";
-import { Cmd, quoted, quoteValue } from "../core/routeros";
+import { Cmd, quoted } from "../core/routeros";
 import {
   DANGEROUS,
   READ,
@@ -757,11 +758,13 @@ const deviceTools: ToolModule = [
           "unhealthy",
           "starting-with-healthcheck",
           "downloading/extracting",
+          "download/extract failed",
+          "deleting",
           "dynamic",
         ])
         .optional()
         .describe(
-          "Exact flag. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
+          "Exact flag. On 7.17.2 use running, stopped or a status_filter. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
         ),
       status_filter: z
         .string()
@@ -775,10 +778,20 @@ const deviceTools: ToolModule = [
         if (a.name_filter !== undefined) return "Error: Choose exact_name or name_filter.";
         filters.push(`name=${quoted(a.exact_name)}`);
       }
-      if (a.name_filter !== undefined) filters.push(`name~${quoteValue(a.name_filter)}`);
-      if (a.tag_filter !== undefined) filters.push(`tag~${quoteValue(a.tag_filter)}`);
-      if (a.status_filter !== undefined) filters.push(`status~${quoteValue(a.status_filter)}`);
-      if (a.flag_filter) filters.push(`${a.flag_filter}=yes`);
+      if (a.name_filter !== undefined) filters.push(`name~${quoted(a.name_filter)}`);
+      if (a.tag_filter !== undefined) filters.push(`tag~${quoted(a.tag_filter)}`);
+      if (a.status_filter !== undefined) filters.push(`status~${quoted(a.status_filter)}`);
+      const version =
+        a.flag_filter || a.detail || a.terse ? await routerOSVersion(ctx.device) : null;
+      if (a.flag_filter) {
+        if (isRouterOS7172(version)) {
+          if (a.flag_filter !== "running" && a.flag_filter !== "stopped")
+            return "Error: On RouterOS 7.17.2 use status_filter for other lifecycle states.";
+          filters.push(`status=${a.flag_filter}`);
+        } else if (a.flag_filter === "download/extract failed")
+          filters.push(new Cmd("").switch(a.flag_filter, true).build().trim());
+        else filters.push(`${a.flag_filter}=yes`);
+      }
       const where = filters.length ? ` where ${filters.join(" and ")}` : "";
       if (a.memory_only) {
         if (a.terse || a.detail) return "Error: Choose memory_only, detail or terse.";
@@ -830,11 +843,12 @@ const deviceTools: ToolModule = [
         .boolean()
         .default(false)
         .describe(
-          "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
+          "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. On 7.17.2 read status, envlist and mounts with supported runtime fields. memory-current is usage in bytes where available. For missing counters see exec_container_command with the memory diagnostic on trusted images. dns lists explicit servers. default-dns lists the router defaults.",
         ),
     },
     async handler(a, ctx) {
       const id = await target(a, ctx);
+      const version = await routerOSVersion(ctx.device);
       if (a.runtime_fields) {
         const fields = [
           "name",
@@ -875,7 +889,10 @@ const deviceTools: ToolModule = [
           "domain-name",
           "hostname",
         ];
-        const cmd = new Cmd(`:foreach k in={${fields.map(quoted).join(";")}} do={`).raw(
+        const selected = isRouterOS7172(version)
+          ? containerFields7172["/container"]!.split(",")
+          : [...fields, "deleting"];
+        const cmd = new Cmd(`:foreach k in={${selected.map(quoted).join(";")}} do={`).raw(
           `:do { :local v [:tostr [/container get ${id} $k]]; :if (($k="memory-current") && ([:len $v]=0)) do={ :set v "<unavailable>" }; :put ($k."=".$v) } on-error={ :put ($k."=<unavailable>") } }`,
         );
         return redactContainerText(await containerRead(cmd.build(), ctx));
@@ -1039,7 +1056,7 @@ const deviceTools: ToolModule = [
     title: "Set Container Global Config",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update router-wide registry/extraction/storage/memory settings and read back. Use verified storage and HTTPS registry; may affect other workloads. memory_high is a soft threshold. ram_high is a compatibility input alias for the same RouterOS memory-high property.",
+      "Update router-wide registry/extraction/storage/memory settings and read back. Use verified storage and HTTPS registry; may affect other workloads. memory_high is a soft threshold. Use memory_high or ram_high. The tool selects ram-high on RouterOS 7.17.2 and memory-high on current releases.",
     inputSchema: {
       memory_max: z.string().trim().min(1).optional(),
       swap_max: z.string().trim().min(1).optional(),
@@ -1051,16 +1068,20 @@ const deviceTools: ToolModule = [
       ram_high: z
         .string()
         .optional()
-        .describe("Deprecated alias of memory_high; never sent as ram-high"),
+        .describe("Alias of memory_high. RouterOS 7.17.2 uses ram-high and zero for unlimited."),
       username: z.string().optional(),
       password: z.string().optional(),
     },
     async handler(a, ctx) {
       if (a.memory_high !== undefined && a.ram_high !== undefined)
         throw new Error("Choose memory_high or its ram_high alias, not both.");
+      const legacy = isRouterOS7172(await routerOSVersion(ctx.device));
+      if (legacy && (a.memory_max !== undefined || a.swap_max !== undefined))
+        return "Error: RouterOS 7.17.2 only supports ram-high for container memory.";
+      const high = legacy ? "ram-high" : "memory-high";
       const limits = {
         "memory-max": a.memory_max,
-        "memory-high": a.memory_high ?? a.ram_high,
+        [high]: a.memory_high ?? a.ram_high,
         "swap-max": a.swap_max,
       };
       const cmd = new Cmd("/container config set")
@@ -1069,7 +1090,7 @@ const deviceTools: ToolModule = [
         .opt("layer-dir", a.layer_dir)
         .opt("memory-max", containerLimit(limits["memory-max"]))
         .opt("swap-max", containerLimit(limits["swap-max"], true))
-        .opt("memory-high", containerLimit(limits["memory-high"]))
+        .opt(high, legacy && limits[high] === "unlimited" ? "0" : containerLimit(limits[high]))
         .opt("username", a.username)
         .opt("password", a.password)
         .build();

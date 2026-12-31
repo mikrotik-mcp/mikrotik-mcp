@@ -72,6 +72,17 @@ Use `read_routeros_table` for existing records. For example, read the [Bluetooth
 
 On CHR 7.17.2, omit Bluetooth scanner and advertiser PHY options, advertiser and advertisement `legacy`, LoRa filter `type` and MQTT last-will fields. For broker copies and resets the tool checks the live arguments before using the older syntax. Password checks still apply. CHR 7.25.3 and 7.26rc4 also support the newer fields. The IoT package alone does not supply radio measurements.
 
+### App and container resources
+
+Select `fields=["name","custom","from-app-store","cpu-usage","memory-current","swap-current","app-size","data-size"]` on `/app` with `read_routeros_table`. [RouterOS Apps](https://manual.mikrotik.com/docs/containers/apps/) can also report the category, default network, required mounts and hardware. A disabled app may have no live measurements. An empty reading does not establish zero usage. Use `check-update-result` on 7.26 or later.
+
+For [containers](https://manual.mikrotik.com/docs/cli-reference/container/), check the installed package and RouterOS version before choosing columns.
+
+- CHR 7.17.2 exposes `status`, `envlist` and `mounts`. For `/container/envs` and `/container/mounts` select `name` for the group. `list_containers` accepts `flag_filter="running"` or `"stopped"` and translates those to status comparisons. For other states use a regular expression such as `status_filter="^extracting$"`.
+- On 7.25.3 and 7.26rc4 use `envlists`, `mountlists` and lifecycle flags including `deleting` and `download/extract failed`. Select `list` for the group name. The environment values, probe output and container commands are excluded from public table reads.
+
+For a **router-wide** soft memory limit use `set_container_config` with `memory_high` or its alias `ram_high`. For example, `"16M"` sets 16,777,216 bytes. The tool verifies the stored byte count. On 7.17.2 it writes `ram-high` and translates `"unlimited"` to zero. Read `ram-high` with `read_routeros_settings` on `/container/config`. That version has no global `memory-max`, `swap-max` or configuration reset. On 7.25.3 and 7.26rc4 read `memory-high`.
+
 ### Health settings on x86
 
 RouterOS uses [two layouts for system health](https://manual.mikrotik.com/docs/cli-reference/system/health/). On x86, use `read_routeros_settings` with `menu="/system/health"` and `get_all=true` to see which sensors have readings. For one value, supply `value_name="cpu-temp"` or `value_name="state"` instead. Use `fields=["state","state-after-reboot"]` to compare current monitoring with the saved startup policy. A sensor can appear in completion even when the device has no reading.

@@ -43,6 +43,7 @@ import {
   tableQueryFields,
   lookupColumns,
   legacyMemoryFields,
+  containerFields7172,
   statusOnlyFlags,
   tableSummaryFields,
   defaultScripts,
@@ -78,6 +79,7 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
   "/system/resource/hardware": ["overcurrent"],
+  "/app": ["check-update-result"],
   "/container": ["check-update-result", "dynamic"],
   "/cmr/device": [
     "controller",
@@ -812,10 +814,12 @@ export const inventoryTools: ToolModule = [
       if (a.menu === "/system/health" && (await x86Health(ctx.device)))
         return "Error: x86 health has no sensor rows. Use read_routeros_settings with get_all or value_name.";
       const previous = legacyFields[a.menu];
+      const container = containerFields7172[a.menu];
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
       const version =
         previous ||
+        container ||
         early ||
         newer ||
         igmpTemplates ||
@@ -842,12 +846,15 @@ export const inventoryTools: ToolModule = [
       };
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
+      const nativeContainer = container && isRouterOS7172(version) ? container : undefined;
       const excluded = early && isRouterOS7172(version) ? early : undefined;
       const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
       if (unsupported) return `Error: RouterOS 7.17.2 lacks ${unsupported} on ${a.menu}.`;
       const supported = (field: string) =>
         (!older || !newer?.includes(field)) && !excluded?.includes(field);
-      const available = (legacyColumns ?? tableQueryFields[a.menu]).split(",").filter(supported);
+      const available = (nativeContainer ?? legacyColumns ?? tableQueryFields[a.menu])
+        .split(",")
+        .filter(supported);
       if (
         older &&
         newer &&
@@ -923,12 +930,14 @@ export const inventoryTools: ToolModule = [
       if (oid && a.order_by && a.order_scope !== "table")
         return "Error: Sort by ordinary table fields before paging OIDs with order_scope=table.";
       const summary = a.print_mode ? printSummaries[a.menu]?.[a.print_mode] : undefined;
+      const nativeSummary =
+        nativeContainer && (a.menu === "/container" ? "name,status,interface,arch" : "name");
       const selected = a.get_all
         ? available
         : [
             ...new Set(
               a.fields ??
-                (legacyColumns ?? summary ?? tableSummaryFields[a.menu])
+                (nativeSummary ?? legacyColumns ?? summary ?? tableSummaryFields[a.menu])
                   .split(",")
                   .filter(supported),
             ),
@@ -1508,16 +1517,20 @@ export const inventoryTools: ToolModule = [
         isRouterOS7172(await routerOSVersion(ctx.device))
       )
         return "Error: RouterOS 7.17.2 lacks rx-switch-offset and interframe-gap.";
+      const publicFields =
+        menu === "/container/config" && isRouterOS7172(await routerOSVersion(ctx.device))
+          ? containerFields7172[menu]!
+          : settingsGetFields[menu];
+      const available = publicFields.split(",");
       if (!a.get_all && (a.value_name || a.as_string || a.as_string_value || a.values))
-        return readValue(a, settingsGetFields[menu].split(","), ctx);
+        return readValue(a, available, ctx);
       if (a.config && !valueSourceMenus.has(menu))
         return "Error: This menu does not support print config.";
       const defaults = Object.hasOwn(settingsFields, menu)
         ? settingsFields[menu as keyof typeof settingsFields]
         : undefined;
       if (!requested && !a.get_all && !a.config && !defaults)
-        return `Error: Choose fields or a value_name from: ${settingsGetFields[menu]}.`;
-      const available = settingsGetFields[menu].split(",");
+        return `Error: Choose fields or a value_name from: ${publicFields}.`;
       const fields = a.get_all
         ? available
         : [...new Set(requested ?? defaults?.split(",") ?? available)];

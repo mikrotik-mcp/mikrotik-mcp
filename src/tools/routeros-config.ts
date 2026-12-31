@@ -6097,6 +6097,8 @@ export const routerConfigTools: ToolModule = [
       // This build advertises reset but returns no such item for stable IDs, names and find.
       if (menu === "/interface/mesh" && isRouterOS7172(await routerOSVersion(ctx.device)))
         return "Error: Mesh reset fails on RouterOS 7.17.2. Use edit_routeros_item to change individual properties.";
+      if (menu === "/container/config" && isRouterOS7172(await routerOSVersion(ctx.device)))
+        return "Error: RouterOS 7.17.2 lacks container config reset. Use set_container_config for individual settings.";
       let resetArgs: Set<string> | undefined;
       if (menu === mqttBroker && isRouterOS7172(await routerOSVersion(ctx.device))) {
         const supported = await inspectArguments(`${menu}/reset`, ctx, true);
