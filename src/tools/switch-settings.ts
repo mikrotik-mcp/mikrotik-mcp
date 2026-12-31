@@ -1,6 +1,6 @@
 /** Switch chip settings — `/interface ethernet switch`. */
 import { crsChipControls } from "../core/schema";
-import { applySwitchUpdate, switchRouting } from "./_switch-update";
+import { applySwitchUpdate, getSwitchDetail, switchRouting } from "./_switch-update";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
@@ -46,27 +46,14 @@ export const switchSettingsTools: ToolModule = [
     description:
       "Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). " +
       "Use to inspect the current cpu-flow-control flag and mirror-source, mirror-target, and mirror-egress settings before modifying them with update_switch. " +
-      "`switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches — tries `.id` lookup first, then falls back to name lookup. " +
-      "Returns detailed chip settings or a not-found message.",
+      "Use an exact chip name or a stable RouterOS `.id` from list_switches. " +
+      "Returns detailed settings when the selector matches exactly one chip.",
     inputSchema: {
       switch_id: z.string().describe("Switch name (e.g. 'switch1') or RouterOS '.id'"),
     },
     async handler(a, ctx) {
       ctx.info(`Getting switch details: switch_id=${a.switch_id}`);
-      let result = await executeMikrotikCommand(
-        `/interface ethernet switch print detail where .id=${quoted(a.switch_id)}`,
-        ctx,
-      );
-      if (isEmpty(result)) {
-        result = await executeMikrotikCommand(
-          `/interface ethernet switch print detail where name=${quoted(a.switch_id)}`,
-          ctx,
-        );
-      }
-      if (looksLikeError(result)) return "Error: RouterOS rejected the switch query.";
-      return isEmpty(result)
-        ? `Switch '${a.switch_id}' not found.`
-        : `SWITCH DETAILS:\n\n${result}`;
+      return getSwitchDetail(ctx, "/interface ethernet switch", a.switch_id);
     },
   }),
 

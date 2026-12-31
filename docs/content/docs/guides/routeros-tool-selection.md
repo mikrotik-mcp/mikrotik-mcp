@@ -1737,6 +1737,8 @@ Use an independent management connection when changing VLAN lookup, frame filter
 
 The tools read the requested CRS properties on the selected row before sending the change and compare the saved values afterward. A successful readback confirms configuration only. Verify forwarding on the actual hardware.
 
+Use an exact name or a fresh RouterOS `.id` for `get_switch` and `get_switch_port`. Reads and writes require a single matching row. The [port VLAN controls](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/) `vlan_mode`, `vlan_header` and `default_vlan_id` depend on the chip. For compatibility, `force_vlan_id` still requires a readable boolean on the port. The tool checks all requested VLAN controls before writing and verifies the saved values afterward.
+
 ### Port QoS, schedules and drop counters
 
 For [CRS switch ports](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/), use `update_switch_port` with the exact `port_id`. Check the chip capabilities and existing values before changing forwarding.

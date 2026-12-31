@@ -314,6 +314,7 @@
       "enum": ["leave-as-is", "always-strip", "add-if-missing"]
     },
     "force_vlan_id": {
+      "description": "Legacy compatibility. Requires a readable boolean force-vlan-id on the selected port.",
       "type": "boolean"
     }
   },

@@ -187,6 +187,8 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!tool.inputSchema) return [];
     const args = fixtureArgs(tool.inputSchema);
     if (args && tool.name === "get_port") args.name = "serial0";
+    if (args && tool.name === "get_switch") args.switch_id = "switch1";
+    if (args && tool.name === "get_switch_port") args.port_id = "ether1";
     if (!args) return [];
     const actualMenu = menuOverrides[tool.name] ?? menu;
     return [{ name: tool.name, menu: actualMenu, tool, args }];
@@ -240,15 +242,29 @@ test("inventory contract covers a substantial set of router read handlers", () =
 test.each(cases)(
   "$name reads its RouterOS menu without a mutation",
   async ({ tool, args, menu }) => {
+    const switchName =
+      tool.name === "get_switch"
+        ? "switch1"
+        : tool.name === "get_switch_port"
+          ? "ether1"
+          : undefined;
+    if (switchName) read.mockResolvedValueOnce("*F");
     const result = await tool.handler(args as never, ctx);
     expect(result).toBeTypeOf("string");
     if (typeof result !== "string") throw new TypeError("Expected a rendered inventory report");
     expect(result.trim().length).toBeGreaterThan(0);
     expect(read).toHaveBeenCalled();
+    if (switchName) {
+      expect(read.mock.calls.map(([text]) => text)).toEqual([
+        `:put [${menu} find where name=${switchName}]`,
+        `${menu} print detail where .id=*F`,
+      ]);
+    }
     for (const [command, commandContext] of read.mock.calls) {
       expect(commandContext).toBe(ctx);
       expect(command).toContain(menu);
       expect(hasMutation(command), command).toBe(false);
+      if (switchName) continue;
       if (tool.name === "get_legacy_wireless_info") {
         expect(command).toMatch(
           /^\/interface wireless info (?:allowed-channels|country-list|country-info|hw-info|scan-list|default-scan-list)\b/,

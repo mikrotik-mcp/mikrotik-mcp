@@ -25,7 +25,7 @@ Lists hardware switch chips (`/interface ethernet switch`). Use to discover swit
 
 **Get Hardware Switch Chip Details** · Risk: **read**
 
-Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). Use to inspect the current cpu-flow-control flag and mirror-source, mirror-target, and mirror-egress settings before modifying them with update_switch. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches — tries `.id` lookup first, then falls back to name lookup. Returns detailed chip settings or a not-found message.
+Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). Use to inspect the current cpu-flow-control flag and mirror-source, mirror-target, and mirror-egress settings before modifying them with update_switch. Use an exact chip name or a stable RouterOS `.id` from list_switches. Returns detailed settings when the selector matches exactly one chip.
 
 | Parameter   | Required | Definition                                                         |
 | ----------- | -------- | ------------------------------------------------------------------ |

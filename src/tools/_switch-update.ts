@@ -74,6 +74,55 @@ export function routingChangeError(input: {
 
 type SwitchPath = "/interface ethernet switch" | "/interface ethernet switch port";
 type Requested = Record<string, number | boolean | string | undefined>;
+const VlanMode = z.enum(["disabled", "fallback", "check", "secure"]);
+const VlanHeader = z.enum(["leave-as-is", "always-strip", "add-if-missing"]);
+
+export const legacyPortControls = {
+  default_vlan_id: z
+    .union([
+      z.literal("auto"),
+      z.number().int().min(0).max(4095),
+      z
+        .string()
+        .regex(/^\d{1,4}$/)
+        .refine((v) => Number(v) <= 4095),
+    ])
+    .optional()
+    .describe("Switch PVID, auto or 0 to 4095"),
+  vlan_mode: VlanMode.optional(),
+  vlan_header: VlanHeader.optional(),
+  force_vlan_id: z
+    .boolean()
+    .optional()
+    .describe(
+      "Legacy compatibility. Requires a readable boolean force-vlan-id on the selected port.",
+    ),
+};
+const portControls = { ...legacyPortControls, ...crsPortControls };
+
+function switchRow(ctx: ToolContext, path: SwitchPath, selector: string) {
+  const idInput = selector.startsWith("*");
+  if (idInput && !rowId.safeParse(selector).success) return;
+  return resolveSingleRowId(
+    path,
+    "name",
+    idInput ? undefined : selector,
+    idInput ? selector : undefined,
+    ctx,
+  );
+}
+
+/** Inspect the same unique switch row an update would target. */
+export async function getSwitchDetail(ctx: ToolContext, path: SwitchPath, selector: string) {
+  const id = await switchRow(ctx, path, selector);
+  if (!id) return "Error: Expected a single accessible switch row.";
+  const detail = new Cmd(`${path} print detail where`).set(".id", id);
+  const data = await executeMikrotikCommand(detail.build(), ctx);
+  if (isEmpty(data) || looksLikeError(data))
+    return "Error: Switch query failed. Refresh the listing.";
+  return `${path.endsWith(" port") ? "SWITCH PORT" : "SWITCH"} DETAILS:\n\n${data}`;
+}
+
 const chipNumber = /^(?:[0-9]+|0x[0-9a-f]+)$/i;
 
 /** Preserve the distinction between an empty switch list and an unavailable property. */
@@ -125,7 +174,7 @@ export async function applySwitchUpdate(
   if (input.unset?.some((key) => input[key.replaceAll("-", "_")] !== undefined))
     return "Error: Cannot set and unset the same switch property.";
   const controls: Record<string, z.ZodType> = path.endsWith(" port")
-    ? crsPortControls
+    ? portControls
     : crsChipControls;
   for (const field of Object.keys(controls)) {
     const value = input[field];
@@ -137,15 +186,7 @@ export async function applySwitchUpdate(
     return "No updates specified.";
   const error = routingChangeError(input);
   if (error) return error;
-  const idInput = selector.startsWith("*");
-  if (idInput && !rowId.safeParse(selector).success) return "Error: Invalid switch row ID.";
-  const id = await resolveSingleRowId(
-    path,
-    "name",
-    idInput ? undefined : selector,
-    idInput ? selector : undefined,
-    ctx,
-  );
+  const id = await switchRow(ctx, path, selector);
   if (!id) return "Error: Expected a single accessible switch row.";
   const checks = [];
   for (const [key, value] of Object.entries(requested)) {

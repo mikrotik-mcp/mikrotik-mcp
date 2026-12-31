@@ -30362,7 +30362,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). Use to inspect the current cpu-flow-control flag and mirror-source, mirror-target, and mirror-egress settings before modifying them with update_switch. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches — tries `.id` lookup first, then falls back to name lookup. Returns detailed chip settings or a not-found message.",
+      "description": "Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). Use to inspect the current cpu-flow-control flag and mirror-source, mirror-target, and mirror-egress settings before modifying them with update_switch. Use an exact chip name or a stable RouterOS `.id` from list_switches. Returns detailed settings when the selector matches exactly one chip.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30518,7 +30518,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieve detailed settings for a single switch chip port (`/interface ethernet switch port print detail`) by port name (e.g. 'ether1') or RouterOS '.id' from list_switch_ports. Use this when you need the full attribute set of one port before updating it; for all ports use list_switch_ports; to change settings use update_switch_port. Returns a detailed view of vlan-mode, vlan-header, default-vlan-id, and force-vlan-id for the matched port.",
+      "description": "Retrieve detailed settings for a single switch chip port (`/interface ethernet switch port print detail`) by port name (e.g. 'ether1') or RouterOS '.id' from list_switch_ports. Inspect one port before updating it. Use list_switch_ports for all ports and update_switch_port to change settings. Returns the matched port’s available settings. VLAN options depend on the chip.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30856,6 +30856,7 @@
             "enum": ["leave-as-is", "always-strip", "add-if-missing"]
           },
           "force_vlan_id": {
+            "description": "Legacy compatibility. Requires a readable boolean force-vlan-id on the selected port.",
             "type": "boolean"
           }
         },

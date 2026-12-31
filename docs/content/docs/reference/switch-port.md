@@ -25,7 +25,7 @@ List all switch chip ports (`/interface ethernet switch port print`) — the har
 
 **Get Switch Chip Port Details** · Risk: **read**
 
-Retrieve detailed settings for a single switch chip port (`/interface ethernet switch port print detail`) by port name (e.g. 'ether1') or RouterOS '.id' from list_switch_ports. Use this when you need the full attribute set of one port before updating it; for all ports use list_switch_ports; to change settings use update_switch_port. Returns a detailed view of vlan-mode, vlan-header, default-vlan-id, and force-vlan-id for the matched port.
+Retrieve detailed settings for a single switch chip port (`/interface ethernet switch port print detail`) by port name (e.g. 'ether1') or RouterOS '.id' from list_switch_ports. Inspect one port before updating it. Use list_switch_ports for all ports and update_switch_port to change settings. Returns the matched port’s available settings. VLAN options depend on the chip.
 
 | Parameter | Required | Definition                                                      |
 | --------- | -------- | --------------------------------------------------------------- |
@@ -100,4 +100,4 @@ default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).
 | `default_vlan_id`                              | No       | Switch PVID, auto or 0 to 4095 `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":0,"maximum":4095},{"type":"string","pattern":"^\\d{1,4}$"}]}`                                                                                                               |
 | `vlan_mode`                                    | No       | `{"type":"string","enum":["disabled","fallback","check","secure"]}`                                                                                                                                                                                                                |
 | `vlan_header`                                  | No       | `{"type":"string","enum":["leave-as-is","always-strip","add-if-missing"]}`                                                                                                                                                                                                         |
-| `force_vlan_id`                                | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |
+| `force_vlan_id`                                | No       | Legacy compatibility. Requires a readable boolean force-vlan-id on the selected port. `{"type":"boolean"}`                                                                                                                                                                         |

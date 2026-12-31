@@ -1,14 +1,16 @@
 /** Switch chip ports — `/interface ethernet switch port`. */
 import { crsPortControls } from "../core/schema";
-import { applySwitchUpdate, switchRouting } from "./_switch-update";
+import {
+  applySwitchUpdate,
+  getSwitchDetail,
+  switchRouting,
+  legacyPortControls,
+} from "./_switch-update";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
-
-const VlanMode = z.enum(["disabled", "fallback", "check", "secure"]);
-const VlanHeader = z.enum(["leave-as-is", "always-strip", "add-if-missing"]);
 
 export const switchPortTools: ToolModule = [
   defineTool({
@@ -52,28 +54,15 @@ export const switchPortTools: ToolModule = [
     description:
       "Retrieve detailed settings for a single switch chip port (`/interface ethernet switch port print detail`) " +
       "by port name (e.g. 'ether1') or RouterOS '.id' from list_switch_ports. " +
-      "Use this when you need the full attribute set of one port before updating it; " +
-      "for all ports use list_switch_ports; to change settings use update_switch_port. " +
-      "Returns a detailed view of vlan-mode, vlan-header, default-vlan-id, and force-vlan-id for the matched port.",
+      "Inspect one port before updating it. " +
+      "Use list_switch_ports for all ports and update_switch_port to change settings. " +
+      "Returns the matched port’s available settings. VLAN options depend on the chip.",
     inputSchema: {
       port_id: z.string().describe("Port name (e.g. 'ether1') or RouterOS '.id'"),
     },
     async handler(a, ctx) {
       ctx.info(`Getting switch port details: port_id=${a.port_id}`);
-      let result = await executeMikrotikCommand(
-        `/interface ethernet switch port print detail where .id=${quoted(a.port_id)}`,
-        ctx,
-      );
-      if (isEmpty(result)) {
-        result = await executeMikrotikCommand(
-          `/interface ethernet switch port print detail where name=${quoted(a.port_id)}`,
-          ctx,
-        );
-      }
-      if (looksLikeError(result)) return "Error: RouterOS rejected the switch query.";
-      return isEmpty(result)
-        ? `Switch port '${a.port_id}' not found.`
-        : `SWITCH PORT DETAILS:\n\n${result}`;
+      return getSwitchDetail(ctx, "/interface ethernet switch port", a.port_id);
     },
   }),
 
@@ -118,33 +107,14 @@ export const switchPortTools: ToolModule = [
       port_id: z.string().describe("Port name (e.g. 'ether1') or RouterOS '.id'"),
       ingress_rate: z.string().trim().min(1).optional(),
       egress_rate: z.string().trim().min(1).optional(),
-      default_vlan_id: z
-        .union([
-          z.literal("auto"),
-          z.number().int().min(0).max(4095),
-          z
-            .string()
-            .regex(/^\d{1,4}$/)
-            .refine((v) => Number(v) <= 4095),
-        ])
-        .optional()
-        .describe("Switch PVID, auto or 0 to 4095"),
-      vlan_mode: VlanMode.optional(),
-      vlan_header: VlanHeader.optional(),
-      force_vlan_id: z.boolean().optional(),
+      ...legacyPortControls,
     },
     async handler(a, ctx) {
       ctx.info(`Updating switch port: port_id=${a.port_id}`);
       const path = "/interface ethernet switch port";
-      const base = `${path} set`;
-      const cmd = new Cmd(base)
-        .opt("default-vlan-id", a.default_vlan_id)
+      const cmd = new Cmd(`${path} set`)
         .opt("ingress-rate", a.ingress_rate)
-        .opt("egress-rate", a.egress_rate)
-        .opt("vlan-mode", a.vlan_mode)
-        .opt("vlan-header", a.vlan_header)
-        .bool("force-vlan-id", a.force_vlan_id);
-
+        .opt("egress-rate", a.egress_rate);
       const requested = {
         "l3-hw-offloading": a.l3_hw_offloading,
         "storm-rate": a.storm_rate,

@@ -4630,6 +4630,72 @@ test.each([
     expect(command).toHaveBeenCalledTimes(4);
   },
 );
+test.each([
+  ["get_switch", "switch_id", "/interface ethernet switch"],
+  ["get_switch_port", "port_id", "/interface ethernet switch port"],
+] as const)(
+  "%s resolves an exact name or stable ID before reading details",
+  async (name, key, path) => {
+    const inspect = (selector: string) => run(name, { [key]: selector });
+    expect(await inspect("*invalid")).toContain("Error:");
+    expect(await inspect(" ")).toContain("Error:");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("name=fixture");
+    expect(await inspect("access port")).toContain("name=fixture");
+    expect(command.mock.calls.map(([c]) => c)).toEqual([
+      `:put [${path} find where name="access port"]`,
+      `${path} print detail where .id=*F`,
+    ]);
+    command.mockResolvedValueOnce("*1;*2");
+    expect(await inspect("ambiguous")).toContain("Error:");
+    command.mockResolvedValueOnce("*B");
+    expect(await inspect("*C")).toContain("Error:");
+    expect(command.mock.calls[3]?.[0]).toBe(`:put [${path} find where .id=*C]`);
+    expect(command).toHaveBeenCalledTimes(4);
+    command.mockResolvedValueOnce("*C").mockResolvedValueOnce("");
+    expect(await inspect("*C")).toContain("Refresh");
+  },
+);
+
+test("older switch VLAN fields require support and verified results for the same port", async () => {
+  const args = {
+    port_id: "ether3",
+    default_vlan_id: "auto",
+    vlan_mode: "secure",
+    vlan_header: "always-strip",
+    force_vlan_id: false,
+  };
+  for (const result of ["*A", "10", "disabled", "leave-as-is", "bad command name"])
+    command.mockResolvedValueOnce(result);
+  expect(await run("update_switch_port", args)).toContain("No change sent");
+  expect(command).toHaveBeenCalledTimes(5);
+  command.mockClear();
+  for (const result of [
+    "*A",
+    "10",
+    "disabled",
+    "leave-as-is",
+    "true",
+    "",
+    "auto",
+    "secure",
+    "always-strip",
+    "false",
+    "name=ether3",
+  ])
+    command.mockResolvedValueOnce(result);
+  expect(await run("update_switch_port", args)).toContain("updated successfully");
+  const calls = command.mock.calls.map(([c]) => c);
+  expect(calls[5]).toBe(
+    "/interface ethernet switch port set default-vlan-id=auto vlan-mode=secure vlan-header=always-strip force-vlan-id=no numbers=*A",
+  );
+  expect(calls.slice(1, 5)).toEqual(calls.slice(6, 10));
+  for (const result of ["*A", "false", "", "false"]) command.mockResolvedValueOnce(result);
+  expect(await run("update_switch_port", { port_id: "ether3", force_vlan_id: true })).toContain(
+    "readback differs",
+  );
+});
+
 test("CRS chip and port fields are discoverable and target one verified row", async () => {
   for (const [name, menu, target, settings] of [
     [
@@ -7991,7 +8057,14 @@ test.each([
 ] as const)("%s sends the documented value %s", async (name, args, expected) => {
   if (name === "update_switch_port" || name === "update_ppp_secret")
     command.mockResolvedValueOnce("*F");
-  await run(name, args);
+  if (name === "update_switch_port") {
+    command.mockResolvedValueOnce("1");
+    if ("vlan_mode" in args) command.mockResolvedValueOnce("disabled");
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(String(args.default_vlan_id));
+    if ("vlan_mode" in args) command.mockResolvedValueOnce(args.vlan_mode);
+    command.mockResolvedValueOnce("name=ether3");
+    expect(await run(name, args)).toContain("updated successfully");
+  } else await run(name, args);
   expect(command.mock.calls.some(([line]) => line.includes(expected))).toBe(true);
 });
 
