@@ -57,6 +57,20 @@ describe("client plugins", () => {
     }
   });
 
+  test("the skill declares its permissions without granting tools in frontmatter", () => {
+    const entry = read(`${skill}/SKILL.md`);
+    const [, metadata, body] = entry.split(/^---$/m);
+    expect(metadata).not.toContain("allowed-tools:");
+    const map = body?.match(/```yaml\npermissions:\n([\s\S]+?)\n```/)?.[1];
+    expect(map).toBeDefined();
+    const sections = [...map!.matchAll(/^ {2}(\w+):/gm)].map(([, key]) => key);
+    expect(sections).toEqual(
+      expect.arrayContaining(["shell", "filesystem", "network", "secrets", "router"]),
+    );
+    const { args } = json(`${plugin}/.mcp.json`).mcpServers.mikrotik;
+    expect(map).toContain(args[args.indexOf("--dashboard-host") + 1]);
+  });
+
   test("the guides cover the plugin environment and configured storage defaults", () => {
     const refs = `${skill}/references`;
     const settings = json(`${plugin}/.mcp.json`).mcpServers.mikrotik;
