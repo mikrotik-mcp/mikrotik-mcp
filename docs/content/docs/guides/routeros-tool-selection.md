@@ -1014,6 +1014,15 @@ Use `transfer_local_vpn_profile` only with a trusted configuration. Review the a
 
 An import checks the new interface ID, disabled flag and peer count. If verification fails, inspect interfaces, peers and addresses before retrying. RouterOS can retain a partial import. Check routing and connectivity separately. WireGuard exports omit interface IP addresses, routes and firewall rules.
 
+## OpenVPN profile transfers
+
+Use `transfer_local_vpn_profile` with `sensitive_file_approved=true` after reviewing the local files, server and routing changes. Use root-level filenames. Keep profiles and keys private.
+
+- For [import](https://manual.mikrotik.com/docs/cli-reference/interface/ovpn-client/import-ovpn-configuration/), set `request.action=ovpn-import`, `file`, `username` and `password`. Confirm with `ovpn-import site.ovpn`. Supply `key_passphrase` for an encrypted key. Omit it when using `skip_cert_import=true` for certificates already installed. A verified import requires a new client ID. Inspect warnings, routes and the disabled flag before connecting.
+- For [export](https://manual.mikrotik.com/docs/cli-reference/interface/ovpn-server/server/export-client-configuration/), set `request.action=ovpn-export`, `server`, `address`, PEM filenames `ca`, `certificate`, `client_key` and an unused `file`. Confirm with `ovpn-export main site.ovpn`. RouterOS generates `client<timestamp>.ovpn`. Its CLI `file=` option saves the progress log. The tool checks the endpoint and embedded files on the router before renaming the profile. This checks file contents only. Verify certificate validity and connectivity separately.
+
+Both operations accept `request.as_value=true` for a JSON receipt with the client ID and warnings flag or the verified filename. For progress use `once=true` or `duration` (20 ms to 5 seconds) with optional `interval` (up to 25 intervals). `without_paging` disables the console pager. `freeze_frame_interval` requires support on the selected command and was absent on 7.17.2. A short observation window can end before the operation finishes. If the result is uncertain, check the router's clients, destination and generated `client*.ovpn` files before retrying. Securely collect the intended profile and remove sensitive files when finished.
+
 ## Management access resets
 
 Preview `reset_routeros_properties` with the exact `menu`, stable `id` and current `properties`. Check the generated command before returning `confirm_target`. Keep a separate administrative session available.

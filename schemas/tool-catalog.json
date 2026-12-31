@@ -83019,7 +83019,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Transfer a trusted VPN profile on the router. For WireGuard, import a local file or inline config_string. Import can create enabled interfaces and change routing. Verify peer count and addresses. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. Use an unused export path. WireGuard exports verify the selected private key on the router.",
+      "description": "Transfer a trusted VPN profile on the router. For WireGuard, import a local file or inline config_string. Import can create enabled interfaces and change routing. Verify peer count and addresses. OpenVPN checks the new client ID or verifies the generated profile before renaming it. Use as_value for a JSON receipt. Short progress windows can leave the outcome unknown. Check the router before retrying. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. Use an unused export path. WireGuard exports verify the selected private key on the router.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -83096,6 +83096,33 @@
                     "type": "string",
                     "const": "ovpn-import"
                   },
+                  "once": {
+                    "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "interval": {
+                    "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+                    "type": "boolean"
+                  },
                   "file": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$"
@@ -83130,9 +83157,37 @@
                     "type": "string",
                     "const": "ovpn-export"
                   },
+                  "once": {
+                    "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+                    "type": "boolean"
+                  },
+                  "duration": {
+                    "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "interval": {
+                    "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
+                    "type": "boolean"
+                  },
                   "file": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$"
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$",
+                    "description": "Unused .ovpn destination for the verified router-generated profile."
                   },
                   "server": {
                     "type": "string",

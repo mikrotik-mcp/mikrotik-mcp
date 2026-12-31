@@ -118,9 +118,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/wireless/wps-client":
     "number mac-address ssid create-profile duration interval proplist",
   "/interface/ovpn-client/import-ovpn-configuration":
-    "file-name skip-cert-import key-passphrase ovpn-user ovpn-password",
+    "file-name skip-cert-import key-passphrase ovpn-user ovpn-password once duration interval freeze-frame-interval as-value without-paging",
   "/interface/ovpn-server/server/export-client-configuration":
-    "server server-address ca-certificate client-certificate client-cert-key",
+    "server server-address ca-certificate client-certificate client-cert-key once duration interval freeze-frame-interval as-value without-paging",
   "/tool/bandwidth-test":
     "address protocol local-udp-tx-size remote-udp-tx-size direction connection-count local-tx-speed remote-tx-speed user password duration random-data interval",
   "/tool/speed-test": "address test-duration connection-count user password",

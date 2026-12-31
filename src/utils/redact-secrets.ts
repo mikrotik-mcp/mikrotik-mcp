@@ -57,6 +57,7 @@ const SENSITIVE_KEYS = [
   "serial-number",
   "socks5-password",
   "radius-password",
+  "ovpn-password",
   "web-private-password",
   "paypal-password",
   "paypal-signature",

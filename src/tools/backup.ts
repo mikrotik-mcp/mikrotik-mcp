@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
 import { inspectArguments } from "./_checked-write";
+import { applyProgress, progressOptions } from "./_update-check";
 import { listItemIds } from "./_resolve-rule-id";
 import { projectedRecords } from "./_projected-rows";
 import { z } from "zod";
@@ -179,10 +180,10 @@ async function runExport(input: z.input<typeof exportSchema>, ctx: ToolContext) 
   return `${section ? "Section export" : "Export"} created successfully:\n\n${details}`;
 }
 
-// Read only section counts. RouterOS can return an empty success for a partial import.
-async function wireGuardFilePeers(file: string, ctx: ToolContext, keySource?: Cmd) {
+/** Keep private VPN profiles on the device while checking the complete file. */
+function readLocalProfile(file: string) {
   // /file get contents silently returns an empty value above 61439 bytes.
-  const cmd = new Cmd(":local src")
+  return new Cmd(":local src")
     .raw(quoted(file))
     .raw('; :local bytes [/file get $src size]; :local profile "";')
     .raw(':if ($bytes > 1048576) do={ :error "profile exceeds 1 MiB" };')
@@ -191,10 +192,14 @@ async function wireGuardFilePeers(file: string, ctx: ToolContext, keySource?: Cm
     .raw(
       ':set profile ($profile . ([/file read file=$src offset=$pos chunk-size=32768 as-value]->"data")) } };',
     )
-    .raw(':if ([:len $profile] != $bytes) do={ :error "incomplete profile" };')
-    .raw(
-      ':if ([:typeof [:find $profile "[Interface]"]] != "num") do={ :error "missing interface" };',
-    );
+    .raw(':if ([:len $profile] != $bytes) do={ :error "incomplete profile" };');
+}
+
+// Read only section counts. RouterOS can return an empty success for a partial import.
+async function wireGuardFilePeers(file: string, ctx: ToolContext, keySource?: Cmd) {
+  const cmd = readLocalProfile(file).raw(
+    ':if ([:typeof [:find $profile "[Interface]"]] != "num") do={ :error "missing interface" };',
+  );
   if (keySource) {
     cmd
       .raw(":local material [")
@@ -311,6 +316,7 @@ const vpnFileInput = {
     z.strictObject({ action: z.literal("peer-export"), id: vpnId, file: wgFile }),
     z.strictObject({
       action: z.literal("ovpn-import"),
+      ...progressOptions,
       file: ovpnFile,
       skip_cert_import: z
         .boolean()
@@ -324,7 +330,10 @@ const vpnFileInput = {
     }),
     z.strictObject({
       action: z.literal("ovpn-export"),
-      file: ovpnFile,
+      ...progressOptions,
+      file: ovpnFile.describe(
+        "Unused .ovpn destination for the verified router-generated profile.",
+      ),
       server: z.string().regex(/^[a-zA-Z0-9._-]{1,63}$/),
       address: z.string().regex(/^[A-Za-z0-9.:-]{1,253}$/),
       ca: localCert,
@@ -340,6 +349,78 @@ const vpnFileInput = {
     ),
   sensitive_file_approved: z.literal(true),
 };
+
+type OpenVpnRequest = Extract<
+  z.infer<typeof vpnFileInput.request>,
+  { action: "ovpn-import" | "ovpn-export" }
+>;
+
+/** RouterOS reuses second-based names and may report a duplicate import as a success. */
+function openVpnCommand(cmd: Cmd, request: OpenVpnRequest) {
+  const lookup =
+    request.action === "ovpn-import"
+      ? '/interface ovpn-client find where name=("ovpn-import" . $n)'
+      : '/file find where name=("client" . $n . ".ovpn")';
+  return new Cmd(":local stamp ([:tonsec [:timestamp]] / 1000000000); :local safe true;")
+    .raw(":for n from=$stamp to=($stamp+30) do={ :if ([:len [")
+    .raw(lookup)
+    .raw("]]>0) do={ :set safe false } }; :if ($safe) do={")
+    .raw(request.as_value ? cmd.jsonResult(true) : cmd.build())
+    .raw('} else={ :put "occupied" }')
+    .build();
+}
+
+/** RouterOS can report success when the supplied key is an unrelated text file. */
+function openVpnPemCheck(file: string, key: boolean) {
+  const label = key ? "(ENCRYPTED |EC |RSA )?PRIVATE KEY" : "CERTIFICATE";
+  return new Cmd(":local part [/file get")
+    .raw(quoted(file))
+    .raw("contents]; :if (($part~")
+    .raw(quoted(`^-----BEGIN ${label}-----`))
+    .raw(") and ($part~")
+    .raw(quoted(`-----END ${label}-----`))
+    .raw(")) do={ :put 1 }");
+}
+
+/** RouterOS file= redirects progress to a text file. Only move the actual matching profile. */
+async function saveOpenVpnProfile(
+  generated: string,
+  r: Extract<OpenVpnRequest, { action: "ovpn-export" }>,
+  ctx: ToolContext,
+) {
+  const save = readLocalProfile(generated)
+    .raw(":local dest")
+    .raw(quoted(r.file))
+    .raw(";")
+    .raw(":local valid ([:typeof [:find $profile")
+    .raw(quoted(`\nremote ${r.address} `))
+    .raw(']]="num");');
+  for (const [tag, file] of [
+    ["ca", r.ca],
+    ["cert", r.certificate],
+    ["key", r.client_key],
+  ] as const) {
+    save
+      .raw(":do { :local part [/file get")
+      .raw(quoted(file))
+      .raw("contents];")
+      .raw(":if (([:len $part]=0) or ([:typeof [:find $profile (")
+      .raw(quoted(`<${tag}>\n`))
+      .raw(". $part .")
+      .raw(quoted(`</${tag}>`))
+      .raw(')]]!="num")) do={ :set valid false } };');
+  }
+  save.raw(":if ($valid) do={");
+  if (generated !== r.file)
+    save.raw(
+      ':if ([:len [/file find where name=$dest]]>0) do={ :error "destination occupied" }; /file set numbers=[/file find where name=$src] name=$dest;',
+    );
+  save.raw(
+    ":if ((($src=$dest) or ([:len [/file find where name=$src]]=0)) and ([:len [/file find where name=$dest and size=$bytes]]=1)) do={ :put 1 } }",
+  );
+  return (await executeMikrotikCommand(save.build(), ctx)).trim() === "1";
+}
+
 const fileText = z
   .string()
   .max(61439)
@@ -1618,7 +1699,7 @@ export const backupTools: ToolModule = [
     title: "Import or export a local WireGuard or OpenVPN profile",
     annotations: DANGEROUS,
     description:
-      "Transfer a trusted VPN profile on the router. For WireGuard, import a local file or inline config_string. Import can create enabled interfaces and change routing. Verify peer count and addresses. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. Use an unused export path. WireGuard exports verify the selected private key on the router.",
+      "Transfer a trusted VPN profile on the router. For WireGuard, import a local file or inline config_string. Import can create enabled interfaces and change routing. Verify peer count and addresses. OpenVPN checks the new client ID or verifies the generated profile before renaming it. Use as_value for a JSON receipt. Short progress windows can leave the outcome unknown. Check the router before retrying. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. Use an unused export path. WireGuard exports verify the selected private key on the router.",
     inputSchema: vpnFileInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(vpnFileInput).parse(input);
@@ -1634,6 +1715,46 @@ export const backupTools: ToolModule = [
       const who = "id" in r ? r.id : "server" in r ? r.server : undefined;
       if (confirm_target !== [r.action, who, r.file].filter(Boolean).join(" "))
         return "Error: Confirm the exact VPN transfer.";
+      let cmd: Cmd;
+      switch (r.action) {
+        case "wg-export":
+          cmd = new Cmd("/interface wireguard wg-export").set("number", r.id).set("file", r.file);
+          break;
+        case "peer-export":
+          cmd = new Cmd("/interface wireguard peers show-client-config")
+            .set("number", r.id)
+            .set("file", r.file);
+          break;
+        case "ovpn-import":
+          cmd = new Cmd("/interface ovpn-client import-ovpn-configuration")
+            .set("file-name", r.file)
+            .set("ovpn-user", r.username)
+            .set("ovpn-password", r.password)
+            .bool("skip-cert-import", r.skip_cert_import)
+            .opt("key-passphrase", r.key_passphrase);
+          break;
+        case "ovpn-export":
+          cmd = new Cmd("/interface ovpn-server server export-client-configuration")
+            .set("server", r.server)
+            .set("server-address", r.address)
+            .set("ca-certificate", r.ca)
+            .set("client-certificate", r.certificate)
+            .set("client-cert-key", r.client_key);
+          break;
+      }
+      const ovpn = r.action === "ovpn-import" || r.action === "ovpn-export" ? r : undefined;
+      if (ovpn) {
+        const invalid = applyProgress(cmd, ovpn, "wait");
+        if (invalid) return invalid;
+        if (ovpn.freeze_frame_interval) {
+          const path =
+            ovpn.action === "ovpn-import"
+              ? "/interface/ovpn-client/import-ovpn-configuration"
+              : "/interface/ovpn-server/server/export-client-configuration";
+          if (!(await inspectArguments(path, ctx, true))?.has("freeze-frame-interval"))
+            return "Error: OpenVPN freeze_frame_interval support not confirmed. No transfer started.";
+        }
+      }
       const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
       const check = (name: string) =>
         count(new Cmd("/file print count-only where").set("name", name));
@@ -1659,67 +1780,69 @@ export const backupTools: ToolModule = [
         )
           return "Error: Verify OpenVPN server.";
         for (const f of [r.ca, r.certificate, r.client_key])
-          if ((await check(f)) !== "1")
-            return "Error: Required local certificate or key file unavailable.";
+          if ((await count(openVpnPemCheck(f, f === r.client_key)).catch(() => "")) !== "1")
+            return "Error: Check local PEM certificates and the client key before exporting.";
       }
+      const uncertain =
+        r.action === "ovpn-export"
+          ? "Error: OpenVPN export unconfirmed. Protect and inspect client*.ovpn files and the destination before retrying."
+          : "Error: VPN transfer outcome unknown. Check router state before retrying.";
       try {
-        let cmd: Cmd;
-        switch (r.action) {
-          case "wg-export":
-            cmd = new Cmd("/interface wireguard wg-export").set("number", r.id).set("file", r.file);
-            break;
-          case "peer-export":
-            cmd = new Cmd("/interface wireguard peers show-client-config")
-              .set("number", r.id)
-              .set("file", r.file);
-            break;
-          case "ovpn-import":
-            cmd = new Cmd("/interface ovpn-client import-ovpn-configuration")
-              .set("file-name", r.file)
-              .set("ovpn-user", r.username)
-              .set("ovpn-password", r.password)
-              .bool("skip-cert-import", r.skip_cert_import)
-              .opt("key-passphrase", r.key_passphrase);
-            break;
-          case "ovpn-export":
-            cmd = new Cmd("/interface ovpn-server server export-client-configuration")
-              .set("server", r.server)
-              .set("server-address", r.address)
-              .set("ca-certificate", r.ca)
-              .set("client-certificate", r.certificate)
-              .set("client-cert-key", r.client_key)
-              .set("file", r.file);
-            break;
-        }
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+        const before = importing ? await listItemIds("/interface ovpn-client", ctx) : [];
+        const result = (
+          await executeMikrotikCommand(ovpn ? openVpnCommand(cmd, ovpn) : cmd.build(), ctx, {
+            maxMs: 30000,
+          })
+        ).trim();
+        if (result === "occupied")
+          return "Error: RouterOS automatic OpenVPN name already in use. No transfer started.";
+        if (/finish in background/i.test(result)) return uncertain;
         if (looksLikeError(result))
           return "Error: VPN transfer rejected. Check local files and router support.";
+        const last = ovpn?.as_value
+          ? z.string().parse(JSON.parse(result)?.progress)
+          : (/^progress:\s+(.+)$/i.exec(
+              result
+                .split(/[\r\n]+/)
+                .at(-1)
+                ?.trim() ?? "",
+            )?.[1] ?? "");
+        if (r.action === "ovpn-export") {
+          const generated =
+            /^ovpn client configuration '(client\d{1,20}\.ovpn)' file exported$/.exec(last)?.[1];
+          if (!generated) return uncertain;
+          const pending = `Error: OpenVPN export not verified. Protect and inspect ${generated} and the destination before retrying.`;
+          if (
+            !(await waitForFile(() => check(generated))) ||
+            !(await saveOpenVpnProfile(generated, r, ctx).catch(() => false))
+          )
+            return pending;
+          return r.as_value
+            ? JSON.stringify({ file: r.file, verified: true })
+            : "OpenVPN export file verified. Keep the profile private.";
+        }
         if (r.action === "ovpn-import") {
           // RouterOS reports both rejection and completion as progress, even on exit code zero.
-          const last =
-            result
-              .trim()
-              .split(/[\r\n]+/)
-              .at(-1)
-              ?.trim() ?? "";
-          if (/^progress:\s+(?:configuration error|invalid protocol value)\b/i.test(last))
+          if (/^(?:configuration error|invalid protocol value)\b/i.test(last))
             return "Error: OpenVPN import rejected. Check profile settings and local certificates.";
           const done =
-            /^progress:\s+config '([A-Za-z0-9._-]{1,63})' (was imported successfully|import completed with warnings(?:, please see system log)?)$/i.exec(
+            /^config '([A-Za-z0-9._-]{1,63})' (was imported successfully|import completed with warnings(?:, please see system log)?)$/i.exec(
               last,
             );
-          if (
-            !done ||
+          const id =
+            done &&
             (await count(
-              new Cmd("/interface ovpn-client print count-only where").set("name", done[1]!),
-            )) !== "1"
-          )
+              new Cmd(":put [/interface ovpn-client find where").set("name", done[1]!).raw("]"),
+            ));
+          if (!done || !id || !vpnId.safeParse(id).success || before.includes(id))
             return "Error: OpenVPN import not verified. Check clients and the router log before retrying.";
-          return /warnings/i.test(done[2]!)
+          const warnings = /warnings/i.test(done[2]!);
+          if (r.as_value) return JSON.stringify({ id, warnings });
+          return warnings
             ? "OpenVPN client present. Import completed with warnings. Review the router log and routes before enabling."
             : "OpenVPN client present. Verify settings and routes before enabling.";
         }
-        if (!importing && !(await waitForFile(() => check(r.file))))
+        if (!(await waitForFile(() => check(r.file))))
           return "Error: Export not yet verified. Check files before retrying.";
         if (keySource) {
           const peers = await wireGuardFilePeers(r.file, ctx, keySource);
@@ -1729,7 +1852,7 @@ export const backupTools: ToolModule = [
         }
         return "Export file present. Keep the profile private.";
       } catch {
-        return "Error: VPN transfer outcome unknown. Check router state before retrying.";
+        return uncertain;
       }
     },
   }),

@@ -682,17 +682,20 @@ test.each([
     );
     await rejectEachCheck("transfer_local_vpn_profile", input, checks);
     for (const n of checks) command.mockResolvedValueOnce(n);
+    if (request.action === "ovpn-import") command.mockResolvedValueOnce("*A");
     command.mockResolvedValueOnce(
       request.action === "ovpn-import"
         ? "  progress: config 'ovpn-import12' was imported successfully\r\n"
-        : "PrivateKey=secret",
+        : request.action === "ovpn-export"
+          ? "progress: ovpn client configuration 'client123.ovpn' file exported"
+          : "PrivateKey=secret",
     );
     if (request.action === "wg-export") command.mockResolvedValueOnce("0");
-    command.mockResolvedValueOnce("1");
-    if ("id" in request) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce(request.action === "ovpn-import" ? "*B" : "1");
+    if (request.action !== "ovpn-import") command.mockResolvedValueOnce("1");
     const result = await run("transfer_local_vpn_profile", input);
     expect(result).not.toMatch(/secret|^Error/);
-    expect(command.mock.calls[checks.length]?.[0]).toContain(commandText);
+    expect(command.mock.calls.filter(([cmd]) => cmd.includes(commandText))).toHaveLength(1);
   },
 );
 
@@ -716,12 +719,13 @@ test("OpenVPN import checks the final progress line and verifies exactly one cli
     "  progress: config 'ovpn-import12' import completed with warnings, please see system log\r\n";
   command
     .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A")
     .mockResolvedValueOnce(`progress: reading\r\n${warning}`)
-    .mockResolvedValueOnce("1");
+    .mockResolvedValueOnce("*B");
   expect(await submit()).toContain("with warnings");
-  expect(command.mock.calls[1]?.[0]).toContain("skip-cert-import=yes");
-  expect(command.mock.calls[2]?.[0]).toBe(
-    "/interface ovpn-client print count-only where name=ovpn-import12",
+  expect(command.mock.calls[2]?.[0]).toContain("skip-cert-import=yes");
+  expect(command.mock.calls[3]?.[0]).toBe(
+    ":put [/interface ovpn-client find where name=ovpn-import12 ]",
   );
   for (const progress of [
     "invalid protocol value 'secret'",
@@ -732,15 +736,133 @@ test("OpenVPN import checks the final progress line and verifies exactly one cli
     command.mockClear();
     command
       .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
       .mockResolvedValueOnce(`${warning}  progress: ${progress}\r\n`);
     const result = await submit({ skip_cert_import: false, key_passphrase: "private" });
-    expect(command.mock.calls[1]?.[0]).toContain("skip-cert-import=no key-passphrase=private");
-    expect(command).toHaveBeenCalledTimes(2);
+    const write = command.mock.calls[2]![0];
+    expect(write).toContain("skip-cert-import=no key-passphrase=private");
+    expect(redactSecrets(write)).not.toMatch(/secret|private/);
+    expect(command).toHaveBeenCalledTimes(3);
     expect(result).toMatch(/^Error/);
     expect(result).not.toMatch(/secret|private/);
   }
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce(warning).mockResolvedValueOnce("0");
-  expect(await submit()).toMatch(/not verified/);
+  for (const id of ["", "*A", "*B;*C"]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce(warning)
+      .mockResolvedValueOnce(id);
+    expect(await submit()).toMatch(/not verified/);
+  }
+  command.mockReset();
+  for (const opts of [
+    { once: true, duration: "1s" },
+    { interval: "1s" },
+    { duration: "5s", interval: "20ms" },
+  ])
+    expect(await submit(opts)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      JSON.stringify({
+        progress: "config 'ovpn-import12' import completed with warnings",
+        raw: "secret",
+      }),
+    )
+    .mockResolvedValueOnce("*D");
+  expect(await submit({ as_value: true, once: true })).toBe('{"id":"*D","warnings":true}');
+  expect(command.mock.calls[2]![0]).toContain("once as-value");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*D").mockResolvedValueOnce("occupied");
+  expect(await submit()).toContain("No transfer started");
+});
+
+test("OpenVPN export moves only the profile named by the final progress sample", async () => {
+  const request = {
+    action: "ovpn-export",
+    server: "main",
+    file: "reviewed.ovpn",
+    address: "vpn.example.org",
+    ca: "ca.crt",
+    certificate: "client.crt",
+    client_key: "client.key",
+    as_value: true,
+    duration: "2s",
+    interval: "200ms",
+    freeze_frame_interval: "100ms",
+    without_paging: true,
+  };
+  const submit = (result: string, support = true) => {
+    command.mockReset();
+    command.mockResolvedValueOnce(
+      `self export-client-configuration cmd\nchild ${support ? "freeze-frame-interval" : "duration"} arg`,
+    );
+    for (const n of ["0", "1", "1", "1", "1", result]) command.mockResolvedValueOnce(n);
+    return run(vpnTool, {
+      request,
+      sensitive_file_approved: true,
+      confirm_target: "ovpn-export main reviewed.ovpn",
+    });
+  };
+  const done = JSON.stringify({
+    progress: "ovpn client configuration 'client123.ovpn' file exported",
+    extra: "secret",
+  });
+  expect(await submit(done, false)).toContain("No transfer started");
+  expect(command).toHaveBeenCalledTimes(1);
+  const first = submit(done);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await first).toBe('{"file":"reviewed.ovpn","verified":true}');
+  const write = command.mock.calls[6]![0];
+  expect(write).toContain(
+    "duration=2000ms interval=200ms freeze-frame-interval=100ms without-paging as-value",
+  );
+  expect(write).not.toContain(" file=");
+  expect(command.mock.calls[7]![0]).toContain("name=client123.ovpn");
+  const move = command.mock.calls[8]![0];
+  for (const part of [
+    "client123.ovpn",
+    "reviewed.ovpn",
+    "ca.crt",
+    "client.crt",
+    "client.key",
+    "remote vpn.example.org ",
+    "destination occupied",
+    "/file set numbers=",
+  ])
+    expect(move).toContain(part);
+  expect(move).not.toContain(":put $profile");
+  for (const progress of [
+    "invalid secret",
+    "ovpn client configuration 'old.ovpn' file exported",
+    "working",
+  ]) {
+    const result = await submit(JSON.stringify({ progress }));
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("secret");
+    expect(command).toHaveBeenCalledTimes(7);
+  }
+  const conflict = submit(done);
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("secret"));
+  expect(await conflict).toMatch(/^Error: .*client123\.ovpn/);
+  expect(
+    command.mock.calls.filter(([cmd]) => cmd.includes("export-client-configuration server=")),
+  ).toHaveLength(1);
+  for (const path of [
+    "/interface/ovpn-client/import-ovpn-configuration",
+    "/interface/ovpn-server/server/export-client-configuration",
+  ])
+    expect(bindings(path, [])[0]?.fields).toEqual(
+      expect.arrayContaining([
+        "as-value",
+        "once",
+        "duration",
+        "interval",
+        "freeze-frame-interval",
+        "without-paging",
+      ]),
+    );
 });
 
 test("Back To Home confines the generated profile to a new router file", async () => {
