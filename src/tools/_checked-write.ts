@@ -198,7 +198,11 @@ export async function prepareEventChange(
 }
 
 /** Read the column names a particular RouterOS command accepts for value-name or proplist. */
-export async function inspectFieldNames(input: string, ctx: ToolContext) {
+export async function inspectFieldNames(
+  input: string,
+  ctx: ToolContext,
+  publicNames?: ReadonlySet<string>,
+) {
   const cmd = new Cmd("/console inspect")
     .set("request", "completion")
     .set("input", input)
@@ -209,15 +213,19 @@ export async function inspectFieldNames(input: string, ctx: ToolContext) {
   const rows = z
     .array(z.object({ type: z.string(), completion: z.string().optional() }))
     .parse(Array.isArray(raw) ? raw : [raw]);
-  return new Set(
-    rows.flatMap((r) =>
-      r.type === "completion" &&
-      r.completion &&
-      /^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\/g)$/.test(r.completion)
-        ? [r.completion]
-        : [],
-    ),
-  );
+  const names = new Set<string>();
+  for (const { type, completion } of rows) {
+    if (type !== "completion" || !completion) continue;
+    // Console completion quotes multi-word columns such as "Will message enabled".
+    const name = completion.replace(/^"([^"]+)"$/, "$1");
+    if (
+      publicNames
+        ? publicNames.has(name)
+        : /^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\/g)$/.test(name)
+    )
+      names.add(name);
+  }
+  return names;
 }
 
 export async function inspectArguments(path: string, ctx: ToolContext, exact = false) {

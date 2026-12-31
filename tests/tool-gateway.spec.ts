@@ -147,6 +147,21 @@ describe("find_tools", () => {
 
   test.each([
     [
+      "/ip arp print proplist=",
+      "describe_routeros_fields",
+      { menu: "/ip/arp", operation: "print" },
+    ],
+    [
+      "/interface/wifi/get value-name=",
+      "describe_routeros_fields",
+      { menu: "/interface/wifi", operation: "get" },
+    ],
+    [
+      "/system clock get value-name=",
+      "describe_routeros_fields",
+      { menu: "/system/clock", operation: "get" },
+    ],
+    [
       "/user/ssh-keys/private/find",
       "read_routeros_table",
       { menu: "/user/ssh-keys/private", ids_only: true },

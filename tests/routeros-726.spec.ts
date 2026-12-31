@@ -10,6 +10,7 @@ import {
   inventoryFields,
   settingsFields,
   tableQueryFields,
+  lookupColumns,
   statusOnlyFlags,
   menuPrintModes,
   settingsQueryFields,
@@ -8825,6 +8826,75 @@ test("get and find fail closed on secret fields and conflicting options", async 
     await run("read_routeros_settings", { menu: "/interface/wifi/cap", value_name: "password" }),
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
+});
+
+test("public read discovery covers every table and singleton without connecting", async () => {
+  for (const [menus, tool] of [
+    [tableQueryFields, "read_routeros_table"],
+    [settingsQueryFields, "read_routeros_settings"],
+  ] as const) {
+    for (const [menu, projection] of Object.entries(menus)) {
+      for (const operation of ["print", "get"]) {
+        const result = JSON.parse(
+          z.string().parse(await run("describe_routeros_fields", { menu, operation })),
+        );
+        expect(result.read.tool).toBe(tool);
+        expect(result.read.fixed_arguments).toEqual({ menu });
+        const expected = lookupColumns(menu, projection);
+        if (operation === "get") expected.push(...(statusOnlyFlags[menu] ?? []));
+        expect(result.fields.map((f: { name: string }) => f.name)).toEqual(expected);
+      }
+    }
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("read field discovery preserves CLI spelling and never exposes other device suggestions", async () => {
+  const menu = "/iot/mqtt/brokers",
+    field = "Will message enabled";
+  const describe = (args: Record<string, unknown>) =>
+    run("describe_routeros_fields", { menu, operation: "print", live: true, ...args });
+  expect(await describe({ field: "password" })).toContain("outside");
+  expect(await describe({ menu: "/certificate", field: "private-key" })).toContain("outside");
+  expect(await describe({ menu: "/dude/settings", operation: "get" })).toContain("get_all");
+  expect(command).not.toHaveBeenCalled();
+  const suggestions = (...values: string[]) =>
+    JSON.stringify(values.map((completion) => ({ type: "completion", completion })));
+  command.mockResolvedValueOnce(suggestions(`"${field}"`, '"password"', "unrelated"));
+  const print = JSON.parse(z.string().parse(await describe({ field })));
+  expect(print.fields).toEqual([{ name: field, input_key: "fields", advertised: true }]);
+  expect(command.mock.calls[0]?.[0]).toContain(
+    '/console inspect request=completion input="/iot mqtt brokers print proplist="',
+  );
+  command.mockResolvedValueOnce(suggestions("time", "time-zone-name"));
+  const clock = JSON.parse(
+    z.string().parse(await describe({ menu: "/system/clock", field: "date" })),
+  );
+  expect(clock.fields[0].advertised).toBe(false);
+  expect(clock.completion).toBe("get value-name");
+  expect(command.mock.calls[1]?.[0]).toContain('input="/system clock get value-name="');
+  command.mockResolvedValueOnce(suggestions("name", "private-key", "passphrase"));
+  const flag = JSON.parse(
+    z
+      .string()
+      .parse(await describe({ menu: "/certificate", operation: "get", field: "private-key" })),
+  );
+  expect(flag.fields).toEqual([
+    {
+      name: "private-key",
+      input_key: "value_name",
+      status_only: true,
+      advertised: true,
+      type: "boolean",
+    },
+  ]);
+  command.mockResolvedValueOnce(suggestions("password"));
+  expect(await describe({})).toContain("No public");
+  command.mockRejectedValueOnce(new Error("untrusted response"));
+  expect(await describe({})).toContain("live=false");
+  expect(command).toHaveBeenCalledTimes(5);
+  for (const [cmd] of command.mock.calls)
+    expect(cmd).toContain("/console inspect request=completion");
 });
 
 test("public queries preserve dedicated prints and expose only approved fields", async () => {

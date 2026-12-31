@@ -37,6 +37,25 @@ Use `describe_routeros_fields` with `menu="/console"` and `operation="inspect"` 
 
 ## Read a supported table
 
+### Discover readable fields
+
+Use `describe_routeros_fields` with `operation="print"` for a list of names to pass in `fields`, or `operation="get"` for one `value_name`. The response identifies the reader in `read.tool`. The default lookup is offline and spans supported releases. Add `field` to check one exact name, including capital letters, dots or spaces.
+
+```json
+{
+  "menu": "/interface/wifi/steering",
+  "operation": "print",
+  "field": "transition-threshold",
+  "live": true
+}
+```
+
+With `live=true`, the tool asks [console inspect](https://manual.mikrotik.com/docs/cli-reference/console/inspect/) for suggestions without fetching rows or settings. Table prints use `print proplist=`. Singletons such as `/system/clock` use `get value-name=` for both operations because the reader selects fields from the print result on the router. The response identifies this source in `completion`. An `advertised` value of `false` means the console omitted this name. Some unlisted columns still work. A field marked `status_only` returns a boolean with a stable row ID.
+
+In `find_tools`, leave the value empty to discover choices, for example `/ip arp print proplist=` or `/system clock get value-name=`. Supply a complete list or name to find the reader.
+
+### Read rows
+
 The following example is an input to `invoke_tool`.
 
 ```json

@@ -1317,9 +1317,11 @@ export const inventoryTools: ToolModule = [
       if ((legacy || ipCalea || !raw.trimStart().startsWith("{")) && looksLikeError(raw)) {
         if (!usesList || !rejectedList.test(raw))
           return "Error: Inventory unavailable. Verify RouterOS version, package and access.";
-        const names = await inspectFieldNames(`${base} print proplist=`, ctx).catch(
-          () => undefined,
-        );
+        const names = await inspectFieldNames(
+          `${base} print proplist=`,
+          ctx,
+          new Set(available.map(column)),
+        ).catch(() => undefined);
         const missing = columns.filter((k) => names?.size && !names.has(k));
         // A single retry with explicit fields keeps selectors and prevents another reduction.
         if (!a.fields && missing.length && !a.order_by && !a.print_mode) {

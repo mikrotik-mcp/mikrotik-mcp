@@ -731,6 +731,15 @@ export function lookupSelection(
   const allowed = lookupColumns(menu, queries[menu]!).filter(Boolean);
   const find = tokens[op]!.toLowerCase() === "find";
   if (
+    !find &&
+    !nested &&
+    where === undefined &&
+    tokens.length === op + 2 &&
+    tokens[op + 1] === "value-name=" &&
+    allowed.length
+  )
+    return { tool: "describe_routeros_fields", args: { menu, operation: "get" } };
+  if (
     (find && !table) ||
     (!find && where !== undefined) ||
     (nested && (!table || find || inventoryTokens(nested[1]!).length <= op))
@@ -996,6 +1005,13 @@ export function printSelection(
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
+  if (
+    where === undefined &&
+    tokens.length === pos + 2 &&
+    tokens[pos + 1] === "proplist=" &&
+    Object.hasOwn(tableQueryFields, menu)
+  )
+    return { tool: "describe_routeros_fields", args: { menu, operation: "print" } };
   if (menu === "/interface" || tablePrintViews.has(menu)) {
     const selection = nativePrintSelection(menu, tokens.slice(pos + 1), where);
     if (selection) return selection;

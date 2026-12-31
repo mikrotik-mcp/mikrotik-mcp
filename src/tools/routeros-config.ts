@@ -197,6 +197,10 @@ import {
   monitorFields,
   diagnosticFileActions,
   trafficMonitorFields,
+  tableQueryFields,
+  settingsGetFields,
+  statusOnlyFlags,
+  lookupColumns,
   diagnosticFields,
   summaryFields,
   cmrPairFields,
@@ -414,9 +418,14 @@ import { Cmd, quoted, looksLikeError, shellCommandHint, yesno } from "../core/ro
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import type { FieldMap, FieldList } from "../core/routeros-config-fields";
+import type { FieldList } from "../core/routeros-config-fields";
 
-function menuOf(map: FieldMap) {
+const publicReadFields: Readonly<Record<string, string>> = {
+  ...tableQueryFields,
+  ...settingsGetFields,
+};
+
+function menuOf(map: Readonly<Record<string, FieldList | string>>) {
   return z.enum(Object.keys(map) as [string, ...string[]]);
 }
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
@@ -8946,7 +8955,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. Use telnet on /system or mac-telnet on /tool to inspect interactive client arguments without connecting to a target. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use print for public fields or get for value_name choices. Set live=true to check console suggestions without reading any row. Use operation=setup for /app wizard choices mapped to /app/settings. Use telnet on /system or mac-telnet on /tool to inspect interactive client arguments without connecting to a target. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8965,6 +8974,7 @@ export const routerConfigTools: ToolModule = [
             spec,
           ]),
         ),
+        ...publicReadFields,
       }),
       operation: z.enum([
         "add",
@@ -9040,6 +9050,8 @@ export const routerConfigTools: ToolModule = [
         "rpki-check",
         "profile",
         "show",
+        "print",
+        "get",
       ]),
       field: z.string().optional(),
       live: z.boolean().default(false),
@@ -9081,6 +9093,17 @@ export const routerConfigTools: ToolModule = [
           warning:
             "The wizard is interactive. Live results describe the equivalent settings. Preview the changes and review the exact confirmation target before applying.",
         });
+      }
+      const reading = a.operation === "print" || a.operation === "get";
+      const table = Object.hasOwn(tableQueryFields, a.menu);
+      const columns = publicReadFields[a.menu];
+      const flags = a.operation === "get" ? statusOnlyFlags[a.menu] : undefined;
+      const readNames =
+        reading && columns ? lookupColumns(a.menu, columns).concat(flags ?? []) : undefined;
+      if (reading && !readNames) {
+        if (columns === "" && a.operation === "get")
+          return "Error: No public value-name. Use read_routeros_settings with get_all=true.";
+        return "Error: Unsupported menu and operation.";
       }
       const diagnostic = diagnosticFields[path];
       const fixed = fixedReadFields[path];
@@ -9177,7 +9200,9 @@ export const routerConfigTools: ToolModule = [
       const tool = creator ?? setter ?? directReset ?? variableReset;
       const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (monitoring) spec = link ?? scan ?? fixed ?? history ?? summary ?? diagnostic ?? monitor;
+      if (readNames) spec = {}; // Read columns are literal names and may contain spaces.
+      else if (monitoring)
+        spec = link ?? scan ?? fixed ?? history ?? summary ?? diagnostic ?? monitor;
       else if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
@@ -9234,9 +9259,10 @@ export const routerConfigTools: ToolModule = [
           ? Object.keys(cmrActionFields)
           : [];
       const names = (
-        a.operation === "unset"
+        readNames ??
+        (a.operation === "unset"
           ? unset
-          : [...values, ...switches, ...Object.keys(credentials ?? {}), ...cmrFields, ...appFields]
+          : [...values, ...switches, ...Object.keys(credentials ?? {}), ...cmrFields, ...appFields])
       ).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
@@ -9249,7 +9275,17 @@ export const routerConfigTools: ToolModule = [
       let available: Set<string> | undefined;
       if (a.live && fixedOutput)
         return "Error: This diagnostic has no proplist completion. Use live=false for documented output fields.";
-      if (a.live && (a.operation === "unset" || a.operation === "edit" || monitoring)) {
+      // Singletons project print as-value on the device. Only get exposes individual names.
+      const source = table && a.operation === "print" ? "print proplist" : "get value-name";
+      if (a.live && readNames) {
+        available = await inspectFieldNames(
+          `${cli(a.menu)} ${source}=`,
+          ctx,
+          new Set(readNames),
+        ).catch(() => undefined);
+        if (!available?.size)
+          return `Error: No public ${source} completions verified on this target. Use live=false for the static list.`;
+      } else if (a.live && (a.operation === "unset" || a.operation === "edit" || monitoring)) {
         try {
           available = await inspectFieldNames(
             `${cli(a.menu)} ${a.operation} ${monitoring ? "proplist" : "value-name"}=`,
@@ -9266,7 +9302,7 @@ export const routerConfigTools: ToolModule = [
         if (!available.size) return "Error: No argument names recognized on this target.";
       }
       const boardValues =
-        a.menu === routerBootMenu && a.field && available?.has(a.field)
+        !reading && a.menu === routerBootMenu && a.field && available?.has(a.field)
           ? await routerBootChoices(a.field, ctx, a.operation === "reset" ? "reset" : "set")
           : undefined;
       const details = new Map<string, { type: string; mandatory: number; since: string | null }>();
@@ -9281,11 +9317,12 @@ export const routerConfigTools: ToolModule = [
               .query(`SELECT f.name,f.raw_type AS type,f.mandatory,
  (SELECT ros_version FROM command_versions WHERE command_path=?||'/'||f.name AND ros_version NOT GLOB '*[a-z]*' ORDER BY CAST(substr(ros_version,3) AS INTEGER),length(ros_version),ros_version LIMIT 1) AS since
  FROM cliref_entries e JOIN cliref_pages p ON p.id=e.page_id JOIN cliref_fields f ON f.entry_id=e.id
- WHERE e.source_path=? AND p.manual_version='7.25' AND f.field_kind=?`)
+ WHERE e.source_path=? AND p.manual_version='7.25' AND (f.field_kind=? OR (?=1 AND f.field_kind='Read-only Argument'))`)
               .all(
                 path,
                 monitoring ? path.slice(1) : a.menu.slice(1),
                 monitoring ? "Read-only Argument" : "Argument",
+                Number(reading),
               ) as {
               name: string;
               type: string;
@@ -9298,6 +9335,31 @@ export const routerConfigTools: ToolModule = [
         } catch {
           warning = "Local Rosetta reference unavailable. Showing static field names.";
         }
+      }
+      if (readNames) {
+        const get = a.operation === "get";
+        return JSON.stringify({
+          path,
+          read: {
+            tool: table ? "read_routeros_table" : "read_routeros_settings",
+            fixed_arguments: { menu: a.menu },
+            input: get
+              ? table
+                ? "Select one public value_name and a stable row id. Status-only fields return a boolean."
+                : "Select one public value_name."
+              : "Pass up to 64 names in fields.",
+          },
+          completion: a.live ? source : undefined,
+          warning,
+          reference: a.reference ? "7.25" : undefined,
+          fields: names.map((name) => ({
+            name,
+            input_key: get ? "value_name" : "fields",
+            status_only: flags?.includes(name) || undefined,
+            advertised: available?.has(name),
+            type: flags?.includes(name) ? "boolean" : details.get(name)?.type,
+          })),
+        });
       }
       let guidance: string | undefined;
       if (link)
