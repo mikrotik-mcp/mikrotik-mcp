@@ -333,15 +333,15 @@
     },
     "datapath_bridge_cost": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 200000000
     },
     "datapath_bridge_horizon": {
       "anyOf": [
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         {
           "type": "string",
@@ -484,17 +484,17 @@
     "interworking_wan_downlink": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "interworking_wan_downlink_load": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "interworking_wan_measurement_duration": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "interworking_wan_status": {
       "type": "string",
@@ -506,12 +506,12 @@
     "interworking_wan_uplink": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "interworking_wan_uplink_load": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "mld_interface": {
       "type": "string",
@@ -638,7 +638,7 @@
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9007199254740991
+          "maximum": 65535
         },
         {
           "type": "string",
@@ -651,7 +651,7 @@
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9007199254740991
+          "maximum": 65535
         },
         {
           "type": "string",
@@ -686,7 +686,7 @@
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         {
           "type": "string",
@@ -731,12 +731,12 @@
     "amsdu_limit": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 8192
     },
     "amsdu_threshold": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 8192
     },
     "antenna_mode": {
       "type": "string",
@@ -770,7 +770,7 @@
     "default_ap_tx_limit": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "default_authentication": {
       "type": "boolean"
@@ -778,7 +778,7 @@
     "default_client_tx_limit": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "default_forwarding": {
       "type": "boolean"
@@ -790,7 +790,7 @@
     "frame_lifetime": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "frequency_mode": {
       "type": "string",
@@ -820,8 +820,8 @@
       "anyOf": [
         {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
+          "minimum": 256,
+          "maximum": 3000
         },
         {
           "type": "string",
@@ -836,12 +836,12 @@
     "hw_protection_threshold": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 65535
     },
     "hw_retries": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 15
     },
     "installation": {
       "type": "string",
@@ -857,8 +857,8 @@
     },
     "max_station_count": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 2007
     },
     "multicast_buffering": {
       "type": "string",
@@ -1003,7 +1003,8 @@
     "wds_default_cost": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295,
+      "description": "Use 1..200000000. RouterOS 6 also accepts 0..4294967295."
     },
     "wds_ignore_ssid": {
       "type": "boolean"

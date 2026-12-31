@@ -1,8 +1,14 @@
 import { z } from "zod";
 import { dedicatedUnset, wifiInputNames } from "../core/routeros-config-fields";
-import { routerOSVersion } from "../core/routeros-v6";
+import { bridgePortCostError, routerOSVersion } from "../core/routeros-v6";
 import type { Cmd } from "../core/routeros";
-import { interfaceName, mtuBytes, wholeSecondTimer, wifiSsid } from "../core/schema";
+import {
+  interfaceName,
+  mtuBytes,
+  routerUint32 as uint,
+  wholeSecondTimer,
+  wifiSsid,
+} from "../core/schema";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { cliOptions } from "./_cli-options";
 
@@ -18,12 +24,13 @@ export const wifiBeacon = z
   );
 export const wifiMacCaching = wholeSecondTimer("disabled");
 export const wifiInterimUpdate = wholeSecondTimer("disabled", 1);
-// Legacy wireless rounds each limit up to whole bytes per second.
+// Legacy wireless rounds each limit up to whole bytes per second. The last seven uint32 values wrap to zero.
 export const wirelessRate = z
   .int()
-  .nonnegative()
+  .min(0)
+  .max(4294967288)
   .multipleOf(8)
-  .describe("Bits per second in steps of eight. Use 0 for no limit.");
+  .describe("0..4294967288 bits per second in steps of eight. Use 0 for no limit.");
 export const wifiSignalGrace = wholeSecondTimer("always");
 export const wifiSignalRange = z
   .string()
@@ -34,7 +41,6 @@ export const wifiSignalRange = z
   })
   .describe("Signal in dBm, -120..120. Use one value or an inclusive range such as -80..-45.");
 
-const uint = z.number().int().nonnegative();
 export const mac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
 /** Client keys must never be copied to a group or a wildcard rule. */
 export function singleWifiClient(address: unknown, mask: unknown) {
@@ -211,8 +217,8 @@ const personal = {
   "management-encryption": z.enum(["cmac", "cmac-256", "gmac", "gmac-256"]),
   "management-protection": z.enum(["allowed", "required"]),
   "multi-passphrase-group": value,
-  "sae-anti-clogging-threshold": z.union([uint, z.literal("disabled")]),
-  "sae-max-failure-rate": z.union([uint, z.literal("disabled")]),
+  "sae-anti-clogging-threshold": z.union([uint.max(65535), z.literal("disabled")]),
+  "sae-max-failure-rate": z.union([uint.max(65535), z.literal("disabled")]),
   "sae-pwe": z.enum(["both", "hash-to-element", "hunting-and-pecking"]),
   wps: z.enum(["disable", "push-button"]),
 };
@@ -533,7 +539,7 @@ const modern = cliOptions(
     datapath: value,
     "datapath.batman-adv": value,
     "datapath.bridge": value,
-    "datapath.bridge-cost": uint,
+    "datapath.bridge-cost": uint.min(1).max(200000000),
     "datapath.bridge-horizon": z.union([uint, z.literal("none")]),
     "datapath.client-isolation": z.boolean(),
     "datapath.interface-list": value,
@@ -645,7 +651,7 @@ const modern = cliOptions(
   wifiInputNames,
 );
 const nv2Fields = {
-  "nv2-cell-radius": uint,
+  "nv2-cell-radius": uint.min(10).max(200),
   "nv2-downlink-ratio": uint.min(20).max(80),
   "nv2-mode": z.enum(["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]),
   "nv2-noise-floor-offset": z.union([uint.max(20), value.regex(/^(?:default|[0-9]|1[0-9]|20)$/)]),
@@ -691,8 +697,8 @@ const legacyFields = {
   ...shared,
   "adaptive-noise-immunity": z.enum(["ap-and-client-mode", "client-mode", "none"]),
   "ampdu-priorities": list(["0", "1", "2", "3", "4", "5", "6", "7"]),
-  "amsdu-limit": uint,
-  "amsdu-threshold": uint,
+  "amsdu-limit": uint.max(8192),
+  "amsdu-threshold": uint.max(8192),
   "antenna-gain": gain,
   "antenna-mode": z.enum(["ant-a", "ant-b", "rxa-txb", "txa-rxb"]),
   area: value,
@@ -723,14 +729,14 @@ const legacyFields = {
   "hide-ssid": z.boolean(),
   "ht-basic-mcs": htMcs,
   "ht-supported-mcs": htMcs,
-  "hw-fragmentation-threshold": z.union([uint, z.literal("disabled")]),
+  "hw-fragmentation-threshold": z.union([uint.min(256).max(3000), z.literal("disabled")]),
   "hw-protection-mode": z.enum(["cts-to-self", "none", "rts-cts"]),
-  "hw-protection-threshold": uint,
-  "hw-retries": uint,
+  "hw-protection-threshold": uint.max(65535),
+  "hw-retries": uint.max(15),
   installation: z.enum(["any", "indoor", "outdoor"]),
   "interworking-profile": value,
   "keepalive-frames": z.enum(["enabled", "disabled"]),
-  "max-station-count": uint,
+  "max-station-count": uint.min(1).max(2007),
   mode,
   "multicast-buffering": z.enum(["enabled", "disabled"]),
   "multicast-helper": z.enum(["default", "dhcp", "disabled", "full"]),
@@ -762,7 +768,7 @@ const legacyFields = {
   "vlan-mode": z.enum(["no-tag", "use-service-tag", "use-tag"]),
   "wds-cost-range": value,
   "wds-default-bridge": value,
-  "wds-default-cost": uint,
+  "wds-default-cost": uint.describe("Use 1..200000000. RouterOS 6 also accepts 0..4294967295."),
   "wds-ignore-ssid": z.boolean(),
   "wds-mode": z.enum(["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"]),
   "wireless-protocol": z.enum([
@@ -833,6 +839,8 @@ export async function wifiVersionError(
   fields: Record<string, unknown>,
   unset: string[] = [],
 ) {
+  const cost = fields.wds_default_cost ?? fields["wds-default-cost"];
+  if (cost !== undefined) return bridgePortCostError(ctx, cost);
   const width = fields.channel_width ?? fields["channel.width"] ?? fields.width;
   const auth =
     fields.authentication ??

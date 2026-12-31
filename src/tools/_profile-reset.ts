@@ -43,7 +43,12 @@ function matches(key: string, value: unknown, want: Values[string]) {
   }
   if (typeof value !== "string" && typeof value !== "number") return false;
   if (String(value) === String(want)) return true;
-  if (key === "vlan-id" && want === "none") return value === 0;
+  if (
+    want === "none" &&
+    ["vlan-id", "datapath.vlan-id", "bridge-horizon", "datapath.bridge-horizon"].includes(key)
+  )
+    return value === 0;
+  if (want === "unlimited" && key.endsWith("transition-request-count")) return value === 4294967295;
   if (want === "disabled") {
     if (key.endsWith("sae-anti-clogging-threshold")) return value === 4294967295;
     if (key.endsWith("sae-max-failure-rate")) return value === 0;
@@ -86,7 +91,6 @@ function sameDuration(value: unknown, want: Values[string]) {
 /** CAPsMAN reports primary frequencies in kHz and stores legacy rate masks in canonical order. */
 function capsMatches(key: string, value: unknown, want: Values[string]) {
   const field = key.split(".").at(-1)!;
-  if (field === "bridge-horizon" && want === "none") return value === 0;
   if (field === "reselect-interval" || field === "reselect-time") {
     const [min, max = min] = String(want).split("..");
     const [low, high = low] = String(value).split("..");

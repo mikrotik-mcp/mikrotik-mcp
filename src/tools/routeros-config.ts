@@ -850,11 +850,6 @@ const wifiTiming = {
   ssid: scalarText(wifiSsidValue),
   "beacon-interval": scalarText(wifiBeacon),
 };
-const wifiProfile = {
-  ...wifiTiming,
-  "aaa.mac-caching": scalarText(wifiMacCaching),
-  "aaa.interim-update": scalarText(wifiInterimUpdate),
-};
 const accessSignal = {
   "signal-range": scalarText(wifiSignalRange),
   "allow-signal-out-of-range": scalarText(wifiSignalGrace),
@@ -1225,15 +1220,48 @@ const capsDataFields = {
   ...bridgeAttachment,
   "vlan-id": integer(1, 4095).describe("Use VLAN ID 1..4095."),
 };
-const capsOverrides = Object.fromEntries(
-  Object.entries({
-    channel: capsChannelFields,
-    rates: capsRateFields,
-    datapath: capsDataFields,
-  }).flatMap(([prefix, fields]) =>
-    Object.entries(fields).map(([field, schema]) => [`${prefix}.${field}`, schema] as const),
+function profileOverrides(groups: Record<string, Record<string, z.ZodType>>) {
+  return Object.fromEntries(
+    Object.entries(groups).flatMap(([prefix, fields]) =>
+      Object.entries(fields).map(([field, schema]) => [`${prefix}.${field}`, schema] as const),
+    ),
+  );
+}
+const capsOverrides = profileOverrides({
+  channel: capsChannelFields,
+  rates: capsRateFields,
+  datapath: capsDataFields,
+});
+const wifiVlan = z.union([integer(1, 4095), z.literal("none")]).describe("Use none or 1..4095.");
+const wifiDatapath = { ...bridgeAttachment, "vlan-id": wifiVlan };
+const wanRates = { "wan-downlink": uint32Field, "wan-uplink": uint32Field };
+const wifiInterworking = {
+  ...wanRates,
+  "wan-downlink-load": uint32Field.describe("Use 0..255 on RouterOS 7.26 or later."),
+  "wan-uplink-load": uint32Field.describe("Use 0..255 on RouterOS 7.26 or later."),
+  "wan-measurement-duration": uint32Field.describe(
+    "Use 0..65535 tenths of a second on RouterOS 7.26 or later.",
   ),
-);
+};
+const wifiSteering = {
+  "transition-request-count": uint32Field
+    .or(z.literal("unlimited"))
+    .describe("Use unlimited or 0..4294967295."),
+};
+const saeLimit = integer(0, 65535).or(z.literal("disabled")).describe("Use disabled or 0..65535.");
+const saeFields = { "sae-anti-clogging-threshold": saeLimit, "sae-max-failure-rate": saeLimit };
+const wifiOverrides = profileOverrides({
+  datapath: wifiDatapath,
+  interworking: wifiInterworking,
+  security: saeFields,
+  steering: wifiSteering,
+});
+const wifiProfile = {
+  ...wifiTiming,
+  ...wifiOverrides,
+  "aaa.mac-caching": scalarText(wifiMacCaching),
+  "aaa.interim-update": scalarText(wifiInterimUpdate),
+};
 const capsInterfaceFields = {
   ...capsOverrides,
   mtu: capsMtu,
@@ -1812,7 +1840,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/cmr/layout/node": { x: layoutCoordinate, y: layoutCoordinate },
   "/cmr/wifi/radio": wifiRadioFields,
   "/interface/wifi/network/radio": wifiRadioFields,
-  "/interface/wifi": { "configuration.distance": wifiDistance },
+  "/interface/wifi": { ...wifiOverrides, "configuration.distance": wifiDistance },
+  "/interface/wifi/datapath": wifiDatapath,
+  "/interface/wifi/interworking": wifiInterworking,
+  "/interface/wifi/steering": wifiSteering,
+  "/interface/wifi/security": saeFields,
+  "/interface/wireless/interworking-profiles": wanRates,
   "/cmr/wifi": wifiTiming,
   "/interface/wifi/network": wifiProfile,
   "/interface/wifi/configuration": { ...wifiProfile, distance: wifiDistance },
@@ -2053,7 +2086,6 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
 const label = z.string().trim().min(1).max(128);
 const ripKeyId = z.int().min(0).max(254);
 const percent = integer(0, 100);
-const wifiVlan = z.union([integer(1, 4095), z.literal("none")]);
 const domainId = z.union([integer(0, 65535), z.string().regex(/^0[xX][0-9a-fA-F]{1,4}$/)]);
 const wifiNetwork = {
   "dtim-period": integer(1, 255),
@@ -4064,7 +4096,12 @@ async function applyFields(
     typeof changes["tls-version"] === "string"
   )
     return tlsVersionError(ctx, changes["tls-version"], "vpn");
-  if (menu.startsWith("/interface/wifi/") || menu === "/cmr/wifi/radio")
+  if (
+    menu === "/interface/wifi" ||
+    menu === "/interface/wireless" ||
+    menu.startsWith("/interface/wifi/") ||
+    menu === "/cmr/wifi/radio"
+  )
     return wifiVersionError(ctx, changes, unset);
 }
 

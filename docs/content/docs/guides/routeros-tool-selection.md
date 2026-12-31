@@ -1077,6 +1077,14 @@ Keep a separate management connection. Use `list_lte_interfaces` with `show_ids=
 
 Review the command before returning `confirm_target`. Check band locks, operator and network mode before enabling. CHR verified APN profile creation and read-back for `auto`, `ipv4` and `ipv6`. The reset checks use simulated modem rows.
 
+## Check wireless limits before writing
+
+For [legacy access rules](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/access-list/), give each TX limit in bits per second, in multiples of eight up to 4294967288. Zero removes the limit. CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4 all stored 17 as 24 and 4294967295 as zero.
+
+Use 1..200000000 for [WiFi bridge cost](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/datapath/) and [legacy WDS cost](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/). Confirmed v6 devices also accept 0..4294967295 for WDS. WiFi reports a bridge horizon of `none` as zero and an unlimited steering request count as 4294967295.
+
+For [WiFi Interworking](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/interworking/), use 0..4294967295 for link speeds. On 7.26 and later use 0..255 for load and 0..65535 tenths of a second for measurement duration. The tools also accept wider 32-bit values for those three properties on confirmed earlier WiFi versions.
+
 ## Reset a disabled legacy wireless interface
 
 For a single change use `update_wireless_interface`. The legacy create and update tools accept `allow_sharedkey=false` to reject unauthenticated WEP shared-key associations.

@@ -43,16 +43,16 @@
     "ap_tx_limit": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991,
+      "maximum": 4294967288,
       "multipleOf": 8,
-      "description": "Bits per second in steps of eight. Use 0 for no limit."
+      "description": "0..4294967288 bits per second in steps of eight. Use 0 for no limit."
     },
     "client_tx_limit": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991,
+      "maximum": 4294967288,
       "multipleOf": 8,
-      "description": "Bits per second in steps of eight. Use 0 for no limit."
+      "description": "0..4294967288 bits per second in steps of eight. Use 0 for no limit."
     },
     "vlan_mode": {
       "type": "string",

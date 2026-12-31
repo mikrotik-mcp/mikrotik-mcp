@@ -6970,6 +6970,9 @@ test("WiFi interface reset validates radio settings and rechecks the disabled st
     name: "Lab",
     disabled: true,
     "configuration.beacon-interval": "125ms",
+    "datapath.bridge-horizon": "none",
+    "datapath.vlan-id": "none",
+    "steering.transition-request-count": "unlimited",
     "configuration.hide-ssid": false,
     "radio-mac": "02:00:00:00:AA:01",
   };
@@ -7002,6 +7005,9 @@ test("WiFi interface reset validates radio settings and rechecks the disabled st
     ...row,
     ...properties,
     "configuration.beacon-interval": "00:00:00.125",
+    "datapath.bridge-horizon": 0,
+    "datapath.vlan-id": 0,
+    "steering.transition-request-count": 4294967295,
   });
   const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
   expect(plan.command).toContain('and !dynamic and !running and radio-mac="02:00:00:00:AA:01"');

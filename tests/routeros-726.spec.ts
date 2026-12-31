@@ -10061,6 +10061,14 @@ test.each([
   ["/interface/wifi/security", "ft-mobility-domain", "0xAA11", "aa11"],
   ["/interface/wifi/security/multi-passphrase", "vlan-id", "4095", "4096"],
   ["/interface/wifi/interworking", "wan-measurement-duration", "65535", "65536"],
+  ["/interface/wifi/interworking", "wan-uplink", "4294967295", "4294967296"],
+  ["/interface/wifi/configuration", "datapath.bridge-cost", "200000000", "0"],
+  ["/interface/wifi/network", "datapath.bridge-horizon", "none", "4294967296"],
+  ["/interface/wifi/datapath", "bridge-cost", "1", "200000001"],
+  ["/interface/wifi/datapath", "vlan-id", "none", "4096"],
+  ["/interface/wifi/security", "sae-max-failure-rate", "disabled", "65536"],
+  ["/interface/wifi/steering", "transition-request-count", "unlimited", "4294967296"],
+  ["/interface/wireless/interworking-profiles", "wan-downlink", "4294967295", "-1"],
   ["/interface/wireless/interworking-profiles", "wan-uplink-load", "0", "256"],
   ["/iot/bluetooth/advertisers", "min-interval", "20ms", "19ms"],
   ["/iot/bluetooth/scanners", "window", "3", "10241"],
@@ -10110,6 +10118,20 @@ test("global limits and Bluetooth timing checks run before device access", async
   expect(command).not.toHaveBeenCalled();
 });
 
+test("WDS accepts extended bridge costs only on RouterOS 6", async () => {
+  const update = () =>
+    run("update_wireless_interface", { name: "wlan1", driver: "wireless", wds_default_cost: 0 });
+  expect(await update()).toContain("Error:");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" set "))).toBe(false);
+  version.major = 6;
+  try {
+    await update();
+    expect(command.mock.calls.some(([cmd]) => cmd.includes("wds-default-cost=0"))).toBe(true);
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("Interworking checks use the device version for both Wi-Fi entry points", async () => {
   const menu = "/interface/wifi/interworking";
   const edit = () =>
@@ -10127,6 +10149,13 @@ test("Interworking checks use the device version for both Wi-Fi entry points", a
     });
   expect(await edit()).toContain("7.26");
   expect(await update()).toContain("7.26");
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/interface/wifi",
+      id: "*A",
+      properties: { name: "lab", disabled: true, "interworking.wan-uplink-load": 256 },
+    }),
+  ).toContain("7.26");
   expect(command.mock.calls.some(([cmd]) => cmd.includes(" set "))).toBe(false);
   version.minor = 25;
   expect(await edit()).toContain("Edit accepted");

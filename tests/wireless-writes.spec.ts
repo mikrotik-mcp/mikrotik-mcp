@@ -487,11 +487,37 @@ test("preview resolves the access rule position and keeps radius and signal sett
     expect(response).toContain(part);
   expect(command).toHaveBeenCalledTimes(2);
 });
+test("rejects out-of-range radio properties before opening a device connection", async () => {
+  for (const patch of [
+    { amsdu_limit: 8193 },
+    { amsdu_threshold: 8193 },
+    { hw_fragmentation_threshold: 255 },
+    { hw_fragmentation_threshold: 3001 },
+    { hw_protection_threshold: 65536 },
+    { hw_retries: 16 },
+    { max_station_count: 0 },
+    { max_station_count: 2008 },
+    { nv2_cell_radius: 201 },
+    { frame_lifetime: 4294967296 },
+    { default_client_tx_limit: 4294967296 },
+    { datapath_bridge_cost: 0 },
+    { datapath_bridge_horizon: 4294967296 },
+    { interworking_wan_uplink: 4294967296 },
+    { security_sae_anti_clogging_threshold: 65536 },
+    { steering_transition_request_count: 4294967296 },
+  ])
+    await expect(run("update_wireless_interface", { name: "lab", ...patch })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("legacy access rules retain rate limits and do not downgrade query-radius to rejection", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("*A");
   const input = { driver: "wireless", mac: "aa:bb:cc:dd:ee:ff" };
   await expect(
     run("create_wireless_access_list", { ...input, action: "accept", client_tx_limit: 17 }),
+  ).rejects.toThrow();
+  await expect(
+    run("create_wireless_access_list", { ...input, action: "accept", ap_tx_limit: 4294967296 }),
   ).rejects.toThrow();
   expect(await run("create_wireless_access_list", { ...input, action: "query-radius" })).toContain(
     "Error:",
