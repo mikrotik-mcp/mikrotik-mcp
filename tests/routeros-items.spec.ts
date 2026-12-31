@@ -183,6 +183,7 @@ test("appends only after explicit confirmation and verifies new data after a del
   expect(write).toContain("/system resource monitor once file=usb1/stats.txt append");
   expect(read).toBe(again);
   expect(read).toContain("/file read file=usb1/stats.txt offset=300");
+  expect(read).toContain(String.raw`:[ ]*[^ \t\n\r]`);
   expect(command).toHaveBeenCalledTimes(3);
   command.mockResolvedValueOnce("guard");
   expect(await run("save_routeros_diagnostic", request)).toContain("Nothing written");
@@ -193,6 +194,87 @@ test("appends only after explicit confirmation and verifies new data after a del
     /^Error: Diagnostic file contents unconfirmed/,
   );
 });
+
+test("hardware file output previews and confirms the exact action, component and mode", async () => {
+  const tool = "run_routeros_hardware_task";
+  const action = "/interface/ethernet/cable-test";
+  const request = { action, id: "*A", file: "usb1/link.txt", append: true };
+  const target = `${action} *A once usb1/link.txt append`;
+  for (const arg of [
+    { confirm_target: target.slice(0, -7) },
+    { once: false },
+    { as_value: true },
+    { duration: "1s" },
+    { action: "/disk/repair" },
+    { file: undefined },
+  ])
+    expect(await run(tool, { ...request, ...arg })).toMatch(/^Error:/);
+  await expect(run(tool, { ...request, file: "../link.txt" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(await run(tool, request)).toContain(`Confirm ${target}`);
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("saved:97").mockResolvedValueOnce("194");
+  expect(await run(tool, { ...request, confirm_target: target })).toContain("Appended one sample");
+  const script = command.mock.calls[2]![0];
+  expect(script).toContain("/interface ethernet find where .id=*A");
+  expect(script).toContain(
+    "/interface ethernet cable-test numbers=*A once file=usb1/link.txt append",
+  );
+  expect(command.mock.calls[3]![0]).toContain("offset=97");
+});
+
+test("a blink receipt verifies the file header without claiming that the LED worked", async () => {
+  const tool = "run_routeros_hardware_task";
+  const action = "/disk/blink";
+  expect(cliToolForQuery("/disk blink slots=*A once file=led.txt")).toBe(tool);
+  expect(bindings(action, [])[0]?.fields).toEqual(expect.arrayContaining(["file", "append"]));
+  command.mockResolvedValueOnce("2").mockResolvedValueOnce("saved:0").mockResolvedValueOnce("61");
+  expect(
+    await run(tool, {
+      action,
+      id: "*A",
+      additional_disk_ids: ["*B"],
+      file: "led.txt",
+      confirm_target: `${action} *A,*B once led.txt`,
+    }),
+  ).toContain("Verify the physical LED");
+  expect(command.mock.calls[1]![0]).toContain("[:len [/disk find where .id=*A or .id=*B]]=2");
+  expect(command.mock.calls[1]![0]).toContain("/disk blink slots=*A,*B once file=led.txt");
+  expect(command.mock.calls[2]![0]).toContain("^# .* by RouterOS ");
+});
+
+test.each(["/interface/lte/firmware-upgrade", "/interface/ppp-client/firmware-upgrade"])(
+  "a file for %s cannot install or hide driver failure",
+  async (action) => {
+    const tool = "run_routeros_hardware_task";
+    const request = { action, id: "*B", file: "check.txt", proplist: ["latest"] };
+    for (const arg of [
+      {},
+      { upgrade: true, backup_verified: true },
+      { upgrade: false, firmware_file: "driver.bin" },
+    ])
+      expect(await run(tool, { ...request, ...arg })).toContain("upgrade=false");
+    expect(command).not.toHaveBeenCalled();
+    const source = action.includes("ppp-client") ? "device-default" : "stable";
+    const args = {
+      ...request,
+      upgrade: false,
+      confirm_target: `${action} *B once check ${source} check.txt`,
+    };
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("self firmware-upgrade cmd\nchild proplist arg")
+      .mockResolvedValueOnce("saved:0")
+      .mockResolvedValueOnce("failed");
+    expect(await run(tool, args)).toContain("Modem version check failed");
+    const script = command.mock.calls[2]![0];
+    expect(script).toContain("number=*B upgrade=no");
+    expect(script).toContain("once proplist=latest,status file=check.txt");
+    expect(command.mock.calls[3]![0]).toContain("could not");
+    expect(command).toHaveBeenCalledTimes(4);
+  },
+);
 
 test("file samples reject ambiguous selectors, unsafe paths and unsupported projections", async () => {
   const action = "/system/resource/monitor";
@@ -1585,6 +1667,16 @@ test.each([
         z.string().parse(await run("describe_routeros_fields", { menu, operation, live })),
       );
     const doc = await describe(false);
+    if (operation === "cable-test" || operation === "firmware-upgrade") {
+      expect(doc.file_output).toEqual({
+        tool,
+        action: path,
+        once: true,
+        ...(operation === "firmware-upgrade" ? { upgrade: false } : {}),
+      });
+      expect(bindings(path, [])[0]?.fields).toEqual(expect.arrayContaining(["file", "append"]));
+      expect(cliToolForQuery(`${path} once file=check.txt`)).toBe(tool);
+    }
     const fixed_arguments =
       selector === "id"
         ? { action: path, ...(operation === "firmware-upgrade" ? { upgrade: false } : {}) }

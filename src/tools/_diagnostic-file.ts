@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
+import type { ToolContext } from "../core/context";
 import { DANGEROUS, defineTool } from "../core/registry";
 import { Cmd, quoted, commandUnsupported } from "../core/routeros";
 import { diagnosticFileActions } from "../core/routeros-menus";
@@ -14,7 +15,7 @@ const unconfirmed =
   "Error: Diagnostic file contents unconfirmed. Inspect the router file before retrying.";
 
 /** Check for a measurement beyond the RouterOS header without returning file contents. */
-function verifySample(file: string, offset: number, legacy: boolean) {
+function verifySample(file: string, offset: number, legacy: boolean, action: string) {
   const rows = new Cmd("/file find where").set("name", file).raw("and").set("type", ".txt file");
   const read = new Cmd("/file read")
     .set("file", file)
@@ -24,12 +25,28 @@ function verifySample(file: string, offset: number, legacy: boolean) {
   const data = legacy
     ? `[:pick [/file get $rows contents] ${offset} (${offset}+2048)]`
     : `([${read.build()}]->"data")`;
+  // Blink has no measurement fields. Its header only proves that RouterOS wrote the file.
+  const evidence =
+    action === "/disk/blink" ? "^# .* by RouterOS " : "\\n[ ]*[A-Za-z0-9.-]+:[ ]*[^ \\t\\n\\r]";
   return new Cmd(`:local rows [${rows.build()}];`)
     .raw(`:if ([:len $rows]=1) do={ :local sz [/file get $rows size]; :if ($sz>${offset}) do={`)
     .raw(`:local body ${data};`)
-    .raw(':if ([:tostr $body]~"\\n[ ]*[A-Za-z0-9.-]+:") do={ :put $sz } } }')
+    .raw(
+      action.endsWith("/firmware-upgrade")
+        ? ':if ([:tostr $body]~"\\n[ ]*status:[ ]*(failed|failure|error|interrupted|could not|not supported|unable to)") do={ :put "failed" } else={'
+        : undefined,
+    )
+    .raw(`:if ([:tostr $body]~"${evidence}") do={ :put $sz }`)
+    .raw(action.endsWith("/firmware-upgrade") ? "}" : undefined)
+    .raw("} }")
     .build();
 }
+
+export const diagnosticPath = dataPath
+  .refine((v) => v.endsWith(".txt"), "Use a relative .txt path.")
+  .describe(
+    "New .txt file inside an existing router directory, or an existing .txt file for append.",
+  );
 
 export const saveDiagnosticFile = defineTool({
   name: "save_routeros_diagnostic",
@@ -39,11 +56,7 @@ export const saveDiagnosticFile = defineTool({
     "Write one native monitor, traffic, dashboard, IPv4 route or system check snapshot to a private .txt file on the router. Use append only for an existing text file. A saved route result can have failed status. System checks can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
   inputSchema: {
     action: z.enum([...diagnosticFileActions.keys()]),
-    file: dataPath
-      .refine((v) => v.endsWith(".txt"), "Use a relative .txt path.")
-      .describe(
-        "New .txt file inside an existing router directory, or an existing .txt file for append.",
-      ),
+    file: diagnosticPath,
     append: z.boolean().default(false),
     confirm_target: z
       .string()
@@ -113,15 +126,6 @@ export const saveDiagnosticFile = defineTool({
       else match.raw(`name=${quoted(target)}`);
       checks.push(`([:len [${match.build()}]]=1)`);
     }
-    const slash = file.lastIndexOf("/");
-    if (slash >= 0) {
-      const parent = new Cmd("/file find where")
-        .set("name", file.slice(0, slash))
-        .raw("and (type=directory or type=disk)");
-      checks.push(`([:len [${parent.build()}]]=1)`);
-    }
-    const dest = new Cmd("/file find where").set("name", file);
-    checks.push(`([:len $rows]=${append ? 1 : 0})`);
     const cmd = new Cmd(path)
       .raw(interfaces ? `${wifi ? "interface=" : ""}${trafficTargets(interfaces)}` : undefined)
       .opt("dst-ip", a.dst_ip)
@@ -131,39 +135,68 @@ export const saveDiagnosticFile = defineTool({
       .opt("proplist", fields?.join(","))
       .set("file", file)
       .raw(append ? "append" : undefined);
-    const script = new Cmd(`:local rows [${dest.build()}];`)
-      .raw(`:if (${checks.join(" and ")}) do={`)
-      .raw(
-        append
-          ? ':if ([/file get $rows type]!=".txt file") do={ :put "guard" } else={ :local prev [/file get $rows size];'
-          : ":local prev 0;",
-      )
-      .raw(cmd.build())
-      .raw('; :put ("saved:" . $prev)')
-      .raw(append ? "}" : undefined)
-      .raw('} else={ :put "guard" }')
-      .build();
-    try {
-      const receipt = (await executeMikrotikCommand(script, ctx, { maxMs: 15000 })).trim();
-      if (commandUnsupported(receipt))
-        return "Error: Diagnostic command unavailable on this router.";
-      if (receipt === "guard")
-        return "Error: Check the target, parent directory and file mode. Nothing written.";
-      const saved = /^saved:(\d+)$/.exec(receipt);
-      if (!saved) return unconfirmed;
-      const before = Number(saved[1]);
-      if (!Number.isSafeInteger(before)) return unconfirmed;
-      const verify = verifySample(file, before, legacy);
-      // CHR 7.17 publishes new files and appended bytes late. Never resubmit the write.
-      for (let attempt = 0; attempt < 7; attempt++) {
-        if (attempt) await delay(250);
-        const size = Number((await executeMikrotikCommand(verify, ctx)).trim());
-        if (Number.isSafeInteger(size) && size > before)
-          return `${append ? "Appended" : "Saved"} one sample to ${file} (${size - before} new bytes).${action.includes("/check-") ? " A progress sample does not confirm check completion." : ""}`;
-      }
-    } catch {
-      return unconfirmed;
-    }
-    return unconfirmed;
+    return writeDiagnosticFile(cmd, ctx, { action, file, append, legacy, checks });
   },
 });
+
+/** Guard the destination on the router and verify only the bytes added by this command. */
+export async function writeDiagnosticFile(
+  cmd: Cmd,
+  ctx: ToolContext,
+  options: {
+    action: string;
+    file: string;
+    append: boolean;
+    legacy: boolean;
+    checks: string[];
+  },
+) {
+  const { action, file, append, legacy, checks } = options;
+  const slash = file.lastIndexOf("/");
+  if (slash >= 0) {
+    const parent = new Cmd("/file find where")
+      .set("name", file.slice(0, slash))
+      .raw("and (type=directory or type=disk)");
+    checks.push(`([:len [${parent.build()}]]=1)`);
+  }
+  const dest = new Cmd("/file find where").set("name", file);
+  checks.push(`([:len $rows]=${append ? 1 : 0})`);
+  const script = new Cmd(`:local rows [${dest.build()}];`)
+    .raw(`:if (${checks.join(" and ")}) do={`)
+    .raw(
+      append
+        ? ':if ([/file get $rows type]!=".txt file") do={ :put "guard" } else={ :local prev [/file get $rows size];'
+        : ":local prev 0;",
+    )
+    .raw(cmd.build())
+    .raw('; :put ("saved:" . $prev)')
+    .raw(append ? "}" : undefined)
+    .raw('} else={ :put "guard" }')
+    .build();
+  try {
+    const receipt = (await executeMikrotikCommand(script, ctx, { maxMs: 15000 })).trim();
+    if (commandUnsupported(receipt)) return "Error: Diagnostic command unavailable on this router.";
+    if (receipt === "guard")
+      return "Error: Check the target, parent directory and file mode. Nothing written.";
+    const saved = /^saved:(\d+)$/.exec(receipt);
+    if (!saved) return unconfirmed;
+    const before = Number(saved[1]);
+    if (!Number.isSafeInteger(before)) return unconfirmed;
+    const verify = verifySample(file, before, legacy, action);
+    // CHR 7.17 publishes new files and appended bytes late. Never resubmit the write.
+    for (let attempt = 0; attempt < 7; attempt++) {
+      if (attempt) await delay(250);
+      const result = (await executeMikrotikCommand(verify, ctx)).trim();
+      if (result === "failed")
+        return "Error: Modem version check failed. Inspect the router file before retrying.";
+      const size = Number(result);
+      if (!Number.isSafeInteger(size) || size <= before) continue;
+      if (action === "/disk/blink")
+        return `Blink requested. RouterOS wrote a header to ${file}. Verify the physical LED separately.`;
+      return `${append ? "Appended" : "Saved"} one sample to ${file} (${size - before} new bytes).${action.includes("/check-") || action.endsWith("/firmware-upgrade") ? " A progress sample does not confirm check completion." : ""}`;
+    }
+  } catch {
+    return unconfirmed;
+  }
+  return unconfirmed;
+}

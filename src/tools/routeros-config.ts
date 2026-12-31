@@ -9111,7 +9111,14 @@ export const routerConfigTools: ToolModule = [
         path,
         file_output: diagnosticFileActions.has(path)
           ? { tool: "save_routeros_diagnostic", action: path, once: true }
-          : undefined,
+          : summary?.operation === "cable-test" || summary?.operation === "firmware-upgrade"
+            ? {
+                tool: "run_routeros_hardware_task",
+                action: path,
+                once: true,
+                ...(summary.operation === "firmware-upgrade" ? { upgrade: false } : {}),
+              }
+            : undefined,
         monitor: monitoring
           ? {
               tool:

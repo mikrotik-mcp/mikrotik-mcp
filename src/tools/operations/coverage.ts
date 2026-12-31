@@ -322,9 +322,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/ping-speed":
     "address first-ping-size second-ping-size time-between-pings duration interval once freeze-frame-interval as-value without-paging proplist",
   "/interface/lte/firmware-upgrade":
-    "number upgrade firmware-file update-channel duration once interval freeze-frame-interval proplist without-paging as-value",
+    "number upgrade firmware-file update-channel duration once interval freeze-frame-interval proplist without-paging as-value file append",
   "/interface/ppp-client/firmware-upgrade":
-    "number upgrade firmware-file update-channel duration once interval freeze-frame-interval proplist without-paging as-value",
+    "number upgrade firmware-file update-channel duration once interval freeze-frame-interval proplist without-paging as-value file append",
   "/system/ups/self-test": "number hid-test-type as-value",
   "/disk/test":
     "disk block-size thread-count direction type pattern entries-to-show duration freeze-frame-interval without-paging proplist as-value",
@@ -333,10 +333,11 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/ups/beep": "number as-value",
   "/disk/repair": "numbers",
   "/disk/check": "numbers",
-  "/disk/blink": "slots duration once interval freeze-frame-interval without-paging as-value",
+  "/disk/blink":
+    "slots duration once interval freeze-frame-interval without-paging as-value file append",
   "/system/ups/rtc": "number as-value",
   "/interface/ethernet/cable-test":
-    "numbers once duration interval freeze-frame-interval proplist without-paging as-value",
+    "numbers once duration interval freeze-frame-interval proplist without-paging as-value file append",
   "/caps-man/interface/reselect-channel": "interface",
   "/ip/ssh/export-host-key": "key-file-prefix passphrase",
   "/interface/wireguard/wg-import": "config-file config-string",

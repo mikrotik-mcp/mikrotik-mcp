@@ -3,6 +3,17 @@
   "title": "run_routeros_hardware_task",
   "type": "object",
   "properties": {
+    "file": {
+      "description": "Private .txt path on the router for one cable test, disk blink receipt or modem check (upgrade=false). Preview before confirming. Blink may record only a header.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+    },
+    "append": {
+      "description": "Append to an existing .txt file instead of creating a new file. Include append in the confirmed target.",
+      "type": "boolean"
+    },
     "duration": {
       "description": "Cable test, alignment or modem firmware sampling window, 20ms through 5s. Alternative to duration_seconds.",
       "type": "string",
@@ -150,7 +161,7 @@
       "type": "boolean"
     },
     "confirm_target": {
-      "description": "Repeat the exact preview target. Include the duration, disk test options, explicit firmware choice or UPS test type when shown.",
+      "description": "Repeat the exact preview target, including any duration, disk test options, firmware choice, UPS test type, file and append mode shown.",
       "type": "string"
     },
     "backup_verified": {

@@ -36,7 +36,7 @@ import {
   hasMonitorOptions,
   monitorJSON,
 } from "./_monitor";
-import { saveDiagnosticFile } from "./_diagnostic-file";
+import { diagnosticPath, saveDiagnosticFile, writeDiagnosticFile } from "./_diagnostic-file";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -584,6 +584,17 @@ function diskBlinkResult(raw: string, ids: string[]) {
 }
 
 const hardwareInput = {
+  file: diagnosticPath
+    .optional()
+    .describe(
+      "Private .txt path on the router for one cable test, disk blink receipt or modem check (upgrade=false). Preview before confirming. Blink may record only a header.",
+    ),
+  append: z
+    .boolean()
+    .optional()
+    .describe(
+      "Append to an existing .txt file instead of creating a new file. Include append in the confirmed target.",
+    ),
   duration: monitorOptions.duration.describe(
     "Cable test, alignment or modem firmware sampling window, 20ms through 5s. Alternative to duration_seconds.",
   ),
@@ -675,7 +686,7 @@ const hardwareInput = {
     .string()
     .optional()
     .describe(
-      "Repeat the exact preview target. Include the duration, disk test options, explicit firmware choice or UPS test type when shown.",
+      "Repeat the exact preview target, including any duration, disk test options, firmware choice, UPS test type, file and append mode shown.",
     ),
   backup_verified: z
     .boolean()
@@ -2577,13 +2588,15 @@ export const itemTools: ToolModule = [
         backup_verified,
         duration_seconds,
         additional_disk_ids,
+        file,
+        append,
         disk_test,
         duration,
         as_value,
         proplist,
         freeze_frame_interval,
         without_paging,
-        once,
+        once: requestedOnce,
         interval,
         disks_safe,
         upgrade,
@@ -2597,6 +2610,12 @@ export const itemTools: ToolModule = [
       const modem = action.endsWith("/firmware-upgrade");
       const align = action === "/interface/w60g/align";
       const cable = action === "/interface/ethernet/cable-test";
+      if (append !== undefined && !file) return "Error: Supply file for append mode.";
+      if (file && ((!blink && !cable && !modem) || as_value || requestedOnce === false))
+        return "Error: File output requires a single text sample for cable test, disk blink or a modem check.";
+      if (file && modem && (upgrade !== false || firmware_file))
+        return "Error: File output requires upgrade=false and no firmware image.";
+      const once = file ? true : requestedOnce;
       const diagnostic = modem || align || cable;
       const menuPath = action.slice(0, action.lastIndexOf("/"));
       const columns = benchmark
@@ -2629,7 +2648,8 @@ export const itemTools: ToolModule = [
           proplist.some((k) => !columns.includes(k)))
       )
         return "Error: Choose distinct public columns for this command.";
-      const sampling = duration_seconds !== undefined || hasMonitorOptions(input);
+      const sampling =
+        file !== undefined || duration_seconds !== undefined || hasMonitorOptions(input);
       if (modem && upgrade === undefined && sampling)
         return "Error: Choose upgrade=false to check or upgrade=true to install before requesting firmware samples.";
       const timing = monitorTiming(
@@ -2689,6 +2709,8 @@ export const itemTools: ToolModule = [
         hid_test_type,
         custom ? (install ? "upgrade" : "check") : undefined,
         custom ? (source ?? "device-default") : undefined,
+        file,
+        append ? "append" : undefined,
       ]
         .filter((v) => v !== undefined)
         .join(" ");
@@ -2749,7 +2771,7 @@ export const itemTools: ToolModule = [
       // Project only after checking for failures, even if the caller asked only for a measurement.
       const status = benchmark ? "state" : modem ? "status" : undefined;
       const fields =
-        as_value && proplist && status && !proplist.includes(status)
+        (as_value || file) && proplist && status && !proplist.includes(status)
           ? [...proplist, status]
           : proplist;
       cmd
@@ -2757,11 +2779,31 @@ export const itemTools: ToolModule = [
         .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
         .raw(without_paging ? "without-paging" : undefined)
         .raw(as_value ? "as-value" : undefined)
-        .opt("proplist", fields?.join(","));
+        .opt("proplist", fields?.join(","))
+        .opt("file", file)
+        .raw(append ? "append" : undefined);
       if (!fixed && !(await hardwareSyntaxValid(cmd, ctx)))
         return "Error: Cannot verify hardware command syntax.";
       if (!confirm_target)
         return `Preview only. ${cmd.build()}. Confirm ${target} during a maintenance window.${requiresBackup ? " Backups and recovery plan required." : ""}`;
+      if (file) {
+        const legacy = await isRouterOS6(ctx);
+        if (
+          fields &&
+          (legacy ||
+            !(await inspectArguments(action, ctx, true).catch(() => undefined))?.has("proplist"))
+        )
+          return "Error: Column selection is unavailable on this router. Nothing written.";
+        const rows = new Cmd(`${menu} find where`).set(".id", id);
+        for (const extra of additional_disk_ids ?? []) rows.raw("or").set(".id", extra);
+        return writeDiagnosticFile(cmd, ctx, {
+          action,
+          file,
+          append: append ?? false,
+          legacy,
+          checks: [`([:len [${rows.build()}]]=${ids.length})`],
+        });
+      }
       const raw = await executeMikrotikCommand(as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
         maxMs: 60000,
       });

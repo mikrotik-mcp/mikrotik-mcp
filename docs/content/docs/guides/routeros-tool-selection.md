@@ -1298,6 +1298,10 @@ Repeat the preview's `confirm_target` to run. The tool checks the returned port 
 
 For `/interface/lte/firmware-upgrade` or `/interface/ppp-client/firmware-upgrade`, set `upgrade=false` to check versions. Sampled PPP checks use the device default unless you choose a file or channel. Older PPP drivers lack `update-channel`. Legacy calls without sampling options default to installation. Verify the source, backup and recovery path before installing and check the version again afterward.
 
+To save a single text result, preview `run_routeros_hardware_task` with `file="link.txt"` and omit timing and JSON options. For example, the cable preview for port `*A` asks you to confirm `/interface/ethernet/cable-test *A once link.txt`. To add a result to an existing private text file, set `append=true` and include the trailing `append` in the confirmation. Inspect the file before retrying an unconfirmed write. A test can interrupt the link even if it writes only a header.
+
+[PPP](https://manual.mikrotik.com/docs/cli-reference/interface/ppp-client/firmware-upgrade/) and [LTE](https://manual.mikrotik.com/docs/cli-reference/interface/lte/firmware-upgrade/) file snapshots require `upgrade=false` and no firmware image. The tool includes status when you select columns. A progress sample can precede the final version result. A [disk blink](https://manual.mikrotik.com/docs/cli-reference/disk/blink/) file can contain only a RouterOS header. Check the physical LED separately.
+
 For [mesh traceroute](https://manual.mikrotik.com/docs/cli-reference/interface/mesh/traceroute/), call `check_local_link_health` with `authorized_network=true` and `request` containing `action="mesh-status"`, the mesh `id` and a known destination `mac`. Set `request.as_value=true` for JSON. Add `address` to `request.proplist` only when authorized to inspect hop MACs.
 
 ## Review CMR pairing ports
