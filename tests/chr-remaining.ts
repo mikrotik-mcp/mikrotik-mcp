@@ -278,7 +278,7 @@ export async function checkRemaining({ call, offline, id, q, setup }: Lab) {
       request: {
         menu: "/port/remote-access",
         port: "serial0",
-        local_address: "203.0.113.1",
+        local_address: v6 ? "unbound" : "203.0.113.1",
         tcp_port: 13337,
         client: "203.0.113.2",
       },

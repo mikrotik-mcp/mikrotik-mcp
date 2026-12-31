@@ -96,7 +96,7 @@
               "const": "/port/remote-access"
             },
             "copy_from": {
-              "description": "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. Logging is cleared.",
+              "description": "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. The source log is never inherited.",
               "type": "string",
               "pattern": "^\\*[0-9a-fA-F]+$"
             },
@@ -113,21 +113,57 @@
             "local_address": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "format": "ipv4",
-                  "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "ipv4",
+                      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                    },
+                    {
+                      "type": "string",
+                      "format": "ipv6",
+                      "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                    }
+                  ]
                 },
                 {
                   "type": "string",
-                  "format": "ipv6",
-                  "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  "const": "unbound"
+                }
+              ],
+              "description": "Local unicast address. RouterOS 6 only accepts unbound here because it discards a requested local binding."
+            },
+            "log_file": {
+              "description": "New relative .log or .txt path in an existing directory. Omit or leave empty for no logging, including on copies.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "allOf": [
+                    {
+                      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                    },
+                    {
+                      "pattern": "\\.(?:log|txt)$"
+                    }
+                  ]
+                },
+                {
+                  "type": "string",
+                  "const": ""
                 }
               ]
+            },
+            "confirm_serial_logging": {
+              "description": "Approve the serial log destination on this disabled row. After activation it may contain sensitive traffic. Check storage access and retention before enabling.",
+              "type": "boolean",
+              "const": true
             },
             "tcp_port": {
               "description": "Legacy input alias for ip_port.",
               "type": "integer",
-              "minimum": 1024,
+              "minimum": 1,
               "maximum": 65535
             },
             "ip_port": {

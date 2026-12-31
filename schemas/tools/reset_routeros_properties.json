@@ -230,6 +230,11 @@
       "minLength": 1,
       "maxLength": 256
     },
+    "confirm_serial_logging": {
+      "description": "Approve the serial log destination on this disabled row. After activation it may contain sensitive traffic. Check storage access and retention before enabling.",
+      "type": "boolean",
+      "const": true
+    },
     "confirm_files": {
       "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
       "type": "boolean",

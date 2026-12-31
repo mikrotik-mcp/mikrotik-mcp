@@ -206,7 +206,7 @@ export const accessWarnings: Readonly<Record<string, string>> = {
   [syncRule]:
     "Repeat disabled=true, both paths, mode, user and the complete ordered remote-address list on a disabled static rule. Supply a replacement sync_password. Review the transfer direction before enabling.",
   [serialRule]:
-    "Repeat port, channel, protocol, ip-port, local-address and the single remote-addresses peer of a disabled service. Use host@port for tcp-client. Supply disabled=true and log-file as an empty string. IPv6 local-address is reapplied with set.",
+    "Repeat port, channel, protocol, ip-port, local-address and the single remote-addresses peer of a disabled service. Use host@port for tcp-client. Supply disabled=true and an empty log-file to stop logging or an unused .log or .txt path with confirm_serial_logging=true. IPv6 local-address is reapplied with set.",
   [netinstallRule]:
     "Repeat interface and mac-address on a disabled rule with disabled=true. Specify every switch, auto-reboot, version, extra-packages and all three file fields. Empty strings clear files or packages and select the update channel for version. Omit ip-range only for an existing link-local rule. Confirm reviewed files with confirm_files=true. Review installation and configuration loss risks before enabling.",
   [romonPort]:
@@ -1460,7 +1460,7 @@ export function accessReset(
       guard += ` and [:tostr [${read.build()}]]=${quoted(String(values[field]).replaceAll(",", ";"))}`;
       if (menu === syncRule) find.raw("and !dynamic");
       else {
-        find.raw("and !active");
+        find.raw("and !active and !logging-active");
         // CHR 7.26rc4 accepts an IPv6 local address on reset but drops the binding.
         const local = String(values["local-address"]);
         if (local.includes(":"))

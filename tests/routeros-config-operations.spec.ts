@@ -18,6 +18,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
 beforeEach(() => {
+  ros.major = 7;
   ros.minor = 17;
   command.mockReset();
 });
@@ -567,9 +568,7 @@ test.each([
   if (request.menu === "/tool/netinstall") command.mockResolvedValueOnce("1");
   command
     .mockResolvedValueOnce("0")
-    .mockResolvedValueOnce(
-      request.menu === "/snmp/community" || request.menu === "/file/sync" ? "*B" : "",
-    )
+    .mockResolvedValueOnce(request.menu === "/tool/netinstall" ? "" : "*B")
     .mockResolvedValueOnce("1");
   expect(await run("stage_routeros_service", input)).toContain("verified");
   expect(command.mock.calls.at(-2)?.[0]).toContain("add disabled=yes");
@@ -936,6 +935,81 @@ test("serial edits validate the disabled row, channel and unique port before ver
   expect(command.mock.calls.at(-1)?.[0]).toContain("remote-addresses=2001:db8::9/128");
 });
 
+test.each([6, 7])(
+  "RouterOS %i legacy serial copies verify the saved peer and binding",
+  async (major) => {
+    ros.major = major;
+    const menu = "/port/remote-access";
+    const stage = (local_address: string) =>
+      run("stage_routeros_service", {
+        confirm_menu: menu,
+        request: {
+          menu,
+          port: "serial0",
+          local_address,
+          client: "192.0.2.2",
+          tcp_port: 1,
+          copy_from: "*A",
+        },
+      });
+    expect(await stage(major === 6 ? "192.0.2.1" : "unbound")).toContain("unbound");
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    expect(await stage(major === 6 ? "unbound" : "192.0.2.1")).toContain("verified");
+    const [, , [add], [check]] = command.mock.calls;
+    expect(add).toContain('copy-from=*A log-file=""');
+    expect(add).toContain("protocol=raw tcp-port=1");
+    expect(check).toContain("disabled=yes and .id=*F");
+    expect(check).toContain("allowed-addresses=192.0.2.2 and");
+    for (const cmd of [add, check])
+      expect(cmd.includes("local-address=192.0.2.1")).toBe(major === 7);
+  },
+);
+
+test("serial logging needs a fresh file, approval and a disabled idle target at write time", async () => {
+  const menu = "/port/remote-access";
+  const confirm = { confirm_serial_logging: true };
+  const edit = (file: string, target = menu) =>
+    run("edit_routeros_item", {
+      menu: target,
+      id: "*A",
+      confirm_target: `${target} *A`,
+      properties: { "log-file": file },
+      ...confirm,
+    });
+  for (const file of ["", "../trace.log", "trace.rsc", "/trace.txt"])
+    expect(await edit(file)).toMatch(/^Error:/);
+  expect(await edit("trace.log", "/file/sync")).toContain("confirm_serial_logging");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit("disk/trace.log")).toContain("directory");
+  command.mockResolvedValueOnce("1");
+  expect(await edit("trace.log")).toContain("exists");
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+  expect(await edit("trace.log")).toContain("in use");
+  expect(command.mock.calls.every(([cmd]) => cmd.includes("print count-only"))).toBe(true);
+  for (const reply of ["skipped", ""]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(reply);
+    if (!reply) command.mockResolvedValueOnce("1");
+    expect(await edit("disk/trace.log")).toContain(reply ? "rejected" : "verified");
+    expect(command.mock.calls[2][0]).toContain('log-file=disk/trace.log and .id!="*A"');
+    expect(command.mock.calls[4][0]).toContain(
+      "[:len [/port remote-access find where .id=*A and disabled=yes and !active and !logging-active]]",
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain("log-file=disk/trace.log");
+  }
+});
+
 test("serial client copies clear logging and verify both ports on a disabled row", async () => {
   const menu = "/port/remote-access",
     request = {
@@ -969,6 +1043,20 @@ test("serial client copies clear logging and verify both ports on a disabled row
     expect(cmd).toContain("192.0.2.1@29912");
     expect(cmd).toContain('log-file=""');
   }
+  const log = { log_file: "new.txt" };
+  command.mockClear();
+  expect(await stage(log)).toContain("confirm_serial_logging");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("0");
+  expect(await stage({ ...log, confirm_serial_logging: true })).toContain("unconfirmed");
+  expect(command.mock.calls[4][0]).toContain("copy-from=*A log-file=new.txt");
+  expect(command.mock.calls[5][0]).toContain("!active and !logging-active and log-file=new.txt");
 });
 test("modern serial defaults keep tcp_port as an input alias and report a mismatched client", async () => {
   ros.minor = 25;

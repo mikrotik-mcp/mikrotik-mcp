@@ -13307,6 +13307,11 @@
             "minLength": 1,
             "maxLength": 256
           },
+          "confirm_serial_logging": {
+            "description": "Approve the serial log destination on this disabled row. After activation it may contain sensitive traffic. Check storage access and retention before enabling.",
+            "type": "boolean",
+            "const": true
+          },
           "confirm_files": {
             "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
             "type": "boolean",
@@ -14093,7 +14098,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only selected properties of one row in a supported menu. For a disabled PON interface, submit only operator-assigned equipment settings in properties and separate pon_* credentials via a trusted connection. Verify registration independently. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Clearing policy on /system/script removes all script grants. Use an empty string to clear a file field or return version to the update channel. Use unset=[\"ip-range\"] for link-local addressing. To disable a rule, send disabled=true alone. Use app_definition alone to replace the services of a disabled custom /app created by prepare_routeros_app. Include additional_services, depends_on, the image, ordered non-secret environment, ports, volumes, required_devices, configs and service options in current and replacement. Use configs=[] to remove files. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. For logging action script, HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.",
+      "description": "Edit only selected properties of one row in a supported menu. For a disabled PON interface, submit only operator-assigned equipment settings in properties and separate pon_* credentials via a trusted connection. Verify registration independently. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Clearing policy on /system/script removes all script grants. Use an empty string to clear a file field or return version to the update channel. Use unset=[\"ip-range\"] for link-local addressing. To disable a rule, send disabled=true alone. Use app_definition alone to replace the services of a disabled custom /app created by prepare_routeros_app. Include additional_services, depends_on, the image, ordered non-secret environment, ports, volumes, required_devices, configs and service options in current and replacement. Use configs=[] to remove files. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Clear log-file with an empty string or supply a new .log or .txt destination with confirm_serial_logging=true. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. For logging action script, HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15271,6 +15276,11 @@
             },
             "required": ["name", "current", "replacement"],
             "additionalProperties": false
+          },
+          "confirm_serial_logging": {
+            "description": "Approve the serial log destination on this disabled row. After activation it may contain sensitive traffic. Check storage access and retention before enabling.",
+            "type": "boolean",
+            "const": true
           },
           "confirm_files": {
             "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
@@ -17377,7 +17387,7 @@
                     "const": "/port/remote-access"
                   },
                   "copy_from": {
-                    "description": "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. Logging is cleared.",
+                    "description": "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. The source log is never inherited.",
                     "type": "string",
                     "pattern": "^\\*[0-9a-fA-F]+$"
                   },
@@ -17394,21 +17404,57 @@
                   "local_address": {
                     "anyOf": [
                       {
-                        "type": "string",
-                        "format": "ipv4",
-                        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "ipv4",
+                            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                          },
+                          {
+                            "type": "string",
+                            "format": "ipv6",
+                            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                          }
+                        ]
                       },
                       {
                         "type": "string",
-                        "format": "ipv6",
-                        "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                        "const": "unbound"
+                      }
+                    ],
+                    "description": "Local unicast address. RouterOS 6 only accepts unbound here because it discards a requested local binding."
+                  },
+                  "log_file": {
+                    "description": "New relative .log or .txt path in an existing directory. Omit or leave empty for no logging, including on copies.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240,
+                        "allOf": [
+                          {
+                            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                          },
+                          {
+                            "pattern": "\\.(?:log|txt)$"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "const": ""
                       }
                     ]
+                  },
+                  "confirm_serial_logging": {
+                    "description": "Approve the serial log destination on this disabled row. After activation it may contain sensitive traffic. Check storage access and retention before enabling.",
+                    "type": "boolean",
+                    "const": true
                   },
                   "tcp_port": {
                     "description": "Legacy input alias for ip_port.",
                     "type": "integer",
-                    "minimum": 1024,
+                    "minimum": 1,
                     "maximum": 65535
                   },
                   "ip_port": {

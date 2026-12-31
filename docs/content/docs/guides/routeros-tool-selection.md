@@ -1936,12 +1936,37 @@ For IPv4 GRE, IPIP and EoIP with IPsec, set `allow-fast-path=false` and send a r
 
 Review the masked preview and resubmit the same inputs with `confirm_target`. Check the IPsec peer, policy and other omitted settings before enabling separately. Verification checks the saved configuration only.
 
+## Stage a disabled serial service
+
+Use `stage_routeros_service` for [remote serial access](https://manual.mikrotik.com/docs/cli-reference/port/remote-access/). Choose one peer and an unused IP port from 1 to 65535. Supply either `ip_port` or its alias `tcp_port`. The tool defaults to `tcp-server` (`raw` on older versions). Specify `rfc2217` for serial control.
+
+```json
+{
+  "confirm_menu": "/port/remote-access",
+  "request": {
+    "menu": "/port/remote-access",
+    "port": "serial0",
+    "channel": 0,
+    "local_address": "192.0.2.1",
+    "client": "192.0.2.2",
+    "ip_port": 5501,
+    "protocol": "rfc2217"
+  }
+}
+```
+
+RouterOS 6.49.18 discards the local binding. On version 6, use `local_address="unbound"` only if you accept that exposure and have checked firewall restrictions. Versions 6.49.18 and 7.17.2 use IPv4, `tcp-port` and `allowed-addresses`. IPv6, comments, `udp` and `tcp-client` require the newer `ip-port` and `remote-addresses` syntax. For `tcp-client`, include `remote_port`.
+
+By default, even with `copy_from`, the new row has logging off. To prepare logging, set `request.log_file` to an unused relative path such as `serial/port1.log` and include `request.confirm_serial_logging=true`. The parent directory must exist. The tool checks for existing files and other serial rows using that destination. This check does not reserve the path.
+
+For `edit_routeros_item` and `reset_routeros_properties`, use `properties["log-file"]` and top-level `confirm_serial_logging=true`. Choose a new `.log` or `.txt` file, or send an empty string without confirmation to clear the destination. The row stays disabled. Serial traffic may contain credentials. Review file permissions, available space and retention before enabling the service separately.
+
 ## Reset a file sync, remote serial or Netinstall rule
 
 Select a disabled row by its stable `id` and supply `disabled=true` in `properties`. Use `reset_routeros_properties` with the menu alone to see the fields. Repeat all fields except the optional comment and the Netinstall range exception below. Check the preview and resubmit identical inputs with `confirm_target`. An omitted comment can disappear.
 
 - For [file sync](https://manual.mikrotik.com/docs/cli-reference/file/sync/), repeat the local and remote paths, transfer direction, user and complete ordered list of peer IP addresses. Supply the replacement password in top-level `sync_password`. A partial reset on CHR 7.26rc4 cleared both paths and the password and selected the admin user. Review which side will receive data before enabling the rule.
-- For [remote serial access](https://manual.mikrotik.com/docs/cli-reference/port/remote-access/), repeat the serial port, channel, protocol, IP port, local address and single peer. Use `host@port` for `tcp-client` and a host address for `tcp-server`, `rfc2217` or `udp`. Set `log-file` to an empty string. CHR 7.26rc4 discarded the IPv6 local binding during reset, so the preview includes a second `set` on that row. Verify firewall restrictions and physical port availability before enabling.
+- For [remote serial access](https://manual.mikrotik.com/docs/cli-reference/port/remote-access/), repeat the serial port, channel, protocol, IP port, local address and single peer. Use `host@port` for `tcp-client` and a host address for `tcp-server`, `rfc2217` or `udp`. Clear `log-file` or [approve a new destination](#stage-a-disabled-serial-service). CHR 7.26rc4 discarded the IPv6 local binding during reset, so the preview includes a second `set` on that row. Verify firewall restrictions and physical port availability before enabling.
 - For [Netinstall](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/), repeat the interface and target MAC. Supply every switch, the reboot action, version, extra packages and all file fields. Empty strings clear files or extra packages. An empty version selects the update channel. Omit `ip-range` only if already using link-local addressing. To switch to link-local, first use `edit_routeros_item` with `unset=["ip-range"]`.
 - Check the Netinstall scripts and packages before using `confirm_files=true`. The tool checks file names and presence only. Scripts require `keep-old-configuration=false`. A custom configuration script cannot be combined with applying the default configuration. Check `install-once`, `wait`, Etherboot and FlashFig before enabling the rule. A later installation can erase files and replace device settings.
 

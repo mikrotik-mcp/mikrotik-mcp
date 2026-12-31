@@ -3040,7 +3040,8 @@ export const nestedAddFields: Readonly<
     aliases: { addresses: "manager" },
   },
   "/port/remote-access": {
-    values: "channel comment copy-from ip-port local-address port protocol remote-addresses",
+    values:
+      "channel comment copy-from ip-port local-address log-file port protocol remote-addresses",
     aliases: { "remote-addresses": "client" },
   },
   "/tool/netinstall": {

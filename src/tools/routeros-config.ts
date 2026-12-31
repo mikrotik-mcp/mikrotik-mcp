@@ -2089,6 +2089,13 @@ const netinstallPackages = z
   .min(1)
   .max(32)
   .refine((files) => new Set(files).size === files.length, "Use distinct package paths.");
+const confirmSerialLogging = z
+  .literal(true)
+  .optional()
+  .describe(
+    "Approve the serial log destination on this disabled row. After activation it may contain sensitive traffic. Check storage access and retention before enabling.",
+  );
+const serialLogPath = dataPath.regex(/\.(?:log|txt)$/i);
 const confirmFiles = z
   .literal(true)
   .optional()
@@ -4312,6 +4319,7 @@ const resetInput = {
     "Replacement key for a disabled L2TP client, server or managed Ethernet tunnel, IPsec PSK identity or disabled IPv4 GRE, IPIP or EoIP with allow-fast-path=false. Supply it separately over a trusted connection if IPsec is configured.",
   ),
   sync_password: syncReplacement,
+  confirm_serial_logging: confirmSerialLogging,
   confirm_files: confirmFiles,
   modem_init: lteFields["modem-init"]
     .refine((value) => value.length > 0)
@@ -4461,6 +4469,7 @@ const rowScriptHelp =
   "For logging action script, HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.";
 const rowInput = {
   app_definition: appDefinition,
+  confirm_serial_logging: confirmSerialLogging,
   confirm_files: confirmFiles,
   confirm_scripts: confirmScripts,
   cmr_actions: cmrActions,
@@ -5004,8 +5013,10 @@ function prepareSyncChanges(changes: NonNullable<z.infer<typeof properties>>, pa
   }
 }
 const serialProtocol = z.enum(["tcp-server", "rfc2217", "tcp-client", "udp"]);
-async function modernSerial(ctx: ToolContext, operation: "add" | "set") {
+/** Select the serial dialect before choosing the local binding and peer fields. */
+async function serialDialect(ctx: ToolContext, operation: "add" | "set") {
   const v = await routerOSVersion(ctx.device);
+  if (v?.major === 6) return "v6";
   // 6.49 and 7.17 use raw/tcp-port. Unknown intermediate builds must advertise a matching pair.
   let modern = !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
   if (!v || (v.major === 7 && v.minor > 17 && v.minor < 25)) {
@@ -5015,7 +5026,31 @@ async function modernSerial(ctx: ToolContext, operation: "add" | "set") {
       return undefined;
   }
 
-  return modern;
+  return modern ? "modern" : "legacy";
+}
+
+/** Stage a new local log destination without touching a file or sharing another serial row's log. */
+async function serialLogError(ctx: ToolContext, file: unknown, approved?: boolean, id?: string) {
+  if (file === undefined || file === "")
+    return approved ? "Error: Supply confirm_serial_logging only with a new log-file." : undefined;
+  if (!approved || typeof file !== "string" || !serialLogPath.safeParse(file).success)
+    return "Error: Use an unused relative .log or .txt path with confirm_serial_logging=true, or an empty string to disable logging.";
+  const parent = file.split("/").slice(0, -1).join("/");
+  if (parent) {
+    const dir = new Cmd("/file print count-only where")
+      .set("name", parent)
+      .raw("and (type=directory or type=disk)");
+    if ((await executeMikrotikCommand(dir.build(), ctx)).trim() !== "1")
+      return "Error: Serial log directory missing or inaccessible.";
+  }
+  const target = new Cmd("/file print count-only where").set("name", file);
+  const other = new Cmd("/port remote-access print count-only where").set("log-file", file);
+  if (id) other.raw(`and .id!=${quoted(id)}`);
+  if (
+    (await executeMikrotikCommand(target.build(), ctx)).trim() !== "0" ||
+    (await executeMikrotikCommand(other.build(), ctx)).trim() !== "0"
+  )
+    return "Error: Serial log destination exists, is in use or could not be verified.";
 }
 function serialPeer(client: ReturnType<typeof ipaddr.parse>, remotePort?: number) {
   return remotePort !== undefined
@@ -5032,8 +5067,6 @@ async function serialChannelError(ctx: ToolContext, port: string, index: number)
 function prepareSerialChanges(changes: NonNullable<z.infer<typeof properties>>) {
   if (changes.disabled === false)
     return "Error: Activate separately after reviewing the disabled service.";
-  if (changes["log-file"] !== undefined && changes["log-file"] !== "")
-    return "Error: Only an empty log-file is supported to stop serial logging.";
   if (changes.port !== undefined || changes.channel !== undefined) {
     if (
       !serviceLabel.safeParse(changes.port).success ||
@@ -5085,9 +5118,15 @@ async function writeDisabledService(
   const serial = menu === "/port/remote-access";
   const label = serial ? "serial service" : "file sync rule";
   const path = cli(menu);
-  if (serial && !(await modernSerial(ctx, "set")))
+  if (
+    serial &&
+    Object.keys(changes).some((k) => k !== "log-file" && k !== "disabled") &&
+    (await serialDialect(ctx, "set")) !== "modern"
+  )
     return "Error: Editing serial settings requires ip-port and remote-addresses support.";
-  const check = new Cmd(`${path} print count-only where`).set(".id", id).raw("and disabled=yes");
+  const target = new Cmd("where").set(".id", id).raw("and disabled=yes");
+  if (serial) target.raw("and !active and !logging-active");
+  const check = new Cmd(`${path} print count-only`).raw(target.build());
   if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
     return `Error: Edit only a disabled ${label}.`;
   if (serial && typeof changes.port === "string" && typeof changes.channel === "number") {
@@ -5105,7 +5144,15 @@ async function writeDisabledService(
         : "Error: Duplicate or inaccessible local sync path.";
   }
   try {
-    if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+    // print count-only also writes its count to stdout inside :if.
+    const write = serial
+      ? new Cmd(`:if ([:len [${path} find ${target.build()}]]=1) do={`)
+          .raw(cmd.build())
+          .raw('} else={ :put "skipped" }')
+          .build()
+      : cmd.build();
+    const reply = (await executeMikrotikCommand(write, ctx)).trim();
+    if (looksLikeError(reply) || (serial && reply))
       return `Error: RouterOS rejected the ${label} edit.`;
     matchSettings(check, changes);
     if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "1")
@@ -5200,20 +5247,25 @@ const stageServiceInput = {
     z.strictObject({
       menu: z.literal("/port/remote-access"),
       copy_from: addSelectors.copy_from.describe(
-        "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. Logging is cleared.",
+        "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. The source log is never inherited.",
       ),
       remote_port: portNumber()
         .optional()
         .describe("Destination TCP port. Required only with tcp-client, in addition to ip_port."),
       port: serviceLabel,
-      local_address: serviceHost,
-      tcp_port: z
-        .number()
-        .int()
-        .min(1024)
-        .max(65535)
+      local_address: z
+        .union([serviceHost, z.literal("unbound")])
+        .describe(
+          "Local unicast address. RouterOS 6 only accepts unbound here because it discards a requested local binding.",
+        ),
+      log_file: z
+        .union([serialLogPath, z.literal("")])
         .optional()
-        .describe("Legacy input alias for ip_port."),
+        .describe(
+          "New relative .log or .txt path in an existing directory. Omit or leave empty for no logging, including on copies.",
+        ),
+      confirm_serial_logging: confirmSerialLogging,
+      tcp_port: portNumber().optional().describe("Legacy input alias for ip_port."),
       ip_port: portNumber()
         .optional()
         .describe("Local IP port for the serial service. Supply this or tcp_port."),
@@ -5375,6 +5427,8 @@ export const routerConfigTools: ToolModule = [
         return "Error: Supply confirm_routerboot only with RouterBOOT reset properties.";
       if (parsed.confirm_files && (menu !== netinstallRule || !properties))
         return "Error: Supply confirm_files only with Netinstall reset properties.";
+      if (parsed.confirm_serial_logging && (menu !== serialRule || !properties))
+        return "Error: Supply confirm_serial_logging only with serial reset properties.";
       if (parsed.confirm_image_metadata_loss && (menu !== "/container" || !properties))
         return "Error: Only /container accepts confirm_image_metadata_loss with properties.";
       if (tcp_md5_key && (!properties || !resetCredentials[menu]?.["tcp-md5-key"]))
@@ -5658,6 +5712,13 @@ export const routerConfigTools: ToolModule = [
         const error = prepareSyncChanges(properties, parsed.sync_password);
         if (error) return error;
       } else if (menu === serialRule) {
+        const log = await serialLogError(
+          ctx,
+          properties["log-file"],
+          parsed.confirm_serial_logging,
+          id,
+        );
+        if (log) return log;
         const error = prepareSerialChanges(properties);
         if (error) return error;
       } else if (menu === netinstallRule) {
@@ -6909,7 +6970,7 @@ export const routerConfigTools: ToolModule = [
 
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
-    description: `Edit only selected properties of one row in a supported menu. For a disabled PON interface, submit only operator-assigned equipment settings in properties and separate pon_* credentials via a trusted connection. Verify registration independently. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Clearing policy on /system/script removes all script grants. Use an empty string to clear a file field or return version to the update channel. Use unset=["ip-range"] for link-local addressing. To disable a rule, send disabled=true alone. Use app_definition alone to replace the services of a disabled custom /app created by prepare_routeros_app. Include additional_services, depends_on, the image, ordered non-secret environment, ports, volumes, required_devices, configs and service options in current and replacement. Use configs=[] to remove files. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
+    description: `Edit only selected properties of one row in a supported menu. For a disabled PON interface, submit only operator-assigned equipment settings in properties and separate pon_* credentials via a trusted connection. Verify registration independently. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Clearing policy on /system/script removes all script grants. Use an empty string to clear a file field or return version to the update channel. Use unset=["ip-range"] for link-local addressing. To disable a rule, send disabled=true alone. Use app_definition alone to replace the services of a disabled custom /app created by prepare_routeros_app. Include additional_services, depends_on, the image, ordered non-secret environment, ports, volumes, required_devices, configs and service options in current and replacement. Use configs=[] to remove files. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Clear log-file with an empty string or supply a new .log or .txt destination with confirm_serial_logging=true. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -6942,6 +7003,8 @@ export const routerConfigTools: ToolModule = [
       const spec = rowEditFields[menu]!;
       if (args.confirm_files && menu !== "/tool/netinstall")
         return "Error: confirm_files is for Netinstall rules only.";
+      if (args.confirm_serial_logging && (menu !== serialRule || !properties?.["log-file"]))
+        return "Error: Supply confirm_serial_logging only with a serial log-file.";
       if (
         !rotating &&
         properties === undefined &&
@@ -7100,6 +7163,8 @@ export const routerConfigTools: ToolModule = [
         menu === "/port/remote-access" &&
         Object.keys(changes).some((k) => k !== "comment" && k !== "disabled");
       if (serialChange) {
+        const log = await serialLogError(ctx, changes["log-file"], args.confirm_serial_logging, id);
+        if (log) return log;
         const error = prepareSerialChanges(changes);
         if (error) return error;
       }
@@ -8386,17 +8451,22 @@ export const routerConfigTools: ToolModule = [
             const outbound = r.protocol === "tcp-client";
             if (outbound !== (r.remote_port !== undefined))
               return "Error: tcp-client requires remote_port. Omit it for other protocols.";
-            const local = ipaddr.parse(r.local_address),
+            const local = r.local_address === "unbound" ? undefined : ipaddr.parse(r.local_address),
               client = ipaddr.parse(r.client);
-            if (local.kind() !== client.kind())
+            if (local && local.kind() !== client.kind())
               return "Error: Client and local address must use the same IP family.";
-            const modern = await modernSerial(ctx, "add");
-            if (modern === undefined)
+            const dialect = await serialDialect(ctx, "add");
+            if (dialect === undefined)
               return "Error: Unable to confirm the remote serial command dialect.";
-            if (!modern && local.kind() !== "ipv4")
+            const modern = dialect === "modern";
+            if ((dialect === "v6") !== !local)
+              return "Error: RouterOS 6 discards local-address. Use local_address=unbound only on version 6 after reviewing access restrictions. Other versions require a local address.";
+            if (!modern && client.kind() !== "ipv4")
               return "Error: IPv6 serial services require remote-addresses support.";
-            if (!modern && (r.copy_from || outbound || r.protocol === "udp"))
-              return "Error: Serial copies, tcp-client and udp require the modern remote-addresses dialect.";
+            if (!modern && (outbound || r.protocol === "udp" || r.comment !== undefined))
+              return "Error: Serial comments, tcp-client and udp require the modern remote-addresses dialect.";
+            const log = await serialLogError(ctx, r.log_file, r.confirm_serial_logging);
+            if (log) return log;
             const portField = modern ? "ip-port" : "tcp-port";
             const clientField = modern ? "remote-addresses" : "allowed-addresses";
             const protocol = modern
@@ -8408,8 +8478,9 @@ export const routerConfigTools: ToolModule = [
             if (r.copy_from) {
               if (!(await exists(menu, r.copy_from, ctx)))
                 return "Error: Serial source missing. Refresh the table.";
-              cmd.set("copy-from", r.copy_from).set("log-file", "");
+              cmd.set("copy-from", r.copy_from);
             }
+            if (r.copy_from || r.log_file !== undefined) cmd.set("log-file", r.log_file ?? "");
             if (r.channel !== undefined) {
               const problem = await serialChannelError(ctx, r.port, r.channel);
               if (problem) return problem;
@@ -8420,10 +8491,9 @@ export const routerConfigTools: ToolModule = [
               .opt("channel", r.channel ?? (r.copy_from ? 0 : undefined))
               .set("protocol", protocol)
               .set(portField, port)
-              .set("local-address", local.toString())
+              .opt("local-address", local?.toString())
               .set(clientField, peer)
               .opt("comment", r.comment);
-            if (!modern) break;
             if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
               return "Error: Duplicate or inaccessible target.";
             const raw = (
@@ -8439,12 +8509,14 @@ export const routerConfigTools: ToolModule = [
               .raw("and")
               .set("protocol", protocol)
               .raw("and")
-              .set(clientField, peer)
+              .set(clientField, modern ? peer : client.toString());
+            if (local) check.raw("and").set("local-address", local.toString());
+            check
               .raw("and")
-              .set("local-address", local.toString())
-              .raw("and")
-              .set("channel", r.channel ?? 0);
-            if (r.copy_from) check.raw("and").set("log-file", "");
+              .set("channel", r.channel ?? 0)
+              .raw("and !active and !logging-active and")
+              .set("log-file", r.log_file ?? "");
+            if (r.comment !== undefined) check.raw("and").set("comment", r.comment);
             return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1"
               ? "Disabled service entry verified. Review configuration before any activation."
               : "Error: Serial service settings unconfirmed. Verify state before retrying.";
@@ -9345,30 +9417,32 @@ export const routerConfigTools: ToolModule = [
                                       : a.menu === "/ip/dhcp-server/lease" &&
                                           inputKey === "new_server"
                                         ? "Supply the current server and id. Set new_server to the replacement server or all."
-                                        : a.menu === "/port/remote-access" && nested
-                                          ? name === "remote-addresses"
-                                            ? "Supply request.remote_port only for tcp-client, where it is required."
-                                            : name === "ip-port"
-                                              ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                                              : undefined
-                                          : a.menu === macsec && name === "copy-from"
-                                            ? macsecHint
-                                            : a.menu === socksify && name === "copy-from"
-                                              ? socksifyHint
-                                              : dhcp && name === dhcpHooks[dhcp]
-                                                ? "Use a reviewed saved script name with confirm_scripts=true. Reset clears an omitted hook."
-                                                : a.menu === logActionMenu &&
-                                                    name === "email-start-tls"
-                                                  ? logEmailNote.trim()
-                                                  : a.menu === logActionMenu && name === "script"
-                                                    ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
-                                                    : ((credentialClear
-                                                        ? credentialClearHint
-                                                        : undefined) ??
-                                                      netinstallHint ??
-                                                      shareHint ??
-                                                      bgpHint?.description ??
-                                                      validator?.description),
+                                        : a.menu === serialRule && name === "log-file"
+                                          ? `Use an unused .log or .txt file with ${nested ? "request." : ""}confirm_serial_logging=true, or an empty string to disable logging.`
+                                          : a.menu === "/port/remote-access" && nested
+                                            ? name === "remote-addresses"
+                                              ? "Supply request.remote_port only for tcp-client, where it is required."
+                                              : name === "ip-port"
+                                                ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                                                : undefined
+                                            : a.menu === macsec && name === "copy-from"
+                                              ? macsecHint
+                                              : a.menu === socksify && name === "copy-from"
+                                                ? socksifyHint
+                                                : dhcp && name === dhcpHooks[dhcp]
+                                                  ? "Use a reviewed saved script name with confirm_scripts=true. Reset clears an omitted hook."
+                                                  : a.menu === logActionMenu &&
+                                                      name === "email-start-tls"
+                                                    ? logEmailNote.trim()
+                                                    : a.menu === logActionMenu && name === "script"
+                                                      ? "For target=script, use a reviewed saved script name with confirm_scripts=true."
+                                                      : ((credentialClear
+                                                          ? credentialClearHint
+                                                          : undefined) ??
+                                                        netinstallHint ??
+                                                        shareHint ??
+                                                        bgpHint?.description ??
+                                                        validator?.description),
             fixed_arguments: variableReset
               ? { request: { action: "variable", reset: true } }
               : directReset
