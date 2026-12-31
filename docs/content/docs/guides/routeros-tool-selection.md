@@ -2579,6 +2579,41 @@ Keep `enabled=false` and specify `trap-version` on reset. Include any existing `
 
 On CHR 7.26rc4, reset sometimes discarded an IPv6 `src-address`. The preview includes a second `set` for that address. The tool verifies stored settings after the write. Check community permissions and permitted source networks before separately enabling the service. Confirm receipt at each collector.
 
+## Check one managed device with SNMPv3
+
+Use `check_snmp_health` for one authorized SNMP agent. Keep `request.metric` set to `uptime` or `processor-load` for the built-in checks. To read a different numeric metric, use [GET](https://manual.mikrotik.com/docs/cli-reference/tool/snmp-get/) for a single instance or [WALK](https://manual.mikrotik.com/docs/cli-reference/tool/snmp-walk/) for one column. Find the OIDs on the monitored device with `print_mode="oid"` as described below.
+
+The following request reads the used memory counter at the index observed on CHR. Replace the example address, user and credential placeholders with values for your read-only agent. Confirm the full address, including any VRF. Use a secure client for credentials.
+
+```json
+{
+  "request": {
+    "metric": "get",
+    "oid": "1.3.6.1.2.1.25.2.3.1.6.65536",
+    "address": "192.0.2.10",
+    "confirm_address": "192.0.2.10",
+    "user": "monitor",
+    "authentication_password": "<authentication password>",
+    "encryption_password": "<privacy password>",
+    "as_value": true,
+    "without_paging": true
+  }
+}
+```
+
+| Metric                                                    | OID                                                                            |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Agent uptime, interface count                             | `1.3.6.1.2.1.1.3.0`, `1.3.6.1.2.1.2.1.0`                                       |
+| Host uptime, physical memory, CPU frequency               | `1.3.6.1.2.1.25.1.1.0`, `1.3.6.1.2.1.25.2.2.0`, `1.3.6.1.4.1.14988.1.1.3.14.0` |
+| Processor load column                                     | `1.3.6.1.2.1.25.3.3.1.2`                                                       |
+| Storage allocation units, size, usage and failures        | `1.3.6.1.2.1.25.2.3.1` plus column 4 through 7                                 |
+| Interface MTU, speed, state and counters                  | `1.3.6.1.2.1.2.2.1` plus column 4, 5 or 7 through 21                           |
+| Extended interface counters, speed and discontinuity time | `1.3.6.1.2.1.31.1.1.1` plus column 2 through 13, 15 or 19                      |
+
+For example, walk `1.3.6.1.2.1.31.1.1.1.6` for received octets or append the interface index for GET. For GETNEXT, set `next=true` on a column or one of its instances. For a scalar, omit the final `.0` when using GETNEXT. The tool rejects missing values, responses crossing into another column and results above 64 KiB. It preserves 64-bit counters as text. Storage usage is measured in allocation units. Multiply by column 4 at the same index to obtain bytes.
+
+Health reads require `version="3"` and `security="private"`. Both default to those values. The client uses SHA256 and AES by default. On CHR 7.25.3 the two commands accepted IPv4 and rejected IPv6 and VRF suffixes. On 7.26rc4 both address families worked with and without `@main`. On 7.17.2 the commands advertised only MD5 and SHA1, so this tool could not authenticate with SHA-2. The tool never retries a rejected address in another VRF.
+
 ## Read SNMP identifiers, DHCP activity and certificates
 
 Use `read_routeros_table` with `{"menu":"/interface","print_mode":"oid","filters":[{"field":"name","value":"ether1"}]}` to list local [SNMP object identifiers](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/snmp/). For a singleton use `read_routeros_settings` with `{"menu":"/system/resource","print_mode":"oid"}`. Neither call contacts an SNMP agent or enables SNMP.

@@ -524,6 +524,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (path === "/tool/snmp-get" || path === "/tool/snmp-walk")
     add("check_snmp_health", [
       "address",
+      "oid",
+      "version",
+      "security",
+      "without-paging",
       "port",
       "tries",
       "try-timeout",

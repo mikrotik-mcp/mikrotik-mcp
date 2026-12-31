@@ -1538,7 +1538,11 @@ test.each(["uptime", "processor-load"])(
       await run("check_snmp_health", { request: { ...request, address: "192.0.2.2" } }),
     ).toMatch(/^Error/);
     expect(command).not.toHaveBeenCalled();
-    command.mockResolvedValueOnce("value=10").mockResolvedValueOnce("private1");
+    const reply =
+      metric === "uptime"
+        ? "oid=1.3.6.1.2.1.1.3.0;type=timeticks;value=10"
+        : ".id=*1;oid=1.3.6.1.2.1.25.3.3.1.2.1;type=integer;value=10";
+    command.mockResolvedValueOnce(reply).mockResolvedValueOnce("private1");
     expect(await run("check_snmp_health", { request })).toContain("value=10");
     expect(command.mock.calls[0]?.[0]).toContain("version=3 security=private");
     expect(command.mock.calls[0]?.[0]).toContain(
@@ -1547,6 +1551,121 @@ test.each(["uptime", "processor-load"])(
     expect(await run("check_snmp_health", { request })).toMatch(/^Error/);
   },
 );
+const operStatus = "1.3.6.1.2.1.2.2.1.8";
+const rxBytes = "1.3.6.1.2.1.31.1.1.1.6";
+const snmpRead = (extra: Record<string, unknown>) =>
+  run("check_snmp_health", {
+    request: {
+      metric: "get",
+      address: "127.0.0.1",
+      confirm_address: "127.0.0.1",
+      user: "monitor",
+      authentication_password: "private1",
+      encryption_password: "private2",
+      ...extra,
+    },
+  });
+
+test("SNMP health reads expose OIDs and display controls for the correct CLI commands", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  for (const verb of ["get", "walk"]) {
+    const fields = bindings(`/tool/snmp-${verb}`, [])[0]?.fields;
+    expect(fields).toEqual(
+      expect.arrayContaining(["oid", "without-paging", "version", "security"]),
+    );
+    expect(fields?.includes("next")).toBe(verb === "get");
+  }
+  const row = `oid=${rxBytes}.2;type=counter-64bit;value=18446744073709551615`;
+  command.mockResolvedValueOnce(row);
+  expect(
+    await snmpRead({
+      oid: `.${rxBytes}.2`,
+      as_value: true,
+      without_paging: true,
+      version: "3",
+      security: "private",
+    }),
+  ).toBe(row);
+  expect(command.mock.lastCall?.[0]).toContain(
+    `oid=${rxBytes}.2 tries=1 try-timeout=2s without-paging as-value]`,
+  );
+  const memory = "1.3.6.1.2.1.25.2.3.1.6.65536";
+  const text = `OID   TYPE   VALUE\r\n${memory} integer  245000`;
+  command.mockResolvedValueOnce(text);
+  expect(await snmpRead({ oid: memory })).toBe(text);
+});
+
+test("SNMP rejects arbitrary subtrees, incompatible GETNEXT and credential downgrades before I/O", async () => {
+  for (const options of [
+    {},
+    { oid: "1.3.6.1;quit" },
+    { oid: `${operStatus}.4294967296` },
+    { oid: `${rxBytes}.2`, version: "2c" },
+    { oid: `${rxBytes}.2`, security: "none" },
+  ])
+    await expect(snmpRead(options)).rejects.toThrow();
+  for (const options of [
+    { oid: "1.3.6.1.2.1.1.5.0" },
+    { oid: "1.3.6.1.2.1.1.3.1" },
+    { oid: operStatus },
+    { metric: "walk", oid: "1.3.6.1.2.1" },
+    { metric: "walk", oid: `${rxBytes}.1` },
+    { metric: "walk", oid: operStatus, next: false },
+  ])
+    expect(await snmpRead(options)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("SNMP address rejection never retries outside the confirmed VRF or echoes credentials", async () => {
+  const address = "::1@main";
+  const error = "invalid value for argument address (/tool/snmp-get (address); line 1) private1";
+  command.mockResolvedValueOnce(error).mockRejectedValueOnce(new Error(error));
+  for (const metric of ["uptime", "processor-load"]) {
+    const result = await snmpRead({ metric, address, confirm_address: address });
+    expect(result).toContain("IPv6 and VRF");
+    expect(result).not.toContain("private1");
+    expect(command.mock.lastCall?.[0]).toContain("address=::1@main");
+  }
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("SNMP GETNEXT and walks never cross a metric boundary or return partial rows", async () => {
+  const one = `oid=${operStatus}.1;type=integer;value=1`;
+  const two = `oid=${operStatus}.2;type=integer;value=2`;
+  const next = "oid=1.3.6.1.2.1.2.2.1.9.1;type=timeticks;value=880";
+  const read = (oid: string) => snmpRead({ oid, next: true, as_value: true });
+  command.mockResolvedValueOnce(one).mockResolvedValueOnce(two).mockResolvedValueOnce(next);
+  expect(await read(operStatus)).toBe(one);
+  expect(await read(`${operStatus}.1`)).toBe(two);
+  expect(await read(`${operStatus}.7`)).toMatch(/^Error:/);
+  const walk = (as_value = true) => snmpRead({ metric: "walk", oid: operStatus, as_value });
+  const rows = `.id=*1;${one};.id=*2;${two}`;
+  const table = `OID TYPE VALUE\r\n${operStatus}.1 integer 1\r\n${operStatus}.2 integer 2`;
+  command.mockResolvedValueOnce(rows).mockResolvedValueOnce(table);
+  expect(await walk()).toBe(rows);
+  expect(await walk(false)).toBe(table);
+  for (const bad of [
+    `${rows};.id=*3;${next}`,
+    `${rows};.id=*3;${one}`,
+    `${rows};.id=*3;oid=`,
+    `${rows};private=leak`,
+    `oid=${operStatus}0.1;type=integer;value=5`,
+  ]) {
+    command.mockResolvedValueOnce(bad);
+    expect(await walk()).toMatch(/^Error:(?!.*leak)/);
+  }
+  for (const bad of [
+    two,
+    `oid=${operStatus}.1;type=no-such-object`,
+    `oid=${operStatus}.1;type=octet-string;value=private-contact`,
+  ]) {
+    command.mockResolvedValueOnce(bad);
+    expect(await snmpRead({ oid: `${operStatus}.1`, as_value: true })).toMatch(
+      /^Error:(?!.*private)/,
+    );
+  }
+});
+
 test("SNMPv3 binds IPv6 with VRF, transport and privacy choices to bounded health reads", async () => {
   const request = {
     metric: "uptime",

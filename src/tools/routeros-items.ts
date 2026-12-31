@@ -1011,7 +1011,7 @@ const snmpAddress = z
   }, "Use one IPv4 or IPv6 address, optionally followed by @VRF.");
 
 // RouterOS 7.26rc4 accepts 2.40.x silently but emits a binding without the OID value.
-const trapOid = z
+const snmpOid = z
   .string()
   .max(1408)
   .refine((value) => {
@@ -1025,6 +1025,106 @@ const trapOid = z
     );
   }, "Use a dotted OID with 2 to 128 arcs, first arc 0-2 and second arc 0-39.");
 
+const snmpReadOptions = {
+  address: snmpAddress.describe(
+    "One managed IPv4 address. IPv6 and @VRF require router support (verified on 7.26rc4).",
+  ),
+  port: z.int().min(1).max(65535).optional().describe("SNMP agent UDP port. Defaults to 161."),
+  tries: z.int().min(1).max(3).optional().describe("One to three attempts, default one."),
+  try_timeout: measurementTime(1, 6000).describe(
+    "Per-attempt timeout. Defaults to 2s. Combined attempt budget must not exceed 6s.",
+  ),
+  authentication_protocol: z
+    .enum(["SHA256", "SHA384", "SHA512"])
+    .optional()
+    .describe("SNMPv3 SHA-2 authentication, default SHA256."),
+  encryption_protocol: z
+    .enum(["AES", "AES256"])
+    .optional()
+    .describe("SNMPv3 privacy, default AES."),
+  next: z
+    .boolean()
+    .optional()
+    .describe(
+      "GET only. Read the next instance of the same metric. For uptime, start at sysUpTime.",
+    ),
+  as_value: z.boolean().optional().describe("Return RouterOS key-value rows."),
+  user: z.string().regex(/^[A-Za-z0-9._-]{1,32}$/),
+  authentication_password: z.string().min(8).max(128),
+  encryption_password: z.string().min(8).max(128),
+  confirm_address: snmpAddress.describe("Repeat the exact address including any VRF."),
+  version: z.literal("3").optional().describe("Health reads require SNMPv3."),
+  security: z.literal("private").optional().describe("Require authentication and encryption."),
+  without_paging: z.boolean().optional().describe("Suppress the RouterOS console pager."),
+};
+
+const uptimeObject = "1.3.6.1.2.1.1.3";
+const cpuLoad = "1.3.6.1.2.1.25.3.3.1.2";
+const healthScalars = new Set([
+  uptimeObject,
+  "1.3.6.1.2.1.2.1", // Interface count
+  "1.3.6.1.2.1.25.1.1", // Host uptime
+  "1.3.6.1.2.1.25.2.2", // Physical memory
+  "1.3.6.1.4.1.14988.1.1.3.14", // RouterOS CPU frequency
+]);
+// Restrict walks to numeric telemetry columns, excluding device identities and configuration.
+const healthColumns = new Set([
+  cpuLoad,
+  ...[4, 5, 6, 7].map((n) => `1.3.6.1.2.1.25.2.3.1.${n}`),
+  ...[4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map(
+    (n) => `1.3.6.1.2.1.2.2.1.${n}`,
+  ),
+  ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 19].map((n) => `1.3.6.1.2.1.31.1.1.1.${n}`),
+]);
+
+/** Keep GETNEXT inside one approved object and prevent walks above a single metric column. */
+function snmpHealthRoot(oid: string, walk: boolean, next: boolean) {
+  if (walk) return healthColumns.has(oid) ? oid : undefined;
+  if (next && (healthColumns.has(oid) || healthScalars.has(oid))) return oid;
+  const parent = oid.slice(0, oid.lastIndexOf("."));
+  if (healthColumns.has(parent)) return parent;
+  if (!next && healthScalars.has(parent) && oid.endsWith(".0")) return parent;
+  return undefined;
+}
+
+/** Validate numeric health readings before returning the original text, including 64-bit counters. */
+function validSnmpRead(raw: string, oid: string, root: string, walk: boolean, next: boolean) {
+  const values = /^(?:\.id=\*[0-9A-F]+;)?oid=/i.test(raw);
+  const rows = values
+    ? raw.split(/;(?=\.id=)/)
+    : raw.replace(/^OID\s+TYPE\s+VALUE\s+/, "").split(/\r?\n/);
+  if (!walk && rows.length !== 1) return false;
+  let previous = next && oid !== root ? Number(oid.slice(root.length + 1)) : -1;
+  for (const row of rows) {
+    const match = values
+      ? /^(?:\.id=\*[0-9A-Fa-f]+;)?oid=\.?([\d.]+);type=([\w-]+);value=(-?\d+)$/.exec(row)
+      : /^\.?([\d.]+)\s+([\w-]+)\s+(-?\d+)$/.exec(row.trim());
+    if (!match) return false;
+    const [, name, type, value] = match;
+    if (
+      !name ||
+      !type ||
+      !value ||
+      !/^(?:integer|counter|counter-64bit|gauge|timeticks|unsigned-integer)$/.test(type)
+    )
+      return false;
+    if (value.length > 20 || (type !== "integer" && value.startsWith("-"))) return false;
+    if (root === uptimeObject && type !== "timeticks") return false;
+    if (!walk && !next) return name === oid;
+    if (healthScalars.has(root)) return name === `${root}.0`;
+    if (!name.startsWith(`${root}.`)) return false;
+    const index = name.slice(root.length + 1);
+    if (
+      !/^(?:0|[1-9]\d{0,9})$/.test(index) ||
+      Number(index) > 0xffffffff ||
+      Number(index) <= previous
+    )
+      return false;
+    previous = Number(index);
+  }
+  return true;
+}
+
 const notification = z
   .strictObject({
     metric: z.literal("send-trap"),
@@ -1034,7 +1134,7 @@ const notification = z
       .describe(
         "All existing trap-target addresses in router order, from inspect_snmp_configuration with include_traps=true. Does not change destinations.",
       ),
-    oid: trapOid.describe("Dotted object identifier such as 1.3.6.1.2.1.1.5.0."),
+    oid: snmpOid.describe("Dotted object identifier such as 1.3.6.1.2.1.1.5.0."),
     type: z.enum([
       "integer",
       "string",
@@ -1056,7 +1156,7 @@ const notification = z
     ({ type, value }) => {
       if (type === "nullobj") return value === undefined;
       if (type === "string") return typeof value === "string" && Buffer.byteLength(value) <= 65535;
-      if (type === "obj-id") return trapOid.safeParse(value).success;
+      if (type === "obj-id") return snmpOid.safeParse(value).success;
       if (type === "ip-address") return z.ipv4().safeParse(value).success;
       if (!/^-?(?:0|[1-9]\d{0,9})$/.test(String(value))) return false;
       const n = Number(value);
@@ -3125,7 +3225,7 @@ export const itemTools: ToolModule = [
     title: "Check SNMPv3 health or send an SNMP notification",
     annotations: DANGEROUS,
     description:
-      "Check sysUpTime or processor load on one authorized device with fixed health OIDs, SNMPv3 SHA-2/AES privacy and bounded timeouts. Defaults to SHA256, AES and one 2s attempt. test-trap sends a fixed test. send-trap sends one typed, non-secret value for a specified OID to the confirmed existing receivers. Inspect the router's trap targets and version first. The collector may trigger alerts. Submission does not confirm delivery.",
+      "Check uptime or processor-load, or select numeric CPU, storage and interface counters with get or walk and a dotted OID on one authorized device. Uses SNMPv3 SHA-2/AES privacy and bounded timeouts. Defaults to SHA256, AES and one 2s attempt. test-trap sends a fixed test. send-trap sends one typed, non-secret value for a specified OID to the confirmed existing receivers. Inspect the router's trap targets and version first. The collector may trigger alerts. Submission does not confirm delivery.",
     inputSchema: {
       request: z.discriminatedUnion("metric", [
         z.strictObject({
@@ -3134,39 +3234,15 @@ export const itemTools: ToolModule = [
         }),
         notification,
         z.strictObject({
+          ...snmpReadOptions,
           metric: z.enum(["uptime", "processor-load"]),
-          address: snmpAddress.describe(
-            "One managed IPv4 or IPv6 address, optionally followed by @VRF.",
+        }),
+        z.strictObject({
+          ...snmpReadOptions,
+          metric: z.enum(["get", "walk"]),
+          oid: snmpOid.describe(
+            "Numeric health OID from print_mode=oid. GET takes an instance, WALK a column. For example, 1.3.6.1.2.1.25.2.3.1.6.65536 reads used memory.",
           ),
-          port: z
-            .int()
-            .min(1)
-            .max(65535)
-            .optional()
-            .describe("SNMP agent UDP port. Defaults to 161."),
-          tries: z.int().min(1).max(3).optional().describe("One to three attempts, default one."),
-          try_timeout: measurementTime(1, 6000).describe(
-            "Per-attempt timeout. Defaults to 2s. Combined attempt budget must not exceed 6s.",
-          ),
-          authentication_protocol: z
-            .enum(["SHA256", "SHA384", "SHA512"])
-            .optional()
-            .describe("SNMPv3 SHA-2 authentication, default SHA256."),
-          encryption_protocol: z
-            .enum(["AES", "AES256"])
-            .optional()
-            .describe("SNMPv3 privacy, default AES."),
-          next: z
-            .boolean()
-            .optional()
-            .describe(
-              "Uptime only. Use GETNEXT on the sysUpTime object and verify its scalar instance.",
-            ),
-          as_value: z.boolean().optional().describe("Return RouterOS key-value rows."),
-          user: z.string().regex(/^[A-Za-z0-9._-]{1,32}$/),
-          authentication_password: z.string().min(8).max(128),
-          encryption_password: z.string().min(8).max(128),
-          confirm_address: snmpAddress.describe("Repeat the exact address including any VRF."),
         }),
       ]),
     },
@@ -3175,14 +3251,25 @@ export const itemTools: ToolModule = [
       try {
         if (r.metric === "test-trap" || r.metric === "send-trap") return await sendTrap(r, ctx);
         if (r.address !== r.confirm_address) return "Error: Confirm the managed device address.";
-        const uptime = r.metric === "uptime";
-        if (!uptime && r.next !== undefined) return "Error: next applies only to uptime.";
+        const walk = r.metric === "processor-load" || r.metric === "walk";
+        if (walk && r.next !== undefined) return "Error: next applies only to SNMP GET.";
+        const oid =
+          "oid" in r
+            ? r.oid.replace(/^\./, "")
+            : r.metric === "uptime"
+              ? r.next
+                ? uptimeObject
+                : `${uptimeObject}.0`
+              : cpuLoad;
+        const root = snmpHealthRoot(oid, walk, r.next === true);
+        if (!root)
+          return "Error: Select a numeric health instance for GET or a CPU, storage or interface column for WALK.";
         const tries = r.tries ?? 1;
         const timeout = r.try_timeout ?? "2s";
         const ns = routerOSDurationNanos(timeout);
         if (ns === null || ns * BigInt(tries) > 6000000000n)
           return "Error: Combined SNMP attempt budget exceeds 6s.";
-        const cmd = new Cmd(uptime ? "/tool snmp-get" : "/tool snmp-walk")
+        const cmd = new Cmd(walk ? "/tool snmp-walk" : "/tool snmp-get")
           .set("address", r.address)
           .opt("port", r.port)
           .set("version", "3")
@@ -3192,35 +3279,36 @@ export const itemTools: ToolModule = [
           .set("authentication-password", r.authentication_password)
           .set("encryption-protocol", r.encryption_protocol ?? "AES")
           .set("encryption-password", r.encryption_password)
-          .set(
-            "oid",
-            uptime ? (r.next ? "1.3.6.1.2.1.1.3" : "1.3.6.1.2.1.1.3.0") : "1.3.6.1.2.1.25.3.3.1.2",
-          )
+          .set("oid", oid)
           .bool("next", r.next)
           .set("tries", tries)
           .set("try-timeout", timeout)
+          .raw(r.without_paging ? "without-paging" : undefined)
           .raw(r.as_value ? "as-value" : undefined);
         const result = await executeMikrotikCommand(
           r.as_value ? `:put [${cmd.build()}]` : cmd.build(),
           ctx,
           { maxMs: 8000 },
         );
+        if (/invalid value for argument address/i.test(result))
+          return "Error: SNMP address rejected. Check IPv6 and VRF support on this router.";
         if (looksLikeError(result)) return "Error: SNMP request rejected.";
-        if (
-          r.next &&
-          !/^(?:OID\s+TYPE\s+VALUE\s+|oid=)\.?1\.3\.6\.1\.2\.1\.1\.3\.0(?:\s+timeticks\s+|;type=timeticks;value=)\d+$/.test(
-            result.trim(),
-          )
-        )
-          return "Error: GETNEXT did not return the sysUpTime scalar.";
         if (
           !result.trim() ||
           result.includes(r.authentication_password) ||
           result.includes(r.encryption_password)
         )
           return "Error: No safe metric returned.";
-        return redactSecrets(result).slice(0, 2048);
-      } catch {
+        if (result.length > 65536)
+          return "Error: SNMP result exceeds 64 KiB. Read one instance with GET.";
+        if (!validSnmpRead(result.trim(), oid, root, walk, r.next === true))
+          return r.metric === "uptime" && r.next
+            ? "Error: GETNEXT did not return the sysUpTime scalar."
+            : "Error: No matching numeric SNMP metric. Check the OID, instance and read permissions.";
+        return result;
+      } catch (error) {
+        if (error instanceof Error && /invalid value for argument address/i.test(error.message))
+          return "Error: SNMP address rejected. Check IPv6 and VRF support on this router.";
         return "Error: SNMP query unconfirmed. Verify device support and connectivity.";
       }
     },
