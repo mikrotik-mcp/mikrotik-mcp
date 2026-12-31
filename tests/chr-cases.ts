@@ -388,7 +388,7 @@ export const reads = [
 export const unavailable = {
   clear_logs: "No logs were cleared. Current entries:",
   flush_route_cache: "No route cache to flush",
-  list_poe: "no PoE-OUT hardware",
+  list_poe: "PoE menu is not available",
   list_back_to_home_users: "Cloud services not supported on CHR",
   list_zerotier: "bad command name zerotier",
   list_zerotier_controller: "bad command name zerotier",

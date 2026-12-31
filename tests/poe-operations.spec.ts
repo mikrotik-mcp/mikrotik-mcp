@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
 import { cliToolForQuery } from "../src/core/tool-search";
+import { bindings } from "../src/tools/operations/coverage";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
@@ -12,6 +13,10 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
 beforeEach(() => command.mockReset());
+
+function replies(...values: string[]) {
+  for (const value of values) command.mockResolvedValueOnce(value);
+}
 
 test("PoE targets a single named output and keeps cycling separate from configuration", async () => {
   const input = { port: "ether2", confirm_port: "ether2" };
@@ -24,20 +29,20 @@ test("PoE targets a single named output and keeps cycling separate from configur
   for (const extra of [{ mode: "forced-on" }, { port: "ether2,ether3" }, { cycle_seconds: 61 }])
     await expect(run("manage_poe_port", { ...input, ...extra })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
-  command
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("");
+  replies("*A", "off", "accepted", "1", "*A", "auto-on", "accepted");
   expect(await run("manage_poe_port", { ...input, mode: "auto-on", priority: 0 })).toContain(
     "accepted",
   );
   expect(await run("manage_poe_port", { ...input, cycle_seconds: 5 })).toContain("accepted");
-  expect(command.mock.calls[1]?.[0]).toBe(
-    "/interface ethernet poe set [find where name=ether2] poe-out=auto-on poe-priority=0",
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/interface ethernet poe find where name=ether2]");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "find where .id=*A and name=ether2 and poe-out=off]]=1) do={ /interface ethernet poe set numbers=*A poe-out=auto-on poe-priority=0",
   );
   expect(command.mock.calls[3]?.[0]).toBe(
-    "/interface ethernet poe power-cycle [find where name=ether2] duration=5s",
+    "/interface ethernet poe print count-only where .id=*A and name=ether2 and poe-out=auto-on and poe-priority=0",
+  );
+  expect(command.mock.calls[6]?.[0]).toContain(
+    "/interface ethernet poe power-cycle numbers=*A duration=5s",
   );
 });
 
@@ -47,26 +52,30 @@ test.each([
   [{ duration: "1m" }, "1m"],
   [{ duration: "00:00:59.5" }, "00:00:59.5"],
   [{ duration: "500ms" }, "500ms"],
+  [{ duration: "59s500ms" }, "59s500ms"],
+  [{ duration: "00:01" }, "00:01"],
 ] as const)("PoE cycle preserves %j", async (options, duration) => {
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
-  await run("manage_poe_port", { ...target, ...options });
-  expect(command.mock.calls[1]?.[0]).toBe(
-    `/interface ethernet poe power-cycle [find where name=ether2] duration=${duration}`,
+  replies("*B", "auto-on", "accepted");
+  expect(await run("manage_poe_port", { ...target, ...options })).toContain("accepted");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    `/interface ethernet poe power-cycle numbers=*B duration=${duration}`,
   );
 });
 
 test.each(["192.0.2.3", "2001:db8::1", "02:00:00:00:00:01"])(
   "PoE watchdog targets %s",
   async (address) => {
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
-    await run("manage_poe_port", {
-      ...target,
-      power_cycle_ping_address: address,
-      power_cycle_ping_timeout: "1h",
-      power_cycle_ping_enabled: true,
-      power_cycle_interval: "1d",
-    });
-    expect(command.mock.calls[1]?.[0]).toContain(
+    replies("*A", "auto-on", "accepted", "1");
+    expect(
+      await run("manage_poe_port", {
+        ...target,
+        power_cycle_ping_address: address,
+        power_cycle_ping_timeout: "1h",
+        power_cycle_ping_enabled: true,
+        power_cycle_interval: "1d",
+      }),
+    ).toContain("verified");
+    expect(command.mock.calls[2]?.[0]).toContain(
       `power-cycle-ping-address=${
         address
       } power-cycle-ping-timeout=1h power-cycle-ping-enabled=yes power-cycle-interval=1d`,
@@ -75,7 +84,7 @@ test.each(["192.0.2.3", "2001:db8::1", "02:00:00:00:00:01"])(
 );
 
 test("PoE preserves disabled watchdog, disabled interval and confirmed voltage", async () => {
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  replies("*C", "auto-on", "auto", "accepted", "1");
   await run("manage_poe_port", {
     port: "AP west",
     confirm_port: "AP west",
@@ -85,8 +94,8 @@ test("PoE preserves disabled watchdog, disabled interval and confirmed voltage",
     power_cycle_ping_timeout: "0s",
     power_cycle_interval: "none",
   });
-  expect(command.mock.calls[1]?.[0]).toBe(
-    '/interface ethernet poe set [find where name="AP west"] poe-voltage=low power-cycle-ping-timeout=0s power-cycle-ping-enabled=no power-cycle-interval=none',
+  expect(command.mock.calls[3]?.[0]).toContain(
+    'find where .id=*C and name="AP west" and poe-out=auto-on]]=1) do={ /interface ethernet poe set numbers=*C poe-voltage=low power-cycle-ping-timeout=0s power-cycle-ping-enabled=no power-cycle-interval=none',
   );
 });
 
@@ -95,8 +104,12 @@ test("invalid PoE durations, addresses and confirmations stop before port lookup
     { duration: "60.1s" },
     { duration: "00:01:00.1" },
     { duration: "60001ms" },
+    { duration: "60.0000000000000001s" },
+    { duration: "60s1ns" },
+    { duration: "00:00:60" },
     { duration: "1m;" },
     { power_cycle_ping_timeout: "1h1s" },
+    { power_cycle_ping_timeout: "1h1ns" },
     { power_cycle_ping_timeout: "01:00:00.1" },
     { power_cycle_interval: "0s" },
     { power_cycle_ping_address: "invalid" },
@@ -111,8 +124,90 @@ test("invalid PoE durations, addresses and confirmations stop before port lookup
     { voltage: "high" },
     { voltage: "auto", confirm_voltage: "low" },
     { confirm_voltage: "high", priority: 1 },
+    { menu: "/interface/ethernet", duration: "1s" },
   ])
     expect(await run("manage_poe_port", { ...target, ...options })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("PoE rejects ambiguous, input-only and non-switchable ports before writing", async () => {
+  for (const values of [
+    ["*A;*B"],
+    ["1"],
+    ["*A", ""],
+    ["*A", "poe-in"],
+    ["*A", "auto-on", "failure: unavailable"],
+  ]) {
+    command.mockReset();
+    replies(...values);
+    expect(
+      await run("manage_poe_port", { ...target, voltage: "low", confirm_voltage: "low" }),
+    ).toMatch(/^Error:/);
+    expect(command.mock.calls.every(([c]) => c.startsWith(":put ["))).toBe(true);
+  }
+});
+test("Ethernet PoE writes are pinned to one port and fail on stale or mismatched readback", async () => {
+  for (const [reply, after] of [
+    ["", ""],
+    ["accepted", "0"],
+    ["accepted", "1"],
+  ]) {
+    command.mockReset();
+    replies("*F", "off", reply, after);
+    const result = await run("manage_poe_port", {
+      ...target,
+      menu: "/interface/ethernet",
+      priority: 0,
+      power_cycle_ping_enabled: false,
+    });
+    expect(result).toContain(after === "1" ? "verified" : "unconfirmed");
+    expect(command.mock.calls[2]?.[0]).toContain(
+      "/interface ethernet set numbers=*F poe-priority=0 power-cycle-ping-enabled=no",
+    );
+    expect(command.mock.calls.filter(([c]) => c.includes(" set numbers="))).toHaveLength(1);
+    if (reply)
+      expect(command.mock.calls[3]?.[0]).toContain(
+        "and poe-priority=0 and power-cycle-ping-enabled=no",
+      );
+  }
+});
+test("Ethernet and PoE field discovery keep the exact writable inputs separate from generic edits", async () => {
+  for (const path of ["/interface/ethernet", "/interface/ethernet/poe"]) {
+    const fields = bindings(`${path}/set`, []).find((b) => b.tool === "manage_poe_port")?.fields;
+    expect(fields).toHaveLength(8);
+    for (const field of fields!.filter((k) => k !== "numbers")) {
+      expect(cliToolForQuery(`${path}/set numbers=*A ${field}=0`)).toBe("manage_poe_port");
+      const info = JSON.parse(
+        z
+          .string()
+          .parse(await run("describe_routeros_fields", { menu: path, operation: "set", field })),
+      );
+      expect(info.edit).toMatchObject({ tool: "manage_poe_port", selector_key: "port" });
+      if (path === "/interface/ethernet") expect(info.edit.fixed_arguments).toEqual({ menu: path });
+      expect(info.fields[0].input_key).toBe(
+        (
+          { "poe-out": "mode", "poe-priority": "priority", "poe-voltage": "voltage" } as Record<
+            string,
+            string
+          >
+        )[field] ?? field.replaceAll("-", "_"),
+      );
+    }
+  }
+  expect(cliToolForQuery("/interface ethernet set mtu=1500")).toBe("edit_routeros_item");
+  expect(
+    await run("describe_routeros_fields", {
+      menu: "/interface/ethernet/poe",
+      operation: "set",
+      field: "port-type",
+    }),
+  ).toMatch(/^Error:/);
+  expect(
+    await run("describe_routeros_fields", {
+      menu: "/interface/ethernet/poe/settings",
+      operation: "set",
+      field: "poe-out-limit-power",
+    }),
+  ).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
 

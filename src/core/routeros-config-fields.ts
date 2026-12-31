@@ -2135,7 +2135,25 @@ type EditorSpec = FieldList & {
   fixed?: Readonly<Record<string, string>>;
 };
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
+export const poePortInputs = {
+  "poe-out": "mode",
+  "poe-priority": "priority",
+  "poe-voltage": "voltage",
+  "power-cycle-ping-address": "power_cycle_ping_address",
+  "power-cycle-ping-timeout": "power_cycle_ping_timeout",
+  "power-cycle-ping-enabled": "power_cycle_ping_enabled",
+  "power-cycle-interval": "power_cycle_interval",
+} as const;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/interface/ethernet/poe": {
+    selector: "port",
+    values: Object.keys(poePortInputs).join(" "),
+    aliases: poePortInputs,
+  },
+  "/interface/ethernet/poe/settings": {
+    values:
+      "ether1-poe-in-long-cable psu-max-power psu1-max-power psu2-max-power jack-max-power jack1-max-power jack2-max-power 2pin-max-power 2pin1-max-power 2pin2-max-power poe-in-max-power",
+  },
   "/tool/sniffer": {
     values:
       "file-limit file-name filter-cpu filter-direction filter-dst-ip-address filter-dst-ipv6-address filter-dst-mac-address filter-dst-port filter-interface filter-ip-address filter-ip-protocol filter-ipv6-address filter-mac-address filter-mac-protocol filter-operator-between-entries filter-port filter-size filter-src-ip-address filter-src-ipv6-address filter-src-mac-address filter-src-port filter-stream filter-vlan max-packet-size memory-limit memory-scroll only-headers quick-rows quick-show-frame streaming-enabled streaming-server",
@@ -2770,6 +2788,13 @@ const isolationRuleFields =
 // Some CLI setters split access changes from ordinary row edits.
 export function alternateEditor(menu: string, operation: string) {
   if (operation !== "set" && operation !== "edit") return;
+  if (operation === "set" && menu === "/interface/ethernet")
+    return {
+      tool: "manage_poe_port",
+      selector: "port",
+      fields: Object.keys(poePortInputs),
+      fixed_arguments: { menu },
+    };
   if (operation === "set" && menu === "/interface/ethernet/switch/port-isolation")
     return {
       tool: "manage_switch_port_isolation_rule",
@@ -2846,6 +2871,9 @@ export function dedicatedSetFields(menu: string) {
 }
 
 export function editorInputName(menu: string, name: string) {
+  if (menu === "/interface/ethernet" && Object.hasOwn(poePortInputs, name))
+    return poePortInputs[name as keyof typeof poePortInputs];
+  if (menu === "/interface/ethernet/poe/settings") return `properties.${name}`;
   if (menu === "/tool/netwatch" && name === "host") return "new_host";
   if (name === "name") {
     const selector = dedicatedEditFields[menu]?.selector;
@@ -2858,6 +2886,8 @@ export function editorInputName(menu: string, name: string) {
 
 // 7.26rc4 edit value-name completion differs from set even on writable menus.
 const noEditor = new Set([
+  "/interface/ethernet/poe",
+  "/interface/ethernet/poe/settings",
   "/interface/ethernet/switch/qos/port",
   "/ip/ssh/known-hosts",
   "/user/ssh-keys",

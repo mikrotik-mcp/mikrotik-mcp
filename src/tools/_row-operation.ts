@@ -115,6 +115,8 @@ export async function resolveSingleRowId(
     | "/port"
     | "/interface ethernet switch"
     | "/interface ethernet switch port"
+    | "/interface ethernet"
+    | "/interface ethernet poe"
     | "/ip ipsec peer"
     | "/ip ipsec profile"
     | "/ip ipsec proposal"

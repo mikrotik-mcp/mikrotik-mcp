@@ -4465,7 +4465,10 @@ test("dedicated set discovery agrees with audited selectors and tool schemas", a
     expect(binding?.fields, path).toEqual([...(spec.selector ? ["numbers"] : []), ...expected]);
     expect(expected.includes("disabled"), path).toBe(Object.hasOwn(schema, "disabled"));
     for (const field of info.fields) {
-      expect(Object.hasOwn(schema, field.input_key), `${path} ${field.name}`).toBe(true);
+      if (tool === "configure_poe_settings") {
+        expect(field.input_key).toBe(`properties.${field.name}`);
+        expect(Object.hasOwn((schema.properties as z.ZodObject).shape, field.name)).toBe(true);
+      } else expect(Object.hasOwn(schema, field.input_key), `${path} ${field.name}`).toBe(true);
     }
   }
 });

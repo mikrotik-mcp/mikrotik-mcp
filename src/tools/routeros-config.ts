@@ -9380,6 +9380,7 @@ export const routerConfigTools: ToolModule = [
       const schema = tool ? ctx.tools?.schema(tool) : undefined;
       type Property = {
         type?: string;
+        properties?: Record<string, Property>;
         const?: string;
         enum?: unknown[];
         oneOf?: { properties: Record<string, Property>; required?: string[] }[];
@@ -9815,19 +9816,24 @@ export const routerConfigTools: ToolModule = [
                   : (selected?.fixed_arguments ?? editor?.fixed),
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
-              input: member
-                ? authorization
-                  ? "Supply the 16-digit network ID, node address, authorized and confirm_target. Check the current controller first."
-                  : "Supply id, the current network name and zt_address. Use new_network and new_zt_address only on disabled, unauthorized members. Query field=authorized for the separate authorization tool."
-                : a.menu === "/routing/route"
-                  ? "Supply route_id and dst_address from the same static row with action=set. Pass names in unset to clear fields. Preview before confirming."
-                  : a.menu === "/tool/netwatch"
-                    ? "Supply the current host and the stable id for duplicate hosts. Set a replacement using input_key, or pass field names in unset. Supply type for type-specific options. Review saved scripts before setting confirm_scripts=true."
-                    : a.operation === "unset"
-                      ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
-                      : selected?.selector || editor?.selector
-                        ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
-                        : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
+              input:
+                setter === "configure_poe_settings"
+                  ? "Supply the exact field in properties. Check the installed power supply and preview before repeating confirm_target. Long cable mode also requires acknowledge_reduced_protection when enabled."
+                  : setter === "manage_poe_port"
+                    ? "Use the same exact output name in port and confirm_port. Repeat voltage in confirm_voltage. Include the ping address when enabling the watchdog. Use fixed_arguments for the Ethernet menu."
+                    : member
+                      ? authorization
+                        ? "Supply the 16-digit network ID, node address, authorized and confirm_target. Check the current controller first."
+                        : "Supply id, the current network name and zt_address. Use new_network and new_zt_address only on disabled, unauthorized members. Query field=authorized for the separate authorization tool."
+                      : a.menu === "/routing/route"
+                        ? "Supply route_id and dst_address from the same static row with action=set. Pass names in unset to clear fields. Preview before confirming."
+                        : a.menu === "/tool/netwatch"
+                          ? "Supply the current host and the stable id for duplicate hosts. Set a replacement using input_key, or pass field names in unset. Supply type for type-specific options. Review saved scripts before setting confirm_scripts=true."
+                          : a.operation === "unset"
+                            ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
+                            : selected?.selector || editor?.selector
+                              ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
+                              : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
             }
           : a.operation === "edit" || alternate
             ? {
@@ -9907,11 +9913,13 @@ export const routerConfigTools: ToolModule = [
                       : editorInputName(a.menu, name)
                     : undefined));
           const inputSchema =
-            nested && !rootInput
-              ? variant?.properties[key]
-              : inputKey
-                ? inputs?.[inputKey]
-                : undefined;
+            setter === "configure_poe_settings"
+              ? inputs?.properties?.properties?.[name]
+              : nested && !rootInput
+                ? variant?.properties[key]
+                : inputKey
+                  ? inputs?.[inputKey]
+                  : undefined;
           const validator =
             a.operation === "unset" ? undefined : propertyValidators[a.menu]?.[name];
           const bgpHint =

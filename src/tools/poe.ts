@@ -3,7 +3,9 @@ import { DANGEROUS, READ, defineTool, withRequires } from "../core/registry";
 import { z } from "zod";
 import { fingerprintOf } from "../core/approvals";
 import { parseKeyValues } from "../core/routeros-parse";
-import { exactRouterOSDurationSeconds } from "../core/routeros-time";
+import { resolveSingleRowId } from "./_row-operation";
+import { poePortInputs } from "../core/routeros-config-fields";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
@@ -15,22 +17,8 @@ import {
   quoteValue,
 } from "../core/routeros";
 
-/**
- * Devices without PoE-out hardware have no `/interface ethernet poe` menu, so
- * RouterOS answers with `bad command name poe`. Treat that as "no PoE hardware"
- * rather than wrapping the parser error in a success message.
- *
- * The message disambiguates PoE-OUT from PoE-IN: a device that is *powered* over
- * Ethernet (PoE-IN) but cannot *supply* power to others still has no
- * `/interface ethernet poe` menu — that is expected, not a fault — and its
- * PoE-IN status lives under `/system health`, surfaced by `get_system_health`.
- */
 const NO_POE =
-  "This device has no PoE-OUT hardware, so the `/interface ethernet poe` menu " +
-  "(used to SUPPLY power to other devices) is not available — this is normal, not an error. " +
-  "Note: PoE-OUT (this router powering other devices) is different from PoE-IN (this router being " +
-  "powered over Ethernet). If your device is PoE-powered, read its PoE-IN voltage/state with " +
-  "get_system_health (`/system health`), not the PoE tools.";
+  "PoE menu is not available. Check board support and permissions. For PoE input readings, check get_system_health.";
 
 const poeTime = (max?: number) =>
   z
@@ -38,12 +26,17 @@ const poeTime = (max?: number) =>
     .max(32)
     .refine(
       (value) => {
-        const seconds = /^\d+ms$/.test(value)
-          ? Number(value.slice(0, -2)) / 1000
-          : exactRouterOSDurationSeconds(value);
+        if (
+          value.includes(":") &&
+          !/^(?:\d+w)?(?:\d+d)?\d{1,3}:[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/.test(value)
+        )
+          return false;
+        const ns = routerOSDurationNanos(value);
         return (
-          seconds !== null &&
-          (max === undefined ? seconds > 0 && seconds <= Number.MAX_SAFE_INTEGER : seconds <= max)
+          ns !== null &&
+          (max === undefined
+            ? ns > 0n && ns <= 9223372036854775807n
+            : ns <= BigInt(max) * 1000000000n)
         );
       },
       max === undefined
@@ -240,13 +233,25 @@ const poeToolsDefs: ToolModule = [
     description:
       "Configure one PoE output or run a single power cycle for 0s through 1m. Never forces passive power. Check get_poe_settings and the connected device first. Voltage changes can damage incompatible hardware. Ping failures and periodic cycles interrupt downstream power. Repeat the exact port name in confirm_port.",
     inputSchema: {
+      menu: z
+        .enum(["/interface/ethernet/poe", "/interface/ethernet"])
+        .optional()
+        .describe(
+          "Default /interface/ethernet/poe. Select /interface/ethernet for the board's Ethernet set command. Power-cycle requires the PoE menu.",
+        ),
       port: z
         .string()
         .min(1)
         .max(63)
         .refine((v) => v.trim().length > 0 && !/[\p{Cc},]/u.test(v), "Use one exact port name."),
       mode: z.enum(["auto-on", "off"]).optional(),
-      priority: z.number().int().min(0).max(99).optional(),
+      priority: z
+        .number()
+        .int()
+        .min(0)
+        .max(99)
+        .optional()
+        .describe("Output priority when the power budget is reached. 0 is highest, 99 is lowest."),
       voltage: z
         .enum(["auto", "low", "high"])
         .optional()
@@ -295,38 +300,47 @@ const poeToolsDefs: ToolModule = [
         return "Error: Supply either duration or cycle_seconds.";
       const duration = a.cycle_seconds === undefined ? a.duration : `${String(a.cycle_seconds)}s`;
       const cycle = duration !== undefined;
-      const settings = [
-        a.mode,
-        a.priority,
-        a.voltage,
-        a.power_cycle_ping_enabled,
-        a.power_cycle_ping_address,
-        a.power_cycle_ping_timeout,
-        a.power_cycle_interval,
-      ];
-      if (cycle === settings.some((v) => v !== undefined))
-        return "Error: Choose either settings or a power cycle.";
-      const check = new Cmd("/interface ethernet poe print count-only where").set("name", a.port);
-      const result = await executeMikrotikCommand(check.build(), ctx);
-      if (commandUnsupported(result)) return `Error: ${NO_POE}`;
-      if (result.trim() !== "1") return "Error: Expected one PoE output.";
-      const cmd = new Cmd(
-        cycle ? "/interface ethernet poe power-cycle" : "/interface ethernet poe set",
-      ).raw(`[find ${new Cmd("where").set("name", a.port).build()}]`);
+      const settings = Object.entries(poePortInputs).filter(([, input]) => a[input] !== undefined);
+      const configuring = settings.length > 0;
+      if (cycle === configuring) return "Error: Choose either settings or a power cycle.";
+      const path =
+        a.menu === "/interface/ethernet" ? "/interface ethernet" : "/interface ethernet poe";
+      if (cycle && path === "/interface ethernet")
+        return "Error: Use the PoE menu for power-cycle.";
+      const id = await resolveSingleRowId(path, "name", a.port, undefined, ctx).catch(
+        () => undefined,
+      );
+      if (!id) return "Error: Expected one accessible PoE output. Refresh the port list.";
+      const read = async (field: string) => {
+        const get = new Cmd(`${path} get`).set("number", id).set("value-name", field);
+        return (await executeMikrotikCommand(`:put [${get.build()}]`, ctx).catch(() => "")).trim();
+      };
+      // Input-only rows can have a name and a valid ID but no poe-out setting.
+      const mode = await read("poe-out");
+      if (!["off", "auto-on", "forced-on", "forced-on-a", "forced-on-bt"].includes(mode))
+        return "Error: Cannot verify PoE output capability. No change sent.";
+      if (a.voltage && !["auto", "low", "high"].includes(await read("poe-voltage")))
+        return "Error: Cannot verify switchable output voltage. No change sent.";
+      const cmd = new Cmd(`${path} ${cycle ? "power-cycle" : "set"}`).set("numbers", id);
+      const target = new Cmd("where").set(".id", id).raw("and").set("name", a.port).build();
+      const check = new Cmd(`${path} print count-only`).raw(target);
       if (cycle) cmd.set("duration", duration);
-      else
-        cmd
-          .opt("poe-out", a.mode)
-          .opt("poe-priority", a.priority)
-          .opt("poe-voltage", a.voltage)
-          .opt("power-cycle-ping-address", a.power_cycle_ping_address)
-          .opt("power-cycle-ping-timeout", a.power_cycle_ping_timeout)
-          .bool("power-cycle-ping-enabled", a.power_cycle_ping_enabled)
-          .opt("power-cycle-interval", a.power_cycle_interval);
-      const response = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(response))
-        return "Error: Port operation rejected. Verify hardware support.";
-      return "Request accepted. Verify power and connectivity with get_poe_monitor.";
+      for (const [field, input] of settings) {
+        const value = a[input]!;
+        for (const builder of [cmd, check.raw("and")]) {
+          if (typeof value === "boolean") builder.bool(field, value);
+          else builder.set(field, value);
+        }
+      }
+      const find = new Cmd(`${path} find`).raw(target).raw("and").set("poe-out", mode);
+      const guarded = `:if ([:len [${find.build()}]]=1) do={ ${cmd.build()}; :put "accepted" }`;
+      const response = await executeMikrotikCommand(guarded, ctx).catch(() => "");
+      if (response.trim() !== "accepted")
+        return "Error: PoE request unconfirmed. Check the port before retrying.";
+      if (cycle) return "Power cycle accepted. Verify power and connectivity with get_poe_monitor.";
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+        return "Error: PoE settings unconfirmed. Inspect the port before retrying.";
+      return "PoE settings accepted and verified. Check power delivery with get_poe_monitor.";
     },
   }),
 ];

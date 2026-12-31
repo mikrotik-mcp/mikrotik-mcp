@@ -3,6 +3,11 @@
   "title": "manage_poe_port",
   "type": "object",
   "properties": {
+    "menu": {
+      "description": "Default /interface/ethernet/poe. Select /interface/ethernet for the board's Ethernet set command. Power-cycle requires the PoE menu.",
+      "type": "string",
+      "enum": ["/interface/ethernet/poe", "/interface/ethernet"]
+    },
     "port": {
       "type": "string",
       "minLength": 1,
@@ -13,6 +18,7 @@
       "enum": ["auto-on", "off"]
     },
     "priority": {
+      "description": "Output priority when the power budget is reached. 0 is highest, 99 is lowest.",
       "type": "integer",
       "minimum": 0,
       "maximum": 99

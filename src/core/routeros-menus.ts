@@ -3179,6 +3179,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/file/read", "preview_router_file"],
   ["/file/tail", "preview_router_file"],
   ["/interface/ethernet/poe/power-cycle", "manage_poe_port"],
+  ["/interface/ethernet/poe/set", "manage_poe_port"],
+  ["/interface/ethernet/poe/settings/set", "configure_poe_settings"],
   ["/iot/mqtt/connect", "manage_iot_mqtt_session"],
   ["/iot/mqtt/disconnect", "manage_iot_mqtt_session"],
   ["/iot/mqtt/subscribe", "manage_iot_mqtt_session"],

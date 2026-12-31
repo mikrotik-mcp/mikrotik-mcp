@@ -1728,6 +1728,19 @@ Use `as_value: true` with [head](https://manual.mikrotik.com/docs/cli-reference/
 
 On older routers without these commands, including 6.49.18 and 7.17.2, the tool reads the complete file into memory only if it fits within 4095 bytes, checks the byte count and selects the requested lines. Use a public file and avoid credential or configuration files.
 
+## Verify PoE settings before changing a port
+
+Use `list_poe` and `get_poe_settings` to identify the port. An input-only port can appear in the [PoE table](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/poe/). Check the attached device, power source and management path before changing power.
+
+Use `describe_routeros_fields` with `operation: "set"`, `live: true` and the exact menu. The default `manage_poe_port` menu is `/interface/ethernet/poe`. For boards exposing the controls in [Ethernet](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/), select `menu: "/interface/ethernet"` explicitly. Repeat the exact port name in `confirm_port`.
+
+- `poe-out` maps to `mode` (`auto-on` or `off`). The tool excludes forced passive power.
+- `poe-priority` maps to `priority`. Zero has the highest priority and 99 the lowest. For `poe-voltage`, repeat `voltage` in `confirm_voltage` after checking hardware compatibility.
+- Set `power_cycle_ping_address` when enabling `power_cycle_ping_enabled`. Use `power_cycle_ping_timeout` for the watchdog and `power_cycle_interval` for periodic cycling. The value `none` stops periodic cycling.
+- For a single cycle use the PoE menu with `duration` or `cycle_seconds` alone. After any change, check power delivery with `get_poe_monitor`. If a request is unconfirmed, inspect the target before retrying.
+
+Use `configure_poe_settings` for [board power sources](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/poe/settings/). Put the exact CLI names inside `properties`. Review the preview and the installed supply ratings before confirming. Calculated output limits are read-only.
+
 ## Configure CRS switch and port properties
 
 Use an independent management connection when changing VLAN lookup, frame filters or isolation. Verify the chip and port with `get_switch` and `get_switch_port`. For [CRS1xx and CRS2xx](https://manual.mikrotik.com/docs/bridging-and-switching/user-guides/crs1xx-2xx-series-switches-examples/), use `describe_routeros_fields` with `operation="set"` on the exact menu.

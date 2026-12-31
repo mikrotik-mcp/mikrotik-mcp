@@ -18437,6 +18437,8 @@
               "/system/script/environment",
               "/user/ssh-keys",
               "/user/ssh-keys/private",
+              "/interface/ethernet/poe",
+              "/interface/ethernet/poe/settings",
               "/tool/sniffer",
               "/file",
               "/ip/firewall/connection/tracking",
@@ -18562,7 +18564,6 @@
               "/tool/traffic-generator/stats/stream",
               "/container/log",
               "/interface/detect-internet/state",
-              "/interface/ethernet/poe",
               "/interface/mesh/fdb",
               "/iot/lora/traffic",
               "/ip/dns/cache",
@@ -18598,7 +18599,6 @@
               "/interface/ethernet/switch/stats",
               "/safe-mode",
               "/system/regulatory",
-              "/interface/ethernet/poe/settings",
               "/ip/proxy/inserts",
               "/ip/proxy/lookups",
               "/ip/proxy/refreshes",
@@ -28661,6 +28661,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "menu": {
+            "description": "Default /interface/ethernet/poe. Select /interface/ethernet for the board's Ethernet set command. Power-cycle requires the PoE menu.",
+            "type": "string",
+            "enum": ["/interface/ethernet/poe", "/interface/ethernet"]
+          },
           "port": {
             "type": "string",
             "minLength": 1,
@@ -28671,6 +28676,7 @@
             "enum": ["auto-on", "off"]
           },
           "priority": {
+            "description": "Output priority when the power budget is reached. 0 is highest, 99 is lowest.",
             "type": "integer",
             "minimum": 0,
             "maximum": 99
