@@ -8671,7 +8671,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -8723,6 +8723,9 @@ export const routerConfigTools: ToolModule = [
         "pair",
         "check-installation",
         "check-for-updates",
+        "upload-file",
+        "download-file",
+        "remove-file",
         "download",
         "install",
         "update",
@@ -8789,6 +8792,7 @@ export const routerConfigTools: ToolModule = [
       }
       const diagnostic = diagnosticFields[path];
       const fixed = fixedReadFields[path];
+      const cloudBackup = a.menu === "/system/backup/cloud" && !!fixed;
       const certificateLog = a.menu === "/certificate" && fixed?.values === "progress";
       const certificatePrefix = fixed?.action === "create" ? "request." : "";
       const ovpnTransfer = fixed?.action === "ovpn-import" || fixed?.action === "ovpn-export";
@@ -9053,6 +9057,9 @@ export const routerConfigTools: ToolModule = [
       else if (path === "/system/device-mode/update")
         guidance =
           "Physical confirmation is required. A sample or file can end the request early and consume an attempt. Do not power cycle based on a sample or retry a pending request.";
+      else if (cloudBackup)
+        guidance =
+          "Confirm the exact transfer and any progress_file and append mode. Download by id or secret_download_key_ref. For a key use duration, omit once, without_paging and append. Restore reboots the router. Verify recovery before replacing, restoring or removing.";
       else if (summary?.operation === "quick")
         guidance =
           "Select only authorized interfaces and set confirm=true. Addresses are opt-in. Frame contents are excluded.";
@@ -9154,13 +9161,13 @@ export const routerConfigTools: ToolModule = [
                       ? { legacy_only: a.operation === "enable-ssl-certificate" }
                       : { sample_only: true }),
                   }
-                : ovpnTransfer || path === "/disk/copy"
+                : cloudBackup || ovpnTransfer || path === "/disk/copy"
                   ? {
                       tool: dedicatedOperations.get(path),
-                      input_key: "request.progress_file",
-                      append_key: "request.append",
+                      input_key: cloudBackup ? "progress_file" : "request.progress_file",
+                      append_key: cloudBackup ? "append" : "request.append",
                       confirmation: "confirm_target",
-                      ...(ovpnTransfer ? {} : { allow_partial: true }),
+                      ...(path === "/disk/copy" ? { allow_partial: true } : {}),
                     }
                   : undefined,
         monitor: monitoring
@@ -9208,7 +9215,13 @@ export const routerConfigTools: ToolModule = [
                               : fixed?.operation
                                 ? { request: { operation: fixed.operation, as_value: true } }
                                 : fixed
-                                  ? { as_value: true, mode: fixed.mode }
+                                  ? {
+                                      as_value: true,
+                                      mode: fixed.mode,
+                                      action: cloudBackup
+                                        ? a.operation.replace("-file", "")
+                                        : undefined,
+                                    }
                                   : undefined,
               id_required: link
                 ? !!link.selector
@@ -9216,7 +9229,9 @@ export const routerConfigTools: ToolModule = [
                   ? wifiDashboard || hardware || mesh || provisioning
                   : scan
                     ? scan.selector === "id"
-                    : modemRead || (!fixed && !monitor?.singleton && !monitor?.selector),
+                    : modemRead ||
+                      (cloudBackup && a.operation === "remove-file") ||
+                      (!fixed && !monitor?.singleton && !monitor?.selector),
               selector_key: link
                 ? link.selector
                 : throughput

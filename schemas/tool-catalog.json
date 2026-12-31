@@ -17898,7 +17898,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18383,6 +18383,7 @@
               "/interface/wifi/dashboard",
               "/system/license",
               "/system/device-mode",
+              "/system/backup/cloud",
               "/routing",
               "/routing/filter",
               "/interface/wifi/radio",
@@ -18423,6 +18424,9 @@
               "pair",
               "check-installation",
               "check-for-updates",
+              "upload-file",
+              "download-file",
+              "remove-file",
               "download",
               "install",
               "update",
@@ -83547,6 +83551,17 @@
             "description": "Return a JSON status and verification flag. A working snapshot or restore request does not verify completion.",
             "type": "boolean"
           },
+          "progress_file": {
+            "description": "Private .txt status log on the router. Use a new file for downloads by key. Logging can return before the operation finishes.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "append": {
+            "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"
@@ -83572,13 +83587,13 @@
             "pattern": "^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"
           },
           "secret_download_key_ref": {
-            "description": "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id.",
+            "description": "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id. Use duration for sampling. Omit once, append and without_paging.",
             "type": "string",
             "pattern": "^env:MIKROTIK_BACKUP_DOWNLOAD_KEY(?:_[A-Z0-9_]+)?$"
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Separate with spaces."
+            "description": "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Finish with progress_file if supplied and append if enabled. Separate with spaces."
           },
           "backup_verified": {
             "type": "boolean"

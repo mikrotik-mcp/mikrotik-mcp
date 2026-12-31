@@ -1137,6 +1137,102 @@ test("cloud progress sends a single request and returns only a verified status o
     );
 });
 
+test.each(["upload", "download", "remove"])(
+  "cloud %s discovers the status log without calling the router and verifies the new frame and entry",
+  async (action) => {
+    const menu = "/system/backup/cloud";
+    const operation = `${action}-file`;
+    const name = "manage_cloud_backup";
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation })),
+    );
+    expect(doc.fields).toEqual([{ name: "status" }]);
+    expect(doc.monitor).toMatchObject({
+      tool: name,
+      fixed_arguments: { action, as_value: true },
+      id_required: action === "remove",
+      selector_key: action === "upload" ? "cloud_name" : "id",
+    });
+    expect(doc.file_output).toEqual({
+      tool: name,
+      input_key: "progress_file",
+      append_key: "append",
+      confirmation: "confirm_target",
+    });
+    expect(bindings(`${menu}/${operation}`, [])[0]?.fields).toEqual(
+      expect.arrayContaining(["file", "append"]),
+    );
+    const target =
+      action === "upload"
+        ? "upload new site.backup"
+        : action === "remove"
+          ? "remove *B"
+          : "download *B site.backup";
+    const input = {
+      action,
+      id: action === "upload" ? undefined : "*B",
+      cloud_name: action === "upload" ? "new" : undefined,
+      file: action === "remove" ? undefined : "site.backup",
+      backup_verified: true,
+      progress_file: "log.txt",
+      append: true,
+      as_value: true,
+      confirm_target: `${target} log.txt append`,
+    };
+    await expect(run(name, { ...input, progress_file: "../log.txt" })).rejects.toThrow();
+    for (const extra of [
+      { confirm_target: target },
+      { confirm_target: `${target} log.txt` },
+      { progress_file: undefined },
+    ])
+      expect(await run(name, { ...input, ...extra })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce(action === "upload" ? "0" : "1");
+    if (action !== "remove") command.mockResolvedValueOnce(action === "upload" ? "1" : "0");
+    command
+      .mockResolvedValueOnce("saved:107")
+      .mockResolvedValueOnce("status: finished")
+      .mockResolvedValueOnce(action === "remove" ? "0" : "1");
+    expect(await run(name, input)).toBe('{"status":"finished","verified":true}');
+    const writes = command.mock.calls.filter(([cmd]) =>
+      cmd.includes(`/system backup cloud ${operation}`),
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0]![0]).toContain("file=log.txt append");
+    expect(writes[0]![0]).not.toContain("as-value");
+    expect(command.mock.calls.at(-2)?.[0]).toContain(":local start 107;");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      action === "download" ? "size>0" : "cloud print count-only",
+    );
+  },
+);
+
+test("a cloud file never verifies completion from an old entry, error, or working sample", async () => {
+  const input = {
+    action: "remove",
+    id: "*A",
+    backup_verified: true,
+    progress_file: "cloud.txt",
+    confirm_target: "remove *A cloud.txt",
+    as_value: true,
+  };
+  for (const status of ["rejected", "status: private", "status: working..."]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("saved:0")
+      .mockResolvedValueOnce(status);
+    const result = await run("manage_cloud_backup", input);
+    if (status.endsWith("...")) expect(result).toBe('{"status":"working...","verified":false}');
+    else expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("private");
+    expect(command).toHaveBeenCalledTimes(3);
+  }
+  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("guard");
+  expect(await run("manage_cloud_backup", input)).toContain("No cloud operation requested");
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
 test("cloud removal verifies absence even with a finished JSON status", async () => {
   const input = {
     action: "remove",
@@ -1172,6 +1268,12 @@ test("cloud downloads by key skip owned ID lookup and never retry writes or echo
     expect(await run(name, { ...input, id: "*A" })).toMatch(/^Error/);
     expect(await run(name, { ...input, action: "remove" })).toMatch(/^Error/);
     await expect(run(name, { ...input, secret_download_key_ref: "env:PATH" })).rejects.toThrow();
+    for (const extra of [
+      { once: true },
+      { without_paging: true },
+      { progress_file: "key.txt", append: true },
+    ])
+      expect(await run(name, { ...input, ...extra })).toContain("For a download by key");
     expect(command).not.toHaveBeenCalled();
     command
       .mockResolvedValueOnce("0")
@@ -1192,6 +1294,11 @@ test("cloud downloads by key skip owned ID lookup and never retry writes or echo
     expect(result).toMatch(/^Error/);
     expect(result).not.toContain("privateKey");
     expect(command).toHaveBeenCalledTimes(6);
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("status: working...");
+    expect(await run(name, { ...input, as_value: true, duration: "1s" })).toBe(
+      '{"status":"working...","verified":false}',
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`${cmd} duration=1000ms`);
   } finally {
     vi.unstubAllEnvs();
   }

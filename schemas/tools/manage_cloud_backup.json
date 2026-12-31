@@ -34,6 +34,17 @@
       "description": "Return a JSON status and verification flag. A working snapshot or restore request does not verify completion.",
       "type": "boolean"
     },
+    "progress_file": {
+      "description": "Private .txt status log on the router. Use a new file for downloads by key. Logging can return before the operation finishes.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+    },
+    "append": {
+      "description": "Append to an existing progress_file. Add a space and append to confirm_target.",
+      "type": "boolean"
+    },
     "id": {
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$"
@@ -59,13 +70,13 @@
       "pattern": "^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"
     },
     "secret_download_key_ref": {
-      "description": "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id.",
+      "description": "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id. Use duration for sampling. Omit once, append and without_paging.",
       "type": "string",
       "pattern": "^env:MIKROTIK_BACKUP_DOWNLOAD_KEY(?:_[A-Z0-9_]+)?$"
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Separate with spaces."
+      "description": "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Finish with progress_file if supplied and append if enabled. Separate with spaces."
     },
     "backup_verified": {
       "type": "boolean"

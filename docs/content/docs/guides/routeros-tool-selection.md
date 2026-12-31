@@ -1120,6 +1120,10 @@ Use `manage_cloud_backup` with an exact `confirm_target`. MikroTik cloud service
 
 By default the tool waits for `finished` and checks the entry or nonempty download. These checks do not establish restore readiness. A restore request always reports `verified=false` in JSON. The same progress options as support files apply, including `as_value`, `once`, `duration`, `interval`, `freeze_frame_interval` and `without_paging`. If a sample shows `working...` or the connection closes, check the router before retrying.
 
+Use `file` for the backup itself and `progress_file` for a separate private text log. Add the log path at the end of `confirm_target`, after any replacement or reboot confirmation. For example, use `upload new site.backup transfer.txt`. To append to an existing log, set `append=true` and confirm `upload new site.backup transfer.txt append`. Logging can return early. The tool checks the new status on the router and keeps cloud error details private.
+
+With `secret_download_key_ref`, choose a fresh log and use `duration` for a bounded sample. RouterOS rejects `once`, `without_paging` and `append` without a slot number. The tool formats `as_value=true` locally for these downloads. Never add an unrelated slot number. To inspect supported fields without starting a transfer, use `describe_routeros_fields` with `menu="/system/backup/cloud"` and operation `upload-file`, `download-file` or `remove-file`.
+
 ## OpenVPN profile transfers
 
 Use `transfer_local_vpn_profile` with `sensitive_file_approved=true` after reviewing the local files, server and routing changes. Use root-level filenames. Keep profiles and keys private.

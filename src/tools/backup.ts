@@ -1451,6 +1451,10 @@ export const backupTools: ToolModule = [
     inputSchema: {
       action: cloudAction,
       ...progressOptions,
+      ...progressFileOptions,
+      progress_file: progressFileOptions.progress_file.describe(
+        "Private .txt status log on the router. Use a new file for downloads by key. Logging can return before the operation finishes.",
+      ),
       as_value: progressOptions.as_value.describe(
         "Return a JSON status and verification flag. A working snapshot or restore request does not verify completion.",
       ),
@@ -1475,12 +1479,12 @@ export const backupTools: ToolModule = [
       secret_download_key_ref: downloadKeyRef
         .optional()
         .describe(
-          "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id.",
+          "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id. Use duration for sampling. Omit once, append and without_paging.",
         ),
       confirm_target: z
         .string()
         .describe(
-          "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Separate with spaces.",
+          "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Finish with progress_file if supplied and append if enabled. Separate with spaces.",
         ),
       backup_verified: z.boolean().optional(),
     },
@@ -1491,6 +1495,11 @@ export const backupTools: ToolModule = [
         remove = action === "remove";
       const upload = create || action === "upload";
       const byKey = a.secret_download_key_ref !== undefined;
+      if (a.append !== undefined && !a.progress_file)
+        return "Error: append requires progress_file.";
+      // Without number=, RouterOS parses bare switches as the positional slot selector.
+      if (byKey && (a.once || a.append || a.without_paging))
+        return "Error: For a download by key omit once, append and without_paging. Use duration for a bounded sample.";
       if (
         upload !== (a.cloud_name !== undefined) ||
         (!upload && a.replace !== undefined) ||
@@ -1507,6 +1516,8 @@ export const backupTools: ToolModule = [
         a.replace && "replace",
         a.replace,
         restore && "reboot",
+        a.progress_file,
+        a.append && "append",
       ]
         .filter(Boolean)
         .join(" ");
@@ -1541,7 +1552,13 @@ export const backupTools: ToolModule = [
           if (!remove) cmd.set("action", action).set("dst-file", a.file!.slice(0, -7));
         }
         cmd.opt("password", password);
-        const invalid = await applyFileProgress(cmd, a, `/system/backup/cloud/${verb}`, ctx);
+        const nativeJson = a.as_value && !a.progress_file && !byKey;
+        const invalid = await applyFileProgress(
+          cmd,
+          { ...a, as_value: nativeJson || undefined },
+          `/system/backup/cloud/${verb}`,
+          ctx,
+        );
         if (invalid) return invalid;
         if (!byKey && (await count(remote)) !== (upload && a.replace !== a.cloud_name ? "0" : "1"))
           return "Error: Remote backup conflict or missing ID.";
@@ -1555,16 +1572,22 @@ export const backupTools: ToolModule = [
           return "Error: Expected exactly one cloud backup to replace.";
         if (local && (await count(local)) !== (upload ? "1" : "0"))
           return "Error: Local backup conflict or missing file.";
-        const result = (
-          await executeMikrotikCommand(a.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
-            maxMs: 60000,
-          })
-        ).trim();
+        const request = a.progress_file
+          ? progressFileCommand(cmd, a.progress_file, a.append).build()
+          : nativeJson
+            ? cmd.jsonResult(true)
+            : cmd.build();
+        let result = (await executeMikrotikCommand(request, ctx, { maxMs: 60000 })).trim();
         if (result.includes(cloudUnavailable)) return `Error: ${cloudUnavailable} license.`;
         if (looksLikeError(result) || /server error:|interrupted/i.test(result))
           return "Error: Cloud operation rejected. Inspect backup status.";
+        if (a.progress_file) {
+          if (result === "guard")
+            return "Error: Check the log directory and append mode. No cloud operation requested.";
+          result = await readFileProgress(a.progress_file, result, ctx, "cloud");
+        }
         // A partially written download or a pre-existing remote name cannot prove completion.
-        const statuses = a.as_value
+        const statuses = nativeJson
           ? [z.string().parse(JSON.parse(result)?.status)]
           : result
               .split(/[\r\n]+/)
@@ -1574,7 +1597,7 @@ export const backupTools: ToolModule = [
               );
         const status = statuses.at(-1);
         if (statuses.some((s) => s !== "working..." && s !== "finished")) return cloudUnconfirmed;
-        if (status === "working..." && (a.once || a.duration))
+        if (status === "working..." && (a.once || a.duration || a.progress_file))
           return a.as_value
             ? JSON.stringify({ status, verified: false })
             : "Cloud operation still working. Verify state before retrying.";

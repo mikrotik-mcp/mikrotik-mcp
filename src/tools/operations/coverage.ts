@@ -308,11 +308,11 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/lte/esim/provision":
     "interface activation-code activate sm-dp-plus matching-id confirmation-code sm-dp-plus-oid force-confirmation once interval freeze-frame-interval as-value without-paging proplist",
   "/system/backup/cloud/upload-file":
-    "action name replace src-file password once duration interval freeze-frame-interval as-value without-paging",
+    "action name replace src-file password once duration interval freeze-frame-interval as-value without-paging file append",
   "/system/backup/cloud/download-file":
-    "number secret-download-key action dst-file password once duration interval freeze-frame-interval as-value without-paging",
+    "number secret-download-key action dst-file password once duration interval freeze-frame-interval as-value without-paging file append",
   "/system/backup/cloud/remove-file":
-    "number once duration interval freeze-frame-interval as-value without-paging",
+    "number once duration interval freeze-frame-interval as-value without-paging file append",
   "/system/backup/load": "name password force-v6-to-v7-configuration-upgrade",
   "/system/backup/save": "name password dont-encrypt encryption",
   "/console/inspect": "request path input as-value proplist without-paging",
