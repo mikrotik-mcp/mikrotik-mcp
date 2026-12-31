@@ -36,6 +36,7 @@ import { runWifiSurvey } from "../core/wifi-survey";
 import {
   legacyBand,
   wifiVersionError,
+  prepareWifiOverrides,
   wirelessSettings,
   wifiSignalGrace,
   singleWifiClient,
@@ -317,6 +318,8 @@ export const wirelessTools: ToolModule = [
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
+      const verify = await prepareWifiOverrides(ctx, interfaceType, "add", a);
+      if (typeof verify === "string") return verify;
       if (!modern) {
         const parent = new Cmd(`${interfaceType} print count-only where`)
           .set("name", a.master_interface!)
@@ -332,8 +335,8 @@ export const wirelessTools: ToolModule = [
             return "Error: Choose a non-Nv2 source without stored Nv2 credentials.";
         }
       }
-      if (a.copy_from || credentials)
-        return addVerifiedRow(interfaceType, cmd, ctx, { copy_from: a.copy_from }).catch(
+      if (a.copy_from || credentials || verify)
+        return addVerifiedRow(interfaceType, cmd, ctx, { copy_from: a.copy_from }, verify).catch(
           () => "Error: Wireless interface creation interrupted. Check the table before retrying.",
         );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
@@ -1323,6 +1326,8 @@ For legacy systems:
       if (!interfaceType)
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
 
+      const verifyOverrides = await prepareWifiOverrides(ctx, interfaceType, "set", a, a.unset);
+      if (typeof verifyOverrides === "string") return verifyOverrides;
       let id: string | undefined;
       const check = (id: string, name: string, after = false) => {
         const row = new Cmd(`${interfaceType} print count-only where`)
@@ -1370,6 +1375,9 @@ For legacy systems:
           return nv2
             ? "Error: Check the physical radio, Nv2 protocol, AP mode and key requirements. Disable before changing credentials."
             : "Error: Expected a disabled static Wi-Fi interface.";
+      } else if (verifyOverrides) {
+        id = await resolveSingleRowId(interfaceType, "name", a.name, undefined, ctx);
+        if (!id) return "Error: Could not verify a unique Wi-Fi interface.";
       } else {
         const count = await executeMikrotikCommand(
           `${interfaceType} print count-only where name=${quoted(a.name)}`,
@@ -1392,7 +1400,7 @@ For legacy systems:
       const cmd = builder.build();
       if (cmd === stem) return "No updates specified.";
 
-      if (id) {
+      if (id && (credentials || nv2)) {
         const verify = check(id, a.new_name ?? a.name, true);
         if (!nv2) verify.raw("and").set("security.authentication-types", a.authentication_types);
         if (a.wifi_eap_password)
@@ -1404,6 +1412,8 @@ For legacy systems:
         try {
           if (looksLikeError(await executeMikrotikCommand(cmd, ctx)))
             return "Error: RouterOS rejected the Wi-Fi change.";
+          const issue = await verifyOverrides?.(id);
+          if (issue) return issue;
           if ((await executeMikrotikCommand(verify.build(), ctx)).trim() === "1")
             return nv2
               ? "Verified physical radio and Nv2 settings without reading credentials."
@@ -1416,6 +1426,7 @@ For legacy systems:
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))
         return `Failed to update wireless interface: ${redactSecrets(result)}`;
+      if (verifyOverrides && id) return (await verifyOverrides(id)) ?? "Wi-Fi overrides verified.";
 
       const targetName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(

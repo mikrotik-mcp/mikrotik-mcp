@@ -502,12 +502,20 @@ test("dedicated tables expose only the approved unset keys and keep the original
         : `unset numbers=*A value-name=${unset[0]}`,
     );
     if (unset.length > 1) {
+      const radio = menu === "/interface/wifi";
+      if (radio)
+        command.mockResolvedValueOnce(
+          ["self set cmd", ...unset.map((k) => `child ${k} arg`)].join("\n"),
+        );
       command.mockResolvedValueOnce("accepted");
+      if (radio) command.mockResolvedValueOnce('{"checked":true}');
       expect(await run("edit_routeros_item", { ...args, unset })).toContain("Unset accepted");
       const expected = unset.map((key) =>
         menu === "/container" && key === "dns" ? 'dns=""' : `!${key}`,
       );
-      expect(command.mock.calls[1]?.[0]).toContain(`set numbers=*A ${expected.join(" ")}`);
+      expect(command.mock.calls[radio ? 2 : 1]?.[0]).toContain(
+        `set numbers=*A ${expected.join(" ")}`,
+      );
     }
   }
 });
@@ -1881,6 +1889,15 @@ test("only documented writable properties can be cleared, including dotted and n
       continue;
     }
     const ordinary = unset.filter((key) => !actions.includes(key));
+    const profile = menu === "/interface/wifi/configuration";
+    if (profile)
+      command
+        .mockResolvedValueOnce(
+          ["self set cmd", ...ordinary.map((k) => `child ${k} arg`)].join("\n"),
+        )
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce('{"checked":true}');
     await run(tool, { menu, ...confirm, unset: ordinary });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
     const expected =
@@ -1889,7 +1906,7 @@ test("only documented writable properties can be cleared, including dotted and n
         : `${base} !${ordinary.join(" !")}`;
     if (menu === "/cmr" || menu === "/cmr/client")
       expect(command.mock.calls[0]?.[0]).toContain(`get enabled]="no") do={ ${expected} }`);
-    else expect(command.mock.calls[row ? 1 : 0]?.[0]).toBe(expected);
+    else expect(command.mock.calls[profile ? 2 : row ? 1 : 0]?.[0]).toBe(expected);
     menus++;
     fields += unset.length;
   }

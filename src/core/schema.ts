@@ -515,6 +515,44 @@ export const wifiSsidValue = z
   .describe("SSID up to 32 UTF-8 bytes.");
 export const wifiSsid = wifiSsidValue.min(1).describe(wifiSsidValue.description!);
 
+// The 7.26 reference lists a second configuration layout. CHR does not advertise these fields.
+const wifiDriverDuration = z
+  .string()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns <= 9223372036854775807n;
+  })
+  .describe("RouterOS interval on drivers advertising this field.");
+export const wifiDriverFields = {
+  "max-sta-count": routerUint32
+    .min(1)
+    .describe("Station limit on drivers advertising max-sta-count."),
+  "multicast-helper": z
+    .enum(["default", "disabled", "full", "dhcp"])
+    .describe("Use default, disabled, full or dhcp."),
+  "rx-chains": z
+    .string()
+    .regex(/^[0-3](?:,[0-3])*$/)
+    .describe("Comma-separated receive chains 0..3. Use unset to inherit."),
+  "guard-interval": z.enum(["any", "long"]).describe("Use any or long."),
+  "load-balancing-group": z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[^\p{Cc}]+$/u)
+    .describe("Exact load balancing group name."),
+  "hw-retries": routerUint32.describe("Whole retry count supported by the driver."),
+  "hw-protection-threshold": routerUint32.describe(
+    "Whole protection threshold supported by the driver.",
+  ),
+  "frame-lifetime": wifiDriverDuration,
+  "disconnect-timeout": wifiDriverDuration,
+  "keepalive-frames": z.enum(["enabled", "disabled"]).describe("Use enabled or disabled."),
+};
+export const wifiDriverOverrides = Object.fromEntries(
+  Object.entries(wifiDriverFields).map(([field, schema]) => [`configuration.${field}`, schema]),
+) as { [K in keyof typeof wifiDriverFields as `configuration.${K}`]: (typeof wifiDriverFields)[K] };
+
 export function validScopedIPv6(entry: string) {
   const [address, scope, extra] = entry.split("%");
   return (

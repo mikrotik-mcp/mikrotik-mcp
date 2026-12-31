@@ -288,6 +288,7 @@ import {
   dhcpBootpTime,
   dhcpRelayDelay,
   wifiSsidValue,
+  wifiDriverFields,
   dhcpv6Servers,
   confirmScripts,
   dataPath,
@@ -388,6 +389,7 @@ import {
   legacyRadioReset,
   nv2Credentials,
   wifiVersionError,
+  prepareWifiOverrides,
   capsModes,
   capsRateFields,
   wifiChains,
@@ -2142,6 +2144,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/wifi/network": wifiProfile,
   "/interface/wifi/configuration": {
     ...wifiProfile,
+    ...wifiDriverFields,
     distance: wifiDistance,
     chains: chainList,
     "tx-chains": chainList,
@@ -4979,6 +4982,8 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
   }
   if (menu === "/container") return unsetContainerOverrides(id, keys, ctx);
   const path = cli(menu);
+  const verifyOverrides = await prepareWifiOverrides(ctx, path, "set", {}, keys);
+  if (typeof verifyOverrides === "string") return verifyOverrides;
   const match = new Cmd(`${path} find where`).set(".id", id).build();
   // CHR 7.26rc4 accepts both unset policy and !policy but leaves the grants intact.
   if (menu === "/system/script") {
@@ -4992,7 +4997,7 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
       : "Error: Script policy clear unconfirmed. Verify grants before retrying.";
   }
   // Native unset takes one value-name. Clear multiple overrides in one set to avoid partial loops.
-  const single = keys.length === 1 && path !== "/ppp secret";
+  const single = keys.length === 1 && path !== "/ppp secret" && !verifyOverrides;
   const write = new Cmd(`${path} ${single ? "unset" : "set"}`).set("numbers", id);
   if (single) write.set("value-name", keys[0]!);
   else for (const key of keys) write.switch(key, false);
@@ -5012,6 +5017,8 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
   );
   const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  if (raw.trim() === "accepted" && verifyOverrides)
+    return (await verifyOverrides(id)) ?? "Unset accepted. Wi-Fi override removal verified.";
   return raw.trim() === "accepted"
     ? "Unset accepted. Read the row to check inherited or default values."
     : "Error: Unset not confirmed. Check the row before retrying.";
@@ -7732,6 +7739,8 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      const verifyOverrides = await prepareWifiOverrides(ctx, path, "set", changes, unset);
+      if (typeof verifyOverrides === "string") return verifyOverrides;
       const destinationInterface =
         dhcpPath(menu) ||
         menu === "/ipv6/dhcp-relay" ||
@@ -8006,6 +8015,8 @@ export const routerConfigTools: ToolModule = [
         return "Error: Netinstall target change unconfirmed. Verify the disabled rule and its MAC.";
       if (missingCircuit(raw)) return circuitError;
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
+      const overrideError = await verifyOverrides?.(id);
+      if (overrideError) return overrideError;
       if (menu === "/routing/bgp/template" && (bgpFile || unset?.includes("save-to")))
         return (
           (await checkBgpOutput(ctx, "/routing bgp template", id, bgpFile)) ??
@@ -8236,6 +8247,8 @@ export const routerConfigTools: ToolModule = [
       }
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      const verifyOverrides = await prepareWifiOverrides(ctx, path, "add", changes);
+      if (typeof verifyOverrides === "string") return verifyOverrides;
       if (Object.hasOwn(cmrResetWarnings, menu) && !changes["copy-from"]) {
         for (const key of requiredOnCreate[menu]?.split(" ") ?? [])
           if (!String(changes[key] ?? "").trim()) return `Error: Supply ${key} for ${menu}.`;
@@ -8539,7 +8552,7 @@ export const routerConfigTools: ToolModule = [
               verifiedIpRows.has(menu) ||
               Object.hasOwn(dudeResetFields, menu)
             ? (id) => verifyRowSettings(ctx, path, id, changes)
-            : (verifyScripts ?? verifyTarget),
+            : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       return wifi_passphrase ||
@@ -9967,8 +9980,15 @@ export const routerConfigTools: ToolModule = [
                       ? "unset"
                       : editorInputName(a.menu, name)
                     : undefined));
-          const inputSchema =
-            setter === "configure_poe_settings"
+          const profileField =
+            a.menu === "/interface/wifi/configuration" &&
+            (a.operation === "add" || a.operation === "set") &&
+            Object.hasOwn(wifiDriverFields, name)
+              ? wifiDriverFields[name as keyof typeof wifiDriverFields]
+              : undefined;
+          const inputSchema = profileField
+            ? (z.toJSONSchema(profileField, { io: "input" }) as Property)
+            : setter === "configure_poe_settings"
               ? inputs?.properties?.properties?.[name]
               : nested && !rootInput
                 ? variant?.properties[key]
@@ -10108,7 +10128,7 @@ export const routerConfigTools: ToolModule = [
               (a.menu === "/app/settings" && appSources.some((key) => key === name)) ||
               (a.menu === "/file/sync" && !nested && name !== "disabled")
                 ? "string"
-                : tool
+                : tool || profileField
                   ? inputSchema?.type
                   : a.operation === "comment" || a.operation === "unset"
                     ? "string"
@@ -10124,12 +10144,13 @@ export const routerConfigTools: ToolModule = [
                   false)
                 : unset.includes(name),
             cli_type: r?.type,
-            enum: validator
-              ? undefined
-              : (boardValues ??
-                inputSchema?.enum ??
-                choice ??
-                r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | ")),
+            enum:
+              validator && !profileField
+                ? undefined
+                : (boardValues ??
+                  inputSchema?.enum ??
+                  choice ??
+                  r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | ")),
             since: r?.since,
             required_if: a.operation === "add" && r?.mandatory ? "creation (manual)" : undefined,
             required_on_create_7_26:

@@ -69,6 +69,59 @@
       "maximum": 2290,
       "description": "Use 32..2290 bytes within the radio's MTU limits."
     },
+    "configuration_max_sta_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295,
+      "description": "Station limit on drivers advertising max-sta-count."
+    },
+    "configuration_multicast_helper": {
+      "type": "string",
+      "enum": ["default", "disabled", "full", "dhcp"],
+      "description": "Use default, disabled, full or dhcp."
+    },
+    "configuration_rx_chains": {
+      "type": "string",
+      "pattern": "^[0-3](?:,[0-3])*$",
+      "description": "Comma-separated receive chains 0..3. Use unset to inherit."
+    },
+    "configuration_guard_interval": {
+      "type": "string",
+      "enum": ["any", "long"],
+      "description": "Use any or long."
+    },
+    "configuration_load_balancing_group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Exact load balancing group name."
+    },
+    "configuration_hw_retries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Whole retry count supported by the driver."
+    },
+    "configuration_hw_protection_threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Whole protection threshold supported by the driver."
+    },
+    "configuration_frame_lifetime": {
+      "type": "string",
+      "description": "RouterOS interval on drivers advertising this field."
+    },
+    "configuration_disconnect_timeout": {
+      "type": "string",
+      "description": "RouterOS interval on drivers advertising this field."
+    },
+    "configuration_keepalive_frames": {
+      "type": "string",
+      "enum": ["enabled", "disabled"],
+      "description": "Use enabled or disabled."
+    },
     "aaa": {
       "type": "string",
       "minLength": 1

@@ -105,6 +105,27 @@ Use `describe_routeros_fields` with `live: true` to check the selected operation
 
 For `reset_routeros_properties`, supply the current name and `disabled: true`. Review the preview first. Omitted overrides can be lost. On 7.17.2 the tool checks the interface name before and after the reset and omits the redundant name assignment that causes RouterOS to reject the command.
 
+### Driver-specific configuration
+
+The CLI reference lists ten additional options for [profiles](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/configuration/) and [individual radios](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/). CHR 7.17.2, 7.25.3 and 7.26rc4 advertised none of them for add or set. Check the exact command on your target with `describe_routeros_fields` and `live: true`.
+
+| Profile property          | Radio input                             | Accepted values                       |
+| ------------------------- | --------------------------------------- | ------------------------------------- |
+| `rx-chains`               | `configuration_rx_chains`               | Comma-separated indices 0 through 3   |
+| `max-sta-count`           | `configuration_max_sta_count`           | Positive integer                      |
+| `multicast-helper`        | `configuration_multicast_helper`        | `default`, `disabled`, `full`, `dhcp` |
+| `guard-interval`          | `configuration_guard_interval`          | `any`, `long`                         |
+| `load-balancing-group`    | `configuration_load_balancing_group`    | Group name                            |
+| `hw-retries`              | `configuration_hw_retries`              | Nonnegative integer                   |
+| `hw-protection-threshold` | `configuration_hw_protection_threshold` | Nonnegative integer                   |
+| `frame-lifetime`          | `configuration_frame_lifetime`          | RouterOS duration such as `125ms`     |
+| `disconnect-timeout`      | `configuration_disconnect_timeout`      | RouterOS duration such as `3s`        |
+| `keepalive-frames`        | `configuration_keepalive_frames`        | `enabled`, `disabled`                 |
+
+For a profile, pass the first column in `properties` to `add_routeros_item` or `edit_routeros_item`. For a radio, use the second column with `create_wireless_interface` or `update_wireless_interface` and `driver: "wifi"`. To inherit a setting, pass its name in `unset` to the corresponding edit tool. For example, the CLI field `configuration.rx-chains` uses `unset: ["configuration_rx_chains"]` on the radio.
+
+Writes require the exact fields for the selected operation. The tools never substitute `chains` for `rx-chains` or `max-clients` for `max-sta-count`. They compare the requested overrides with the saved configuration on the same row. If verification fails, inspect the row before retrying. The write may already have taken effect.
+
 ## Manage security profiles
 
 Use `set_wireless_security_profile(interface_name, security_profile)` to assign a

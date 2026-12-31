@@ -1,13 +1,18 @@
 import { z } from "zod";
 import { dedicatedUnset, wifiInputNames } from "../core/routeros-config-fields";
 import { bridgePortCostError, isRouterOS7172, routerOSVersion } from "../core/routeros-v6";
-import type { Cmd } from "../core/routeros";
+import { Cmd, quoted } from "../core/routeros";
+import type { ToolContext } from "../core/context";
+import { executeMikrotikCommand } from "../core/connector";
+import { inspectArguments } from "./_checked-write";
 import {
   interfaceName,
   radioMtu,
   routerUint32 as uint,
   wholeSecondTimer,
   wifiSsid,
+  wifiDriverOverrides,
+  wifiDriverFields,
 } from "../core/schema";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { cliOptions } from "./_cli-options";
@@ -500,6 +505,7 @@ const shared = {
 const modern = cliOptions(
   {
     ...shared,
+    ...wifiDriverOverrides,
     aaa: value,
     "aaa.called-format": value,
     "aaa.calling-format": value,
@@ -931,6 +937,65 @@ export async function wifiVersionError(
 }
 
 const wifiUnset = new Set(dedicatedUnset["/interface/wifi"]!.split(" "));
+
+/** Some radios expose a second CLI layout. Verify the operation and only the requested local overrides. */
+export async function prepareWifiOverrides(
+  ctx: ToolContext,
+  path: string,
+  operation: "add" | "set",
+  fields: Record<string, unknown>,
+  unset: string[] = [],
+) {
+  const profile = path === "/interface wifi configuration";
+  if (!profile && path !== "/interface wifi" && path !== "/interface wifiwave2") return;
+  const expected = new Map<string, unknown>();
+  for (const key of Object.keys(profile ? wifiDriverFields : wifiDriverOverrides)) {
+    const alias = key.replaceAll(/[.-]/g, "_");
+    const value = fields[key] ?? fields[alias];
+    if (
+      value !== undefined ||
+      unset.some((field) => field.replaceAll("-", "_") === alias || field === key)
+    )
+      expected.set(key, value);
+  }
+  if (!expected.size) return;
+  const command = `${path.replaceAll(" ", "/")}/${operation}`;
+  const available = await inspectArguments(command, ctx, true).catch(() => undefined);
+  const keys = [...expected.keys()];
+  const missing = keys.find((key) => !available?.has(key));
+  if (missing) return `Error: Cannot verify ${missing} on ${command}. No change sent.`;
+  return async (id: string) => {
+    const failure =
+      "Error: Wi-Fi overrides unconfirmed. Check the saved configuration before retrying.";
+    const get = new Cmd(`${path} get`).set("number", id).set("values", "config");
+    // Keep credentials on the device. JSON alone loses fractional seconds for native time values.
+    const read = `:local state [${get.build()}]; :local seen {"checked"=true}; :foreach k in={${keys.map(quoted).join(";")}} do={ :local v ($state->$k); :if ([:typeof $v]="time") do={ :set v [:tostr $v] }; :set ($seen->$k) $v }; :put [:serialize to=json options=json.no-string-conversion value=$seen]`;
+    try {
+      const saved = JSON.parse(await executeMikrotikCommand(read, ctx));
+      if (saved?.checked !== true) return failure;
+      for (const [key, value] of expected) {
+        const actual = saved[key];
+        if (value === undefined) {
+          if (Object.hasOwn(saved, key)) return failure;
+        } else if (key.endsWith("rx-chains")) {
+          if (typeof value !== "string") return failure;
+          const mask = [...new Set(value.split(","))].sort().join(",");
+          if (!Array.isArray(actual) || actual.map(String).sort().join(",") !== mask)
+            return failure;
+        } else if (key.endsWith("frame-lifetime") || key.endsWith("disconnect-timeout")) {
+          if (
+            typeof actual !== "string" ||
+            typeof value !== "string" ||
+            routerOSDurationNanos(actual) !== routerOSDurationNanos(value)
+          )
+            return failure;
+        } else if (actual !== value) return failure;
+      }
+    } catch {
+      return failure;
+    }
+  };
+}
 
 export function applyWirelessSettings(
   cmd: Cmd,

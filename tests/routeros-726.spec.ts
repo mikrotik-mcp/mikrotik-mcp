@@ -4669,6 +4669,184 @@ test.each([
   },
 );
 
+const wifiOptions = {
+  "rx-chains": "2,0",
+  "max-sta-count": 20,
+  "frame-lifetime": "125ms",
+  "disconnect-timeout": "1500ms",
+  "hw-retries": 0,
+  "hw-protection-threshold": 1234,
+  "multicast-helper": "dhcp",
+  "guard-interval": "long",
+  "keepalive-frames": "disabled",
+  "load-balancing-group": "west",
+};
+const wifiSaved = {
+  ...wifiOptions,
+  "rx-chains": ["0", "2"],
+  "frame-lifetime": "00:00:00.125",
+  "disconnect-timeout": "00:00:01.5",
+};
+const wifiProfile = "/interface/wifi/configuration";
+const wifiTarget = { menu: wifiProfile, id: "*A", confirm_target: `${wifiProfile} *A` };
+const wifiArgs = (prefix: string, op = "set") =>
+  [`self ${op} cmd`, ...Object.keys(wifiOptions).map((k) => `child ${prefix}${k} arg`)].join("\n");
+
+test("Wi-Fi profiles expose driver types for add and set without enabling reset or editor writes", async () => {
+  for (const operation of ["add", "set"]) {
+    const describe = async (field: string) =>
+      JSON.parse(
+        (await run("describe_routeros_fields", { menu: wifiProfile, operation, field })) as string,
+      ).fields[0];
+    expect(await describe("max-sta-count")).toMatchObject({
+      type: "integer",
+      input_schema: { minimum: 1 },
+    });
+    expect(await describe("guard-interval")).toMatchObject({
+      type: "string",
+      enum: ["any", "long"],
+    });
+    for (const [menu, prefix] of [
+      [wifiProfile, ""],
+      ["/interface/wifi", "configuration."],
+    ] as const) {
+      const keys = Object.keys(wifiOptions).map((key) => prefix + key);
+      expect(bindings(`${menu}/${operation}`, []).flatMap((b) => b.fields)).toEqual(
+        expect.arrayContaining(keys),
+      );
+      for (const action of ["edit", "reset"])
+        expect(
+          bindings(`${menu}/${action}`, [])
+            .flatMap((b) => b.fields)
+            .filter((k) => keys.includes(k)),
+        ).toEqual([]);
+    }
+  }
+});
+
+test("Wi-Fi creation checks the stored driver override on the returned row", async () => {
+  for (const profile of [true, false]) {
+    const prefix = profile ? "" : "configuration.";
+    if (!profile) command.mockResolvedValueOnce("1");
+    command
+      .mockResolvedValueOnce(wifiArgs(prefix, "add"))
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(JSON.stringify({ checked: true, [`${prefix}hw-retries`]: 0 }));
+    const response = profile
+      ? await run("add_routeros_item", {
+          menu: wifiProfile,
+          confirm_menu: wifiProfile,
+          properties: { name: "lab", "hw-retries": 0 },
+        })
+      : await run("create_wireless_interface", {
+          driver: "wifi",
+          name: "lab",
+          disabled: true,
+          radio_mac: "02:00:00:00:05:29",
+          configuration_hw_retries: 0,
+        });
+    expect(response).toContain("Created and verified *A");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("get number=*A values=config");
+  }
+});
+
+test("Wi-Fi driver settings require exact operation and property matches before any write", async () => {
+  for (const inspect of [
+    "self add cmd\nchild configuration.rx-chains arg",
+    "self set cmd\nchild configuration.rx-chains-status arg",
+    "",
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(inspect);
+    expect(
+      await run("update_wireless_interface", {
+        driver: "wifi",
+        name: "lab",
+        ssid: "never",
+        configuration_rx_chains: "0",
+      }),
+    ).toContain("No change sent");
+  }
+  command.mockResolvedValueOnce("self set cmd\nchild hw-retries arg");
+  expect(
+    await run("add_routeros_item", {
+      menu: wifiProfile,
+      confirm_menu: wifiProfile,
+      properties: { name: "lab", "hw-retries": 0 },
+    }),
+  ).toContain("No change sent");
+  for (const properties of [
+    { "rx-chains": "4" },
+    { "frame-lifetime": "1tick" },
+    { "guard-interval": "short" },
+    { "max-sta-count": 0 },
+    { "hw-retries": -1 },
+  ]) {
+    expect(await run("edit_routeros_item", { ...wifiTarget, properties })).toMatch(/^Error:/);
+  }
+  expect(command.mock.calls.some(([c]) => / (add|set) /.test(c))).toBe(false);
+});
+
+test("Wi-Fi driver overrides use the radio ID and normalize native arrays and subsecond durations", async () => {
+  const options = Object.fromEntries(
+    Object.entries(wifiOptions).map(([k, v]) => [`configuration_${k.replaceAll("-", "_")}`, v]),
+  );
+  const saved = Object.fromEntries(
+    Object.entries(wifiSaved).map(([k, v]) => [`configuration.${k}`, v]),
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(wifiArgs("configuration."))
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify({ checked: true, ...saved }));
+  expect(
+    await run("update_wireless_interface", { driver: "wifi", name: "lab", ...options }),
+  ).toContain("overrides verified");
+  expect(command.mock.calls[1]?.[0]).toContain("path=interface,wifi,set ");
+  const written = command.mock.calls[3]?.[0];
+  expect(written).toContain("/interface wifi set numbers=*A");
+  for (const key of Object.keys(wifiOptions)) expect(written).toContain(`configuration.${key}=`);
+  expect(command.mock.calls[4]?.[0]).toContain("/interface wifi get number=*A values=config");
+});
+
+test("Wi-Fi profiles confirm bare driver fields and flag omitted or rounded values", async () => {
+  for (const [saved, ok] of [
+    [wifiSaved, true],
+    [{ ...wifiSaved, "rx-chains": [] }, false],
+    [{ ...wifiSaved, "frame-lifetime": "00:00:00" }, false],
+    [{}, false],
+  ] as const) {
+    command
+      .mockResolvedValueOnce(wifiArgs(""))
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify({ checked: true, ...saved }));
+    const result = await run("edit_routeros_item", { ...wifiTarget, properties: wifiOptions });
+    expect(result).toContain(ok ? "Edit accepted" : "unconfirmed");
+    expect(command.mock.calls[2]?.[0]).toContain("hw-retries=0");
+    command.mockClear();
+  }
+});
+
+test("Removing a radio override requires absence even if an empty mask was saved", async () => {
+  for (const saved of ['{"checked":true,"configuration.rx-chains":[]}', "{}", '{"checked":true}']) {
+    command
+      .mockResolvedValueOnce(wifiArgs("configuration."))
+      .mockResolvedValueOnce("accepted")
+      .mockResolvedValueOnce(saved);
+    const result = await run("edit_routeros_item", {
+      menu: "/interface/wifi",
+      id: "*A",
+      confirm_target: "/interface/wifi *A",
+      unset: ["configuration.rx-chains"],
+    });
+    expect(result).toContain(saved === '{"checked":true}' ? "removal verified" : "unconfirmed");
+    expect(command.mock.calls[1]?.[0]).toContain("set numbers=*A !configuration.rx-chains");
+    command.mockClear();
+  }
+});
+
 test("Wi-Fi chain lists preserve explicit empty arrays separately from inherited masks", async () => {
   const iface = { driver: "wifi", name: "lab" };
   const empty = { chains: "", configuration_tx_chains: "" };
