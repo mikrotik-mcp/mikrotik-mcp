@@ -24,10 +24,10 @@ These are supported inputs when supplied to the server. The plugin does not requ
 
 Prefer `passwordFrom` and `keyPassphraseFrom` over literal device credentials. References take precedence over their corresponding literal fields. The server resolves them when opening a connection. A pooled connection may still be using its original authentication.
 
-| Reference example                   | Source                                                           |
-| ----------------------------------- | ---------------------------------------------------------------- |
-| `env:ROUTER_PASSWORD`               | A named variable visible to the server process                   |
-| `file:/run/secrets/router-password` | A protected text file, with one trailing newline removed         |
-| `keyring:mikrotik-mcp/edge`         | The OS keyring via `security` on macOS or `secret-tool` on Linux |
+| Reference example           | Source                                                           |
+| --------------------------- | ---------------------------------------------------------------- |
+| `env:ROUTER_PASSWORD`       | A named variable visible to the server process                   |
+| `file:/path/to/secret`      | A protected text file, with one trailing newline removed         |
+| `keyring:mikrotik-mcp/edge` | The OS keyring via `security` on macOS or `secret-tool` on Linux |
 
 The vault's `secretRef` and optional Telemt and voucher `tokenFrom` fields accept the same reference forms. If a lookup fails, check the reference, file permissions or helper availability locally. Report the failing source without revealing its contents.
