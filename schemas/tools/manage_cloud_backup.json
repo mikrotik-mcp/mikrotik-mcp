@@ -7,6 +7,33 @@
       "type": "string",
       "enum": ["upload", "create-and-upload", "download", "download-and-apply", "remove"]
     },
+    "once": {
+      "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+      "type": "boolean"
+    },
+    "duration": {
+      "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "interval": {
+      "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "freeze_frame_interval": {
+      "description": "Display refresh from 20ms to 30s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "without_paging": {
+      "description": "Disable paging in the RouterOS console.",
+      "type": "boolean"
+    },
+    "as_value": {
+      "description": "Return a JSON status and verification flag. A working snapshot or restore request does not verify completion.",
+      "type": "boolean"
+    },
     "id": {
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$"

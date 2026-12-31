@@ -9,11 +9,11 @@ import { createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
 import { inspectArguments } from "./_checked-write";
-import { applyProgress, progressOptions } from "./_update-check";
+import { applyFileProgress, progressOptions } from "./_update-check";
 import { listItemIds } from "./_resolve-rule-id";
 import { projectedRecords } from "./_projected-rows";
 import { z } from "zod";
-import { filePrintInput, filePrintOptions } from "../core/file-print";
+import { filePrintInput, filePrintOptions, waitForFile } from "../core/file-print";
 import { dataPath, reservedFile } from "../core/schema";
 import { exportFilters } from "./_export-options";
 import { prepareExportCommand } from "../backups/create";
@@ -49,6 +49,8 @@ import { isMacTelnetDevice } from "../core/transport";
 const backupPasswordRef = z.string().regex(/^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$/);
 const downloadKeyRef = z.string().regex(/^env:MIKROTIK_BACKUP_DOWNLOAD_KEY(?:_[A-Z0-9_]+)?$/);
 const cloudName = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/);
+const cloudUnavailable = "Cloud services not supported on CHR free";
+const cloudUnconfirmed = "Error: Cloud operation unconfirmed. Verify state before retrying.";
 const cloudAction = z.enum([
   "upload",
   "create-and-upload",
@@ -61,15 +63,6 @@ function backupSecret(ref: string, schema: z.ZodString) {
   const value = resolveSecret(schema.parse(ref));
   if (!value.trim() || value.includes("\0")) throw new Error("Invalid backup secret.");
   return value;
-}
-
-// CHR may acknowledge a save before /file lists it. Retry only the exact read.
-async function waitForFile(count: () => Promise<string>) {
-  for (let attempt = 0; ; attempt++) {
-    const found = await count();
-    if (found !== "0" || attempt === 10) return found === "1";
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
 }
 
 const exportInput = {
@@ -1446,6 +1439,10 @@ export const backupTools: ToolModule = [
       "Upload an encrypted .backup or create-and-upload the current configuration. Replacing a named backup changes its download key. Download by owned ID or a dedicated download key reference to a new root .backup. Only download-and-apply restores the configuration and reboots the router. Verify device compatibility and recovery access first. Replacement, removal and restore require backup_verified=true. Never send actual keys or passwords.",
     inputSchema: {
       action: cloudAction,
+      ...progressOptions,
+      as_value: progressOptions.as_value.describe(
+        "Return a JSON status and verification flag. A working snapshot or restore request does not verify completion.",
+      ),
       id: z
         .string()
         .regex(/^\*[0-9A-Fa-f]+$/)
@@ -1520,6 +1517,21 @@ export const backupTools: ToolModule = [
         const key = a.secret_download_key_ref
           ? backupSecret(a.secret_download_key_ref, downloadKeyRef)
           : undefined;
+        const verb = upload ? "upload-file" : remove ? "remove-file" : "download-file";
+        const cmd = new Cmd(`/system backup cloud ${verb}`);
+        if (upload)
+          cmd
+            .set("action", action)
+            .set("name", a.cloud_name)
+            .opt("src-file", a.file)
+            .opt("replace", a.replace);
+        else {
+          cmd.opt("number", a.id).opt("secret-download-key", key);
+          if (!remove) cmd.set("action", action).set("dst-file", a.file!.slice(0, -7));
+        }
+        cmd.opt("password", password);
+        const invalid = await applyFileProgress(cmd, a, `/system/backup/cloud/${verb}`, ctx);
+        if (invalid) return invalid;
         if (!byKey && (await count(remote)) !== (upload && a.replace !== a.cloud_name ? "0" : "1"))
           return "Error: Remote backup conflict or missing ID.";
         if (
@@ -1532,39 +1544,45 @@ export const backupTools: ToolModule = [
           return "Error: Expected exactly one cloud backup to replace.";
         if (local && (await count(local)) !== (upload ? "1" : "0"))
           return "Error: Local backup conflict or missing file.";
-        const cmd = new Cmd(
-          upload
-            ? "/system backup cloud upload-file"
-            : remove
-              ? "/system backup cloud remove-file"
-              : "/system backup cloud download-file",
-        );
-        if (upload)
-          cmd
-            .set("action", action)
-            .set("name", a.cloud_name)
-            .opt("src-file", a.file)
-            .opt("replace", a.replace);
-        else {
-          cmd.opt("number", a.id).opt("secret-download-key", key);
-          if (!remove) cmd.set("action", action).set("dst-file", a.file!.slice(0, -7));
-        }
-        cmd.opt("password", password);
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        const result = (
+          await executeMikrotikCommand(a.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+            maxMs: 60000,
+          })
+        ).trim();
+        if (result.includes(cloudUnavailable)) return `Error: ${cloudUnavailable} license.`;
         if (looksLikeError(result) || /server error:|interrupted/i.test(result))
           return "Error: Cloud operation rejected. Inspect backup status.";
-        // A pre-existing name or a dropped SSH connection cannot prove completion.
-        if ((a.replace || restore) && !/\bstatus[:=]\s*"?finished"?\s*$/i.test(result))
-          return "Error: Cloud operation unconfirmed. Verify state before retrying.";
+        // A partially written download or a pre-existing remote name cannot prove completion.
+        const statuses = a.as_value
+          ? [z.string().parse(JSON.parse(result)?.status)]
+          : result
+              .split(/[\r\n]+/)
+              .map(
+                (line) =>
+                  /^status[:=]\s*"?([a-z.]+)"?$/i.exec(line.trim())?.[1]?.toLowerCase() ?? "",
+              );
+        const status = statuses.at(-1);
+        if (statuses.some((s) => s !== "working..." && s !== "finished")) return cloudUnconfirmed;
+        if (status === "working..." && (a.once || a.duration))
+          return a.as_value
+            ? JSON.stringify({ status, verified: false })
+            : "Cloud operation still working. Verify state before retrying.";
+        if (status !== "finished") return cloudUnconfirmed;
         if (restore)
-          return "Cloud restore requested. Verify configuration and connectivity after the reboot.";
+          return a.as_value
+            ? JSON.stringify({ status, restore_requested: true, verified: false })
+            : "Cloud restore requested. Verify configuration and connectivity after the reboot.";
+        if (action === "download") local!.raw("and size>0 and type!=directory and type!=disk");
         const verified =
           action === "download"
             ? await waitForFile(() => count(local!))
             : (await count(remote)) === (remove ? "0" : "1");
-        if (!verified) return "Error: Cloud operation unconfirmed. Verify state before retrying.";
+        if (!verified) return cloudUnconfirmed;
+        if (a.as_value) return JSON.stringify({ status, verified });
         return "Backup entry change verified. File integrity and restore readiness require separate verification.";
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message.includes(cloudUnavailable))
+          return `Error: ${cloudUnavailable} license.`;
         return "Error: Cloud operation unconfirmed. Verify secret references and device state before retrying.";
       }
     },
@@ -1744,16 +1762,12 @@ export const backupTools: ToolModule = [
       }
       const ovpn = r.action === "ovpn-import" || r.action === "ovpn-export" ? r : undefined;
       if (ovpn) {
-        const invalid = applyProgress(cmd, ovpn, "wait");
+        const path =
+          ovpn.action === "ovpn-import"
+            ? "/interface/ovpn-client/import-ovpn-configuration"
+            : "/interface/ovpn-server/server/export-client-configuration";
+        const invalid = await applyFileProgress(cmd, ovpn, path, ctx);
         if (invalid) return invalid;
-        if (ovpn.freeze_frame_interval) {
-          const path =
-            ovpn.action === "ovpn-import"
-              ? "/interface/ovpn-client/import-ovpn-configuration"
-              : "/interface/ovpn-server/server/export-client-configuration";
-          if (!(await inspectArguments(path, ctx, true))?.has("freeze-frame-interval"))
-            return "Error: OpenVPN freeze_frame_interval support not confirmed. No transfer started.";
-        }
       }
       const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
       const check = (name: string) =>

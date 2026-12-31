@@ -14,6 +14,7 @@ import {
   checkOptions,
   progressOptions,
   applyProgress,
+  applyFileProgress,
   progressResult,
   rejectedProgress,
   updateOptions,
@@ -23,11 +24,18 @@ import {
 import { hasMonitorOptions } from "./_monitor";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
-import { netinstallExtras, netinstallCachePackages, netinstallBoot } from "../core/schema";
+import {
+  dataPath,
+  netinstallExtras,
+  netinstallCachePackages,
+  netinstallBoot,
+} from "../core/schema";
+import { waitForFile } from "../core/file-print";
 import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
+import type { ToolContext } from "../core/context";
 import {
   commandUnsupported,
   looksLikeError,
@@ -94,6 +102,62 @@ const diagnostics = z.enum([
   "/system/license/output",
   "/routing/nexthop/dump-dot",
 ]);
+
+/** Support snapshots can keep the router busy after a short observation window ends. */
+async function createSupportFile(
+  filename: string,
+  a: z.infer<z.ZodObject<typeof checkOptions>> & {
+    output_width?: number;
+    unset_output_width?: boolean;
+  },
+  ctx: ToolContext,
+) {
+  const path = filename.endsWith(".rif") ? filename : `${filename}.rif`;
+  const cmd = new Cmd("/system sup-output").set("name", path).opt("output-width", a.output_width);
+  if (a.unset_output_width) cmd.switch("output-width", false);
+  const invalid = await applyFileProgress(cmd, a, "/system/sup-output", ctx);
+  if (invalid) return invalid;
+  const count = async (check: Cmd) => (await executeMikrotikCommand(check.build(), ctx)).trim();
+  const parent = path.slice(0, path.lastIndexOf("/") + 1);
+  if (parent) {
+    const dir = new Cmd("/file print count-only where")
+      .set("name", parent.slice(0, -1))
+      .raw("and (type=directory or type=disk)");
+    if ((await count(dir)) !== "1") return "Error: Expected an existing support file directory.";
+  }
+  const file = new Cmd("/file print count-only where").set("name", path);
+  if ((await count(file)) !== "0") return "Error: Support filename unavailable.";
+  const uncertain = "Error: Support file unconfirmed. Verify files before retrying.";
+  try {
+    const raw = (
+      await executeMikrotikCommand(a.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
+        maxMs: 60000,
+      })
+    ).trim();
+    if (looksLikeError(raw)) return uncertain;
+    const samples = a.as_value
+      ? [z.int().min(0).max(100).parse(JSON.parse(raw)?.created)]
+      : raw
+          .split(/[\r\n]+/)
+          .map((line) => Number(/^created:\s*(\d{1,3})%$/.exec(line.trim())?.[1]));
+    const created = samples.at(-1);
+    if (created === undefined || samples.some((n) => !Number.isInteger(n) || n > 100))
+      return uncertain;
+    if (created < 100) {
+      if (!a.once && !a.duration) return uncertain;
+      return a.as_value
+        ? JSON.stringify({ created, verified: false })
+        : `${samples.map((n) => `created: ${n}%`).join("\n")}\nFile not verified. Check files before retrying.`;
+    }
+    file.raw("and size>0 and type!=directory and type!=disk");
+    if (!(await waitForFile(() => count(file)))) return uncertain;
+    return a.as_value
+      ? JSON.stringify({ created, verified: true, filename: path })
+      : `Support file present at ${path}. Keep the file private.`;
+  } catch {
+    return uncertain;
+  }
+}
 
 export const systemTools: ToolModule = [
   defineTool({
@@ -699,39 +763,54 @@ export const systemTools: ToolModule = [
     title: "Request an installation, disk or routing diagnostic",
     annotations: DANGEROUS,
     description:
-      "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters. Only /system/check-installation accepts sampling options. It waits for completion by default. A percentage is progress and does not confirm integrity.",
+      "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Installation and sup-output wait for completion by default. Sampling may return before completion. Check the router before retrying.",
     inputSchema: {
       action: diagnostics,
       ...checkOptions,
       as_value: checkOptions.as_value.describe(
-        "Return installation status as JSON or the empty result of a disk scan or supported nexthop dump. CHR may reject dump-dot.",
+        "Return installation status, support file progress and verification, or the empty result of a disk scan or supported nexthop dump as JSON.",
       ),
-      filename: z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,60}\.rif$/)
-        .optional(),
+      filename: dataPath
+        .refine(
+          (path) =>
+            path.endsWith(".rif") || (path.length <= 236 && !path.split("/").at(-1)?.includes(".")),
+        )
+        .optional()
+        .describe(
+          "New support file in an existing router directory. The .rif suffix is optional. Defaults to supout.rif.",
+        ),
       confirm_target: z
         .string()
         .describe(
-          "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space.",
+          "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename as supplied, or supout.rif for the default support file, separated by a space.",
         ),
       output_width: z
         .number()
         .int()
-        .min(1)
-        .max(65535)
+        .min(80)
+        .max(999)
         .optional()
-        .describe("Command output width for sup-output, for example 300."),
+        .describe("Command output width for sup-output, 80 to 999 columns."),
+      unset_output_width: z
+        .boolean()
+        .optional()
+        .describe("Send !output-width for sup-output. Omit output_width."),
       maintenance_window: z.boolean().optional(),
     },
     async handler(a, ctx) {
       const action = diagnostics.parse(a.action);
+      const support = action === "/system/sup-output";
+      if (a.unset_output_width !== undefined && !support)
+        return "Error: unset_output_width applies only to /system/sup-output.";
+      if (a.unset_output_width && a.output_width !== undefined)
+        return "Error: Supply output_width or unset_output_width, not both.";
       const emptyResult = action === "/routing/nexthop/dump-dot" || action === "/disk/scan";
       if (
         action !== "/system/check-installation" &&
+        !support &&
         hasMonitorOptions(emptyResult ? { ...a, as_value: undefined } : a)
       )
-        return "Error: Sampling options apply only to /system/check-installation.";
+        return "Error: Sampling options apply only to /system/check-installation and /system/sup-output.";
       if (action === "/system/license/output") {
         const target = `${ctx.device ?? "default"} ${action}`;
         if (a.confirm_target !== target || a.filename !== undefined || a.output_width !== undefined)
@@ -767,24 +846,18 @@ export const systemTools: ToolModule = [
           return "Error: Unable to capture private license output. Verify device support and local storage.";
         }
       }
-      const support = action === "/system/sup-output";
-      if (
-        (!support && a.output_width !== undefined) ||
-        support !== (a.filename !== undefined) ||
-        a.confirm_target !== [action, a.filename].filter(Boolean).join(" ")
-      )
+      if (support) {
+        const filename = a.filename ?? "supout.rif";
+        if (a.confirm_target !== `${action} ${filename}`)
+          return "Error: Confirm the support filename.";
+        return createSupportFile(filename, a, ctx);
+      }
+      if (a.output_width !== undefined || a.filename !== undefined || a.confirm_target !== action)
         return "Error: Confirm the diagnostic and any file name.";
       if (action === "/system/check-installation") return readSystemCheck(action, a, ctx);
       if (action === "/system/check-disk" && !a.maintenance_window)
         return "Error: Verify the maintenance window.";
-      const file = support
-        ? new Cmd("/file print count-only where").set("name", a.filename)
-        : undefined;
-      if (file && (await executeMikrotikCommand(file.build(), ctx)).trim() !== "0")
-        return "Error: Support filename unavailable.";
-      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`)
-        .opt("name", a.filename)
-        .opt("output-width", a.output_width);
+      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`);
       const raw = await executeMikrotikCommand(
         a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
         ctx,
@@ -793,11 +866,6 @@ export const systemTools: ToolModule = [
       if (looksLikeError(raw))
         return "Error: Diagnostic rejected. Check permissions and package support.";
       if (a.as_value) return emptyActionResult(raw);
-      if (file) {
-        if ((await executeMikrotikCommand(file.build(), ctx)).trim() !== "1")
-          return "Error: Support file unconfirmed. Verify files before retrying.";
-        return "Support file present. Keep the file private.";
-      }
       return raw.trim()
         ? redactSecrets(raw).slice(0, 4096)
         : "Request submitted. Inspect status separately.";

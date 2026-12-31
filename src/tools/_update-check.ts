@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
 import { packageProgressFields, summaryFields } from "../core/routeros-menus";
 import { monitorOptions, monitorJSON, monitorTiming, hasMonitorOptions } from "./_monitor";
+import { inspectArguments } from "./_checked-write";
 import { redactSecrets } from "../utils/redact-secrets";
 
 export const ignoreMissingDescription =
@@ -63,6 +64,17 @@ export function applyProgress(cmd: Cmd, a: Progress, defaultMode: "once" | "wait
     .raw(a.without_paging ? "without-paging" : undefined)
     .raw(a.as_value ? "as-value" : undefined)
     .opt("proplist", fields?.join(","));
+}
+
+/** Wait for file operations by default and reject unsupported refresh flags before writing. */
+export async function applyFileProgress(cmd: Cmd, a: Progress, path: string, ctx: ToolContext) {
+  const invalid = applyProgress(cmd, a, "wait");
+  if (invalid) return invalid;
+  if (a.freeze_frame_interval) {
+    const fields = await inspectArguments(path, ctx, true).catch(() => undefined);
+    if (!fields?.has("freeze-frame-interval"))
+      return "Error: freeze_frame_interval support not confirmed. No transfer started.";
+  }
 }
 
 const progressError =

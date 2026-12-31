@@ -369,7 +369,7 @@ Use `as_value: true` for one JSON summary. RouterOS can return formatted strings
 
 ## Check installation integrity and available updates
 
-For an [installation check](https://manual.mikrotik.com/docs/cli-reference/system/check-installation/), use `run_routeros_health_check` with `action` and `confirm_target` both set to `/system/check-installation`. By default it waits for the final status. A percentage such as `checked 100%` can still precede the integrity result. Only this diagnostic accepts the sampling options below. It has a fixed `status` field.
+For an [installation check](https://manual.mikrotik.com/docs/cli-reference/system/check-installation/), use `run_routeros_health_check` with `action` and `confirm_target` both set to `/system/check-installation`. By default it waits for the final status. A percentage such as `checked 100%` can still precede the integrity result. This check has a fixed `status` field.
 
 To [query the configured update channel](https://manual.mikrotik.com/docs/cli-reference/system/package/update/check-for-updates/) use `check_for_updates`. It contacts the update service without downloading or installing packages. This example requests release notes and waits for the command to finish.
 
@@ -386,6 +386,24 @@ For either check, `once=true` reads one progress sample. To read a series, use `
 On 6.49.18 and 7.17.2 omit `freeze_frame_interval`, `fetch_changelog` and `proplist`. On newer versions, use `describe_routeros_fields` with `menu="/system/package/update"`, `operation="check-for-updates"` and `live=true` to see which fields are available. For example, 7.26rc4 advertised `vrf` and 7.25.3 rejected it.
 
 `firmware_check` uses the fresh channel response for each device. `firmware_stage` checks the channel and both versions again before download. If they changed, check the device again before staging.
+
+## Create a local support file
+
+For [sup-output](https://manual.mikrotik.com/docs/cli-reference/system/sup-output/), use `run_routeros_health_check`. The output can contain private diagnostics. The tool leaves the file on the router.
+
+```json
+{
+  "action": "/system/sup-output",
+  "filename": "usb1/site",
+  "output_width": 300,
+  "as_value": true,
+  "confirm_target": "/system/sup-output usb1/site"
+}
+```
+
+The parent must exist and `usb1/site.rif` must be unused. Repeat the filename as supplied, including the suffix if present. To use the default, omit `filename` and confirm `/system/sup-output supout.rif`. Set `output_width` to 80–999 columns or use `unset_output_width=true` to send `!output-width`.
+
+The tool waits for 100% and checks that the file is nonempty. For a progress sample, use `once=true` or `duration` (20 ms to 5 seconds) with optional `interval` (up to 25 intervals). `as_value=true` returns the last `created` percentage and `verified` flag. The router may keep working after the sample. Check the file before retrying. `without_paging` disables the console pager. `freeze_frame_interval` requires support on the selected command and was absent on RouterOS 7.17.2.
 
 ## Follow package download and installation
 
@@ -1013,6 +1031,16 @@ Use `transfer_local_vpn_profile` only with a trusted configuration. Review the a
 - To export, use `wg-export` with an interface ID or `peer-export` with a peer ID. Specify a new file in an existing directory. For example, confirm `peer-export *A flash/client.conf`. The selected private key must be available on the router. The tool checks for that key inside the file without returning it. Protect and remove the file after transfer.
 
 An import checks the new interface ID, disabled flag and peer count. If verification fails, inspect interfaces, peers and addresses before retrying. RouterOS can retain a partial import. Check routing and connectivity separately. WireGuard exports omit interface IP addresses, routes and firewall rules.
+
+## Manage encrypted cloud backups
+
+Use `manage_cloud_backup` with an exact `confirm_target`. MikroTik cloud services require a supported license. Keep download keys and passwords in dedicated host references.
+
+- For [upload](https://manual.mikrotik.com/docs/cli-reference/system/backup/cloud/upload-file/), select an encrypted `.backup` file and a `cloud_name`. For `create-and-upload`, supply `password_ref` instead of a file. Replacing an existing entry rotates its download key.
+- For [download](https://manual.mikrotik.com/docs/cli-reference/system/backup/cloud/download-file/), supply the owned backup ID or a `secret_download_key_ref` and an unused root filename ending in `.backup`. Only `download-and-apply` restores the configuration and reboots the router. Verify recovery access first and check connectivity after the reboot.
+- For [removal](https://manual.mikrotik.com/docs/cli-reference/system/backup/cloud/remove-file/), confirm the exact owned backup ID. Removal, replacement and restore require `backup_verified=true`.
+
+By default the tool waits for `finished` and checks the entry or nonempty download. These checks do not establish restore readiness. A restore request always reports `verified=false` in JSON. The same progress options as support files apply, including `as_value`, `once`, `duration`, `interval`, `freeze_frame_interval` and `without_paging`. If a sample shows `working...` or the connection closes, check the router before retrying.
 
 ## OpenVPN profile transfers
 

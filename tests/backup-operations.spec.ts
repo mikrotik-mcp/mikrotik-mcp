@@ -410,7 +410,7 @@ test.each(["upload", "download", "remove"])(
     command.mockResolvedValueOnce(action === "upload" ? "0" : "1");
     if (action !== "remove") command.mockResolvedValueOnce(action === "upload" ? "1" : "0");
     command
-      .mockResolvedValueOnce("secret-download-key=private")
+      .mockResolvedValueOnce("status: working...\r\n\r\n  status: finished")
       .mockResolvedValueOnce(action === "remove" ? "0" : "1");
     const result = await run("manage_cloud_backup", input);
     expect(result).toContain("verified");
@@ -985,6 +985,112 @@ test("cloud replacement checks the named slot and needs actual completion even f
   }
 });
 
+test("cloud progress sends a single request and returns only a verified status or a pending sample", async () => {
+  const submit = (options = {}) =>
+    run("manage_cloud_backup", {
+      action: "upload",
+      cloud_name: "new",
+      file: "site.backup",
+      confirm_target: "upload new site.backup",
+      ...options,
+    });
+  for (const bad of [
+    { once: true, duration: "2s" },
+    { interval: "20ms" },
+    { duration: "5s", interval: "20ms" },
+  ])
+    expect(await submit(bad)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("self upload-file cmd\nchild interval arg");
+  expect(await submit({ freeze_frame_interval: "200ms" })).toContain("No transfer started");
+  expect(command).toHaveBeenCalledTimes(1);
+  const setup = (result: string) => {
+    command.mockReset();
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("1").mockResolvedValueOnce(result);
+  };
+  setup('{"status":"working...","secret-download-key":"private"}');
+  expect(await submit({ as_value: true, once: true })).toBe(
+    '{"status":"working...","verified":false}',
+  );
+  expect(command).toHaveBeenCalledTimes(3);
+  expect(command.mock.calls[2]![0]).toContain("src-file=site.backup once as-value");
+  setup("status: working...");
+  expect(await submit({ duration: "1s" })).toContain("still working");
+  for (const raw of [
+    "secret-download-key=private",
+    "status: working...",
+    "status: bad private\nstatus: finished",
+    "status: finished\nstatus: failed",
+  ]) {
+    setup(raw);
+    const result = await submit();
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("private");
+    expect(command).toHaveBeenCalledTimes(3);
+  }
+  setup("failure: Cloud services not supported on CHR free licence");
+  expect(await submit()).toContain("Cloud services not supported on CHR free");
+  command.mockReset();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(
+      new Error("failure: Cloud services not supported on CHR free license private"),
+    );
+  expect(await submit()).toBe("Error: Cloud services not supported on CHR free license.");
+  command.mockReset();
+  command
+    .mockResolvedValueOnce("self upload-file cmd\nchild freeze-frame-interval arg")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"status":"finished","secret-download-key":"private"}')
+    .mockResolvedValueOnce("1");
+  expect(
+    await submit({
+      as_value: true,
+      duration: "1s",
+      interval: "200ms",
+      freeze_frame_interval: "200ms",
+      without_paging: true,
+    }),
+  ).toBe('{"status":"finished","verified":true}');
+  expect(command.mock.calls[3]![0]).toContain(
+    "duration=1000ms interval=200ms freeze-frame-interval=200ms without-paging as-value",
+  );
+  for (const verb of ["upload-file", "download-file", "remove-file"])
+    expect(bindings(`/system/backup/cloud/${verb}`, [])[0]?.fields).toEqual(
+      expect.arrayContaining([
+        "as-value",
+        "once",
+        "duration",
+        "interval",
+        "freeze-frame-interval",
+        "without-paging",
+      ]),
+    );
+});
+
+test("cloud removal verifies absence even with a finished JSON status", async () => {
+  const input = {
+    action: "remove",
+    id: "*B",
+    confirm_target: "remove *B",
+    backup_verified: true,
+    as_value: true,
+  };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"status":"finished"}')
+    .mockResolvedValueOnce("1");
+  expect(await run("manage_cloud_backup", input)).toMatch(/^Error/);
+  expect(command.mock.calls[1]![0]).toContain("remove-file number=*B as-value");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"status":"finished"}')
+    .mockResolvedValueOnce("0");
+  expect(await run("manage_cloud_backup", input)).toBe('{"status":"finished","verified":true}');
+});
+
 test("cloud downloads by key skip owned ID lookup and never retry writes or echo credentials", async () => {
   const name = "manage_cloud_backup";
   const ref = "env:MIKROTIK_BACKUP_DOWNLOAD_KEY_TEST";
@@ -1012,6 +1118,7 @@ test("cloud downloads by key skip owned ID lookup and never retry writes or echo
     );
     const { redactSecrets } = await import("../src/utils/redact-secrets");
     expect(redactSecrets(cmd)).not.toContain("privateKey");
+    expect(command.mock.calls[2]?.[0]).toContain("name=new.backup and size>0");
     expect(command.mock.calls[2]?.[0]).toBe(command.mock.calls[3]?.[0]);
     command.mockResolvedValueOnce("0").mockRejectedValueOnce(new Error("privateKey"));
     const result = await run(name, input);
@@ -1051,6 +1158,13 @@ test("cloud restore binds reboot to an approved backup and never assumes a disco
     expect(command).toHaveBeenCalledTimes(3);
     expect(command.mock.calls[2]?.[0]).toBe(
       "/system backup cloud download-file number=*A action=download-and-apply dst-file=new password=privatePass",
+    );
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce('{"status":"finished"}');
+    expect(await run(name, { ...input, as_value: true })).toBe(
+      '{"status":"finished","restore_requested":true,"verified":false}',
     );
   } finally {
     vi.unstubAllEnvs();

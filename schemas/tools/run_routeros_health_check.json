@@ -38,22 +38,29 @@
       "type": "boolean"
     },
     "as_value": {
-      "description": "Return installation status as JSON or the empty result of a disk scan or supported nexthop dump. CHR may reject dump-dot.",
+      "description": "Return installation status, support file progress and verification, or the empty result of a disk scan or supported nexthop dump as JSON.",
       "type": "boolean"
     },
     "filename": {
+      "description": "New support file in an existing router directory. The .rif suffix is optional. Defaults to supout.rif.",
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{1,60}\\.rif$"
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
     },
     "confirm_target": {
       "type": "string",
-      "description": "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space."
+      "description": "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename as supplied, or supout.rif for the default support file, separated by a space."
     },
     "output_width": {
-      "description": "Command output width for sup-output, for example 300.",
+      "description": "Command output width for sup-output, 80 to 999 columns.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
+      "minimum": 80,
+      "maximum": 999
+    },
+    "unset_output_width": {
+      "description": "Send !output-width for sup-output. Omit output_width.",
+      "type": "boolean"
     },
     "maintenance_window": {
       "type": "boolean"

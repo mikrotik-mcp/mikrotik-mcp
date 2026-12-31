@@ -209,7 +209,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/resource/hardware/usb-power-reset": "duration bus slot",
   "/system/routerboard/usb/power-reset": "duration bus",
   "/system/serial-terminal": "port channel write",
-  "/system/sup-output": "name output-width",
+  "/system/sup-output":
+    "name output-width once duration interval freeze-frame-interval as-value without-paging",
   "/tool/dns-update": "dns-server zone name address key-name key ttl",
   "/tool/e-mail/send":
     "server port to cc from subject body file user password tls certificate-verification tls-version",
@@ -283,9 +284,12 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/lte/esim/send-notifications": "interface",
   "/interface/lte/esim/provision":
     "interface activation-code activate sm-dp-plus matching-id confirmation-code sm-dp-plus-oid force-confirmation once interval freeze-frame-interval as-value without-paging proplist",
-  "/system/backup/cloud/upload-file": "action name replace src-file password",
-  "/system/backup/cloud/download-file": "number secret-download-key action dst-file password",
-  "/system/backup/cloud/remove-file": "number",
+  "/system/backup/cloud/upload-file":
+    "action name replace src-file password once duration interval freeze-frame-interval as-value without-paging",
+  "/system/backup/cloud/download-file":
+    "number secret-download-key action dst-file password once duration interval freeze-frame-interval as-value without-paging",
+  "/system/backup/cloud/remove-file":
+    "number once duration interval freeze-frame-interval as-value without-paging",
   "/system/backup/load": "name password force-v6-to-v7-configuration-upgrade",
   "/system/backup/save": "name password dont-encrypt encryption",
   "/console/inspect": "request path input as-value proplist without-paging",

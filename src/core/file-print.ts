@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { Cmd } from "./routeros";
 
+/** A completed write may precede the file listing. Retry only the exact read. */
+export async function waitForFile(count: () => Promise<string>) {
+  for (let attempt = 0; ; attempt++) {
+    const found = await count();
+    if (found !== "0" || attempt === 10) return found === "1";
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
 export const filePrintInput = {
   path: z
     .string()

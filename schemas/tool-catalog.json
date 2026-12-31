@@ -70137,7 +70137,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters. Only /system/check-installation accepts sampling options. It waits for completion by default. A percentage is progress and does not confirm integrity.",
+      "description": "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Installation and sup-output wait for completion by default. Sampling may return before completion. Check the router before retrying.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -70177,22 +70177,29 @@
             "type": "boolean"
           },
           "as_value": {
-            "description": "Return installation status as JSON or the empty result of a disk scan or supported nexthop dump. CHR may reject dump-dot.",
+            "description": "Return installation status, support file progress and verification, or the empty result of a disk scan or supported nexthop dump as JSON.",
             "type": "boolean"
           },
           "filename": {
+            "description": "New support file in an existing router directory. The .rif suffix is optional. Defaults to supout.rif.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{1,60}\\.rif$"
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
           },
           "confirm_target": {
             "type": "string",
-            "description": "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space."
+            "description": "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename as supplied, or supout.rif for the default support file, separated by a space."
           },
           "output_width": {
-            "description": "Command output width for sup-output, for example 300.",
+            "description": "Command output width for sup-output, 80 to 999 columns.",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "minimum": 80,
+            "maximum": 999
+          },
+          "unset_output_width": {
+            "description": "Send !output-width for sup-output. Omit output_width.",
+            "type": "boolean"
           },
           "maintenance_window": {
             "type": "boolean"
@@ -82920,6 +82927,33 @@
           "action": {
             "type": "string",
             "enum": ["upload", "create-and-upload", "download", "download-and-apply", "remove"]
+          },
+          "once": {
+            "description": "Take a single progress sample. Set duration instead for a bounded window. Sampling does not stop the operation.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Read samples for 20ms through 5s. At most 25 intervals.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "interval": {
+            "description": "Sampling interval from 20ms to 5s with duration. Defaults to 1s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "freeze_frame_interval": {
+            "description": "Display refresh from 20ms to 30s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "Disable paging in the RouterOS console.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return a JSON status and verification flag. A working snapshot or restore request does not verify completion.",
+            "type": "boolean"
           },
           "id": {
             "type": "string",

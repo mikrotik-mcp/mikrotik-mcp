@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { cliToolForQuery } from "../src/core/tool-search";
+import { bindings } from "../src/tools/operations/coverage";
 import type { ToolContext } from "../src/core/context";
 import { moduleCatalog } from "../src/tools";
 
@@ -66,7 +67,7 @@ test("request release notes on the native check rather than a later settings pri
   ]);
 });
 
-test("only installation accepts sampling and confirmation is still required", async () => {
+test("installation and support sampling require confirmation and stay scoped to those actions", async () => {
   const action = "/system/check-installation";
   const sample = {
     duration: "0.5s",
@@ -78,7 +79,6 @@ test("only installation accepts sampling and confirmation is still required", as
     "/disk/scan",
     "/system/check-disk",
     "/system/license/output",
-    "/system/sup-output",
     "/routing/nexthop/dump-dot",
   ])
     expect(
@@ -188,7 +188,7 @@ test.each([
     expect(await run("run_routeros_health_check", input)).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
   if (support) command.mockResolvedValueOnce("0");
-  command.mockResolvedValueOnce("ok");
+  command.mockResolvedValueOnce(support ? "created: 100%" : "ok");
   if (support) command.mockResolvedValueOnce("1");
   expect(
     await run("run_routeros_health_check", { ...input, maintenance_window: true }),
@@ -521,9 +521,144 @@ test("support file width is scoped to sup-output", async () => {
     }),
   ).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  for (const output_width of [79, 1000])
+    await expect(run("run_routeros_health_check", { ...common, output_width })).rejects.toThrow();
+  expect(await run("run_routeros_health_check", { ...common, unset_output_width: true })).toMatch(
+    /^Error/,
+  );
+  expect(
+    await run("run_routeros_health_check", {
+      action: "/disk/scan",
+      confirm_target: "/disk/scan",
+      unset_output_width: true,
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("created: 100%")
+    .mockResolvedValueOnce("1");
   expect(await run("run_routeros_health_check", common)).toContain("Support file present");
   expect(command.mock.calls[1]?.[0]).toBe("/system sup-output name=lab.rif output-width=300");
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce('{"created":0}');
+  expect(
+    await run("run_routeros_health_check", {
+      ...common,
+      output_width: undefined,
+      unset_output_width: true,
+      once: true,
+      as_value: true,
+    }),
+  ).toBe('{"created":0,"verified":false}');
+  expect(command.mock.calls.at(-1)?.[0]).toContain("name=lab.rif !output-width once as-value");
+});
+
+test("support snapshots require a fresh path and distinguish a sample from a complete file", async () => {
+  const action = "/system/sup-output";
+  const submit = (options = {}) =>
+    run("run_routeros_health_check", {
+      action,
+      filename: "usb1/site",
+      confirm_target: `${action} usb1/site`,
+      as_value: true,
+      ...options,
+    });
+  for (const filename of ["../site", "usb1//site", "site.auto.rsc", "/site.rif"])
+    await expect(submit({ filename })).rejects.toThrow();
+  for (const options of [
+    { confirm_target: action },
+    { once: true, duration: "1s" },
+    { interval: "200ms" },
+  ])
+    expect(await submit(options)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("self sup-output cmd\nchild interval arg");
+  expect(await submit({ freeze_frame_interval: "200ms" })).toContain("support not confirmed");
+  command.mockResolvedValueOnce("0");
+  expect(await submit()).toContain("directory");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await submit()).toContain("unavailable");
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/file print count-only where name=usb1/site.rif");
+  command.mockReset();
+  command
+    .mockResolvedValueOnce("self sup-output cmd\nchild freeze-frame-interval arg")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce('{"created":2,"private":"secret"}');
+  expect(
+    await submit({
+      output_width: 80,
+      duration: "1s",
+      interval: "250ms",
+      without_paging: true,
+      freeze_frame_interval: "200ms",
+    }),
+  ).toBe('{"created":2,"verified":false}');
+  expect(command.mock.calls[3]![0]).toContain(
+    "sup-output name=usb1/site.rif output-width=80 duration=1000ms interval=250ms freeze-frame-interval=200ms without-paging as-value",
+  );
+  expect(command).toHaveBeenCalledTimes(4);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("created: 0%\r\n\r\n created: 3%");
+  expect(await submit({ duration: "1s", as_value: false })).toContain(
+    "created: 3%\nFile not verified",
+  );
+  command.mockReset();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce('{"created":100}')
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1");
+  expect(
+    await submit({
+      filename: undefined,
+      confirm_target: `${action} supout.rif`,
+      output_width: 999,
+    }),
+  ).toBe('{"created":100,"verified":true,"filename":"supout.rif"}');
+  expect(command.mock.calls[1]![0]).toContain(
+    "sup-output name=supout.rif output-width=999 as-value",
+  );
+  expect(command.mock.calls[2]![0]).toContain("name=supout.rif and size>0");
+  expect(command.mock.calls[3]![0]).toBe(command.mock.calls[2]![0]);
+  expect(bindings(action, [])[0]?.fields).toEqual(
+    expect.arrayContaining([
+      "output-width",
+      "once",
+      "as-value",
+      "without-paging",
+      "duration",
+      "interval",
+      "freeze-frame-interval",
+    ]),
+  );
+});
+
+test("support output rejects ambiguous completion without exposing diagnostics or repeating the write", async () => {
+  for (const result of [
+    '{"created":101}',
+    '{"created":"100"}',
+    "secret",
+    "{}",
+    '{"created":100}',
+  ]) {
+    command.mockReset();
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce(result).mockResolvedValueOnce("2");
+    const response = await run("run_routeros_health_check", {
+      action: "/system/sup-output",
+      filename: "safe.rif",
+      confirm_target: "/system/sup-output safe.rif",
+      once: true,
+      as_value: true,
+    });
+    expect(response).toMatch(/^Error:/);
+    expect(response).not.toContain("secret");
+    expect(
+      command.mock.calls.filter(([cmd]) => cmd.includes("sup-output name=safe.rif once as-value")),
+    ).toHaveLength(1);
+  }
 });
 
 test("USB slot zero is retained and bound to the hardware menu and approval", async () => {
