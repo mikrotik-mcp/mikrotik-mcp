@@ -191,6 +191,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "coordinate-format": ["dd", "dms", "ddmm"],
       "gps-antenna-select": ["internal", "external"],
     },
+    "/system/health": { "state-after-reboot": ["enabled", "disabled"] },
     "/system/health/settings": {
       "fan-mode": ["auto", "manual"],
       "fan-switch": ["auto", "on"],

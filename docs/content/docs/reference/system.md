@@ -77,7 +77,7 @@ No tool-specific parameters.
 
 **Get System Health Sensors** · Risk: **read**
 
-Read hardware health sensor values (`/system health print`) — PSU voltage, CPU/board temperature, and fan speed. Not all models expose sensors; returns a 'no sensors available' message for those. For CPU load and memory usage use `get_system_resources`; for board model and serial number use `get_routerboard`.
+Read hardware health sensor values (`/system health print`) — PSU voltage, CPU/board temperature, and fan speed. Not all models expose sensors; returns a 'no sensors available' message for those. On x86 omit terse. For individual x86 sensors use read_routeros_settings with menu=/system/health. For CPU load and memory usage use `get_system_resources`; for board model and serial number use `get_routerboard`.
 
 | Parameter | Required | Definition                                                                                            |
 | --------- | -------- | ----------------------------------------------------------------------------------------------------- |

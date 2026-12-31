@@ -54,6 +54,14 @@ With `live=true`, the tool asks [console inspect](https://manual.mikrotik.com/do
 
 In `find_tools`, leave the value empty to discover choices, for example `/ip arp print proplist=` or `/system clock get value-name=`. Supply a complete list or name to find the reader.
 
+### Health settings on x86
+
+RouterOS uses [two layouts for system health](https://manual.mikrotik.com/docs/cli-reference/system/health/). On x86, use `read_routeros_settings` with `menu="/system/health"` and `get_all=true` to see which sensors have readings. For one value, supply `value_name="cpu-temp"` or `value_name="state"` instead. Use `fields=["state","state-after-reboot"]` to compare current monitoring with the saved startup policy. A sensor can appear in completion even when the device has no reading.
+
+On boards with a sensor table, use `read_routeros_table` with the same menu and `fields=["name","type","value"]`. For one sensor, use its stable `id` and `value_name="value"`. For a plain summary on either layout use `get_system_health`. Omit `terse` on x86.
+
+For discovery, use `describe_routeros_fields` with `operation="get"` and `live=true` to select the connected device's layout. Offline, the table is the default and `read.x86` lists the 25 x86 names. Specify an x86 field to see its reader directly. The x86 setting `state-after-reboot` accepts `enabled` or `disabled`. A confirmed change verifies the saved policy and leaves reboot to the operator.
+
 ### Read rows
 
 The following example is an input to `invoke_tool`.

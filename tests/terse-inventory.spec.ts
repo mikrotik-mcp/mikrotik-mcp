@@ -3,6 +3,10 @@ import { moduleCatalog } from "../src/tools";
 import { z } from "zod";
 const cmd = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: cmd }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ arch: "arm64", version: null }),
+  peekCapabilities: () => undefined,
+}));
 function call(name: string, args: Record<string, unknown>) {
   const t = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return t.handler(z.object(t.inputSchema ?? {}).parse(args) as never, {

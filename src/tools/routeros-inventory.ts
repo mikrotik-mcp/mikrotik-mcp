@@ -3,6 +3,7 @@
  */
 import {
   routerOSVersion,
+  x86Health,
   legacyBridgeInterval,
   netwatchEarlyFields,
   modbusTimingFields,
@@ -260,6 +261,8 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     return "Error: Value unavailable. Check the row, field and menu support.";
   }
   let value = raw.slice(6).replace(/\r?\n$/, "");
+  if (a.menu === "/system/health" && !a.id && !value)
+    return "Error: No reading for this x86 sensor. Check state and the available hardware.";
   if (
     a.value_name === wifiDistanceKey(a.menu) &&
     a.as_string === undefined &&
@@ -796,6 +799,8 @@ export const inventoryTools: ToolModule = [
       )
         return "Error: Use supported entry_type and chain selectors only with print. Omit duplicate filters.";
       const igmpTemplates = a.menu === "/routing/pimsm/igmp-interface-template";
+      if (a.menu === "/system/health" && (await x86Health(ctx.device)))
+        return "Error: x86 health has no sensor rows. Use read_routeros_settings with get_all or value_name.";
       const previous = legacyFields[a.menu];
       const newer = since726[a.menu];
       const version =
@@ -1432,11 +1437,13 @@ export const inventoryTools: ToolModule = [
     title: "Read one RouterOS settings menu",
     annotations: READ,
     description:
-      "Read selected properties and status of a supported singleton. Use value_name for one public get field or get_all for a public snapshot. /dude/settings and /iot/mqtt accept only get_all and can return an empty object. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "Read selected properties and status of a supported singleton. Use value_name for one public get field or get_all for a public snapshot. /dude/settings and /iot/mqtt accept only get_all and can return an empty object. Use fields for explicit print projections on menus with dedicated summaries. On x86 use /system/health for state, state-after-reboot and available sensors. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const a = z.object(settingsInput).parse(input);
       const { menu, fields: requested } = a;
+      if (menu === "/system/health" && (await x86Health(ctx.device)) === false)
+        return "Error: This device uses a sensor table. Use read_routeros_table with fields name, type and value.";
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
       if (a.get_all) {
         if (

@@ -74,6 +74,7 @@ import {
   validId,
   tableOrder,
   settingsGetFields,
+  x86HealthFields,
   settingsQueryFields,
   settingsFields,
 } from "./routeros-menus";
@@ -725,7 +726,15 @@ export function lookupSelection(
   const op = tokens.findIndex((t) => /^(?:get|find)$/i.test(t));
   if (op < 2) return;
   const menu = `/${tokens.slice(1, op).join("/").toLowerCase()}`;
-  const table = Object.hasOwn(tableQueryFields, menu);
+  const healthSettings =
+    menu === "/system/health" &&
+    tokens[op]!.toLowerCase() === "get" &&
+    !nested &&
+    (tokens.length === op + 1 ||
+      tokens
+        .slice(op + 1)
+        .some((t) => x86HealthFields.split(",").includes(t.replace(/^value-name=/, ""))));
+  const table = !healthSettings && Object.hasOwn(tableQueryFields, menu);
   const queries: Readonly<Record<string, string>> = table ? tableQueryFields : settingsGetFields;
   if (!Object.hasOwn(queries, menu)) return;
   const allowed = lookupColumns(menu, queries[menu]!).filter(Boolean);

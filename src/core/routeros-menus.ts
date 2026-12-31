@@ -2731,8 +2731,13 @@ export const tableQueryFields = {
   "/zerotier/peer": `${tableSummaryFields["/zerotier/peer"]},bonded,latency,role`,
 } as const;
 
+// The same path is a settings directory on x86 and a row per sensor on other boards.
+export const x86HealthFields =
+  "state,state-after-reboot,core,3.3v,5v,12v,lm87-temp,cpu-temp,board-temp,voltage1,voltage2,voltage3,voltage4,voltage5,voltage6,voltage7,voltage8,voltage9,voltage10,temp1,temp2,temp3,fan1,fan2,fan3";
+
 export const settingsQueryFields = {
   ...settingsFields,
+  "/system/health": x86HealthFields,
   "/tool/sniffer":
     "running,only-headers,memory-limit,memory-scroll,file-limit,streaming-enabled,max-packet-size,quick-rows,quick-show-frame",
   "/interface/ethernet/switch/stats": Array.from(

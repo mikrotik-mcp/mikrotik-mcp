@@ -25,10 +25,10 @@ import {
 } from "../src/core/routeros-config-fields";
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
-const version = vi.hoisted(() => ({ major: 7, minor: 26, patch: 0 }));
+const version = vi.hoisted(() => ({ major: 7, minor: 26, patch: 0, arch: "" }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 vi.mock("../src/core/capability-cache", () => ({
-  getCapabilities: async () => ({ version }),
+  getCapabilities: async () => ({ version, arch: version.arch }),
   peekCapabilities: () => ({ version }),
 }));
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
@@ -38,6 +38,7 @@ async function run(name: string, input: Record<string, unknown>) {
   return tool.handler(z.object(tool.inputSchema!).parse(input) as never, ctx);
 }
 beforeEach(() => {
+  version.arch = "";
   version.minor = 26;
   version.patch = 0;
   command.mockReset().mockResolvedValue("1");
@@ -8828,6 +8829,57 @@ test("get and find fail closed on secret fields and conflicting options", async 
   expect(command).not.toHaveBeenCalled();
 });
 
+test("x86 health reads settings and distinguishes a missing sensor from a zero reading", async () => {
+  const menu = "/system/health";
+  const read = (args: Record<string, unknown>) => run("read_routeros_settings", { menu, ...args });
+  version.arch = "x86_64";
+  expect(await run("read_routeros_table", { menu, fields: ["value"] })).toContain("no sensor rows");
+  expect(await run("get_system_health", { terse: true })).toContain("Omit terse");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("value=0")
+    .mockResolvedValueOnce("value=")
+    .mockResolvedValueOnce('[{"type":"completion","completion":"state"}]');
+  expect(JSON.parse(z.string().parse(await read({ value_name: "3.3v" }))).values).toEqual({
+    "3.3v": "0",
+  });
+  expect(await read({ value_name: "cpu-temp" })).toContain("No reading");
+  const info = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { menu, operation: "print", live: true })),
+  );
+  expect(info.read.tool).toBe("read_routeros_settings");
+  expect(info.fields).toHaveLength(25);
+  expect(command.mock.calls.at(-1)?.[0]).toContain("health get value-name=");
+  version.arch = "arm64";
+  expect(await read({ value_name: "state" })).toContain("sensor table");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("health after reboot validates the enum and verifies only the saved setting", async () => {
+  const menu = "/system/health";
+  const save = (value: string) =>
+    run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "state-after-reboot": value },
+    });
+  version.arch = "x86";
+  expect(await save("yes")).toContain("enabled or disabled");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("enabled")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("disabled");
+  expect(await save("enabled")).toContain("Verified state-after-reboot=enabled");
+  expect(await save("enabled")).toContain("unconfirmed");
+  const write = "/system health set state-after-reboot=enabled";
+  const read = ":put [/system health get value-name=state-after-reboot]";
+  expect(command.mock.calls.map(([s]) => s)).toEqual([write, read, write, read]);
+});
+
 test("public read discovery covers every table and singleton without connecting", async () => {
   for (const [menus, tool] of [
     [tableQueryFields, "read_routeros_table"],
@@ -8838,6 +8890,10 @@ test("public read discovery covers every table and singleton without connecting"
         const result = JSON.parse(
           z.string().parse(await run("describe_routeros_fields", { menu, operation })),
         );
+        if (menu === "/system/health" && tool === "read_routeros_settings") {
+          expect(result.read.x86).toEqual({ tool, fields: projection.split(",") });
+          continue;
+        }
         expect(result.read.tool).toBe(tool);
         expect(result.read.fixed_arguments).toEqual({ menu });
         const expected = lookupColumns(menu, projection);

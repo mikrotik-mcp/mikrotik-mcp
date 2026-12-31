@@ -11,6 +11,16 @@ export async function routerOSVersion(device?: string) {
   }
 }
 
+/** x86 health reports settings and has no sensor row IDs. Unknown boards retain the requested layout. */
+export async function x86Health(device?: string) {
+  try {
+    const { arch } = await getCapabilities(device);
+    return arch ? /^(?:x86(?:_64)?|i386)$/i.test(arch) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function legacyBridgeInterval(version: Awaited<ReturnType<typeof routerOSVersion>>) {
   return !!version && (version.major < 7 || (version.major === 7 && version.minor < 25));
 }

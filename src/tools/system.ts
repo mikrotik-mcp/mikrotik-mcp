@@ -23,7 +23,7 @@ import {
   packageCommand,
 } from "./_update-check";
 import { hasMonitorOptions } from "./_monitor";
-import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
+import { isRouterOS6, x86Health, legacyProjection, legacyRows } from "../core/routeros-v6";
 import {
   privateSampleOptions,
   privateSample,
@@ -315,10 +315,13 @@ export const systemTools: ToolModule = [
       "Read hardware health sensor values (`/system health print`) — PSU voltage, " +
       "CPU/board temperature, and fan speed. " +
       "Not all models expose sensors; returns a 'no sensors available' message for those. " +
+      "On x86 omit terse. For individual x86 sensors use read_routeros_settings with menu=/system/health. " +
       "For CPU load and memory usage use `get_system_resources`; " +
       "for board model and serial number use `get_routerboard`.",
     inputSchema: { terse },
     async handler(a, ctx) {
+      if (a.terse && (await x86Health(ctx.device)))
+        return "Error: x86 health does not support terse. Omit terse or use read_routeros_settings with menu=/system/health and get_all=true.";
       if (a.terse) return tersePrint("/system health", "", ctx);
       ctx.info("Getting system health");
       const result = await executeMikrotikCommand("/system health print", ctx);

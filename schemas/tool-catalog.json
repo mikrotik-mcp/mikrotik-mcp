@@ -9387,7 +9387,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read selected properties and status of a supported singleton. Use value_name for one public get field or get_all for a public snapshot. /dude/settings and /iot/mqtt accept only get_all and can return an empty object. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "description": "Read selected properties and status of a supported singleton. Use value_name for one public get field or get_all for a public snapshot. /dude/settings and /iot/mqtt accept only get_all and can return an empty object. Use fields for explicit print projections on menus with dedicated summaries. On x86 use /system/health for state, state-after-reboot and available sensors. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9502,6 +9502,7 @@
               "/tool/traffic-generator",
               "/user-manager/advanced",
               "/user-manager/database",
+              "/system/health",
               "/tool/sniffer",
               "/certificate/settings",
               "/container/config",
@@ -70230,7 +70231,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read hardware health sensor values (`/system health print`) — PSU voltage, CPU/board temperature, and fan speed. Not all models expose sensors; returns a 'no sensors available' message for those. For CPU load and memory usage use `get_system_resources`; for board model and serial number use `get_routerboard`.",
+      "description": "Read hardware health sensor values (`/system health print`) — PSU voltage, CPU/board temperature, and fan speed. Not all models expose sensors; returns a 'no sensors available' message for those. On x86 omit terse. For individual x86 sensors use read_routeros_settings with menu=/system/health. For CPU load and memory usage use `get_system_resources`; for board model and serial number use `get_routerboard`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

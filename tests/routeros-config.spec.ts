@@ -260,6 +260,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     command.mockResolvedValueOnce("");
+    if (menu === "/system/health") command.mockResolvedValueOnce("enabled");
     if (menu === "/system/health/settings" || menu === bootMenu || menu === wifiHistoryMenu)
       command.mockResolvedValueOnce(JSON.stringify(properties));
     if (menu === "/caps-man/aaa")

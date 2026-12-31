@@ -253,6 +253,16 @@ describe("find_tools", () => {
       { menu: "/system/ntp/client", value_name: "status" },
     ],
     ["/port get serial0 baud-rate", "get_port", { name: "serial0", value_name: "baud-rate" }],
+    [
+      "/system health get value-name=cpu-temp",
+      "read_routeros_settings",
+      { menu: "/system/health", value_name: "cpu-temp" },
+    ],
+    [
+      "/system health get *1 value-name=value",
+      "read_routeros_table",
+      { menu: "/system/health", id: "*1", value_name: "value" },
+    ],
     ["/system script find", "read_routeros_table", { menu: "/system/script", ids_only: true }],
     [
       "/system resource get value-name=cpu-load",

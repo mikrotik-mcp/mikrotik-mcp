@@ -199,6 +199,7 @@ import {
   trafficMonitorFields,
   tableQueryFields,
   settingsGetFields,
+  x86HealthFields,
   statusOnlyFlags,
   lookupColumns,
   diagnosticFields,
@@ -366,6 +367,7 @@ import {
 } from "../core/schema";
 import {
   routerOSVersion,
+  x86Health,
   bridgePortCostHint,
   bridgePortCostError,
   isRouterOS6,
@@ -584,6 +586,24 @@ const thermalFields = {
   }, "Use a delay from 30s through 5m."),
   "fan-on-threshold": z.int(),
 };
+
+/** Confirm the saved boot policy independently of the current sensor state. */
+async function applyHealthBootState(command: string, expected: unknown, ctx: ToolContext) {
+  const unknown =
+    "Error: Health monitoring change unconfirmed. Read state-after-reboot before retrying.";
+  try {
+    const reply = await executeMikrotikCommand(command, ctx);
+    if (looksLikeError(reply)) return "Error: RouterOS rejected the health monitoring change.";
+    const saved = (
+      await executeMikrotikCommand(":put [/system health get value-name=state-after-reboot]", ctx)
+    ).trim();
+    if (!["disabled", "enabled"].includes(saved) || (expected !== undefined && saved !== expected))
+      return unknown;
+    return `Health monitoring change accepted. Verified state-after-reboot=${saved}. The current state can differ until reboot.`;
+  } catch {
+    return unknown;
+  }
+}
 
 const healthMenu = "/system/health/settings";
 function thermalMatches(
@@ -6664,6 +6684,8 @@ export const routerConfigTools: ToolModule = [
         return writeManagerPath(ctx, command, String(properties["db-path"]));
       if (button) return applyButton(path, command, properties, ctx);
       if (menu === routerBootMenu) return applyRouterBoot(command, properties, ctx);
+      if (menu === "/system/health")
+        return applyHealthBootState(command, properties["state-after-reboot"], ctx);
       if (menu === healthMenu) return applyThermal(command, properties, ctx);
       try {
         const sent = performance.now();
@@ -7130,6 +7152,11 @@ export const routerConfigTools: ToolModule = [
         return writeAppSources(cmd, changes, ctx);
       }
       if (menu === "/app/settings") return writeAppSettings(cmd, changes, unset ?? [], ctx);
+      if (menu === "/system/health") {
+        if ((await x86Health(ctx.device)) === false)
+          return "Error: state-after-reboot is an x86 health setting.";
+        return applyHealthBootState(cmd.build(), changes["state-after-reboot"], ctx);
+      }
       if (menu === healthMenu) return writeThermalSettings(cmd, changes, ctx);
       if (trap_community_id) {
         cmd.set("trap-community", trap_community_id);
@@ -9095,8 +9122,14 @@ export const routerConfigTools: ToolModule = [
         });
       }
       const reading = a.operation === "print" || a.operation === "get";
-      const table = Object.hasOwn(tableQueryFields, a.menu);
-      const columns = publicReadFields[a.menu];
+      const health = reading && a.menu === "/system/health";
+      const x86 =
+        health &&
+        ((a.live ? await x86Health(ctx.device) : undefined) ??
+          (a.field !== undefined && x86HealthFields.split(",").includes(a.field)));
+      const table = !x86 && Object.hasOwn(tableQueryFields, a.menu);
+      const columns =
+        health && table ? tableQueryFields["/system/health"] : publicReadFields[a.menu];
       const flags = a.operation === "get" ? statusOnlyFlags[a.menu] : undefined;
       const readNames =
         reading && columns ? lookupColumns(a.menu, columns).concat(flags ?? []) : undefined;
@@ -9343,6 +9376,10 @@ export const routerConfigTools: ToolModule = [
           read: {
             tool: table ? "read_routeros_table" : "read_routeros_settings",
             fixed_arguments: { menu: a.menu },
+            x86:
+              health && !a.live && !a.field
+                ? { tool: "read_routeros_settings", fields: x86HealthFields.split(",") }
+                : undefined,
             input: get
               ? table
                 ? "Select one public value_name and a stable row id. Status-only fields return a boolean."
