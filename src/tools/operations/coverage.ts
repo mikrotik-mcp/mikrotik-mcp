@@ -125,7 +125,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "address protocol local-udp-tx-size remote-udp-tx-size direction connection-count local-tx-speed remote-tx-speed user password duration random-data interval",
   "/tool/speed-test": "address test-duration connection-count user password",
   "/tool/fetch":
-    "url http-method tls-version src-address ip-type http-version address port mode host src-path idle-timeout http-percent-encoding duration",
+    "url http-method tls-version src-address ip-type http-version address port mode host src-path idle-timeout http-percent-encoding duration check-certificate http-max-redirect-count proplist as-value once without-paging",
   "/tool/ping":
     "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf proplist as-value without-paging",
   "/tool/torch":
@@ -501,12 +501,18 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       "upload",
       "ascii",
       "sftp-known-hosts-ignore",
+      "proplist",
+      "without-paging",
       "duration",
       "idle-timeout",
       "output",
       "as-value",
     ]);
     add("send_routeros_https_request", [
+      "check-certificate",
+      "http-max-redirect-count",
+      "proplist",
+      "without-paging",
       "output",
       "dst-path",
       "keep-result",

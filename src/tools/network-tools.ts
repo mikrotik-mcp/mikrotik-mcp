@@ -507,7 +507,45 @@ const publicFields = {
 };
 const jsonFields = z.array(z.object(publicFields).keyof()).min(1).max(8);
 
+const transferFields = ["status", "downloaded", "uploaded", "total", "duration"] as const;
+/** Keep transfer statistics separate from response bodies and headers. */
+function transferColumns<T extends string>(fields: readonly T[]) {
+  return z
+    .array(z.enum(fields))
+    .min(1)
+    .max(fields.length)
+    .refine((keys) => new Set(keys).size === keys.length, "Choose distinct transfer columns.")
+    .optional()
+    .describe(
+      "Select transfer metadata. Size counters are rounded KiB. Saved files also report verified size_bytes.",
+    );
+}
+const completeTransfer = z
+  .literal(false)
+  .optional()
+  .describe("A confirmed transfer must wait for completion. Omit once.");
+
 const fetchInput = z.object({
+  without_paging: z.boolean().optional().describe("Disable console paging."),
+  proplist: transferColumns([...transferFields, "code"]),
+  as_value: z
+    .boolean()
+    .optional()
+    .describe("Return transfer metadata as JSON. File saves include exact size_bytes."),
+  once: z
+    .boolean()
+    .optional()
+    .describe(
+      "Read one progress snapshot. It may stop at connecting before the server receives a request. Omit for a completed check.",
+    ),
+  check_certificate: z
+    .literal(true)
+    .optional()
+    .describe("HTTPS only. Certificate validation is always enabled."),
+  http_max_redirect_count: z
+    .literal(0)
+    .optional()
+    .describe("Follow no redirects. Check the final authorized endpoint directly."),
   json_fields: jsonFields
     .optional()
     .describe(
@@ -583,6 +621,11 @@ const ordinaryFile = dataPath.refine(
 );
 const httpsRequest = fetchInput
   .pick({
+    check_certificate: true,
+    http_max_redirect_count: true,
+    proplist: true,
+    as_value: true,
+    without_paging: true,
     duration_seconds: true,
     idle_timeout: true,
     tls_version: true,
@@ -615,12 +658,7 @@ const httpsRequest = fetchInput
       .describe(
         "Deprecated RouterOS alternative to output. True requires dst_path. Do not combine with output.",
       ),
-    as_value: z
-      .boolean()
-      .optional()
-      .describe(
-        "Return selected JSON transfer metadata. Counts are in KiB. File saves include exact size_bytes.",
-      ),
+    once: completeTransfer,
     confirm_request: z
       .string()
       .max(2650)
@@ -767,14 +805,57 @@ const fetchMetadata = z.object({
 });
 
 const fileMetadata = fetchMetadata.partial({ code: true });
+const fetchProgress = fileMetadata.extend({
+  status: z.enum(["none", "connecting", "requesting", "downloading", "uploading"]),
+});
 
+/** Project only public counters after checking completion and any file promotion. */
+function transferReceipt(
+  meta: z.infer<typeof fileMetadata> | z.infer<typeof fetchProgress>,
+  columns: string[] | undefined,
+  structured: boolean,
+  bytes?: number,
+) {
+  const selected = columns
+    ? Object.fromEntries(Object.entries(meta).filter(([key]) => columns.includes(key)))
+    : meta;
+  const receipt = bytes === undefined ? selected : { ...selected, size_bytes: bytes };
+  if (structured) return JSON.stringify(receipt);
+  return (
+    Object.entries(receipt)
+      .map(
+        ([k, v]) =>
+          `${k}: ${String(v)}${["downloaded", "uploaded", "total"].includes(k) ? "KiB" : ""}`,
+      )
+      .join("\n") || "Transfer finished. No selected counters were returned."
+  );
+}
+
+/** A progress sample is only valid for a check without credentials or a file destination. */
 async function fetchResult(
   cmd: Cmd,
   ctx: ToolContext,
-  path?: string,
-  structured = false,
-  fileGuard?: string,
+  {
+    path,
+    structured,
+    fileGuard,
+    proplist,
+    once,
+  }: {
+    path?: string;
+    structured: boolean;
+    fileGuard?: string;
+    proplist?: string[];
+    once?: boolean;
+  },
 ) {
+  // Even a single requested counter must not hide a partial transfer or an HTTP error.
+  if (proplist)
+    cmd.set(
+      "proplist",
+      [...new Set([...proplist, "status", ...(fileGuard ? [] : ["code"])])].join(","),
+    );
+  if (once) cmd.raw("once");
   const parent = path?.slice(0, path.lastIndexOf("/") + 1) ?? "";
   const temp = path ? `${parent}fetch-${crypto.randomUUID()}.part` : undefined;
   const target = new Cmd("/file find where").opt("name", path).build();
@@ -800,7 +881,7 @@ async function fetchResult(
     ? `Error: Download unconfirmed. Inspect the destination and ${temp!.slice(parent.length)} in the same directory before retrying.`
     : fileGuard
       ? "Error: Upload unconfirmed. Check the remote file before retrying."
-      : "Error: HTTPS request unconfirmed. Verify the destination before retrying.";
+      : "Error: HTTP request unconfirmed. Verify the destination before retrying.";
   try {
     const raw = (
       await executeMikrotikCommand(guarded ? transfer.build() : request, ctx, { maxMs: 15000 })
@@ -809,8 +890,13 @@ async function fetchResult(
       return "Error: Check the file path, source size and any required SSH pin and host validation settings. No transfer started.";
     if (path && raw === "occupied")
       return "Error: Expected an existing parent and unused file path. No request sent.";
-    const meta = (fileGuard ? fileMetadata : fetchMetadata).parse(JSON.parse(raw));
-    if (!path) return JSON.stringify(meta);
+    const data: unknown = JSON.parse(raw);
+    if (once) {
+      const progress = fetchProgress.safeParse(data);
+      if (progress.success) return transferReceipt(progress.data, proplist, structured);
+    }
+    const meta = (fileGuard ? fileMetadata : fetchMetadata).parse(data);
+    if (!path) return transferReceipt(meta, proplist, structured);
     // Fetch can overwrite a destination created during the request. Rename only
     // a finished sibling transfer and verify exact bytes, not rounded KiB.
     const save = new Cmd(":do { :local incoming")
@@ -822,8 +908,8 @@ async function fetchResult(
       .raw(`and ([:len [${staged}]]=0)) do={ :put $bytes } } }`);
     const bytes = (await executeMikrotikCommand(save.build(), ctx)).trim();
     if (!/^\d+$/.test(bytes) || !Number.isSafeInteger(Number(bytes))) return uncertain;
-    return structured
-      ? JSON.stringify({ ...meta, size_bytes: Number(bytes) })
+    return structured || proplist
+      ? transferReceipt(meta, proplist, structured, Number(bytes))
       : `HTTPS ${meta.code} finished. Saved and verified ${bytes} bytes at the confirmed destination.`;
   } catch {
     return uncertain;
@@ -894,6 +980,11 @@ async function fetchFromRouter(
     return "Error: Provide a URL or mode and destination address.";
   }
   const https = url ? url.protocol === "https:" : probe?.mode === "https";
+  if (a.check_certificate && !https) return "Error: check_certificate requires HTTPS.";
+  if (probe?.json_fields && (a.once || a.proplist || a.as_value === false))
+    return "Error: json_fields requires a complete JSON response. Omit once, proplist and as_value=false.";
+  if (a.once && a.proplist && !a.proplist.includes("status"))
+    return "Error: Include status in proplist for a progress snapshot.";
   if (probe?.json_fields && (!https || a.method !== "get" || !url))
     return "Error: json_fields requires an HTTPS URL and GET.";
   if (a.tls_version && !https) return "Error: tls_version requires HTTPS.";
@@ -934,7 +1025,8 @@ async function fetchFromRouter(
     .bool("keep-result", advanced ? a.keep_result : undefined)
     .opt("src-address", a.src_address)
     .opt("ip-type", a.ip_type)
-    .opt("http-version", a.http_version);
+    .opt("http-version", a.http_version)
+    .switch("without-paging", a.without_paging || undefined);
   if (https) cmd.set("check-certificate", "yes").opt("tls-version", a.tls_version);
   if (probe?.json_fields) return fetchFields(cmd, probe.json_fields, ctx);
   let result: string;
@@ -942,8 +1034,15 @@ async function fetchFromRouter(
     if (advanced) {
       const error = await applyHttpsRequest(cmd, a, ctx);
       if (error) return error;
-      if (a.dst_path || a.as_value) return fetchResult(cmd, ctx, a.dst_path, a.as_value);
     }
+    const path = advanced ? a.dst_path : undefined;
+    if (path || a.as_value || a.proplist || a.once)
+      return fetchResult(cmd, ctx, {
+        path,
+        structured: a.as_value === true,
+        proplist: a.proplist,
+        once: a.once,
+      });
     result = flattenLiveOutput(await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }));
   } catch {
     return advanced
@@ -1503,7 +1602,7 @@ export const networkToolTools: ToolModule = [
     title: "Check an HTTP Endpoint From the Router",
     annotations: { ...WRITE, openWorldHint: true },
     description:
-      "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts by default. For public HTTPS GET endpoints use json_fields for selected diagnostic values. No file, full body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
+      "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and rounded KiB counts by default. Use proplist for metadata or json_fields for selected public HTTPS GET response fields. A once snapshot does not confirm delivery. No file, full body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
     inputSchema: fetchInput.shape,
     handler: (input, ctx) => fetchFromRouter(fetchInput.parse(input), ctx),
   }),
@@ -1515,6 +1614,9 @@ export const networkToolTools: ToolModule = [
       "Use /tool fetch for one authorized SFTP or FTP transfer or a TFTP download. Prefer SFTP with a verified host pin. FTP and TFTP are plaintext, including FTP credentials. Downloads require an unused destination. Uploads can overwrite remote files. Verify the remote file separately. Never put credentials in the reason or retry an uncertain transfer automatically.",
     inputSchema: {
       mode: z.enum(["sftp", "ftp", "tftp"]),
+      proplist: transferColumns(transferFields),
+      without_paging: fetchInput.shape.without_paging,
+      once: completeTransfer,
       address: z
         .union([z.ipv4(), z.ipv6()])
         .describe("Exact server IP, without a scheme, port or VRF."),
@@ -1622,14 +1724,14 @@ export const networkToolTools: ToolModule = [
         .bool("ascii", a.ascii)
         .bool("sftp-known-hosts-ignore", a.mode === "sftp" ? false : undefined)
         .set("duration", `${a.duration_seconds}s`)
-        .set("idle-timeout", a.idle_timeout === "none" ? "none" : `${a.idle_timeout}s`);
-      return fetchResult(
-        cmd,
-        ctx,
-        a.upload ? undefined : a.dst_path,
-        true,
-        checks.join(" and ") || "true",
-      );
+        .set("idle-timeout", a.idle_timeout === "none" ? "none" : `${a.idle_timeout}s`)
+        .switch("without-paging", a.without_paging || undefined);
+      return fetchResult(cmd, ctx, {
+        path: a.upload ? undefined : a.dst_path,
+        structured: true,
+        proplist: a.proplist,
+        fileGuard: checks.join(" and ") || "true",
+      });
     },
   }),
   defineTool({

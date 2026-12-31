@@ -3,6 +3,38 @@
   "title": "fetch_from_router",
   "type": "object",
   "properties": {
+    "without_paging": {
+      "description": "Disable console paging.",
+      "type": "boolean"
+    },
+    "proplist": {
+      "description": "Select transfer metadata. Size counters are rounded KiB. Saved files also report verified size_bytes.",
+      "minItems": 1,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["status", "downloaded", "uploaded", "total", "duration", "code"]
+      }
+    },
+    "as_value": {
+      "description": "Return transfer metadata as JSON. File saves include exact size_bytes.",
+      "type": "boolean"
+    },
+    "once": {
+      "description": "Read one progress snapshot. It may stop at connecting before the server receives a request. Omit for a completed check.",
+      "type": "boolean"
+    },
+    "check_certificate": {
+      "description": "HTTPS only. Certificate validation is always enabled.",
+      "type": "boolean",
+      "const": true
+    },
+    "http_max_redirect_count": {
+      "description": "Follow no redirects. Check the final authorized endpoint directly.",
+      "type": "number",
+      "const": 0
+    },
     "json_fields": {
       "description": "For an authorized public HTTPS GET only, select top-level diagnostic fields from JSON up to 32 KiB. No response body or scripts are returned.",
       "minItems": 1,

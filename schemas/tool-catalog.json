@@ -74453,11 +74453,43 @@
         "destructiveHint": false,
         "openWorldHint": true
       },
-      "description": "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts by default. For public HTTPS GET endpoints use json_fields for selected diagnostic values. No file, full body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
+      "description": "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and rounded KiB counts by default. Use proplist for metadata or json_fields for selected public HTTPS GET response fields. A once snapshot does not confirm delivery. No file, full body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
+          "proplist": {
+            "description": "Select transfer metadata. Size counters are rounded KiB. Saved files also report verified size_bytes.",
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["status", "downloaded", "uploaded", "total", "duration", "code"]
+            }
+          },
+          "as_value": {
+            "description": "Return transfer metadata as JSON. File saves include exact size_bytes.",
+            "type": "boolean"
+          },
+          "once": {
+            "description": "Read one progress snapshot. It may stop at connecting before the server receives a request. Omit for a completed check.",
+            "type": "boolean"
+          },
+          "check_certificate": {
+            "description": "HTTPS only. Certificate validation is always enabled.",
+            "type": "boolean",
+            "const": true
+          },
+          "http_max_redirect_count": {
+            "description": "Follow no redirects. Check the final authorized endpoint directly.",
+            "type": "number",
+            "const": 0
+          },
           "json_fields": {
             "description": "For an authorized public HTTPS GET only, select top-level diagnostic fields from JSON up to 32 KiB. No response body or scripts are returned.",
             "minItems": 1,
@@ -74585,6 +74617,25 @@
             "type": "string",
             "enum": ["sftp", "ftp", "tftp"]
           },
+          "proplist": {
+            "description": "Select transfer metadata. Size counters are rounded KiB. Saved files also report verified size_bytes.",
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["status", "downloaded", "uploaded", "total", "duration"]
+            }
+          },
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
+          "once": {
+            "description": "A confirmed transfer must wait for completion. Omit once.",
+            "type": "boolean",
+            "const": false
+          },
           "address": {
             "anyOf": [
               {
@@ -74708,6 +74759,34 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "check_certificate": {
+            "description": "HTTPS only. Certificate validation is always enabled.",
+            "type": "boolean",
+            "const": true
+          },
+          "http_max_redirect_count": {
+            "description": "Follow no redirects. Check the final authorized endpoint directly.",
+            "type": "number",
+            "const": 0
+          },
+          "proplist": {
+            "description": "Select transfer metadata. Size counters are rounded KiB. Saved files also report verified size_bytes.",
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["status", "downloaded", "uploaded", "total", "duration", "code"]
+            }
+          },
+          "as_value": {
+            "description": "Return transfer metadata as JSON. File saves include exact size_bytes.",
+            "type": "boolean"
+          },
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
           "duration_seconds": {
             "default": 10,
             "description": "Total transfer limit in seconds.",
@@ -74792,9 +74871,10 @@
             "description": "Deprecated RouterOS alternative to output. True requires dst_path. Do not combine with output.",
             "type": "boolean"
           },
-          "as_value": {
-            "description": "Return selected JSON transfer metadata. Counts are in KiB. File saves include exact size_bytes.",
-            "type": "boolean"
+          "once": {
+            "description": "A confirmed transfer must wait for completion. Omit once.",
+            "type": "boolean",
+            "const": false
           },
           "confirm_request": {
             "type": "string",

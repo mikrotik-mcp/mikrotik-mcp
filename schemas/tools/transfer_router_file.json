@@ -7,6 +7,25 @@
       "type": "string",
       "enum": ["sftp", "ftp", "tftp"]
     },
+    "proplist": {
+      "description": "Select transfer metadata. Size counters are rounded KiB. Saved files also report verified size_bytes.",
+      "minItems": 1,
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["status", "downloaded", "uploaded", "total", "duration"]
+      }
+    },
+    "without_paging": {
+      "description": "Disable console paging.",
+      "type": "boolean"
+    },
+    "once": {
+      "description": "A confirmed transfer must wait for completion. Omit once.",
+      "type": "boolean",
+      "const": false
+    },
     "address": {
       "anyOf": [
         {

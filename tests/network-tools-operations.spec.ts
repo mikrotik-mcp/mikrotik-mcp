@@ -213,6 +213,79 @@ test("fetch requires the last transfer status to be finished", async () => {
   );
 });
 
+test("Fetch verifies omitted status and HTTP code before projecting rounded KiB counters", async () => {
+  const args = {
+    url: "https://example.org/ready",
+    proplist: ["downloaded"],
+    check_certificate: true,
+    http_max_redirect_count: 0,
+    without_paging: true,
+  };
+  const meta = {
+    status: "finished",
+    code: 200,
+    downloaded: 0,
+    data: "private",
+    "http-headers": { cookie: "private" },
+  };
+  command.mockResolvedValueOnce(JSON.stringify(meta)).mockResolvedValueOnce(JSON.stringify(meta));
+  expect(await run("fetch_from_router", args)).toBe("downloaded: 0KiB");
+  expect(await run("fetch_from_router", { ...args, as_value: true })).toBe('{"downloaded":0}');
+  for (const [cmd] of command.mock.calls) {
+    expect(cmd).toContain("proplist=downloaded,status,code as-value");
+    expect(cmd).toContain("without-paging");
+    expect(cmd).toContain("http-max-redirect-count=0");
+    expect(cmd).toContain("check-certificate=yes");
+  }
+  for (const invalid of [
+    { code: 302 },
+    { code: undefined },
+    { status: "connecting" },
+    { status: "failed" },
+  ]) {
+    command.mockResolvedValueOnce(JSON.stringify({ ...meta, ...invalid }));
+    expect(await run("fetch_from_router", args)).toMatch(/^Error: [^/]+$/);
+  }
+  expect(command).toHaveBeenCalledTimes(6);
+});
+
+test("Fetch once reports progress without assuming completion or sending a second request", async () => {
+  const args = { url: "http://example.org/status", once: true, proplist: ["status"] };
+  command
+    .mockResolvedValueOnce('{"status":"connecting","data":"private"}')
+    .mockResolvedValueOnce('{"status":"downloading","code":200}')
+    .mockResolvedValueOnce('{"status":"finished"}');
+  expect(await run("fetch_from_router", args)).toBe("status: connecting");
+  expect(command.mock.calls[0]?.[0]).toContain("proplist=status,code once as-value");
+  expect(await run("fetch_from_router", { ...args, as_value: true })).toBe(
+    '{"status":"downloading"}',
+  );
+  expect(await run("fetch_from_router", args)).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("Fetch rejects ambiguous projections, response secrets and unsafe transport options before I/O", async () => {
+  const url = "https://example.org/status";
+  for (const patch of [
+    { proplist: [] },
+    { proplist: ["status", "status"] },
+    { proplist: ["data"] },
+    { proplist: ["http-headers"] },
+    { http_max_redirect_count: 1 },
+    { check_certificate: false },
+  ])
+    await expect(run("fetch_from_router", { url, ...patch })).rejects.toThrow();
+  for (const patch of [
+    { url: "http://example.org", check_certificate: true },
+    { once: true, proplist: ["code"] },
+    { json_fields: ["ok"], once: true },
+    { json_fields: ["ok"], proplist: ["status"] },
+    { json_fields: ["ok"], as_value: false },
+  ])
+    expect(await run("fetch_from_router", { url, ...patch })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("separate IPv6 endpoints use a bracketed URI and keep the VRF outside it", async () => {
   command.mockResolvedValueOnce("status: finished");
   await run("fetch_from_router", { mode: "http", address: "2001:db8::1@main", src_path: "/ready" });
@@ -362,6 +435,19 @@ test("Fetch tools identify their external destinations and retain their risk lev
 const url = "https://example.org/ready";
 const post = { url, method: "post", confirm_request: `POST ${url}` };
 
+test("confirmed transfers cannot stop at a progress snapshot or skip verification", async () => {
+  await expect(run(fileTool, { ...fileArgs, once: true })).rejects.toThrow();
+  await expect(run(fileTool, { ...fileArgs, proplist: ["code"] })).rejects.toThrow();
+  for (const patch of [
+    { once: true },
+    { check_certificate: false },
+    { http_max_redirect_count: 1 },
+    { proplist: ["data"] },
+  ])
+    await expect(run(requestTool, { ...post, ...patch })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test.each(["post", "put", "patch", "delete", "get", "head"])(
   "confirmed HTTPS %s is bounded and returns only transfer metadata",
   async (method) => {
@@ -480,6 +566,23 @@ const transfer = JSON.stringify({
   "http-headers": { "set-cookie": "private" },
 });
 
+test.each([fileTool, requestTool])(
+  "%s keeps exact file size when a caller selects only downloaded KiB",
+  async (name) => {
+    const args = name === fileTool ? fileArgs : { ...save, as_value: true };
+    command.mockResolvedValueOnce(transfer).mockResolvedValueOnce("70416");
+    const result = await run(name, { ...args, proplist: ["downloaded"], without_paging: true });
+    expect(JSON.parse(z.string().parse(result))).toEqual({ downloaded: 68, size_bytes: 70416 });
+    const first = command.mock.calls[0]![0];
+    expect(first).toContain("without-paging");
+    expect(first).toContain(
+      name === fileTool ? "proplist=downloaded,status " : "proplist=downloaded,status,code ",
+    );
+    expect(command.mock.calls[1]?.[0]).toContain("size=$bytes");
+    expect(command).toHaveBeenCalledTimes(2);
+  },
+);
+
 test.each([{ output: "file" }, { keep_result: true }, {}])(
   "saves HTTPS responses only after confirmed completion and checks exact bytes %j",
   async (options) => {
@@ -584,12 +687,17 @@ test("fetch discovery routes explicit saves and advanced methods to the confirme
     "dst-path=report.txt",
     "output=file",
     "keep-result=yes",
-    "as-value",
     "http-method=post",
     "certificate=client",
   ])
     expect(cliToolForQuery(`/tool/fetch url=https://example.org/data ${suffix}`)).toBe(requestTool);
   expect(cliToolForQuery("/tool fetch url=https://example.org/data")).toBe("fetch_from_router");
+  expect(cliToolForQuery("/tool fetch url=https://example.org/data as-value once")).toBe(
+    "fetch_from_router",
+  );
+  expect(cliToolForQuery("/tool fetch url=https://example.org/data as-value output=file")).toBe(
+    requestTool,
+  );
   for (const variant of [
     "mode=tftp ascii=yes",
     "url=sftp://192.0.2.1/data user=file",
@@ -605,7 +713,26 @@ test("fetch exposes the separate HTTPS binding for authenticated requests", asyn
   expect(bindings("/tool/fetch", [])).toContainEqual(
     expect.objectContaining({
       tool: fileTool,
-      fields: expect.arrayContaining(["ascii", "upload", "sftp-known-hosts-ignore"]),
+      fields: expect.arrayContaining([
+        "ascii",
+        "upload",
+        "sftp-known-hosts-ignore",
+        "proplist",
+        "without-paging",
+      ]),
+    }),
+  );
+  expect(bindings("/tool/fetch", [])).toContainEqual(
+    expect.objectContaining({
+      tool: "fetch_from_router",
+      fields: expect.arrayContaining([
+        "once",
+        "as-value",
+        "without-paging",
+        "proplist",
+        "check-certificate",
+        "http-max-redirect-count",
+      ]),
     }),
   );
   expect(bindings("/tool/fetch", [])).toContainEqual(
@@ -623,6 +750,10 @@ test("fetch exposes the separate HTTPS binding for authenticated requests", asyn
         "user",
         "password",
         "http-auth-scheme",
+        "check-certificate",
+        "http-max-redirect-count",
+        "proplist",
+        "without-paging",
       ]),
     }),
   );

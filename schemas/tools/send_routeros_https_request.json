@@ -3,6 +3,34 @@
   "title": "send_routeros_https_request",
   "type": "object",
   "properties": {
+    "check_certificate": {
+      "description": "HTTPS only. Certificate validation is always enabled.",
+      "type": "boolean",
+      "const": true
+    },
+    "http_max_redirect_count": {
+      "description": "Follow no redirects. Check the final authorized endpoint directly.",
+      "type": "number",
+      "const": 0
+    },
+    "proplist": {
+      "description": "Select transfer metadata. Size counters are rounded KiB. Saved files also report verified size_bytes.",
+      "minItems": 1,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["status", "downloaded", "uploaded", "total", "duration", "code"]
+      }
+    },
+    "as_value": {
+      "description": "Return transfer metadata as JSON. File saves include exact size_bytes.",
+      "type": "boolean"
+    },
+    "without_paging": {
+      "description": "Disable console paging.",
+      "type": "boolean"
+    },
     "duration_seconds": {
       "default": 10,
       "description": "Total transfer limit in seconds.",
@@ -87,9 +115,10 @@
       "description": "Deprecated RouterOS alternative to output. True requires dst_path. Do not combine with output.",
       "type": "boolean"
     },
-    "as_value": {
-      "description": "Return selected JSON transfer metadata. Counts are in KiB. File saves include exact size_bytes.",
-      "type": "boolean"
+    "once": {
+      "description": "A confirmed transfer must wait for completion. Omit once.",
+      "type": "boolean",
+      "const": false
     },
     "confirm_request": {
       "type": "string",

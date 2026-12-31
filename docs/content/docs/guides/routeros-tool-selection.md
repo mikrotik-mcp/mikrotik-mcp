@@ -548,6 +548,23 @@ Replace the example ID and gateway with the values from your lab. The command ke
 
 Keep activation separate. Generated routes can affect forwarding and redistribution. On CHR 7.25.3 even `count=0` generated one route when enabled.
 
+## Check HTTP transfer status
+
+Use `fetch_from_router` for one authorized GET or HEAD. HTTPS always validates the certificate and the router follows no redirects. You can state these settings explicitly with `check_certificate=true` on HTTPS and `http_max_redirect_count=0`. Use the final approved URL.
+
+```json
+{
+  "url": "https://example.org/status",
+  "proplist": ["status", "code", "downloaded"],
+  "as_value": true,
+  "without_paging": true
+}
+```
+
+Use `proplist` to select transfer metadata. The tool still checks completion and HTTP status when you omit those columns. For selected public fields from the response body, use `json_fields` alone on an HTTPS GET. The [Fetch counters](https://manual.mikrotik.com/docs/system-information-and-utilities/fetch/) use rounded KiB. A saved file also has an exact `size_bytes` from the router.
+
+Use `once=true` only for a progress snapshot. It can return `connecting` before the server sees any request. Include `status` if selecting columns. Omit `once` to verify completion. Confirmed HTTPS requests and file transfers always wait for completion.
+
 ## Transfer a data file from or to a router
 
 Use `transfer_router_file` for one authorized [RouterOS Fetch](https://manual.mikrotik.com/docs/cli-reference/tool/fetch/) transfer. For HTTP checks, use `fetch_from_router`. On CHR 7.26rc4, RouterOS rejected a separate remote path even with only a mode and address. The tools put the remote path in the URL and keep the local path separate.
