@@ -7,7 +7,7 @@ description: "Per-port switch chip VLAN settings (`/interface ethernet switch po
 
 - [List Switch Chip Ports](#list_switch_ports)
 - [Get Switch Chip Port Details](#get_switch_port)
-- [Update Switch Chip Port VLAN Settings](#update_switch_port)
+- [Update Switch Chip Port Settings](#update_switch_port)
 
 ## list_switch_ports
 
@@ -33,9 +33,9 @@ Retrieve detailed settings for a single switch chip port (`/interface ethernet s
 
 ## update_switch_port
 
-**Update Switch Chip Port VLAN Settings** · Risk: **write-idempotent**
+**Update Switch Chip Port Settings** · Risk: **write-idempotent**
 
-Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Review VLAN and isolation changes over an independent management link. Port-specific CRS settings are read before and after the write.
+Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. For port mirroring verify the analyzer destination and confirm_mirroring before enabling either direction. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Review VLAN and isolation changes over an independent management link. Port-specific CRS settings are read before and after the write.
 
 Notes:
 vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or
@@ -60,6 +60,9 @@ default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).
 | `queue_custom_drop_counter0_includes`          | No       | Queue drop counter flags. Comma-separated choices from red, yellow, green, queue0, queue1, queue2, queue3, queue4, queue5, queue6, queue7. `{"type":"string","maxLength":255}`                                                                                                     |
 | `queue_custom_drop_counter1_includes`          | No       | Queue drop counter flags. Comma-separated choices from red, yellow, green, queue0, queue1, queue2, queue3, queue4, queue5, queue6, queue7. `{"type":"string","maxLength":255}`                                                                                                     |
 | `policy_drop_counter_includes`                 | No       | Policy drop counter flags. Comma-separated choices from ingress-policing, ingress-acl, egress-policing, egress-acl. `{"type":"string","maxLength":255}`                                                                                                                            |
+| `mirror_ingress`                               | No       | Copy incoming frames from this port to the configured analyzer. `{"type":"boolean"}`                                                                                                                                                                                               |
+| `mirror_egress`                                | No       | Copy outgoing frames from this port to the configured analyzer. `{"type":"boolean"}`                                                                                                                                                                                               |
+| `mirror_ingress_target`                        | No       | Local ingress analyzer port on 88E6393X, 88E6191X or 88E6190, or none. `{"type":"string","maxLength":255,"allOf":[{"pattern":"^(?!\\d+$\|\\*\|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"},{"pattern":"^(?!cpu$)"}]}`                                                                            |
 | `allow_unicast_loopback`                       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |
 | `allow_multicast_loopback`                     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |
 | `action_on_static_station_move`                | No       | `{"type":"string","enum":["forward","redirect-to-cpu","copy-to-cpu","drop"]}`                                                                                                                                                                                                      |
@@ -89,6 +92,7 @@ default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).
 | `pcp_or_dscp_based_qos_change_dei`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |
 | `pcp_or_dscp_based_qos_change_pcp`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |
 | `pcp_or_dscp_based_qos_change_dscp`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |
+| `confirm_mirroring`                            | No       | Confirm authorization to copy traffic and review the local analyzer destination before enabling a direction or assigning a port. `{"type":"boolean"}`                                                                                                                              |
 | `storm_rate`                                   | No       | Prestera storm limit as a percentage of link speed. Some 10 Gbps ports enforce limits incorrectly at lower speeds. `{"type":"integer","minimum":0,"maximum":100}`                                                                                                                  |
 | `limit_broadcasts`                             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |
 | `limit_unknown_unicasts`                       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                               |

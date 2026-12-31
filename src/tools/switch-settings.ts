@@ -1,6 +1,11 @@
 /** Switch chip settings — `/interface ethernet switch`. */
-import { crsChipControls } from "../core/schema";
-import { applySwitchUpdate, getSwitchDetail, switchRouting } from "./_switch-update";
+import { crsChipControls, switchMirrorPorts } from "../core/schema";
+import {
+  applySwitchUpdate,
+  getSwitchDetail,
+  switchRouting,
+  confirmMirroring,
+} from "./_switch-update";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
@@ -45,7 +50,7 @@ export const switchSettingsTools: ToolModule = [
     annotations: READ,
     description:
       "Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). " +
-      "Use to inspect the current cpu-flow-control flag and mirror-source, mirror-target, and mirror-egress settings before modifying them with update_switch. " +
+      "Check cpu-flow-control, mirror-source, mirror-target and mirror-egress-target here. Inspect mirror-ingress and mirror-egress with get_switch_port. " +
       "Use an exact chip name or a stable RouterOS `.id` from list_switches. " +
       "Returns detailed settings when the selector matches exactly one chip.",
     inputSchema: {
@@ -67,42 +72,37 @@ export const switchSettingsTools: ToolModule = [
       "`switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\n" +
       "cpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\n" +
       "mirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\n" +
-      "mirror_egress: egress mirror source port on newer chips.\n" +
-      "Pass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\n" +
+      "For per-port direction flags use update_switch_port. Clear a chip source or destination with 'none'. Review the target and confirm_mirroring before assigning a port.\n\n" +
       "Review VLAN and isolation changes over an independent management link. Chip-specific settings are read before and after the write.",
     inputSchema: {
       ...switchRouting,
       ...crsChipControls,
+      ...switchMirrorPorts,
+      confirm_mirroring: confirmMirroring,
       unset: z.array(z.enum(["cpu-flow-control", "cpu_flow_control"])).optional(),
       switch_id: z.string().describe("Switch name (e.g. 'switch1') or RouterOS '.id'"),
       name: z.string().optional().describe("Rename the switch"),
       cpu_flow_control: z.boolean().optional(),
-      mirror_source: z.string().optional().describe("Source port to mirror, or 'none'"),
-      mirror_target: z.string().optional().describe("Monitor port, 'cpu', or 'none'"),
       mirror_egress: z
         .string()
         .optional()
-        .describe("Egress mirror source port (newer chips), or 'none'"),
-      mirror_egress_target: z
-        .string()
-        .optional()
-        .describe("Egress mirror target port (88E6393X/88E6191X/88E6190 chips), or 'none'"),
+        .describe(
+          "Rejected legacy argument. Use update_switch_port with port_id and a boolean mirror_egress.",
+        ),
       switch_all_ports: z
         .boolean()
         .optional()
         .describe("Switch all ports together (RB450G/RB435G/RB850Gx2 only)"),
     },
     async handler(a, ctx) {
+      if (a.mirror_egress !== undefined)
+        return "Error: Use update_switch_port with port_id and boolean mirror_egress. Select the destination separately with mirror_egress_target on supported chips.";
       ctx.info(`Updating switch: switch_id=${a.switch_id}`);
       const path = "/interface ethernet switch";
       const base = `${path} set`;
       const cmd = new Cmd(base)
         .opt("name", a.name)
         .bool("cpu-flow-control", a.cpu_flow_control)
-        .opt("mirror-source", a.mirror_source)
-        .opt("mirror-target", a.mirror_target)
-        .opt("mirror-egress", a.mirror_egress)
-        .opt("mirror-egress-target", a.mirror_egress_target)
         .bool("switch-all-ports", a.switch_all_ports);
 
       const requested = { "l3-hw-offloading": a.l3_hw_offloading };

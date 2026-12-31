@@ -3808,15 +3808,15 @@ test("RIP copies can explicitly clear a passive template mode", async () => {
   expect(command.mock.calls[1]?.[0]).toContain("!mode copy-from=*1]");
 });
 
+const registry = {
+  schema: (name: string) =>
+    toJsonSchemaCompat(z.object(tools.get(name)!.inputSchema!) as never, {
+      strictUnions: true,
+      pipeStrategy: "input",
+    }),
+} as ToolContext["tools"];
 test("nested add descriptions resolve against the selected SDK schema branch", async () => {
   const tool = tools.get("describe_routeros_fields")!;
-  const registry = {
-    schema: (name: string) =>
-      toJsonSchemaCompat(z.object(tools.get(name)!.inputSchema!) as never, {
-        strictUnions: true,
-        pipeStrategy: "input",
-      }),
-  } as ToolContext["tools"];
   for (const [menu, spec] of Object.entries(nestedAddFields)) {
     const info = JSON.parse(
       z
@@ -5092,6 +5092,92 @@ test("older switch VLAN fields require support and verified results for the same
     "readback differs",
   );
 });
+
+test("rejects legacy chip direction and unconfirmed monitor changes before device I/O", async () => {
+  const update = (fields: Record<string, unknown>) =>
+    run("update_switch", { switch_id: "*A", ...fields });
+  expect(await update({ mirror_egress: "ether6", name: "test" })).toContain("update_switch_port");
+  expect(await update({ mirror_target: "ether6" })).toContain("confirm_mirroring");
+  expect(
+    await update({ mirror_source: "ether6", mirror_target: "ether6", confirm_mirroring: true }),
+  ).toContain("distinct");
+  expect(await run("update_switch_port", { port_id: "ether1", mirror_ingress: true })).toContain(
+    "confirm_mirroring",
+  );
+  for (const bad of ["", "ether2,ether4", "*A", "prefix\nport", "cpu"]) {
+    await expect(update({ mirror_egress_target: bad })).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["mirror-ingress", true, "true", "yes"],
+  ["mirror-egress", false, "false", "no"],
+  ["mirror-ingress-target", "local port", "local port", '"local port"'],
+  ["mirror-egress-target", "local port", "local port", '"local port"'],
+  ["mirror-source", "none", "none", "none"],
+  ["mirror-target", "cpu", "cpu", "cpu"],
+] as const)(
+  "switch monitoring routes %s and verifies its exact value",
+  async (field, value, saved, encoded) => {
+    const port = ["mirror-ingress", "mirror-egress", "mirror-ingress-target"].includes(field);
+    const menu = port ? "/interface/ethernet/switch/port" : "/interface/ethernet/switch";
+    const path = menu.replaceAll("/", " ").trimStart();
+    const key = field.replaceAll("-", "_");
+    const tool = port ? "update_switch_port" : "update_switch";
+    const selector = port ? { port_id: "*A" } : { switch_id: "*A" };
+    const input = {
+      ...selector,
+      [key]: value,
+      confirm_mirroring: value !== false && value !== "none",
+    };
+    const describe = tools.get("describe_routeros_fields")!;
+    const info = JSON.parse(
+      z
+        .string()
+        .parse(
+          await describe.handler(
+            z.object(describe.inputSchema!).parse({ menu, operation: "set", field }) as never,
+            { ...ctx, tools: registry },
+          ),
+        ),
+    );
+    expect(info.fields[0]).toMatchObject({ name: field, input_key: key, type: typeof value });
+    expect(tableQueryFields[menu]).toContain(field);
+    expect(bindings(`${menu}/set`, []).find((b) => b.tool === tool)?.fields).toContain(field);
+    const before = typeof value === "boolean" ? String(!value) : "none";
+    const guarded = value === "local port";
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce(guarded ? "accepted" : "")
+      .mockResolvedValueOnce(saved)
+      .mockResolvedValueOnce("name=fixture");
+    expect(await run(tool, input)).toContain("updated successfully");
+    const calls = command.mock.calls.map(([c]) => c);
+    expect(calls[1]).toBe(`:put [/${path} get number=*A value-name=${field}]`);
+    expect(calls[2]).toContain(`/${path} set ${field}=${encoded} numbers=*A`);
+    if (guarded)
+      expect(calls[2]).toContain(
+        `port find where name="local port" and switch=[/${path} get number=*A value-name=${port ? "switch" : "name"}]`,
+      );
+    expect(calls[3]).toBe(calls[1]);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("failure: no such property");
+    expect(await run(tool, input)).toContain("No change sent");
+    expect(command).toHaveBeenCalledTimes(2);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("different");
+    expect(await run(tool, input)).toContain(guarded ? "unconfirmed" : "readback");
+    expect(command).toHaveBeenCalledTimes(guarded ? 3 : 4);
+  },
+);
 
 test("CRS chip and port fields are discoverable and target one verified row", async () => {
   for (const [name, menu, target, settings] of [

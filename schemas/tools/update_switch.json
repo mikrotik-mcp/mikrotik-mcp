@@ -21,6 +21,19 @@
       "type": "string",
       "maxLength": 4096
     },
+    "mirror_egress_target": {
+      "description": "Local egress analyzer port on 88E6393X, 88E6191X or 88E6190, or none.",
+      "type": "string",
+      "maxLength": 255,
+      "allOf": [
+        {
+          "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+        },
+        {
+          "pattern": "^(?!cpu$)"
+        }
+      ]
+    },
     "unicast_fdb_timeout": {
       "description": "Unicast forwarding database timeout, e.g. 5m.",
       "type": "string"
@@ -52,6 +65,29 @@
     "override_existing_when_ufdb_full": {
       "type": "boolean"
     },
+    "mirror_source": {
+      "description": "Exact source port on this chip, or none. Prestera uses per-port direction flags.",
+      "type": "string",
+      "maxLength": 255,
+      "allOf": [
+        {
+          "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+        },
+        {
+          "pattern": "^(?!cpu$)"
+        }
+      ]
+    },
+    "mirror_target": {
+      "description": "Exact local monitor port, cpu on supported chips, or none. Check for CPU loops across bridged chips.",
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+    },
+    "confirm_mirroring": {
+      "description": "Confirm authorization to copy traffic and review the local analyzer destination before enabling a direction or assigning a port.",
+      "type": "boolean"
+    },
     "unset": {
       "type": "array",
       "items": {
@@ -70,20 +106,8 @@
     "cpu_flow_control": {
       "type": "boolean"
     },
-    "mirror_source": {
-      "description": "Source port to mirror, or 'none'",
-      "type": "string"
-    },
-    "mirror_target": {
-      "description": "Monitor port, 'cpu', or 'none'",
-      "type": "string"
-    },
     "mirror_egress": {
-      "description": "Egress mirror source port (newer chips), or 'none'",
-      "type": "string"
-    },
-    "mirror_egress_target": {
-      "description": "Egress mirror target port (88E6393X/88E6191X/88E6190 chips), or 'none'",
+      "description": "Rejected legacy argument. Use update_switch_port with port_id and a boolean mirror_egress.",
       "type": "string"
     },
     "switch_all_ports": {

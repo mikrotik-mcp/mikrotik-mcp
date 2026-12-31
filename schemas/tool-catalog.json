@@ -30364,7 +30364,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). Use to inspect the current cpu-flow-control flag and mirror-source, mirror-target, and mirror-egress settings before modifying them with update_switch. Use an exact chip name or a stable RouterOS `.id` from list_switches. Returns detailed settings when the selector matches exactly one chip.",
+      "description": "Fetches full detail for a single hardware switch chip (`/interface ethernet switch print detail`). Check cpu-flow-control, mirror-source, mirror-target and mirror-egress-target here. Inspect mirror-ingress and mirror-egress with get_switch_port. Use an exact chip name or a stable RouterOS `.id` from list_switches. Returns detailed settings when the selector matches exactly one chip.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30386,7 +30386,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN), CPU flow control or Prestera hardware routing. QoS offloading is always enabled on current supported chips. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\ncpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\nmirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\nmirror_egress: egress mirror source port on newer chips.\nPass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\nReview VLAN and isolation changes over an independent management link. Chip-specific settings are read before and after the write.",
+      "description": "Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN), CPU flow control or Prestera hardware routing. QoS offloading is always enabled on current supported chips. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\ncpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\nmirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\nFor per-port direction flags use update_switch_port. Clear a chip source or destination with 'none'. Review the target and confirm_mirroring before assigning a port.\n\nReview VLAN and isolation changes over an independent management link. Chip-specific settings are read before and after the write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30408,6 +30408,19 @@
             "description": "Comma-separated switch ports. Review access to the management VLAN first.",
             "type": "string",
             "maxLength": 4096
+          },
+          "mirror_egress_target": {
+            "description": "Local egress analyzer port on 88E6393X, 88E6191X or 88E6190, or none.",
+            "type": "string",
+            "maxLength": 255,
+            "allOf": [
+              {
+                "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+              },
+              {
+                "pattern": "^(?!cpu$)"
+              }
+            ]
           },
           "unicast_fdb_timeout": {
             "description": "Unicast forwarding database timeout, e.g. 5m.",
@@ -30440,6 +30453,29 @@
           "override_existing_when_ufdb_full": {
             "type": "boolean"
           },
+          "mirror_source": {
+            "description": "Exact source port on this chip, or none. Prestera uses per-port direction flags.",
+            "type": "string",
+            "maxLength": 255,
+            "allOf": [
+              {
+                "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+              },
+              {
+                "pattern": "^(?!cpu$)"
+              }
+            ]
+          },
+          "mirror_target": {
+            "description": "Exact local monitor port, cpu on supported chips, or none. Check for CPU loops across bridged chips.",
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+          },
+          "confirm_mirroring": {
+            "description": "Confirm authorization to copy traffic and review the local analyzer destination before enabling a direction or assigning a port.",
+            "type": "boolean"
+          },
           "unset": {
             "type": "array",
             "items": {
@@ -30458,20 +30494,8 @@
           "cpu_flow_control": {
             "type": "boolean"
           },
-          "mirror_source": {
-            "description": "Source port to mirror, or 'none'",
-            "type": "string"
-          },
-          "mirror_target": {
-            "description": "Monitor port, 'cpu', or 'none'",
-            "type": "string"
-          },
           "mirror_egress": {
-            "description": "Egress mirror source port (newer chips), or 'none'",
-            "type": "string"
-          },
-          "mirror_egress_target": {
-            "description": "Egress mirror target port (88E6393X/88E6191X/88E6190 chips), or 'none'",
+            "description": "Rejected legacy argument. Use update_switch_port with port_id and a boolean mirror_egress.",
             "type": "string"
           },
           "switch_all_ports": {
@@ -30535,14 +30559,14 @@
     },
     {
       "name": "update_switch_port",
-      "title": "Update Switch Chip Port VLAN Settings",
+      "title": "Update Switch Chip Port Settings",
       "risk": "write-idempotent",
       "annotations": {
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Review VLAN and isolation changes over an independent management link. Port-specific CRS settings are read before and after the write.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
+      "description": "Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. For port mirroring verify the analyzer destination and confirm_mirroring before enabling either direction. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Review VLAN and isolation changes over an independent management link. Port-specific CRS settings are read before and after the write.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30614,6 +30638,27 @@
             "description": "Policy drop counter flags. Comma-separated choices from ingress-policing, ingress-acl, egress-policing, egress-acl.",
             "type": "string",
             "maxLength": 255
+          },
+          "mirror_ingress": {
+            "description": "Copy incoming frames from this port to the configured analyzer.",
+            "type": "boolean"
+          },
+          "mirror_egress": {
+            "description": "Copy outgoing frames from this port to the configured analyzer.",
+            "type": "boolean"
+          },
+          "mirror_ingress_target": {
+            "description": "Local ingress analyzer port on 88E6393X, 88E6191X or 88E6190, or none.",
+            "type": "string",
+            "maxLength": 255,
+            "allOf": [
+              {
+                "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+              },
+              {
+                "pattern": "^(?!cpu$)"
+              }
+            ]
           },
           "allow_unicast_loopback": {
             "type": "boolean"
@@ -30794,6 +30839,10 @@
             "type": "boolean"
           },
           "pcp_or_dscp_based_qos_change_dscp": {
+            "type": "boolean"
+          },
+          "confirm_mirroring": {
+            "description": "Confirm authorization to copy traffic and review the local analyzer destination before enabling a direction or assigning a port.",
             "type": "boolean"
           },
           "storm_rate": {

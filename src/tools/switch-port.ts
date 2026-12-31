@@ -2,6 +2,7 @@
 import { crsPortControls } from "../core/schema";
 import {
   applySwitchUpdate,
+  confirmMirroring,
   getSwitchDetail,
   switchRouting,
   legacyPortControls,
@@ -68,12 +69,13 @@ export const switchPortTools: ToolModule = [
 
   defineTool({
     name: "update_switch_port",
-    title: "Update Switch Chip Port VLAN Settings",
+    title: "Update Switch Chip Port Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
       "Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — " +
       "controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). " +
       "To inspect current settings first use get_switch_port or list_switch_ports. " +
+      "For port mirroring verify the analyzer destination and confirm_mirroring before enabling either direction. " +
       "port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. " +
       "Review VLAN and isolation changes over an independent management link. Port-specific CRS settings are read before and after the write.\n\n" +
       "Notes:\n" +
@@ -85,6 +87,7 @@ export const switchPortTools: ToolModule = [
     inputSchema: {
       ...switchRouting,
       ...crsPortControls,
+      confirm_mirroring: confirmMirroring,
       storm_rate: z
         .int()
         .min(0)

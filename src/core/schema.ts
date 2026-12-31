@@ -150,8 +150,34 @@ export const crsPortLists = {
     "Policy drop counter flags",
   ),
 };
+const analyzerPort = z
+  .string()
+  .max(255)
+  .regex(/^(?!\d+$|\*|\s)(?!.*\s$)[^,;\p{Cc}]+$/u);
+const mirrorPort = analyzerPort.regex(/^(?!cpu$)/);
+export const switchMirrorPorts = {
+  mirror_source: mirrorPort
+    .optional()
+    .describe("Exact source port on this chip, or none. Prestera uses per-port direction flags."),
+  mirror_target: analyzerPort
+    .optional()
+    .describe(
+      "Exact local monitor port, cpu on supported chips, or none. Check for CPU loops across bridged chips.",
+    ),
+};
 export const crsPortControls = {
   ...crsPortLists,
+  mirror_ingress: z
+    .boolean()
+    .optional()
+    .describe("Copy incoming frames from this port to the configured analyzer."),
+  mirror_egress: z
+    .boolean()
+    .optional()
+    .describe("Copy outgoing frames from this port to the configured analyzer."),
+  mirror_ingress_target: mirrorPort
+    .optional()
+    .describe("Local ingress analyzer port on 88E6393X, 88E6191X or 88E6190, or none."),
   allow_unicast_loopback: z.boolean().optional(),
   allow_multicast_loopback: z.boolean().optional(),
   action_on_static_station_move: z
@@ -196,6 +222,9 @@ export const crsChipLists = {
 };
 export const crsChipControls = {
   ...crsChipLists,
+  mirror_egress_target: mirrorPort
+    .optional()
+    .describe("Local egress analyzer port on 88E6393X, 88E6191X or 88E6190, or none."),
   unicast_fdb_timeout: z
     .string()
     .refine((value) => routerOSDurationNanos(value) !== null, "Supply a RouterOS duration.")

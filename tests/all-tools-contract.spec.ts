@@ -349,6 +349,12 @@ function fixture(name: string) {
       }
     }
   }
+  // Avoid the retired chip argument and mutually exclusive source/target combinations.
+  if (name === "update_switch" || name === "update_switch_port") {
+    for (const key of Object.keys(input)) if (key.startsWith("mirror_")) delete input[key];
+    if (name === "update_switch") input.mirror_target = "none";
+    else input.mirror_egress = false;
+  }
   if (name === "update_switch_port_isolation") {
     delete input.forwarding_override_ports;
     delete input.comment;

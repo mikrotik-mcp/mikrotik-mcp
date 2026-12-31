@@ -1747,6 +1747,14 @@ Use `describe_routeros_fields` with `operation: "set"`, `live: true` and the exa
 
 Use `configure_poe_settings` for [board power sources](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/poe/settings/). Put the exact CLI names inside `properties`. Review the preview and the installed supply ratings before confirming. Calculated output limits are read-only.
 
+## Check switch mirroring settings
+
+Review the [switch chip features](https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/) and the existing destination before changing a source. Mirroring can expose traffic on the analyzer port. Confirm that you have permission to monitor the selected traffic. Supply `confirm_mirroring: true` when assigning a source or destination or enabling a direction.
+
+- Use `update_switch_port` for the boolean `mirror_ingress` and `mirror_egress` flags. An older client sending `mirror_egress` to `update_switch` gets a migration error before any other settings change.
+- On 88E6393X, 88E6191X and 88E6190 chips, `mirror_ingress_target` belongs to the source port and `mirror_egress_target` belongs to the chip. For Prestera check the chip's `mirror_target`. Only chips with a single source selector support `mirror_source`.
+- Use complete port names on the same chip. Avoid CPU loops on bridged chips. To stop copying, disable the port directions with `false` or clear a supported source or destination with `none`. Verify with `get_switch_port` and `get_switch`.
+
 ## Configure CRS switch and port properties
 
 Use an independent management connection when changing VLAN lookup, frame filters or isolation. Verify the chip and port with `get_switch` and `get_switch_port`. For [CRS1xx and CRS2xx](https://manual.mikrotik.com/docs/bridging-and-switching/user-guides/crs1xx-2xx-series-switches-examples/), use `describe_routeros_fields` with `operation="set"` on the exact menu.

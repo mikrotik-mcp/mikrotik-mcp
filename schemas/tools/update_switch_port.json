@@ -71,6 +71,27 @@
       "type": "string",
       "maxLength": 255
     },
+    "mirror_ingress": {
+      "description": "Copy incoming frames from this port to the configured analyzer.",
+      "type": "boolean"
+    },
+    "mirror_egress": {
+      "description": "Copy outgoing frames from this port to the configured analyzer.",
+      "type": "boolean"
+    },
+    "mirror_ingress_target": {
+      "description": "Local ingress analyzer port on 88E6393X, 88E6191X or 88E6190, or none.",
+      "type": "string",
+      "maxLength": 255,
+      "allOf": [
+        {
+          "pattern": "^(?!\\d+$|\\*|\\s)(?!.*\\s$)[^,;\\p{Cc}]+$"
+        },
+        {
+          "pattern": "^(?!cpu$)"
+        }
+      ]
+    },
     "allow_unicast_loopback": {
       "type": "boolean"
     },
@@ -250,6 +271,10 @@
       "type": "boolean"
     },
     "pcp_or_dscp_based_qos_change_dscp": {
+      "type": "boolean"
+    },
+    "confirm_mirroring": {
+      "description": "Confirm authorization to copy traffic and review the local analyzer destination before enabling a direction or assigning a port.",
       "type": "boolean"
     },
     "storm_rate": {

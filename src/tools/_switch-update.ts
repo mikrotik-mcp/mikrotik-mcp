@@ -2,6 +2,7 @@ import { routerOSDurationNanos } from "../core/routeros-time";
 import {
   crsPortControls,
   crsChipControls,
+  switchMirrorPorts,
   crsPortLists,
   crsChipLists,
   crsMapping,
@@ -99,6 +100,13 @@ export const legacyPortControls = {
     ),
 };
 const portControls = { ...legacyPortControls, ...crsPortControls };
+const chipControls = { ...switchMirrorPorts, ...crsChipControls };
+export const confirmMirroring = z
+  .boolean()
+  .optional()
+  .describe(
+    "Confirm authorization to copy traffic and review the local analyzer destination before enabling a direction or assigning a port.",
+  );
 
 function switchRow(ctx: ToolContext, path: SwitchPath, selector: string) {
   const idInput = selector.startsWith("*");
@@ -146,6 +154,7 @@ const switchTableLists = new Set([
 /** Counter flags and VLAN port memberships are sets. Queue schedules and QoS precedence are ordered. */
 function switchMatchesValue(key: string, expected: string, actual: string) {
   if (expected === actual) return true;
+  if (key.startsWith("mirror-")) return false;
   if (key === "unicast-fdb-timeout")
     return routerOSDurationNanos(actual) === routerOSDurationNanos(expected);
   if (
@@ -213,9 +222,7 @@ export async function applySwitchUpdate(
 ) {
   if (input.unset?.some((key) => input[key.replaceAll("-", "_")] !== undefined))
     return "Error: Cannot set and unset the same switch property.";
-  const controls: Record<string, z.ZodType> = path.endsWith(" port")
-    ? portControls
-    : crsChipControls;
+  const controls: Record<string, z.ZodType> = path.endsWith(" port") ? portControls : chipControls;
   for (const field of Object.keys(controls)) {
     const value = input[field];
     if (typeof value === "boolean" || typeof value === "number" || typeof value === "string")
@@ -226,6 +233,18 @@ export async function applySwitchUpdate(
     return "No updates specified.";
   const error = routingChangeError(input);
   if (error) return error;
+  const mirrors = Object.entries(requested).filter(
+    ([key, value]) =>
+      key.startsWith("mirror-") && value !== undefined && value !== false && value !== "none",
+  );
+  if (mirrors.length && input.confirm_mirroring !== true)
+    return "Error: Check authorization and the analyzer destination before setting confirm_mirroring=true.";
+  if (
+    requested["mirror-source"] &&
+    requested["mirror-source"] !== "none" &&
+    requested["mirror-source"] === requested["mirror-target"]
+  )
+    return "Error: Select distinct mirror source and destination ports.";
   const id = await switchRow(ctx, path, selector);
   if (!id) return "Error: Expected a single accessible switch row.";
   const checks = [];
@@ -239,13 +258,13 @@ export async function applySwitchUpdate(
     checks.push({ read: get.build(), key, expected: String(value), spec: controls[field], list });
   }
   // Hardware-specific fields can be absent even on the same RouterOS version.
-  for (const { read, expected, spec, list } of checks) {
+  for (const { read, key, spec, list } of checks) {
     const current = await switchValue(ctx, read, list);
-    if (current === undefined)
+    if (current === undefined || (key.startsWith("mirror-") && looksLikeError(current)))
       return "Error: Requested switch setting unavailable on this row. No change sent.";
     if (list && current === "") continue;
     const available =
-      expected === "true" || expected === "false"
+      typeof requested[key] === "boolean"
         ? current === "true" || current === "false"
         : spec
           ? spec.safeParse(current).success
@@ -253,8 +272,30 @@ export async function applySwitchUpdate(
     if (!available)
       return "Error: Requested switch setting unavailable on this row. No change sent.";
   }
-  const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
+  const write = cmd.set("numbers", id).build();
+  // A partial port name can resolve on another chip. Check membership in the write script.
+  const guards: string[] = [];
+  for (const [, value] of mirrors) {
+    if (typeof value !== "string" || value === "cpu") continue;
+    const port = path.endsWith(" port");
+    const chip = new Cmd(`${path} get`)
+      .set("number", id)
+      .set("value-name", port ? "switch" : "name");
+    const find = new Cmd("/interface ethernet switch port find where")
+      .set("name", value)
+      .raw(`and switch=[${chip.build()}]`);
+    if (port) find.raw("and").raw(`.id!=${id}`);
+    guards.push(`[:len [${find.build()}]]=1`);
+  }
+  const result = guards.length
+    ? await executeMikrotikCommand(
+        `:if (${guards.join(" and ")}) do={ ${write}; :put "accepted" }`,
+        ctx,
+      ).catch(() => "")
+    : await executeMikrotikCommand(write, ctx);
   if (looksLikeError(result)) return "Error: RouterOS rejected the switch update.";
+  if (guards.length && result.trim() !== "accepted")
+    return "Error: Mirror assignment unconfirmed. Verify exact port names and chip membership before retrying.";
   for (const { read, key, expected, list } of checks) {
     const current = await switchValue(ctx, read, list);
     if (current === undefined || !switchMatchesValue(key, expected, current))
