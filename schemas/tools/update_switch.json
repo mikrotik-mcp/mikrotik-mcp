@@ -11,6 +11,20 @@
       "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
       "type": "boolean"
     },
+    "drop_if_no_vlan_assignment_on_ports": {
+      "description": "Comma-separated switch ports. Review access to the management VLAN first.",
+      "type": "string",
+      "maxLength": 4096
+    },
+    "drop_if_invalid_or_src_port_not_member_of_vlan_on_ports": {
+      "description": "Comma-separated switch ports. Review access to the management VLAN first.",
+      "type": "string",
+      "maxLength": 4096
+    },
+    "unicast_fdb_timeout": {
+      "description": "Unicast forwarding database timeout, e.g. 5m.",
+      "type": "string"
+    },
     "bridge_type": {
       "type": "string",
       "enum": ["customer-vid-used-as-lookup-vid", "service-vid-used-as-lookup-vid"]

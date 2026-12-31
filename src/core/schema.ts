@@ -32,7 +32,131 @@ const tpid = switchNumber(65535)
 const assignment = z
   .enum(["none", "untagged-and-priority-tagged-frame-only", "tagged-frame-only", "all"])
   .optional();
+/** Expand a CRS priority table so a compressed range and its individual entries compare equally. */
+export function crsMapping(value: string, target: number | "color") {
+  const slots: string[] = [];
+  for (const pair of value.split(",")) {
+    const m = /^(\d{1,2})(?:-(\d{1,2}))?:(\d{1,2}|green|yellow|red|drop)$/.exec(pair);
+    if (!m) return;
+    const start = Number(m[1]);
+    const end = Number(m[2] ?? m[1]);
+    const result = m[3]!;
+    if (start > end || end > 15) return;
+    if (target === "color") {
+      if (!Number.isNaN(Number(result))) return;
+    } else if (Number.isNaN(Number(result)) || Number(result) > target) return;
+    for (let i = start; i <= end; i++) {
+      if (slots[i] !== undefined) return;
+      slots[i] = target === "color" ? result : String(Number(result));
+    }
+  }
+  return slots.join(",");
+}
+
+function crsMap(target: number | "color") {
+  const choices = target === "color" ? "green, yellow, red or drop" : `0..${target}`;
+  const help = `Comma-separated disjoint 0..15 inputs or ranges mapped to ${choices}, e.g. ${target === "color" ? "0-7:green,8-15:red" : "0-7:0,8-15:1"}.`;
+  return z
+    .string()
+    .max(16 * "15-15:yellow,".length - 1)
+    .refine((v) => crsMapping(v, target) !== undefined, help)
+    .optional()
+    .describe(help);
+}
+
+function crsList(options: string[], label: string) {
+  const help = `${label}. Comma-separated choices from ${options.join(", ")}.`;
+  return z
+    .string()
+    .max(255)
+    .refine((value) => {
+      const names = value.split(",");
+      return names.length === new Set(names).size && names.every((name) => options.includes(name));
+    }, help)
+    .optional()
+    .describe(help);
+}
+const queueDrops = crsList(
+  ["red", "yellow", "green", ...Array.from({ length: 8 }, (_, i) => `queue${i}`)],
+  "Queue drop counter flags",
+);
+const vlanDropPorts = z
+  .string()
+  .max(4096)
+  .refine((value) => {
+    const names = value.split(",");
+    return (
+      new Set(names).size === names.length &&
+      names.every((name) => name.length > 0 && name.trim() === name && !/[;\p{Cc}]/u.test(name))
+    );
+  }, "Supply distinct port names separated by commas.")
+  .optional()
+  .describe("Comma-separated switch ports. Review access to the management VLAN first.");
+
+export const crsPortLists = {
+  qos_scheme_precedence: crsList(
+    [
+      "pcp-based",
+      "vlan-based",
+      "protocol-based",
+      "da-based",
+      "sa-based",
+      "dscp-based",
+      "ingress-acl-based",
+    ],
+    "QoS schemes in precedence order",
+  ),
+  pcp_based_qos_drop_precedence_mapping: crsMap("color"),
+  pcp_based_qos_dscp_mapping: crsMap(63),
+  pcp_based_qos_dei_mapping: crsMap(1),
+  pcp_based_qos_pcp_mapping: crsMap(7),
+  pcp_based_qos_priority_mapping: crsMap(15),
+  priority_to_queue: crsMap(7),
+  per_queue_scheduling: z
+    .string()
+    .max(160)
+    .refine((value) => {
+      const queues = value.split(",");
+      return (
+        queues.length <= 8 &&
+        queues.every((entry) => {
+          const match = /^(?:strict-priority|wrr-group[01])(?::(\d{1,3}))?$/.exec(entry);
+          return match && Number(match[1] ?? 0) <= 255;
+        })
+      );
+    }, "Use up to eight queue policies with optional weights of 0..255.")
+    .optional()
+    .describe(
+      "One policy per queue in order. Use strict-priority, wrr-group0 or wrr-group1 with optional :weight (0..255), separated by commas.",
+    ),
+  custom_drop_counter_includes: crsList(
+    [
+      "device-loopback",
+      "fdb-hash-violation",
+      "exceeded-port-learn-limitation",
+      "dynamic-station-move",
+      "static-station-move",
+      "ufdb-source-drop",
+      "host-source-drop",
+      "unknown-host",
+      "ingress-vlan-filtered",
+    ],
+    "Port drop counter flags",
+  ),
+  queue_custom_drop_counter0_includes: queueDrops,
+  queue_custom_drop_counter1_includes: queueDrops,
+  policy_drop_counter_includes: crsList(
+    ["ingress-policing", "ingress-acl", "egress-policing", "egress-acl"],
+    "Policy drop counter flags",
+  ),
+};
 export const crsPortControls = {
+  ...crsPortLists,
+  allow_unicast_loopback: z.boolean().optional(),
+  allow_multicast_loopback: z.boolean().optional(),
+  action_on_static_station_move: z
+    .enum(["forward", "redirect-to-cpu", "copy-to-cpu", "drop"])
+    .optional(),
   ingress_customer_tpid_override: tpid,
   egress_customer_tpid_override: tpid,
   ingress_service_tpid_override: tpid,
@@ -66,7 +190,17 @@ export const crsPortControls = {
   pcp_or_dscp_based_qos_change_pcp: z.boolean().optional(),
   pcp_or_dscp_based_qos_change_dscp: z.boolean().optional(),
 };
+export const crsChipLists = {
+  drop_if_no_vlan_assignment_on_ports: vlanDropPorts,
+  drop_if_invalid_or_src_port_not_member_of_vlan_on_ports: vlanDropPorts,
+};
 export const crsChipControls = {
+  ...crsChipLists,
+  unicast_fdb_timeout: z
+    .string()
+    .refine((value) => routerOSDurationNanos(value) !== null, "Supply a RouterOS duration.")
+    .optional()
+    .describe("Unicast forwarding database timeout, e.g. 5m."),
   bridge_type: z
     .enum(["customer-vid-used-as-lookup-vid", "service-vid-used-as-lookup-vid"])
     .optional(),

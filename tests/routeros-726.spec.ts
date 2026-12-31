@@ -4706,6 +4706,142 @@ test("CRS chip and port fields are discoverable and target one verified row", as
   }
 });
 
+const crsSchedule = [
+  "strict-priority:0",
+  "wrr-group0:1",
+  "wrr-group1:255",
+  ...Array.from({ length: 5 }, () => "strict-priority:0"),
+].join(",");
+test.each([
+  ["qos_scheme_precedence", "pcp-based,da-based", "pcp-based;da-based"],
+  ["pcp_based_qos_drop_precedence_mapping", "0-7:yellow,8-15:red", "8-15:red;0-7:yellow"],
+  [
+    "pcp_based_qos_drop_precedence_mapping",
+    Array.from({ length: 16 }, (_, i) => `${i}:yellow`).join(","),
+    "0-15:yellow",
+  ],
+  ["pcp_based_qos_dscp_mapping", "0-7:25,8-15:63", "0-7:25;8-15:63"],
+  ["pcp_based_qos_dei_mapping", "0-7:0,8-15:1", "0-7:0;8-15:1"],
+  ["pcp_based_qos_pcp_mapping", "0-7:3,8-15:7", "0-7:3;8-15:7"],
+  ["pcp_based_qos_priority_mapping", "0-7:5,8-15:15", "0-7:5;8-15:15"],
+  ["priority_to_queue", "0-1:0,15:7", "0:0;1:0;15:7"],
+  ["per_queue_scheduling", crsSchedule, crsSchedule.replaceAll(",", ";")],
+  [
+    "custom_drop_counter_includes",
+    "static-station-move,device-loopback",
+    "device-loopback;static-station-move",
+  ],
+  ["queue_custom_drop_counter0_includes", "green,queue0", "queue0;green"],
+  ["queue_custom_drop_counter1_includes", "yellow,red,queue7", "queue7;red;yellow"],
+  ["policy_drop_counter_includes", "egress-policing,ingress-acl", "ingress-acl;egress-policing"],
+  ["drop_if_no_vlan_assignment_on_ports", "ether2,ether1", "ether1;ether2"],
+  ["drop_if_invalid_or_src_port_not_member_of_vlan_on_ports", "ether3,ether5", "ether5;ether3"],
+])(
+  "CRS %s supports a typed empty list and verifies the row after writing",
+  async (key, input, reply) => {
+    const chip = key.startsWith("drop_if_");
+    const path = chip ? "/interface ethernet switch" : "/interface ethernet switch port";
+    const field = key.replaceAll("_", "-");
+    const target = chip ? { switch_id: "switch1" } : { port_id: "ether6" };
+    command
+      .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("value=")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`value=${reply}`)
+      .mockResolvedValueOnce("name=fixture");
+    expect(
+      await run(chip ? "update_switch" : "update_switch_port", { ...target, [key]: input }),
+    ).toContain("updated successfully");
+    const calls = command.mock.calls.map(([cmd]) => cmd);
+    expect(calls[1]).toContain(`[${path} get number=*B value-name=${field}]`);
+    expect(calls[2]).toBe(`${path} set ${field}=${input} numbers=*B`);
+    expect(calls[3]).toBe(calls[1]);
+  },
+);
+
+test("CRS verifies the FDB timeout in clock form and retains explicit false for loopback", async () => {
+  for (const result of ["*A", "00:01:00", "", "00:05:00", "name=switch1"])
+    command.mockResolvedValueOnce(result);
+  expect(await run("update_switch", { switch_id: "switch1", unicast_fdb_timeout: "5m" })).toContain(
+    "updated successfully",
+  );
+  for (const result of [
+    "*B",
+    "true",
+    "true",
+    "forward",
+    "",
+    "false",
+    "false",
+    "drop",
+    "name=ether6",
+  ])
+    command.mockResolvedValueOnce(result);
+  expect(
+    await run("update_switch_port", {
+      port_id: "ether6",
+      allow_unicast_loopback: false,
+      allow_multicast_loopback: false,
+      action_on_static_station_move: "drop",
+    }),
+  ).toContain("updated successfully");
+  expect(command.mock.calls[9]?.[0]).toContain(
+    "allow-unicast-loopback=no allow-multicast-loopback=no action-on-static-station-move=drop",
+  );
+});
+test("CRS blocks ambiguous mappings, malformed schedules and unsupported counter flags before I/O", async () => {
+  for (const [key, value] of [
+    ["priority_to_queue", "1:3,1-2:4"],
+    ["priority_to_queue", "3-2:0"],
+    ["priority_to_queue", "16:1"],
+    ["priority_to_queue", "0:8"],
+    ["pcp_based_qos_drop_precedence_mapping", "0-5:1"],
+    ["pcp_based_qos_dscp_mapping", "0:64"],
+    ["pcp_based_qos_dei_mapping", "1:2"],
+    ["pcp_based_qos_pcp_mapping", "1:8"],
+    ["pcp_based_qos_priority_mapping", "0:16"],
+    ["pcp_based_qos_priority_mapping", "0:red"],
+    ["qos_scheme_precedence", "da-based,da-based"],
+    ["per_queue_scheduling", "wrr-group1:256"],
+    ["per_queue_scheduling", "wrr-group2:1"],
+    ["per_queue_scheduling", `${crsSchedule},strict-priority:0`],
+    ["queue_custom_drop_counter0_includes", "queue8"],
+    ["policy_drop_counter_includes", "ingress-acl;print"],
+    ["custom_drop_counter_includes", "unknown-host,"],
+  ] as const)
+    await expect(run("update_switch_port", { port_id: "ether6", [key]: value })).rejects.toThrow();
+  for (const ports of ["ether2,,ether3", "ether2,ether2", "ether3;print", ""])
+    await expect(
+      run("update_switch", { switch_id: "switch1", drop_if_no_vlan_assignment_on_ports: ports }),
+    ).rejects.toThrow();
+  await expect(
+    run("update_switch", { switch_id: "switch1", unicast_fdb_timeout: "oops" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("CRS refuses missing fields and detects a changed queue, range, flag or precedence order", async () => {
+  const change = (patch: Record<string, string>) =>
+    run("update_switch_port", { port_id: "ether6", ...patch });
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("");
+  expect(await change({ priority_to_queue: "0:1", ingress_rate: "5M" })).toContain(
+    "No change sent",
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const [key, input, saved] of [
+    ["qos_scheme_precedence", "da-based,pcp-based", "pcp-based;da-based"],
+    ["priority_to_queue", "0-5:2", "0-4:2"],
+    ["per_queue_scheduling", "strict-priority:0,wrr-group0:5", "wrr-group0:5;strict-priority:0"],
+    ["queue_custom_drop_counter1_includes", "queue0,green", "green;red"],
+  ] as const) {
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("value=")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`value=${saved}`);
+    expect(await change({ [key]: input })).toContain("readback differs");
+  }
+});
+
 test("CRS rejects invalid tag values, unavailable chip features and failed readback", async () => {
   const update = (patch: Record<string, unknown>) =>
     run("update_switch_port", { port_id: "ether6", ...patch });

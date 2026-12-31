@@ -1737,6 +1737,18 @@ Use an independent management connection when changing VLAN lookup, frame filter
 
 The tools read the requested CRS properties on the selected row before sending the change and compare the saved values afterward. A successful readback confirms configuration only. Verify forwarding on the actual hardware.
 
+### Port QoS, schedules and drop counters
+
+For [CRS switch ports](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/), use `update_switch_port` with the exact `port_id`. Check the chip capabilities and existing values before changing forwarding.
+
+- Set `qos_scheme_precedence` in priority order, for example `pcp-based,vlan-based`. For `priority_to_queue`, map priorities 0–15 to queues 0–7. The string `0-3:0,4-7:1` assigns two priority ranges. Keep ranges disjoint.
+- Use `pcp_based_qos_*_mapping` to map PCP/DEI inputs 0–15 to a priority, DSCP, PCP, DEI or drop precedence. Supply the individual field from `describe_routeros_fields`. For example, `pcp_based_qos_dscp_mapping="0-7:25,8-15:50"`.
+- Supply `per_queue_scheduling` in queue order. Each entry takes `strict-priority`, `wrr-group0` or `wrr-group1` and an optional weight from 0 to 255. See [CRS examples](https://manual.mikrotik.com/docs/bridging-and-switching/user-guides/crs1xx-2xx-series-switches-examples/) for an eight-queue configuration.
+- Set `custom_drop_counter_includes` or `policy_drop_counter_includes` to select port or policy drop reasons. For queue counters select colors and queue names independently with `queue_custom_drop_counter0_includes` and `queue_custom_drop_counter1_includes`, for example `red,queue7`. These settings change what the counters measure.
+- Use `allow_unicast_loopback`, `allow_multicast_loopback` and `action_on_static_station_move` only after reviewing the forwarding policy.
+
+For chip-wide VLAN filtering, use `update_switch` with `drop_if_no_vlan_assignment_on_ports` or `drop_if_invalid_or_src_port_not_member_of_vlan_on_ports`. Pass the complete comma-separated membership. `unicast_fdb_timeout` takes a RouterOS duration such as `5m`.
+
 ## Switch counter resets
 
 Use `reset_routeros_counters` with scope `item` for one switch port or rule. Capture the old counters first. Read the device-specific [switch port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/reset-counters/) and [rule](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/reset-counters/) requirements. The tool does not fall back to a switch-wide reset if the chip rejects the selected ID.

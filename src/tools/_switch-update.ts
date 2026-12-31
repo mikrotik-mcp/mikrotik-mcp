@@ -1,4 +1,12 @@
-import { crsPortControls, crsChipControls, switchNumber } from "../core/schema";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import {
+  crsPortControls,
+  crsChipControls,
+  crsPortLists,
+  crsChipLists,
+  crsMapping,
+  switchNumber,
+} from "../core/schema";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
@@ -68,6 +76,40 @@ type SwitchPath = "/interface ethernet switch" | "/interface ethernet switch por
 type Requested = Record<string, number | boolean | string | undefined>;
 const chipNumber = /^(?:[0-9]+|0x[0-9a-f]+)$/i;
 
+/** Preserve the distinction between an empty switch list and an unavailable property. */
+async function switchValue(ctx: ToolContext, read: string, list: boolean) {
+  const script = list
+    ? `:local saved [${read}]; :if (([:typeof $saved]!="nil") && ([:typeof $saved]!="nothing")) do={:put ("value=" . [:tostr $saved])}`
+    : `:put [${read}]`;
+  const raw = (await executeMikrotikCommand(script, ctx).catch(() => "")).trim();
+  if (!list) return raw || undefined;
+  return raw.startsWith("value=") ? raw.slice(6).replaceAll(";", ",") : undefined;
+}
+
+/** Counter flags and VLAN port memberships are sets. Queue schedules and QoS precedence are ordered. */
+function switchMatchesValue(key: string, expected: string, actual: string) {
+  if (expected === actual) return true;
+  if (key === "unicast-fdb-timeout")
+    return routerOSDurationNanos(actual) === routerOSDurationNanos(expected);
+  if (
+    key.endsWith("-counter-includes") ||
+    key.endsWith("-counter0-includes") ||
+    key.endsWith("-counter1-includes") ||
+    key.endsWith("-on-ports")
+  )
+    return expected.split(",").sort().join(",") === actual.split(",").sort().join(",");
+  if (
+    key === "priority-to-queue" ||
+    (key.startsWith("pcp-based-qos-") && key.endsWith("-mapping"))
+  ) {
+    const target = key === "pcp-based-qos-drop-precedence-mapping" ? "color" : 63;
+    return crsMapping(expected, target) === crsMapping(actual, target);
+  }
+  return (
+    chipNumber.test(expected) && chipNumber.test(actual) && Number(actual) === Number(expected)
+  );
+}
+
 export async function applySwitchUpdate(
   ctx: ToolContext,
   path: SwitchPath,
@@ -105,17 +147,22 @@ export async function applySwitchUpdate(
     ctx,
   );
   if (!id) return "Error: Expected a single accessible switch row.";
-  const checks: [string, string, z.ZodType | undefined][] = [];
+  const checks = [];
   for (const [key, value] of Object.entries(requested)) {
     if (value === undefined) continue;
     if (typeof value === "boolean") cmd.bool(key, value);
     else cmd.set(key, value);
     const get = new Cmd(`${path} get`).set("number", id).set("value-name", key);
-    checks.push([`:put [${get.build()}]`, String(value), controls[key.replaceAll("-", "_")]]);
+    const field = key.replaceAll("-", "_");
+    const list = Object.hasOwn(crsPortLists, field) || Object.hasOwn(crsChipLists, field);
+    checks.push({ read: get.build(), key, expected: String(value), spec: controls[field], list });
   }
   // Hardware-specific fields can be absent even on the same RouterOS version.
-  for (const [read, expected, spec] of checks) {
-    const current = (await executeMikrotikCommand(read, ctx).catch(() => "")).trim();
+  for (const { read, expected, spec, list } of checks) {
+    const current = await switchValue(ctx, read, list);
+    if (current === undefined)
+      return "Error: Requested switch setting unavailable on this row. No change sent.";
+    if (list && current === "") continue;
     const available =
       expected === "true" || expected === "false"
         ? current === "true" || current === "false"
@@ -127,16 +174,9 @@ export async function applySwitchUpdate(
   }
   const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
   if (looksLikeError(result)) return "Error: RouterOS rejected the switch update.";
-  for (const [read, expected] of checks) {
-    const current = await executeMikrotikCommand(read, ctx).catch(() => "");
-    // Some chips print the decimal equivalent of a hexadecimal TPID.
-    if (
-      chipNumber.test(expected) &&
-      chipNumber.test(current.trim()) &&
-      Number(current) === Number(expected)
-    )
-      continue;
-    if (current.trim() !== expected)
+  for (const { read, key, expected, list } of checks) {
+    const current = await switchValue(ctx, read, list);
+    if (current === undefined || !switchMatchesValue(key, expected, current))
       return "Error: Switch readback differs or is unavailable. Inspect the row before retrying.";
   }
   const detail = new Cmd(`${path} print detail where`).set(".id", id);

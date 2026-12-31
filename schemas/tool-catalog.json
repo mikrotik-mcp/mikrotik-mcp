@@ -30397,6 +30397,20 @@
             "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
             "type": "boolean"
           },
+          "drop_if_no_vlan_assignment_on_ports": {
+            "description": "Comma-separated switch ports. Review access to the management VLAN first.",
+            "type": "string",
+            "maxLength": 4096
+          },
+          "drop_if_invalid_or_src_port_not_member_of_vlan_on_ports": {
+            "description": "Comma-separated switch ports. Review access to the management VLAN first.",
+            "type": "string",
+            "maxLength": 4096
+          },
+          "unicast_fdb_timeout": {
+            "description": "Unicast forwarding database timeout, e.g. 5m.",
+            "type": "string"
+          },
           "bridge_type": {
             "type": "string",
             "enum": ["customer-vid-used-as-lookup-vid", "service-vid-used-as-lookup-vid"]
@@ -30538,6 +30552,76 @@
           "confirm_l3_offloading": {
             "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
             "type": "boolean"
+          },
+          "qos_scheme_precedence": {
+            "description": "QoS schemes in precedence order. Comma-separated choices from pcp-based, vlan-based, protocol-based, da-based, sa-based, dscp-based, ingress-acl-based.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "pcp_based_qos_drop_precedence_mapping": {
+            "description": "Comma-separated disjoint 0..15 inputs or ranges mapped to green, yellow, red or drop, e.g. 0-7:green,8-15:red.",
+            "type": "string",
+            "maxLength": 207
+          },
+          "pcp_based_qos_dscp_mapping": {
+            "description": "Comma-separated disjoint 0..15 inputs or ranges mapped to 0..63, e.g. 0-7:0,8-15:1.",
+            "type": "string",
+            "maxLength": 207
+          },
+          "pcp_based_qos_dei_mapping": {
+            "description": "Comma-separated disjoint 0..15 inputs or ranges mapped to 0..1, e.g. 0-7:0,8-15:1.",
+            "type": "string",
+            "maxLength": 207
+          },
+          "pcp_based_qos_pcp_mapping": {
+            "description": "Comma-separated disjoint 0..15 inputs or ranges mapped to 0..7, e.g. 0-7:0,8-15:1.",
+            "type": "string",
+            "maxLength": 207
+          },
+          "pcp_based_qos_priority_mapping": {
+            "description": "Comma-separated disjoint 0..15 inputs or ranges mapped to 0..15, e.g. 0-7:0,8-15:1.",
+            "type": "string",
+            "maxLength": 207
+          },
+          "priority_to_queue": {
+            "description": "Comma-separated disjoint 0..15 inputs or ranges mapped to 0..7, e.g. 0-7:0,8-15:1.",
+            "type": "string",
+            "maxLength": 207
+          },
+          "per_queue_scheduling": {
+            "description": "One policy per queue in order. Use strict-priority, wrr-group0 or wrr-group1 with optional :weight (0..255), separated by commas.",
+            "type": "string",
+            "maxLength": 160
+          },
+          "custom_drop_counter_includes": {
+            "description": "Port drop counter flags. Comma-separated choices from device-loopback, fdb-hash-violation, exceeded-port-learn-limitation, dynamic-station-move, static-station-move, ufdb-source-drop, host-source-drop, unknown-host, ingress-vlan-filtered.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "queue_custom_drop_counter0_includes": {
+            "description": "Queue drop counter flags. Comma-separated choices from red, yellow, green, queue0, queue1, queue2, queue3, queue4, queue5, queue6, queue7.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "queue_custom_drop_counter1_includes": {
+            "description": "Queue drop counter flags. Comma-separated choices from red, yellow, green, queue0, queue1, queue2, queue3, queue4, queue5, queue6, queue7.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "policy_drop_counter_includes": {
+            "description": "Policy drop counter flags. Comma-separated choices from ingress-policing, ingress-acl, egress-policing, egress-acl.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "allow_unicast_loopback": {
+            "type": "boolean"
+          },
+          "allow_multicast_loopback": {
+            "type": "boolean"
+          },
+          "action_on_static_station_move": {
+            "type": "string",
+            "enum": ["forward", "redirect-to-cpu", "copy-to-cpu", "drop"]
           },
           "ingress_customer_tpid_override": {
             "description": "16-bit VLAN tag protocol identifier, e.g. 0x8100.",
