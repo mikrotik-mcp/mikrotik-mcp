@@ -52,10 +52,7 @@ export const wolTools: ToolModule = [
         guard = `:if ([:len [${route.build()}]]=0)`;
       }
       const write = new Cmd(guard).raw('do={ :put "missing" } else={');
-      if (a.as_value)
-        write.raw(
-          `:local receipt [${wake.build()} as-value]; :put ([:typeof $receipt].":".[:len $receipt])`,
-        );
+      if (a.as_value) write.raw(wake.receiptShape());
       else write.raw(`${wake.build()}; :put "accepted"`);
       const result = (await executeMikrotikCommand(write.raw("}").build(), ctx)).trim();
       if (looksLikeError(result)) return "Error: RouterOS rejected the Wake-on-LAN request.";

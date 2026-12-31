@@ -236,9 +236,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "name output-width once duration interval freeze-frame-interval as-value without-paging append",
   "/tool/dns-update": "dns-server zone name address key-name key ttl",
   "/tool/e-mail/send":
-    "server port to cc from subject body file user password tls certificate-verification tls-version",
+    "server port to cc from subject body file user password tls certificate-verification tls-version as-value",
   "/tool/profile": "cpu duration freeze-frame-interval as-value without-paging",
-  "/tool/sms/send": "port channel phone-number smsc message type status-report-request",
+  "/tool/sms/send": "port channel phone-number smsc message type status-report-request as-value",
   "/tool/wol": "as-value interface mac",
   "/user-manager/database/load": "name",
   "/user-manager/database/migrate-legacy-db": "database-path overwrite",

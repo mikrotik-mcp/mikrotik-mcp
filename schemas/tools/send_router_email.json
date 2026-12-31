@@ -5,7 +5,11 @@
   "properties": {
     "to": {
       "type": "string",
-      "description": "Recipient e-mail address"
+      "description": "Recipient e-mail address or comma-separated addresses"
+    },
+    "as_value": {
+      "description": "Return [] after the native empty receipt and router-wide SMTP success. This cannot confirm inbox delivery.",
+      "type": "boolean"
     },
     "subject": {
       "type": "string",

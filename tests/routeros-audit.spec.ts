@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { redactSecrets } from "../src/utils/redact-secrets";
-import { redact, redactAuditText } from "../src/observability/event";
+import { auditArguments, auditOutput, redact, redactAuditText } from "../src/observability/event";
+import { bindings } from "../src/tools/operations/coverage";
 import { z } from "zod";
 import { moduleCatalog } from "../src/tools";
 import type { ToolContext } from "../src/core/context";
@@ -1976,6 +1977,70 @@ test("Wake-on-LAN rejects invalid station addresses and never turns a blank inte
     expect(() => parse("wake_on_lan", { mac: "02:00:00:00:00:05", interface: iface })).toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+
+test("e-mail checks router status after one submission even with an empty native receipt", async () => {
+  const args = { to: "lab@example.test", subject: "private", as_value: true };
+  const send = () => run("send_router_email", args);
+  command
+    .mockResolvedValueOnce("array:0\r\nsucceeded")
+    .mockResolvedValueOnce("array:0\nfailed")
+    .mockResolvedValueOnce("array:0\nin-progress")
+    .mockResolvedValueOnce("busy")
+    .mockResolvedValueOnce("array:1\nsucceeded")
+    .mockRejectedValueOnce(new Error("failure: private"));
+  expect(await send()).toBe("[]");
+  expect(await send()).toContain("Failed to send e-mail");
+  expect(await send()).toContain("unconfirmed");
+  expect(await send()).toContain("No message submitted");
+  expect(await send()).toContain("unconfirmed");
+  expect(await send()).toBe("Failed to send e-mail. Check SMTP settings and router logs.");
+  expect(command).toHaveBeenCalledTimes(6);
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd.match(/\/tool e-mail send/g)).toHaveLength(1);
+  expect(cmd).toContain("subject=private as-value]");
+  expect(cmd.indexOf("get last-status")).toBeLessThan(cmd.indexOf("e-mail send"));
+  expect(cmd).toContain(":delay 200ms; :set outcome [/tool e-mail get last-status]");
+  command.mockResolvedValueOnce("failed");
+  expect(await run("send_router_email", { ...args, as_value: false })).toContain("Failed");
+});
+
+test("SMS exposes only the empty receipt or a numeric modem rejection without resubmitting", async () => {
+  const send = () =>
+    run("send_sms", { port: "serial1", phone_number: "+123", message: "private", as_value: true });
+  command
+    .mockResolvedValueOnce("array:0")
+    .mockResolvedValueOnce("array:1")
+    .mockRejectedValueOnce(new Error("failure: +CMS ERROR: 500 private"))
+    .mockRejectedValueOnce(new Error("timeout private"));
+  expect(await send()).toBe("[]");
+  expect(issued()).toContain("message=private as-value]");
+  expect(issued()).not.toContain(":serialize");
+  expect(await send()).toContain("unconfirmed");
+  expect(await send()).toBe("Failed to send SMS: +CMS ERROR: 500");
+  expect(await send()).toBe("Error: SMS submission unconfirmed. Check the modem before retrying.");
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
+test.each([
+  [
+    "/tool/e-mail/send",
+    "send_router_email",
+    { to: "private@example.test", subject: "private", body: "private" },
+  ],
+  ["/tool/sms/send", "send_sms", { phone_number: "private", message: "private" }],
+] as const)(
+  "%s maps as-value and keeps recipients and messages out of activity history",
+  (path, name, args) => {
+    expect(bindings(path, []).find((row) => row.tool === name)?.fields).toContain("as-value");
+    for (const [tool, input] of [
+      [name, args],
+      ["invoke_tool", { name, arguments: args }],
+    ] as const) {
+      expect(JSON.stringify(auditArguments(tool, input, false))).not.toContain("private");
+      expect(auditOutput(tool, input, "sent to private", false)).not.toContain("private");
+    }
+  },
+);
 
 test("Wake-on-LAN binds Ethernet to the exact running port in the same command", async () => {
   const mac = "02:aB:CD:ef:12:34";

@@ -7,6 +7,10 @@
       "type": "string",
       "description": "LTE/modem port, e.g. 'lte1'"
     },
+    "as_value": {
+      "description": "Return the native empty receipt [] after modem acceptance. This cannot confirm recipient delivery.",
+      "type": "boolean"
+    },
     "phone_number": {
       "type": "string",
       "description": "Destination phone number"

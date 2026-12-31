@@ -76738,7 +76738,11 @@
         "properties": {
           "to": {
             "type": "string",
-            "description": "Recipient e-mail address"
+            "description": "Recipient e-mail address or comma-separated addresses"
+          },
+          "as_value": {
+            "description": "Return [] after the native empty receipt and router-wide SMTP success. This cannot confirm inbox delivery.",
+            "type": "boolean"
           },
           "subject": {
             "type": "string",
@@ -78927,6 +78931,10 @@
           "port": {
             "type": "string",
             "description": "LTE/modem port, e.g. 'lte1'"
+          },
+          "as_value": {
+            "description": "Return the native empty receipt [] after modem acceptance. This cannot confirm recipient delivery.",
+            "type": "boolean"
           },
           "phone_number": {
             "type": "string",

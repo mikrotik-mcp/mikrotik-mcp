@@ -102,6 +102,12 @@ export const smsTools: ToolModule = [
       "replies use list_sms_inbox.",
     inputSchema: {
       port: z.string().describe("LTE/modem port, e.g. 'lte1'"),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return the native empty receipt [] after modem acceptance. This cannot confirm recipient delivery.",
+        ),
       phone_number: z.string().describe("Destination phone number"),
       message: z.string().describe("Message text"),
       type: z
@@ -113,7 +119,7 @@ export const smsTools: ToolModule = [
       channel: z.number().int().min(0).optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Sending SMS via ${a.port} to ${a.phone_number}`);
+      ctx.info("Sending SMS through the router modem");
       const cmd = new Cmd("/tool sms send")
         .set("port", a.port)
         .set("phone-number", a.phone_number)
@@ -121,11 +127,23 @@ export const smsTools: ToolModule = [
         .opt("type", a.type)
         .bool("status-report-request", a.status_report_request)
         .opt("smsc", a.smsc)
-        .opt("channel", a.channel)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to send SMS: ${result}`;
-      return `SMS sent to ${a.phone_number}.`;
+        .opt("channel", a.channel);
+      const uncertain = "Error: SMS submission unconfirmed. Check the modem before retrying.";
+      let result: string;
+      try {
+        result = (
+          await executeMikrotikCommand(a.as_value ? cmd.receiptShape() : cmd.build(), ctx)
+        ).trim();
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes("failure:")) return uncertain;
+        result = error.message;
+      }
+      if (looksLikeError(result)) {
+        const code = result.match(/failure: (\+CMS ERROR: \d{1,4})\b/)?.[1];
+        return code ? `Failed to send SMS: ${code}` : "Failed to send SMS. Check the modem.";
+      }
+      if (result !== (a.as_value ? "array:0" : "")) return uncertain;
+      return a.as_value ? "[]" : `SMS sent to ${a.phone_number}.`;
     },
   }),
 

@@ -350,6 +350,11 @@ export class Cmd {
     return this.parts.join(" ");
   }
 
+  /** Check a write's native as-value receipt without transferring its contents, including on v6. */
+  receiptShape(): string {
+    return `:local receipt [${this.build()} as-value]; :put ([:typeof $receipt].":".[:len $receipt])`;
+  }
+
   /** Ask RouterOS to serialize this command's result, preserving string-valued fields on request. */
   jsonResult(preserveStrings = false): string {
     const prefix = preserveStrings

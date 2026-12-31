@@ -725,6 +725,14 @@ In `update_web_proxy`, use a comma-separated list for multiple ports. Cache size
 
 For `move_web_proxy_access_rule`, `move_filter_rule` and `move_ipv6_filter_rule`, `destination` is the final zero-based position across the entire table. To put the first of three rules last, select the first rule by its stable ID and use destination 2. The tools read the order back after moving the rule.
 
+## Send an e-mail or SMS once
+
+For [router e-mail](https://manual.mikrotik.com/docs/cli-reference/tool/e-mail/send/), pass the recipient list in `to` and supply `subject`. Review all attachments and recipients, including `cc`. The router can accept a command before SMTP rejects an address. `send_router_email` checks the shared `last-status` before sending, skips a busy router and checks again for up to two seconds after the command returns. Other senders can change that status. Avoid concurrent mail jobs when checking a specific submission.
+
+For [SMS](https://manual.mikrotik.com/docs/cli-reference/tool/sms/send/), supply `port`, `phone_number` and `message` to `send_sms`. Request a carrier report with `status_report_request=true` when the modem supports it.
+
+Both tools accept `as_value=true` for RouterOS `as-value`. An empty array (`[]`) indicates an empty command receipt, with SMTP success also checked for e-mail. Recipient delivery remains unverified. When the result is uncertain, check the router logs or the modem before retrying. Neither tool automatically resends. The activity history omits outbound message arguments and responses.
+
 ## Wake a device on its LAN
 
 For [Wake-on-LAN](https://manual.mikrotik.com/docs/cli-reference/tool/wol/), call `wake_on_lan` with the target adapter's unicast MAC and the exact name or stable ID of the running interface on its LAN.

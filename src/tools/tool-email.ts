@@ -84,7 +84,13 @@ export const emailTools: ToolModule = [
       "Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured " +
       "or overridden SMTP settings. Attach only reviewed files. Per-message credentials require both user and password with explicit TLS and certificate verification (defaults to yes for credentials).",
     inputSchema: {
-      to: z.string().describe("Recipient e-mail address"),
+      to: z.string().describe("Recipient e-mail address or comma-separated addresses"),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return [] after the native empty receipt and router-wide SMTP success. This cannot confirm inbox delivery.",
+        ),
       subject: z.string().describe("E-mail subject"),
       body: z.string().optional().describe("Message body"),
       cc: z.string().optional(),
@@ -121,15 +127,31 @@ export const emailTools: ToolModule = [
         .opt("tls-version", a.tls_version)
         .opt("certificate-verification", a.certificate_verification ?? (auth ? "yes" : undefined))
         .opt("user", a.user)
-        .opt("password", a.password)
-        .build();
+        .opt("password", a.password);
+      // Older RouterOS can return [] before SMTP rejects the recipient. Poll only the shared status.
+      const send = new Cmd(
+        ':if ([/tool e-mail get last-status]="in-progress") do={ :put "busy" } else={',
+      )
+        .raw(a.as_value ? cmd.receiptShape() : cmd.build())
+        .raw("; :local outcome [/tool e-mail get last-status];")
+        .raw(
+          ':for i from=1 to=10 do={ :if ($outcome="in-progress") do={ :delay 200ms; :set outcome [/tool e-mail get last-status] } };',
+        )
+        .raw(":put $outcome }");
+      const uncertain = "Error: E-mail delivery unconfirmed. Check router logs before retrying.";
+      const failed = "Failed to send e-mail. Check SMTP settings and router logs.";
       try {
-        const result = await executeMikrotikCommand(cmd, ctx);
-        if (looksLikeError(result))
-          return "Failed to send e-mail. Check SMTP settings and router logs.";
-        return `E-mail queued/sent to '${a.to}'.`;
-      } catch {
-        return "Error: E-mail delivery unconfirmed. Check router logs before retrying.";
+        const result = (await executeMikrotikCommand(send.build(), ctx))
+          .trim()
+          .replaceAll("\r\n", "\n");
+        if (result === "busy") return "Error: Another e-mail is in progress. No message submitted.";
+        if (looksLikeError(result) || result.split("\n").at(-1) === "failed") return failed;
+        if (result !== (a.as_value ? "array:0\nsucceeded" : "succeeded")) return uncertain;
+        return a.as_value
+          ? "[]"
+          : `E-mail queued for '${a.to}'. Router reports SMTP success. Inbox delivery unverified.`;
+      } catch (error) {
+        return error instanceof Error && error.message.includes("failure:") ? failed : uncertain;
       }
     },
   }),

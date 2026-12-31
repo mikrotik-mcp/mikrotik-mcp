@@ -41,18 +41,19 @@ Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups,
 
 Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured or overridden SMTP settings. Attach only reviewed files. Per-message credentials require both user and password with explicit TLS and certificate verification (defaults to yes for credentials).
 
-| Parameter                  | Required | Definition                                                                   |
-| -------------------------- | -------- | ---------------------------------------------------------------------------- |
-| `to`                       | Yes      | Recipient e-mail address `{"type":"string"}`                                 |
-| `subject`                  | Yes      | E-mail subject `{"type":"string"}`                                           |
-| `body`                     | No       | Message body `{"type":"string"}`                                             |
-| `cc`                       | No       | `{"type":"string"}`                                                          |
-| `file`                     | No       | Comma-separated router filenames to attach `{"type":"string"}`               |
-| `from`                     | No       | `{"type":"string"}`                                                          |
-| `server`                   | No       | `{"type":"string"}`                                                          |
-| `port`                     | No       | `{"type":"integer","minimum":1,"maximum":65535}`                             |
-| `certificate_verification` | No       | `{"type":"string","enum":["no","yes","yes-without-crl"]}`                    |
-| `tls_version`              | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}` |
-| `tls`                      | No       | `{"type":"string","enum":["no","yes","starttls"]}`                           |
-| `user`                     | No       | SMTP username `{"type":"string"}`                                            |
-| `password`                 | No       | SMTP password `{"type":"string"}`                                            |
+| Parameter                  | Required | Definition                                                                                                                      |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `to`                       | Yes      | Recipient e-mail address or comma-separated addresses `{"type":"string"}`                                                       |
+| `as_value`                 | No       | Return [] after the native empty receipt and router-wide SMTP success. This cannot confirm inbox delivery. `{"type":"boolean"}` |
+| `subject`                  | Yes      | E-mail subject `{"type":"string"}`                                                                                              |
+| `body`                     | No       | Message body `{"type":"string"}`                                                                                                |
+| `cc`                       | No       | `{"type":"string"}`                                                                                                             |
+| `file`                     | No       | Comma-separated router filenames to attach `{"type":"string"}`                                                                  |
+| `from`                     | No       | `{"type":"string"}`                                                                                                             |
+| `server`                   | No       | `{"type":"string"}`                                                                                                             |
+| `port`                     | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                |
+| `certificate_verification` | No       | `{"type":"string","enum":["no","yes","yes-without-crl"]}`                                                                       |
+| `tls_version`              | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}`                                                    |
+| `tls`                      | No       | `{"type":"string","enum":["no","yes","starttls"]}`                                                                              |
+| `user`                     | No       | SMTP username `{"type":"string"}`                                                                                               |
+| `password`                 | No       | SMTP password `{"type":"string"}`                                                                                               |

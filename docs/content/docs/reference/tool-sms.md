@@ -42,15 +42,16 @@ Configure the SMS tool (`/tool sms set`) — sets the LTE/modem port and recepti
 
 Send an SMS message via the device's LTE/modem interface (`/tool sms send`). Requires port (LTE/modem interface, e.g. 'lte1'), phone_number (destination in international or local format), and message text; optionally accepts smsc (SMS service center number to override the SIM default) and channel. Returns a confirmation string on success. The sending port and defaults are configured via update_sms_settings; to view received replies use list_sms_inbox.
 
-| Parameter               | Required | Definition                                                                            |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------- |
-| `port`                  | Yes      | LTE/modem port, e.g. 'lte1' `{"type":"string"}`                                       |
-| `phone_number`          | Yes      | Destination phone number `{"type":"string"}`                                          |
-| `message`               | Yes      | Message text `{"type":"string"}`                                                      |
-| `type`                  | No       | Message class or USSD request `{"type":"string","enum":["class-1","class-0","ussd"]}` |
-| `status_report_request` | No       | Request a delivery status report `{"type":"boolean"}`                                 |
-| `smsc`                  | No       | SMS service center number `{"type":"string"}`                                         |
-| `channel`               | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                           |
+| Parameter               | Required | Definition                                                                                                              |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `port`                  | Yes      | LTE/modem port, e.g. 'lte1' `{"type":"string"}`                                                                         |
+| `as_value`              | No       | Return the native empty receipt [] after modem acceptance. This cannot confirm recipient delivery. `{"type":"boolean"}` |
+| `phone_number`          | Yes      | Destination phone number `{"type":"string"}`                                                                            |
+| `message`               | Yes      | Message text `{"type":"string"}`                                                                                        |
+| `type`                  | No       | Message class or USSD request `{"type":"string","enum":["class-1","class-0","ussd"]}`                                   |
+| `status_report_request` | No       | Request a delivery status report `{"type":"boolean"}`                                                                   |
+| `smsc`                  | No       | SMS service center number `{"type":"string"}`                                                                           |
+| `channel`               | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                             |
 
 ## list_sms_inbox
 

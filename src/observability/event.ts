@@ -170,6 +170,7 @@ function nestedTool(tool: string, args: unknown) {
 // Invalid fetch arguments may still be audited. Even an otherwise valid path
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
+  if (tool === "send_router_email" || tool === "send_sms") return REDACTED;
   if (tool === "test_ssh_from_device") return REDACTED;
   if (
     tool === "apply_routeros_row_operation" &&
@@ -272,6 +273,8 @@ export function auditArguments(tool: string, args: unknown, broad: boolean): unk
 export function auditOutput(tool: string, args: unknown, output: string, isError: boolean) {
   if (!output) return output;
   const name = nestedTool(tool, args);
+  if (name === "send_router_email" || name === "send_sms")
+    return "Outbound message response omitted from activity history.";
   if (name === "test_ssh_from_device") return "Remote SSH response omitted from activity history.";
   const input =
     name !== tool && args && typeof args === "object" && "arguments" in args

@@ -446,7 +446,7 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
       ),
     ).toContain("587");
 
-    command.mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("succeeded");
     expect(
       await getTool(emailTools, "send_router_email").handler(
         { to: "ops@example.com", subject: "Alert", body: "OK" } as never,
