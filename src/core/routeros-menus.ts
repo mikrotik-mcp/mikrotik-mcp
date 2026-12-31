@@ -3397,6 +3397,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/reboot", "reboot_system"],
   ["/system/routerboard/upgrade", "firmware_post_upgrade"],
   ["/system/shutdown", "shutdown_system"],
+  ["/system/ssh-exec", "test_ssh_from_device"],
   ["/interface/w60g/align", "run_routeros_hardware_task"],
   ["/system/resource/hardware/power-cycle", "run_routeros_hardware_task"],
   ["/system/resource/hardware/reset-overcurrent", "run_routeros_hardware_task"],

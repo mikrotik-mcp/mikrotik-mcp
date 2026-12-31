@@ -1101,6 +1101,26 @@ Preview `reset_routeros_properties` with the exact `menu`, stable `id` and curre
 - For `/user/group`, select an unused custom group outside the AAA default. Repeat its name, skin, comment and complete policy. For example, `"read,test"` grants exactly those permissions. An empty string represents no grants. The preview includes a denial for each omitted right and must match the group's existing policy.
 - For `/special-login`, get the stable ID from `list_special_logins`. Repeat the disabled binding's user, serial port, channel and `disabled=true`. A user can have multiple bindings.
 
+## Run an SSH check from a router
+
+Use `test_ssh_from_device` for [`/system ssh-exec`](https://manual.mikrotik.com/docs/cli-reference/system/ssh-exec/). The router opens the connection to the authorized destination. The default command reads its RouterOS identity. Other commands can change the remote system, so every MCP request needs an audit `reason`.
+
+```json
+{
+  "address": "192.0.2.2",
+  "user": "operator",
+  "src_address": "192.0.2.1",
+  "vrf": "main",
+  "as_value": true,
+  "reason": "Verify the lab router identity from the management network"
+}
+```
+
+- The existing `host` alias still works. For link-local IPv6, use an exact interface suffix such as `fe80::2%ether2`. RouterOS 6 supports only the main table. Use the same IP family for the source and destination.
+- Prefer the router's SSH key. To supply `password`, first pin the server IP with `pin_router_ssh_host` and provide an independently verified `expected_fingerprint`. SHA256 fingerprints with or without the trailing `=` are accepted. Host validation must be enabled without trusted subnet exemptions. Only `false` is accepted for `known_hosts_ignore`. Omit that switch on older versions without host validation.
+- With `as_value`, read `exit-code` and `output`. A RouterOS command can return an error in the output even with a zero shell exit code.
+- To save output on the originating router, give an unused `output_to_file` path under an existing directory. The tool checks file creation. Inspect the file for remote errors because redirected output is absent from the reply. Check both endpoints before retrying an interrupted operation.
+
 ## SSH identities and local accounts
 
 Use `list_users` or `list_user_groups` with `show_ids=true` for the source `.id`. The `active_only` filter on `list_users` matches local accounts with a non-RADIUS session, including the account running the query.

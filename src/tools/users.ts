@@ -7,7 +7,7 @@ import {
   READ,
   DESTRUCTIVE,
 } from "../core/registry";
-import { accountingInterval } from "../core/schema";
+import { accountingInterval, sshFingerprint } from "../core/schema";
 import { inspectPublicKey } from "../ssh/public-key";
 import { projectedRecords } from "./_projected-rows";
 import { addVerifiedRow } from "./_create-rule";
@@ -1170,7 +1170,7 @@ export const userTools: ToolModule = [
         ),
       host: z.union([z.ipv4(), z.ipv6()]),
       public_key: z.string().regex(/^ssh-ed25519 [A-Za-z0-9+/]{68}$/),
-      expected_fingerprint: z.string().regex(/^SHA256:[A-Za-z0-9+/]{43}$/),
+      expected_fingerprint: sshFingerprint,
       confirm_host: z.string(),
       comment: z.string().optional(),
     },

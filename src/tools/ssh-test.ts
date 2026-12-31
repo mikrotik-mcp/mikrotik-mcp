@@ -10,16 +10,22 @@
  *   • test_ssh_from_device — a RouterOS DEVICE connects OUT to a remote host
  *                           using its own SSH client (`/system ssh-exec`).
  *
- * The first two open a real SSH connection from the Node process running this
+ * The first two open a real SSH connection from the Bun process running this
  * MCP server (not via the device command channel); the third runs on the device.
  */
+import { setTimeout as delay } from "node:timers/promises";
+import { isIP } from "node:net";
+import { peerAddress, sshFingerprint } from "../core/schema";
+import { isRouterOS6 } from "../core/routeros-v6";
+import { ordinaryFile, scopedProbe, sshHostChecks } from "./network-tools";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE, READ, defineTool } from "../core/registry";
+import { DANGEROUS, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { getDevice, resolveDeviceName } from "../core/runtime";
 import { parseKeyValues } from "../core/routeros-parse";
-import { Cmd } from "../core/routeros";
+import { Cmd, looksLikeError } from "../core/routeros";
 import { resolveJump, sshOptionsOf } from "../core/transport";
 import { MikroTikSSHClient } from "../ssh/client";
 
@@ -128,38 +134,158 @@ export const sshTestTools: ToolModule = [
   defineTool({
     name: "test_ssh_from_device",
     title: "Test SSH Outbound From a RouterOS Device",
-    annotations: WRITE,
+    annotations: { ...DANGEROUS, openWorldHint: true },
     description:
-      "Tests SSH OUTBOUND FROM a RouterOS device to a remote host using the device's OWN SSH client " +
-      "(`/system ssh-exec`) — i.e. the connection is made BY the router, not by the MCP host. Use this " +
-      "to check whether a router can reach and log into another host over SSH (e.g. a jump path or " +
-      "another router). The router's user must be able to authenticate to the target NON-interactively " +
-      "(a stored key on the router) — a password-only target will prompt and time out. Runs the test " +
-      "`command` on the remote and returns its output. To test the MCP HOST's connection to a device " +
-      "instead, use test_ssh_to_device (configured) or test_ssh_to_host (ad-hoc). Returns the remote " +
-      "command output or the device's error.",
+      "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec. " +
+      "Use the default identity check to test connectivity. A custom command can change the remote host. " +
+      "Prefer a key stored on the router. For password authentication verify and pin the server first with pin_router_ssh_host. " +
+      "For connections from the MCP host use test_ssh_to_device or test_ssh_to_host.",
     inputSchema: {
-      host: z.string().describe("Remote host the ROUTER should SSH to"),
+      address: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Destination IP. Append %interface for link-local IPv6. Supply address or host."),
+      host: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Existing alias for address. Also accepts a host name."),
       port: z.number().int().min(1).max(65535).default(22),
-      user: z.string().describe("Username on the remote host"),
+      user: z.string().trim().min(1).describe("Username on the remote host"),
       command: z
         .string()
+        .min(1)
         .default("/system identity print")
-        .describe("Command to run on the remote host as the connectivity test"),
+        .describe("Remote command. Keep secrets out of the command text."),
+      src_address: peerAddress
+        .optional()
+        .describe("Local source address in the destination IP family."),
+      vrf: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Exact VRF name. RouterOS 6 supports only main."),
+      password: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "Optional remote password. Requires expected_fingerprint and a pinned IP address.",
+        ),
+      expected_fingerprint: sshFingerprint
+        .optional()
+        .describe("Independently verified SHA256 server fingerprint in RouterOS known hosts."),
+      known_hosts_ignore: z
+        .literal(false)
+        .optional()
+        .describe("Host key checks cannot be disabled."),
+      output_to_file: ordinaryFile
+        .optional()
+        .describe(
+          "Save output in a new router file. Check the file before retrying an interrupted operation.",
+        ),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return exit-code and output as structured fields."),
     },
     async handler(a, ctx) {
-      ctx.info(`Testing SSH from this device out to ${a.host}:${a.port} as ${a.user}`);
+      const address = a.address ?? a.host;
+      if (!address || (a.host && a.host !== address))
+        return "Error: Supply one SSH destination in address or host.";
+      const [host = "", zone, ...extra] = address.split("%");
+      const family = isIP(host);
+      if (!family && !z.hostname().safeParse(host).success)
+        return "Error: Invalid SSH destination.";
+      if (
+        extra.length ||
+        (zone !== undefined && (!zone || zone.trim() !== zone || family !== 6)) ||
+        (family === 6 && /^fe[89ab][0-9a-f]:/i.test(host) && !zone)
+      )
+        return "Error: Use %interface with IPv6 only. Link-local addresses require an interface.";
+      if (family && a.src_address && isIP(a.src_address) !== family)
+        return "Error: SSH source and destination IP families must match.";
+      if (a.password && !a.expected_fingerprint)
+        return "Error: Password authentication requires a verified host fingerprint.";
+      if (a.expected_fingerprint && !family)
+        return "Error: Use a pinned IP address with expected_fingerprint.";
+      const legacy = a.vrf ? await isRouterOS6(ctx) : false;
+      if (legacy && a.vrf !== "main") return "Error: RouterOS 6 ssh-exec does not support a VRF.";
+      const checks =
+        a.expected_fingerprint || a.known_hosts_ignore === false
+          ? sshHostChecks(host, a.expected_fingerprint)
+          : [];
+      const file = a.output_to_file;
+      if (file) {
+        const slash = file.lastIndexOf("/");
+        if (slash >= 0) {
+          const parent = new Cmd("/file find where")
+            .set("name", file.slice(0, slash))
+            .raw("and (type=directory or type=disk)");
+          checks.push(`([:len [${parent.build()}]]=1)`);
+        }
+        const dest = new Cmd("/file find where").set("name", file);
+        checks.push(`([:len [${dest.build()}]]=0)`);
+      }
       const cmd = new Cmd("/system ssh-exec")
-        .set("address", a.host)
+        .set("address", address)
         .set("port", a.port)
         .set("user", a.user)
         .set("command", a.command)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      const t = result.trim();
-      if (!t)
-        return `Ran ssh-exec to ${a.host}:${a.port} — no output (the connection may have failed, or the command returned nothing).`;
-      return `SSH-exec FROM this device to ${a.host}:${a.port} (user ${a.user}):\n\n${t}`;
+        .opt("src-address", a.src_address)
+        .opt("vrf", legacy ? undefined : a.vrf)
+        .bool("known-hosts-ignore", a.expected_fingerprint ? false : a.known_hosts_ignore)
+        .opt("password", a.password)
+        .opt("output-to-file", file)
+        .raw("as-value");
+      // A separate first line preserves the shell exit code even without :serialize on RouterOS 6.
+      const probe = new Cmd(`:local reply [${cmd.build()}];`).raw(
+        ':put ($reply->"exit-code"); :put ($reply->"output")',
+      );
+      const request = checks.length
+        ? new Cmd(`:if (${checks.join(" and ")}) do={`)
+            .raw(probe.build())
+            .raw('} else={ :put "guard" }')
+            .build()
+        : probe.build();
+      ctx.info("Testing outbound SSH from this router");
+      try {
+        const result = (
+          await executeMikrotikCommand(scopedProbe(request, zone, a.vrf, legacy), ctx)
+        ).trim();
+        if (result === "guard")
+          return "Error: Check host validation, fingerprint and unused file path. SSH was not run.";
+        if (result.startsWith("error: use the exact")) return `Error: ${result.slice(7)}`;
+        const [code, ...lines] = result.split(/\r?\n/);
+        if (!code || !/^-?\d+$/.test(code))
+          return "Error: SSH returned no output or an invalid exit code. Check the remote state before retrying.";
+        const text = lines.join("\n").trim();
+        const output = redactSecrets(a.password ? text.replaceAll(a.password, "***") : text);
+        if (code !== "0" || looksLikeError(text))
+          return `Error: Remote SSH command failed (exit-code ${code}). ${output}`.trim();
+        if (file) {
+          const check = new Cmd("/file print count-only where")
+            .set("name", file)
+            .raw("and type!=directory and type!=disk")
+            .build();
+          // CHR 7.17 can publish the file late. Never retry the remote command.
+          let count = (await executeMikrotikCommand(check, ctx)).trim();
+          for (let attempt = 0; count === "0" && attempt < 6; attempt++) {
+            await delay(250);
+            count = (await executeMikrotikCommand(check, ctx)).trim();
+          }
+          if (count !== "1")
+            return "Error: SSH returned zero but the output file is unconfirmed. Inspect the router before retrying.";
+        }
+        if (a.as_value) return JSON.stringify({ "exit-code": Number(code), output });
+        return `SSH-exec FROM this device to ${address}:${a.port} (user ${a.user}):\n\n${file ? `Output saved to ${file}. Check the file for remote errors.` : output || "Exit code 0, no output."}`;
+      } catch {
+        return "Error: SSH result unconfirmed. Check host trust, authentication, routing and remote state before retrying.";
+      }
     },
   }),
 ];

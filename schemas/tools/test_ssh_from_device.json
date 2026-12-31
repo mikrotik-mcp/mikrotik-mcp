@@ -3,9 +3,15 @@
   "title": "test_ssh_from_device",
   "type": "object",
   "properties": {
-    "host": {
+    "address": {
+      "description": "Destination IP. Append %interface for link-local IPv6. Supply address or host.",
       "type": "string",
-      "description": "Remote host the ROUTER should SSH to"
+      "minLength": 1
+    },
+    "host": {
+      "description": "Existing alias for address. Also accepts a host name.",
+      "type": "string",
+      "minLength": 1
     },
     "port": {
       "default": 22,
@@ -15,13 +21,65 @@
     },
     "user": {
       "type": "string",
+      "minLength": 1,
       "description": "Username on the remote host"
     },
     "command": {
       "default": "/system identity print",
-      "description": "Command to run on the remote host as the connectivity test",
-      "type": "string"
+      "description": "Remote command. Keep secrets out of the command text.",
+      "type": "string",
+      "minLength": 1
+    },
+    "src_address": {
+      "description": "Local source address in the destination IP family.",
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
+    },
+    "vrf": {
+      "description": "Exact VRF name. RouterOS 6 supports only main.",
+      "type": "string",
+      "minLength": 1
+    },
+    "password": {
+      "description": "Optional remote password. Requires expected_fingerprint and a pinned IP address.",
+      "type": "string",
+      "minLength": 1
+    },
+    "expected_fingerprint": {
+      "description": "Independently verified SHA256 server fingerprint in RouterOS known hosts.",
+      "type": "string",
+      "pattern": "^SHA256:[A-Za-z0-9+/]{43}=?$"
+    },
+    "known_hosts_ignore": {
+      "description": "Host key checks cannot be disabled.",
+      "type": "boolean",
+      "const": false
+    },
+    "output_to_file": {
+      "description": "Save output in a new router file. Check the file before retrying an interrupted operation.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+    },
+    "as_value": {
+      "description": "Return exit-code and output as structured fields.",
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["host", "user"]
+  "required": ["user", "reason"]
 }

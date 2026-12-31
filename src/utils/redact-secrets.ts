@@ -145,6 +145,8 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (text.includes("/system ssh-exec ") && text.includes(" command="))
+    return "/system ssh-exec [remote request omitted]";
   if (text.includes("wg-import") && text.includes("config-string="))
     return "/interface wireguard wg-import [profile omitted]";
   if (/\[Interface\]/i.test(text) && /(?:PrivateKey|PresharedKey)\s*=/i.test(text))

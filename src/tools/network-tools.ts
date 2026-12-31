@@ -18,6 +18,7 @@ import {
   adapterMac,
   dataPath,
   reservedFile,
+  sshFingerprint,
   eventScriptName,
   portNumber,
   tlsVersion,
@@ -708,7 +709,24 @@ const fetchInput = z.object({
     .optional()
     .describe("HTTP/2 requires x86, CHR or ARM64. Use http2-forced to disallow fallback."),
 });
-const ordinaryFile = dataPath.refine(
+/** Require the independently verified server key on router-originated connections. */
+export function sshHostChecks(host: string, fingerprint?: string) {
+  // Trusted subnets exempt the peer even when the per-command ignore switch is off.
+  const checks = [
+    "([/ip ssh get known-hosts-validation]=true)",
+    "([:len [/ip ssh get known-hosts-trusted-subnets]]=0)",
+  ];
+  if (fingerprint) {
+    const pin = new Cmd("/ip ssh known-hosts find where").set("host", host);
+    checks.push(
+      `([:len [${pin.build()}]]=1)`,
+      `([:len [${pin.raw("and").set("fingerprint", fingerprint).build()}]]=1)`,
+    );
+  }
+  return checks;
+}
+
+export const ordinaryFile = dataPath.refine(
   (path) => !reservedFile.test(path) && !path.endsWith("."),
   "Expected an ordinary data file.",
 );
@@ -1753,9 +1771,7 @@ export const networkToolTools: ToolModule = [
       ascii: z.boolean().optional().describe("ASCII transfer for FTP or TFTP. Omit for SFTP."),
       user: httpsRequest.shape.user,
       password: httpsRequest.shape.password,
-      expected_fingerprint: z
-        .string()
-        .regex(/^SHA256:[A-Za-z0-9+/]{43}$/)
+      expected_fingerprint: sshFingerprint
         .optional()
         .describe(
           "Required for SFTP. Independently verified RouterOS known-hosts fingerprint for this server.",
@@ -1802,16 +1818,7 @@ export const networkToolTools: ToolModule = [
       if (a.mode === "sftp") {
         if (!a.expected_fingerprint || !a.user || a.ascii !== undefined || a.acknowledge_plaintext)
           return "Error: SFTP requires credentials and a verified host fingerprint. Omit ASCII and plaintext options.";
-        const pin = new Cmd("/ip ssh known-hosts find where")
-          .set("host", a.address)
-          .raw("and")
-          .set("fingerprint", a.expected_fingerprint);
-        // Trusted subnets bypass validation even when sftp-known-hosts-ignore=no.
-        checks.push(
-          "([/ip ssh get known-hosts-validation]=true)",
-          "([:len [/ip ssh get known-hosts-trusted-subnets]]=0)",
-          `([:len [${pin.build()}]]=1)`,
-        );
+        checks.push(...sshHostChecks(a.address, a.expected_fingerprint));
       } else if (
         !a.acknowledge_plaintext ||
         a.expected_fingerprint ||

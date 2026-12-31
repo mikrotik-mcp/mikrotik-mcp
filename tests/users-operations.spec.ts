@@ -159,7 +159,13 @@ test("known hosts checks the wire type and SHA256 fingerprint before any I/O", a
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce("1");
   expect(await run("pin_router_ssh_host", input)).toMatch(/^Error/);
-  expect(await run("pin_router_ssh_host", { ...input, comment: "lab pin" })).toContain("verified");
+  expect(
+    await run("pin_router_ssh_host", {
+      ...input,
+      expected_fingerprint: `${input.expected_fingerprint}=`,
+      comment: "lab pin",
+    }),
+  ).toContain("verified");
   expect(command.mock.calls[2]?.[0]).toContain('comment="lab pin"');
   expect(command.mock.calls[2]?.[0]).toContain("/ip ssh known-hosts add host=192.0.2.1");
   expect(command.mock.calls[3]?.[0]).toContain("fingerprint=");

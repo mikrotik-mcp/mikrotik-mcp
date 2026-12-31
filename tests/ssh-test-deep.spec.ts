@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
 import { sshTestTools } from "../src/tools/ssh-test";
 
 const mocks = vi.hoisted(() => ({
@@ -31,6 +32,9 @@ vi.mock("../src/core/runtime", async (importOriginal) => ({
 vi.mock("../src/core/transport", () => ({
   resolveJump: mocks.resolveJump,
   sshOptionsOf: mocks.sshOptions,
+}));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version: { major: 7, minor: 26 } }),
 }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: mocks.command }));
 const ctx = { device: "lab", info: vi.fn() };
@@ -85,12 +89,86 @@ test("ad-hoc probe reports auth failure and command failure while always disconn
 });
 
 test("router-originated probe builds ssh-exec and distinguishes empty output", async () => {
-  mocks.command.mockResolvedValueOnce("  ").mockResolvedValueOnce("name=remote\n");
+  mocks.command.mockResolvedValueOnce("  ").mockResolvedValueOnce("0\r\nname=remote\n");
   const args = { host: "192.0.2.9", port: 22, user: "operator", command: "/system identity print" };
   expect(await call("test_ssh_from_device", args)).toContain("no output");
   expect(await call("test_ssh_from_device", args)).toContain("name=remote");
-  expect(mocks.command.mock.calls[0][0]).toBe(
+  expect(mocks.command.mock.calls[0][0]).toContain(
     '/system ssh-exec address=192.0.2.9 port=22 user=operator command="/system identity print"',
   );
   expect(mocks.connect).not.toHaveBeenCalled();
+});
+
+const outbound = sshTestTools.find((t) => t.name === "test_ssh_from_device")!;
+const check = async (input: Record<string, unknown>) =>
+  call(outbound.name, z.object(outbound.inputSchema!).parse({ user: "operator", ...input }));
+const address = "192.0.2.2";
+const fp = `SHA256:${"A".repeat(43)}`;
+test("ssh-exec checks the actual route, pin and destination file before sending", async () => {
+  mocks.command
+    .mockResolvedValueOnce("0\r\n")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1");
+  expect(
+    await check({
+      address,
+      vrf: "blue",
+      src_address: "192.0.2.1",
+      password: "secret",
+      expected_fingerprint: `${fp}=`,
+      output_to_file: "usb/test.txt",
+      as_value: true,
+    }),
+  ).toBe('{"exit-code":0,"output":""}');
+  const raw = mocks.command.mock.calls[0][0];
+  for (const part of [
+    '/ip vrf find where name="blue"',
+    "known-hosts-validation]=true",
+    "known-hosts-trusted-subnets]]=0",
+    `host=192.0.2.2 and fingerprint=${fp}`,
+    "name=usb and (type=directory or type=disk)",
+    "name=usb/test.txt]]=0",
+    "src-address=192.0.2.1 vrf=blue known-hosts-ignore=no password=secret output-to-file=usb/test.txt as-value",
+  ])
+    expect(raw).toContain(part);
+  expect(raw).not.toContain(`${fp}=`);
+  const lookup =
+    "/file print count-only where name=usb/test.txt and type!=directory and type!=disk";
+  expect(mocks.command.mock.calls.slice(1).map(([cmd]) => cmd)).toEqual([lookup, lookup]);
+});
+test("ssh-exec distinguishes router output errors from the shell exit code", async () => {
+  mocks.command
+    .mockResolvedValueOnce("0\r\ninput does not match any value of value-name")
+    .mockResolvedValueOnce("1\nother")
+    .mockResolvedValueOnce("0\r\nname: labpeer\r\n")
+    .mockRejectedValueOnce(new Error("private diagnostic"));
+  for (const code of [0, 1])
+    expect(await check({ address })).toContain(`failed (exit-code ${code})`);
+  expect(await check({ address: "fe80::2%guest LAN", as_value: true })).toBe(
+    '{"exit-code":0,"output":"name: labpeer"}',
+  );
+  expect(mocks.command.mock.calls[2][0]).toContain('/interface find where name="guest LAN"');
+  expect(await check({ address })).toMatch(/^Error: SSH result unconfirmed/);
+});
+test("ssh-exec refuses ambiguous or unverified inputs without connecting", async () => {
+  for (const bad of [
+    {},
+    { address, host: "192.0.2.3" },
+    { address, src_address: "::1" },
+    { address: "fe80::2" },
+    { address: "192.0.2.2%lan" },
+    { address: "::1%lan%wan" },
+    { address, password: "secret" },
+    { host: "router.test", expected_fingerprint: fp },
+  ])
+    expect(await check(bad)).toMatch(/^Error:/);
+  for (const bad of [
+    { known_hosts_ignore: true },
+    { output_to_file: "../test" },
+    { output_to_file: "payload.auto.rsc" },
+    { src_address: "invalid" },
+    { port: 65536 },
+  ])
+    await expect(check({ address, ...bad })).rejects.toThrow();
+  expect(mocks.command).not.toHaveBeenCalled();
 });

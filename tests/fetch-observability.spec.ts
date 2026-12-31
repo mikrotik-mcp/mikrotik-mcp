@@ -89,3 +89,21 @@ test.each([true, false])("omits confirmed HTTPS request data even when broad=%s"
     "/tool fetch [request omitted]",
   );
 });
+
+test.each([true, false])(
+  "omits SSH inputs and replies from direct and gateway history with broad=%s",
+  (broad) => {
+    const name = "test_ssh_from_device";
+    const input = { password: "private", command: "private", output_to_file: "private" };
+    const args = { name, arguments: input };
+    expect(auditArguments(name, input, broad)).toBe(REDACTED);
+    expect(auditArguments("invoke_tool", args, broad)).toEqual({ name, arguments: REDACTED });
+    for (const error of [true, false]) {
+      expect(auditOutput(name, input, "private", error)).not.toContain("private");
+      expect(auditOutput("invoke_tool", args, "private", error)).not.toContain("private");
+    }
+    expect(redactSecrets('/system ssh-exec address=192.0.2.2 command="private"')).not.toContain(
+      "private",
+    );
+  },
+);

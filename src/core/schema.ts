@@ -997,6 +997,12 @@ export const confirmScripts = z
   .optional()
   .describe("Confirm that the named scripts have been reviewed for automatic execution.");
 
+// RouterOS host-key-fingerprint includes padding, while known-hosts and OpenSSH omit it.
+export const sshFingerprint = z
+  .string()
+  .regex(/^SHA256:[A-Za-z0-9+/]{43}=?$/)
+  .overwrite((value) => value.replace(/=$/, ""));
+
 export const dataPath = z
   .string()
   .min(1)

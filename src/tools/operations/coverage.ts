@@ -131,6 +131,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf proplist as-value without-paging",
   "/tool/torch":
     "interface src-address dst-address src-address6 dst-address6 mac-protocol ip-protocol port vlan-id dscp cpu duration freeze-frame-interval proplist as-value without-paging",
+  "/system/ssh-exec":
+    "address command user password port known-hosts-ignore src-address vrf output-to-file as-value",
   "/tool/traceroute":
     "address port size dscp do-not-fragment use-dns count max-hops protocol src-address timeout vrf interface duration freeze-frame-interval proplist as-value without-paging",
   "/password": "old-password new-password confirm-new-password",

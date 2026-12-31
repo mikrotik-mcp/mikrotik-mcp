@@ -91,7 +91,7 @@
     "expected_fingerprint": {
       "description": "Required for SFTP. Independently verified RouterOS known-hosts fingerprint for this server.",
       "type": "string",
-      "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"
+      "pattern": "^SHA256:[A-Za-z0-9+/]{43}=?$"
     },
     "sftp_known_hosts_ignore": {
       "description": "SFTP only. Host verification must stay enabled.",

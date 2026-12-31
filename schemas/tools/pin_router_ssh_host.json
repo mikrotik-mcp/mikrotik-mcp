@@ -28,7 +28,7 @@
     },
     "expected_fingerprint": {
       "type": "string",
-      "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"
+      "pattern": "^SHA256:[A-Za-z0-9+/]{43}=?$"
     },
     "confirm_host": {
       "type": "string"
