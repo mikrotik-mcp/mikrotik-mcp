@@ -378,6 +378,18 @@ export function emptyRoutePrint(output: string) {
   );
 }
 
+/** Keep the stable ID first for pool write verification, including inside expansion scripts. */
+export async function poolPrintWithIds(read: string, ctx: ToolContext) {
+  const rows = read.replace(
+    /^(\/ip(?:v6)? pool print(?: brief| detail| terse without-paging)?) show-ids(?= |$)/,
+    "$1 as-value",
+  );
+  if (rows === read || !(await isRouterOS6(ctx))) return read;
+  return new Cmd(
+    `:foreach row in=[${rows}] do={ :put (($row->".id") . " " . [:tostr $row]) }`,
+  ).build();
+}
+
 /** Preserve address IDs by default and keep bounded terse output on the console path. */
 export async function printInventory(
   menu: keyof typeof inventoryLabels,
@@ -407,7 +419,8 @@ export async function printInventory(
     .raw(layout)
     .raw(ids ? "show-ids" : undefined)
     .raw(where.trim());
-  const output = await executeMikrotikCommand(cmd.build(), ctx);
+  const read = await poolPrintWithIds(cmd.build(), ctx);
+  const output = await executeMikrotikCommand(read, ctx);
   const label = inventoryLabels[menu];
   if (hasConsoleError(output)) return `Error: Failed to list ${label}.`;
   if (mdb && isEmpty(output)) return "No bridge multicast database entries found.";
@@ -441,7 +454,9 @@ export async function tersePrint(
   const selection = menu.endsWith(" pool used")
     ? "where .id in [:pick $ids 0 100]"
     : "from=[:pick $ids 0 100]";
-  const cmd = `:do { :local ids [${menu} find${where}]; :if ([:len $ids]>0) do={ ${menu} print terse without-paging${showIds ? " show-ids" : ""} ${selection}${columns} }; :if ([:len $ids]>100) do={:put "# more rows omitted"} }`;
+  const print = `${menu} print terse without-paging${showIds ? " show-ids" : ""} ${selection}${columns}`;
+  const read = await poolPrintWithIds(print, ctx);
+  const cmd = `:do { :local ids [${menu} find${where}]; :if ([:len $ids]>0) do={ ${read} }; :if ([:len $ids]>100) do={:put "# more rows omitted"} }`;
   const raw = await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 });
   if (hasConsoleError(raw)) return "Error: Terse inventory read failed.";
   const clean = redactSecrets(menu === "/container" ? redactContainerText(raw) : raw);

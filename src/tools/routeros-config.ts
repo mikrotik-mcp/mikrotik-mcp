@@ -378,6 +378,7 @@ import {
   isRouterOS7172,
   netwatchEarlyFields,
   missingIoT7172,
+  legacyPools,
   modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
@@ -4027,6 +4028,12 @@ async function applyFields(
   row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (
+    menu === "/ipv6/pool" &&
+    (Object.hasOwn(changes, "from-pool") || unset.includes("from-pool")) &&
+    legacyPools(await routerOSVersion(ctx.device))
+  )
+    return "Error: This RouterOS version lacks from-pool on /ipv6/pool.";
   const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
   if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))
     return `Error: RouterOS 7.17.2 lacks ${missing} on ${menu}.`;

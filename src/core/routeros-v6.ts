@@ -30,6 +30,16 @@ export function isRouterOS7172(v: Awaited<ReturnType<typeof routerOSVersion>>) {
   return v?.major === 7 && v.minor === 17 && v.patch === 2;
 }
 
+/** These builds compare pool references by name and lack the newer pool status fields. */
+export function legacyPools(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return version?.major === 6 || isRouterOS7172(version);
+}
+
+export const missingPoolFields = {
+  "/ip/pool": ["available", "total", "used"],
+  "/ipv6/pool": ["actual-prefix", "from-pool", "inactive"],
+} as const;
+
 // On 7.17.2 RouterOS lacks these IoT arguments in both reads and writes.
 export const missingIoT7172 = {
   "/iot/bluetooth/advertisers": ["legacy", "phy"],

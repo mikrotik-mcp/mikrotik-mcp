@@ -318,9 +318,11 @@ beforeEach(() => {
         (text.includes("/ip traffic-flow target print count-only where .id=") &&
           command.mock.calls.some(([cmd]) => cmd.startsWith("/ip traffic-flow target remove "))) ||
         text.includes("/ip pool used ") ||
-        text.includes("/ip pool print count-only where next-pool=") ||
+        text.includes('/ip pool print count-only where ([:tostr $"next-pool"]=[/ip pool get ') ||
         text.includes("/ip pool print count-only where .id=") ||
-        text.includes("/ip dhcp-server print count-only where address-pool=") ||
+        text.includes(
+          '/ip dhcp-server print count-only where ([:tostr $"address-pool"]=[/ip pool get ',
+        ) ||
         text.includes("/user ssh-keys print count-only where fingerprint=") ||
         text.includes("/user print count-only where group=")
       )
@@ -533,7 +535,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
 test.each(optionalCases)(
   "$name applies valid optional settings within its RouterOS scope",
   async ({ tool, args, menu }) => {
-    if (tool.name.includes("_dot1x_"))
+    if (tool.name.includes("_dot1x_") || tool.name.endsWith("_ipv6_pool"))
       primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });
     const minimalArgs = argsFor(tool.inputSchema!);
     if (!minimalArgs) throw new Error(`No minimal fixture for ${tool.name}`);

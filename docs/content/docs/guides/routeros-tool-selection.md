@@ -992,6 +992,10 @@ CHR 7.25.3 and 7.26rc4 ignore comments on ND interface rows, including disabled 
 
 ## IP pool allocations
 
+On RouterOS 6, pool definitions with IDs show the stable ID followed by named values. The default IPv6 pool view uses detail to keep names visible. Explicit brief output may clip names.
+
+On CHR 6.49.18 and 7.17.2, use `include_used=true` to count IPv4 allocations. These builds lack the `used`, `available` and `total` filters. For IPv6, use `exact_prefix` to match the configured prefix. These builds lack `actual_prefix`, `from_pool` and `inactive`. When checking references on these builds, the tools resolve each pool ID to its current name on the router.
+
 Use `print_mode` on `list_ip_pools`, `list_ipv6_pools` and their two allocation lists for `brief`, `detail`, `terse` or `value-list`. Pool definitions support `show_ids` except in `value-list`. Allocation tables omit IDs in all four layouts. Their terse view uses the first 100 matching IDs internally and caps output at 16 KiB.
 
 For [IPv4 pools](https://manual.mikrotik.com/docs/cli-reference/ip/pool/), use `exact_name`, `exact_ranges`, `next_pool`, `used`, `available` or `total`. Use `include_used=true` with the default layout or detail with IDs. When chaining pools, supply the complete name or stable ID. A pool named `none` makes clearing ambiguous. Rename that pool before clearing the chain.

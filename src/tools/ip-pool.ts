@@ -2,10 +2,11 @@
 import {
   nextPoolError,
   resolveNextPool,
-  referenceCondition,
+  poolCondition,
   resolveSingleRowId,
 } from "./_row-operation";
-import { bridgePrintInput, printInventory } from "./_terse";
+import { bridgePrintInput, printInventory, poolPrintWithIds } from "./_terse";
+import { legacyPools, routerOSVersion } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
 import { addressInterval } from "../core/address-interval";
 import { z } from "zod";
@@ -44,9 +45,14 @@ async function poolResult(
   if (next) {
     read.raw("and");
     if (next === "none") read.switch("next-pool", false);
+    else if (legacyPools(await routerOSVersion(ctx.device)))
+      read.raw(poolCondition("/ip pool", "next-pool", next, true));
     else read.set("next-pool", next);
   }
-  const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
+  const details = await executeMikrotikCommand(
+    await poolPrintWithIds(read.build(), ctx),
+    ctx,
+  ).catch(() => "");
   return readBackUnavailable(details) || details.trim().split(/\s+/, 1)[0] !== id
     ? `Error: IP pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
     : `IP pool ${action} successfully (.id=${id}):\n\n${details}`;
@@ -138,16 +144,22 @@ export const ipPoolTools: ToolModule = [
       if (a.ranges_filter) filters.push(`ranges~${quoted(a.ranges_filter)}`);
       if (a.exact_ranges && a.ranges_filter) return "Error: Choose exact_ranges or ranges_filter.";
       if (a.exact_ranges) filters.push(`ranges=${quoted(a.exact_ranges)}`);
-      if (a.next_pool) filters.push(referenceCondition("next-pool", a.next_pool));
+      const legacy = legacyPools(await routerOSVersion(ctx.device));
+      if (a.next_pool) filters.push(poolCondition("/ip pool", "next-pool", a.next_pool, legacy));
       for (const field of ["available", "total", "used"] as const) {
-        if (a[field] !== undefined) filters.push(`${field}=${a[field]}`);
+        if (a[field] === undefined) continue;
+        if (legacy)
+          return `Error: This RouterOS version lacks the ${field} filter. Use include_used for allocation counts.`;
+        filters.push(`${field}=${a[field]}`);
       }
       if (!a.include_used) return printInventory("/ip pool", filters, a, ctx);
       if ((a.print_mode && a.print_mode !== "detail") || a.show_ids === false)
         return "Error: include_used requires detail with IDs. Omit include_used for other layouts.";
       const where = whereClause(filters);
+      const print = await poolPrintWithIds("/ip pool print detail show-ids from=$id", ctx);
+      const usage = legacy ? '([:tostr $"pool"]=[/ip pool get $id name])' : "pool=$id";
       const cmd = new Cmd(
-        `:foreach id in=[/ip pool find${where}] do={ /ip pool print detail show-ids from=$id; :put ("      used-addresses=" . [:len [/ip pool used find where pool=$id]]) }`,
+        `:foreach id in=[/ip pool find${where}] do={ ${print}; :put ("      used-addresses=" . [:len [/ip pool used find where ${usage}]]) }`,
       );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: IP pool listing failed.";
@@ -177,7 +189,7 @@ export const ipPoolTools: ToolModule = [
       if (isEmpty(result)) return `IP pool '${a.name}' not found.`;
 
       const usedCount = await executeMikrotikCommand(
-        `/ip pool used print count-only where ${referenceCondition("pool", a.name)}`,
+        `/ip pool used print count-only where ${poolCondition("/ip pool", "pool", a.name, legacyPools(await routerOSVersion(ctx.device)))}`,
         ctx,
       );
       if (/^\d+$/.test(usedCount.trim())) {
@@ -260,12 +272,15 @@ export const ipPoolTools: ToolModule = [
       ctx.info(`Removing IP pool: name=${a.name}`);
       const id = await resolveSingleRowId("/ip pool", "name", a.name, undefined, ctx);
       if (!id) return `IP pool '${a.name}' not found or ambiguous. No changes made.`;
+      const legacy = legacyPools(await routerOSVersion(ctx.device));
       for (const [menu, key, reason] of [
         ["/ip pool used", "pool", "addresses are currently in use"],
         ["/ip dhcp-server", "address-pool", "DHCP server(s) reference it"],
         ["/ip pool", "next-pool", "other pool(s) reference it as next-pool"],
       ] as const) {
-        const check = new Cmd(`${menu} print count-only where`).set(key, id);
+        const check = new Cmd(`${menu} print count-only where`);
+        if (legacy) check.raw(poolCondition("/ip pool", key, id, true));
+        else check.set(key, id);
         const count = (await executeMikrotikCommand(check.build(), ctx)).trim();
         if (!/^\d+$/.test(count))
           return "Error: Pool usage could not be verified. No changes made.";
@@ -315,7 +330,15 @@ export const ipPoolTools: ToolModule = [
       ctx.info(`Listing used IP pool addresses: pool=${a.pool_name}, address=${a.address_filter}`);
       if (a.exact_info && a.info_filter) return "Error: Choose exact_info or info_filter.";
       const filters: string[] = [];
-      if (a.pool_name) filters.push(referenceCondition("pool", a.pool_name));
+      if (a.pool_name)
+        filters.push(
+          poolCondition(
+            "/ip pool",
+            "pool",
+            a.pool_name,
+            legacyPools(await routerOSVersion(ctx.device)),
+          ),
+        );
       if (a.exact_info) filters.push(`info=${quoted(a.exact_info)}`);
       if (a.exact_address && a.address_filter)
         return "Error: Choose exact_address or address_filter.";
@@ -361,9 +384,10 @@ export const ipPoolTools: ToolModule = [
       if (!ranges.every((v) => addressInterval(v, 4)))
         return "Error: Supply IPv4 addresses, CIDRs or ordered ranges.";
       const find = new Cmd("/ip pool find where").set("name", a.name);
+      const print = await poolPrintWithIds("/ip pool print detail show-ids from=$ids", ctx);
       // Display text wraps ranges and can contain a misleading ranges= in comments.
       const cmd = new Cmd(
-        `:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :local old [/ip pool get $ids ranges]; :if ([:typeof $old]="array" && [:len $old]>0) do={ :local merged ($old,[:toarray ${quoted(ranges.join(","))}]); /ip pool set numbers=$ids ranges=$merged; :if ([:len [/ip pool get $ids ranges]]=[:len $merged]) do={ :put "expanded"; /ip pool print detail show-ids from=$ids } } } else={ :put "missing" }`,
+        `:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :local old [/ip pool get $ids ranges]; :if ([:typeof $old]="array" && [:len $old]>0) do={ :local merged ($old,[:toarray ${quoted(ranges.join(","))}]); /ip pool set numbers=$ids ranges=$merged; :if ([:len [/ip pool get $ids ranges]]=[:len $merged]) do={ :put "expanded"; ${print} } } } else={ :put "missing" }`,
       );
       const reply = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
       if (reply === "missing") return `IP pool '${a.name}' not found.`;

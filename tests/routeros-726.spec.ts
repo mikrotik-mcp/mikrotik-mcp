@@ -11273,6 +11273,105 @@ test.each([
     expect(command.mock.lastCall?.[0]).toContain(`([:tostr $"${field}"]${op}"Back")`);
   }
 });
+test("RouterOS 6 verifies the actual pool ID and keeps terse and expansion reads bounded", async () => {
+  version.major = 6;
+  try {
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*F .id=*F;name=lab");
+    expect(await run("create_ip_pool", { name: "lab", ranges: "192.0.2.1" })).toContain("success");
+    expect(command.mock.lastCall?.[0]).toContain(
+      "/ip pool print detail as-value where .id=*F and name=lab",
+    );
+    command.mockResolvedValueOnce("*B").mockResolvedValueOnce("*C .id=*C;name=lab");
+    expect(await run("update_ipv6_pool", { name: "lab", prefix_length: 64 })).toContain(
+      "unverified",
+    );
+    expect(command.mock.lastCall?.[0]).toContain(
+      "/ipv6 pool print detail as-value where .id=*B and name=lab and prefix-length=64",
+    );
+    for (const print_mode of ["brief", "detail", "terse"]) {
+      await run("list_ipv6_pools", { print_mode, show_ids: true, exact_name: "show-ids" });
+      const read = command.mock.lastCall![0];
+      expect(read).toContain('name="show-ids"');
+      expect(read).toContain('($row->".id")');
+      if (print_mode === "terse") expect(read).toContain("as-value from=[:pick $ids 0 100]");
+    }
+    await run("list_ipv6_pools", {});
+    expect(command.mock.lastCall?.[0]).toBe("/ipv6 pool print detail");
+    await run("list_ip_pools", { include_used: true });
+    expect(command.mock.lastCall?.[0]).toContain("print detail as-value from=$id]");
+    expect(command.mock.lastCall?.[0]).toContain('[:tostr $"pool"]=[/ip pool get $id name]');
+    command.mockResolvedValueOnce("expanded\r\n*F .id=*F;name=lab");
+    expect(await run("expand_ip_pool", { name: "lab", additional_ranges: "192.0.2.2" })).toContain(
+      "success",
+    );
+    expect(command.mock.lastCall?.[0]).toContain("print detail as-value from=$ids]");
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("7.17.2 checks pool references by the current name of the pinned ID before removal", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1");
+  expect(await run("remove_ip_pool", { name: "lab" })).toContain("other pool");
+  for (const [i, key] of ["pool", "address-pool", "next-pool"].entries()) {
+    expect(command.mock.calls[i + 1]?.[0]).toContain(
+      `([:tostr $"${key}"]=[/ip pool get number=*B value-name=name])`,
+    );
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+  await run("read_routeros_table", {
+    menu: "/ipv6/pool/used",
+    where: "pool!=*B",
+    count_only: true,
+  });
+  expect(command.mock.lastCall?.[0]).toContain(
+    '([:tostr $"pool"]!=[/ipv6 pool get number=*B value-name=name])',
+  );
+});
+
+test.each([6, 7])(
+  "RouterOS %i legacy pool queries reject unavailable fields before sending a misleading filter",
+  async (major) => {
+    version.major = major;
+    version.minor = 17;
+    version.patch = 2;
+    try {
+      for (const input of [{ used: 0 }, { available: 0 }, { total: 1 }])
+        expect(await run("list_ip_pools", input)).toContain("lacks");
+      for (const input of [
+        { inactive: false },
+        { from_pool: "wan" },
+        { actual_prefix: "2001:db8::/48" },
+      ])
+        expect(await run("list_ipv6_pools", input)).toContain("lacks");
+      expect(
+        await run("update_ipv6_pool", { name: "lab", from_pool: "wan", comment: "x" }),
+      ).toContain("lacks");
+      expect(
+        await run("create_ipv6_pool", { name: "lab", from_pool: "wan", prefix_length: 64 }),
+      ).toContain("lacks");
+      expect(await run("read_routeros_table", { menu: "/ip/pool", fields: ["used"] })).toContain(
+        "lacks",
+      );
+      expect(
+        await run("read_routeros_table", {
+          menu: "/ipv6/pool",
+          where: "from-pool=wan",
+          count_only: true,
+        }),
+      ).toMatch(/^Error:/);
+      expect(command).not.toHaveBeenCalled();
+    } finally {
+      version.major = 7;
+    }
+  },
+);
 test("get resolves a unique match before reading the property by stable ID", async () => {
   const menu = "/ip/address";
   command.mockResolvedValueOnce("1\r\n*2\r\n").mockResolvedValueOnce("value=192.0.2.10/24\r\n");

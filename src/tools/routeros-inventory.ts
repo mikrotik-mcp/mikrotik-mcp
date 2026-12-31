@@ -7,6 +7,8 @@ import {
   legacyBridgeInterval,
   netwatchEarlyFields,
   missingIoT7172,
+  legacyPools,
+  missingPoolFields,
   modbusTimingFields,
   isRouterOS7172,
   isRouterOS6,
@@ -20,7 +22,12 @@ import { routerOSDurationNanos } from "../core/routeros-time";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
 import { tableFilters } from "../core/table-where";
-import { referenceCondition, jobScriptCondition, sharedLeaseCondition } from "./_row-operation";
+import {
+  referenceCondition,
+  poolCondition,
+  jobScriptCondition,
+  sharedLeaseCondition,
+} from "./_row-operation";
 import {
   inventoryItemName,
   accountingStatus,
@@ -817,10 +824,15 @@ export const inventoryTools: ToolModule = [
       const container = containerFields7172[a.menu];
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
+      const pool =
+        a.menu === "/ip/pool" || a.menu === "/ipv6/pool" ? missingPoolFields[a.menu] : undefined;
       const version =
         previous ||
         container ||
         early ||
+        pool ||
+        a.menu === "/ip/pool/used" ||
+        a.menu === "/ipv6/pool/used" ||
         newer ||
         igmpTemplates ||
         a.menu === "/interface/bridge" ||
@@ -847,9 +859,11 @@ export const inventoryTools: ToolModule = [
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
       const nativeContainer = container && isRouterOS7172(version) ? container : undefined;
-      const excluded = early && isRouterOS7172(version) ? early : undefined;
+      const excluded: readonly string[] | undefined =
+        pool && legacyPools(version) ? pool : early && isRouterOS7172(version) ? early : undefined;
       const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
-      if (unsupported) return `Error: RouterOS 7.17.2 lacks ${unsupported} on ${a.menu}.`;
+      if (unsupported)
+        return `Error: RouterOS ${version?.major === 6 ? "6" : "7.17.2"} lacks ${unsupported} on ${a.menu}.`;
       const supported = (field: string) =>
         (!older || !newer?.includes(field)) && !excluded?.includes(field);
       const available = (nativeContainer ?? legacyColumns ?? tableQueryFields[a.menu])
@@ -1041,7 +1055,13 @@ export const inventoryTools: ToolModule = [
           ((a.menu === "/ip/pool" && field === "next-pool") ||
             ((a.menu === "/ip/pool/used" || a.menu === "/ipv6/pool/used") && field === "pool"))
         )
-          return referenceCondition(field, value, operator);
+          return poolCondition(
+            a.menu === "/ipv6/pool/used" ? "/ipv6 pool" : "/ip pool",
+            field,
+            value,
+            legacyPools(version),
+            operator,
+          );
         if (
           a.menu === "/system/script/job" &&
           field === "script" &&

@@ -74,22 +74,26 @@ export function interfaceCondition(
 }
 
 export function referenceCondition(
-  field:
-    | "interface"
-    | "actual-interface"
-    | "vrf"
-    | "script"
-    | "pool"
-    | "next-pool"
-    | "routing-table"
-    | "6to4-interface",
+  field: "interface" | "actual-interface" | "vrf" | "script" | "routing-table" | "6to4-interface",
   value: string,
   operator: "=" | "!=" = "=",
 ) {
-  // Pool lookups also accept a stable ID, which is not the displayed name.
-  if ((field === "pool" || field === "next-pool") && rowId.safeParse(value).success)
-    return `${field}${operator}${quoted(value)}`;
   return `([:tostr $"${field}"]${operator}${quoted(value)})`;
+}
+
+/** Resolve the pinned pool's current name on builds where an ID comparison silently misses references. */
+export function poolCondition(
+  menu: "/ip pool" | "/ipv6 pool",
+  field: "pool" | "next-pool" | "address-pool",
+  value: string,
+  legacy: boolean,
+  operator: "=" | "!=" = "=",
+) {
+  const key = `[:tostr $"${field}"]`;
+  if (!rowId.safeParse(value).success) return `(${key}${operator}${quoted(value)})`;
+  if (!legacy) return `${field}${operator}${quoted(value)}`;
+  const get = new Cmd(`${menu} get`).set("number", value).set("value-name", "name");
+  return `(${key}${operator}[${get.build()}])`;
 }
 
 export async function interfaceNameError(ctx: ToolContext, name: string) {
