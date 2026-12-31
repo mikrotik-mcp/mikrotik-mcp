@@ -22,7 +22,9 @@
       "minLength": 1
     },
     "group": {
-      "type": "string"
+      "description": "Exact local group name. Use list_user_groups to check available permissions.",
+      "type": "string",
+      "minLength": 1
     },
     "address": {
       "type": "string"

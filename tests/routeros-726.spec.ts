@@ -3967,7 +3967,7 @@ test("RouterOS 6 active session detail filters first and gets only matching IDs 
     expect(command).toHaveBeenCalledTimes(1);
     const c = command.mock.calls[0]?.[0];
     expect(c).toContain(
-      'print as-value where group="ops" and via="ssh" and radius=no and .id=*6 and !by-romon]',
+      'print as-value where ([:tostr $"group"]="ops") and ([:tostr $"via"]="ssh") and radius=no and .id=*6 and !by-romon]',
     );
     expect(c).toContain('/user active get number=($session->".id")');
     expect(c).not.toContain("proplist");
@@ -3975,6 +3975,33 @@ test("RouterOS 6 active session detail filters first and gets only matching IDs 
     expect(await run("get_active_users", args)).toMatch(/^Error:/);
     await run("get_active_users", { via: "ssh" });
     expect(command.mock.calls.at(-1)?.[0]).not.toContain("/user active get");
+  } finally {
+    version.major = 7;
+  }
+});
+
+test.each([
+  ["/user", "group"],
+  ["/user/active", "group"],
+  ["/user/active", "via"],
+])("exact %s filters compare the entire %s", async (menu, field) => {
+  command.mockResolvedValueOnce("");
+  await run("read_routeros_table", {
+    menu,
+    ids_only: true,
+    filters: [{ field, value: "fu", operator: "!=" }],
+  });
+  expect(command.mock.lastCall?.[0]).toContain(`([:tostr $"${field}"]!="fu")`);
+});
+
+test("v6 active session listing reads group and radius on the same ID", async () => {
+  version.major = 6;
+  try {
+    command.mockResolvedValueOnce("0");
+    await run("read_routeros_table", { menu: "/user/active", fields: ["name", "group", "radius"] });
+    const cmd = command.mock.lastCall?.[0];
+    expect(cmd).toContain("/user active get number=$ref");
+    expect(cmd).toContain("Row ID changed");
   } finally {
     version.major = 7;
   }
@@ -4060,7 +4087,7 @@ test("group grants and revocations are separate entries, and absent grants defau
     "/user group add name=lab policy=read,!write skin=default comment=lab",
   );
   await run("update_user_group", { ...group, policy: ["!read"] });
-  expect(command.mock.calls[4]![0]).toBe('/user group set [find name="lab"] policy=!read');
+  expect(command.mock.calls[4]![0]).toContain("/user group set numbers=$uid policy=!read");
 });
 test.each(["add_user_group", "update_user_group"])(
   "%s rejects conflicting and unsupported group policies before sending a write",
@@ -4085,20 +4112,20 @@ test("disabled account creation emits all fields and handles password errors wit
     comment: "lab",
     disabled: true,
   };
-  command.mockResolvedValueOnce("failure: password=sample-only");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("failure: password=sample-only");
   expect(await run("add_user", input)).not.toContain(input.password);
-  expect(command.mock.calls[0]![0]).toBe(
-    "/user add name=lab password=sample-only group=read address=192.0.2.1/32 inactivity-policy=logout inactivity-timeout=60001ms comment=lab disabled=yes",
+  expect(command.mock.calls[1]![0]).toBe(
+    ":put [/user add name=lab password=sample-only group=*F address=192.0.2.1/32 inactivity-policy=logout inactivity-timeout=60001ms comment=lab disabled=yes]",
   );
   for (const name of ["add_user", "update_user"]) {
-    command.mockRejectedValueOnce(new Error(input.password));
+    command.mockResolvedValueOnce("*F").mockRejectedValueOnce(new Error(input.password));
     const result = await run(name, input);
     expect(result).toContain("unconfirmed");
     expect(result).not.toContain(input.password);
     for (const inactivity_timeout of ["60", "0:01", "60.5s", "23:59:59.999", "1d"]) {
-      command.mockResolvedValueOnce("");
+      command.mockResolvedValueOnce("*F").mockResolvedValueOnce("");
       await run(name, { ...input, inactivity_timeout });
-      expect(command.mock.calls.at(-2)![0]).toContain(`inactivity-timeout=${inactivity_timeout}`);
+      expect(command.mock.calls.at(-1)![0]).toContain(`inactivity-timeout=${inactivity_timeout}`);
     }
     for (const inactivity_timeout of ["59.999s", "1d1ms", "1d0.5s", "60s1us", "60.0001s"])
       await expect(run(name, { ...input, inactivity_timeout })).rejects.toThrow();

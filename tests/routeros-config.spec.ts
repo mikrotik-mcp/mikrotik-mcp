@@ -4780,6 +4780,7 @@ test.each([
       expect(await wrong({ disabled: false })).toContain("Error:");
       if (menu === "/user") {
         expect(plan.command).toContain("/user active find where name=");
+        expect(plan.command).toContain('([:tostr $"group"]=');
         expect(await run(resetTool, { menu, id: "*A", properties })).toContain("Error:");
         expect(await wrong({ name: "admin" })).toContain("Error:");
         expect(await wrong({ "inactivity-timeout": "60.0001s" })).toContain("Error:");
@@ -4797,7 +4798,8 @@ test.each([
       }
     }
     if (menu === "/user/group") {
-      expect(plan.command).toContain("/user find where group=*A");
+      expect(plan.command).toContain('/user find where ([:tostr $"group"]=');
+      expect(plan.command).toContain('/user active find where ([:tostr $"group"]=');
       expect(plan.command).toContain("/user aaa get default-group");
       expect(write).toContain("!write");
       expect(write.includes("!read")).toBe(!properties.policy);

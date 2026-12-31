@@ -33,7 +33,7 @@ describe("local account handlers", () => {
       disabled_only: true,
     });
     expect(command).toHaveBeenCalledExactlyOnceWith(
-      '/user print where group="read" disabled=yes',
+      '/user print where ([:tostr $"group"]="read") disabled=yes',
       ctx,
     );
     expect(result).toContain("operator");
@@ -41,15 +41,23 @@ describe("local account handlers", () => {
   });
 
   test("account creation verifies the returned immutable id and hides password", async () => {
-    command.mockResolvedValueOnce("*A").mockResolvedValueOnce('0 name=operator password="secret"');
+    command
+      .mockResolvedValueOnce("*1")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce('0 name=operator password="secret"');
     const result = await invoke(userTools, "add_user", {
       name: "operator",
       password: "secret",
       group: "read",
       disabled: false,
     });
-    expect(command.mock.calls[0][0]).toBe("/user add name=operator password=secret group=read");
-    expect(command.mock.calls[1][0]).toBe("/user print detail where .id=*A");
+    expect(command.mock.calls[0][0]).toBe(":put [/user group find where name=read]");
+    expect(command.mock.calls[1][0]).toBe(
+      ":put [/user add name=operator password=secret group=*1]",
+    );
+    expect(command.mock.calls[2][0]).toBe(
+      '/user print detail where .id=*A and name=operator and ([:tostr $"group"]="read") and disabled=no',
+    );
     expect(result).toContain("User created successfully");
     expect(result).not.toContain('password="secret"');
   });
@@ -69,19 +77,18 @@ describe("local account handlers", () => {
     expect(result).toContain("access denied");
   });
 
-  test("updating an account clears an address restriction and verifies the new name", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("0 name=operator2 group=read");
+  test("updating an account clears an address restriction and verifies the saved row", async () => {
+    command.mockResolvedValueOnce("0 name=operator group=read");
     const result = await invoke(userTools, "update_user", {
       name: "operator",
-      new_name: "operator2",
       address: "",
       disabled: true,
     });
-    expect(command.mock.calls[0][0]).toBe(
-      '/user set [find name="operator"] name=operator2 !address disabled=yes',
+    expect(command.mock.calls[0][0]).toContain('/user set numbers=$uid address="" disabled=yes');
+    expect(command.mock.calls[0][0]).toContain(
+      '/user print detail where .id=$uid and name=operator and disabled=yes and address=""',
     );
-    expect(command.mock.calls[1][0]).toBe('/user print detail where name="operator2"');
-    expect(result).toContain("operator2");
+    expect(result).toContain("operator");
   });
 });
 

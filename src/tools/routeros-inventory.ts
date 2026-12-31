@@ -1086,7 +1086,8 @@ export const inventoryTools: ToolModule = [
         if (
           (operator === "=" || operator === "!=") &&
           typeof value === "string" &&
-          ((a.menu === "/user-manager/user" && field === "group") ||
+          (((a.menu === "/user" || a.menu === "/user-manager/user") && field === "group") ||
+            (a.menu === "/user/active" && (field === "group" || field === "via")) ||
             (a.menu === "/user-manager/user-profile" &&
               (field === "user" || field === "profile")) ||
             (a.menu === "/user-manager/profile-limitation" &&
@@ -1394,11 +1395,12 @@ export const inventoryTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && nativeOrder)
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
-      // RouterOS 6 route print as-value omits static, disabled and dynamic flags.
+      // v6 print as-value omits route flags and the active session group and RADIUS status.
+      const readById = a.get_all || route || a.menu === "/user/active";
       const request =
-        (ipCalea && !a.get_all) || (legacy && (a.get_all || route))
+        (ipCalea && !a.get_all) || (legacy && readById)
           ? new Cmd(
-              `${prelude}${pageSelection}; :put [:len $ids]; :foreach ref in=$page do={ ${a.get_all || route ? loadRow : `:local row [${base} get $ref]`}; ${legacyProjection(keys)} }`,
+              `${prelude}${pageSelection}; :put [:len $ids]; :foreach ref in=$page do={ ${readById ? loadRow : `:local row [${base} get $ref]`}; ${legacyProjection(keys)} }`,
             ).build()
           : legacy
             ? new Cmd(

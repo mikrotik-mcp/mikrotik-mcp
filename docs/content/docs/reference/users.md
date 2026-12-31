@@ -75,7 +75,7 @@ Fetch full detail for a single local user account (`/user print detail where nam
 
 **Update Local User Account** · Risk: **destructive**
 
-Modify a local user account (`/user set [find name=...]`). Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.
+Modify one local account by exact name and verify its stable ID after /user set. Set `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. RouterOS can refuse `new_name` on an existing account. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.
 
 | Parameter            | Required | Definition                                                                                                                |
 | -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -84,7 +84,7 @@ Modify a local user account (`/user set [find name=...]`). Can change login name
 | `name`               | Yes      | `{"type":"string"}`                                                                                                       |
 | `new_name`           | No       | `{"type":"string"}`                                                                                                       |
 | `password`           | No       | `{"type":"string","minLength":1}`                                                                                         |
-| `group`              | No       | `{"type":"string"}`                                                                                                       |
+| `group`              | No       | Exact local group name. Use list_user_groups to check available permissions. `{"type":"string","minLength":1}`            |
 | `address`            | No       | `{"type":"string"}`                                                                                                       |
 | `comment`            | No       | `{"type":"string"}`                                                                                                       |
 | `disabled`           | No       | `{"type":"boolean"}`                                                                                                      |
@@ -103,7 +103,7 @@ Permanently delete a local user account (`/user remove [find name=...]`). Refuse
 
 **Disable Local User Account** · Risk: **destructive**
 
-Disable a local user account (`/user set [find name=...] disabled=yes`), preventing new logins without deleting the account. To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.
+Disable one local user by exact name and verify disabled=yes, preventing new logins without deleting the account. To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
@@ -113,7 +113,7 @@ Disable a local user account (`/user set [find name=...] disabled=yes`), prevent
 
 **Enable Local User Account** · Risk: **write-idempotent**
 
-Re-enable a previously disabled local user account (`/user set [find name=...] disabled=no`). To disable use `disable_user`. For a full attribute update use `update_user`.
+Re-enable one local user by exact name and verify disabled=no. To disable use `disable_user`. For a full attribute update use `update_user`.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
@@ -159,7 +159,7 @@ Fetch full detail for a single user group (`/user group print detail where name=
 
 **Update User Group** · Risk: **write-idempotent**
 
-Modify a custom user group (`/user group set [find name=...]`). Can change group name (`new_name`), `policy` list, `skin`, or `comment`. Refuses to modify built-in groups (`read`, `write`, `full`). Only the listed permissions change. For example, ["read","!write"] grants read and revokes write. Omitted rights are preserved. Returns the updated group detail.
+Modify one custom user group by exact name and verify its stable ID after /user group set. Can change group name (`new_name`), `policy` list, `skin`, or `comment`. Refuses to modify built-in groups (`read`, `write`, `full`). Only the listed permissions change. For example, ["read","!write"] grants read and revokes write. Omitted rights are preserved. Returns the updated group detail.
 
 | Parameter  | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

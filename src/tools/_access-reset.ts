@@ -4,6 +4,7 @@ import { routerOSDurationNanos } from "../core/routeros-time";
 import { legacyMethods, noLegacyKeys, virtualApParent } from "./_wifi-options";
 import { vrrpPassword } from "./vrrp";
 import { Cmd, quoted } from "../core/routeros";
+import { referenceCondition } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { ipsecResetTarget } from "./ipsec";
 import { diskResetTarget } from "./disk";
@@ -942,8 +943,10 @@ function managementTarget(menu: string, path: string, id: string, v: Values, sec
       return error;
     fields = "name policy skin comment";
     find.raw("and !default");
-    const users = new Cmd("/user find where").set("group", id);
-    const sessions = new Cmd("/user active find where").set("group", v.name);
+    // On 7.17.2 a user in this group can be invisible to a group ID predicate.
+    const member = referenceCondition("group", v.name);
+    const users = new Cmd("/user find where").raw(member);
+    const sessions = new Cmd("/user active find where").raw(member);
     guard = `[:len [${users.build()}]]=0 and [:len [${sessions.build()}]]=0 and ([/user aaa get default-group]!=${quoted(v.name)})`;
   } else if (menu === "/special-login") {
     fields = "user port channel disabled";
@@ -962,7 +965,9 @@ function managementTarget(menu: string, path: string, id: string, v: Values, sec
   for (const key of fields.split(" ")) {
     const value = v[key];
     if (value === undefined) return error;
-    if (key === "comment" && value === "") find.raw("and !comment");
+    if (menu === "/user" && key === "group")
+      find.raw("and").raw(referenceCondition("group", String(value)));
+    else if (key === "comment" && value === "") find.raw("and !comment");
     else if (typeof value === "boolean") find.raw("and").bool(key, value);
     else find.raw("and").set(key, value);
   }

@@ -1317,6 +1317,10 @@ CHR 7.25.3 and 7.26rc4 stored the RoMON peer key under the shared `::` entry in 
 
 ## SSH identities and local accounts
 
+Use the full [local group name](https://manual.mikrotik.com/docs/cli-reference/user/group/) from `list_user_groups`. A shortened name can grant the wrong permissions. `add_user` and `update_user` resolve that name to one group ID before writing. `list_users`, `get_active_users` and `read_routeros_table` compare the full group name. The generic table also compares the full management service name in `via`. On RouterOS 6 it reads each selected [active session](https://manual.mikrotik.com/docs/cli-reference/user/active/) by ID to include the group and RADIUS status.
+
+On CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4 the router refused to rename a disabled [local account](https://manual.mikrotik.com/docs/cli-reference/user/), even with a replacement password. Check `get_user` before retrying other edits. The tool never recreates the account. To remove an account's source network restriction, explicitly pass `address=""` to `update_user`. This expands where the user may log in. To restore the default WebFig skin, pass `skin=""` to `update_user_group`. Omit either field to keep its current setting.
+
 To check [copy-from](https://manual.mikrotik.com/docs/cli-reference/) support on the selected router, call `describe_routeros_fields` with `menu: "/user"` or `menu: "/user/group"`, `operation: "add"`, `field: "copy-from"` and `live: true`. The response identifies the creation tool and its `copy_from` input. Check `advertised` before using it. The lookup does not copy an account or group.
 
 Use `list_users` or `list_user_groups` with `show_ids=true` for the source `.id`. The `active_only` filter on `list_users` matches local accounts with a non-RADIUS session, including the account running the query.

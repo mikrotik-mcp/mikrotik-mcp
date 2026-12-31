@@ -107,7 +107,7 @@ test("group in use cannot be deleted", async () => {
 test("active user detail explicitly requests group and filters local logins even for radius=false", async () => {
   await run("get_active_users", { group: "ops team", via: "ssh", radius: false, detail: true });
   expect(command.mock.calls[0]?.[0]).toContain(
-    'proplist=name,address,via,when,group,radius,by-romon where group="ops team" and via="ssh" and radius=no]',
+    'proplist=name,address,via,when,group,radius,by-romon where ([:tostr $"group"]="ops team") and ([:tostr $"via"]="ssh") and radius=no]',
   );
   await run("get_active_users", { radius: false });
   expect(command.mock.calls[1]?.[0]).toContain("print as-value where radius=no]");
@@ -158,7 +158,7 @@ test("local copies require an exact group, a password and a disabled destination
   expect(command).not.toHaveBeenCalled();
   command.mockResolvedValueOnce("0");
   expect(await run("add_user", account)).toContain("exact name");
-  expect(command.mock.calls[0]?.[0]).toBe('/user group print count-only where name="lab"');
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/user group find where name=lab]");
   expect(command).toHaveBeenCalledTimes(1);
 });
 
@@ -171,7 +171,7 @@ test.each([
   "verify disabled account copies when the projected flag is '%s'",
   async (disabled, verified) => {
     command
-      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*3")
       .mockResolvedValueOnce("1")
@@ -179,7 +179,7 @@ test.each([
     const result = await run("add_user", account);
     expect(result).toContain(verified ? "verified *3" : "unconfirmed");
     expect(command.mock.calls[2]?.[0]).toBe(
-      ":put [/user add name=newuser password=sample-only group=lab disabled=yes copy-from=*2]",
+      ":put [/user add name=newuser password=sample-only group=*F disabled=yes copy-from=*2]",
     );
     expect(command.mock.calls[4]?.[0]).toContain(
       "/user print as-value where .id=*3 and disabled=yes",
@@ -195,7 +195,7 @@ test.each([
   projected("*3", "newuser", "other", ""),
 ])("a missing or mismatched disabled row cannot confirm a copy (%#)", async (readback) => {
   command
-    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*3")
     .mockResolvedValueOnce("1")
@@ -206,12 +206,57 @@ test.each([
 
 test("account copy errors never echo a password", async () => {
   command
-    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1")
     .mockRejectedValueOnce(new Error(account.password));
   const result = await run("add_user", account);
   expect(result).toContain("unconfirmed");
   expect(result).not.toContain(account.password);
+});
+
+test("legacy add and print can use opposite hex case without changing the account ID", async () => {
+  command
+    .mockResolvedValueOnce("*0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*b")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(projected("*B", "newuser", "lab", ""));
+  expect(await run("add_user", account)).toContain("verified *b");
+});
+
+test.each(["add_user", "update_user"])(
+  "%s refuses a group abbreviation before writing",
+  async (tool) => {
+    expect(await run(tool, { name: "test", group: "fu", password: "example" })).toContain(
+      "exact name",
+    );
+    expect(command).toHaveBeenCalledExactlyOnceWith(":put [/user group find where name=fu]", ctx);
+  },
+);
+
+test.each(["enable_user", "disable_user", "update_user", "update_user_group"])(
+  "%s refuses empty and missing readbacks",
+  async (tool) => {
+    const request = { name: "unknown", comment: "check" };
+    command.mockResolvedValueOnce("missing").mockResolvedValueOnce("");
+    expect(await run(tool, request)).toContain("not found");
+    expect(await run(tool, request)).toContain("unconfirmed");
+  },
+);
+
+test("a router refusal to rename a login is reported without echoing credentials", async () => {
+  command.mockRejectedValueOnce(new Error("failure: user name can't be changed password=private"));
+  const result = await run("update_user", { name: "lab", new_name: "newlab", password: "private" });
+  expect(result).toContain("refused to change");
+  expect(result).not.toContain("private");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("clearing a group skin sets and checks the default", async () => {
+  command.mockResolvedValueOnce("0 name=lab skin=default");
+  expect(await run("update_user_group", { name: "lab", skin: "" })).toContain("successfully");
+  expect(command.mock.calls[0]?.[0]).toContain("set numbers=$uid skin=default");
+  expect(command.mock.calls[0]?.[0]).toContain("where .id=$uid and name=lab and skin=default");
 });
 
 const sourceRights =

@@ -83,6 +83,7 @@ export function referenceCondition(
     | "routing-table"
     | "6to4-interface"
     | "group"
+    | "via"
     | "user"
     | "profile"
     | "limitation",
@@ -133,6 +134,7 @@ export function addressLiteral(value: string) {
 export async function resolveSingleRowId(
   menu:
     | "/system logging action"
+    | "/user group"
     | "/ip cloud back-to-home-user"
     | "/port"
     | "/interface ethernet switch"

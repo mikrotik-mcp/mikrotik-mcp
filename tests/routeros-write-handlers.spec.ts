@@ -294,6 +294,7 @@ beforeEach(() => {
       return "child address-lists arg";
     if (text.startsWith(":put [/routing igmp-proxy interface find where interface=")) return "*A";
     if (text.startsWith(":put [/system script find where")) return "*C";
+    if (text === ":put [/user group find where name=read]") return "*1";
     if (text.startsWith(":put [/") && text.endsWith(" find where name=fixture]")) return "*A";
     if (text.includes("value-name=on-alert")) return "true";
     if (text.startsWith(":put [/interface ethernet switch find where")) return "*A";
@@ -319,7 +320,7 @@ beforeEach(() => {
           '/ip dhcp-server print count-only where ([:tostr $"address-pool"]=[/ip pool get ',
         ) ||
         text.includes("/user ssh-keys print count-only where fingerprint=") ||
-        text.includes("/user print count-only where group=")
+        text.includes('/user print count-only where ([:tostr $"group"]=')
       )
         return "0";
       return "1";

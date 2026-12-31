@@ -82304,7 +82304,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Modify a local user account (`/user set [find name=...]`). Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.",
+      "description": "Modify one local account by exact name and verify its stable ID after /user set. Set `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. RouterOS can refuse `new_name` on an existing account. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -82328,7 +82328,9 @@
             "minLength": 1
           },
           "group": {
-            "type": "string"
+            "description": "Exact local group name. Use list_user_groups to check available permissions.",
+            "type": "string",
+            "minLength": 1
           },
           "address": {
             "type": "string"
@@ -82374,7 +82376,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Disable a local user account (`/user set [find name=...] disabled=yes`), preventing new logins without deleting the account. To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.",
+      "description": "Disable one local user by exact name and verify disabled=yes, preventing new logins without deleting the account. To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -82395,7 +82397,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Re-enable a previously disabled local user account (`/user set [find name=...] disabled=no`). To disable use `disable_user`. For a full attribute update use `update_user`.",
+      "description": "Re-enable one local user by exact name and verify disabled=no. To disable use `disable_user`. For a full attribute update use `update_user`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -82543,7 +82545,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify a custom user group (`/user group set [find name=...]`). Can change group name (`new_name`), `policy` list, `skin`, or `comment`. Refuses to modify built-in groups (`read`, `write`, `full`). Only the listed permissions change. For example, [\"read\",\"!write\"] grants read and revokes write. Omitted rights are preserved. Returns the updated group detail.",
+      "description": "Modify one custom user group by exact name and verify its stable ID after /user group set. Can change group name (`new_name`), `policy` list, `skin`, or `comment`. Refuses to modify built-in groups (`read`, `write`, `full`). Only the listed permissions change. For example, [\"read\",\"!write\"] grants read and revokes write. Omitted rights are preserved. Returns the updated group detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

@@ -11,7 +11,7 @@ import { accountingInterval, sshFingerprint } from "../core/schema";
 import { inspectPublicKey } from "../ssh/public-key";
 import { projectedRecords } from "./_projected-rows";
 import { addVerifiedRow } from "./_create-rule";
-import { rowId } from "./_row-operation";
+import { rowId, referenceCondition, resolveSingleRowId } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { parseItemId } from "./_resolve-rule-id";
 import { getDevice } from "../core/runtime";
@@ -73,7 +73,14 @@ async function groupRights(id: string, ctx: ToolContext) {
     ctx,
   );
   const row = rows?.[0];
-  if (rows?.length !== 1 || !row || row[".id"] !== id || !row.name || !row.policy) return;
+  if (
+    rows?.length !== 1 ||
+    !row ||
+    row[".id"]?.toUpperCase() !== id.toUpperCase() ||
+    !row.name ||
+    !row.policy
+  )
+    return;
   const rights = row.policy.split(";");
   const names = rights.map((p) => p.replace(/^!/, ""));
   // Require the complete policy list before expanding denials for a copy.
@@ -132,6 +139,48 @@ interface UpdateUserArgs {
   disabled?: boolean;
 }
 
+/** Check the saved identity and requested access level even on releases without show-ids. */
+function accountCheck(name: string, group?: string, disabled?: boolean) {
+  const check = new Cmd("and").set("name", name);
+  if (group !== undefined) check.raw("and").raw(referenceCondition("group", group));
+  if (disabled !== undefined) check.raw("and").bool("disabled", disabled);
+  return check;
+}
+
+/** Empty find results silently succeed on RouterOS. Keep the same ID through rename and readback. */
+async function editLocalRecord(
+  ctx: ToolContext,
+  path: "/user" | "/user group",
+  name: string,
+  changes: Cmd,
+  check: Cmd,
+) {
+  if (!changes.build().trim()) return "No updates specified.";
+  const find = new Cmd(`${path} find where`).set("name", name);
+  if (path === "/user") find.raw("and !dynamic");
+  const cmd = new Cmd(
+    `:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :local uid [:pick $ids 0];`,
+  )
+    .raw(`${path} set numbers=$uid`)
+    .raw(changes.build().trim())
+    .raw(`; ${path} print detail where .id=$uid ${check.build()} } else={ :put "missing" }`);
+  const renameRejected = /failure: user name can't be changed/i;
+  const result = await executeMikrotikCommand(cmd.build(), ctx).catch((error) =>
+    renameRejected.test(String(error)) ? "rename-rejected" : "",
+  );
+  if (result === "rename-rejected" || renameRejected.test(result))
+    return "Error: RouterOS refused to change the local login name. Check get_user before retrying other changes.";
+  const label = path === "/user" ? "User" : "User group";
+  if (result.trim() === "missing")
+    return `Error: ${label} not found or ambiguous. Nothing changed.`;
+  if (looksLikeError(result) || !/(?:^|\s)name=/.test(result))
+    return `Error: ${label} update unconfirmed. Verify state before retrying.`;
+  return `${label} updated successfully:\n\n${redactSecrets(result)}`;
+}
+
+const groupError =
+  "Error: Group lookup unconfirmed. Select an existing group by exact name. No account changed.";
+
 /** Shared by update_user / enable_user / disable_user. */
 async function runUpdateUser(
   a: UpdateUserArgs,
@@ -139,35 +188,23 @@ async function runUpdateUser(
 ): Promise<string> {
   ctx.info(`Updating user: name=${a.name}`);
 
-  const cmd = new Cmd(`/user set [find name=${quoted(a.name)}]`);
-  const base = cmd.build();
+  const group = await resolveSingleRowId("/user group", "name", a.group, undefined, ctx).catch(
+    () => undefined,
+  );
+  if (a.group !== undefined && !group) return groupError;
+  const cmd = new Cmd("");
   cmd
     .opt("name", a.new_name)
     .opt("password", a.password)
     .opt("inactivity-policy", a.inactivity_policy)
     .opt("inactivity-timeout", a.inactivity_timeout)
-    .opt("group", a.group);
-  if (a.address === "") cmd.raw("!address");
-  else cmd.opt("address", a.address);
+    .opt("group", group);
+  const check = accountCheck(a.new_name ?? a.name, a.group, a.disabled);
+  if (a.address !== undefined) cmd.set("address", a.address);
+  if (a.address === "") check.raw("and").set("address", "");
   if (a.comment !== undefined) cmd.set("comment", a.comment);
   cmd.bool("disabled", a.disabled);
-  const update = cmd.build();
-  if (update === base) return "No updates specified.";
-  const result = await executeMikrotikCommand(update, ctx).catch((error) => {
-    if (a.password) return "failure: Account update unconfirmed. Verify state before retrying.";
-    throw error;
-  });
-  if (looksLikeError(result))
-    return a.password
-      ? "Error: Account update unconfirmed. Verify state before retrying."
-      : `Failed to update user: ${result}`;
-
-  const detailsName = a.new_name ?? a.name;
-  const details = await executeMikrotikCommand(
-    `/user print detail where name=${quoted(detailsName)}`,
-    ctx,
-  );
-  return `User updated successfully:\n\n${redactSecrets(details)}`;
+  return editLocalRecord(ctx, "/user", a.name, cmd, check);
 }
 
 const sshUser = z.string().trim().min(1);
@@ -276,10 +313,23 @@ export const userTools: ToolModule = [
     async handler(a, ctx) {
       const group = a.group ?? "read";
       ctx.info(`Adding user: name=${a.name}, group=${group}`);
+      if (
+        a.copy_from !== undefined &&
+        (!rowId.safeParse(a.copy_from).success ||
+          !a.name.trim() ||
+          !a.password.trim() ||
+          !a.group?.trim() ||
+          a.disabled !== true)
+      )
+        return "Error: Copy requires a stable ID, new name, password, explicit group and disabled=true.";
+      const groupId = await resolveSingleRowId("/user group", "name", group, undefined, ctx).catch(
+        () => undefined,
+      );
+      if (!groupId) return groupError;
       const cmd = new Cmd("/user add")
         .set("name", a.name)
         .set("password", a.password)
-        .set("group", group)
+        .set("group", groupId)
         .opt("address", a.address)
         .opt("inactivity-policy", a.inactivity_policy)
         .opt("inactivity-timeout", a.inactivity_timeout)
@@ -287,19 +337,6 @@ export const userTools: ToolModule = [
         .flag("disabled", a.disabled);
 
       if (a.copy_from !== undefined) {
-        if (
-          !rowId.safeParse(a.copy_from).success ||
-          !a.name.trim() ||
-          !a.password.trim() ||
-          !a.group?.trim() ||
-          a.disabled !== true
-        )
-          return "Error: Copy requires a stable ID, new name, password, explicit group and disabled=true.";
-        const findGroup = new Cmd("/user group print count-only where").raw(
-          `name=${quoted(group)}`,
-        );
-        if ((await executeMikrotikCommand(findGroup.build(), ctx)).trim() !== "1")
-          return "Error: Select an existing group by exact name. No account added.";
         return addVerifiedRow("/user", cmd, ctx, a, async (id) => {
           const rows = await projectedRecords(
             // RouterOS 7.17.2 filters by disabled but omits the flag from print as-value.
@@ -309,9 +346,10 @@ export const userTools: ToolModule = [
           );
           const user = rows?.[0];
           if (
-            id === a.copy_from ||
+            id.toUpperCase() === a.copy_from?.toUpperCase() ||
             rows?.length !== 1 ||
-            user?.[".id"] !== id ||
+            // RouterOS 6 and 7.17.2 return *b from add but *B from print as-value.
+            user?.[".id"]?.toUpperCase() !== id.toUpperCase() ||
             user.name !== a.name ||
             user.group !== group ||
             (user.disabled !== "true" && user.disabled !== "")
@@ -319,27 +357,19 @@ export const userTools: ToolModule = [
             return `Error: Account ${id} or disabled status unconfirmed. Check list_users before proceeding.`;
         }).catch(() => "Error: Account creation unconfirmed. Check list_users before retrying.");
       }
-      const result = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "failure");
-
-      if (result.trim()) {
-        const userId = parseItemId(result);
-        if (userId) {
-          const details = await executeMikrotikCommand(
-            `/user print detail where .id=${userId}`,
-            ctx,
-          );
-          if (details.trim()) return `User created successfully:\n\n${redactSecrets(details)}`;
-          return `User created with ID: ${result}`;
-        }
-        return "Error: User creation unconfirmed. Check list_users before retrying.";
-      }
-
+      const uncertain = "Error: User creation unconfirmed. Check list_users before retrying.";
+      const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx).catch(() => "");
+      const userId = rowId.safeParse(result.trim());
+      if (!userId.success) return uncertain;
       const details = await executeMikrotikCommand(
-        `/user print detail where name=${quoted(a.name)}`,
+        new Cmd("/user print detail where")
+          .set(".id", userId.data)
+          .raw(accountCheck(a.name, group, a.disabled).build())
+          .build(),
         ctx,
-      );
-      if (details.trim()) return `User created successfully:\n\n${redactSecrets(details)}`;
-      return "User creation completed but unable to verify.";
+      ).catch(() => "");
+      if (looksLikeError(details) || !/(?:^|\s)name=/.test(details)) return uncertain;
+      return `User created successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -363,7 +393,7 @@ export const userTools: ToolModule = [
       ctx.info(`Listing users with filters: name=${a.name_filter}, group=${a.group_filter}`);
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.group_filter) filters.push(`group=${quoted(a.group_filter)}`);
+      if (a.group_filter) filters.push(referenceCondition("group", a.group_filter));
       if (a.disabled_only) filters.push("disabled=yes");
 
       if (a.active_only) {
@@ -422,8 +452,8 @@ export const userTools: ToolModule = [
     title: "Update Local User Account",
     annotations: { ...DESTRUCTIVE, readOnlyHint: false },
     description:
-      "Modify a local user account (`/user set [find name=...]`). " +
-      "Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. " +
+      "Modify one local account by exact name and verify its stable ID after /user set. " +
+      "Set `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. RouterOS can refuse `new_name` on an existing account. " +
       "For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. " +
       "Returns the updated user detail with passwords redacted.",
     inputSchema: {
@@ -431,7 +461,11 @@ export const userTools: ToolModule = [
       name: z.string(),
       new_name: z.string().optional(),
       password: z.string().min(1).optional(),
-      group: z.string().optional(),
+      group: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact local group name. Use list_user_groups to check available permissions."),
       address: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -476,7 +510,7 @@ export const userTools: ToolModule = [
     title: "Disable Local User Account",
     annotations: { ...DESTRUCTIVE, readOnlyHint: false },
     description:
-      "Disable a local user account (`/user set [find name=...] disabled=yes`), preventing new logins without deleting the account. " +
+      "Disable one local user by exact name and verify disabled=yes, preventing new logins without deleting the account. " +
       "To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
@@ -489,7 +523,7 @@ export const userTools: ToolModule = [
     title: "Enable Local User Account",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Re-enable a previously disabled local user account (`/user set [find name=...] disabled=no`). " +
+      "Re-enable one local user by exact name and verify disabled=no. " +
       "To disable use `disable_user`. For a full attribute update use `update_user`.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
@@ -552,7 +586,7 @@ export const userTools: ToolModule = [
         return addVerifiedRow("/user group", cmd, ctx, a, async (id) => {
           const created = await groupRights(id, ctx);
           if (
-            id === a.copy_from ||
+            id.toUpperCase() === a.copy_from?.toUpperCase() ||
             !created ||
             created.name !== a.name ||
             created.rights.length !== selected.length ||
@@ -645,7 +679,7 @@ export const userTools: ToolModule = [
     title: "Update User Group",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modify a custom user group (`/user group set [find name=...]`). " +
+      "Modify one custom user group by exact name and verify its stable ID after /user group set. " +
       "Can change group name (`new_name`), `policy` list, `skin`, or `comment`. " +
       "Refuses to modify built-in groups (`read`, `write`, `full`). " +
       'Only the listed permissions change. For example, ["read","!write"] grants read and revokes write. Omitted rights are preserved. ' +
@@ -670,23 +704,15 @@ export const userTools: ToolModule = [
 
       const invalid = await policyError(a.policy ?? [], ctx);
       if (invalid) return invalid;
-      const cmd = new Cmd(`/user group set [find name=${quoted(a.name)}]`);
-      const base = cmd.build();
+      const cmd = new Cmd("");
       cmd.opt("name", a.new_name).opt("policy", a.policy?.join(","));
-      if (a.skin === "") cmd.raw("!skin");
-      else cmd.opt("skin", a.skin);
+      const check = accountCheck(a.new_name ?? a.name);
+      if (a.skin !== undefined) {
+        cmd.set("skin", a.skin || "default");
+        check.raw("and").set("skin", a.skin || "default");
+      }
       if (a.comment !== undefined) cmd.set("comment", a.comment);
-      const built = cmd.build();
-      if (built === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update user group: ${result}`;
-
-      const detailsName = a.new_name ?? a.name;
-      const details = await executeMikrotikCommand(
-        `/user group print detail where name=${quoted(detailsName)}`,
-        ctx,
-      );
-      return `User group updated successfully:\n\n${details}`;
+      return editLocalRecord(ctx, "/user group", a.name, cmd, check);
     },
   }),
 
@@ -714,7 +740,7 @@ export const userTools: ToolModule = [
 
       // Check if group is in use
       const usersCount = await executeMikrotikCommand(
-        `/user print count-only where group=${quoted(a.name)}`,
+        `/user print count-only where ${referenceCondition("group", a.name)}`,
         ctx,
       );
       if (usersCount.trim() !== "0") {
@@ -788,7 +814,14 @@ export const userTools: ToolModule = [
         address: a.address,
         via: a.via,
         when: a.when,
-      }).flatMap(([key, value]) => (value === undefined ? [] : [`${key}=${quoted(value)}`]));
+      }).flatMap(([key, value]) => {
+        if (value === undefined) return [];
+        return [
+          key === "group" || key === "via"
+            ? referenceCondition(key, value)
+            : `${key}=${quoted(value)}`,
+        ];
+      });
       if (a.radius !== undefined) filters.push(new Cmd("").bool("radius", a.radius).build().trim());
       if (a.user_id) filters.push(new Cmd("").set(".id", a.user_id).build().trim());
       if (a.by_romon !== undefined)
