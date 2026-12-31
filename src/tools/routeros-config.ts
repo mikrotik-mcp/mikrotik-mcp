@@ -363,6 +363,9 @@ import {
   isRouterOS6,
   pppQueueError,
   tlsVersionError,
+  isRouterOS7172,
+  netwatchEarlyFields,
+  modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
 } from "../core/routeros-v6";
@@ -1292,7 +1295,7 @@ const pimCandidate = {
     .describe(
       "Candidate IP with %interface, e.g. 192.0.2.1%ether2. Only disabled rows may omit the interface.",
     ),
-  priority: byteField,
+  priority: byteField.describe("Use 0..255. RouterOS 7.17.2 can store 0..4294967295."),
 };
 const igmpSettings = {
   ...timeProperties({
@@ -2056,7 +2059,9 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/routing/pimsm/bsr/rp-candidate": {
     ...pimCandidate,
     group: pimGroup,
-    holdtime: integer(150, 65535).describe("Use 150..65535 seconds."),
+    holdtime: integer(150, 65535).describe(
+      "Use 150..65535 seconds. RouterOS 7.17.2 can store 0..4294967295.",
+    ),
   },
   "/routing/igmp-proxy": igmpSettings,
   "/routing/igmp-proxy/interface": {
@@ -3577,7 +3582,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .object({
       "hardware-port": z.string().trim().min(1),
       "tcp-port": portNumber(),
-      timeout: z.int().min(10).max(10000),
+      timeout: z.int().min(0).max(10000),
       "rx-switch-offset": z.int().min(-100).max(100),
       "interframe-gap": z.int().min(0).max(1000),
       "disable-security-rules": z.literal(false),
@@ -3759,7 +3764,9 @@ async function applyFields(
     const problem = pimGroupError(changes.address, changes.group);
     if (problem) return `Error: ${problem}`;
   }
-  if (menu === "/routing/pimsm/bsr/candidate" || menu === "/routing/pimsm/bsr/rp-candidate") {
+  const candidate =
+    menu === "/routing/pimsm/bsr/candidate" || menu === "/routing/pimsm/bsr/rp-candidate";
+  if (candidate) {
     // The CLI rejects the second scope even if one of the two operations is an unset.
     if (["scope4", "scope6"].every((key) => Object.hasOwn(changes, key) || unset.includes(key)))
       return "Error: Change scope4 and scope6 in separate commands.";
@@ -3850,6 +3857,19 @@ async function applyFields(
     const issue = checked.error.issues[0]!;
     return `Error: ${issue.path.join(".") || menu} — ${issue.message}`;
   }
+  if (menu === "/iot/modbus") {
+    const timing = modbusTimingFields.some((k) => k in changes);
+    const timeout = changes.timeout;
+    const legacy =
+      (timing || typeof timeout === "number") && isRouterOS7172(await routerOSVersion(ctx.device));
+    if (legacy && timing)
+      return "Error: RouterOS 7.17.2 lacks rx-switch-offset and interframe-gap.";
+    // The 7.17.2 polling service rejects more than one second despite the advertised uint32.
+    if (typeof timeout === "number" && (legacy ? timeout > 1000 : timeout < 10))
+      return legacy
+        ? "Error: Modbus timeout must be 0..1000 ms on RouterOS 7.17.2."
+        : "Error: Modbus timeout must be 10..10000 ms.";
+  }
   const entries = Object.entries(changes);
   if (!entries.length && !unset.length) return "Error: Supply at least one property.";
   for (const [key, value] of entries) {
@@ -3866,7 +3886,12 @@ async function applyFields(
           return `Error: Supply the stable .id of an existing row for ${key}.`;
         continue; // addVerifiedRow appends the validated selectors once.
       }
-      const validator = propertyValidators[menu]?.[key];
+      const validator =
+        candidate &&
+        (key === "priority" || key === "holdtime") &&
+        isRouterOS7172(await routerOSVersion(ctx.device))
+          ? uint32Field
+          : propertyValidators[menu]?.[key];
       if (validator && !validator.safeParse(value).success)
         return `Error: ${key} — ${validator.description}`;
       const choices = configChoices[menu]?.[key];
@@ -4624,6 +4649,12 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     return "Error: RouterOS cannot clear layer-dir on an extracted container. Set the path when creating the container.";
   if (new Set(keys).size !== keys.length || keys.some((key) => !allowed.includes(key)))
     return "Error: Select distinct unset fields from the menu preview.";
+  if (
+    menu === "/tool/netwatch" &&
+    netwatchEarlyFields.some((k) => keys.includes(k)) &&
+    isRouterOS7172(await routerOSVersion(ctx.device))
+  )
+    return "Error: RouterOS 7.17.2 lacks early failure and success detection.";
   if (keys.some((key) => unsetSince726[menu]?.includes(key))) {
     const version = await routerOSVersion(ctx.device);
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))

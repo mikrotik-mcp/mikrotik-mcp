@@ -811,6 +811,8 @@ Use `list_pimsm_instances`, `list_pimsm_interface_templates` and `list_pimsm_rps
 | [BSR candidate](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/bsr/candidate/)               | Priority from 0 to 255. Hash mask from 0 to 31 bits for IPv4 or 0 to 127 for IPv6.  |
 | [RP candidate](https://manual.mikrotik.com/docs/cli-reference/routing/pimsm/bsr/rp-candidate/)             | Priority from 0 to 255 and holdtime from 150 to 65535 seconds.                      |
 
+CHR 7.17.2 can store unsigned 32-bit values for both candidate priorities and the RP holdtime. The tools accept this range on that build. Use the table limits for portability. Readback on a disabled row does not establish what a live peer receives.
+
 Use `add_routeros_item` for the IGMP template and both candidate menus. For example, on an existing instance with the local address 192.0.2.11 on ether2, stage a disabled BSR candidate with the following arguments.
 
 ```json
@@ -2166,6 +2168,8 @@ Use `reset_routeros_properties` with the menu and stable row ID. Preview the rep
 
 ## Reset a Netwatch probe
 
+For [ICMP probes](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/netwatch/), CHR 7.17.2 accepts packet sizes of 54 to 1400 bytes and lacks both early detection fields. CHR 7.25.3 and 7.26rc4 accept 50 to 65535 bytes. Use `packet_size` on add and update, or `packet-size` in reset properties. The tools cap `packet_count` at 1000 on every version.
+
 Use `update_netwatch` for individual changes. A failure threshold is an integer from 1 to 4294967295. To remove an explicit threshold, pass `thr-fail-count` in `unset`. DNS resolution thresholds accept whole microseconds from 0 to 4294967295. CHR 7.26rc4 stores `100ns` as zero, so the tools reject that input.
 
 For a full reset, disable the probe and read it with `get_netwatch`. Preview `reset_routeros_properties` with `menu="/tool/netwatch"`, its stable `id` and the current `host`, `type`, `disabled=true` and existing `name` in `properties`. Omit the name only if absent. For HTTPS include `check-certificate=true` and the certificate name or `none`.
@@ -3052,7 +3056,8 @@ Use `ap` or `sta`, omit both mode options for the default, or use `unset_mode=tr
   - Temperature is in °C, battery level in percent, voltage in volts, acceleration in g, signal strength in dBm and uptime in seconds. Clients that previously scaled raw `as-value` readings should remove that conversion.
 - `read_modbus_holding_registers` reads one through eight registers. Match the instrument's register map, unit and transport before a read.
   - For TCP, supply `ip`, `unit`, `register` and `count`. Include a non-default port in `confirm_target`, for example `tcp 192.0.2.1:1502 1 8192 1`.
-  - [Modbus settings](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/) accept `rx-switch-offset` from -100 to 100 microseconds and `interframe-gap` from 0 to 1000 milliseconds. A single RTU read accepts a signed 32-bit `rx_switch_offset_us` on supported versions.
+  - CHR 7.17.2 accepts a global polling `timeout` of 0 to 1000 ms and lacks `interframe-gap` and both receive switch offsets. For an individual TCP read, `timeout_ms` can start at 0 on that build. The tool caps it at 10000 ms. CHR 7.25.3 and 7.26rc4 accept 10 to 10000 ms for either timeout.
+  - On these two newer builds, [Modbus settings](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/) accept `rx-switch-offset` from -100 to 100 microseconds and `interframe-gap` from 0 to 1000 milliseconds. A single RTU read accepts a signed 32-bit `rx_switch_offset_us` on supported versions.
   - For [serial RTU](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/transceive/), `register=8192` and `count=1` can also be expressed as `data="20000001"` or `values=[32,0,0,1]`. The two words are big-endian. Confirm `rtu 1 8192 1` for unit 1. Only function 3 is accepted. Conflicting ranges are rejected before contacting the router.
   - `as_value=true` returns JSON on routers with `:serialize` support. The returned `values` are 16-bit register readings. Their count must match the request.
 - `test_lora_lab_transmitter` requests one fixed marker on a shielded bench. Confirm the approved channel and RF setup with the operator. Verify actual reception separately.

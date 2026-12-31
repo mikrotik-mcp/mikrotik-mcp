@@ -72470,9 +72470,9 @@
             "description": "TCP only. Defaults to 502."
           },
           "timeout_ms": {
-            "description": "TCP response timeout in milliseconds.",
+            "description": "TCP response timeout in milliseconds. Use 10..10000. RouterOS 7.17.2 also accepts 0..9.",
             "type": "integer",
-            "minimum": 10,
+            "minimum": 0,
             "maximum": 10000
           },
           "rx_switch_offset_us": {
@@ -74808,6 +74808,7 @@
             "description": "Packet interval from 20ms to 71w2h27m52s950ms in 10ms steps."
           },
           "packet_size": {
+            "description": "ICMP packet size in bytes. RouterOS 7.17.2 accepts 54..1400.",
             "type": "integer",
             "minimum": 50,
             "maximum": 65535
@@ -75621,6 +75622,7 @@
             "description": "Packet interval from 20ms to 71w2h27m52s950ms in 10ms steps."
           },
           "packet_size": {
+            "description": "ICMP packet size in bytes. RouterOS 7.17.2 accepts 54..1400.",
             "type": "integer",
             "minimum": 50,
             "maximum": 65535

@@ -24,7 +24,7 @@ import {
 } from "../src/core/routeros-config-fields";
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
-const version = vi.hoisted(() => ({ major: 7, minor: 26 }));
+const version = vi.hoisted(() => ({ major: 7, minor: 26, patch: 0 }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 vi.mock("../src/core/capability-cache", () => ({
   getCapabilities: async () => ({ version }),
@@ -38,6 +38,7 @@ async function run(name: string, input: Record<string, unknown>) {
 }
 beforeEach(() => {
   version.minor = 26;
+  version.patch = 0;
   command.mockReset().mockResolvedValue("1");
 });
 
@@ -4501,6 +4502,102 @@ test("switch controls reject unsupported chips and conflicting requests before w
   expect(await update({ storm_rate: 50 })).toMatch(/^Error:/);
   expect(command).toHaveBeenCalledTimes(3);
 });
+test("7.17.2 Netwatch validates ICMP changes and can read back a newly created probe", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const host = "192.0.2.1";
+  const probe = { host, type: "icmp", disabled: true };
+  for (const name of ["add_netwatch", "update_netwatch"]) {
+    for (const packet_size of [53, 1401])
+      expect(await run(name, { ...probe, packet_size })).toContain("54..1400");
+    expect(await run(name, { ...probe, early_success_detection: false })).toContain("early");
+  }
+  const menu = "/tool/netwatch",
+    id = "*A";
+  const unset = ["early-failure-detection"];
+  expect(await run("update_netwatch", { host, unset })).toContain("early");
+  expect(
+    await run("edit_routeros_item", { menu, id, unset, confirm_target: `${menu} ${id}` }),
+  ).toContain("early");
+  expect(await run("read_routeros_table", { menu, id, value_name: unset[0] })).toContain("early");
+  expect(
+    await run("reset_routeros_properties", {
+      menu,
+      id,
+      properties: { ...probe, "packet-size": 1401 },
+    }),
+  ).toContain("54..1400");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(id).mockResolvedValueOnce("packet-size=54");
+  expect(await run("add_netwatch", { ...probe, packet_size: 54 })).toContain("added successfully");
+  expect(command.mock.calls[1]?.[0]).toContain("packet-size");
+  expect(command.mock.calls[1]?.[0]).not.toMatch(/early-|script/);
+  version.minor = 25;
+  await run("get_netwatch", { host, id });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "early-failure-detection,early-success-detection",
+  );
+});
+
+test.each(["candidate", "rp-candidate"])(
+  "only 7.17.2 accepts legacy PIM %s limits",
+  async (kind) => {
+    const menu = `/routing/pimsm/bsr/${kind}`;
+    const edit = (properties: Record<string, string | number>) =>
+      run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+    const fields = { priority: "4294967295", ...(kind === "rp-candidate" ? { holdtime: 0 } : {}) };
+    expect(await edit(fields)).toContain("priority");
+    version.minor = 17;
+    version.patch = 2;
+    expect(await edit({ priority: 4294967296 })).toContain("priority");
+    expect(await edit({ priority: "-1" })).toContain("priority");
+    expect(command).not.toHaveBeenCalled();
+    expect(await edit(fields)).toContain("Edit accepted");
+    expect(command.mock.calls[1]?.[0]).toContain("priority=4294967295");
+    if (kind === "rp-candidate") expect(command.mock.calls[1]?.[0]).toContain("holdtime=0");
+  },
+);
+
+test("7.17.2 distinguishes Modbus polling limits, TCP request timing and unavailable serial fields", async () => {
+  const menu = "/iot/modbus";
+  const set = (properties: Record<string, number>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  const tcp = {
+    transport: "tcp",
+    ip: "192.0.2.1",
+    unit: 1,
+    register: 1,
+    count: 1,
+    confirm_target: "tcp 192.0.2.1 1 1 1",
+    timeout_ms: 9,
+  };
+  const read = "read_modbus_holding_registers";
+  expect(await run(read, tcp)).toContain("at least 10");
+  version.minor = 17;
+  version.patch = 2;
+  expect(await set({ timeout: 1001 })).toContain("0..1000");
+  for (const field of ["rx-switch-offset", "interframe-gap"]) {
+    expect(await set({ [field]: 0 })).toContain(field);
+    expect(await run("read_routeros_settings", { menu, value_name: field })).toContain(field);
+  }
+  expect(
+    await run(read, {
+      transport: "rtu",
+      unit: 1,
+      register: 1,
+      count: 1,
+      confirm_target: "rtu 1 1 1",
+      rx_switch_offset_us: 0,
+    }),
+  ).toContain("rx-switch-offset");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("");
+  for (const timeout of [0, 1000]) expect(await set({ timeout })).toContain("accepted");
+  command.mockResolvedValueOnce("values: 23");
+  expect(await run(read, tcp)).toContain("23");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("timeout=9 ");
+});
+
 test("Netwatch add emits the documented options for each probe type", async () => {
   const cases = [
     {

@@ -4,6 +4,9 @@
 import {
   routerOSVersion,
   legacyBridgeInterval,
+  netwatchEarlyFields,
+  modbusTimingFields,
+  isRouterOS7172,
   isRouterOS6,
   legacyProjection,
   legacyRows,
@@ -807,7 +810,15 @@ export const inventoryTools: ToolModule = [
       };
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
-      const supported = (field: string) => !older || !newer?.includes(field);
+      const earlyUnavailable = a.menu === "/tool/netwatch" && isRouterOS7172(version);
+      if (
+        earlyUnavailable &&
+        netwatchEarlyFields.some((k) => a.fields?.includes(k) || a.value_name === k)
+      )
+        return "Error: RouterOS 7.17.2 lacks early failure and success detection.";
+      const supported = (field: string) =>
+        (!older || !newer?.includes(field)) &&
+        !(earlyUnavailable && netwatchEarlyFields.some((k) => k === field));
       const available = (legacyColumns ?? tableQueryFields[a.menu]).split(",").filter(supported);
       if (
         older &&
@@ -1412,6 +1423,12 @@ export const inventoryTools: ToolModule = [
           ? JSON.stringify({ menu, values })
           : "Error: No matching settings OIDs returned.";
       }
+      if (
+        menu === "/iot/modbus" &&
+        modbusTimingFields.some((k) => requested?.includes(k) || a.value_name === k) &&
+        isRouterOS7172(await routerOSVersion(ctx.device))
+      )
+        return "Error: RouterOS 7.17.2 lacks rx-switch-offset and interframe-gap.";
       if (!a.get_all && (a.value_name || a.as_string || a.as_string_value || a.values))
         return readValue(a, settingsGetFields[menu].split(","), ctx);
       if (a.config && !valueSourceMenus.has(menu))

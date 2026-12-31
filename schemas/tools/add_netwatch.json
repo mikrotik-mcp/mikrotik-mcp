@@ -101,6 +101,7 @@
       "description": "Packet interval from 20ms to 71w2h27m52s950ms in 10ms steps."
     },
     "packet_size": {
+      "description": "ICMP packet size in bytes. RouterOS 7.17.2 accepts 54..1400.",
       "type": "integer",
       "minimum": 50,
       "maximum": 65535

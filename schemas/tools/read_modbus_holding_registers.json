@@ -19,9 +19,9 @@
       "description": "TCP only. Defaults to 502."
     },
     "timeout_ms": {
-      "description": "TCP response timeout in milliseconds.",
+      "description": "TCP response timeout in milliseconds. Use 10..10000. RouterOS 7.17.2 also accepts 0..9.",
       "type": "integer",
-      "minimum": 10,
+      "minimum": 0,
       "maximum": 10000
     },
     "rx_switch_offset_us": {

@@ -34,7 +34,13 @@ import { throughputAddress, throughputOptions, runThroughput } from "./_throughp
 import type { ToolContext } from "../core/context";
 import { peekCapabilities } from "../core/capability-cache";
 import { tableQueryFields } from "../core/routeros-menus";
-import { legacyPrint, routerOSVersion, tlsVersionError } from "../core/routeros-v6";
+import {
+  isRouterOS7172,
+  netwatchEarlyFields,
+  legacyPrint,
+  routerOSVersion,
+  tlsVersionError,
+} from "../core/routeros-v6";
 /**
  * Network diagnostic & monitoring tools — `/ping`, `/tool ...`.
  *
@@ -297,7 +303,13 @@ const probeOptions = {
     10n * ms,
     "Packet interval from 20ms to 71w2h27m52s950ms in 10ms steps.",
   ),
-  packet_size: z.number().int().min(50).max(65535).optional(),
+  packet_size: z
+    .number()
+    .int()
+    .min(50)
+    .max(65535)
+    .optional()
+    .describe("ICMP packet size in bytes. RouterOS 7.17.2 accepts 54..1400."),
   thr_loss_percent: z.number().min(0).max(100).multipleOf(0.1).optional(),
   thr_loss_count: z.number().int().min(0).max(4294967295).optional(),
   thr_avg: latency,
@@ -363,6 +375,18 @@ async function probeError(
     return "Error: Packet settings require type=icmp.";
   if (a.thr_tcp_conn_time && a.type !== "tcp-conn")
     return "Error: TCP timing requires type=tcp-conn.";
+  const early =
+    a.early_failure_detection !== undefined ||
+    a.early_success_detection !== undefined ||
+    netwatchEarlyFields.some((k) => a.unset?.includes(k));
+  const size = a.packet_size;
+  if (
+    (early || (size !== undefined && (size < 54 || size > 1400))) &&
+    isRouterOS7172(await routerOSVersion(ctx.device))
+  )
+    return early
+      ? "Error: RouterOS 7.17.2 lacks early failure and success detection."
+      : "Error: Netwatch packet-size must be 54..1400 bytes on RouterOS 7.17.2.";
   const newer = ["http_host", "http_path", "sni", "thr_fail_count", "thr_resolve_time"];
   if (
     newer.some((k) => a[k as keyof ProbeOptions] !== undefined) ||
@@ -488,7 +512,8 @@ async function readProbes(
     ? ["comment", ...tableQueryFields["/tool/netwatch"].split(",")]
         .filter(
           (field) =>
-            modern || !["resolve-time", "thr-fail-count", "thr-resolve-time"].includes(field),
+            (modern || !["resolve-time", "thr-fail-count", "thr-resolve-time"].includes(field)) &&
+            !(isRouterOS7172(version) && netwatchEarlyFields.some((k) => k === field)),
         )
         .join(",")
     : "name,host,type,status,interval,timeout,disabled";
@@ -1938,7 +1963,6 @@ export const networkToolTools: ToolModule = [
         .set(".id", id)
         .raw("and")
         .set("host", a.new_host ?? a.host);
-      if (a.unset?.includes("comment")) check.raw("and !comment");
       if (a.unset?.includes("comment")) check.raw("and !comment");
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Netwatch update unconfirmed. Refresh before retrying.";

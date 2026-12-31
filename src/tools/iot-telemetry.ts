@@ -10,7 +10,13 @@ import {
   WRITE_IDEMPOTENT,
   defineTool,
 } from "../core/registry";
-import { isRouterOS6, isRouterOS725OrLater, isRouterOS7253 } from "../core/routeros-v6";
+import {
+  isRouterOS6,
+  routerOSVersion,
+  isRouterOS7172,
+  isRouterOS725OrLater,
+  isRouterOS7253,
+} from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { parseKeyValues } from "../core/routeros-parse";
 import { z } from "zod";
@@ -727,10 +733,12 @@ export const iotTelemetryTools: ToolModule = [
       port: portNumber("TCP only. Defaults to 502.").optional(),
       timeout_ms: z
         .int()
-        .min(10)
+        .min(0)
         .max(10000)
         .optional()
-        .describe("TCP response timeout in milliseconds."),
+        .describe(
+          "TCP response timeout in milliseconds. Use 10..10000. RouterOS 7.17.2 also accepts 0..9.",
+        ),
       rx_switch_offset_us: z
         .int()
         .min(-2147483648)
@@ -812,6 +820,14 @@ export const iotTelemetryTools: ToolModule = [
         [a.transport, endpoint, a.unit, register, count].filter((v) => v !== undefined).join(" ")
       )
         return "Error: Confirm the exact instrument and registers.";
+      if (a.rx_switch_offset_us !== undefined && isRouterOS7172(await routerOSVersion(ctx.device)))
+        return "Error: RouterOS 7.17.2 lacks the RTU rx-switch-offset option.";
+      if (
+        a.timeout_ms !== undefined &&
+        a.timeout_ms < 10 &&
+        !isRouterOS7172(await routerOSVersion(ctx.device))
+      )
+        return "Error: TCP timeout_ms must be at least 10 on this RouterOS version.";
       const word = (n: number) => n.toString(16).padStart(4, "0").toUpperCase();
       const cmd = tcp
         ? new Cmd("/iot modbus read-holding-registers")

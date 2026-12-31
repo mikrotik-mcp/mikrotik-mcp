@@ -15,6 +15,14 @@ export function legacyBridgeInterval(version: Awaited<ReturnType<typeof routerOS
   return !!version && (version.major < 7 || (version.major === 7 && version.minor < 25));
 }
 
+/** Limit legacy Netwatch, Modbus and PIM ranges to the build verified on CHR. */
+export function isRouterOS7172(v: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return v?.major === 7 && v.minor === 17 && v.patch === 2;
+}
+
+export const netwatchEarlyFields = ["early-failure-detection", "early-success-detection"] as const;
+export const modbusTimingFields = ["interframe-gap", "rx-switch-offset"] as const;
+
 export async function isRouterOS7253(ctx: { device?: string }) {
   const v = await routerOSVersion(ctx.device);
   return v?.major === 7 && v.minor === 25 && v.patch === 3;
