@@ -18,10 +18,12 @@
       ]
     },
     "interface": {
+      "description": "Exact outgoing interface. Required for link-local IPv6 unless supplied with %interface.",
       "type": "string",
       "minLength": 1
     },
     "vrf": {
+      "description": "Exact VRF name or RouterOS 6 routing mark.",
       "type": "string",
       "minLength": 1
     },
@@ -30,8 +32,9 @@
       "enum": ["icmp", "udp"]
     },
     "port": {
+      "description": "UDP destination port (default 33434). Setting a port selects UDP. Omit for ICMP.",
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "maximum": 65535
     },
     "max_hops": {
@@ -41,7 +44,9 @@
     },
     "timeout": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Wait per probe, 10ms to 3s in whole milliseconds."
     },
     "size": {
       "type": "integer",
@@ -58,7 +63,8 @@
     },
     "target": {
       "type": "string",
-      "description": "Destination IP or hostname to trace to."
+      "minLength": 1,
+      "description": "Destination IP or hostname with optional %interface and @vrf suffixes."
     },
     "count": {
       "default": 3,

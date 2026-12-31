@@ -74013,10 +74013,12 @@
             ]
           },
           "interface": {
+            "description": "Exact outgoing interface. Required for link-local IPv6 unless supplied with %interface.",
             "type": "string",
             "minLength": 1
           },
           "vrf": {
+            "description": "Exact VRF name or RouterOS 6 routing mark.",
             "type": "string",
             "minLength": 1
           },
@@ -74025,8 +74027,9 @@
             "enum": ["icmp", "udp"]
           },
           "port": {
+            "description": "UDP destination port (default 33434). Setting a port selects UDP. Omit for ICMP.",
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 65535
           },
           "max_hops": {
@@ -74039,6 +74042,19 @@
             "minLength": 1,
             "maxLength": 128,
             "description": "Wait per probe, 10ms to 3s in whole milliseconds."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 28,
+            "maximum": 65535
+          },
+          "dscp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "do_not_fragment": {
+            "type": "boolean"
           },
           "duration": {
             "type": "string",
@@ -74081,23 +74097,10 @@
             "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
             "type": "boolean"
           },
-          "size": {
-            "type": "integer",
-            "minimum": 28,
-            "maximum": 65535
-          },
-          "dscp": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 63
-          },
-          "do_not_fragment": {
-            "type": "boolean"
-          },
           "address": {
             "type": "string",
             "minLength": 1,
-            "description": "Target host or IP to trace"
+            "description": "Target host or IP with optional %interface and @vrf suffixes."
           },
           "count": {
             "description": "Number of rounds (1–20). Defaults to 3 unless duration is set.",
@@ -75453,7 +75456,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Trace the full network path from this device to a destination with hop-by-hop analysis. Runs a traceroute, then for each hop that is a locally-connected device, checks interface state and routing. Also runs a parallel ping to measure end-to-end reachability and latency. Use for path-specific troubleshooting — where packets are being dropped or rerouted. For full multi-dimensional root-cause analysis use `diagnose`.",
+      "description": "Trace hops, check end-to-end reachability with a parallel ping, and show the default route. Both probes use the same interface and VRF. A port selects UDP for traceroute only. For full multi-dimensional root-cause analysis use `diagnose`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -75473,10 +75476,12 @@
             ]
           },
           "interface": {
+            "description": "Exact outgoing interface. Required for link-local IPv6 unless supplied with %interface.",
             "type": "string",
             "minLength": 1
           },
           "vrf": {
+            "description": "Exact VRF name or RouterOS 6 routing mark.",
             "type": "string",
             "minLength": 1
           },
@@ -75485,8 +75490,9 @@
             "enum": ["icmp", "udp"]
           },
           "port": {
+            "description": "UDP destination port (default 33434). Setting a port selects UDP. Omit for ICMP.",
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 65535
           },
           "max_hops": {
@@ -75496,7 +75502,9 @@
           },
           "timeout": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Wait per probe, 10ms to 3s in whole milliseconds."
           },
           "size": {
             "type": "integer",
@@ -75513,7 +75521,8 @@
           },
           "target": {
             "type": "string",
-            "description": "Destination IP or hostname to trace to."
+            "minLength": 1,
+            "description": "Destination IP or hostname with optional %interface and @vrf suffixes."
           },
           "count": {
             "default": 3,

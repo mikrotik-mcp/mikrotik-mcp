@@ -7,6 +7,11 @@ import { rootCauseTools } from "../src/tools/root-cause";
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version: { major: 7, minor: 24 } }),
+  peekCapabilities: () => undefined,
+}));
+
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
 const initial = getConfig();
 const resource = `uptime: 5d10h58m58s
@@ -106,7 +111,7 @@ describe("read-only root-cause tool handlers", () => {
       });
       const flag = do_not_fragment ? "do-not-fragment" : "!do-not-fragment";
       expect(command.mock.calls[0][0]).toBe(
-        `/tool traceroute 127.0.0.1 count=1 use-dns=no ${flag}`,
+        `/tool traceroute 127.0.0.1 count=1 ${flag} use-dns=no`,
       );
       expect(command.mock.calls[1][0]).toBe(`/ping 127.0.0.1 count=5 ${flag}`);
     },

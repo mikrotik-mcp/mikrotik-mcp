@@ -49,6 +49,78 @@ test("v6 ping uses the routing mark and refuses unavailable output modes", async
   expect(sent).not.toContain("nd-ping");
 });
 
+test.each(["traceroute", "trace_path"])(
+  "%s validates selectors and keeps UDP port zero",
+  async (name) => {
+    const dest = (address: string) => (name === "trace_path" ? { target: address } : { address });
+    for (const [address, options] of [
+      ["192.0.2.2%lan", { interface: "wan" }],
+      ["::1@blue", { vrf: "other" }],
+      ["fe80::1", {}],
+      ["::1", { src_address: "192.0.2.1" }],
+      ["192.0.2.2", { port: 0, protocol: "icmp" }],
+    ] as const)
+      expect(await run(name, { ...dest(address), ...options })).toMatch(/^Error:/);
+    for (const options of [{ port: -1 }, { port: 65536 }, { timeout: "10.5ms" }])
+      await expect(run(name, { ...dest("::1"), ...options })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValue("1 192.0.2.2");
+    await run(name, {
+      ...dest("fe80::2%guest LAN@blue"),
+      interface: "guest LAN",
+      port: 0,
+      count: 1,
+    });
+    const trace = command.mock.calls[0][0];
+    expect(trace).toContain('/interface find where name="guest LAN"');
+    expect(trace).toContain('/ip vrf find where name="blue"');
+    expect(trace).toContain(
+      '/tool traceroute fe80::2 count=1 interface="guest LAN" vrf=blue protocol=udp port=0',
+    );
+    if (name === "trace_path") {
+      expect(command.mock.calls[1][0]).toContain(
+        '/ping fe80::2 count=5 interface="guest LAN" vrf=blue',
+      );
+      expect(command.mock.calls[1][0]).not.toContain("port=");
+      expect(command.mock.calls[2][0]).toBe(
+        "/ipv6 route print where dst-address=::/0 routing-table=blue",
+      );
+    }
+  },
+);
+
+test("legacy traces use routing marks and refuse unavailable flags and columns", async () => {
+  ros.minor = 17;
+  const address = "192.0.2.2%ether2@blue";
+  expect(await run("traceroute", { address, proplist: ["error"] })).toContain("error column");
+  ros.major = 6;
+  for (const options of [
+    { proplist: ["address"] },
+    { as_value: true },
+    { without_paging: true },
+    { do_not_fragment: true },
+    { size: 1501 },
+  ])
+    expect(await run("traceroute", { address, ...options })).toMatch(/^Error: RouterOS 6/);
+  expect(command).not.toHaveBeenCalled();
+  await run("trace_path", {
+    target: address,
+    port: 65535,
+    do_not_fragment: false,
+    use_dns: false,
+    size: 1500,
+  });
+  expect(command.mock.calls[0][0]).toContain(
+    "/tool traceroute 192.0.2.2 count=3 interface=ether2 routing-table=blue protocol=udp port=65535 size=1500 use-dns=no",
+  );
+  expect(command.mock.calls[1][0]).toContain(
+    "/ping 192.0.2.2 count=5 interface=ether2 routing-table=blue",
+  );
+  expect(command.mock.calls[2][0]).toContain("routing-mark=blue");
+  await run("ping", { address, do_not_fragment: false });
+  expect(command.mock.calls[3][0]).not.toContain("do-not-fragment");
+});
+
 test("ping avoids unsupported ND syntax and checks intermediate builds before probing", async () => {
   ros.minor = 17;
   const address = "fe80::2%ether2";

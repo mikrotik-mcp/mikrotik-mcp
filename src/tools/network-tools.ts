@@ -77,34 +77,43 @@ function pingJSON(cmd: Cmd) {
     .build();
 }
 
-/** IPv6 adds a 40-byte IP header to the minimum eight-byte probe. */
-function shortIPv6Probe(address: string, size?: number) {
-  return size !== undefined && size < 48 && isIP(address.split(/[%@]/, 1)[0]!) === 6;
-}
-
-/** A suffix can silently override a separate ping selector. Resolve each destination once. */
-function pingTarget(address: string, iface?: string, vrf?: string) {
+/** Resolve address suffixes before RouterOS can silently override a separate selector. */
+function resolveProbeTarget(
+  address: string,
+  {
+    interface: iface,
+    vrf,
+    src_address,
+    size,
+  }: { interface?: string; vrf?: string; src_address?: string; size?: number },
+) {
   const [host, ...selectors] = address.split(/(?=[%@])/);
-  if (!host || /^[%@]/.test(host)) return "Error: Supply a ping destination before the selectors.";
+  if (!host || /^[%@]/.test(host)) return "Error: Supply a destination before the selectors.";
   let zone: string | undefined;
   let table: string | undefined;
   for (const selector of selectors) {
     const value = selector.slice(1);
     if (!value || value.trim() !== value) return "Error: Supply a complete interface or VRF name.";
     if (selector.startsWith("%")) {
-      if (zone || (iface && iface !== value))
-        return "Error: Conflicting or repeated ping interface.";
+      if (zone || (iface && iface !== value)) return "Error: Conflicting or repeated interface.";
       zone = value;
     } else {
-      if (table || (vrf && vrf !== value)) return "Error: Conflicting or repeated ping VRF.";
+      if (table || (vrf && vrf !== value)) return "Error: Conflicting or repeated VRF.";
       table = value;
     }
   }
-  return { host, iface: zone ?? iface, vrf: table ?? vrf };
+  const family = isIP(host);
+  if (family === 6 && /^fe[89ab][0-9a-f]:/i.test(host) && !zone && !iface)
+    return "Error: Link-local IPv6 requires an outgoing interface.";
+  if (family && src_address && isIP(src_address) !== family)
+    return "Error: Source and destination must use the same IP family.";
+  if (family === 6 && size !== undefined && size < 48)
+    return "Error: IPv6 probes require at least 48 bytes.";
+  return { host, family, iface: zone ?? iface, vrf: table ?? vrf };
 }
 
-/** Match complete names before ping, since RouterOS can expand a prefix to an unrelated link. */
-function scopedPing(
+/** Match complete names before probing, since RouterOS can expand a prefix to an unrelated link. */
+export function scopedProbe(
   command: string,
   iface: string | undefined,
   vrf: string | undefined,
@@ -146,6 +155,83 @@ function probeTime(min: bigint, max: bigint, tick: bigint, description: string) 
 }
 const ms = 1_000_000n;
 const second = 1000n * ms;
+export const traceOptions = {
+  src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+  interface: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      "Exact outgoing interface. Required for link-local IPv6 unless supplied with %interface.",
+    ),
+  vrf: z.string().trim().min(1).optional().describe("Exact VRF name or RouterOS 6 routing mark."),
+  protocol: z.enum(["icmp", "udp"]).optional(),
+  port: z
+    .number()
+    .int()
+    .min(0)
+    .max(65535)
+    .optional()
+    .describe("UDP destination port (default 33434). Setting a port selects UDP. Omit for ICMP."),
+  max_hops: z.number().int().min(1).max(255).optional(),
+  timeout: probeTime(
+    10n * ms,
+    3n * second,
+    ms,
+    "Wait per probe, 10ms to 3s in whole milliseconds.",
+  ),
+  size: z.number().int().min(28).max(65535).optional(),
+  dscp: z.number().int().min(0).max(63).optional(),
+  do_not_fragment: z.boolean().optional(),
+};
+type TraceOptions = z.infer<z.ZodObject<typeof traceOptions>> & {
+  count?: number;
+  duration?: string;
+  freeze_frame_interval?: string;
+  use_dns?: boolean;
+  proplist?: string[];
+  as_value?: boolean;
+  without_paging?: boolean;
+};
+
+/** Keep standalone traces and the paired trace_path probes on the same link and VRF. */
+export async function prepareTrace(address: string, a: TraceOptions, ctx: ToolContext) {
+  const target = resolveProbeTarget(address, a);
+  if (typeof target === "string") return target;
+  if (a.port !== undefined && a.protocol === "icmp")
+    return "Error: A destination port requires UDP. Omit port for ICMP.";
+  const { host, iface, vrf } = target;
+  const output = a.proplist || a.as_value || a.without_paging;
+  const version =
+    vrf || output || a.do_not_fragment !== undefined || (a.size ?? 0) > 1500
+      ? await routerOSVersion(ctx.device)
+      : peekCapabilities(ctx.device)?.version;
+  const v6 = version?.major === 6;
+  if (v6 && output)
+    return "Error: RouterOS 6 traceroute requires plain output. Omit proplist, as_value and without_paging.";
+  if (v6 && a.do_not_fragment) return "Error: RouterOS 6 traceroute lacks do-not-fragment.";
+  if (v6 && a.size !== undefined && a.size > 1500)
+    return "Error: RouterOS 6 traceroute accepts up to 1500 bytes.";
+  if (version?.major === 7 && version.minor <= 17 && a.proplist?.includes("error"))
+    return "Error: This RouterOS version lacks the traceroute error column.";
+  const cmd = new Cmd(`/tool traceroute ${quoteValue(host)}`)
+    .opt("count", a.count)
+    .opt("duration", a.duration)
+    .opt("freeze-frame-interval", a.freeze_frame_interval)
+    .opt("src-address", a.src_address)
+    .opt("interface", iface)
+    .opt(v6 ? "routing-table" : "vrf", vrf)
+    .opt("protocol", a.port !== undefined ? "udp" : a.protocol)
+    .opt("port", a.port)
+    .opt("max-hops", a.max_hops)
+    .opt("timeout", a.timeout)
+    .opt("size", a.size)
+    .opt("dscp", a.dscp)
+    .switch("do-not-fragment", v6 ? undefined : a.do_not_fragment)
+    .bool("use-dns", a.use_dns);
+  return { ...target, cmd, v6 };
+}
 const probeMax = 4_294_967_295n * 10n * ms;
 const latency = probeTime(
   0n,
@@ -1272,19 +1358,15 @@ export const networkToolTools: ToolModule = [
     },
     async handler(a, ctx) {
       if (a.arp_ping && a.nd_ping) return "Error: Choose either ARP or ND ping.";
-      const target = pingTarget(a.address, a.interface, a.vrf);
+      const target = resolveProbeTarget(a.address, a);
       if (typeof target === "string") return target;
-      const { host, iface, vrf } = target;
-      const family = isIP(host);
-      if ((a.arp_ping || a.nd_ping || (family === 6 && /^fe[89ab][0-9a-f]:/i.test(host))) && !iface)
-        return "Error: ARP, ND and link-local IPv6 ping require an outgoing interface.";
+      const { host, iface, vrf, family } = target;
+      if ((a.arp_ping || a.nd_ping) && !iface)
+        return "Error: ARP and ND ping require an outgoing interface.";
       if ((a.arp_ping || a.nd_ping) && adapterMac.safeParse(host).success)
         return "Error: Omit ARP and ND for MAC ping.";
       if (a.arp_ping && family === 6) return "Error: ARP ping needs an IPv4 destination.";
       if (a.nd_ping && family === 4) return "Error: ND ping needs an IPv6 destination.";
-      if (family && a.src_address && isIP(a.src_address) !== family)
-        return "Error: Ping source and destination must use the same IP family.";
-      if (shortIPv6Probe(a.address, a.size)) return "Error: IPv6 probes require at least 48 bytes.";
 
       ctx.info(`Pinging ${a.address} (count=${a.count})`);
       const asked = a.interval ? Number(routerOSDurationNanos(a.interval)) / 1e6 : undefined;
@@ -1302,7 +1384,7 @@ export const networkToolTools: ToolModule = [
           : undefined;
       // Output-only requests must not turn a bounded ping into a capability probe.
       const version =
-        vrf || a.nd_ping
+        vrf || a.nd_ping || a.do_not_fragment === false
           ? await routerOSVersion(ctx.device)
           : peekCapabilities(ctx.device)?.version;
       const v6 = version?.major === 6;
@@ -1330,13 +1412,13 @@ export const networkToolTools: ToolModule = [
         .opt("interface", iface)
         .opt("src-address", a.src_address)
         .opt("size", a.size)
-        .switch("do-not-fragment", a.do_not_fragment)
+        .switch("do-not-fragment", v6 ? a.do_not_fragment || undefined : a.do_not_fragment)
         .opt("proplist", a.proplist?.join(","))
         .switch("without-paging", a.without_paging || undefined);
       // Cap the read so an unreachable host can't hang, and never wait past the host's own limit.
       const result = flattenLiveOutput(
         await executeMikrotikCommand(
-          scopedPing(a.as_value ? pingJSON(cmd) : cmd.build(), iface, vrf, v6),
+          scopedProbe(a.as_value ? pingJSON(cmd) : cmd.build(), iface, vrf, v6),
           ctx,
           {
             maxMs: Math.min(a.count * Math.max(1500, asked ?? 0) + 6000, PING_BUDGET_MS + 8000),
@@ -1369,18 +1451,7 @@ export const networkToolTools: ToolModule = [
       "Returns a hop-by-hop list with RTTs, or an error if the command fails. " +
       "For simple reachability checks use `ping`; for throughput measurement use `bandwidth_test`.",
     inputSchema: {
-      src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
-      interface: z.string().trim().min(1).optional(),
-      vrf: z.string().trim().min(1).optional(),
-      protocol: z.enum(["icmp", "udp"]).optional(),
-      port: z.number().int().min(1).max(65535).optional(),
-      max_hops: z.number().int().min(1).max(255).optional(),
-      timeout: probeTime(
-        10n * ms,
-        3n * second,
-        ms,
-        "Wait per probe, 10ms to 3s in whole milliseconds.",
-      ),
+      ...traceOptions,
       duration: probeTime(
         ms,
         30n * second,
@@ -1394,11 +1465,11 @@ export const networkToolTools: ToolModule = [
         "Console refresh period, 20ms through 30s in whole milliseconds.",
       ),
       ...probeOutput(traceFields),
-      size: z.number().int().min(28).max(65535).optional(),
-      dscp: z.number().int().min(0).max(63).optional(),
-      do_not_fragment: z.boolean().optional(),
-
-      address: z.string().trim().min(1).describe("Target host or IP to trace"),
+      address: z
+        .string()
+        .trim()
+        .min(1)
+        .describe("Target host or IP with optional %interface and @vrf suffixes."),
       count: z
         .number()
         .int()
@@ -1409,31 +1480,24 @@ export const networkToolTools: ToolModule = [
       use_dns: z.boolean().optional().describe("Resolve hop addresses to names"),
     },
     async handler(a, ctx) {
-      if (shortIPv6Probe(a.address, a.size)) return "Error: IPv6 probes require at least 48 bytes.";
       const count = a.count ?? (a.duration ? undefined : 3);
+      const trace = await prepareTrace(a.address, { ...a, count }, ctx);
+      if (typeof trace === "string") return trace;
+      const { cmd, iface, vrf, v6 } = trace;
       ctx.info(`Tracerouting ${a.address}`);
-      const cmd = new Cmd(`/tool traceroute ${quoteValue(a.address)}`)
-        .opt("count", count)
-        .opt("duration", a.duration)
-        .opt("freeze-frame-interval", a.freeze_frame_interval)
-        .opt("src-address", a.src_address)
-        .opt("interface", a.interface)
-        .opt("vrf", a.vrf)
-        .opt("protocol", a.protocol)
-        .opt("port", a.port)
-        .opt("max-hops", a.max_hops)
-        .opt("timeout", a.timeout)
-        .opt("size", a.size)
-        .opt("dscp", a.dscp)
-        .switch("do-not-fragment", a.do_not_fragment)
-        .bool("use-dns", a.use_dns)
+      cmd
         .opt("proplist", a.proplist?.join(","))
         .switch("without-paging", a.without_paging || undefined);
       // traceroute keeps probing per hop and rarely self-terminates over exec —
       // cap the read generously, then flatten the live redraw.
       const result = flattenLiveOutput(
         await executeMikrotikCommand(
-          a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+          scopedProbe(
+            a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+            iface,
+            vrf,
+            v6,
+          ),
           ctx,
           { maxMs: 30_000 + (count ?? 3) * 3000 },
         ),

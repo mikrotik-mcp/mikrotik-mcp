@@ -1,4 +1,6 @@
-import { Cmd, isEmpty, quoteValue, quoted } from "../core/routeros";
+import { prepareTrace, scopedProbe, traceOptions } from "./network-tools";
+import { executeMikrotikCommand } from "../core/connector";
+import { Cmd, isEmpty, looksLikeError, quoteValue, quoted } from "../core/routeros";
 /**
  * Intelligent Root-Cause Analyzer — `diagnose`, `trace_path`,
  * `correlate_events`, `suggest_fix`.
@@ -461,73 +463,46 @@ export const rootCauseTools: ToolModule = [
     title: "Trace Network Path",
     annotations: READ,
     description:
-      "Trace the full network path from this device to a destination with hop-by-hop " +
-      "analysis. Runs a traceroute, then for each hop that is a locally-connected device, " +
-      "checks interface state and routing. Also runs a parallel ping to measure " +
-      "end-to-end reachability and latency. " +
-      "Use for path-specific troubleshooting — where packets are being dropped or " +
-      "rerouted. For full multi-dimensional root-cause analysis use `diagnose`.",
+      "Trace hops, check end-to-end reachability with a parallel ping, and show the default route. " +
+      "Both probes use the same interface and VRF. A port selects UDP for traceroute only. " +
+      "For full multi-dimensional root-cause analysis use `diagnose`.",
     inputSchema: {
-      src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
-      interface: z.string().trim().min(1).optional(),
-      vrf: z.string().trim().min(1).optional(),
-      protocol: z.enum(["icmp", "udp"]).optional(),
-      port: z.number().int().min(1).max(65535).optional(),
-      max_hops: z.number().int().min(1).max(255).optional(),
-      timeout: z.string().trim().min(1).optional(),
-      size: z.number().int().min(28).max(65535).optional(),
-      dscp: z.number().int().min(0).max(63).optional(),
-      do_not_fragment: z.boolean().optional(),
-
-      target: z.string().describe("Destination IP or hostname to trace to."),
+      ...traceOptions,
+      target: z
+        .string()
+        .trim()
+        .min(1)
+        .describe("Destination IP or hostname with optional %interface and @vrf suffixes."),
       count: z.number().int().min(1).max(10).default(3).describe("Probes per hop (default: 3)."),
       use_dns: z.boolean().default(true).describe("Resolve hop addresses to hostnames."),
     },
     async handler(a, ctx) {
+      const trace = await prepareTrace(a.target, a, ctx);
+      if (typeof trace === "string") return trace;
+      const { cmd, host, iface, vrf, v6, family } = trace;
       const device = resolveDeviceName(ctx.device);
       ctx.info(`Tracing path from '${device}' to ${a.target}`);
-
-      // Run traceroute and ping in parallel
+      const echo = new Cmd(`/ping ${quoteValue(host)}`)
+        .set("count", 5)
+        .opt("src-address", a.src_address)
+        .opt("interface", iface)
+        .opt(v6 ? "routing-table" : "vrf", vrf)
+        .opt("dscp", a.dscp)
+        .opt("size", a.size)
+        .switch("do-not-fragment", v6 ? undefined : a.do_not_fragment);
+      const route = new Cmd(
+        family === 6
+          ? "/ipv6 route print where dst-address=::/0"
+          : "/ip route print where dst-address=0.0.0.0/0",
+      ).opt(v6 ? "routing-mark" : "routing-table", v6 && vrf === "main" ? "" : vrf);
       const [traceResult, pingResult, routeResult] = await Promise.all([
-        safe(
-          new Cmd("/tool traceroute")
-            .raw(quoteValue(a.target))
-            .set("count", a.count)
-            .bool("use-dns", a.use_dns)
-            .opt("src-address", a.src_address)
-            .opt("interface", a.interface)
-            .opt("vrf", a.vrf)
-            .opt("protocol", a.protocol)
-            .opt("port", a.port)
-            .opt("max-hops", a.max_hops)
-            .opt("timeout", a.timeout)
-            .opt("size", a.size)
-            .opt("dscp", a.dscp)
-            .switch("do-not-fragment", a.do_not_fragment)
-            .build(),
-          ctx,
-        ),
-        safe(
-          new Cmd("/ping")
-            .raw(quoteValue(a.target))
-            .set("count", 5)
-            .opt("src-address", a.src_address)
-            .opt("interface", a.interface)
-            .opt("vrf", a.vrf)
-            .opt("dscp", a.dscp)
-            .opt("size", a.size)
-            .switch("do-not-fragment", a.do_not_fragment)
-            .build(),
-          ctx,
-        ),
-        safe(
-          new Cmd("/ip route print where dst-address=0.0.0.0/0")
-            .opt("routing-table", a.vrf)
-            .build(),
-          ctx,
-        ),
+        executeMikrotikCommand(scopedProbe(cmd.build(), iface, vrf, v6), ctx, {
+          maxMs: 30_000 + a.count * 3000,
+        }),
+        safe(scopedProbe(echo.build(), iface, vrf, v6), ctx),
+        safe(route.build(), ctx),
       ]);
-
+      if (looksLikeError(traceResult)) return `Error: Traceroute failed: ${traceResult}`;
       const ping = parsePingSummary(pingResult);
 
       const lines: string[] = [];

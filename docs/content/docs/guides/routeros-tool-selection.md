@@ -253,7 +253,7 @@ Use `get_sniffer_settings` first. Check that you have permission to inspect the 
 
 Use [ping](https://manual.mikrotik.com/docs/cli-reference/tool/ping/) for a reachability check. Supply `count` and an optional `interval` from 10ms to 5s in whole milliseconds. Keep their product within 40 seconds. For IPv6, use a packet size of at least 48 bytes.
 
-Use an exact interface name in `interface` or append `%interface` to the address. Specify a VRF in `vrf` or append `@vrf`. The tool sends each selector once and refuses conflicting values and abbreviated names. It translates suffixes into separate arguments for compatibility with older versions. On RouterOS 6, `vrf` selects `routing-table` using the VRF's routing mark or `main`.
+For `ping`, `traceroute` and `trace_path`, use an exact interface name in `interface` or append `%interface` to the address. Specify a VRF in `vrf` or append `@vrf`. The tool sends each selector once and refuses conflicting values and abbreviated names. It translates suffixes into separate arguments for compatibility with older versions. On RouterOS 6, `vrf` selects `routing-table` using the VRF's routing mark or `main`.
 
 | Probe                                     | Example input                                                         |
 | ----------------------------------------- | --------------------------------------------------------------------- |
@@ -266,7 +266,11 @@ ARP, ND and IPv6 link-local destinations require a link. **MAC ping without an i
 
 For [traceroute](https://manual.mikrotik.com/docs/cli-reference/tool/traceroute/), use `count` for rounds, `duration` for a time limit up to 30s or both to stop at the first limit. A round may finish after the time limit. With neither, the tool runs three rounds. Set `timeout` from 10ms to 3s per probe and `freeze_frame_interval` from 20ms to 30s for display refresh.
 
-Both tools support `without_paging` and `proplist`. With `as_value=true`, the result includes a JSON object for one row or an array for several rows. For example, use `["seq","time","status"]` for ping or `["address","sent","loss"]` for traceroute. Successful IPv4 ping replies may omit `status`. RouterOS 7.17.2 lacks the traceroute `error` column. Ping times are duration strings. Traceroute preserves the router's native values and hop address lists.
+Traceroute defaults to ICMP. Specifying a `port` (0–65535) selects UDP. With `protocol=udp` and no port, RouterOS uses 33434. Combining `protocol=icmp` with a port fails before sending a packet. In `trace_path`, the parallel ping still uses ICMP.
+
+For example, `{"address":"192.0.2.2%ether2@main","port":34444,"count":1}` traces over UDP on ether2. For a link-local IPv6 destination, specify the interface. Use the same IP family for source and destination. RouterOS 6 traceroute accepts up to 1500 bytes and requires plain output. Omit `do_not_fragment`, `as_value`, `proplist` and `without_paging` on that version.
+
+On RouterOS 7, `ping` and `traceroute` support `without_paging` and `proplist`. With `as_value=true`, the result includes a JSON object for one row or an array for several rows. For example, use `["seq","time","status"]` for ping or `["address","sent","loss"]` for traceroute. Successful IPv4 ping replies may omit `status`. RouterOS 7.17.2 lacks the traceroute `error` column. Ping times are duration strings. Traceroute preserves the router's native values and hop address lists.
 
 ### Sample packet metadata
 
