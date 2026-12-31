@@ -160,19 +160,26 @@ Choose **Back to prompt** (B) to return without closing the task. At an empty pr
 stay disabled while you edit a command or see a Safe Mode prompt.
 
 To let an MCP client perform one action in this pane, open **Shell controls**
-and choose **Allow next task** or **Allow quit**. Quit sends Enter and ends
+and choose **Allow next task**, **Allow quit**, **Telnet…** or **MAC Telnet…**. Quit sends Enter and ends
 the session. Copy the single-use token from the pane. In the same server's
 MCP client, call `control_routeros_shell` on the selected router with a brief `reason`, the
-`token` and the matching `command` (`/task next` or `/quit`). Keep dashboard credentials
+`token` and the matching `command` (`/task next`, `/quit` or a client command below). Keep dashboard credentials
 and shell session IDs private.
 
 The token expires after 60 seconds. Input, new output, resizing, another grant
 or closing the shell invalidates it. The tool reports dispatch only. Verify
-the task view or session closure in the pane. If the result is unclear, check
+the result in the pane. If the result is unclear, check
 the pane before requesting another token.
 
 Run [Telnet](https://manual.mikrotik.com/docs/cli-reference/system/telnet/) or
 [MAC Telnet](https://manual.mikrotik.com/docs/cli-reference/tool/mac-telnet/) from the source router's **Shell** pane.
+For MCP, enter the destination in **Shell controls**, then approve the connection.
+Repeat the exact fields alongside the token and reason. Leave omitted options out of the request.
+
+- For `/system telnet`, set `address` to an IP address (include the interface for link-local IPv6, such as `fe80::2%ether2`). Optionally set `port` (1–65535, default 23) and `vrf`.
+- For `/tool mac-telnet`, set `host` to one unicast MAC address. Optionally set `interface` to an interface or interface list.
+
+MCP starts the client and receives no login prompt or session output.
 The block terminal and raw MCP command return guidance because the login needs an open console.
 Prefer SSH for regular access. For [MAC Telnet](https://manual.mikrotik.com/docs/management-tools/mac-server/),
 choose a trusted interface explicitly. Omitting it sends connection attempts on every interface.

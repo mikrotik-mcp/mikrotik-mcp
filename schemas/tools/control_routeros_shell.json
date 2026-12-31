@@ -5,7 +5,39 @@
   "properties": {
     "command": {
       "type": "string",
-      "enum": ["/task next", "/quit"]
+      "enum": ["/task next", "/quit", "/system telnet", "/tool mac-telnet"]
+    },
+    "address": {
+      "description": "Telnet destination IP. Use %interface with link-local IPv6.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}?]+$"
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Telnet TCP port, default 23."
+    },
+    "vrf": {
+      "description": "Telnet routing instance on the source router.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}?]+$"
+    },
+    "host": {
+      "description": "MAC Telnet destination, one nonzero unicast MAC.",
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+    },
+    "interface": {
+      "description": "MAC Telnet outgoing interface or interface list. Omitting it uses every interface.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}?]+$"
     },
     "token": {
       "type": "string",

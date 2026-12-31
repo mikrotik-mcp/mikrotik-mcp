@@ -5,7 +5,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 
 ## Tools
 
-- [Switch tasks or quit an open RouterOS shell](#control_routeros_shell)
+- [Switch tasks, quit or open a Telnet client in a RouterOS shell](#control_routeros_shell)
 - [View or save a RouterOS task snapshot](#add_routeros_task)
 - [Pair CMR peers, edit a layout or maintain a CMR device](#manage_cmr_operation)
 - [Read a RouterOS dashboard or CMR device list](#read_routeros_dashboard)
@@ -32,15 +32,20 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 
 ## control_routeros_shell
 
-**Switch tasks or quit an open RouterOS shell** · Risk: **dangerous**
+**Switch tasks, quit or open a Telnet client in a RouterOS shell** · Risk: **dangerous**
 
-Send /task next (Ctrl+T) or /quit (including Enter) to the exact interactive Shell pane selected by its operator. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.
+Send /task next (Ctrl+T), /quit (including Enter), /system telnet (address, optional port and vrf) or /tool mac-telnet (host, optional interface) in the selected interactive Shell pane. Match the exact target approved in the pane. Use Telnet only on trusted networks. Login stays in the pane. Do not send credentials. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.
 
-| Parameter | Required | Definition                                                                                                                                                                                                                                                                           |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `command` | Yes      | `{"type":"string","enum":["/task next","/quit"]}`                                                                                                                                                                                                                                    |
-| `token`   | Yes      | Single-use code from Shell controls on the selected router. `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
-| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                    |
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                                           |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `command`   | Yes      | `{"type":"string","enum":["/task next","/quit","/system telnet","/tool mac-telnet"]}`                                                                                                                                                                                                |
+| `address`   | No       | Telnet destination IP. Use %interface with link-local IPv6. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\p{Cc}?]+$"}`                                                                                                                                             |
+| `port`      | No       | Telnet TCP port, default 23. `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                        |
+| `vrf`       | No       | Telnet routing instance on the source router. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\p{Cc}?]+$"}`                                                                                                                                                           |
+| `host`      | No       | MAC Telnet destination, one nonzero unicast MAC. `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}`                                                                                                                                                              |
+| `interface` | No       | MAC Telnet outgoing interface or interface list. Omitting it uses every interface. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\p{Cc}?]+$"}`                                                                                                                      |
+| `token`     | Yes      | Single-use code from Shell controls on the selected router. `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
+| `reason`    | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                    |
 
 ## add_routeros_task
 

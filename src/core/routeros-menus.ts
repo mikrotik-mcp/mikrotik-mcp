@@ -3207,6 +3207,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/user-manager/database/migrate-legacy-db", "transfer_routeros_database"],
   ["/task/next", "control_routeros_shell"],
   ["/quit", "control_routeros_shell"],
+  ["/system/telnet", "control_routeros_shell"],
+  ["/tool/mac-telnet", "control_routeros_shell"],
   ["/task/add", "add_routeros_task"],
   ["/system/scheduler/add", "create_scheduler"],
   ["/system/script/add", "add_script"],

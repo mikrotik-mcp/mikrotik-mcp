@@ -28,6 +28,7 @@ import { isMacTelnetDevice, resolveJump, sshOptionsOf } from "../core/transport"
 import { getConfig, getDevice, onConfigChanged } from "../core/runtime";
 import { logger } from "../logger";
 import { MikroTikSSHClient } from "../ssh/client";
+import { shellActionCommand } from "../core/routeros-shell";
 import { recordToolCall } from "./recorder";
 
 interface ShellSession {
@@ -37,7 +38,7 @@ interface ShellSession {
   opened: number;
   outputBytes: number;
   awaitingOutput: boolean;
-  grant?: { command: "/task next" | "/quit"; token: string; expires: number };
+  grant?: { command: string; token: string; expires: number };
   /** Closed after this long without a key or output. */
   idle: ReturnType<typeof setTimeout> | undefined;
   close: (reason: string) => void;
@@ -291,21 +292,21 @@ export async function openShell(
 }
 
 /** Bind a single toolbar action to the exact output the operator has seen. */
-export function grantShellAction(id: string, command: string, outputBytes: unknown) {
+export function grantShellAction(
+  id: string,
+  action: string,
+  outputBytes: unknown,
+  target: unknown = {},
+) {
+  const command = shellActionCommand(action, target);
   const session = sessions.get(id);
-  if (
-    !session ||
-    session.awaitingOutput ||
-    session.outputBytes !== outputBytes ||
-    (command !== "/task next" && command !== "/quit")
-  )
-    return;
+  if (!session || session.awaitingOutput || session.outputBytes !== outputBytes || !command) return;
   const token = crypto.randomUUID();
   session.grant = { command, token, expires: Date.now() + 60_000 };
   return token;
 }
 
-/** Consume the grant before sending a fixed shortcut. Never return the shell ID or its output. */
+/** Send only the exact command issued by the toolbar. Never return the shell ID or its output. */
 export function sendShellAction(device: string, command: string, token: string): boolean {
   const config = getConfig();
   if (config.readOnly || !config.dashboard.enabled || config.dashboard.terminal === false)
@@ -320,7 +321,7 @@ export function sendShellAction(device: string, command: string, token: string):
       Date.now() >= grant.expires
     )
       continue;
-    return shellInput(id, grant.command === "/quit" ? "/quit\r" : "\x14");
+    return shellInput(id, grant.command === "/task next" ? "\x14" : `${grant.command}\r`);
   }
   return false;
 }

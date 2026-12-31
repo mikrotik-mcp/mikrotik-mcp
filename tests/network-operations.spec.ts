@@ -223,7 +223,7 @@ test("direct command inspection shares menu results and distinguishes Shell cont
   ]);
 });
 
-test("client arguments stay visible as interactive only in coverage and diffs", async () => {
+test("client arguments map to the approved shell tool and keep interactive guidance", async () => {
   const operations = [
     { path: "/system/telnet", arguments: ["address", "port", "vrf"] },
     { path: "/tool/mac-telnet", arguments: ["host", "interface"] },
@@ -236,11 +236,14 @@ test("client arguments stay visible as interactive only in coverage and diffs", 
     before: { id: "empty", operations: [] },
     after: live.snapshot,
   });
-  expect(live.mapped).toBe(0);
+  expect(live.mapped).toBe(2);
   for (const [i, op] of operations.entries()) {
     const hint = live.report[i].interactive_shell;
     expect(hint).toContain("interactive Shell");
-    expect(live.report[i].unmapped_arguments).toEqual(op.arguments);
+    expect(live.report[i].tools).toMatchObject([
+      { name: "control_routeros_shell", source: "dedicated" },
+    ]);
+    expect(live.report[i].unmapped_arguments).toEqual([]);
     expect(result.changes[i]).toMatchObject({ path: op.path, interactive_shell: hint });
   }
   expect(command).not.toHaveBeenCalled();

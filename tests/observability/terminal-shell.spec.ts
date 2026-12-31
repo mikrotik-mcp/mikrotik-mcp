@@ -68,6 +68,26 @@ function channelFixture() {
   ssh.shell.mockResolvedValue(channel);
   return channel;
 }
+test("a client grant binds the complete destination and permits a single dispatch", async () => {
+  const channel = channelFixture();
+  const abort = new AbortController();
+  const res = await shell.openShell("lab", {}, abort.signal);
+  const id = res.headers.get("x-shell-id")!;
+  channel.emit("data", Buffer.from("> "));
+  const grant = (target: unknown) => shell.grantShellAction(id, "/system telnet", 2, target);
+  const address = "192.0.2.2";
+  expect(grant({ address, password: "unexpected" })).toBeUndefined();
+  expect(grant({ address, vrf: "main\n/quit" })).toBeUndefined();
+  expect(grant({ address, interface: "ether2" })).toBeUndefined();
+  const token = grant({ address, port: 2323 })!;
+  const line = "/system telnet address=192.0.2.2 port=2323";
+  expect(shell.sendShellAction("lab", `${line} vrf=main`, token)).toBe(false);
+  expect(shell.sendShellAction("lab", line.replace("2323", "23"), token)).toBe(false);
+  expect(shell.sendShellAction("lab", line, token)).toBe(true);
+  expect(shell.sendShellAction("lab", line, token)).toBe(false);
+  expect(channel.write.mock.calls).toEqual([[`${line}\r`]]);
+  abort.abort();
+});
 test("only the chosen shell can receive one exact MCP action while its view is unchanged", async () => {
   vi.useFakeTimers();
   const channel = channelFixture();

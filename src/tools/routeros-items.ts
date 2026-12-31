@@ -27,6 +27,7 @@ import {
   monitorMenus,
 } from "../core/routeros-menus";
 import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
+import { shellActionCommand, shellActionFields } from "../core/routeros-shell";
 import { redactSecrets } from "../utils";
 import { isRouterOS6 } from "../core/routeros-v6";
 import {
@@ -1903,16 +1904,19 @@ const taskInput = {
 export const itemTools: ToolModule = [
   defineTool({
     name: "control_routeros_shell",
-    title: "Switch tasks or quit an open RouterOS shell",
-    annotations: DANGEROUS,
+    title: "Switch tasks, quit or open a Telnet client in a RouterOS shell",
+    annotations: { ...DANGEROUS, openWorldHint: true },
     description:
-      "Send /task next (Ctrl+T) or /quit (including Enter) to the exact interactive Shell pane selected by its operator. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
+      "Send /task next (Ctrl+T), /quit (including Enter), /system telnet (address, optional port and vrf) or /tool mac-telnet (host, optional interface) in the selected interactive Shell pane. Match the exact target approved in the pane. Use Telnet only on trusted networks. Login stays in the pane. Do not send credentials. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
     inputSchema: {
-      command: z.enum(["/task next", "/quit"]),
+      ...shellActionFields,
       token: z.uuid().describe("Single-use code from Shell controls on the selected router."),
     },
-    async handler({ command, token }, ctx) {
-      return executeMikrotikCommand(command, ctx, { shellToken: token });
+    async handler({ command, token, ...target }, ctx) {
+      const line = shellActionCommand(command, target);
+      if (!line)
+        return "Error: Use address, port and vrf only with Telnet, host and interface only with MAC Telnet. Other controls take no target.";
+      return executeMikrotikCommand(line, ctx, { shellToken: token });
     },
   }),
   defineTool({

@@ -45,9 +45,12 @@ describe("find_tools", () => {
   ])("explains how to run %s in the current shell", async (query) => {
     expect(await run("find_tools", { query })).toContain("interactive Shell");
   });
-  test.each(["/task/next", "/quit"])("discovers the fixed shell control for %s", async (query) => {
-    expect(await run("find_tools", { query })).toContain("control_routeros_shell");
-  });
+  test.each(["/task/next", "/quit", "/system telnet address=192.0.2.1", "/tool/mac-telnet"])(
+    "discovers the shell control for %s",
+    async (query) => {
+      expect(await run("find_tools", { query })).toContain("control_routeros_shell");
+    },
+  );
   test("still discovers the task creator", async () => {
     expect(await run("find_tools", { query: "/task/add" })).toContain("add_routeros_task");
   });

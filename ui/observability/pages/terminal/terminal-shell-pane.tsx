@@ -10,6 +10,7 @@ import type { IDockviewPanelProps } from "dockview-react";
 import { ArrowLeft, KeyRound, LogOut, PanelsTopLeft, RotateCw, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
@@ -21,10 +22,20 @@ import {
   PopoverDescription,
 } from "../../components/ui/popover";
 import { withToken } from "../../services/api";
-import { Led } from "../../kit";
+import type { TextInputProps } from "../../kit";
+import { Led, TextInput } from "../../kit";
 import { shellLineView, followTheme, xtermFont, xtermTheme } from "./terminal-xterm";
 
+type ClientCommand = "/system telnet" | "/tool mac-telnet";
+type Target = Record<string, string | number>;
 type Link = "connecting" | "online" | "closed";
+/** Keep the typed port intact so an invalid destination cannot silently change on blur. */
+function TargetInput(
+  props: Pick<TextInputProps, "name" | "placeholder" | "required" | "inputMode" | "pattern">,
+) {
+  const [value, setValue] = useState("");
+  return <TextInput {...props} value={value} onChange={setValue} />;
+}
 function shellView(term: Terminal) {
   const b = term.buffer.active;
   const row = b.type === "alternate" ? term.rows - 1 : b.cursorY;
@@ -54,7 +65,11 @@ export function ShellPane(
   const [size, setSize] = useState("");
   const terminal = useRef<Terminal | null>(null);
   const [view, setView] = useState<ReturnType<typeof shellView>>("busy");
-  const grant = useRef<(command: "/task next" | "/quit") => Promise<void>>(undefined);
+  const grant =
+    useRef<(command: "/task next" | "/quit" | ClientCommand, target?: Target) => Promise<void>>(
+      undefined,
+    );
+  const [client, setClient] = useState<ClientCommand>();
   const [permission, setPermission] = useState<{ command: string; token: string }>();
   const [grantError, setGrantError] = useState(false);
   useEffect(() => {
@@ -105,7 +120,7 @@ export function ShellPane(
       revision++;
       setPermission(undefined);
     };
-    grant.current = async (command) => {
+    grant.current = async (command, target) => {
       invalidate();
       setGrantError(false);
       const current = revision;
@@ -116,7 +131,7 @@ export function ShellPane(
         pendingInput ||
         !id ||
         screen === "busy" ||
-        (command === "/quit" && screen !== "prompt")
+        (command !== "/task next" && screen !== "prompt")
       ) {
         setGrantError(true);
         return;
@@ -124,12 +139,19 @@ export function ShellPane(
       try {
         const res = await post(
           "/api/terminal/shell/grant",
-          { id, command, outputBytes },
+          { id, command, outputBytes, target },
           abort.signal,
         );
         const data = (await res.json()) as { token?: string };
         if (!res.ok || !data.token || current !== revision) setGrantError(true);
-        else setPermission({ command, token: data.token });
+        else {
+          const label = [
+            command,
+            ...Object.entries(target ?? {}).map(([k, v]) => `${k}=${v}`),
+          ].join(" ");
+          setPermission({ command: label, token: data.token });
+          setClient(undefined);
+        }
       } catch {
         if (!abort.signal.aborted) setGrantError(true);
       }
@@ -228,7 +250,12 @@ export function ShellPane(
         <span className="sp" />
         {link === "online" && (
           <>
-            <Popover onOpenChange={() => setGrantError(false)}>
+            <Popover
+              onOpenChange={() => {
+                setGrantError(false);
+                setClient(undefined);
+              }}
+            >
               <PopoverTrigger asChild>
                 <button
                   type="button"
@@ -240,49 +267,145 @@ export function ShellPane(
                   <KeyRound size={14} />
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="grid gap-3">
-                <PopoverHeader>
-                  <PopoverTitle>Allow one MCP action</PopoverTitle>
-                  <PopoverDescription>
-                    Choose what MCP can do in this pane on {device}. Quit sends Enter and closes
-                    this session.
-                  </PopoverDescription>
-                </PopoverHeader>
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => void grant.current?.("/task next")}>
-                    Allow next task
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={view !== "prompt"}
-                    onClick={() => void grant.current?.("/quit")}
-                  >
-                    Allow quit
-                  </Button>
-                </div>
-                {permission && (
-                  <div className="grid gap-2 text-xs">
-                    <label>
-                      Token for {permission.command}
-                      <Input
-                        className="mt-1 font-mono"
-                        readOnly
-                        value={permission.token}
-                        onFocus={(e) => e.currentTarget.select()}
-                      />
-                    </label>
-                    <span>
-                      Use with control_routeros_shell within 60 seconds. Typing, resizing or new
-                      output cancels it.
-                    </span>
+              <PopoverContent align="end" className="w-80 max-w-[calc(100vw-16px)]">
+                <PanelScrollArea className="max-h-[calc(var(--radix-popover-content-available-height)-32px)]">
+                  <div className="grid gap-3">
+                    <PopoverHeader>
+                      <PopoverTitle>Allow one MCP action</PopoverTitle>
+                      <PopoverDescription>
+                        {client
+                          ? `Connect from ${device} on a trusted network. Sign in here, never through MCP.`
+                          : `Choose what MCP can do in this pane on ${device}. Quit sends Enter and closes this session.`}
+                      </PopoverDescription>
+                    </PopoverHeader>
+                    {client ? (
+                      <form
+                        key={client}
+                        className="grid gap-2 text-xs"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const target: Target = {};
+                          for (const [key, value] of new FormData(event.currentTarget)) {
+                            if (typeof value === "string" && value)
+                              target[key] = key === "port" ? Number(value) : value;
+                          }
+                          void grant.current?.(client, target);
+                        }}
+                      >
+                        {client === "/system telnet" ? (
+                          <>
+                            <label>
+                              IP address
+                              <TargetInput
+                                name="address"
+                                required
+                                placeholder="IPv4 or IPv6%interface"
+                              />
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              <label>
+                                TCP port
+                                <TargetInput
+                                  name="port"
+                                  inputMode="numeric"
+                                  pattern="[0-9]{1,5}"
+                                  placeholder="23"
+                                />
+                              </label>
+                              <label>
+                                VRF
+                                <TargetInput name="vrf" placeholder="Default" />
+                              </label>
+                            </div>
+                            <span>Telnet sends unencrypted traffic.</span>
+                          </>
+                        ) : (
+                          <>
+                            <label>
+                              Destination MAC
+                              <TargetInput name="host" required placeholder="02:00:00:00:00:01" />
+                            </label>
+                            <label>
+                              Interface or list
+                              <TargetInput name="interface" placeholder="All interfaces" />
+                            </label>
+                            <span>
+                              Leaving this blank sends connection attempts on every interface.
+                            </span>
+                          </>
+                        )}
+                        <div className="flex gap-2">
+                          <Button type="submit" size="sm" disabled={view !== "prompt"}>
+                            {client === "/system telnet" ? "Allow Telnet" : "Allow MAC Telnet"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setClient(undefined);
+                              setGrantError(false);
+                            }}
+                          >
+                            Back
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button size="sm" onClick={() => void grant.current?.("/task next")}>
+                          Allow next task
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={view !== "prompt"}
+                          onClick={() => void grant.current?.("/quit")}
+                        >
+                          Allow quit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={view !== "prompt"}
+                          onClick={() => setClient("/system telnet")}
+                        >
+                          Telnet…
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={view !== "prompt"}
+                          onClick={() => setClient("/tool mac-telnet")}
+                        >
+                          MAC Telnet…
+                        </Button>
+                      </div>
+                    )}
+                    {!client && permission && (
+                      <div className="grid gap-2 text-xs">
+                        <label className="break-all">
+                          Token for {permission.command}
+                          <Input
+                            className="mt-1 font-mono"
+                            readOnly
+                            value={permission.token}
+                            onFocus={(e) => e.currentTarget.select()}
+                          />
+                        </label>
+                        <span>
+                          Use with control_routeros_shell within 60 seconds. Typing, resizing or new
+                          output cancels it.
+                        </span>
+                      </div>
+                    )}
+                    {grantError && (
+                      <p role="alert" className="text-sm">
+                        Check the destination fields and current shell view.
+                      </p>
+                    )}
                   </div>
-                )}
-                {grantError && (
-                  <p role="alert" className="text-sm">
-                    Check the current shell view and try again.
-                  </p>
-                )}
+                </PanelScrollArea>
               </PopoverContent>
             </Popover>
             <button

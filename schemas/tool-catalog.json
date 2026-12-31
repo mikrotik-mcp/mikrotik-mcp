@@ -9675,20 +9675,52 @@
     },
     {
       "name": "control_routeros_shell",
-      "title": "Switch tasks or quit an open RouterOS shell",
+      "title": "Switch tasks, quit or open a Telnet client in a RouterOS shell",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
-        "openWorldHint": false
+        "openWorldHint": true
       },
-      "description": "Send /task next (Ctrl+T) or /quit (including Enter) to the exact interactive Shell pane selected by its operator. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
+      "description": "Send /task next (Ctrl+T), /quit (including Enter), /system telnet (address, optional port and vrf) or /tool mac-telnet (host, optional interface) in the selected interactive Shell pane. Match the exact target approved in the pane. Use Telnet only on trusted networks. Login stays in the pane. Do not send credentials. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "command": {
             "type": "string",
-            "enum": ["/task next", "/quit"]
+            "enum": ["/task next", "/quit", "/system telnet", "/tool mac-telnet"]
+          },
+          "address": {
+            "description": "Telnet destination IP. Use %interface with link-local IPv6.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}?]+$"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Telnet TCP port, default 23."
+          },
+          "vrf": {
+            "description": "Telnet routing instance on the source router.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}?]+$"
+          },
+          "host": {
+            "description": "MAC Telnet destination, one nonzero unicast MAC.",
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+          },
+          "interface": {
+            "description": "MAC Telnet outgoing interface or interface list. Omitting it uses every interface.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}?]+$"
           },
           "token": {
             "type": "string",

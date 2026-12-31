@@ -9106,6 +9106,7 @@ export const routerConfigTools: ToolModule = [
           return "Error: Could not verify interactive command support.";
         return JSON.stringify({
           path,
+          tool: dedicatedOperations.get(path),
           interactive_shell,
           fields: fields.map((name) => ({ name, advertised: available?.has(name) })),
         });

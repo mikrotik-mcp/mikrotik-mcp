@@ -43,6 +43,7 @@ test.each([
   const path = `${menu}/${operation}`;
   expect(JSON.parse(await describe())).toEqual({
     path,
+    tool: "control_routeros_shell",
     interactive_shell: expect.stringContaining("interactive Shell"),
     fields: names.map((name) => ({ name })),
   });
@@ -2272,6 +2273,52 @@ test("Wi-Fi conversion rejects absent, static and changed interfaces before any 
     ).toContain("Error:");
   }
   expect(command.mock.calls.every(([cmd]) => cmd.includes("print as-value"))).toBe(true);
+});
+
+test("the approved client target is sent only to the selected shell", async () => {
+  const token = "7cdaafa8-3683-421f-b992-71ac686cd8cb";
+  const send = (cmd: string, fields: Record<string, unknown>) =>
+    run("control_routeros_shell", { token, command: cmd, ...fields });
+  for (const [cmd, fields, line] of [
+    ["/system telnet", { address: "192.0.2.2" }, "/system telnet address=192.0.2.2"],
+    [
+      "/system telnet",
+      { address: "fe80::2%ether2", port: 2323, vrf: "main" },
+      '/system telnet address="fe80::2%ether2" port=2323 vrf=main',
+    ],
+    [
+      "/tool mac-telnet",
+      { host: "52:54:00:51:40:af", interface: "ether2" },
+      "/tool mac-telnet host=52:54:00:51:40:AF interface=ether2",
+    ],
+  ] as const) {
+    expect(cliToolForQuery(line)).toBe("control_routeros_shell");
+    command.mockResolvedValueOnce("sent");
+    expect(await send(cmd, fields)).toBe("sent");
+    expect(command).toHaveBeenLastCalledWith(line, ctx, { shellToken: token });
+  }
+  command.mockClear();
+  for (const [cmd, fields] of [
+    ["/quit", { address: "192.0.2.2" }],
+    ["/system telnet", {}],
+    ["/system telnet", { address: "192.0.2.2", interface: "ether2" }],
+    ["/tool mac-telnet", { host: "52:54:00:51:40:02", port: 23 }],
+    ["/tool mac-telnet", { interface: "ether2" }],
+  ] as const)
+    expect(await send(cmd, fields)).toMatch(/^Error:/);
+  for (const fields of [
+    { address: "fe80::2" },
+    { address: "bad" },
+    { port: 0 },
+    { port: 65536 },
+    { vrf: "test?" },
+    { vrf: "a\r/quit" },
+    { vrf: "\x1B[A" },
+  ])
+    await expect(send("/system telnet", { address: "192.0.2.2", ...fields })).rejects.toThrow();
+  for (const host of ["ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00", "other"])
+    await expect(send("/tool mac-telnet", { host })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
 });
 
 const task = { source: "/system resource print", file_name: "mcp-task-lab.txt" };

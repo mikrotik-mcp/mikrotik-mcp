@@ -286,7 +286,7 @@ export const wifiSsidValue = z
   .describe("SSID up to 32 UTF-8 bytes.");
 export const wifiSsid = wifiSsidValue.min(1).describe(wifiSsidValue.description!);
 
-function validScopedIPv6(entry: string) {
+export function validScopedIPv6(entry: string) {
   const [address, scope, extra] = entry.split("%");
   return (
     extra === undefined &&
