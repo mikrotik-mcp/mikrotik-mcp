@@ -14,7 +14,7 @@ vi.mock("../../src/ssh/client", () => ({
   },
 }));
 vi.mock("../../src/core/runtime", () => ({
-  getConfig: () => ({ devices: {} }),
+  getConfig: () => ({ devices: {}, dashboard: { enabled: true } }),
   getDevice: () => ({}),
   onConfigChanged: vi.fn(),
 }));
@@ -68,6 +68,59 @@ function channelFixture() {
   ssh.shell.mockResolvedValue(channel);
   return channel;
 }
+test("only the chosen shell can receive one exact MCP action while its view is unchanged", async () => {
+  vi.useFakeTimers();
+  const channel = channelFixture();
+  const abort = new AbortController();
+  const response = await shell.openShell("lab", {}, abort.signal);
+  const id = response.headers.get("x-shell-id")!;
+  const other = channelFixture();
+  await shell.openShell("lab", {}, new AbortController().signal);
+  const prompt = Buffer.from("[admin@CHR] > ");
+  expect(shell.grantShellAction(id, "/quit", 0)).toBeUndefined();
+  channel.emit("data", prompt);
+  const allow = (command = "/quit") => shell.grantShellAction(id, command, prompt.length)!;
+  expect(allow("/quit; /system reboot")).toBeUndefined();
+  expect(shell.grantShellAction(id, "/quit", 1)).toBeUndefined();
+  const token = allow("/task next");
+  expect(token).not.toBe(id);
+  expect(shell.sendShellAction("lab", "/task next", id)).toBe(false);
+  expect(shell.sendShellAction("other", "/task next", token)).toBe(false);
+  expect(shell.sendShellAction("lab", "/quit", token)).toBe(false);
+  expect(shell.sendShellAction("lab", "/task next", token)).toBe(true);
+  expect(shell.sendShellAction("lab", "/task next", token)).toBe(false);
+  expect(allow()).toBeUndefined();
+  channel.emit("data", prompt);
+  const grant = () => shell.grantShellAction(id, "/quit", prompt.length * 2)!;
+  const stale = grant();
+  vi.advanceTimersByTime(60000);
+  expect(shell.sendShellAction("lab", "/quit", stale)).toBe(false);
+  const old = grant(),
+    fresh = grant();
+  expect(shell.sendShellAction("lab", "/quit", old)).toBe(false);
+  expect(shell.sendShellAction("lab", "/quit", fresh)).toBe(true);
+  expect(channel.write.mock.calls).toEqual([["\x14"], ["/quit\r"]]);
+  expect(other.write).not.toHaveBeenCalled();
+  abort.abort();
+});
+test.each(["input", "resize", "output", "close"])(
+  "shell %s revokes outstanding permissions",
+  async (change) => {
+    const channel = channelFixture();
+    const abort = new AbortController();
+    const response = await shell.openShell("lab", {}, abort.signal);
+    const id = response.headers.get("x-shell-id")!;
+    channel.emit("data", Buffer.from("> "));
+    const token = shell.grantShellAction(id, "/quit", 2)!;
+    expect(token).toBeTruthy();
+    if (change === "input") shell.shellInput(id, "x");
+    if (change === "resize") shell.shellResize(id, 100, 30);
+    if (change === "output") channel.stderr.emit("data", Buffer.from("x"));
+    if (change === "close") abort.abort();
+    expect(shell.sendShellAction("lab", "/quit", token)).toBe(false);
+    expect(channel.write).not.toHaveBeenCalledWith("/quit\r");
+  },
+);
 test("streams split UTF-8 output and records the router side only", async () => {
   const channel = channelFixture();
   const dir = mkdtempSync(join(tmpdir(), "term-stream-"));

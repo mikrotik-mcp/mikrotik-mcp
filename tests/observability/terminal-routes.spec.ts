@@ -588,7 +588,13 @@ it("handles recordings, closed sessions and read-only shell access", async () =>
       ok: false,
     });
   expect(await (await terminal("shell/open", {}))?.text()).toBe("shell");
+  expect(
+    (await terminal("shell/grant", { id: "gone", command: "/quit", outputBytes: 0 }))?.status,
+  ).toBe(409);
   state.readOnly = true;
+  expect(
+    (await terminal("shell/grant", { id: "gone", command: "/quit", outputBytes: 0 }))?.status,
+  ).toBe(403);
   expect((await terminal("shell/open", {}))?.status).toBe(403);
 });
 it("probe sanitizes identity output, and console inspectors handle empty output", async () => {

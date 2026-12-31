@@ -28,9 +28,9 @@ const BARE_SAFE = /^[\w.\-:/,*@!]+$/;
 export function shellCommandHint(input: string): string | undefined {
   const command = input.trim().replace(/;$/, "").trimEnd();
   if (/^\/?task[ /\t]+next$/i.test(command))
-    return "Use /task next in the interactive Shell pane where the tasks were started. Next task sends Ctrl+T. Press B to return to the prompt.";
+    return "Use /task next in the interactive Shell pane where the tasks were started. Next task sends Ctrl+T. Press B to return to the prompt. For MCP, issue a single-use /task next token from Shell controls and use control_routeros_shell.";
   if (/^\/?quit$/i.test(command))
-    return "Use /quit in the interactive Shell pane you want to close. Choose Prepare quit and press Enter at the prompt.";
+    return "Use /quit in the interactive Shell pane you want to close. Choose Prepare quit and press Enter at the prompt. For MCP, issue a single-use /quit token from Shell controls and use control_routeros_shell.";
   if (/^\/?system[ /\t]+telnet(?:[ \t]|$)/i.test(command))
     return "Use /system telnet in an interactive Shell pane on the source router. Check address, port and vrf with describe_routeros_fields. Prefer SSH for encrypted access.";
   if (/^\/?tool[ /\t]+mac-telnet(?:[ \t]|$)/i.test(command))

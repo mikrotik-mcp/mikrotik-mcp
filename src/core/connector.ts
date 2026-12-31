@@ -183,16 +183,27 @@ export function bypassesSafeMode(command: string, ctx: Pick<ToolContext, "risk">
 export async function executeMikrotikCommand(
   command: string,
   ctx: ToolContext,
-  opts?: RunOptions,
+  opts?: RunOptions & { shellToken?: string },
 ): Promise<string> {
   const deviceName = resolveDeviceName(ctx.device);
   const safe = getSafeModeManager(deviceName);
 
-  if (opts?.taskPty || opts?.serialDrainMs || opts?.sshPtyEnd) {
+  const shellToken = opts && "shellToken" in opts ? (opts.shellToken ?? "") : undefined;
+  const shell =
+    shellToken !== undefined ? await import("../observability/terminal-shell") : undefined;
+  if (shell || opts?.taskPty || opts?.serialDrainMs || opts?.sshPtyEnd) {
     if (isMacTelnetDevice(getDevice(deviceName)))
       throw new Error("These terminal operations require SSH.");
     if (safe.isActive || safe.requiresRecovery)
       throw new Error("These terminal operations cannot be rolled back. Resolve Safe Mode first.");
+  }
+
+  if (shell && shellToken !== undefined) {
+    if (!shell.sendShellAction(deviceName, command, shellToken))
+      return "Error: No matching Shell permission. Check the router, dashboard and current prompt, then request a fresh token.";
+    ctx.transport = "ssh";
+    ctx.recordCommand?.(deviceName, command);
+    return `Sent ${command} to the selected interactive Shell. Check the result in that pane.`;
   }
 
   // Transport/connection failures throw here and propagate to the registry,

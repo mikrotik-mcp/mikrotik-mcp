@@ -1902,6 +1902,20 @@ const taskInput = {
 
 export const itemTools: ToolModule = [
   defineTool({
+    name: "control_routeros_shell",
+    title: "Switch tasks or quit an open RouterOS shell",
+    annotations: DANGEROUS,
+    description:
+      "Send /task next (Ctrl+T) or /quit (including Enter) to the exact interactive Shell pane selected by its operator. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
+    inputSchema: {
+      command: z.enum(["/task next", "/quit"]),
+      token: z.uuid().describe("Single-use code from Shell controls on the selected router."),
+    },
+    async handler({ command, token }, ctx) {
+      return executeMikrotikCommand(command, ctx, { shellToken: token });
+    },
+  }),
+  defineTool({
     name: "add_routeros_task",
     title: "View or save a RouterOS task snapshot",
     annotations: DANGEROUS,

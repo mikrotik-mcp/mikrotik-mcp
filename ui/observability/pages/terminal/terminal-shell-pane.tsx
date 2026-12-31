@@ -7,9 +7,19 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import type { IDockviewPanelProps } from "dockview-react";
-import { ArrowLeft, LogOut, PanelsTopLeft, RotateCw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, KeyRound, LogOut, PanelsTopLeft, RotateCw, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverDescription,
+} from "../../components/ui/popover";
 import { withToken } from "../../services/api";
 import { Led } from "../../kit";
 import { shellLineView, followTheme, xtermFont, xtermTheme } from "./terminal-xterm";
@@ -44,6 +54,15 @@ export function ShellPane(
   const [size, setSize] = useState("");
   const terminal = useRef<Terminal | null>(null);
   const [view, setView] = useState<ReturnType<typeof shellView>>("busy");
+  const grant = useRef<(command: "/task next" | "/quit") => Promise<void>>(undefined);
+  const [permission, setPermission] = useState<{ command: string; token: string }>();
+  const [grantError, setGrantError] = useState(false);
+  useEffect(() => {
+    if (!permission) return;
+    const expiry = setTimeout(() => setPermission(undefined), 60_000);
+    return () => clearTimeout(expiry);
+  }, [permission]);
+
   const shortcut = (key: string) => {
     const term = terminal.current;
     if (!term || view === "busy" || shellView(term) !== view) return;
@@ -79,8 +98,49 @@ export function ShellPane(
     const send = (path: string, body: Record<string, unknown>): void => {
       queue = queue.then(() => (id ? post(path, { id, ...body }).catch(() => {}) : undefined));
     };
-    const typing = term.onData((data) => send("/api/terminal/shell/input", { data }));
+    let outputBytes = 0;
+    let pendingInput = false;
+    let revision = 0;
+    const invalidate = () => {
+      revision++;
+      setPermission(undefined);
+    };
+    grant.current = async (command) => {
+      invalidate();
+      setGrantError(false);
+      const current = revision;
+      await queue;
+      const screen = shellView(term);
+      if (
+        current !== revision ||
+        pendingInput ||
+        !id ||
+        screen === "busy" ||
+        (command === "/quit" && screen !== "prompt")
+      ) {
+        setGrantError(true);
+        return;
+      }
+      try {
+        const res = await post(
+          "/api/terminal/shell/grant",
+          { id, command, outputBytes },
+          abort.signal,
+        );
+        const data = (await res.json()) as { token?: string };
+        if (!res.ok || !data.token || current !== revision) setGrantError(true);
+        else setPermission({ command, token: data.token });
+      } catch {
+        if (!abort.signal.aborted) setGrantError(true);
+      }
+    };
+    const typing = term.onData((data) => {
+      invalidate();
+      pendingInput = true;
+      send("/api/terminal/shell/input", { data });
+    });
     const resizing = term.onResize(({ cols, rows }) => {
+      invalidate();
       setSize(`${cols}×${rows}`);
       send("/api/terminal/shell/resize", { cols, rows });
     });
@@ -112,7 +172,12 @@ export function ShellPane(
         while (true) {
           const chunk = await reader.read();
           if (chunk.done) break;
-          term.write(chunk.value);
+          invalidate();
+          const size = chunk.value.byteLength;
+          term.write(chunk.value, () => {
+            outputBytes += size;
+            pendingInput = false;
+          });
         }
         setLink("closed");
       } catch (e) {
@@ -123,6 +188,8 @@ export function ShellPane(
     })();
 
     return () => {
+      grant.current = undefined;
+      invalidate();
       // Aborting the stream closes the session on the server.
       abort.abort();
       unfollow();
@@ -161,6 +228,63 @@ export function ShellPane(
         <span className="sp" />
         {link === "online" && (
           <>
+            <Popover onOpenChange={() => setGrantError(false)}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="term-ib"
+                  aria-label="Shell controls"
+                  title="Allow one MCP shell action"
+                  disabled={view === "busy"}
+                >
+                  <KeyRound size={14} />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="grid gap-3">
+                <PopoverHeader>
+                  <PopoverTitle>Allow one MCP action</PopoverTitle>
+                  <PopoverDescription>
+                    Choose what MCP can do in this pane on {device}. Quit sends Enter and closes
+                    this session.
+                  </PopoverDescription>
+                </PopoverHeader>
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => void grant.current?.("/task next")}>
+                    Allow next task
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={view !== "prompt"}
+                    onClick={() => void grant.current?.("/quit")}
+                  >
+                    Allow quit
+                  </Button>
+                </div>
+                {permission && (
+                  <div className="grid gap-2 text-xs">
+                    <label>
+                      Token for {permission.command}
+                      <Input
+                        className="mt-1 font-mono"
+                        readOnly
+                        value={permission.token}
+                        onFocus={(e) => e.currentTarget.select()}
+                      />
+                    </label>
+                    <span>
+                      Use with control_routeros_shell within 60 seconds. Typing, resizing or new
+                      output cancels it.
+                    </span>
+                  </div>
+                )}
+                {grantError && (
+                  <p role="alert" className="text-sm">
+                    Check the current shell view and try again.
+                  </p>
+                )}
+              </PopoverContent>
+            </Popover>
             <button
               type="button"
               className="term-ib"

@@ -2279,6 +2279,8 @@ const addTask = (opts: Record<string, unknown> = {}) =>
   run("add_routeros_task", { ...task, ...opts });
 test("task launch binds the preview, checks file and task conflicts and verifies the returned id", async () => {
   expect(cliToolForQuery("/task/add")).toBe("add_routeros_task");
+  expect(cliToolForQuery("/task next")).toBe("control_routeros_shell");
+  expect(cliToolForQuery("/quit")).toBe("control_routeros_shell");
   const { confirm_target, command: cmd } = JSON.parse((await addTask()) as string);
   expect(cmd).toBe(
     '/task add source="/system resource print" file-name=mcp-task-lab.txt save-interval=10s max-lines=128 max-size=65536 save-timestamp no-header-paging',

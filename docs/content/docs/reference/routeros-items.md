@@ -5,6 +5,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 
 ## Tools
 
+- [Switch tasks or quit an open RouterOS shell](#control_routeros_shell)
 - [View or save a RouterOS task snapshot](#add_routeros_task)
 - [Pair CMR peers, edit a layout or maintain a CMR device](#manage_cmr_operation)
 - [Read a RouterOS dashboard or CMR device list](#read_routeros_dashboard)
@@ -28,6 +29,18 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Confirm a hardware, variable or HotSpot row operation](#apply_routeros_row_operation)
 - [Check SNMPv3 health or send an SNMP notification](#check_snmp_health)
 - [Check local link health](#check_local_link_health)
+
+## control_routeros_shell
+
+**Switch tasks or quit an open RouterOS shell** · Risk: **dangerous**
+
+Send /task next (Ctrl+T) or /quit (including Enter) to the exact interactive Shell pane selected by its operator. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                           |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `command` | Yes      | `{"type":"string","enum":["/task next","/quit"]}`                                                                                                                                                                                                                                    |
+| `token`   | Yes      | Single-use code from Shell controls on the selected router. `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                    |
 
 ## add_routeros_task
 

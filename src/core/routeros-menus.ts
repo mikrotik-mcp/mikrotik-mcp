@@ -3205,6 +3205,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/sup-output", "run_routeros_health_check"],
   ["/user-manager/database/load", "transfer_routeros_database"],
   ["/user-manager/database/migrate-legacy-db", "transfer_routeros_database"],
+  ["/task/next", "control_routeros_shell"],
+  ["/quit", "control_routeros_shell"],
   ["/task/add", "add_routeros_task"],
   ["/system/scheduler/add", "create_scheduler"],
   ["/system/script/add", "add_script"],

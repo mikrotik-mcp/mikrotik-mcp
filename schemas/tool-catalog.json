@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "8.1.1",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1512,
+  "toolCount": 1513,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -9671,6 +9671,37 @@
           }
         },
         "required": ["action"]
+      }
+    },
+    {
+      "name": "control_routeros_shell",
+      "title": "Switch tasks or quit an open RouterOS shell",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Send /task next (Ctrl+T) or /quit (including Enter) to the exact interactive Shell pane selected by its operator. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": ["/task next", "/quit"]
+          },
+          "token": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Single-use code from Shell controls on the selected router."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["command", "token", "reason"]
       }
     },
     {

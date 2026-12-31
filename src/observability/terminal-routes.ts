@@ -28,6 +28,7 @@ import type { Risk } from "./event";
 import { recordToolCall } from "./recorder";
 import {
   closeShell,
+  grantShellAction,
   deleteRecording,
   listRecordings,
   openShell,
@@ -551,6 +552,13 @@ export function createTerminalRoutes(options: TerminalRouteOptions) {
       }
 
       // Interactive shell: keys and size go to an open session by its id.
+      if (key === "POST /api/terminal/shell/grant") {
+        if (getConfig().readOnly) return json({ error: "Read-only server." }, 403);
+        const token = grantShellAction(text("id"), text("command"), body.outputBytes);
+        return token
+          ? json({ token })
+          : json({ error: "Shell changed. Check the prompt and try again." }, 409);
+      }
       if (key === "POST /api/terminal/shell/input")
         return json({ ok: shellInput(text("id"), text("data")) });
       if (key === "POST /api/terminal/shell/resize")

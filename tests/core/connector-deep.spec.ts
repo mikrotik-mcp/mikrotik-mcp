@@ -212,26 +212,37 @@ describe("connector transport lifecycle", () => {
   });
 });
 
-test.each([{ taskPty: "add" as const }, { serialDrainMs: 500 }, { sshPtyEnd: "finished" }])(
-  "PTY %j requires SSH and cannot replace a Safe Mode shell",
-  async (options) => {
-    const submit = (device = "default") =>
-      executeMikrotikCommand(
-        "taskPty" in options
-          ? "/task add source=test"
-          : "sshPtyEnd" in options
-            ? "/system ssh address=192.0.2.2"
-            : "/system serial-terminal port=serial1 write=test",
-        createContext(undefined, device),
-        options,
-      );
-    await expect(submit("layer2")).rejects.toThrow("SSH");
-    mocks.safe.isActive = true;
-    await expect(submit()).rejects.toThrow("Safe Mode");
-    mocks.safe.isActive = false;
-    mocks.safe.requiresRecovery = true;
-    await expect(submit()).rejects.toThrow("Safe Mode");
-    expect(mocks.run).not.toHaveBeenCalled();
-    expect(mocks.safe.execute).not.toHaveBeenCalled();
-  },
-);
+test("an invalid shell grant never falls back to one-shot execution", async () => {
+  const ctx = createContext(undefined, "default");
+  const command = "/quit";
+  expect(await executeMikrotikCommand(command, ctx, { shellToken: crypto.randomUUID() })).toMatch(
+    /^Error:/,
+  );
+  expect(mocks.run).not.toHaveBeenCalled();
+  expect(mocks.safe.execute).not.toHaveBeenCalled();
+});
+test.each([
+  { shellToken: crypto.randomUUID() },
+  { taskPty: "add" as const },
+  { serialDrainMs: 500 },
+  { sshPtyEnd: "finished" },
+])("PTY %j requires SSH and cannot replace a Safe Mode shell", async (options) => {
+  const submit = (device = "default") =>
+    executeMikrotikCommand(
+      "taskPty" in options
+        ? "/task add source=test"
+        : "sshPtyEnd" in options
+          ? "/system ssh address=192.0.2.2"
+          : "/system serial-terminal port=serial1 write=test",
+      createContext(undefined, device),
+      options,
+    );
+  await expect(submit("layer2")).rejects.toThrow("SSH");
+  mocks.safe.isActive = true;
+  await expect(submit()).rejects.toThrow("Safe Mode");
+  mocks.safe.isActive = false;
+  mocks.safe.requiresRecovery = true;
+  await expect(submit()).rejects.toThrow("Safe Mode");
+  expect(mocks.run).not.toHaveBeenCalled();
+  expect(mocks.safe.execute).not.toHaveBeenCalled();
+});

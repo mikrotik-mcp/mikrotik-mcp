@@ -35,6 +35,9 @@ interface ShellSession {
   client: MikroTikSSHClient;
   channel: ClientChannel;
   opened: number;
+  outputBytes: number;
+  awaitingOutput: boolean;
+  grant?: { command: "/task next" | "/quit"; token: string; expires: number };
   /** Closed after this long without a key or output. */
   idle: ReturnType<typeof setTimeout> | undefined;
   close: (reason: string) => void;
@@ -183,7 +186,10 @@ export async function openShell(
     });
   } catch (e) {
     client.disconnect();
-    return fail(502, `Could not open a shell on ${device}: ${e instanceof Error ? e.message : e}`);
+    return fail(
+      502,
+      `Could not open a shell on ${device}: ${e instanceof Error ? e.message : String(e)}`,
+    );
   }
 
   const id = crypto.randomUUID();
@@ -234,7 +240,16 @@ export async function openShell(
     if (session.idle) clearTimeout(session.idle);
     session.idle = setTimeout(() => close("idle for 30 minutes"), IDLE_MS);
   };
-  sessions.set(id, { device, client, channel, opened, idle: undefined, close });
+  sessions.set(id, {
+    device,
+    client,
+    channel,
+    opened,
+    outputBytes: 0,
+    awaitingOutput: true,
+    idle: undefined,
+    close,
+  });
   touch();
   logger.info(`Terminal shell ${id} on '${device}' opened; ${sessions.size} open`);
 
@@ -243,6 +258,11 @@ export async function openShell(
       controller = streamController;
       const push = (data: Buffer): void => {
         if (closed) return;
+        const session = sessions.get(id);
+        if (!session) return;
+        session.grant = undefined;
+        session.outputBytes += data.byteLength;
+        session.awaitingOutput = false;
         recording?.write(data);
         try {
           streamController.enqueue(new Uint8Array(data));
@@ -270,10 +290,47 @@ export async function openShell(
   });
 }
 
+/** Bind a single toolbar action to the exact output the operator has seen. */
+export function grantShellAction(id: string, command: string, outputBytes: unknown) {
+  const session = sessions.get(id);
+  if (
+    !session ||
+    session.awaitingOutput ||
+    session.outputBytes !== outputBytes ||
+    (command !== "/task next" && command !== "/quit")
+  )
+    return;
+  const token = crypto.randomUUID();
+  session.grant = { command, token, expires: Date.now() + 60_000 };
+  return token;
+}
+
+/** Consume the grant before sending a fixed shortcut. Never return the shell ID or its output. */
+export function sendShellAction(device: string, command: string, token: string): boolean {
+  const config = getConfig();
+  if (config.readOnly || !config.dashboard.enabled || config.dashboard.terminal === false)
+    return false;
+  for (const [id, session] of sessions) {
+    const grant = session.grant;
+    if (
+      !grant ||
+      session.device !== device ||
+      grant.token !== token ||
+      grant.command !== command ||
+      Date.now() >= grant.expires
+    )
+      continue;
+    return shellInput(id, grant.command === "/quit" ? "/quit\r" : "\x14");
+  }
+  return false;
+}
+
 /** Send typed keys to a session. False when the session no longer exists. */
 export function shellInput(id: string, data: string): boolean {
   const session = sessions.get(id);
   if (!session) return false;
+  session.grant = undefined;
+  session.awaitingOutput = true;
   session.channel.write(data);
   if (session.idle) clearTimeout(session.idle);
   session.idle = setTimeout(() => session.close("idle for 30 minutes"), IDLE_MS);
@@ -284,6 +341,7 @@ export function shellInput(id: string, data: string): boolean {
 export function shellResize(id: string, cols: unknown, rows: unknown): boolean {
   const session = sessions.get(id);
   if (!session) return false;
+  session.grant = undefined;
   session.channel.setWindow(clampSize(rows, 30, 200), clampSize(cols, 120, 500), 0, 0);
   return true;
 }
@@ -302,6 +360,7 @@ export function closeAllShells(): void {
 onConfigChanged(() => {
   const devices = getConfig()?.devices ?? {};
   for (const session of Array.from(sessions.values())) {
+    session.grant = undefined;
     const dc = devices[session.device];
     if (!dc || dc.disabled) session.close("router disabled");
   }

@@ -13,7 +13,7 @@ Check each tool's `fixed_arguments` in the audit and comparison results. These a
 
 Pass the returned snapshot to `diff_routeros_capabilities` as `before` or `after`. Its `menus` filter accepts command paths, menu prefixes and `/` for top-level commands. When a snapshot marks a command with `arguments_unknown`, the comparison lists it under `unknown_arguments` and skips argument differences for that command.
 
-For `/task/next` and `/quit`, follow `interactive_shell` in the matching dashboard Shell pane. **Next task** sends Ctrl+T. Press B to return to the prompt. **Prepare quit** types `/quit` at an empty prompt. Press Enter to close that session. These shortcuts do not count as MCP tool bindings.
+For `/task/next` and `/quit`, follow `interactive_shell` in the matching dashboard Shell pane. **Next task** sends Ctrl+T. Press B to return to the prompt. **Prepare quit** types `/quit` at an empty prompt. Press Enter to close that session. For MCP, use [Shell controls](./terminal#interactive-shell) to issue a one-time token. Call `control_routeros_shell` on the same device with a brief `reason`, that `token` and `command` set to `/task next` or `/quit`. The latter sends Enter and closes the selected session.
 
 For the interactive clients, use `describe_routeros_fields` with `{"menu":"/system","operation":"telnet"}` for `address`, `port` and `vrf`, or `{"menu":"/tool","operation":"mac-telnet"}` for `host` and `interface`. Add `"live":true` to check the source router's command tree without opening a connection to a target. Follow `interactive_shell` in the [Shell pane](./terminal#interactive-shell). These fields stay in `unmapped_arguments` because MCP does not run either client.
 

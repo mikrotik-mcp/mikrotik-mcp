@@ -200,7 +200,11 @@ test("direct command inspection shares menu results and distinguishes Shell cont
   });
   expect(command).toHaveBeenCalledTimes(5);
   expect(live.unknown).toEqual(["/ip/addr"]);
-  expect(live.mapped).toBe(1);
+  expect(live.mapped).toBe(3);
+  for (const index of [0, 2])
+    expect(live.report[index].tools).toMatchObject([
+      { name: "control_routeros_shell", source: "dedicated" },
+    ]);
   expect(live.snapshot.operations).toEqual([
     { path: "/task/next", arguments: [] },
     { path: "/task/add", arguments: ["source"] },

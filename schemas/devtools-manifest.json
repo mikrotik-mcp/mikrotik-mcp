@@ -356,6 +356,7 @@
       "description": "Operate on explicitly supported RouterOS tables using stable device IDs and scoped validation.",
       "alwaysOn": false,
       "tools": [
+        "control_routeros_shell",
         "add_routeros_task",
         "manage_cmr_operation",
         "read_routeros_dashboard",
@@ -4603,6 +4604,14 @@
       "name": "inspect_routeros_metadata",
       "module": "routeros-inventory",
       "group": "Discovery & Meta",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "control_routeros_shell",
+      "module": "routeros-items",
+      "group": "System & Ops",
       "noDevice": false,
       "requires": null,
       "ui": null

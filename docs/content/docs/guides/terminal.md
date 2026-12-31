@@ -159,6 +159,18 @@ Choose **Back to prompt** (B) to return without closing the task. At an empty pr
 **Prepare quit** types `/quit`. Press Enter to close this session. These shortcuts
 stay disabled while you edit a command or see a Safe Mode prompt.
 
+To let an MCP client perform one action in this pane, open **Shell controls**
+and choose **Allow next task** or **Allow quit**. Quit sends Enter and ends
+the session. Copy the single-use token from the pane. In the same server's
+MCP client, call `control_routeros_shell` on the selected router with a brief `reason`, the
+`token` and the matching `command` (`/task next` or `/quit`). Keep dashboard credentials
+and shell session IDs private.
+
+The token expires after 60 seconds. Input, new output, resizing, another grant
+or closing the shell invalidates it. The tool reports dispatch only. Verify
+the task view or session closure in the pane. If the result is unclear, check
+the pane before requesting another token.
+
 Run [Telnet](https://manual.mikrotik.com/docs/cli-reference/system/telnet/) or
 [MAC Telnet](https://manual.mikrotik.com/docs/cli-reference/tool/mac-telnet/) from the source router's **Shell** pane.
 The block terminal and raw MCP command return guidance because the login needs an open console.
