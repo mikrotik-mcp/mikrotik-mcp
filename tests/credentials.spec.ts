@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /** Secrets outside the config file, the SSH agent, and a pinned host key. */
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
@@ -28,7 +28,8 @@ vi.mock("ssh2", async () => {
 });
 
 const { DeviceConfigSchema } = await import("../src/config");
-const { resolveSecret, secretOf, setKeyringRunner } = await import("../src/core/secret-ref");
+const { SECRET_REF, resolveSecret, secretOf, setKeyringRunner } =
+  await import("../src/core/secret-ref");
 const { connectErrorMessage, sshOptionsOf } = await import("../src/core/transport");
 const { MikroTikSSHClient } = await import("../src/ssh/client");
 
@@ -37,16 +38,71 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-test("a secret is read from the environment or a file, and a missing one says which", () => {
+test("the skill discloses credential inputs and gives a valid example for each reference scheme", () => {
+  const root = join(import.meta.dirname, "..");
+  const guide = readFileSync(join(root, "skills/mikrotik-mcp/references/credentials.md"), "utf8");
+  const documented = new Set([...guide.matchAll(/`([^`\n]+)`/g)].map(([, item]) => item!));
+  // Inspect the input names in the loaders without reading the operator's environment.
+  for (const file of ["src/config.ts", "src/atlas/credentials.ts", "src/ssh/client.ts"]) {
+    const source = readFileSync(join(root, file), "utf8");
+    const names = source.match(/\b(?:MIKROTIK|S3|AWS|SSH)_[A-Z0-9_]+\b/g) ?? [];
+    for (const name of new Set(names)) {
+      if (/PASSWORD|KEY|PASSPHRASE|TOKEN|SECRET|KEEPASS|AUTH_SOCK|CONFIG_FILE|DEVICES/.test(name)) {
+        expect(documented, file).toContain(name);
+      }
+    }
+  }
+  const examples = [...documented].filter((value) => SECRET_REF.test(value));
+  const schemes = [...SECRET_REF.source.matchAll(/\b([a-z][a-z0-9-]*):/g)].map(([, name]) => name);
+  expect(schemes.length).toBeGreaterThan(0);
+  expect(new Set(examples.map((value) => value.split(":")[0]))).toEqual(new Set(schemes));
+});
+
+test("a secret is read from the environment or a file, and a missing one says which", ({
+  onTestFinished,
+}) => {
   vi.stubEnv("ROUTER_PW", "from-env");
   expect(resolveSecret("env:ROUTER_PW")).toBe("from-env");
   expect(() => resolveSecret("env:NOT_SET_ANYWHERE")).toThrow(/NOT_SET_ANYWHERE is not set/);
-  const file = join(mkdtempSync(join(tmpdir(), "secret-")), "pw");
+  const directory = mkdtempSync(join(tmpdir(), "secret-"));
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "pw");
   writeFileSync(file, "from file \n");
   expect(resolveSecret(`file:${file}`)).toBe("from file ");
   expect(() => resolveSecret("file:/no/such/secret")).toThrow(/could not read the secret file/);
   expect(secretOf("literal", undefined)).toBe("literal");
   expect(secretOf("literal", "env:ROUTER_PW")).toBe("from-env");
+});
+
+test("new SSH connections re-read referenced passphrases and prefer inline keys over files", async ({
+  onTestFinished,
+}) => {
+  const directory = mkdtempSync(join(tmpdir(), "ssh-credentials-"));
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+  const keyFilename = join(directory, "key");
+  writeFileSync(keyFilename, "fixture key");
+  const device = DeviceConfigSchema.parse({
+    host: "192.0.2.1",
+    keyFilename,
+    keyPassphrase: "fallback",
+    keyPassphraseFrom: "env:TEST_KEY_PHRASE",
+  });
+  vi.stubEnv("TEST_KEY_PHRASE", "initial phrase");
+  const first = new MikroTikSSHClient(sshOptionsOf(device));
+  expect(await first.connect()).toBe(true);
+  first.disconnect();
+  expect(connects[0]).toMatchObject({
+    privateKey: Buffer.from("fixture key"),
+    passphrase: "initial phrase",
+  });
+
+  vi.stubEnv("TEST_KEY_PHRASE", "rotated phrase");
+  rmSync(keyFilename);
+  const next = new MikroTikSSHClient(sshOptionsOf({ ...device, privateKey: "inline key" }));
+  expect(await next.connect()).toBe(true);
+  next.disconnect();
+  expect(connects[1]).toMatchObject({ privateKey: "inline key", passphrase: "rotated phrase" });
+  expect(JSON.stringify(device)).not.toContain("rotated phrase");
 });
 
 test("the device schema takes references, not other text, and the options carry the result", () => {

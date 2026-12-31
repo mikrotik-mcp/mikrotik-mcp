@@ -1,15 +1,26 @@
 /// <reference types="bun" />
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { installCommands } from "../docs/lib/install-commands";
-import { getConfigSource, loadConfig } from "../src/config";
+import {
+  DEFAULT_BACKUP_DIR,
+  DEFAULT_CONFIG_HISTORY_DIR,
+  DEFAULT_DASHBOARD_DB,
+  DEFAULT_FEEDBACK_DB,
+  DEFAULT_FLOWS_DB,
+  DEFAULT_MEMORY_DB,
+  DEFAULT_SNAPSHOT_DB,
+  getConfigSource,
+  loadConfig,
+} from "../src/config";
 import { atomicWrite } from "../src/config-write";
 
 const root = join(import.meta.dirname, "..");
 const name = "mikrotik-mcp";
 const plugin = `plugins/${name}`;
+const skill = `skills/${name}`;
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 const json = (file: string) => JSON.parse(read(file));
 const pkg = json("package.json");
@@ -23,8 +34,48 @@ describe("client plugins", () => {
       version: pkg.version,
       mcpServers: { mikrotik: { command, args, env, timeout: startup_timeout_sec * 1000 } },
     });
-    const skill = `skills/${name}/SKILL.md`;
-    expect(read(skill)).toBe(read(`${plugin}/${skill}`));
+    expect(read(`${skill}/SKILL.md`)).toBe(read(`${plugin}/${skill}/SKILL.md`));
+  });
+
+  test("each client can open the same permission guides from its installed skill", () => {
+    const entry = read(`${skill}/SKILL.md`);
+    const refs = `${skill}/references`;
+    const guides = readdirSync(join(root, plugin, refs)).sort();
+    expect(guides).toEqual([
+      "credentials.md",
+      "data-storage.md",
+      "network-access.md",
+      "permissions.md",
+      "safety.md",
+    ]);
+    expect(readdirSync(join(root, refs)).sort()).toEqual(guides);
+    const readme = read("README.md");
+    for (const file of guides) {
+      expect(entry).toContain(`](references/${file})`);
+      expect(readme).toContain(`](${refs}/${file})`);
+      expect(read(`${refs}/${file}`)).toBe(read(`${plugin}/${refs}/${file}`));
+    }
+  });
+
+  test("the guides cover the plugin environment and configured storage defaults", () => {
+    const refs = `${skill}/references`;
+    const settings = json(`${plugin}/.mcp.json`).mcpServers.mikrotik;
+    const credentials = read(`${refs}/credentials.md`);
+    for (const key of [...settings.env_vars, ...Object.keys(settings.env)]) {
+      expect(credentials).toContain(`\`${key}\``);
+    }
+    const storage = read(`${refs}/data-storage.md`);
+    for (const path of [
+      DEFAULT_DASHBOARD_DB,
+      DEFAULT_MEMORY_DB,
+      DEFAULT_SNAPSHOT_DB,
+      DEFAULT_FLOWS_DB,
+      DEFAULT_FEEDBACK_DB,
+      DEFAULT_CONFIG_HISTORY_DIR,
+      DEFAULT_BACKUP_DIR,
+    ]) {
+      expect(storage).toContain(`~/.mikrotik-mcp/${basename(path)}`);
+    }
   });
 
   test("the homepage offers the same installation commands as the README", () => {

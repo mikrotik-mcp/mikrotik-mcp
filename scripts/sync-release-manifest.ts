@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const version = process.argv[2];
@@ -45,8 +45,15 @@ const extension = {
 };
 writeFileSync(join(root, "gemini-extension.json"), `${JSON.stringify(extension, null, 2)}\n`);
 const skill = "skills/mikrotik-mcp";
-mkdirSync(join(root, skill), { recursive: true });
+const references = join(skill, "references");
+mkdirSync(join(root, references), { recursive: true });
 copyFileSync(join(plugin, skill, "SKILL.md"), join(root, skill, "SKILL.md"));
+// Publish only Markdown guides, keeping local files and symlinks out of the extension.
+for (const entry of readdirSync(join(plugin, references), { withFileTypes: true })) {
+  if (entry.isFile() && entry.name.endsWith(".md")) {
+    copyFileSync(join(plugin, references, entry.name), join(root, references, entry.name));
+  }
+}
 const readmePath = join(root, "README.md");
 const readme = readFileSync(readmePath, "utf8");
 const cursorLink = /(https:\/\/cursor\.com\/en\/install-mcp\?name=mikrotik&config=)[^)\s]+/;
