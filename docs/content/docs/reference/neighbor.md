@@ -45,6 +45,9 @@ Updates the global neighbor-discovery configuration (`/ip neighbor discovery-set
 | `add_dns_entries`          | No       | `{"type":"boolean"}`                                                                                                        |
 | `dying_gasp`               | No       | `{"type":"boolean"}`                                                                                                        |
 | `lldp_med`                 | No       | `{"type":"boolean"}`                                                                                                        |
+| `lldp_dcbx`                | No       | Advertise QoS capabilities via LLDP DCBX on Marvell Prestera switches. `{"type":"boolean"}`                                 |
+| `lldp_poe_in_power`        | No       | Advertise PoE input power via LLDP on devices with PoE-in. `{"type":"boolean"}`                                             |
+| `lldp_poe_power`           | No       | Advertise Power via MDI on Ethernet interfaces with PoE-out. `{"type":"boolean"}`                                           |
 | `discover_interface_list`  | No       | Interface-list to run discovery on, e.g. "all", "LAN", "none". `{"type":"string"}`                                          |
 | `mode`                     | No       | Whether the router transmits and/or receives discovery frames. `{"type":"string","enum":["tx-only","rx-only","tx-and-rx"]}` |
 | `cdp_version`              | No       | `{"type":"string","enum":["1","2","auto"]}`                                                                                 |

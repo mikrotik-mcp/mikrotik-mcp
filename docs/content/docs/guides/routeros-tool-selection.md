@@ -2681,6 +2681,12 @@ Use whole seconds for lease durations. The IPv4 minimum is one second. [DHCPv6 s
 
 ## Verify DHCP relays and neighbor discovery
 
+Use `set_neighbor_discovery_settings` to control [LLDP advertisements](https://manual.mikrotik.com/docs/cli-reference/ip/neighbor/discovery-settings/).
+Marvell Prestera switches can advertise [QoS capabilities](https://manual.mikrotik.com/docs/bridging-and-switching/quality-of-service/) with `lldp_dcbx`.
+Use `lldp_poe_in_power` for PoE input and `lldp_poe_power` for PoE output.
+These switches control LLDP messages only. The tool checks each requested hardware option in the current settings before applying any changes and reads the saved flags back.
+If verification fails after writing, inspect `get_neighbor_discovery_settings` before retrying.
+
 For [IPv4 relay](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/), pass a comma-separated list of server addresses in `dhcp_server`. Use `dhcp_server_vrf` for the routing context. IPv6 accepts a scope on each server, for example `fe80::1%ether3,2001:db8::23`. For either family, `delay_threshold` must resolve to whole seconds from 0 to 4294967295. Use `none` or zero to disable the threshold. On CHR 7.26rc4, `500ms` disabled the threshold and `1500ms` became one second. The tools reject both values.
 
 [Bridge](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/) relay ID templates accept up to 255 UTF-8 bytes. Pass `$(INTERFACE):$(VID)` literally. On CHR 7.26rc4, `dhcp-snooping-option82-policy` was empty with snooping off. Reading `dhcp-snooping-vlan-ids` also required VLAN filtering. Check the existing flags before interpreting an empty value. Enabling VLAN filtering can interrupt management access.

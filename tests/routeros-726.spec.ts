@@ -7884,6 +7884,39 @@ test("partial IPv6 edits respect the current limits and leave untouched values o
   ]);
 });
 
+test("hardware LLDP advertisements preserve false and verify all requested flags", async () => {
+  const name = "set_neighbor_discovery_settings";
+  const print = "/ip neighbor discovery-settings print";
+  const before = "lldp-dcbx: no\r\nlldp-poe-in-power: yes\r\nlldp-poe-power: no";
+  const after = "lldp-dcbx: yes\r\nlldp-poe-in-power: no\r\nlldp-poe-power: yes";
+  command.mockResolvedValueOnce(before).mockResolvedValueOnce("").mockResolvedValueOnce(after);
+  expect(
+    await run(name, { lldp_dcbx: true, lldp_poe_in_power: false, lldp_poe_power: true }),
+  ).toContain("settings updated");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    print,
+    "/ip neighbor discovery-settings set lldp-dcbx=yes lldp-poe-in-power=no lldp-poe-power=yes",
+    print,
+  ]);
+  command.mockResolvedValueOnce(before).mockResolvedValueOnce("").mockResolvedValueOnce(before);
+  expect(await run(name, { lldp_poe_power: true })).toContain("lldp-poe-power unconfirmed");
+});
+
+test("missing or unreadable hardware LLDP options prevent the whole discovery update", async () => {
+  for (const output of ["lldp-dcbx: yes", "lldp-poe-in-power: unknown", "failure: denied"]) {
+    command.mockResolvedValueOnce(output);
+    expect(
+      await run("set_neighbor_discovery_settings", {
+        mode: "rx-only",
+        lldp_dcbx: false,
+        lldp_poe_in_power: true,
+      }),
+    ).toContain("No discovery settings changed");
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const [cmd] of command.mock.calls) expect(cmd).toBe("/ip neighbor discovery-settings print");
+});
+
 test("neighbor updates distinguish accepted writes from verified limits", async () => {
   const values = {
     min_neighbor_entries: 0,

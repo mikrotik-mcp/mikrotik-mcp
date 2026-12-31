@@ -16,7 +16,8 @@ import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
 import { READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, isEmpty, looksLikeError, Cmd, quoted } from "../core/routeros";
+import { parseKeyValues } from "../core/routeros-parse";
+import { whereClause, isEmpty, looksLikeError, Cmd, quoted, yesno } from "../core/routeros";
 import { listenMndp } from "../core/mndp-listen";
 import type { HeardNeighbor } from "../core/mndp-listen";
 import { getConfig, resolveDeviceName } from "../core/runtime";
@@ -132,6 +133,18 @@ export const neighborTools: ToolModule = [
       add_dns_entries: z.boolean().optional(),
       dying_gasp: z.boolean().optional(),
       lldp_med: z.boolean().optional(),
+      lldp_dcbx: z
+        .boolean()
+        .optional()
+        .describe("Advertise QoS capabilities via LLDP DCBX on Marvell Prestera switches."),
+      lldp_poe_in_power: z
+        .boolean()
+        .optional()
+        .describe("Advertise PoE input power via LLDP on devices with PoE-in."),
+      lldp_poe_power: z
+        .boolean()
+        .optional()
+        .describe("Advertise Power via MDI on Ethernet interfaces with PoE-out."),
 
       discover_interface_list: z
         .string()
@@ -162,6 +175,18 @@ export const neighborTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Updating neighbor discovery settings");
+      const requested = Object.entries({
+        "lldp-dcbx": a.lldp_dcbx,
+        "lldp-poe-in-power": a.lldp_poe_in_power,
+        "lldp-poe-power": a.lldp_poe_power,
+      }).filter((entry): entry is [string, boolean] => entry[1] !== undefined);
+      const print = "/ip neighbor discovery-settings print";
+      if (requested.length) {
+        const current = parseKeyValues(await executeMikrotikCommand(print, ctx));
+        for (const [field] of requested)
+          if (current[field] !== "yes" && current[field] !== "no")
+            return `Error: Cannot confirm support for ${field}. No discovery settings changed.`;
+      }
       const cmd = new Cmd("/ip neighbor discovery-settings set")
         .opt("add-dns-entries-suffix", a.add_dns_entries_suffix)
         .opt("discover-interval", a.discover_interval)
@@ -175,11 +200,17 @@ export const neighborTools: ToolModule = [
         .opt("lldp-med-net-policy-vlan", a.lldp_med_net_policy_vlan)
         .bool("lldp-mac-phy-config", a.lldp_mac_phy_config)
         .bool("lldp-max-frame-size", a.lldp_max_frame_size)
-        .bool("lldp-vlan-info", a.lldp_vlan_info)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("lldp-vlan-info", a.lldp_vlan_info);
+      for (const [field, value] of requested) cmd.bool(field, value);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update discovery settings: ${result}`;
-      const after = await executeMikrotikCommand("/ip neighbor discovery-settings print", ctx);
+      const after = await executeMikrotikCommand(print, ctx);
+      if (requested.length) {
+        const saved = parseKeyValues(after);
+        for (const [field, value] of requested)
+          if (saved[field] !== yesno(value))
+            return `Error: Change to ${field} unconfirmed. Read get_neighbor_discovery_settings before retrying.`;
+      }
       return `Discovery settings updated.\n\n${after}`;
     },
   }),

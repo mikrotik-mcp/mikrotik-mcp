@@ -76484,6 +76484,18 @@
           "lldp_med": {
             "type": "boolean"
           },
+          "lldp_dcbx": {
+            "description": "Advertise QoS capabilities via LLDP DCBX on Marvell Prestera switches.",
+            "type": "boolean"
+          },
+          "lldp_poe_in_power": {
+            "description": "Advertise PoE input power via LLDP on devices with PoE-in.",
+            "type": "boolean"
+          },
+          "lldp_poe_power": {
+            "description": "Advertise Power via MDI on Ethernet interfaces with PoE-out.",
+            "type": "boolean"
+          },
           "discover_interface_list": {
             "description": "Interface-list to run discovery on, e.g. \"all\", \"LAN\", \"none\".",
             "type": "string"

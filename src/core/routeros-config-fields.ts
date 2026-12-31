@@ -2674,6 +2674,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/ip/media/settings": { values: "thumbnails" },
   "/ip/neighbor/discovery-settings": {
+    setOnly: "lldp-dcbx lldp-poe-in-power lldp-poe-power",
     values:
       "add-dns-entries add-dns-entries-suffix cdp-version discover-interface-list discover-interval dying-gasp lldp-mac-phy-config lldp-max-frame-size lldp-med lldp-med-net-policy-vlan lldp-vlan-info mode protocol",
   },
