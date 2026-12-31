@@ -3957,6 +3957,100 @@ test("nested add descriptions resolve against the selected SDK schema branch", a
   }
   expect(command).not.toHaveBeenCalled();
 });
+test("RouterOS 6 active session detail filters first and gets only matching IDs on the device", async () => {
+  version.major = 6;
+  try {
+    const args = {
+      detail: true,
+      via: "ssh",
+      group: "ops",
+      radius: false,
+      user_id: "*6",
+      by_romon: false,
+    };
+    command.mockResolvedValueOnce(".id=*6 name=lab group=ops radius=false");
+    expect(await run("get_active_users", args)).toContain("radius=false");
+    expect(command).toHaveBeenCalledTimes(1);
+    const c = command.mock.calls[0]?.[0];
+    expect(c).toContain(
+      'print as-value where group="ops" and via="ssh" and radius=no and .id=*6 and !by-romon]',
+    );
+    expect(c).toContain('/user active get number=($session->".id")');
+    expect(c).not.toContain("proplist");
+    command.mockRejectedValueOnce(new Error("session ended"));
+    expect(await run("get_active_users", args)).toMatch(/^Error:/);
+    await run("get_active_users", { via: "ssh" });
+    expect(command.mock.calls.at(-1)?.[0]).not.toContain("/user active get");
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("legacy group copies require the complete v6 permission set and deny unlisted grants", async () => {
+  const src =
+    "read;!local;!telnet;!ssh;!ftp;!reboot;!write;!policy;!test;!winbox;!password;!web;!sniff;!sensitive;!api;!romon;!dude;!tikapp";
+  const row = (id: string, name: string, rights: string) =>
+    [id, name, rights].map((v) => `${v.length}:${v},`).join("\n");
+  const input = { name: "ops", policy: [], copy_from: "*2" };
+  command.mockResolvedValueOnce(row("*2", "base", src));
+  expect(await run("add_user_group", input)).toContain("No group added");
+  version.major = 6;
+  try {
+    for (const rights of [
+      src.replace(";!tikapp", ""),
+      src.replace(";!dude", ""),
+      src.replace("!romon", "!other"),
+      `${src};!rest-api`,
+    ]) {
+      command.mockResolvedValueOnce(row("*2", "base", rights));
+      expect(await run("add_user_group", input)).toContain("No group added");
+    }
+    expect(command.mock.calls.every(([c]) => c.includes("group print as-value"))).toBe(true);
+    command.mockClear();
+    command
+      .mockResolvedValueOnce(row("*2", "base", src))
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*3")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(row("*3", "ops", `!${src}`));
+    expect(await run("add_user_group", input)).toContain("verified *3");
+    expect(command.mock.calls[2]?.[0]).toContain(
+      `policy=!${src.replaceAll(";", ",")} copy-from=*2`,
+    );
+  } finally {
+    version.major = 7;
+  }
+});
+test("local group permissions and ID lists respect RouterOS 6 and 7.17", async () => {
+  version.minor = 17;
+  for (const name of ["add_user_group", "update_user_group"])
+    expect(await run(name, { name: "lab", policy: ["!tikapp"] })).toContain("Unsupported legacy");
+  version.major = 6;
+  try {
+    for (const name of ["add_user_group", "update_user_group"])
+      for (const policy of ["rest-api", "!rest-api"])
+        expect(await run(name, { name: "lab", policy: [policy] })).toContain("RouterOS 6");
+    expect(
+      await run("reset_routeros_properties", {
+        menu: "/user/group",
+        id: "*A",
+        properties: { name: "lab", skin: "default", comment: "", policy: "read" },
+      }),
+    ).toContain("lacks user group reset");
+    expect(command).not.toHaveBeenCalled();
+    for (const tool of ["list_users", "list_user_groups"]) {
+      command.mockResolvedValueOnce(".id=*2;name=lab");
+      expect(await run(tool, { show_ids: true, name_filter: "lab" })).toContain("*2");
+      const q = command.mock.calls.at(-1)?.[0];
+      expect(q).toContain('print as-value where name~"lab"');
+      expect(q).toContain('".id="');
+      expect(q).not.toMatch(/show-ids|password|secret/);
+    }
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("group grants and revocations are separate entries, and absent grants default to none", async () => {
   const group = { name: "lab" };
   command.mockResolvedValue("");

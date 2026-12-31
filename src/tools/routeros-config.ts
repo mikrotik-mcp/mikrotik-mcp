@@ -6150,6 +6150,8 @@ export const routerConfigTools: ToolModule = [
       if (menu === "/system/script" && !confirm_scripts)
         return "Error: Review the replacement and all automatic callers. Supply confirm_scripts=true.";
       if (menu === "/user/group") {
+        if (await isRouterOS6(ctx))
+          return "Error: RouterOS 6 lacks user group reset. Use update_user_group with explicit grants and revocations.";
         const policy =
           typeof properties.policy === "string" ? resetGroupPolicy(properties.policy) : undefined;
         if (!policy)

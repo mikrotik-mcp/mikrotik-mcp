@@ -840,6 +840,8 @@ Use `copy_user_manager_session` only when you intend to duplicate a historical a
 
 For current router management sessions, use `get_active_users` with `detail=true` for group, RADIUS and RoMON information. Filter by `user_id` and the exact printed `when` value to check a session. Set `by_romon` to a boolean or the agent MAC. Use the management session's `.id`, address and login time with `disconnect_user`.
 
+For [active sessions](https://manual.mikrotik.com/docs/cli-reference/user/active/) on RouterOS 6.49.18, `detail=true` applies your filters before reading the matching IDs on the device. This includes RADIUS status even though the older print command omits it. If a session ends during the read, refresh the list before choosing a session.
+
 Use `list_mac_server_sessions` for MAC-Telnet clients. Select `interface_filter`, `src_address` or inclusive `min_uptime_seconds` and `max_uptime_seconds`. The IDs from `show_ids=true` belong to this table only. MAC WinBox sessions are excluded. Both `update_mac_server` and `update_mac_winbox` require an exact interface-list name. Check management connectivity before changing either list.
 
 For [802.1X clients](https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/client/), supply the EAP identity and a comma-separated list such as `eap-peap,eap-mschapv2`. Set `check_certificate` only on RouterOS 7.26 or later. To stage a copy, supply replacement credentials and `disabled=true`. To clear an outer identity, use `anonymous_identity=""`. Use `certificate="none"` to remove a certificate reference. The tool verifies public settings by row ID. It does not retrieve the password or test authentication.
@@ -1307,6 +1309,10 @@ Use `list_users` or `list_user_groups` with `show_ids=true` for the source `.id`
 
 - To copy a group, pass `copy_from` and a new name to `add_user_group`. List every permission to grant in `policy`. The tool explicitly denies all other rights and verifies the result. On CHR 7.26rc4 an empty native policy inherited the source grants when copying.
 - To copy a local account, use `add_user` with `copy_from`, a new name, a fresh password, an exact group and `disabled=true`. Review the copied address restrictions and inactivity settings before enabling the account. The tool verifies the new ID, name, group and disabled state without reading the password.
+
+On RouterOS 6.49.18 use `live: false` for static field lookup. The router supports copying accounts and groups but lacks `/console inspect`. The list tools select public fields from `print as-value` to include stable IDs. Group copies require all 18 source permission names, including `dude` and `tikapp`. The three tested RouterOS 7 builds (7.17.2, 7.25.3 and 7.26rc4) expose 17 permissions, including `rest-api`. To [change group permissions](https://manual.mikrotik.com/docs/cli-reference/user/group/), use `update_user_group` with explicit changes such as `policy: ["!write"]`. RouterOS 6.49.18 lacks group reset.
+
+The local account copy checks the new ID, name and group on a row filtered by `disabled=yes`. On 7.17.2 the filter works even when the printed row omits the disabled flag. Check the existing destination before retrying an unconfirmed copy.
 
 Keep independent administrative access when changing login settings. RouterOS can delete a local source file after importing a key.
 

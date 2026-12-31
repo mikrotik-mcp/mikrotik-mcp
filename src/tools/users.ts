@@ -16,7 +16,7 @@ import type { ToolContext } from "../core/context";
 import { parseItemId } from "./_resolve-rule-id";
 import { getDevice } from "../core/runtime";
 import { routerOSDurationNanos } from "../core/routeros-time";
-import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, routerOSVersion } from "../core/routeros-v6";
 import { z } from "zod";
 import { exactServiceNames } from "./_service-reset";
 import { executeMikrotikCommand } from "../core/connector";
@@ -44,6 +44,7 @@ const VALID_POLICIES = [
   "rest-api",
 ];
 const legacyPolicies = ["dude", "tikapp"];
+const v6Policies = [...VALID_POLICIES.filter((p) => p !== "rest-api"), ...legacyPolicies];
 const policies = z.array(
   z.enum([...VALID_POLICIES, ...legacyPolicies].flatMap((p) => [p, `!${p}`])),
 );
@@ -55,8 +56,13 @@ async function policyError(entries: string[], ctx: ToolContext) {
       return "Invalid policy. Select a supported group permission.";
     if (values.has(name) && values.has(`!${name}`))
       return `Error: Cannot grant and revoke ${name} together.`;
-    if (legacyPolicies.includes(name) && (await isRouterOS725OrLater(ctx)))
-      return `Error: Unsupported legacy policy ${name} on this RouterOS release.`;
+    if (name === "rest-api" && (await isRouterOS6(ctx)))
+      return "Error: RouterOS 6 does not support the rest-api policy.";
+    if (legacyPolicies.includes(name)) {
+      const version = await routerOSVersion(ctx.device);
+      if (version && (version.major > 7 || (version.major === 7 && version.minor >= 17)))
+        return `Error: Unsupported legacy policy ${name} on this RouterOS release.`;
+    }
   }
 }
 
@@ -70,10 +76,13 @@ async function groupRights(id: string, ctx: ToolContext) {
   if (rows?.length !== 1 || !row || row[".id"] !== id || !row.name || !row.policy) return;
   const rights = row.policy.split(";");
   const names = rights.map((p) => p.replace(/^!/, ""));
+  // Require the complete policy list before expanding denials for a copy.
+  const required = (await isRouterOS6(ctx)) ? v6Policies : VALID_POLICIES;
   if (
     new Set(names).size !== names.length ||
     !names.every((name) => VALID_POLICIES.includes(name) || legacyPolicies.includes(name)) ||
-    !VALID_POLICIES.every((name) => names.includes(name))
+    !required.every((name) => names.includes(name)) ||
+    (required === v6Policies && names.length !== required.length)
   )
     return;
   return { name: row.name, rights, names };
@@ -293,7 +302,8 @@ export const userTools: ToolModule = [
           return "Error: Select an existing group by exact name. No account added.";
         return addVerifiedRow("/user", cmd, ctx, a, async (id) => {
           const rows = await projectedRecords(
-            new Cmd("/user print as-value where").set(".id", id),
+            // RouterOS 7.17.2 filters by disabled but omits the flag from print as-value.
+            new Cmd("/user print as-value where").set(".id", id).raw("and").bool("disabled", true),
             [".id", "name", "group", "disabled"],
             ctx,
           );
@@ -304,7 +314,7 @@ export const userTools: ToolModule = [
             user?.[".id"] !== id ||
             user.name !== a.name ||
             user.group !== group ||
-            user.disabled !== "true"
+            (user.disabled !== "true" && user.disabled !== "")
           )
             return `Error: Account ${id} or disabled status unconfirmed. Check list_users before proceeding.`;
         }).catch(() => "Error: Account creation unconfirmed. Check list_users before retrying.");
@@ -373,8 +383,14 @@ export const userTools: ToolModule = [
       }
       const cmd = new Cmd("/user print")
         .raw(a.show_ids ? "show-ids" : "")
-        .raw(whereClause(filters).trim());
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
+        .raw(whereClause(filters).trim())
+        .build();
+      const result = await executeMikrotikCommand(
+        a.show_ids && (await isRouterOS6(ctx))
+          ? legacyPrint(cmd, ".id,name,group,address,disabled,last-logged-in,comment")
+          : cmd,
+        ctx,
+      );
       if (looksLikeError(result)) return "Error: Unable to list local users.";
       if (isEmpty(result)) return "No users found matching the criteria.";
       return `USERS:\n\n${redactSecrets(result)}`;
@@ -591,8 +607,14 @@ export const userTools: ToolModule = [
 
       const cmd = new Cmd("/user group print")
         .raw(a.show_ids ? "show-ids" : "")
-        .raw(whereClause(filters).trim());
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
+        .raw(whereClause(filters).trim())
+        .build();
+      const result = await executeMikrotikCommand(
+        a.show_ids && (await isRouterOS6(ctx))
+          ? legacyPrint(cmd, ".id,name,policy,skin,comment")
+          : cmd,
+        ctx,
+      );
       if (looksLikeError(result)) return "Error: Unable to list user groups.";
       if (isEmpty(result)) return "No user groups found matching the criteria.";
       return `USER GROUPS:\n\n${result}`;
@@ -756,8 +778,9 @@ export const userTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Getting active users");
       // RouterOS omits group from the default as-value response.
+      const legacyDetail = a.detail && (await isRouterOS6(ctx));
       const cmd = new Cmd("/user active print as-value").raw(
-        a.detail ? "proplist=name,address,via,when,group,radius,by-romon" : "",
+        a.detail && !legacyDetail ? "proplist=name,address,via,when,group,radius,by-romon" : "",
       );
       const filters = Object.entries({
         name: a.name,
@@ -779,10 +802,14 @@ export const userTools: ToolModule = [
       const extra = a.detail
         ? ' . " group=" . ($row->"group") . " radius=" . ($row->"radius") . " by-romon=" . ($row->"by-romon")'
         : "";
+      // v6 lacks proplist and drops RADIUS status even in print detail.
+      const loop = legacyDetail
+        ? `:foreach session in=[${cmd.build()}] do={:local row [/user active get number=($session->".id")]; `
+        : `:foreach row in=[${cmd.build()}] do={`;
       const result = await executeMikrotikCommand(
-        `:foreach row in=[${cmd.build()}] do={:put (".id=" . ($row->".id") . " name=" . ($row->"name") . " address=" . ($row->"address") . " via=" . ($row->"via") . " when=" . ($row->"when")${extra})}`,
+        `${loop}:put (".id=" . ($row->".id") . " name=" . ($row->"name") . " address=" . ($row->"address") . " via=" . ($row->"via") . " when=" . ($row->"when")${extra})}`,
         ctx,
-      );
+      ).catch(() => "failure: active session unavailable");
       if (looksLikeError(result)) return "Error: Unable to read active users.";
       if (isEmpty(result)) return "No active users found.";
       return `ACTIVE USERS:\n\n${result}`;

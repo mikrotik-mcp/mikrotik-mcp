@@ -162,20 +162,46 @@ test("local copies require an exact group, a password and a disabled destination
   expect(command).toHaveBeenCalledTimes(1);
 });
 
-test.each(["true", "false"])("verify copied account by ID and disabled=%s", async (disabled) => {
+test.each([
+  ["true", true],
+  ["", true],
+  ["false", false],
+  ["unknown", false],
+] as const)(
+  "verify disabled account copies when the projected flag is '%s'",
+  async (disabled, verified) => {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*3")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(projected("*3", "newuser", "lab", disabled));
+    const result = await run("add_user", account);
+    expect(result).toContain(verified ? "verified *3" : "unconfirmed");
+    expect(command.mock.calls[2]?.[0]).toBe(
+      ":put [/user add name=newuser password=sample-only group=lab disabled=yes copy-from=*2]",
+    );
+    expect(command.mock.calls[4]?.[0]).toContain(
+      "/user print as-value where .id=*3 and disabled=yes",
+    );
+    expect(result).not.toContain(account.password);
+  },
+);
+
+test.each([
+  "",
+  projected("*4", "newuser", "lab", ""),
+  projected("*3", "other", "lab", ""),
+  projected("*3", "newuser", "other", ""),
+])("a missing or mismatched disabled row cannot confirm a copy (%#)", async (readback) => {
   command
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*3")
     .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce(projected("*3", "newuser", "lab", disabled));
-  const result = await run("add_user", account);
-  expect(result).toContain(disabled === "true" ? "verified *3" : "unconfirmed");
-  expect(command.mock.calls[2]?.[0]).toBe(
-    ":put [/user add name=newuser password=sample-only group=lab disabled=yes copy-from=*2]",
-  );
-  expect(command.mock.calls[4]?.[0]).toContain("where .id=*3");
-  expect(result).not.toContain(account.password);
+    .mockResolvedValueOnce(readback);
+  expect(await run("add_user", account)).toContain("unconfirmed");
+  expect(command.mock.calls.filter(([cmd]) => cmd.includes("/user add "))).toHaveLength(1);
 });
 
 test("account copy errors never echo a password", async () => {
