@@ -17,6 +17,14 @@
 
 ## Get connected
 
+### Before you install
+
+The plugin runs Bun locally and opens a dashboard on `127.0.0.1`. Bun may download packages and the server checks GitHub for updates. Live operations use SSH by default. To try the firewall simulator without a router login, use a sanitized export.
+
+Enter credentials locally. Saving a device writes to `~/.mikrotik-mcp/plugin.json` or the file selected by `MIKROTIK_CONFIG_FILE`. Dashboard history, Memory and backups can retain network details. Tool results may reach your client's model provider.
+
+Start with a scoped RouterOS account. For inspection, enable `readOnly`. Review the [permission map](skills/mikrotik-mcp/references/permissions.md), [credential sources](skills/mikrotik-mcp/references/credentials.md), [network destinations](skills/mikrotik-mcp/references/network-access.md), [local storage](skills/mikrotik-mcp/references/data-storage.md) and [rollback procedure](skills/mikrotik-mcp/references/safety.md) before enabling writes.
+
 ### Install the plugin
 
 Install [Bun](https://bun.sh) and make sure your client can find `bun` on its `PATH`. The plugin runs `@usex/mikrotik-mcp@latest` with `bun x` and starts the local dashboard automatically.
