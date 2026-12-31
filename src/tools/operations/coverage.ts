@@ -217,7 +217,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "server port to cc from subject body file user password tls certificate-verification tls-version",
   "/tool/profile": "cpu duration freeze-frame-interval as-value without-paging",
   "/tool/sms/send": "port channel phone-number smsc message type status-report-request",
-  "/tool/wol": "interface mac",
+  "/tool/wol": "as-value interface mac",
   "/user-manager/database/load": "name",
   "/user-manager/database/migrate-legacy-db": "database-path overwrite",
   "/routing/nexthop/dump-dot": "as-value",

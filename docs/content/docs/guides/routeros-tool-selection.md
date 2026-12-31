@@ -671,6 +671,20 @@ In `update_web_proxy`, use a comma-separated list for multiple ports. Cache size
 
 For `move_web_proxy_access_rule`, `move_filter_rule` and `move_ipv6_filter_rule`, `destination` is the final zero-based position across the entire table. To put the first of three rules last, select the first rule by its stable ID and use destination 2. The tools read the order back after moving the rule.
 
+## Wake a device on its LAN
+
+For [Wake-on-LAN](https://manual.mikrotik.com/docs/cli-reference/tool/wol/), call `wake_on_lan` with the target adapter's unicast MAC and the exact name or stable ID of the running interface on its LAN.
+
+```json
+{ "mac": "02:00:00:00:00:05", "interface": "bridge-lan" }
+```
+
+An explicit interface sends an Ethernet broadcast with EtherType `0x0842`. The tool rejects empty names, abbreviations, unknown interfaces and disabled ports without falling back to UDP.
+
+Omit `interface` only when you intend to broadcast to `255.255.255.255` on UDP port 9 through the main default route. This can point to the WAN. The tool checks for an active forwarding default route and excludes policy-only and discard routes.
+
+`as_value=true` still requests a wake packet. RouterOS returned an empty array on CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4. Neither the array nor the text response confirms delivery. Check the target independently before retrying.
+
 ## User Manager accounting and active logins
 
 Use `list_user_manager_sessions` with `show_ids=true` to see the stable row IDs. Keep `acct_session_id` as text so that leading zeros survive. A row can contain several RADIUS messages. For example, `status_filter="stop"` finds a session that received both start and stop messages. The `status` filter on `read_routeros_table` for `/user-manager/session` uses the same membership test. Select `ended_only` or `active_only` individually.

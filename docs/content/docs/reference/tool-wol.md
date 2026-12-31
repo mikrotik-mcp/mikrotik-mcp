@@ -11,9 +11,10 @@ description: "Send Wake-on-LAN magic packets (`/tool wol`)."
 
 **Send Wake-on-LAN Magic Packet** · Risk: **write**
 
-Sends a Wake-on-LAN (WOL) magic packet to a target host by MAC address (`/tool wol`) — wakes a powered-off but WOL-enabled device on the local network without requiring its IP address. Optionally specify `interface` to control which router interface broadcasts the magic packet; omit it to let RouterOS choose automatically. This is a fire-and-forget write: returns confirmation that the packet was dispatched but does NOT verify that the target device actually powered on. `mac` must be a colon-separated MAC address string, e.g. 'AA:BB:CC:DD:EE:FF'.
+Request Wake-on-LAN for one device by MAC address. Specify its LAN bridge or port to broadcast an Ethernet magic packet. Omitting interface uses UDP to 255.255.255.255 port 9 via the default route, often the WAN. Command acceptance does not verify delivery or power-on.
 
-| Parameter   | Required | Definition                                                       |
-| ----------- | -------- | ---------------------------------------------------------------- |
-| `mac`       | Yes      | Target MAC address, e.g. 'AA:BB:CC:DD:EE:FF' `{"type":"string"}` |
-| `interface` | No       | Interface to send the magic packet from `{"type":"string"}`      |
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                          |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mac`       | Yes      | Target adapter MAC, e.g. 02:00:00:00:00:05. `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}`                                                                                                                                                                                                  |
+| `interface` | No       | Exact running interface name or stable .id. Omit only for UDP via the main default route. `{"anyOf":[{"type":"string","minLength":1,"maxLength":512,"pattern":"^(?!\\*\|\\d+(?:-\\d+)?$)\\S(?:[^\\r\\n]*\\S)?$"},{"type":"string","pattern":"^\\*[0-9a-fA-F]+$","description":"Stable .id from a fresh listing"}]}` |
+| `as_value`  | No       | Use RouterOS as-value and return the empty result array as JSON. This still sends a wake request. `{"type":"boolean"}`                                                                                                                                                                                              |

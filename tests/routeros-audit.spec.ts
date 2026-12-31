@@ -1963,6 +1963,67 @@ test("update_system_lcd probes before writing and keeps PIN responses private", 
   expect(issued()).toContain("/system lcd set enabled=no");
 });
 
+test("Wake-on-LAN rejects invalid station addresses and never turns a blank interface into UDP", () => {
+  for (const mac of [
+    "",
+    "not-a-mac",
+    "00:00:00:00:00:00",
+    "01:02:03:04:05:06",
+    "FF:FF:FF:FF:FF:FF",
+  ])
+    expect(() => parse("wake_on_lan", { mac })).toThrow();
+  for (const iface of ["", " ", "lan\nport", "*x"])
+    expect(() => parse("wake_on_lan", { mac: "02:00:00:00:00:05", interface: iface })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("Wake-on-LAN binds Ethernet to the exact running port in the same command", async () => {
+  const mac = "02:aB:CD:ef:12:34";
+  command
+    .mockResolvedValueOnce("missing")
+    .mockResolvedValueOnce("accepted")
+    .mockResolvedValueOnce("array:0");
+  expect(await run("wake_on_lan", { mac, interface: "guest" })).toContain("exact");
+  expect(await run("wake_on_lan", { mac, interface: "guest LAN" })).toContain("unverified");
+  expect(command.mock.calls[1][0]).toContain(
+    '/interface find where name="guest LAN" and running and !disabled',
+  );
+  expect(await run("wake_on_lan", { mac, interface: "*A", as_value: true })).toBe("[]");
+  expect(command.mock.calls[2][0]).toContain("find where .id=*A and running and !disabled");
+  expect(command.mock.calls[2][0]).toContain("interface=[:pick $ports 0] as-value]");
+  for (const [cmd] of command.mock.calls) {
+    expect(cmd).toContain("[:len $ports]!=1");
+    expect(cmd).toContain("/tool wol mac=02:AB:CD:EF:12:34 interface=[:pick $ports 0]");
+    expect(cmd).not.toContain("/ip route");
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("Wake-on-LAN requires a forwarding default route for UDP and never retries an uncertain result", async () => {
+  const mac = "02:00:00:00:00:05";
+  command
+    .mockResolvedValueOnce("missing")
+    .mockResolvedValueOnce("accepted")
+    .mockResolvedValueOnce("array:0")
+    .mockResolvedValueOnce("array:1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("failure: denied");
+  expect(await run("wake_on_lan", { mac })).toContain("default route");
+  expect(await run("wake_on_lan", { mac })).toContain("UDP port 9");
+  expect(await run("wake_on_lan", { mac, as_value: true })).toBe("[]");
+  expect(await run("wake_on_lan", { mac, as_value: true })).toContain("unconfirmed");
+  expect(await run("wake_on_lan", { mac })).toContain("unconfirmed");
+  expect(await run("wake_on_lan", { mac })).toContain("rejected");
+  expect(command).toHaveBeenCalledTimes(6);
+  for (const [cmd] of command.mock.calls) {
+    expect(cmd).toContain(
+      "dst-address=0.0.0.0/0 and active and routing-table=main and !routing-mark",
+    );
+    expect(cmd).toContain("!type and !blackhole and !prohibit and !unreachable");
+    expect(cmd).not.toContain("interface=");
+  }
+});
+
 test("list_mac_server_sessions uses the full menu and a quoted interface", async () => {
   await run("list_mac_server_sessions", { interface_filter: "guest port" });
   expect(issued()).toContain('/tool mac-server sessions print where interface="guest port"');

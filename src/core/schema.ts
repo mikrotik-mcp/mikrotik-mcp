@@ -892,6 +892,14 @@ export function portNumber(description?: string): z.ZodNumber {
 
 export const bridgeHostMac = z.mac();
 
+// Allow mixed-case input. z.mac() requires consistent case.
+export const adapterMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
+
+/** Restrict a validated hardware address to one nonzero station. */
+export function unicastMac(value: string) {
+  return (Number.parseInt(value.slice(0, 2), 16) & 1) === 0 && value !== "00:00:00:00:00:00";
+}
+
 // Torch and quick diagnostics share RouterOS service and protocol names. Only Torch accepts any.
 export const trafficPortName = z.enum(
   `any acap activision afpovertcp agentx aol apple-licman appleqtc appleqtcsrvr appleugcontrol

@@ -5,11 +5,28 @@
   "properties": {
     "mac": {
       "type": "string",
-      "description": "Target MAC address, e.g. 'AA:BB:CC:DD:EE:FF'"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$",
+      "description": "Target adapter MAC, e.g. 02:00:00:00:00:05."
     },
     "interface": {
-      "description": "Interface to send the magic packet from",
-      "type": "string"
+      "description": "Exact running interface name or stable .id. Omit only for UDP via the main default route.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!\\*|\\d+(?:-\\d+)?$)\\S(?:[^\\r\\n]*\\S)?$"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\*[0-9a-fA-F]+$",
+          "description": "Stable .id from a fresh listing"
+        }
+      ]
+    },
+    "as_value": {
+      "description": "Use RouterOS as-value and return the empty result array as JSON. This still sends a wake request.",
+      "type": "boolean"
     }
   },
   "required": ["mac"]

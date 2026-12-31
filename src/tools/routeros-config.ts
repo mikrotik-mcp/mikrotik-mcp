@@ -342,6 +342,8 @@ import {
   rpkiIntervals,
   rpkiSeconds,
   ospfLinkTimer,
+  adapterMac,
+  unicastMac,
 } from "../core/schema";
 import {
   routerOSVersion,
@@ -2131,7 +2133,6 @@ async function netinstallInputError(
       return "Error: Supply the exact name of an existing Netinstall interface.";
   }
 }
-const netinstallMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
 function netinstallIp(value: string) {
   const range = addressInterval(value, 4)!;
   return range.low === range.high ? value.split(/[-/]/)[0] : value;
@@ -2146,9 +2147,6 @@ function prepareNetinstallChanges(changes: NonNullable<z.infer<typeof properties
   const range = changes["ip-range"];
   if (typeof range === "string" && netinstallRange.safeParse(range).success)
     changes["ip-range"] = netinstallIp(range);
-}
-function unicastMac(value: string) {
-  return (Number.parseInt(value.slice(0, 2), 16) & 1) === 0 && value !== "00:00:00:00:00:00";
 }
 
 // Netinstall omits the default state for Etherboot, FlashFig and wait on 7.25.3.
@@ -3176,7 +3174,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
         ),
       interface: netinstallInterface,
       "ip-range": netinstallRange,
-      "mac-address": netinstallMac.refine(unicastMac, "Use one unicast hardware address."),
+      "mac-address": adapterMac.refine(unicastMac, "Use one unicast hardware address."),
       "extra-packages": z
         .string()
         .refine(
@@ -5334,7 +5332,7 @@ const stageServiceInput = {
         .describe("Remove non-factory branding during installation."),
       comment: z.string().max(512).optional(),
       interface: netinstallInterface,
-      mac: netinstallMac,
+      mac: adapterMac,
       auto_reboot: netinstallBoot
         .optional()
         .describe("After a future successful installation. Defaults to none."),
@@ -7034,7 +7032,7 @@ export const routerConfigTools: ToolModule = [
       if (clearMac) {
         if (
           !currentMac ||
-          !netinstallMac.safeParse(currentMac).success ||
+          !adapterMac.safeParse(currentMac).success ||
           confirm_target !== `${menu} ${id} ${currentMac}`
         )
           return `Error: ${netinstallClearHint}`;
