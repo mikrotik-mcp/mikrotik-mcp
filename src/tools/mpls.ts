@@ -8,7 +8,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { ldpTimers, mtuBytes, unsetProperties } from "../core/schema";
+import { ldpTimers, mplsMtu, unsetProperties } from "../core/schema";
 
 const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
 
@@ -58,9 +58,11 @@ export const mplsTools: ToolModule = [
       input: z.boolean().optional(),
 
       interface: z.string().describe("Interface name or 'all'"),
-      mpls_mtu: mtuBytes()
+      mpls_mtu: mplsMtu
         .optional()
-        .describe("MPLS MTU in bytes. Defaults to 1508 or inherits the copied row."),
+        .describe(
+          "MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row.",
+        ),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

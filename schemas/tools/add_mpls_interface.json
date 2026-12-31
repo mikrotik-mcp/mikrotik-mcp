@@ -21,9 +21,9 @@
       "description": "Interface name or 'all'"
     },
     "mpls_mtu": {
-      "description": "MPLS MTU in bytes. Defaults to 1508 or inherits the copied row.",
+      "description": "MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row.",
       "type": "integer",
-      "minimum": 68,
+      "minimum": 512,
       "maximum": 65535
     },
     "comment": {

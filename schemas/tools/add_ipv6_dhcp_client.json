@@ -51,10 +51,10 @@
       "type": "string"
     },
     "pool_prefix_length": {
-      "description": "Prefix length carved from the delegated pool, e.g. 64",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 128
+      "minimum": 32,
+      "maximum": 128,
+      "description": "Use 32..128, at least the delegated prefix length."
     },
     "prefix_hint": {
       "description": "Hint the desired delegated prefix, e.g. '::/56'",

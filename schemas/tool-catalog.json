@@ -21047,8 +21047,8 @@
           "tunnel_id": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 65535,
-            "description": "Required for eoipv6 (0-65535)"
+            "maximum": 4095,
+            "description": "Required for EoIP over IPv6. Use 0..4095."
           },
           "dont_fragment": {
             "type": "string",
@@ -21192,8 +21192,8 @@
           "tunnel_id": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 65535,
-            "description": "Required for eoipv6 (0-65535)"
+            "maximum": 4095,
+            "description": "Required for EoIP over IPv6. Use 0..4095."
           },
           "dont_fragment": {
             "type": "string",
@@ -24314,8 +24314,9 @@
           },
           "l2mtu": {
             "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "minimum": 32,
+            "maximum": 2290,
+            "description": "Use 32..2290 bytes within the radio's MTU limits."
           },
           "mac_address": {
             "type": "string",
@@ -24328,8 +24329,9 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "minimum": 32,
+            "maximum": 2290,
+            "description": "Use 32..2290 bytes within the radio's MTU limits."
           },
           "aaa": {
             "type": "string",
@@ -26428,8 +26430,9 @@
           },
           "l2mtu": {
             "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "minimum": 32,
+            "maximum": 2290,
+            "description": "Use 32..2290 bytes within the radio's MTU limits."
           },
           "mac_address": {
             "type": "string",
@@ -26442,8 +26445,9 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
+            "minimum": 32,
+            "maximum": 2290,
+            "description": "Use 32..2290 bytes within the radio's MTU limits."
           },
           "aaa": {
             "type": "string",
@@ -27295,7 +27299,7 @@
           },
           "nv2_queue_count": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 2,
             "maximum": 8
           },
           "nv2_security": {
@@ -27587,8 +27591,8 @@
           },
           "antenna_gain": {
             "type": "integer",
-            "minimum": -128,
-            "maximum": 127
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "dfs_mode": {
             "type": "string",
@@ -33217,9 +33221,9 @@
             "description": "Interface name or 'all'"
           },
           "mpls_mtu": {
-            "description": "MPLS MTU in bytes. Defaults to 1508 or inherits the copied row.",
+            "description": "MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row.",
             "type": "integer",
-            "minimum": 68,
+            "minimum": 512,
             "maximum": 65535
           },
           "comment": {
@@ -38274,10 +38278,10 @@
             "type": "string"
           },
           "pool_prefix_length": {
-            "description": "Prefix length carved from the delegated pool, e.g. 64",
             "type": "integer",
-            "minimum": 1,
-            "maximum": 128
+            "minimum": 32,
+            "maximum": 128,
+            "description": "Use 32..128, at least the delegated prefix length."
           },
           "prefix_hint": {
             "description": "Hint the desired delegated prefix, e.g. '::/56'",

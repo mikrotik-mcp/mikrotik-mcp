@@ -399,6 +399,7 @@ test.each([
   { driver: "wifi", unset: ["ssid", "arp_timeout"] },
   { driver: "wifi", unset: ["ssid"], ssid: "conflict" },
   { driver: "wifi", tx_power: -1 },
+  { driver: "wifi", mtu: 1500, l2mtu: 1499 },
   { driver: "wifi", antenna_gain: 31 },
 ])("rejects incompatible changes before writing %j", async (fields) => {
   command.mockResolvedValue("1");
@@ -713,6 +714,7 @@ test("Nv2 validates AP modes, disabled credential writes, byte limits and numeri
     { nv2_sync_secret: "é".repeat(17) },
     { nv2_downlink_ratio: 19 },
     { nv2_downlink_ratio: 81 },
+    { nv2_queue_count: 1 },
     { nv2_queue_count: 9 },
     { nv2_noise_floor_offset: 21 },
     { nv2_noise_floor_offset: "-1" },

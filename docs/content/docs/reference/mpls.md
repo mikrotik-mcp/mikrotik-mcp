@@ -38,7 +38,7 @@ Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.
 | `place_before` | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                       |
 | `input`        | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `interface`    | Yes      | Interface name or 'all' `{"type":"string"}`                                                                                                                          |
-| `mpls_mtu`     | No       | MPLS MTU in bytes. Defaults to 1508 or inherits the copied row. `{"type":"integer","minimum":68,"maximum":65535}`                                                    |
+| `mpls_mtu`     | No       | MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row. `{"type":"integer","minimum":512,"maximum":65535}`                      |
 | `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
 | `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
 

@@ -39,8 +39,9 @@
     },
     "l2mtu": {
       "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "minimum": 32,
+      "maximum": 2290,
+      "description": "Use 32..2290 bytes within the radio's MTU limits."
     },
     "mac_address": {
       "type": "string",
@@ -53,8 +54,9 @@
     },
     "mtu": {
       "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "minimum": 32,
+      "maximum": 2290,
+      "description": "Use 32..2290 bytes within the radio's MTU limits."
     },
     "aaa": {
       "type": "string",

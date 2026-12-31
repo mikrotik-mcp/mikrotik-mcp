@@ -55,7 +55,7 @@ import {
   mac,
 } from "./_wifi-options";
 import { cliOptions } from "./_cli-options";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, routerUint32, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
@@ -1538,7 +1538,7 @@ For legacy systems:
           "5mhz",
         ])
         .optional(),
-      antenna_gain: z.number().int().min(-128).max(127).optional(),
+      antenna_gain: routerUint32.optional(),
       dfs_mode: z.enum(["no-radar-detect", "none", "radar-detect"]).optional(),
       frequency_mode: z.enum(["manual-txpower", "regulatory-domain", "superchannel"]).optional(),
       installation: z.enum(["any", "indoor", "outdoor"]).optional(),

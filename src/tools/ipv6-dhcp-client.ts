@@ -3,7 +3,7 @@ import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-servi
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
-import { dhcp6ClientStatus, routeDistance } from "../core/schema";
+import { dhcp6ClientStatus, dhcp6PoolLength, routeDistance } from "../core/schema";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd } from "../core/routeros";
@@ -52,13 +52,7 @@ export const ipv6DhcpClientTools: ToolModule = [
         .string()
         .optional()
         .describe("Required for prefix delegation. Use request=address or info to omit the pool."),
-      pool_prefix_length: z
-        .number()
-        .int()
-        .min(1)
-        .max(128)
-        .optional()
-        .describe("Prefix length carved from the delegated pool, e.g. 64"),
+      pool_prefix_length: dhcp6PoolLength.optional(),
       prefix_hint: z
         .string()
         .optional()

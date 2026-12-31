@@ -6980,6 +6980,7 @@ test("WiFi interface reset validates radio settings and rechecks the disabled st
   };
   const input = { menu, id: "*A", properties };
   for (const entry of [
+    { mtu: 1500, l2mtu: 1499 },
     { "configuration.mode": "ap-bridge" },
     { "configuration.beacon-interval": "125.1ms" },
     { "radio-mac": "invalid" },

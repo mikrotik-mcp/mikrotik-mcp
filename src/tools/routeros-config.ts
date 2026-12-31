@@ -351,6 +351,10 @@ import {
   dnsCacheSize,
   dohLimit,
   serialLatency,
+  radioMtu,
+  mplsMtu,
+  dhcp6PoolLength,
+  eoipv6Id,
 } from "../core/schema";
 import {
   routerOSVersion,
@@ -1209,7 +1213,8 @@ const wifiRadioFields = {
   ),
 };
 const layoutCoordinate = integer(-2147483648, 2147483647).describe("Use a signed 32-bit integer.");
-const capsMtu = integer(32, 2290).describe("Use 32..2290 bytes.");
+const radioMtuField = numericField(radioMtu).describe(radioMtu.description!);
+const radioSizes = { mtu: radioMtuField, l2mtu: radioMtuField };
 const bridgeAttachment = {
   "bridge-cost": integer(1, 200000000).describe("Use 1..200000000."),
   "bridge-horizon": integer(0, 4294967295)
@@ -1217,8 +1222,7 @@ const bridgeAttachment = {
     .describe("Use none or 0..4294967295."),
 };
 const capsDataFields = {
-  mtu: capsMtu,
-  l2mtu: capsMtu,
+  ...radioSizes,
   ...bridgeAttachment,
   "vlan-id": integer(1, 4095).describe("Use VLAN ID 1..4095."),
 };
@@ -1266,8 +1270,7 @@ const wifiProfile = {
 };
 const capsInterfaceFields = {
   ...capsOverrides,
-  mtu: capsMtu,
-  l2mtu: capsMtu,
+  ...radioSizes,
   "configuration.ssid": wifiTiming.ssid,
 };
 const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
@@ -1361,7 +1364,17 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/gre6": tunnelProperties,
   "/interface/ipipv6": tunnelProperties,
   "/interface/6to4": tunnelProperties,
-  "/interface/eoipv6": { ...tunnelProperties, ...portTimes },
+  "/interface/eoipv6": {
+    ...tunnelProperties,
+    ...portTimes,
+    "tunnel-id": numericField(eoipv6Id).describe(eoipv6Id.description!),
+  },
+  "/ipv6/dhcp-client": {
+    "pool-prefix-length": numericField(dhcp6PoolLength).describe(dhcp6PoolLength.description!),
+  },
+  "/mpls/interface": { "mpls-mtu": numericField(mplsMtu).describe(mplsMtu.description!) },
+  "/interface/wireless/wds": radioSizes,
+  "/interface/wireless/nstreme-dual": radioSizes,
   "/interface/macvlan": portTimes,
   "/interface/vlan": portTimes,
   "/interface/vxlan": portTimes,
@@ -3805,6 +3818,8 @@ async function applyFields(
     }
   }
   if (menu === "/iot/lora") {
+    if (Number(changes["antenna-gain"]) < 0 && (await isRouterOS725OrLater(ctx)))
+      return "Error: Use antenna-gain 0..127 on RouterOS 7.25 or later.";
     if (
       changes["lbt-enabled"] === false &&
       (changes["listen-time"] !== undefined || changes["rssi-threshold"] !== undefined)
@@ -4102,6 +4117,7 @@ async function applyFields(
   if (
     menu === "/interface/wifi" ||
     menu === "/interface/wireless" ||
+    propertyValidators[menu] === radioSizes ||
     menu.startsWith("/interface/wifi/") ||
     menu === "/cmr/wifi/radio"
   )

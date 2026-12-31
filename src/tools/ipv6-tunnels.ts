@@ -6,7 +6,7 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName } from "../core/schema";
+import { eoipv6Id, interfaceName } from "../core/schema";
 
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import type { TunnelPath } from "./_row-operation";
@@ -25,7 +25,7 @@ const eoipv6Options = cliOptions({
   ...bridgePortFields,
   arp: Arp,
   "mac-address": z.mac(),
-  "tunnel-id": z.number().int().min(0).max(65535).describe("Required for eoipv6 (0-65535)"),
+  "tunnel-id": eoipv6Id,
 });
 
 export const tunnelSecret = z

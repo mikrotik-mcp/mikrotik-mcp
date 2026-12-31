@@ -222,6 +222,8 @@ For CAPsMAN, use the stable interface ID and repeat the action and ID in `confir
 
 Each scan accepts `rounds` (1–30 within the duration), `without_paging`, `proplist` and `as_value` for JSON on RouterOS 7. Use `save_file` only to retain a native report. Choose a new filename stem and append it to the CAPsMAN confirmation. The tool checks the prefix before and after the scan. Native files may contain network identifiers. Check the router before retrying after a disconnect.
 
+For [WiFi](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/) and legacy wireless, the CLI accepts MTU and L2MTU from 32 to 2290 bytes. The device may enforce a smaller maximum. Keep MTU at or below L2MTU. Legacy Nv2 accepts 2..8 queues. [MPLS MTU](https://manual.mikrotik.com/docs/cli-reference/mpls/interface/) includes labels and ranges from 512 to 65535 bytes.
+
 For [WiFi spectral scans](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/spectral-scan/), give `peak_hold_duration` in seconds from 0.1 to 4294967.295 in millisecond steps. Legacy wireless accepts 10..10000 samples. Its [spectral scan](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/spectral-scan/) takes 0..200 buckets and spectral history accepts 0..4294967295.
 
 CHR with the wireless package confirmed the command syntax and column names on 7.17.2, 7.25.3 and 7.26rc4. Measuring signal and verifying native reports require a compatible physical radio.
@@ -2085,6 +2087,8 @@ With `update_gre_tunnel`, `update_ipip_tunnel` or `update_eoip_tunnel`, supply t
 
 ## Reset a disabled GRE, IPIP, EoIP or 6to4 interface
 
+The tunnel ID range depends on the transport. Use 0..4095 for [EoIP over IPv6](https://manual.mikrotik.com/docs/cli-reference/interface/eoipv6/) and 0..65535 for [EoIP over IPv4](https://manual.mikrotik.com/docs/cli-reference/interface/eoip/).
+
 Use `reset_routeros_properties` with the exact `/interface/gre`, `gre6`, `ipip`, `ipipv6`, `eoip`, `eoipv6` or `6to4` menu and the stable row `id`. Repeat `disabled=true`, `name` and both current unicast IP addresses in `local-address` and `remote-address`. Use IPv4 for 6to4. Repeat `mac-address` and `tunnel-id` for either EoIP variant. Include any settings you need to retain. A keepalive period without a retry count uses ten retries on reset.
 
 For IPv4 GRE, IPIP and EoIP with IPsec, set `allow-fast-path=false` and send a replacement `ipsec_secret` separately over a trusted connection. Omitting the key only works on a row without one. CHR 7.26rc4 rejects keys during reset on GRE6, IPIPv6, EoIPv6 and 6to4. The tool skips protected rows on those menus and excludes GRE6 `dscp` because the router accepts the value without confirming it.
@@ -2561,6 +2565,8 @@ On the server, [make-static](https://manual.mikrotik.com/docs/cli-reference/ip/d
 For [IPv4 DHCP servers](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/), use `client_mac_limit` on creation and `client-mac-limit` on edit or reset. Use `unlimited` to remove the cap. Zero is a separate stored value. All four CHR versions stored 2147483648 as 2147483647, so the tools reject higher values.
 
 Use `reset_routeros_properties` for `/ip/dhcp-client`, `/ipv6/dhcp-client`, `/ip/dhcp-server`, `/ipv6/dhcp-server` or `/ip/dhcp-server/alert`. Read the static row first. Supply its stable `id` and specify `interface` and `disabled` explicitly. Both servers and the IPv4 client require a name because a reset can erase it.
+
+When requesting a delegated prefix, choose a pool prefix length from 32 to 128. It must be at least as long as the assigned prefix.
 
 For example, preview a staged [DHCPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/) reset with the following arguments. Replace the ID and interface with values from the device.
 

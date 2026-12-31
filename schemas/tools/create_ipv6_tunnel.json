@@ -57,8 +57,8 @@
     "tunnel_id": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 65535,
-      "description": "Required for eoipv6 (0-65535)"
+      "maximum": 4095,
+      "description": "Required for EoIP over IPv6. Use 0..4095."
     },
     "dont_fragment": {
       "type": "string",

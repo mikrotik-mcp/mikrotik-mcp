@@ -7458,6 +7458,13 @@ test.each([
   ["send_sms", "channel", 4294967296],
   ["read_modbus_holding_registers", "rx_switch_offset_us", -2147483649],
   ["read_modbus_holding_registers", "rx_switch_offset_us", 2147483648],
+  ["create_ipv6_tunnel", "tunnel_id", 4096],
+  ["update_ipv6_tunnel", "tunnel_id", 65535],
+  ["add_ipv6_dhcp_client", "pool_prefix_length", 31],
+  ["add_mpls_interface", "mpls_mtu", 511],
+  ["create_wireless_interface", "mtu", 31],
+  ["update_wireless_interface", "l2mtu", 2291],
+  ["get_legacy_wireless_info", "antenna_gain", -1],
   ["set_port", "latency_timer", 256],
   ["import_configuration", "from_line", 4294967296],
 ] as const)("%s rejects unsupported %s=%s", (tool, field, value) => {
@@ -10096,7 +10103,12 @@ test.each([
   ["/interface/wireless/interworking-profiles", "wan-uplink-load", "0", "256"],
   ["/iot/bluetooth/advertisers", "min-interval", "20ms", "19ms"],
   ["/iot/bluetooth/scanners", "window", "3", "10241"],
-  ["/iot/lora", "antenna-gain", "-128", "-129"],
+  ["/iot/lora", "antenna-gain", "0", "-1"],
+  ["/ipv6/dhcp-client", "pool-prefix-length", "32", "31"],
+  ["/mpls/interface", "mpls-mtu", "512", "511"],
+  ["/interface/eoipv6", "tunnel-id", "4095", "4096"],
+  ["/interface/wireless/wds", "mtu", "32", "2291"],
+  ["/interface/wireless/nstreme-dual", "l2mtu", "2290", "31"],
   ["/iot/lora/channels", "freq-off", "-400000", "400001"],
   ["/ip/packing", "aggregated-size", "16384", "19"],
   ["/ip/socksify", "connection-timeout", "0", "3001"],
@@ -10161,6 +10173,20 @@ test.each([
   expect(read).toContain("proplist=disabled,interface");
   expect(read).not.toContain(missing);
   expect(read).not.toMatch(/script|reconfigure-key/);
+});
+
+test("LoRa retains the signed antenna gain on 7.17", async () => {
+  version.minor = 17;
+  const menu = "/iot/lora";
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { "antenna-gain": -128 },
+    }),
+  ).toContain("Edit accepted");
+  expect(command.mock.calls[1]?.[0]).toContain("antenna-gain=-128");
 });
 
 test("WDS accepts extended bridge costs only on RouterOS 6", async () => {

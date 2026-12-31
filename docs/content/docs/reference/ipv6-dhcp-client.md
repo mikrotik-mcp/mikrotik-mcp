@@ -40,7 +40,7 @@ prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 | `interface`                     | Yes      | `{"type":"string","minLength":1}`                                                                                                                                    |
 | `request`                       | No       | Defaults to prefix on new clients. Copies inherit request and pool_name. `{"type":"string","enum":["address","prefix","address,prefix","prefix,address","info"]}`    |
 | `pool_name`                     | No       | Required for prefix delegation. Use request=address or info to omit the pool. `{"type":"string"}`                                                                    |
-| `pool_prefix_length`            | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}`                                                                 |
+| `pool_prefix_length`            | No       | Use 32..128, at least the delegated prefix length. `{"type":"integer","minimum":32,"maximum":128}`                                                                   |
 | `prefix_hint`                   | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                                                                                  |
 | `add_default_route`             | No       | `{"type":"string","enum":["yes","no"]}`                                                                                                                              |
 | `default_route_distance`        | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                       |

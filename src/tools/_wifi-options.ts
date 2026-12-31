@@ -4,7 +4,7 @@ import { bridgePortCostError, routerOSVersion } from "../core/routeros-v6";
 import type { Cmd } from "../core/routeros";
 import {
   interfaceName,
-  mtuBytes,
+  radioMtu,
   routerUint32 as uint,
   wholeSecondTimer,
   wifiSsid,
@@ -488,12 +488,12 @@ const shared = {
   arp: z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]),
   "arp-timeout": value,
   "disable-running-check": z.boolean(),
-  l2mtu: mtuBytes(),
+  l2mtu: radioMtu,
   "mac-address": mac,
   "master-interface": interfaceName(
     "Parent interface for a virtual AP, required by legacy wireless",
   ),
-  mtu: mtuBytes(),
+  mtu: radioMtu,
 };
 const modern = cliOptions(
   {
@@ -656,7 +656,7 @@ const nv2Fields = {
   "nv2-mode": z.enum(["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]),
   "nv2-noise-floor-offset": z.union([uint.max(20), value.regex(/^(?:default|[0-9]|1[0-9]|20)$/)]),
   "nv2-qos": z.enum(["default", "frame-priority"]),
-  "nv2-queue-count": uint.min(1).max(8),
+  "nv2-queue-count": uint.min(2).max(8),
   "nv2-security": z.literal("enabled"),
   "tdma-period-size": z.enum(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]),
 };
@@ -839,6 +839,7 @@ export async function wifiVersionError(
   fields: Record<string, unknown>,
   unset: string[] = [],
 ) {
+  if (Number(fields.mtu) > Number(fields.l2mtu)) return "Error: Radio MTU cannot exceed L2MTU.";
   const cost = fields.wds_default_cost ?? fields["wds-default-cost"];
   if (cost !== undefined) return bridgePortCostError(ctx, cost);
   const width = fields.channel_width ?? fields["channel.width"] ?? fields.width;
