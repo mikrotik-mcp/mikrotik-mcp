@@ -3862,6 +3862,38 @@ test("LDP instance TCP authentication uses the version-aware dedicated setter", 
   );
 });
 
+test.each([
+  ["/user", "add_user"],
+  ["/user/group", "add_user_group"],
+])("only creation exposes the copy source for %s", async (menu, tool) => {
+  const field = "copy-from";
+  const path = `${menu}/add`;
+  const matching = bindings(path, []).filter((b) => b.tool === tool);
+  expect(matching).toHaveLength(1);
+  expect(matching[0]?.fields).toContain(field);
+  for (const advertised of [true, false]) {
+    command.mockResolvedValueOnce(
+      advertised ? "self add cmd\nchild copy-from arg" : "self add cmd\nchild copy-from-status arg",
+    );
+    const reply = await run("describe_routeros_fields", {
+      menu,
+      operation: "add",
+      field,
+      live: true,
+    });
+    const result = JSON.parse(z.string().parse(reply));
+    expect(result.add.tool).toBe(tool);
+    expect(result.fields).toMatchObject([
+      { name: field, input_key: "copy_from", type: "string", advertised, can_unset: false },
+    ]);
+  }
+  for (const operation of ["set", "edit", "unset", "reset"]) {
+    expect(bindings(`${menu}/${operation}`, []).flatMap((b) => b.fields)).not.toContain(field);
+    expect(await run("describe_routeros_fields", { menu, operation, field })).toMatch(/^Error:/);
+  }
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
 test("RIP copies can explicitly clear a passive template mode", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   await run("add_rip_interface_template", {

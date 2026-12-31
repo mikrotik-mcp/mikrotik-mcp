@@ -1301,6 +1301,8 @@ CHR 7.25.3 and 7.26rc4 stored the RoMON peer key under the shared `::` entry in 
 
 ## SSH identities and local accounts
 
+To check [copy-from](https://manual.mikrotik.com/docs/cli-reference/) support on the selected router, call `describe_routeros_fields` with `menu: "/user"` or `menu: "/user/group"`, `operation: "add"`, `field: "copy-from"` and `live: true`. The response identifies the creation tool and its `copy_from` input. Check `advertised` before using it. The lookup does not copy an account or group.
+
 Use `list_users` or `list_user_groups` with `show_ids=true` for the source `.id`. The `active_only` filter on `list_users` matches local accounts with a non-RADIUS session, including the account running the query.
 
 - To copy a group, pass `copy_from` and a new name to `add_user_group`. List every permission to grant in `policy`. The tool explicitly denies all other rights and verifies the result. On CHR 7.26rc4 an empty native policy inherited the source grants when copying.
