@@ -117,8 +117,14 @@ test("block/allow use a MAC-scoped tagged rule and avoid duplicate blocks", asyn
 test("lease mutations verify existence and keep MAC scoping", async () => {
   command.mockResolvedValueOnce("0");
   expect((await makeDeviceStatic(ctx, "aa-bb-cc-dd-ee-ff")).ok).toBe(false);
-  command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("true");
   expect((await makeDeviceStatic(ctx, "aa-bb-cc-dd-ee-ff")).ok).toBe(true);
+  expect(command.mock.calls.slice(-4).map(([text]) => text)).toEqual([
+    ":put [/ip dhcp-server lease find where mac-address=AA:BB:CC:DD:EE:FF]",
+    ":put [/ip dhcp-server lease get number=*B value-name=dynamic]",
+    "/ip dhcp-server lease make-static numbers=*B",
+    "/ip dhcp-server lease print count-only where .id=*B and !dynamic and mac-address=AA:BB:CC:DD:EE:FF",
+  ]);
 
   command.mockResolvedValueOnce("0");
   expect((await setDeviceLabel(ctx, "aa-bb-cc-dd-ee-ff", "Phone")).ok).toBe(false);
@@ -133,7 +139,59 @@ test("lease mutations verify existence and keep MAC scoping", async () => {
 
   command.mockResolvedValueOnce("");
   expect((await setDeviceIp(ctx, "aa-bb-cc-dd-ee-ff", "10.0.0.10")).ok).toBe(false);
-  command.mockResolvedValueOnce("0 D dynamic=yes address=10.0.0.7");
+  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("true");
   expect((await setDeviceIp(ctx, "aa-bb-cc-dd-ee-ff", "10.0.0.10")).ok).toBe(true);
+  expect(command.mock.calls.at(-2)?.[0]).toBe(
+    "/ip dhcp-server lease set numbers=*B address=10.0.0.10",
+  );
   expect(command.mock.calls.at(-1)?.[0]).toContain("address=10.0.0.10");
+});
+
+test("duplicate MACs, mismatched IDs and mixed selectors cannot change reservations", async () => {
+  const mac = "AA:BB:CC:DD:EE:FF";
+  expect((await makeDeviceStatic(ctx)).ok).toBe(false);
+  expect((await setDeviceIp(ctx, mac, "10.0.0.1", "*A")).ok).toBe(false);
+  expect((await setDeviceIp(ctx, mac, "not-an-ip")).ok).toBe(false);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*A;*B").mockResolvedValueOnce("*A;*B").mockResolvedValueOnce("*B");
+  expect((await makeDeviceStatic(ctx, mac)).ok).toBe(false);
+  expect((await setDeviceIp(ctx, mac, "10.0.0.1")).ok).toBe(false);
+  expect((await makeDeviceStatic(ctx, undefined, "*A")).ok).toBe(false);
+  expect(
+    command.mock.calls.every(([cmd]) => cmd.startsWith(":put [/ip dhcp-server lease find where ")),
+  ).toBe(true);
+});
+
+test("static reservations skip conversion and verify the new address on the same ID", async () => {
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("false");
+  expect((await makeDeviceStatic(ctx, undefined, "*A")).ok).toBe(true);
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("false")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect((await setDeviceIp(ctx, undefined, "10.0.0.8", "*A")).ok).toBe(false);
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    ":put [/ip dhcp-server lease find where .id=*A]",
+    ":put [/ip dhcp-server lease get number=*A value-name=dynamic]",
+    "/ip dhcp-server lease set numbers=*A address=10.0.0.8",
+    "/ip dhcp-server lease print count-only where .id=*A and !dynamic and address=10.0.0.8",
+  ]);
+});
+
+test("unreadable state or an unverified conversion stops before changing the address", async () => {
+  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("");
+  expect((await setDeviceIp(ctx, undefined, "10.0.0.9", "*B")).ok).toBe(false);
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("")
+    .mockRejectedValueOnce(new Error("offline"));
+  expect((await setDeviceIp(ctx, undefined, "10.0.0.9", "*B")).ok).toBe(false);
+  expect(command).toHaveBeenCalledTimes(4);
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("lease set "))).toBe(false);
 });

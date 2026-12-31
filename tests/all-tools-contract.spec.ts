@@ -404,6 +404,10 @@ function fixture(name: string) {
   if (name === "add_ipv6_nd_prefix")
     Object.assign(input, { interface: "ether1", prefix: "2001:db8::/64" });
   if (name === "add_ipv6_dhcp_client") input.pool_name = "isp-pd";
+  if (name === "renew_dhcp_client") {
+    input.numbers = "*F";
+    delete input.interface;
+  }
   if (name === "add_ipv6_dhcp_binding") input.iaid = 0;
   if (name === "add_ipv6_dhcp_relay") input.dhcp_server = "2001:db8::1";
   if (name === "add_ipv6_address") input.address = "2001:db8::1/64";
@@ -542,8 +546,16 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
   command.mockImplementation(async (cmd: string) =>
     countProbe(cmd) ? "1" : cmd.startsWith(":foreach i in=[/") ? "*1\n*2" : "failure: denied",
   );
-  if (name === "update_zerotier_instance") command.mockResolvedValueOnce("*F");
+  if (name === "update_zerotier_instance" || name === "renew_dhcp_client")
+    command.mockResolvedValueOnce("*F");
   expect(await reply(name)).toMatch(/^(Failed|Error:)/);
+  if (name === "renew_dhcp_client") {
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      ":put [/ip dhcp-client find where .id=*F]",
+      "/ip dhcp-client renew numbers=*F",
+    ]);
+    return;
+  }
   if (name === "update_zerotier_instance") {
     expect(command.mock.calls).toHaveLength(2);
     expect(command.mock.calls[0]?.[0]).toContain("/zerotier find where name=");

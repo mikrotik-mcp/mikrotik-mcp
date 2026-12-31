@@ -84,7 +84,8 @@ test("allow failure preserves DHCP block state; IP pin failure prevents address 
   expect(issued().some((text) => text.includes("block-access=no"))).toBe(false);
   command
     .mockReset()
-    .mockResolvedValueOnce("0 D dynamic=yes address=10.0.0.7")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("true")
     .mockResolvedValueOnce("failure: denied");
   expect((await setDeviceIp(ctx, "aa-bb-cc-dd-ee-ff", "10.0.0.8")).message).toContain(
     "Failed to pin lease",

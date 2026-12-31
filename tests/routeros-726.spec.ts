@@ -4277,6 +4277,10 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
     "/system/keymat-provider/qkd-get-status": ["numbers", "sae-id"],
     "/system/keymat-provider/qkd-get-key": ["numbers", "number", "additional-sae-ids"],
     "/system/keymat-provider/qkd-get-key-with-ids": ["numbers", "key-ids"],
+    "/ip/dhcp-client/renew": ["numbers"],
+    "/ip/dhcp-server/lease/make-static": ["numbers"],
+    "/ipv6/dhcp-client/renew": ["numbers"],
+    "/ipv6/dhcp-client/release": ["numbers"],
     "/tool/sniffer/quick": [
       "interface",
       "direction",

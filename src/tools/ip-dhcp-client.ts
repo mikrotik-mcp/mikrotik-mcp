@@ -4,6 +4,7 @@ import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-servi
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
+import { rowId } from "./_row-operation";
 import { prepareEventChange, replacementInterface } from "./_checked-write";
 import { dhcpClientStatus, routeDistance } from "../core/schema";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -215,17 +216,16 @@ export const ipDhcpClientTools: ToolModule = [
     title: "Renew / Release DHCP Lease",
     annotations: WRITE,
     description:
-      "Renews or releases the DHCP lease on an interface (`/ip dhcp-client renew|release`). " +
-      "`release=true` drops the current lease; otherwise it renews — use to re-pull WAN settings after " +
-      "an upstream change. Returns the client status afterward.",
+      "Request a DHCP lease renewal using either an exact interface name or the stable client ID from list_dhcp_clients. " +
+      "With release=true the client gives up the address and starts requesting a new lease. This can interrupt connectivity. Returns the current status when available.",
     inputSchema: {
-      interface: z.string(),
+      interface: z.string().min(1).optional(),
+      numbers: rowId.optional(),
       release: z.boolean().default(false).describe("true = release the lease; false = renew"),
     },
     async handler(a, ctx) {
       const action = a.release ? "release" : "renew";
-      ctx.info(`${action} DHCP lease on ${a.interface}`);
-      return changeDhcpService(menu, ctx, a.interface, action);
+      return changeDhcpService(menu, ctx, a.interface, action, a.numbers);
     },
   }),
 

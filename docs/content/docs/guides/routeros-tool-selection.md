@@ -2286,6 +2286,12 @@ For a SIP helper on a test router, preview a change with the following inputs. R
 
 The device can advertise operations that it cannot perform. On CHR 7.26rc4, `/app/network/reset` returned a RouterOS error for both the built-in `internal` and `lan` rows. The reset tool excludes that operation.
 
+## Renew a DHCP client or reserve a lease
+
+For [IPv4 renewal](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/renew/), call `renew_dhcp_client` with either the exact `interface` or one stable `numbers` ID from `list_dhcp_clients`. Set `release=true` only when the client should give up its address and request a new lease. For IPv6, use `renew_ipv6_dhcp_client` or `release_ipv6_dhcp_client` with `client_id` set to the interface name or stable ID. A release can interrupt management access. Check for `bound` after the request.
+
+On the server, [make-static](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/lease/make-static/) reserves the current address. Use `make_device_static` to keep it or `set_device_ip` with `ip` to change it. Select a unique `mac` or one `numbers` ID from `list_dhcp_leases`. If a MAC appears on multiple servers, check the server and address before selecting the lease ID. The client ID and the server lease ID belong to separate tables. If an address update fails after conversion, inspect the static reservation before retrying.
+
 ## Reset a DHCP client, server or alert
 
 Use `reset_routeros_properties` for `/ip/dhcp-client`, `/ipv6/dhcp-client`, `/ip/dhcp-server`, `/ipv6/dhcp-server` or `/ip/dhcp-server/alert`. Read the static row first. Supply its stable `id` and specify `interface` and `disabled` explicitly. Both servers and the IPv4 client require a name because a reset can erase it.

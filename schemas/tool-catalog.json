@@ -35913,21 +35913,26 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Renews or releases the DHCP lease on an interface (`/ip dhcp-client renew|release`). `release=true` drops the current lease; otherwise it renews — use to re-pull WAN settings after an upstream change. Returns the client status afterward.",
+      "description": "Request a DHCP lease renewal using either an exact interface name or the stable client ID from list_dhcp_clients. With release=true the client gives up the address and starts requesting a new lease. This can interrupt connectivity. Returns the current status when available.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "interface": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
+          },
+          "numbers": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           },
           "release": {
             "default": false,
             "description": "true = release the lease; false = renew",
             "type": "boolean"
           }
-        },
-        "required": ["interface"]
+        }
       }
     },
     {
@@ -38140,7 +38145,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Releases the current IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-client release`) identified by `.id` or interface name — the `.id` is available from list_ipv6_dhcp_clients. Causes the client to stop using the assigned address or delegated prefix and notify the server. To immediately re-acquire a lease use renew_ipv6_dhcp_client instead.",
+      "description": "Releases the current IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-client release`) identified by `.id` or interface name — the `.id` is available from list_ipv6_dhcp_clients. The client gives up its assigned addresses and prefixes, notifies the server and starts soliciting again. This can interrupt connectivity. Use renew_ipv6_dhcp_client to refresh the assignment in place.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -54219,17 +54224,22 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Pin a device's current IP so it always gets the same address (`/ip dhcp-server lease make-static`) — converts its dynamic DHCP lease to a static reservation bound to its MAC. Use this to 'fix' a device's IP. To then change the reserved IP use set_device_ip. Identify the device by MAC.",
+      "description": "Pin a device's current IP so it always gets the same address (`/ip dhcp-server lease make-static`) — converts its dynamic DHCP lease to a static reservation bound to its MAC. Use this to 'fix' a device's IP. Supply a unique MAC or one stable lease ID (numbers) from list_dhcp_leases. Existing reservations are left unchanged.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "mac": {
+          "numbers": {
             "type": "string",
-            "description": "Device MAC address"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "mac": {
+            "description": "Device MAC address",
+            "type": "string",
+            "minLength": 1
           }
-        },
-        "required": ["mac"]
+        }
       }
     },
     {
@@ -54241,21 +54251,29 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Change the IP reserved for a device (`/ip dhcp-server lease set address=`). If the device's lease is still dynamic it is made static first so the address sticks. Identify the device by MAC. The new IP must be within the DHCP server's network. Use make_device_static to pin the current IP without changing it.",
+      "description": "Change the IP reserved for a device (`/ip dhcp-server lease set address=`). If the device's lease is still dynamic it is made static first. Supply a unique MAC or one stable lease ID (numbers) from list_dhcp_leases. The new IP must be within the DHCP server's network. Use make_device_static to pin the current IP without changing it.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "mac": {
+          "numbers": {
             "type": "string",
-            "description": "Device MAC address"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "mac": {
+            "description": "Device MAC address",
+            "type": "string",
+            "minLength": 1
           },
           "ip": {
             "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
             "description": "New reserved IP address"
           }
         },
-        "required": ["mac", "ip"]
+        "required": ["ip"]
       }
     },
     {

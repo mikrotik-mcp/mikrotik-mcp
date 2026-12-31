@@ -23,7 +23,14 @@ import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
-import { isEmpty, looksLikeError, quoteValue, Cmd, quoted } from "../core/routeros";
+import {
+  hasConsoleError,
+  isEmpty,
+  looksLikeError,
+  quoteValue,
+  Cmd,
+  quoted,
+} from "../core/routeros";
 import { isYes } from "../utils/yes";
 import { parseRecords, parseLeadingNumber, parseSize } from "../core/routeros-parse";
 import { uiViewUri } from "../core/ui-meta";
@@ -593,42 +600,83 @@ export async function allowDevice(ctx: ToolContext, macRaw: string): Promise<OpR
   };
 }
 
-export async function makeDeviceStatic(ctx: ToolContext, macRaw: string): Promise<OpResult> {
-  const mac = normalizeMac(macRaw);
-  const count = await executeMikrotikCommand(
-    `/ip dhcp-server lease print count-only where mac-address=${quoted(mac)}`,
-    ctx,
-  );
-  if (count.trim() === "0") return { ok: false, message: `No DHCP lease found for ${mac}.` };
-  const out = await executeMikrotikCommand(
-    `/ip dhcp-server lease make-static [find mac-address=${quoted(mac)}]`,
-    ctx,
-  );
-  if (looksLikeError(out)) return { ok: false, message: `Failed to make lease static: ${out}` };
-  return { ok: true, message: `Device ${mac} IP is now pinned (static lease).` };
+const leaseSelector = {
+  numbers: rowId.optional(),
+  mac: z.string().trim().min(1).optional().describe("Device MAC address"),
+};
+
+/** One MAC can hold leases on several servers. Keep both writes on the selected row. */
+async function reserveDeviceAddress(
+  ctx: ToolContext,
+  macRaw?: string,
+  numbers?: string,
+  ip?: string,
+): Promise<OpResult> {
+  const menu = "/ip dhcp-server lease";
+  const mac = macRaw === undefined ? undefined : normalizeMac(macRaw);
+  const id = await resolveSingleRowId(menu, "mac-address", mac, numbers, ctx);
+  if (!id)
+    return {
+      ok: false,
+      message:
+        "Failed to select one DHCP lease. Supply a unique MAC or one stable lease ID (numbers).",
+    };
+  const get = new Cmd(`${menu} get`).set("number", id).set("value-name", "dynamic");
+  const dynamic = (await executeMikrotikCommand(`:put [${get.build()}]`, ctx)).trim();
+  const verify = new Cmd(`${menu} print count-only where`).set(".id", id).raw("and !dynamic");
+  if (mac) verify.raw("and").set("mac-address", mac);
+  if (dynamic === "true") {
+    const pin = new Cmd(`${menu} make-static`).set("numbers", id);
+    const result = await executeMikrotikCommand(pin.build(), ctx).catch(() => undefined);
+    if (
+      result === undefined ||
+      looksLikeError(result) ||
+      hasConsoleError(result) ||
+      (await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() !== "1"
+    )
+      return {
+        ok: false,
+        message: `Failed to pin lease ${id} or verify conversion. Check it before retrying.`,
+      };
+  } else if (dynamic !== "false") {
+    return { ok: false, message: `Failed to determine the state of lease ${id}. No changes made.` };
+  }
+  if (!ip) return { ok: true, message: `Device ${mac ?? id} IP is pinned (static lease ${id}).` };
+  const cmd = new Cmd(`${menu} set`).set("numbers", id).set("address", ip);
+  const out = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
+  verify.raw("and").set("address", ip);
+  if (
+    out === undefined ||
+    looksLikeError(out) ||
+    hasConsoleError(out) ||
+    (await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() !== "1"
+  )
+    return {
+      ok: false,
+      message: `Failed to verify the reserved IP for lease ${id}. The lease is already static. Check its address before retrying.`,
+    };
+  return { ok: true, message: `Device ${mac ?? id} reserved IP set to ${ip}.` };
 }
 
-export async function setDeviceIp(ctx: ToolContext, macRaw: string, ip: string): Promise<OpResult> {
-  const mac = normalizeMac(macRaw);
-  const detail = await executeMikrotikCommand(
-    `/ip dhcp-server lease print detail where mac-address=${quoted(mac)}`,
-    ctx,
-  );
-  if (isEmpty(detail)) return { ok: false, message: `No DHCP lease found for ${mac}.` };
-  if (/\bdynamic\b/.test(detail)) {
-    const mk = await executeMikrotikCommand(
-      `/ip dhcp-server lease make-static [find mac-address=${quoted(mac)}]`,
-      ctx,
-    );
-    if (looksLikeError(mk))
-      return { ok: false, message: `Failed to pin lease before setting IP: ${mk}` };
-  }
-  const cmd = new Cmd(`/ip dhcp-server lease set [find mac-address=${quoted(mac)}]`)
-    .set("address", ip)
-    .build();
-  const out = await executeMikrotikCommand(cmd, ctx);
-  if (looksLikeError(out)) return { ok: false, message: `Failed to set device IP: ${out}` };
-  return { ok: true, message: `Device ${mac} reserved IP set to ${ip}.` };
+/** Keep the current assignment without rewriting an existing reservation. */
+export function makeDeviceStatic(
+  ctx: ToolContext,
+  macRaw?: string,
+  numbers?: string,
+): Promise<OpResult> {
+  return reserveDeviceAddress(ctx, macRaw, numbers);
+}
+
+/** Validate the address before a dynamic lease can be converted. */
+export async function setDeviceIp(
+  ctx: ToolContext,
+  macRaw: string | undefined,
+  ip: string,
+  numbers?: string,
+): Promise<OpResult> {
+  if (isIP(ip) !== 4)
+    return { ok: false, message: "Failed to set device IP. Supply an IPv4 address." };
+  return reserveDeviceAddress(ctx, macRaw, numbers, ip);
 }
 
 export async function setDeviceLabel(
@@ -804,10 +852,10 @@ export const connectedDeviceTools: ToolModule = [
     description:
       "Pin a device's current IP so it always gets the same address (`/ip dhcp-server lease make-static`) — " +
       "converts its dynamic DHCP lease to a static reservation bound to its MAC. Use this to 'fix' a device's " +
-      "IP. To then change the reserved IP use set_device_ip. Identify the device by MAC.",
-    inputSchema: { mac: z.string().describe("Device MAC address") },
+      "IP. Supply a unique MAC or one stable lease ID (numbers) from list_dhcp_leases. Existing reservations are left unchanged.",
+    inputSchema: leaseSelector,
     async handler(a, ctx) {
-      const r = await makeDeviceStatic(ctx, a.mac);
+      const r = await makeDeviceStatic(ctx, a.mac, a.numbers);
       if (!r.ok) return r.message;
       return { text: r.message, structuredContent: devicesView(await fetchDevices(ctx)) };
     },
@@ -819,15 +867,15 @@ export const connectedDeviceTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Change the IP reserved for a device (`/ip dhcp-server lease set address=`). If the device's lease is " +
-      "still dynamic it is made static first so the address sticks. Identify the device by MAC. The new IP " +
+      "still dynamic it is made static first. Supply a unique MAC or one stable lease ID (numbers) from list_dhcp_leases. The new IP " +
       "must be within the DHCP server's network. Use make_device_static to pin the current IP without " +
       "changing it.",
     inputSchema: {
-      mac: z.string().describe("Device MAC address"),
-      ip: z.string().describe("New reserved IP address"),
+      ...leaseSelector,
+      ip: z.ipv4().describe("New reserved IP address"),
     },
     async handler(a, ctx) {
-      return (await setDeviceIp(ctx, a.mac, a.ip)).message;
+      return (await setDeviceIp(ctx, a.mac, a.ip, a.numbers)).message;
     },
   }),
 
@@ -930,10 +978,7 @@ export const connectedDeviceTools: ToolModule = [
       "Delete a device's DHCP lease (`/ip dhcp-server lease remove`) — forgets a static reservation or clears " +
       "a stale dynamic lease. Does NOT block the device (use block_device for that). Supply exactly one MAC or stable lease ID (numbers). " +
       "Verifies the lease exists first.",
-    inputSchema: {
-      numbers: rowId.optional(),
-      mac: z.string().trim().min(1).optional().describe("Device MAC address"),
-    },
+    inputSchema: leaseSelector,
     async handler(a, ctx) {
       return (await removeDeviceLease(ctx, a.mac, a.numbers)).message;
     },

@@ -4,13 +4,18 @@
   "type": "object",
   "properties": {
     "interface": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
+    },
+    "numbers": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     },
     "release": {
       "default": false,
       "description": "true = release the lease; false = renew",
       "type": "boolean"
     }
-  },
-  "required": ["interface"]
+  }
 }

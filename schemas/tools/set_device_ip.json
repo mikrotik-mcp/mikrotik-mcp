@@ -3,14 +3,22 @@
   "title": "set_device_ip",
   "type": "object",
   "properties": {
-    "mac": {
+    "numbers": {
       "type": "string",
-      "description": "Device MAC address"
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "mac": {
+      "description": "Device MAC address",
+      "type": "string",
+      "minLength": 1
     },
     "ip": {
       "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
       "description": "New reserved IP address"
     }
   },
-  "required": ["mac", "ip"]
+  "required": ["ip"]
 }

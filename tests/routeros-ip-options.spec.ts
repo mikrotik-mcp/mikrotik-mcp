@@ -225,6 +225,30 @@ test.each(["get_dhcp_client", "get_ipv6_dhcp_client"])(
   },
 );
 
+test.each(["renew", "release"])(
+  "IPv4 %s can target a stable client ID without an interface",
+  async (op) => {
+    const name = "renew_dhcp_client";
+    const args = { numbers: "*A", release: op === "release" };
+    expect(await run(name, {})).toMatch(/^Error/);
+    expect(await run(name, { ...args, interface: "wan" })).toMatch(/^Error/);
+    expect(() => parse(name, { numbers: "*A;*B" })).toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*C");
+    expect(await run(name, args)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(1);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("*A interface=wan");
+    expect(await run(name, args)).toContain(`${op} requested`);
+    expect(command.mock.calls[0]?.[0]).toBe(":put [/ip dhcp-client find where .id=*A]");
+    expect(command.mock.calls[1]?.[0]).toBe(`/ip dhcp-client ${op} numbers=*A`);
+    expect(command.mock.calls[2]?.[0]).toMatch(/where \.id=\*A$/);
+  },
+);
+
 test.each(["renew", "release", "remove"])(
   "IPv4 %s resolves a single ID and checks its receipt",
   async (op) => {

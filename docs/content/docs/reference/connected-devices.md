@@ -54,22 +54,24 @@ Live download/upload throughput for one device, sampled for the connected-device
 
 **Pin a Device's IP (Make Lease Static)** · Risk: **write**
 
-Pin a device's current IP so it always gets the same address (`/ip dhcp-server lease make-static`) — converts its dynamic DHCP lease to a static reservation bound to its MAC. Use this to 'fix' a device's IP. To then change the reserved IP use set_device_ip. Identify the device by MAC.
+Pin a device's current IP so it always gets the same address (`/ip dhcp-server lease make-static`) — converts its dynamic DHCP lease to a static reservation bound to its MAC. Use this to 'fix' a device's IP. Supply a unique MAC or one stable lease ID (numbers) from list_dhcp_leases. Existing reservations are left unchanged.
 
-| Parameter | Required | Definition                             |
-| --------- | -------- | -------------------------------------- |
-| `mac`     | Yes      | Device MAC address `{"type":"string"}` |
+| Parameter | Required | Definition                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------- |
+| `numbers` | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `mac`     | No       | Device MAC address `{"type":"string","minLength":1}`                              |
 
 ## set_device_ip
 
 **Set a Device's Reserved IP** · Risk: **write-idempotent**
 
-Change the IP reserved for a device (`/ip dhcp-server lease set address=`). If the device's lease is still dynamic it is made static first so the address sticks. Identify the device by MAC. The new IP must be within the DHCP server's network. Use make_device_static to pin the current IP without changing it.
+Change the IP reserved for a device (`/ip dhcp-server lease set address=`). If the device's lease is still dynamic it is made static first. Supply a unique MAC or one stable lease ID (numbers) from list_dhcp_leases. The new IP must be within the DHCP server's network. Use make_device_static to pin the current IP without changing it.
 
-| Parameter | Required | Definition                                  |
-| --------- | -------- | ------------------------------------------- |
-| `mac`     | Yes      | Device MAC address `{"type":"string"}`      |
-| `ip`      | Yes      | New reserved IP address `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `numbers` | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                    |
+| `mac`     | No       | Device MAC address `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `ip`      | Yes      | New reserved IP address `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
 
 ## set_device_label
 

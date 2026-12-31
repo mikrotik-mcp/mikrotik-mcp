@@ -117,15 +117,16 @@ export async function addDhcpService(
 export async function changeDhcpService(
   menu: Menu,
   ctx: ToolContext,
-  target: string,
+  target: string | undefined,
   op: "renew" | "release" | "remove" | "enable" | "disable",
+  numbers?: string,
 ) {
-  const byId = menu === "/ipv6 dhcp-client" && rowId.test(target);
+  const byId = menu === "/ipv6 dhcp-client" && target !== undefined && rowId.test(target);
   const id = await resolveSingleRowId(
     menu,
     menu.endsWith("dhcp-client") ? "interface" : "name",
     byId ? undefined : target,
-    byId ? target : undefined,
+    byId ? target : numbers,
     ctx,
   );
   const service = labels[menu];

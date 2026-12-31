@@ -85,7 +85,7 @@ Fetches public detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print de
 
 **Release IPv6 DHCP Client Lease** · Risk: **write-idempotent**
 
-Releases the current IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-client release`) identified by `.id` or interface name — the `.id` is available from list_ipv6_dhcp_clients. Causes the client to stop using the assigned address or delegated prefix and notify the server. To immediately re-acquire a lease use renew_ipv6_dhcp_client instead.
+Releases the current IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-client release`) identified by `.id` or interface name — the `.id` is available from list_ipv6_dhcp_clients. The client gives up its assigned addresses and prefixes, notifies the server and starts soliciting again. This can interrupt connectivity. Use renew_ipv6_dhcp_client to refresh the assignment in place.
 
 | Parameter   | Required | Definition                                                                                                           |
 | ----------- | -------- | -------------------------------------------------------------------------------------------------------------------- |

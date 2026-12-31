@@ -359,6 +359,10 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/ip/hotspot/setup":
     "interface address masq pool ssl-cert passphrase smtp-server use-dnscache dns-server dns-name username password",
   "/ip/dhcp-server/setup": "interface network gateway relay ippool send-dns dns-servers lease-time",
+  "/ip/dhcp-client/renew": "numbers",
+  "/ipv6/dhcp-client/renew": "numbers",
+  "/ipv6/dhcp-client/release": "numbers",
+  "/ip/dhcp-server/lease/make-static": "numbers",
   "/ip/dhcp-server/lease/remove": "numbers",
   "/ppp/active/remove": "numbers",
   "/tool/romon/port/add": "interface cost forbid disabled comment secrets",

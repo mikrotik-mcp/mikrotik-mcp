@@ -452,7 +452,7 @@ export async function checkExtended(client: Client, q: Query) {
     await ready();
     await call("renew_ipv6_dhcp_client", { client_id }, /renew requested/);
     await ready();
-    await call("release_ipv6_dhcp_client", { client_id }, /released/);
+    await call("release_ipv6_dhcp_client", { client_id }, /release requested/);
     await call("setup_port_knock", {
       sequence: [13781, 13782, 13783],
       protect_ports: "8091",

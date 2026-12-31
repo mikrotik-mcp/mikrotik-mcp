@@ -100,12 +100,13 @@ Updates one DHCP client by exact interface name (`/ip dhcp-client set numbers=..
 
 **Renew / Release DHCP Lease** · Risk: **write**
 
-Renews or releases the DHCP lease on an interface (`/ip dhcp-client renew|release`). `release=true` drops the current lease; otherwise it renews — use to re-pull WAN settings after an upstream change. Returns the client status afterward.
+Request a DHCP lease renewal using either an exact interface name or the stable client ID from list_dhcp_clients. With release=true the client gives up the address and starts requesting a new lease. This can interrupt connectivity. Returns the current status when available.
 
-| Parameter   | Required | Definition                                                                   |
-| ----------- | -------- | ---------------------------------------------------------------------------- |
-| `interface` | Yes      | `{"type":"string"}`                                                          |
-| `release`   | No       | true = release the lease; false = renew `{"default":false,"type":"boolean"}` |
+| Parameter   | Required | Definition                                                                        |
+| ----------- | -------- | --------------------------------------------------------------------------------- |
+| `interface` | No       | `{"type":"string","minLength":1}`                                                 |
+| `numbers`   | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `release`   | No       | true = release the lease; false = renew `{"default":false,"type":"boolean"}`      |
 
 ## remove_dhcp_client
 
