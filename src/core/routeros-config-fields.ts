@@ -23,6 +23,16 @@ export const cmrActionFields = {
   "action.http-headers": "webhook.headers",
 };
 
+const lteDefaults = "esim-channel firmware-path info-polling-interval link-recovery-timer mode";
+export const lteHardwareFields = [
+  "sim-slot",
+  "sim-link",
+  "external-antenna",
+  "log-dir",
+  "log-filter-file",
+  "log-file-count",
+];
+
 export const globalSetFields: FieldMap = {
   "/certificate/settings": {
     values: "crl-store",
@@ -109,9 +119,9 @@ export const globalSetFields: FieldMap = {
   "/interface/bridge/settings": {
     switches: "allow-fast-path use-ip-firewall use-ip-firewall-for-pppoe use-ip-firewall-for-vlan",
   },
-  "/interface/lte/settings": {
-    values: "esim-channel firmware-path info-polling-interval link-recovery-timer mode",
-  },
+  "/interface/lte/settings": { values: [lteDefaults, ...lteHardwareFields].join(" ") },
+  "/system/routerboard/modem": { values: "sim-slot" },
+  "/system/routerboard/sim": { values: "sim-slot" },
   "/interface/wifi/cap": {
     unset:
       "caps-man-addresses caps-man-certificate-common-names caps-man-names certificate discovery-interfaces lock-to-caps-man mld-datapath mld-static slaves-datapath slaves-static",
@@ -1499,7 +1509,7 @@ export const resetSettingsFields: FieldMap = {
     values:
       "detect-interface-list internet-interface-list lan-interface-list request-interval wan-interface-list",
   },
-  "/interface/lte/settings": globalSetFields["/interface/lte/settings"]!,
+  "/interface/lte/settings": { values: lteDefaults },
   "/ip/dns": {
     values:
       "address-list-extra-time cache-max-ttl cache-size doh-max-concurrent-queries doh-max-server-connections doh-timeout max-concurrent-queries max-concurrent-tcp-sessions max-udp-packet-size mdns-repeat-ifaces query-server-timeout query-total-timeout servers use-doh-server vrf",

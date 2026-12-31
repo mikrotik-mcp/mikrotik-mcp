@@ -7884,6 +7884,149 @@ test("partial IPv6 edits respect the current limits and leave untouched values o
   ]);
 });
 
+const lteMenu = "/interface/lte/settings";
+const lteChange = (properties: Record<string, unknown>, menu = lteMenu) =>
+  run("configure_routeros_settings", { menu, properties, confirm_menu: menu });
+const lteArgs = (...keys: string[]) =>
+  ["self set cmd", ...keys.map((k) => `child ${k} arg`)].join("\n");
+
+test("LTE setting discovery separates switchable SIM and eSIM wiring from reset and read-only antenna status", async () => {
+  const view = JSON.parse(
+    z.string().parse(await run("configure_routeros_settings", { menu: lteMenu })),
+  );
+  expect(view.warning).toContain("disconnect LTE");
+  for (const field of [
+    "sim-slot",
+    "sim-link",
+    "external-antenna",
+    "log-dir",
+    "log-file-count",
+    "log-filter-file",
+  ]) {
+    expect(view.values).toContain(field);
+    const info = await run("describe_routeros_fields", { menu: lteMenu, operation: "set", field });
+    expect(JSON.parse(z.string().parse(info)).fields[0].name).toBe(field);
+    expect(
+      await run("describe_routeros_fields", { menu: lteMenu, operation: "reset", field }),
+    ).toContain("Error:");
+  }
+  expect(view.values).not.toContain("external-antenna-selected");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each(["up", "down", "a", "b", 2, 3, "sim", "esim"])(
+  "LTE checks slot %s against the board before writing",
+  async (slot) => {
+    command
+      .mockResolvedValueOnce(lteArgs("sim-slot"))
+      .mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: String(slot) }]))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`sim-slot: ${slot}`);
+    expect(await lteChange({ "sim-slot": slot })).toContain("LTE settings verified");
+    const calls = command.mock.calls.map(([cmd]) => cmd);
+    expect(calls[0]).toContain("path=interface,lte,settings,set");
+    expect(calls[1]).toContain("/interface/lte/settings/set sim-slot=");
+    expect(calls.slice(2)).toEqual([
+      `/interface lte settings set sim-slot=${slot}`,
+      "/interface lte settings print",
+    ]);
+  },
+);
+
+test("LTE rejects unavailable controls and invalid combinations without a partial write", async () => {
+  for (const changes of [
+    { "sim-slot": 1 },
+    { "sim-link": "onboard" },
+    { "external-antenna": "primary" },
+    { "external-antenna-selected": "both" },
+    { "log-dir": "../logs" },
+    { "log-filter-file": "flash/update.npk" },
+    { "log-file-count": -1 },
+    { "sim-slot": "up", "sim-link": "esim-to-expansion" },
+  ])
+    expect(await lteChange(changes)).toContain("Error:");
+  version.minor = 15;
+  expect(await lteChange({ mode: "user" })).toContain("7.16");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  command.mockResolvedValueOnce(lteArgs("mode"));
+  expect(await lteChange({ mode: "auto", "sim-link": "esim-disconnected" })).toContain(
+    "No LTE settings changed",
+  );
+  command
+    .mockResolvedValueOnce(lteArgs("sim-slot"))
+    .mockResolvedValueOnce('[{"type":"completion","completion":"down"}]');
+  expect(await lteChange({ "sim-slot": "b" })).toContain("not advertised");
+  expect(command.mock.calls.every(([c]) => c.includes("/console inspect"))).toBe(true);
+});
+
+test("LTE confirms supported modem settings and reports a lost connection without retrying", async () => {
+  const changes = {
+    "sim-link": "esim-to-expansion",
+    "external-antenna": "auto",
+    "log-dir": "disk1/logs",
+    "log-filter-file": "flash/modem.txt",
+    "log-file-count": 4,
+  };
+  const fields = lteArgs(...Object.keys(changes));
+  const saved = Object.entries(changes)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\r\n");
+  command.mockResolvedValueOnce(fields).mockResolvedValueOnce("").mockResolvedValueOnce(saved);
+  expect(await lteChange(changes)).toContain("LTE settings verified");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/interface lte settings set sim-link=esim-to-expansion external-antenna=auto log-dir=disk1/logs log-filter-file=flash/modem.txt log-file-count=4",
+  );
+  command
+    .mockResolvedValueOnce(fields)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(saved.replace("expansion", "onboard"));
+  expect(await lteChange(changes)).toContain("unconfirmed");
+  command.mockResolvedValueOnce(fields).mockRejectedValueOnce(new Error("LTE disconnected"));
+  expect(await lteChange({ "sim-link": "esim-to-onboard" })).toContain("unconfirmed");
+  expect(
+    command.mock.calls.filter(([c]) => c.startsWith("/interface lte settings set ")),
+  ).toHaveLength(3);
+});
+
+test("legacy SIM writes use only the confirmed RouterOS 6 menu", async () => {
+  const changes = { "sim-slot": "down" };
+  const modem = "/system/routerboard/modem",
+    sim = "/system/routerboard/sim";
+  expect(await lteChange(changes, modem)).toContain("RouterOS 6");
+  version.major = 6;
+  try {
+    version.minor = 49;
+    expect(await lteChange(changes, sim)).toContain("Error:");
+    expect(await lteChange(changes)).toContain("RouterOS 6");
+    expect(command).not.toHaveBeenCalled();
+    for (const [menu, minor] of [
+      [modem, 49],
+      [sim, 44],
+    ] as const) {
+      version.minor = minor;
+      command
+        .mockResolvedValueOnce("sim-slot: up")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("sim-slot: down");
+      expect(await lteChange(changes, menu)).toContain("LTE settings verified");
+      expect(command.mock.calls.at(-2)?.[0]).toBe(
+        `/system routerboard ${menu.split("/").at(-1)} set sim-slot=down`,
+      );
+    }
+    command.mockResolvedValueOnce("sim-slot: a");
+    expect(await lteChange(changes, sim)).toContain("slot pair");
+    expect(command.mock.calls.at(-1)?.[0]).toBe("/system routerboard sim print");
+    version.minor = 45;
+    version.patch = 1;
+    command.mockResolvedValueOnce("bad command name modem");
+    expect(await lteChange(changes, modem)).toContain("Cannot verify");
+    expect(command.mock.calls.at(-1)?.[0]).toBe("/system routerboard modem print");
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("hardware LLDP advertisements preserve false and verify all requested flags", async () => {
   const name = "set_neighbor_discovery_settings";
   const print = "/ip neighbor discovery-settings print";

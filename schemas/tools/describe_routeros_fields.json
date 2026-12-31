@@ -412,6 +412,8 @@
         "/interface/wireless/sniffer",
         "/interface/wireless/snooper",
         "/interface/bridge/settings",
+        "/system/routerboard/modem",
+        "/system/routerboard/sim",
         "/tool/traffic-generator",
         "/interface/ethernet/switch/acl/policer",
         "/interface/ethernet/switch/egress-vlan-tag",

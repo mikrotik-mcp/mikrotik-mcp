@@ -252,6 +252,13 @@ test("each singleton previews its exact field set and emits only the confirmed p
         ? { properties: { "pckt-limit": 128 }, expected: "pckt-limit=128" }
         : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
+    if (menu === "/system/routerboard/sim" || menu === "/system/routerboard/modem") {
+      expect(JSON.parse(preview as string)).toMatchObject({
+        values: ["sim-slot"],
+        warning: expect.stringContaining("disconnect LTE"),
+      });
+      continue; // Each version-specific write is exercised in routeros-726.spec.ts.
+    }
     if (menu === "/user-manager/database") {
       expect(JSON.parse(preview as string).warning).toContain(".umb");
       continue; // Database changes wrap the write in a service guard and verify the selected path below.

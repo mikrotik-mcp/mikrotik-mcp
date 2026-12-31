@@ -1142,6 +1142,20 @@ To reset one existing non-secret [global variable](https://manual.mikrotik.com/d
 
 CHR 7.26rc4 ignored environment comments. It advertised `reset` for [running jobs](https://manual.mikrotik.com/docs/cli-reference/system/script/job/) but returned internal error 3 for comment, start time and type on a temporary delay job. These writes are excluded.
 
+## Select an LTE SIM or antenna
+
+Use a management connection independent of LTE. Changing the SIM, antenna or operating mode can interrupt connectivity.
+Preview `configure_routeros_settings` with `menu="/interface/lte/settings"` on RouterOS 7. Repeat that path in `confirm_menu` and pass the selected [LTE settings](https://manual.mikrotik.com/docs/cli-reference/interface/lte/settings/) in `properties`.
+
+- For a [switchable SIM](https://manual.mikrotik.com/docs/mobile-networking/lte-5g/), use `sim-slot`. LtAP uses 2 or 3, LtAP mini uses `up` or `down`, SXT R uses `a` or `b`, and ATL 5G uses `sim` or `esim`. The requested slot must appear in device completion.
+- For a board with a routable onboard eSIM, use `sim-link` alone to select `esim-to-onboard`, `esim-to-expansion` or `esim-disconnected`. Do not combine the two SIM selectors.
+- Use `external-antenna` for `auto`, `main`, `div`, `both` or `none` on supported boards. Read `external-antenna-selected` for the actual selection.
+- For a device with modem logging, review storage and retention before setting `log-dir`, `log-filter-file` and `log-file-count`. Use relative RouterOS paths. Mode `user` requires RouterOS 7.16 or later.
+
+RouterOS 6 uses `/system/routerboard/sim` before 6.45.1 and `/system/routerboard/modem` after 6.45.1. On 6.45.1 check which menu exposes `sim-slot`. Use that exact path for both menu arguments. Only `sim-slot` is supported on these legacy paths.
+
+The tool checks board-specific fields before writing and reads back the requested settings. Confirm modem registration separately. If the connection drops, verify the saved settings before retrying.
+
 ## Reset a disabled LTE interface
 
 Use `update_lte_interface` for a single change. [RouterOS 7.26](https://manual.mikrotik.com/docs/mobile-networking/lte-5g/) uses one `apn-profile` per interface. For additional profiles on a supported modem use `add_routeros_item` with `master` and one `apn-profile`. Older versions accept a comma-separated `apn-profiles` list. For 5G NSA include both `lte,5g`. The value `5g` alone selects SA only.

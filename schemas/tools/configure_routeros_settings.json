@@ -78,6 +78,8 @@
         "/file/rsync-daemon",
         "/interface/bridge/settings",
         "/interface/lte/settings",
+        "/system/routerboard/modem",
+        "/system/routerboard/sim",
         "/interface/wifi/cap",
         "/interface/wifi/capsman",
         "/interface/wifi/radio/settings",

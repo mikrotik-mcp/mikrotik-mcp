@@ -30,6 +30,13 @@ import {
 
 // Only closed scalar enums shared by the 7.26 reference and CLI. Named objects
 // and lists can have completions too, but those aren't exhaustive.
+export const simSlotPairs = [
+  ["2", "3"],
+  ["up", "down"],
+  ["a", "b"],
+  ["sim", "esim"],
+];
+const simSlots = simSlotPairs.flat();
 const pairing = ["confirm", "none", "password"];
 const wifiProtection = ["cts-to-self", "none", "rts-cts"];
 const accessAction = ["accept", "query-radius", "reject"];
@@ -392,7 +399,12 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       authentication: ["chap", "none", "pap"],
       "ip-type": ["auto", "ipv4", "ipv6"],
     },
+    "/system/routerboard/modem": { "sim-slot": simSlots },
+    "/system/routerboard/sim": { "sim-slot": simSlots },
     "/interface/lte/settings": {
+      "sim-slot": simSlots,
+      "sim-link": ["esim-disconnected", "esim-to-expansion", "esim-to-onboard"],
+      "external-antenna": ["auto", "main", "div", "both", "none"],
       "esim-channel": ["at", "auto"],
       mode: ["auto", "mbim", "serial", "user"],
     },

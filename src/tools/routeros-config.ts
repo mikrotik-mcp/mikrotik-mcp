@@ -185,6 +185,7 @@ import {
   verifiedResetSettings,
   serviceResetFields,
   globalSetFields,
+  lteHardwareFields,
 } from "../core/routeros-config-fields";
 import { exactIsisInstance, isisInterfaces, resolveIsisInterfaces } from "./routing-isis";
 import { resolveInterfaceRefs } from "./_interface-refs";
@@ -403,7 +404,13 @@ import {
   wifiCredentials,
   appendWifiCredentials,
 } from "./_wifi-options";
-import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
+import {
+  simSlotPairs,
+  configChoices,
+  syncModes,
+  snmpAuth,
+  snmpEncryption,
+} from "./_config-choices";
 import { listEntryError, listResetCheck } from "./_address-list";
 import {
   resolveNextPool,
@@ -468,6 +475,9 @@ function fieldsOf(spec: FieldList, creating = false) {
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
+const lteSettings = "/interface/lte/settings";
+const lteWarning =
+  "Use an independent management connection. SIM, antenna or mode changes can disconnect LTE. Select a slot supported by the board. Use sim-link only for a routable onboard eSIM. Check free space and modem log destinations before writing.";
 const wirelessSniffer = "/interface/wireless/sniffer";
 const wirelessSnooper = "/interface/wireless/snooper";
 const radioSettingsHelp =
@@ -491,6 +501,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    ...(spec.values?.split(" ").includes("sim-slot") && { warning: lteWarning }),
     ...(menu === "/zerotier" &&
       creating && {
         zerotier:
@@ -621,6 +632,58 @@ function thermalMatches(
     if (key === "cpu-overtemp-check") return actual === true || actual === "yes";
     return actual === value || (typeof value === "number" && actual === String(value));
   });
+}
+
+/** Check the board's LTE controls before a change that may interrupt the management link. */
+async function writeLteSettings(
+  menu: string,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  ctx: ToolContext,
+) {
+  const keys = Object.keys(changes);
+  const slot = changes["sim-slot"];
+  if (slot !== undefined && changes["sim-link"] !== undefined)
+    return "Error: Choose sim-slot or sim-link according to the board wiring.";
+  const version = await routerOSVersion(ctx.device);
+  if (menu !== lteSettings) {
+    if (version?.major !== 6) return "Error: This SIM selector requires RouterOS 6.";
+    const before = version.minor < 45 || (version.minor === 45 && version.patch < 1);
+    const after = version.minor > 45 || (version.minor === 45 && version.patch > 1);
+    if (
+      (before && menu !== "/system/routerboard/sim") ||
+      (after && menu !== "/system/routerboard/modem")
+    )
+      return "Error: Check the SIM menu for this RouterOS 6 release.";
+    const current = parseKeyValues(await executeMikrotikCommand(`${cli(menu)} print`, ctx));
+    const active = current["sim-slot"];
+    if (!active) return "Error: Cannot verify a switchable SIM slot on this board.";
+    if (!simSlotPairs.some((pair) => pair.includes(active) && pair.includes(String(slot))))
+      return "Error: Select a member of the current board's SIM slot pair.";
+  } else {
+    if (version?.major === 6) return "Error: Use the RouterOS 6 SIM menu for this board.";
+    if (changes.mode === "user" && version?.major === 7 && version.minor < 16)
+      return "Error: LTE mode=user requires RouterOS 7.16 or later.";
+    const available = await inspectArguments(`${menu}/set`, ctx, true);
+    for (const key of keys)
+      if (!available?.has(key))
+        return `Error: Cannot verify support for ${key}. No LTE settings changed.`;
+    if (slot !== undefined) {
+      const slots = await inspectFieldNames(`${menu}/set sim-slot=`, ctx).catch(() => undefined);
+      if (!slots?.has(String(slot)))
+        return "Error: The requested SIM slot was not advertised by this board.";
+    }
+  }
+  const unknown =
+    "Error: LTE change unconfirmed. Reconnect independently and verify saved settings before retrying.";
+  try {
+    if ((await executeMikrotikCommand(cmd.build(), ctx)).trim()) return unknown;
+    const saved = parseKeyValues(await executeMikrotikCommand(`${cli(menu)} print`, ctx));
+    if (keys.some((key) => saved[key] !== String(changes[key]))) return unknown;
+    return "Settings accepted. LTE settings verified. Check modem registration separately.";
+  } catch {
+    return unknown;
+  }
 }
 
 async function writeThermalSettings(
@@ -1417,7 +1480,14 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     l2mtu: scaledInteger(0, 65536),
     "sfp-shutdown-temperature": scaledInteger(0, 4294967295, "C"),
   },
-  "/interface/lte/settings": { "link-recovery-timer": scaledInteger(120, 4294967295) },
+  [lteSettings]: {
+    "link-recovery-timer": scaledInteger(120, 4294967295),
+    "log-file-count": uint32Field,
+    "log-dir": dataPath.describe("Use a relative modem log directory."),
+    "log-filter-file": dataPath
+      .refine((v) => !reservedFile.test(v))
+      .describe("Use a relative modem filter file path."),
+  },
   "/interface/mesh": {
     "hwmp-default-hoplimit": distanceField,
     "hwmp-preq-retries": scaledInteger(0, 10),
@@ -7182,6 +7252,13 @@ export const routerConfigTools: ToolModule = [
         return applyHealthBootState(cmd.build(), changes["state-after-reboot"], ctx);
       }
       if (menu === healthMenu) return writeThermalSettings(cmd, changes, ctx);
+      if (
+        menu === "/system/routerboard/sim" ||
+        menu === "/system/routerboard/modem" ||
+        (menu === lteSettings &&
+          (changes.mode === "user" || lteHardwareFields.some((key) => Object.hasOwn(changes, key))))
+      )
+        return writeLteSettings(menu, cmd, changes, ctx);
       if (trap_community_id) {
         cmd.set("trap-community", trap_community_id);
         changes["trap-community"] = trap_community_id;
