@@ -80,7 +80,7 @@
               "minLength": 1,
               "maxLength": 255,
               "pattern": "^[A-Za-z0-9_.:%-]+$",
-              "description": "Exact active controller-address, verified before approval."
+              "description": "Exact active or sole pending controller address, verified before approval."
             },
             "username": {
               "type": "string",
@@ -91,6 +91,33 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 512
+            },
+            "duration": {
+              "description": "Observe pairing for 20ms to 5s. Defaults to 5s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Return a JSON snapshot of the selected pairing fields. Defaults to status only.",
+              "type": "boolean"
+            },
+            "proplist": {
+              "minItems": 1,
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["address", "status"]
+              }
             }
           },
           "required": ["action", "controller_address"],
@@ -123,6 +150,33 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 512
+            },
+            "duration": {
+              "description": "Observe pairing for 20ms to 5s. Defaults to 5s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "freeze_frame_interval": {
+              "description": "Display refresh from 20ms to 30s.",
+              "type": "string",
+              "maxLength": 32
+            },
+            "without_paging": {
+              "description": "Disable paging in the RouterOS console.",
+              "type": "boolean"
+            },
+            "as_value": {
+              "description": "Return a JSON snapshot of the selected pairing fields. Defaults to status only.",
+              "type": "boolean"
+            },
+            "proplist": {
+              "minItems": 1,
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["device", "status"]
+              }
             }
           },
           "required": ["action"],

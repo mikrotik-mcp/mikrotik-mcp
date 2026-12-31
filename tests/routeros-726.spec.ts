@@ -6785,7 +6785,7 @@ test("CMR client pairing checks the active address and never previews or returns
   expect(result).toContain("unconfirmed");
   expect(result).not.toContain("sample password");
   expect(command.mock.calls.at(-1)?.[0]).toBe(
-    '/cmr client pair username=lab password="sample password" duration=5s proplist=status',
+    ':put [:serialize to=json options=json.no-string-conversion value=[/cmr client pair username=lab password="sample password" duration=5s proplist=status as-value]]',
   );
   expect(command).toHaveBeenCalledTimes(8);
 });
@@ -6804,19 +6804,22 @@ test("CMR device pairing binds an ID or labels and never distributes credentials
   expect(await pair({ labels }, "/cmr/device/pair labels=all local")).toMatch(/^Error/);
   await expect(pair({ labels: "lab,,other" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce('{".id":"*A","status":"confirmed, waiting for device"}');
   expect(await pair({ labels }, "/cmr/device/pair labels=office,+ap,-core local")).toContain(
     "requested",
   );
   expect(command.mock.calls[0]?.[0]).toBe(
-    '/cmr device pair labels="office,+ap,-core" duration=5s proplist=status',
+    ':put [:serialize to=json options=json.no-string-conversion value=[/cmr device pair numbers="" labels="office,+ap,-core" duration=5s proplist=status as-value]]',
   );
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: failed password=sample");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{".id":"*A","status":"failed password=sample"}');
   const result = await pair({ id, ...credentials }, "/cmr/device/pair *A authenticated");
   expect(result).toMatch(/^Error/);
   expect(result).not.toContain("sample");
   expect(command.mock.calls[1]?.[0]).toBe("/cmr device print count-only where .id=*A");
   expect(command.mock.calls[2]?.[0]).toBe(
-    "/cmr device pair numbers=*A username=lab password=sample duration=5s proplist=status",
+    ":put [:serialize to=json options=json.no-string-conversion value=[/cmr device pair numbers=*A username=lab password=sample duration=5s proplist=status as-value]]",
   );
   expect(bindings(action, [])[0]?.fields).toContain("labels");
 });
@@ -6865,9 +6868,93 @@ test("CMR client pairing checks the single pending controller when the active ad
   command
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce(JSON.stringify(pending))
-    .mockResolvedValueOnce("status: success");
+    .mockResolvedValueOnce('{".id":"*1","status":"paired"}');
   expect(await approve()).toContain("pairing requested");
-  expect(command.mock.calls.at(-1)?.[0]).toBe("/cmr client pair duration=5s proplist=status");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "/cmr client pair duration=5s proplist=status as-value]]",
+  );
+});
+test("CMR pairing keeps status for verification and projects only the selected peer fields", async () => {
+  const action = "/cmr/device/pair";
+  const request = {
+    action,
+    labels: "bench",
+    proplist: ["device"],
+    as_value: true,
+    duration: "2s",
+    freeze_frame_interval: "200ms",
+    without_paging: true,
+  };
+  const pair = (extra = {}) =>
+    run("manage_cmr_operation", {
+      request: { ...request, ...extra },
+      confirm_target: `${action} labels=bench local`,
+    });
+  for (const extra of [
+    { proplist: ["address"] },
+    { interval: "1s" },
+    { once: true },
+    { duration: "6s" },
+  ])
+    await expect(pair(extra)).rejects.toThrow();
+  expect(await pair({ proplist: ["status", "status"] })).toMatch(/^Error/);
+  expect(await pair({ freeze_frame_interval: "3s" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const row = {
+    ".id": "*2",
+    device: "LabClient@192.0.2.2",
+    status: "confirmed, waiting for device",
+    password: "secret",
+  };
+  for (const raw of [
+    "",
+    "null",
+    "[]",
+    "{}",
+    JSON.stringify({ ...row, status: "" }),
+    JSON.stringify([row, { ...row, status: "denied" }]),
+  ]) {
+    command.mockResolvedValueOnce(raw);
+    expect(await pair()).toMatch(/^Error/);
+  }
+  command.mockResolvedValueOnce(JSON.stringify([row, { ...row, ".id": "*3", device: "edge" }]));
+  expect(await pair()).toBe(JSON.stringify([{ device: row.device }, { device: "edge" }]));
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    '/cmr device pair numbers="" labels=bench duration=2000ms freeze-frame-interval=200ms without-paging proplist=device,status as-value]]',
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(JSON.stringify(row));
+  expect(
+    await run("manage_cmr_operation", {
+      request: { action, id: "*3", as_value: true },
+      confirm_target: `${action} *3 local`,
+    }),
+  ).toMatch(/^Error/);
+});
+test("CMR client pairing validates the reported address and keeps credential echoes private", async () => {
+  const action = "/cmr/client/pair";
+  const controller_address = "192.0.2.1";
+  const pair = (extra = {}, mode = "local") =>
+    run("manage_cmr_operation", {
+      request: { action, controller_address, proplist: ["address", "status"], ...extra },
+      confirm_target: [action, controller_address, mode].join(" "),
+    });
+  await expect(pair({ proplist: ["device"] })).rejects.toThrow();
+  const row = { ".id": "*1", address: controller_address, status: "paired" };
+  for (const sample of [{ ...row, address: "192.0.2.10" }, [row, row], row]) {
+    command.mockResolvedValueOnce(controller_address).mockResolvedValueOnce(JSON.stringify(sample));
+    const result = await pair();
+    if (sample === row) expect(result).toBe("address: 192.0.2.1\nstatus: paired");
+    else expect(result).toMatch(/^Error/);
+  }
+  for (const password of ["secret", 'secret"\\example']) {
+    command
+      .mockResolvedValueOnce(controller_address)
+      .mockResolvedValueOnce(controller_address)
+      .mockResolvedValueOnce(JSON.stringify({ ...row, status: `echo ${password}` }));
+    const result = await pair({ as_value: true, username: "lab", password }, "authenticated");
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("secret");
+  }
 });
 const cmrAction = "/cmr/device/run-script";
 const cmrRead = { action: cmrAction, script: "/system identity print" };

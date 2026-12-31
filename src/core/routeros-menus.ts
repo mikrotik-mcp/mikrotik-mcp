@@ -1085,6 +1085,10 @@ export const wifiHistoryFields: Readonly<Record<string, { values: string; defaul
 };
 
 // Each diagnostic verb exposes its own public columns and selection rules.
+export const cmrPairFields = {
+  "/cmr/client": ["address", "status"],
+  "/cmr/device": ["device", "status"],
+} as const;
 export const packageProgressFields =
   "channel mode check-certificate ip-version vrf installed-version latest-version status";
 export const summaryFields: Readonly<

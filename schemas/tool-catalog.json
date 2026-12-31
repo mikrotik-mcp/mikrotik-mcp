@@ -9840,7 +9840,7 @@
                     "minLength": 1,
                     "maxLength": 255,
                     "pattern": "^[A-Za-z0-9_.:%-]+$",
-                    "description": "Exact active controller-address, verified before approval."
+                    "description": "Exact active or sole pending controller address, verified before approval."
                   },
                   "username": {
                     "type": "string",
@@ -9851,6 +9851,33 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 512
+                  },
+                  "duration": {
+                    "description": "Observe pairing for 20ms to 5s. Defaults to 5s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Return a JSON snapshot of the selected pairing fields. Defaults to status only.",
+                    "type": "boolean"
+                  },
+                  "proplist": {
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["address", "status"]
+                    }
                   }
                 },
                 "required": ["action", "controller_address"],
@@ -9883,6 +9910,33 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 512
+                  },
+                  "duration": {
+                    "description": "Observe pairing for 20ms to 5s. Defaults to 5s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "freeze_frame_interval": {
+                    "description": "Display refresh from 20ms to 30s.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "without_paging": {
+                    "description": "Disable paging in the RouterOS console.",
+                    "type": "boolean"
+                  },
+                  "as_value": {
+                    "description": "Return a JSON snapshot of the selected pairing fields. Defaults to status only.",
+                    "type": "boolean"
+                  },
+                  "proplist": {
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["device", "status"]
+                    }
                   }
                 },
                 "required": ["action"],
@@ -17655,7 +17709,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use operation=setup for /app wizard choices mapped to /app/settings. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, download, install, update, renew, copy, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18174,6 +18228,7 @@
               "align",
               "traceroute",
               "push-button",
+              "pair",
               "check-installation",
               "check-for-updates",
               "download",

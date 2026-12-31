@@ -517,6 +517,7 @@
         "align",
         "traceroute",
         "push-button",
+        "pair",
         "check-installation",
         "check-for-updates",
         "download",

@@ -1381,6 +1381,8 @@ test.each([
   ["/interface/mesh", "traceroute", "time", "check_local_link_health", "request.id"],
   ["/cmr", "push-button", "state", "manage_cmr_operation", "request.interface"],
   ["/cmr/client", "push-button", "peer-id", "manage_cmr_operation", "request.interface"],
+  ["/cmr/client", "pair", "address", "manage_cmr_operation", "request.controller_address"],
+  ["/cmr/device", "pair", "device", "manage_cmr_operation", "request.id"],
 ])(
   "discover %s %s columns without starting the action",
   async (menu, operation, field, tool, selector) => {
@@ -1412,7 +1414,7 @@ test.each([
     expect(doc.monitor).toMatchObject({
       tool,
       selector_key: selector,
-      id_required: selector !== "request.interface",
+      id_required: !menu.startsWith("/cmr"),
       fixed_arguments,
     });
     expect(doc.warning).toBeTruthy();

@@ -1205,6 +1205,10 @@ For [mesh traceroute](https://manual.mikrotik.com/docs/cli-reference/interface/m
 
 In `manage_cmr_operation`, set `request.action` to the supported `/cmr/client/push-button` or `/cmr/push-button` path. Pairing can grant access. Use one exact interface name in `request.interface` or an array of names. Arrays also accept interface lists, so verify their current membership before confirming. For arrays or sampling options, copy the complete preview command into `confirm_target`. Use `request.as_value=true` for state and error details. Select `peer` or `peer-id` explicitly in `request.proplist` when needed. A discovery sample does not establish that pairing succeeded.
 
+For [client approval](https://manual.mikrotik.com/docs/cli-reference/cmr/client/pair/), use `request.action="/cmr/client/pair"` and the exact active or sole pending `request.controller_address`. For [controller approval](https://manual.mikrotik.com/docs/cli-reference/cmr/device/pair/), use `request.action="/cmr/device/pair"` with one stable `request.id` or reviewed `request.labels`. Check label membership before confirming. Credentials require a single trusted peer. Omit `confirm_target` to preview, then repeat the exact target after review.
+
+Set `request.as_value=true` to see the last status as JSON. In `request.proplist`, select `status` and optionally `address` on the client or `device` on the controller. The tool checks status even when omitted from the output. The observation window defaults to 5s. To shorten it, use `request.duration` (20ms to 5s). Keep `request.freeze_frame_interval` within that window. Use `request.without_paging` to disable paging. A result of `confirmed, waiting for device` means the device still needs to approve. Verify both peers before retrying.
+
 ## Copy or format a disk
 
 Both operations overwrite storage. Verify the physical destination and backup first. Use `describe_routeros_fields` on `/disk` with `operation="copy"` or `operation="format"` to inspect the output fields without writing.

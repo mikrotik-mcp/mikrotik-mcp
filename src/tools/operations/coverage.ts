@@ -336,8 +336,10 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "template key-passphrase challenge-passphrase once duration interval freeze-frame-interval as-value without-paging",
   "/certificate/sign-certificate-request": "ca file-name days-valid digest-algorithm as-value",
   "/cmr/alert/show-devices": "number on-only",
-  "/cmr/client/pair": "username password duration proplist",
-  "/cmr/device/pair": "numbers labels username password duration proplist",
+  "/cmr/client/pair":
+    "username password duration proplist as-value freeze-frame-interval without-paging",
+  "/cmr/device/pair":
+    "numbers labels username password duration proplist as-value freeze-frame-interval without-paging",
   "/cmr/client/push-button":
     "interface once duration interval freeze-frame-interval proplist without-paging as-value",
   "/cmr/device/reboot": "numbers labels",

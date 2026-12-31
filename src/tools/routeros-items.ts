@@ -13,6 +13,7 @@ import {
   serviceActions,
   structuredServiceActions,
   summaryFields,
+  cmrPairFields,
   itemActions,
   itemSelector,
   removableMenus,
@@ -1427,9 +1428,15 @@ const dashboardInput = {
   ]),
 };
 
-const cmrCredentials = {
+const cmrPairOptions = {
   username: z.string().trim().min(1).max(128).optional(),
   password: z.string().min(1).max(512).optional(),
+  duration: monitorOptions.duration.describe("Observe pairing for 20ms to 5s. Defaults to 5s."),
+  freeze_frame_interval: monitorOptions.freeze_frame_interval,
+  without_paging: monitorOptions.without_paging,
+  as_value: monitorOptions.as_value.describe(
+    "Return a JSON snapshot of the selected pairing fields. Defaults to status only.",
+  ),
 };
 const statusCommand = z.enum([
   "/system resource print",
@@ -1544,14 +1551,16 @@ const cmrInput = {
         .min(1)
         .max(255)
         .regex(/^[A-Za-z0-9_.:%-]+$/)
-        .describe("Exact active controller-address, verified before approval."),
-      ...cmrCredentials,
+        .describe("Exact active or sole pending controller address, verified before approval."),
+      ...cmrPairOptions,
+      proplist: z.array(z.enum(cmrPairFields["/cmr/client"])).min(1).max(2).optional(),
     }),
     z.strictObject({
       action: z.literal("/cmr/device/pair"),
       id: stableId.optional(),
       labels: cmrLabels.optional(),
-      ...cmrCredentials,
+      ...cmrPairOptions,
+      proplist: z.array(z.enum(cmrPairFields["/cmr/device"])).min(1).max(2).optional(),
     }),
     cmrPush,
     z.strictObject({
@@ -1669,7 +1678,14 @@ type PairRequest = Extract<
   z.infer<typeof cmrInput.request>,
   { action: "/cmr/client/pair" | "/cmr/device/pair" }
 >;
+/** Approve only the reviewed peer selection and distinguish local approval from a completed pairing. */
 async function pairCmr(r: PairRequest, confirmation: string | undefined, ctx: ToolContext) {
+  const columns = r.proplist ?? ["status"];
+  if (new Set(columns).size !== columns.length) return "Error: Select distinct pairing columns.";
+  const timing = monitorTiming(r.duration ?? "5s", undefined, r.freeze_frame_interval);
+  if (typeof timing === "string") return timing;
+  if (timing.refreshMs && timing.windowMs && timing.refreshMs > timing.windowMs)
+    return "Error: Set freeze_frame_interval within the pairing duration.";
   const auth = r.password !== undefined;
   if (auth !== (r.username !== undefined)) return "Error: Supply both credentials or neither.";
   const cmd = new Cmd(cliMenu(r.action));
@@ -1680,7 +1696,8 @@ async function pairCmr(r: PairRequest, confirmation: string | undefined, ctx: To
     if (r.id !== undefined || auth)
       return "Error: Pair labels separately without an ID or credentials.";
     target = `labels=${r.labels}`;
-    cmd.set("labels", r.labels);
+    // RouterOS 7.26rc4 resolves labels only with an explicit empty numbers selector.
+    cmd.set("numbers", "").set("labels", r.labels);
   } else {
     if (!r.id) return "Error: Specify one CMR device ID or a reviewed label selector.";
     target = r.id;
@@ -1728,18 +1745,59 @@ async function pairCmr(r: PairRequest, confirmation: string | undefined, ctx: To
   cmd
     .opt("username", r.username)
     .opt("password", r.password)
-    .set("duration", "5s")
-    .set("proplist", "status");
+    .set("duration", r.duration ? `${timing.windowMs}ms` : "5s")
+    .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
+    .raw(r.without_paging ? "without-paging" : undefined)
+    .set("proplist", [...new Set([...columns, "status"])].join(","))
+    .raw("as-value");
+  const failure = "Error: CMR pairing unconfirmed. Verify both peers before retrying.";
   try {
-    const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
+    const result = await executeMikrotikCommand(cmd.jsonResult(true), ctx, { maxMs: 12000 });
+    if (looksLikeError(result)) return failure;
+    const raw: unknown = JSON.parse(result);
+    const rows = z
+      .array(z.record(z.string(), z.string()))
+      .min(1)
+      .parse(Array.isArray(raw) ? raw : [raw]);
+    if (rows.some((row) => !row.status?.trim() || columns.some((key) => !row[key]?.trim())))
+      return failure;
+    if (r.action === "/cmr/client/pair") {
+      if (rows.length !== 1 || (rows[0]!.address && rows[0]!.address !== r.controller_address))
+        return failure;
+    } else if (r.id && (rows.length !== 1 || rows[0]![".id"]?.toUpperCase() !== r.id.toUpperCase()))
+      return failure;
     if (
-      looksLikeError(result.trim()) ||
-      /failed|denied|invalid|rejected|wrong password/i.test(result)
+      rows.some((row) =>
+        /failed|failure|denied|invalid|rejected|wrong password|error/i.test(row.status!),
+      )
     )
       return "Error: CMR pairing rejected. Inspect peer status before retrying.";
+    if (hasMonitorOptions(r)) {
+      // Check the original values before JSON escaping can disguise an echoed credential.
+      if (
+        auth &&
+        rows.some((row) =>
+          columns.some((key) => row[key]!.includes(r.password!) || row[key]!.includes(r.username!)),
+        )
+      )
+        return failure;
+      const samples = rows.map((row) =>
+        Object.fromEntries(columns.map((key) => [key, redactSecrets(row[key]!)])),
+      );
+      const text = r.as_value
+        ? JSON.stringify(Array.isArray(raw) ? samples : samples[0])
+        : samples
+            .map((sample) =>
+              Object.entries(sample)
+                .map(([k, v]) => `${k}: ${v}`)
+                .join("\n"),
+            )
+            .join("\n\n");
+      return text.length > 8192 ? failure : text;
+    }
     return "CMR pairing requested. Check pairing status on both peers. Local approval alone does not establish a connection.";
   } catch {
-    return "Error: CMR pairing unconfirmed. Verify both peers before retrying.";
+    return failure;
   }
 }
 
