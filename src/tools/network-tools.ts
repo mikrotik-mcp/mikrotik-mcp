@@ -27,6 +27,7 @@ import {
 } from "../core/schema";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { rowId } from "./_row-operation";
+import { monitorJSON } from "./_monitor";
 import type { ToolContext } from "../core/context";
 import { tableQueryFields } from "../core/routeros-menus";
 import { legacyPrint, routerOSVersion, tlsVersionError } from "../core/routeros-v6";
@@ -56,6 +57,49 @@ import {
  * at about 60 s, and the first call to a router can spend 10 s on the connection.
  */
 const PING_BUDGET_MS = 40_000;
+
+const pingFields =
+  "seq host size ttl time status sent received packet-loss min-rtt avg-rtt max-rtt".split(" ");
+const traceFields = "address loss sent last avg best worst std-dev status error".split(" ");
+
+/** Select native reply or hop columns without exposing implicit row IDs. */
+function probeOutput(fields: string[]) {
+  return {
+    proplist: z
+      .array(z.enum(fields))
+      .min(1)
+      .max(fields.length)
+      .refine((keys) => new Set(keys).size === keys.length, "Choose distinct columns.")
+      .optional()
+      .describe(
+        "Return only these reply columns. Some fields exist only on errors or successful replies.",
+      ),
+    without_paging: z.boolean().optional().describe("Disable console paging."),
+    as_value: z
+      .boolean()
+      .optional()
+      .describe(
+        "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
+      ),
+  };
+}
+
+/** RouterOS JSON rounds native ping times to whole seconds. Preserve both a single reply and a list. */
+function pingJSON(cmd: Cmd) {
+  return new Cmd(`:local rows [${cmd.raw("as-value").build()}];`)
+    .raw(":foreach i,row in=$rows do={")
+    .raw(':if ([:typeof $row]="time") do={ :set ($rows->$i) [:tostr $row] };')
+    .raw(
+      ':if ([:typeof $row]="array") do={ :foreach k,v in=$row do={ :if ([:typeof $v]="time") do={ :set ($rows->$i->$k) [:tostr $v] } } } };',
+    )
+    .raw(":put [:serialize to=json options=json.no-string-conversion value=$rows]")
+    .build();
+}
+
+/** IPv6 adds a 40-byte IP header to the minimum eight-byte probe. */
+function shortIPv6Probe(address: string, size?: number) {
+  return size !== undefined && size < 48 && isIP(address.split(/[%@]/, 1)[0]!) === 6;
+}
 
 // RouterOS truncates probe timings to field-specific ticks before storing them.
 function probeTime(min: bigint, max: bigint, tick: bigint, description: string) {
@@ -1069,13 +1113,8 @@ export const networkToolTools: ToolModule = [
       arp_ping: z.boolean().optional(),
       nd_ping: z.boolean().optional(),
 
-      as_value: z
-        .boolean()
-        .optional()
-        .describe(
-          "Preview /ping as-value rows inline as JSON without storing or running a notification script.",
-        ),
-      address: z.string().describe("Target host or IP to ping"),
+      ...probeOutput(pingFields),
+      address: z.string().trim().min(1).describe("Target host or IP to ping"),
       count: z
         .number()
         .int()
@@ -1083,26 +1122,35 @@ export const networkToolTools: ToolModule = [
         .max(100)
         .default(4)
         .describe("Number of echo requests (1-100)"),
-      interface: z.string().optional().describe("Outgoing interface"),
-      src_address: z.string().optional().describe("Source address to ping from"),
+      interface: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe(
+          "Outgoing interface for ARP or ND ping. On supported versions, a %interface suffix also selects it.",
+        ),
+      src_address: z.union([z.ipv4(), z.ipv6()]).optional().describe("Source IP to ping from"),
       size: z.number().int().min(28).max(65535).optional().describe("Packet size in bytes"),
       do_not_fragment: z
         .boolean()
         .optional()
         .describe("Set IPv4 Don't Fragment (DF) flag for Path MTU discovery (e.g. size=1472)"),
-      interval: z
-        .string()
-        .regex(/^\d+(?:ms|s)$/, 'Use milliseconds or seconds, for example "200ms" or "1s".')
-        .optional()
-        .describe('Time between packets, e.g. "200ms" or "1s" (RouterOS default: 1s).'),
+      interval: probeTime(
+        10n * ms,
+        5n * second,
+        ms,
+        "Time between packets in whole milliseconds from 10ms to 5s. Default 1s.",
+      ),
     },
     async handler(a, ctx) {
       if (a.arp_ping && a.nd_ping) return "Error: Choose either ARP or ND ping.";
+      if ((a.arp_ping || a.nd_ping) && !a.interface && !/%[^%]+$/.test(a.address))
+        return "Error: ARP and ND ping require an outgoing interface.";
+      if (shortIPv6Probe(a.address, a.size)) return "Error: IPv6 probes require at least 48 bytes.";
 
       ctx.info(`Pinging ${a.address} (count=${a.count})`);
-      const asked = a.interval
-        ? Number.parseInt(a.interval, 10) * (a.interval.endsWith("ms") ? 1 : 1000)
-        : undefined;
+      const asked = a.interval ? Number(routerOSDurationNanos(a.interval)) / 1e6 : undefined;
       if (asked !== undefined && asked < 10) return "Not run: interval must be 10ms or more.";
       if (asked !== undefined && a.count * asked > PING_BUDGET_MS)
         return (
@@ -1122,23 +1170,21 @@ export const networkToolTools: ToolModule = [
         .opt("dscp", a.dscp)
         .bool("arp-ping", a.arp_ping)
         .bool("nd-ping", a.nd_ping)
-        .opt("interval", fitted !== undefined ? `${fitted}ms` : a.interval)
+        .opt(
+          "interval",
+          fitted !== undefined ? `${fitted}ms` : asked !== undefined ? `${asked}ms` : undefined,
+        )
         .opt("interface", a.interface)
         .opt("src-address", a.src_address)
         .opt("size", a.size)
         .switch("do-not-fragment", a.do_not_fragment)
-        .build();
+        .opt("proplist", a.proplist?.join(","))
+        .switch("without-paging", a.without_paging || undefined);
       // Cap the read so an unreachable host can't hang, and never wait past the host's own limit.
       const result = flattenLiveOutput(
-        await executeMikrotikCommand(
-          a.as_value
-            ? `:put [:serialize to=json options=json.no-string-conversion value=[${cmd} as-value]]`
-            : cmd,
-          ctx,
-          {
-            maxMs: Math.min(a.count * 1500 + 6000, PING_BUDGET_MS + 8000),
-          },
-        ),
+        await executeMikrotikCommand(a.as_value ? pingJSON(cmd) : cmd.build(), ctx, {
+          maxMs: Math.min(a.count * Math.max(1500, asked ?? 0) + 6000, PING_BUDGET_MS + 8000),
+        }),
       );
       if (looksLikeError(result)) return `Failed to ping ${a.address}: ${result}`;
       if (isEmpty(result)) return `No response from ${a.address}.`;
@@ -1146,7 +1192,12 @@ export const networkToolTools: ToolModule = [
         fitted !== undefined
           ? `\n\nNote: ${a.count} packets at the default 1 s take longer than ${PING_BUDGET_MS / 1000} s, so they were sent every ${fitted}ms. Give \`interval\` to choose the spacing.`
           : "";
-      return `PING ${a.address}:\n\n${result}${note}`;
+      const output = a.as_value
+        ? monitorJSON(result, a.proplist ?? [".id", ...pingFields], "", "sparse-table")
+        : result;
+      return output
+        ? `PING ${a.address}:\n\n${output}${note}`
+        : "Error: Invalid ping JSON response.";
     },
   }),
 
@@ -1156,7 +1207,7 @@ export const networkToolTools: ToolModule = [
     annotations: READ,
     description:
       "Traces the network path to a target host hop by hop (`/tool traceroute`) — use to diagnose routing problems or identify where packets are dropped between the router and a destination. " +
-      "Output is a bounded run of `count` probes per hop (default 3; keep small to prevent long runtimes). " +
+      "Stop at the requested count or duration, whichever comes first. With neither, run three rounds. " +
       "Set `use_dns=true` to resolve hop addresses to hostnames. " +
       "Returns a hop-by-hop list with RTTs, or an error if the command fails. " +
       "For simple reachability checks use `ping`; for throughput measurement use `bandwidth_test`.",
@@ -1167,25 +1218,47 @@ export const networkToolTools: ToolModule = [
       protocol: z.enum(["icmp", "udp"]).optional(),
       port: z.number().int().min(1).max(65535).optional(),
       max_hops: z.number().int().min(1).max(255).optional(),
-      timeout: z.string().trim().min(1).optional(),
+      timeout: probeTime(
+        10n * ms,
+        3n * second,
+        ms,
+        "Wait per probe, 10ms to 3s in whole milliseconds.",
+      ),
+      duration: probeTime(
+        ms,
+        30n * second,
+        ms,
+        "Limit the run to 1ms through 30s in whole milliseconds. A round may take longer.",
+      ),
+      freeze_frame_interval: probeTime(
+        20n * ms,
+        30n * second,
+        ms,
+        "Console refresh period, 20ms through 30s in whole milliseconds.",
+      ),
+      ...probeOutput(traceFields),
       size: z.number().int().min(28).max(65535).optional(),
       dscp: z.number().int().min(0).max(63).optional(),
       do_not_fragment: z.boolean().optional(),
 
-      address: z.string().describe("Target host or IP to trace"),
+      address: z.string().trim().min(1).describe("Target host or IP to trace"),
       count: z
         .number()
         .int()
         .min(1)
         .max(20)
-        .default(3)
-        .describe("Number of probes per hop (1–20; keep small to bound the run)"),
+        .optional()
+        .describe("Number of rounds (1–20). Defaults to 3 unless duration is set."),
       use_dns: z.boolean().optional().describe("Resolve hop addresses to names"),
     },
     async handler(a, ctx) {
-      ctx.info(`Tracerouting ${a.address} (count=${a.count})`);
+      if (shortIPv6Probe(a.address, a.size)) return "Error: IPv6 probes require at least 48 bytes.";
+      const count = a.count ?? (a.duration ? undefined : 3);
+      ctx.info(`Tracerouting ${a.address}`);
       const cmd = new Cmd(`/tool traceroute ${quoteValue(a.address)}`)
-        .set("count", a.count)
+        .opt("count", count)
+        .opt("duration", a.duration)
+        .opt("freeze-frame-interval", a.freeze_frame_interval)
         .opt("src-address", a.src_address)
         .opt("interface", a.interface)
         .opt("vrf", a.vrf)
@@ -1197,16 +1270,25 @@ export const networkToolTools: ToolModule = [
         .opt("dscp", a.dscp)
         .switch("do-not-fragment", a.do_not_fragment)
         .bool("use-dns", a.use_dns)
-        .build();
+        .opt("proplist", a.proplist?.join(","))
+        .switch("without-paging", a.without_paging || undefined);
       // traceroute keeps probing per hop and rarely self-terminates over exec —
       // cap the read generously, then flatten the live redraw.
       const result = flattenLiveOutput(
-        await executeMikrotikCommand(cmd, ctx, { maxMs: 30_000 + a.count * 3000 }),
+        await executeMikrotikCommand(
+          a.as_value ? cmd.raw("as-value").jsonResult(true) : cmd.build(),
+          ctx,
+          { maxMs: 30_000 + (count ?? 3) * 3000 },
+        ),
       );
       if (looksLikeError(result)) return `Failed to traceroute ${a.address}: ${result}`;
-      return isEmpty(result)
-        ? `No route information for ${a.address}.`
-        : `TRACEROUTE ${a.address}:\n\n${result}`;
+      if (isEmpty(result)) return `No route information for ${a.address}.`;
+      const output = a.as_value
+        ? monitorJSON(result, a.proplist ?? [".id", ...traceFields], "", "sparse-table")
+        : result;
+      return output
+        ? `TRACEROUTE ${a.address}:\n\n${output}`
+        : "Error: Invalid traceroute JSON response.";
     },
   }),
 

@@ -127,11 +127,11 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/fetch":
     "url http-method tls-version src-address ip-type http-version address port mode host src-path idle-timeout http-percent-encoding duration",
   "/tool/ping":
-    "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf",
+    "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf proplist as-value without-paging",
   "/tool/torch":
     "interface src-address dst-address src-address6 dst-address6 mac-protocol ip-protocol port vlan-id dscp cpu duration freeze-frame-interval proplist as-value without-paging",
   "/tool/traceroute":
-    "address port size dscp do-not-fragment use-dns count max-hops protocol src-address timeout vrf interface",
+    "address port size dscp do-not-fragment use-dns count max-hops protocol src-address timeout vrf interface duration freeze-frame-interval proplist as-value without-paging",
   "/password": "old-password new-password confirm-new-password",
   "/certificate/export-certificate": "numbers file-name type",
   "/ip/ipsec/active-peers/remove": "numbers",

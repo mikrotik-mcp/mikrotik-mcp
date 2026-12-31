@@ -4318,6 +4318,16 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
   );
   expect(bindings("/interface/lte/cell-monitor", [])[0]?.fields).toContain("max-age");
   expect(bindings("/tool/ping-speed", [])[0]?.fields).toContain("time-between-pings");
+  for (const path of ["/tool/ping", "/tool/traceroute"]) {
+    expect(bindings(path, [])[0]?.fields).toEqual(
+      expect.arrayContaining([
+        "proplist",
+        "as-value",
+        "without-paging",
+        ...(path === "/tool/traceroute" ? ["duration", "freeze-frame-interval"] : []),
+      ]),
+    );
+  }
   expect(bindings("/cmr/vlan/set", [])[0]?.fields).toEqual(
     expect.arrayContaining(["numbers", "vlan-ids", "disabled"]),
   );

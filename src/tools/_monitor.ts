@@ -194,9 +194,9 @@ export function monitorJSON(
   result: string,
   columns: string[],
   failure: string,
-  targets?: string[] | "table",
+  targets?: string[] | "table" | "sparse-table",
 ) {
-  const table = targets === "table";
+  const table = targets === "table" || targets === "sparse-table";
   const interfaces = table ? undefined : targets;
   try {
     const row = z.record(z.string(), z.unknown());
@@ -223,7 +223,13 @@ export function monitorJSON(
       ),
     );
     if (table) {
-      if (samples.length && samples.every((s) => !Object.keys(s).length)) return failure;
+      // Ping may return only the implicit row ID when the caller selects status on a healthy reply.
+      if (
+        samples.length &&
+        samples.every((s) => !Object.keys(s).length) &&
+        !(targets === "sparse-table" && rows.every((r) => Object.hasOwn(r, ".id")))
+      )
+        return failure;
     } else if (samples.some((s) => !Object.keys(s).length)) return failure;
     return JSON.stringify(many ? samples : samples[0], (_, v: unknown) =>
       typeof v === "string" ? redactSecrets(v) : v,

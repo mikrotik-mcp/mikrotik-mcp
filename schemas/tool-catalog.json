@@ -73769,12 +73769,40 @@
           "nd_ping": {
             "type": "boolean"
           },
+          "proplist": {
+            "description": "Return only these reply columns. Some fields exist only on errors or successful replies.",
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "seq",
+                "host",
+                "size",
+                "ttl",
+                "time",
+                "status",
+                "sent",
+                "received",
+                "packet-loss",
+                "min-rtt",
+                "avg-rtt",
+                "max-rtt"
+              ]
+            }
+          },
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
           "as_value": {
-            "description": "Preview /ping as-value rows inline as JSON without storing or running a notification script.",
+            "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
             "type": "boolean"
           },
           "address": {
             "type": "string",
+            "minLength": 1,
             "description": "Target host or IP to ping"
           },
           "count": {
@@ -73785,12 +73813,24 @@
             "maximum": 100
           },
           "interface": {
-            "description": "Outgoing interface",
-            "type": "string"
+            "description": "Outgoing interface for ARP or ND ping. On supported versions, a %interface suffix also selects it.",
+            "type": "string",
+            "minLength": 1
           },
           "src_address": {
-            "description": "Source address to ping from",
-            "type": "string"
+            "description": "Source IP to ping from",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
           },
           "size": {
             "description": "Packet size in bytes",
@@ -73803,9 +73843,10 @@
             "type": "boolean"
           },
           "interval": {
-            "description": "Time between packets, e.g. \"200ms\" or \"1s\" (RouterOS default: 1s).",
             "type": "string",
-            "pattern": "^\\d+(?:ms|s)$"
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Time between packets in whole milliseconds from 10ms to 5s. Default 1s."
           }
         },
         "required": ["address"]
@@ -73820,7 +73861,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Traces the network path to a target host hop by hop (`/tool traceroute`) — use to diagnose routing problems or identify where packets are dropped between the router and a destination. Output is a bounded run of `count` probes per hop (default 3; keep small to prevent long runtimes). Set `use_dns=true` to resolve hop addresses to hostnames. Returns a hop-by-hop list with RTTs, or an error if the command fails. For simple reachability checks use `ping`; for throughput measurement use `bandwidth_test`.",
+      "description": "Traces the network path to a target host hop by hop (`/tool traceroute`) — use to diagnose routing problems or identify where packets are dropped between the router and a destination. Stop at the requested count or duration, whichever comes first. With neither, run three rounds. Set `use_dns=true` to resolve hop addresses to hostnames. Returns a hop-by-hop list with RTTs, or an error if the command fails. For simple reachability checks use `ping`; for throughput measurement use `bandwidth_test`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -73863,7 +73904,50 @@
           },
           "timeout": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Wait per probe, 10ms to 3s in whole milliseconds."
+          },
+          "duration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Limit the run to 1ms through 30s in whole milliseconds. A round may take longer."
+          },
+          "freeze_frame_interval": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Console refresh period, 20ms through 30s in whole milliseconds."
+          },
+          "proplist": {
+            "description": "Return only these reply columns. Some fields exist only on errors or successful replies.",
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "address",
+                "loss",
+                "sent",
+                "last",
+                "avg",
+                "best",
+                "worst",
+                "std-dev",
+                "status",
+                "error"
+              ]
+            }
+          },
+          "without_paging": {
+            "description": "Disable console paging.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
+            "type": "boolean"
           },
           "size": {
             "type": "integer",
@@ -73880,11 +73964,11 @@
           },
           "address": {
             "type": "string",
+            "minLength": 1,
             "description": "Target host or IP to trace"
           },
           "count": {
-            "default": 3,
-            "description": "Number of probes per hop (1–20; keep small to bound the run)",
+            "description": "Number of rounds (1–20). Defaults to 3 unless duration is set.",
             "type": "integer",
             "minimum": 1,
             "maximum": 20

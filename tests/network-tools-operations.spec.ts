@@ -628,6 +628,104 @@ test("fetch exposes the separate HTTPS binding for authenticated requests", asyn
   );
 });
 
+test.each(["ping", "traceroute"])(
+  "%s rejects invalid output options and short IPv6 probes",
+  async (name) => {
+    for (const options of [
+      { proplist: [] },
+      { proplist: [".id"] },
+      { proplist: ["sent", "sent"] },
+      { proplist: [name === "ping" ? "address" : "host"] },
+      { src_address: "bad" },
+      ...(name === "ping"
+        ? [{ interval: "5001ms" }, { interval: "10.5ms" }]
+        : [
+            { duration: "0s" },
+            { duration: "31s" },
+            { timeout: "9ms" },
+            { timeout: "3001ms" },
+            { freeze_frame_interval: "19ms" },
+            { freeze_frame_interval: "31s" },
+          ]),
+    ])
+      await expect(run(name, { address: "127.0.0.1", ...options })).rejects.toThrow();
+    expect(await run(name, { address: "fe80::1%ether1", size: 47 })).toContain("48 bytes");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
+test("ARP and ND ping require an interface and accept a scoped destination", async () => {
+  expect(await run("ping", { address: "192.0.2.1", arp_ping: true })).toContain("interface");
+  expect(await run("ping", { address: "::1", nd_ping: true })).toContain("interface");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("sent=1");
+  await run("ping", { address: "::1%lo", nd_ping: true, count: 1 });
+  expect(command.mock.calls[0]?.[0]).toContain("nd-ping=yes");
+  expect(command.mock.calls[0]?.[0]).toContain("::1%lo");
+});
+
+test("ping keeps subsecond times and projects only requested fields on single and multiple replies", async () => {
+  const options = {
+    address: "::1",
+    interval: "00:00:00.015",
+    proplist: ["seq", "time"],
+    as_value: true,
+    without_paging: true,
+  };
+  const first = { seq: 0, time: "00:00:00.000225" };
+  command
+    .mockResolvedValueOnce(JSON.stringify({ ".id": "*0", host: "::1", ...first }))
+    .mockResolvedValueOnce(JSON.stringify([first, { seq: 1, status: "timeout" }]));
+  expect(await run("ping", { ...options, count: 1 })).toBe(`PING ::1:\n\n${JSON.stringify(first)}`);
+  const sent = command.mock.calls[0]?.[0];
+  expect(sent).toContain(
+    "[/ping ::1 count=1 interval=15ms proplist=seq,time without-paging as-value]",
+  );
+  expect(sent).toContain("[:tostr $row]");
+  expect(sent).toContain("[:tostr $v]");
+  expect(await run("ping", { ...options, count: 2 })).toBe(
+    `PING ::1:\n\n${JSON.stringify([first, { seq: 1 }])}`,
+  );
+});
+
+test("status-only replies can have no status while malformed JSON fails closed", async () => {
+  const args = { address: "127.0.0.1", proplist: ["status"], as_value: true };
+  command
+    .mockResolvedValueOnce('[{".id":"*0"},{".id":"*1"}]')
+    .mockResolvedValueOnce("truncated")
+    .mockResolvedValueOnce("42");
+  expect(await run("ping", args)).toBe("PING 127.0.0.1:\n\n[{},{}]");
+  expect(await run("ping", args)).toMatch(/^Error: Invalid ping JSON/);
+  expect(await run("traceroute", args)).toMatch(/^Error: Invalid traceroute JSON/);
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("traceroute stops by count or duration and preserves native hop lists and zero loss", async () => {
+  command
+    .mockResolvedValueOnce('{"address":["::1"],"sent":2,"loss":0,".id":"*1"}')
+    .mockResolvedValueOnce("ADDRESS SENT")
+    .mockResolvedValueOnce("ok");
+  const args = {
+    address: "::1",
+    duration: "2s",
+    freeze_frame_interval: "200ms",
+    timeout: "10ms",
+    without_paging: true,
+  };
+  expect(await run("traceroute", { ...args, proplist: ["address", "loss"], as_value: true })).toBe(
+    'TRACEROUTE ::1:\n\n{"address":["::1"],"loss":0}',
+  );
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "[/tool traceroute ::1 duration=2s freeze-frame-interval=200ms timeout=10ms proplist=address,loss without-paging as-value]",
+  );
+  await run("traceroute", { ...args, count: 2, proplist: ["address", "sent"] });
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/tool traceroute ::1 count=2 duration=2s freeze-frame-interval=200ms timeout=10ms proplist=address,sent without-paging",
+  );
+  await run("traceroute", { address: "::1" });
+  expect(command.mock.calls[2]?.[0]).toBe("/tool traceroute ::1 count=3");
+});
+
 test("traceroute sends an explicit negative DNS choice", async () => {
   command.mockResolvedValueOnce("1 192.0.2.1");
   await run("traceroute", { address: "192.0.2.1", use_dns: false });

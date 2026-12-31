@@ -205,6 +205,10 @@ test("a long ping is kept under the time a host waits for a tool result", async 
   await call("ping", { address: "192.0.2.1", count: 60, interval: "200ms" });
   expect(execute.mock.calls.at(-1)?.[0]).toContain("interval=200ms");
 
+  // Four requests spaced five seconds apart finish after the old 12s read deadline.
+  await call("ping", { address: "127.0.0.1", count: 4, interval: "5s" });
+  expect(execute.mock.calls.at(-1)?.[2]).toEqual({ maxMs: 26000 });
+
   const sentBefore = execute.mock.calls.length;
   const refused = await call("ping", { address: "192.0.2.1", count: 100, interval: "1s" });
   expect(refused).toContain("Not run: 100 packets every 1s take 100 s");

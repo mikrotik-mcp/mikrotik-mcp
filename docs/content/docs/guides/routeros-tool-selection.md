@@ -249,6 +249,16 @@ Use `get_sniffer_settings` first. Check that you have permission to inspect the 
 - `filter_stream=true` excludes the sniffer’s own stream and ICMP traffic to or from the receiver. This prevents a feedback loop when observing the receiver interface. `only_headers=true` limits stored packet data. Streaming can still send whole frames.
 - Specify `memory_limit` and `file_limit` in KiB. For memory, `10M` becomes 10,000 KiB and `10MiB` becomes 10,240 KiB. Sending bare KiB numbers avoids the different suffix parsing observed on 7.17.2, 7.25.3 and 7.26rc4. Use `describe_routeros_fields` with `menu="/tool/sniffer"`, `operation="set"` and `live=true` before relying on `max-packet-size`, which was absent on 7.17.2.
 
+### Read ping replies and traceroute hops
+
+Use [ping](https://manual.mikrotik.com/docs/cli-reference/tool/ping/) for a reachability check. Supply `count` and an optional `interval` from 10ms to 5s in whole milliseconds. Keep their product within 40 seconds. For IPv6, use a packet size of at least 48 bytes.
+
+For ARP or ND ping, specify the outgoing `interface` or use a scoped destination such as `fe80::1%ether2` on supported versions. RouterOS 7.17.2 requires the separate interface for ARP and lacks `nd-ping`.
+
+For [traceroute](https://manual.mikrotik.com/docs/cli-reference/tool/traceroute/), use `count` for rounds, `duration` for a time limit up to 30s or both to stop at the first limit. A round may finish after the time limit. With neither, the tool runs three rounds. Set `timeout` from 10ms to 3s per probe and `freeze_frame_interval` from 20ms to 30s for display refresh.
+
+Both tools support `without_paging` and `proplist`. With `as_value=true`, the result includes a JSON object for one row or an array for several rows. For example, use `["seq","time","status"]` for ping or `["address","sent","loss"]` for traceroute. Successful IPv4 ping replies may omit `status`. RouterOS 7.17.2 lacks the traceroute `error` column. Ping times are duration strings. Traceroute preserves the router's native values and hop address lists.
+
 ### Sample packet metadata
 
 Use `quick_sniffer` only on interfaces you have permission to inspect. The [RouterOS quick command](https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/quick/) needs an idle sniffer. The tool always supplies an interface filter. Specify all filters for this call because RouterOS ignores saved filters when a filter is provided. Saved settings stay unchanged.

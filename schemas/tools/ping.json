@@ -23,12 +23,40 @@
     "nd_ping": {
       "type": "boolean"
     },
+    "proplist": {
+      "description": "Return only these reply columns. Some fields exist only on errors or successful replies.",
+      "minItems": 1,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "seq",
+          "host",
+          "size",
+          "ttl",
+          "time",
+          "status",
+          "sent",
+          "received",
+          "packet-loss",
+          "min-rtt",
+          "avg-rtt",
+          "max-rtt"
+        ]
+      }
+    },
+    "without_paging": {
+      "description": "Disable console paging.",
+      "type": "boolean"
+    },
     "as_value": {
-      "description": "Preview /ping as-value rows inline as JSON without storing or running a notification script.",
+      "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
       "type": "boolean"
     },
     "address": {
       "type": "string",
+      "minLength": 1,
       "description": "Target host or IP to ping"
     },
     "count": {
@@ -39,12 +67,24 @@
       "maximum": 100
     },
     "interface": {
-      "description": "Outgoing interface",
-      "type": "string"
+      "description": "Outgoing interface for ARP or ND ping. On supported versions, a %interface suffix also selects it.",
+      "type": "string",
+      "minLength": 1
     },
     "src_address": {
-      "description": "Source address to ping from",
-      "type": "string"
+      "description": "Source IP to ping from",
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
     },
     "size": {
       "description": "Packet size in bytes",
@@ -57,9 +97,10 @@
       "type": "boolean"
     },
     "interval": {
-      "description": "Time between packets, e.g. \"200ms\" or \"1s\" (RouterOS default: 1s).",
       "type": "string",
-      "pattern": "^\\d+(?:ms|s)$"
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Time between packets in whole milliseconds from 10ms to 5s. Default 1s."
     }
   },
   "required": ["address"]
