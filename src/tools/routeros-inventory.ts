@@ -13,6 +13,7 @@ import {
 } from "../core/routeros-v6";
 import { z } from "zod";
 import { monitorOptions } from "./_monitor";
+import { inspectFieldNames } from "./_checked-write";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
 import { profileAmount, profilePrice } from "../core/user-manager-fields";
@@ -1266,13 +1267,34 @@ export const inventoryTools: ToolModule = [
                 `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${byId ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
               ).build()
             : command;
-      const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
+      // SSH can report the same parser rejection as output or as a nonzero exit.
+      // Some builds call the rejected proplist entry "value-name" even on print.
+      const explicitList = a.fields && !legacy && !ipCalea;
+      const rejectedList = /input does not match any value of (?:proplist|value-name)\b/i;
+      let raw: string;
+      try {
+        raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
+      } catch (error) {
+        if (!explicitList || !(error instanceof Error) || !rejectedList.test(error.message))
+          throw error;
+        raw = error.message;
+      }
+      // A valid JSON row can itself contain a RouterOS error message.
+      if ((legacy || ipCalea || !raw.trimStart().startsWith("{")) && looksLikeError(raw)) {
+        if (!explicitList || !rejectedList.test(raw))
+          return "Error: Inventory unavailable. Verify RouterOS version, package and access.";
+        const names = await inspectFieldNames(`${base} print proplist=`, ctx).catch(
+          () => undefined,
+        );
+        const missing = columns.filter((k) => names?.size && !names.has(k));
+        return missing.length
+          ? `Error: RouterOS rejected the field list. Columns absent from ${a.menu} print completion: ${missing.join(", ")}.`
+          : "Error: RouterOS rejected the field list. Check the selected columns and print mode.";
+      }
       if (raw.trim() === "interrupted")
         return a.menu === "/system/backup/cloud"
           ? "Error: RouterOS interrupted the cloud backup listing. Check cloud service availability and the router license."
           : "Error: RouterOS interrupted this inventory read. Check menu support and router logs.";
-      if (looksLikeError(raw))
-        return "Error: Inventory unavailable. Verify RouterOS version, package and access.";
       try {
         const result = z
           .object({

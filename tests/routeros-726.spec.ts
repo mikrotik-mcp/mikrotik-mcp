@@ -4640,6 +4640,54 @@ test("switch controls reject unsupported chips and conflicting requests before w
   expect(await update({ storm_rate: 50 })).toMatch(/^Error:/);
   expect(command).toHaveBeenCalledTimes(3);
 });
+test("a rejected table projection names only requested columns absent from live completion", async () => {
+  const menu = "/interface/wifi/steering";
+  const fields = ["name", "transition-threshold", "transition-time"];
+  const read = () => run("read_routeros_table", { menu, fields });
+  const rejection = "input does not match any value of proplist";
+  const names = JSON.stringify(
+    ["name", "unrequested"].map((completion) => ({ type: "completion", completion })),
+  );
+  command
+    .mockRejectedValueOnce(
+      new Error(
+        "MikroTik command failed (exit code 1): input does not match any value of value-name",
+      ),
+    )
+    .mockResolvedValueOnce(names)
+    .mockResolvedValueOnce(rejection)
+    .mockResolvedValueOnce(names);
+  for (let i = 0; i < 2; i++) {
+    const error = await read();
+    expect(error).toContain(
+      "/interface/wifi/steering print completion: transition-threshold, transition-time",
+    );
+    expect(error).not.toContain("unrequested");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      '/console inspect request=completion input="/interface wifi steering print proplist="',
+    );
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+  command.mockResolvedValueOnce(rejection).mockRejectedValueOnce(new Error("private diagnostic"));
+  expect(await read()).toBe(
+    "Error: RouterOS rejected the field list. Check the selected columns and print mode.",
+  );
+  command.mockRejectedValueOnce(new Error("offline"));
+  await expect(read()).rejects.toThrow("offline");
+  expect(command).toHaveBeenCalledTimes(7);
+});
+
+test("a field containing a parser error is ordinary row data", async () => {
+  const name = "input does not match any value of value-name";
+  command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [{ ".id": "*1", name }] }));
+  const result = await run("read_routeros_table", {
+    menu: "/interface/wifi/steering",
+    fields: ["name"],
+  });
+  expect(JSON.parse(result as string).rows).toEqual([{ ".id": "*1", name }]);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("7.17.2 Netwatch validates ICMP changes and can read back a newly created probe", async () => {
   version.minor = 17;
   version.patch = 2;

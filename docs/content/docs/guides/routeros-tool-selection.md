@@ -60,6 +60,8 @@ Use `read_routeros_table` with `get_all=true` to run `get` without a property na
 | `/interface bridge get number="Bridge Lab"`     | `{"menu":"/interface/bridge","item_name":"Bridge Lab","get_all":true}` |
 | `/ip address get [find where interface=ether1]` | `{"menu":"/ip/address","where":"interface=ether1","get_all":true}`     |
 
+If RouterOS rejects an explicit `fields` list, the reader checks [console completion](https://manual.mikrotik.com/docs/cli-reference/console/inspect/) for `print proplist=` on the same device. The error lists requested columns missing from completion when available. Check the installed package and RouterOS version before changing the selection. The reader never retries with fewer explicit fields.
+
 Use the complete item name or the stable ID from a fresh listing. File IDs preserve case. A missing row, a reused name with multiple matches or a row with no public fields returns an error. For multiple addresses use a filtered listing. For Wi-Fi configuration, `values=config` selects configured properties. The [routing memory table](https://manual.mikrotik.com/docs/cli-reference/routing/stats/memory/) exposes page and object counters on 7.25.3 and free, reserved and fragmentation data on 7.26rc4.
 
 ### Read bridge and VLAN tables
