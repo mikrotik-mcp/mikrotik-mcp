@@ -12206,6 +12206,19 @@
             "type": "string",
             "maxLength": 32
           },
+          "freeze_frame_interval": {
+            "description": "WiFi wps-client display refresh in whole milliseconds, 20ms to 30s within duration.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "without_paging": {
+            "description": "WiFi wps-client only. Disable console paging.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "WiFi roam and wps-client only. Return a JSON submission receipt without credentials.",
+            "type": "boolean"
+          },
           "physical_pairing": {
             "type": "boolean"
           },

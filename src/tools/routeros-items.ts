@@ -914,6 +914,14 @@ function matchesDppUri(uri: string, mac: string) {
   }
 }
 
+/** Return known radio prerequisites without echoing any enrollment data. */
+function associationFailure(message: string) {
+  if (message.includes("failure: interface not bound"))
+    return "Error: The selected interface is not bound to a radio.";
+  if (message.includes("failure: interface must be running in STA mode"))
+    return "Error: Roaming requires a running WiFi station.";
+}
+
 const pairingInput = {
   action: z.enum([
     "/interface/wifi/wps-push-button",
@@ -958,6 +966,16 @@ const pairingInput = {
   interval: measurementTime(20, 5000).describe(
     "Status update interval for WPS client or repeater, 20ms through 5s.",
   ),
+  freeze_frame_interval: measurementTime(20, 30000).describe(
+    "WiFi wps-client display refresh in whole milliseconds, 20ms to 30s within duration.",
+  ),
+  without_paging: z.boolean().optional().describe("WiFi wps-client only. Disable console paging."),
+  as_value: z
+    .boolean()
+    .optional()
+    .describe(
+      "WiFi roam and wps-client only. Return a JSON submission receipt without credentials.",
+    ),
   physical_pairing: z.boolean().optional(),
   confirm_target: z
     .string()
@@ -3023,12 +3041,17 @@ export const itemTools: ToolModule = [
       const { action, id } = a;
       const push = action.endsWith("/wps-push-button");
       const client = action.endsWith("/wps-client");
+      const wifiClient = action === "/interface/wifi/wps-client";
       const repeater = action.endsWith("/setup-repeater");
       if ((push || client) && !a.physical_pairing)
         return "Error: Confirm a supervised physical pairing window.";
       if (
         (!client && !repeater && (a.duration !== undefined || a.interval !== undefined)) ||
-        (a.dpp_uri !== undefined && action !== "/interface/wifi/wps-client") ||
+        (!wifiClient &&
+          (a.dpp_uri !== undefined ||
+            a.freeze_frame_interval !== undefined ||
+            a.without_paging !== undefined)) ||
+        (!wifiClient && action !== "/interface/wifi/roam" && a.as_value !== undefined) ||
         (!repeater && a.country !== undefined) ||
         push === (a.mac !== undefined) ||
         (client || repeater) !== (a.ssid !== undefined) ||
@@ -3036,6 +3059,12 @@ export const itemTools: ToolModule = [
         client !== (a.profile !== undefined)
       )
         return "Error: Verify fields for the requested association.";
+      const duration = a.duration ?? "15s";
+      if (a.freeze_frame_interval) {
+        const refresh = routerOSDurationNanos(a.freeze_frame_interval)!;
+        if (refresh % 1_000_000n || refresh > routerOSDurationNanos(duration)!)
+          return "Error: Use a refresh interval in whole milliseconds within the pairing duration.";
+      }
       if (a.dpp_uri && !matchesDppUri(a.dpp_uri, a.mac!))
         return "Error: Check the DPP bootstrap URI and selected AP MAC.";
       if (a.confirm_target !== [action, id, a.mac].filter(Boolean).join(" "))
@@ -3064,18 +3093,22 @@ export const itemTools: ToolModule = [
             .opt("country", a.country)
             .opt("dpp-uri", a.dpp_uri)
             .set("proplist", "status")
-            .set("duration", a.duration ?? "15s")
-            .opt("interval", a.interval);
-        const maxMs = a.duration
-          ? Number(routerOSDurationNanos(a.duration)! / 1_000_000n) + 5000
-          : 20000;
+            .set("duration", duration)
+            .opt("interval", a.interval)
+            .opt("freeze-frame-interval", a.freeze_frame_interval)
+            .switch("without-paging", a.without_paging || undefined);
+        if (a.as_value) cmd.raw("as-value");
+        const maxMs = Number(routerOSDurationNanos(duration)! / 1_000_000n) + 5000;
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs });
-        if (looksLikeError(result)) return "Error: Association request rejected.";
+        if (looksLikeError(result))
+          return associationFailure(result) ?? "Error: Association request rejected.";
+        if (a.as_value) return JSON.stringify({ submitted: true, association_verified: false });
         return "Request submitted. Verify actual association and close any enrollment window.";
       } catch (error) {
-        if (error instanceof Error && error.message.includes("failure: interface not bound"))
-          return "Error: The selected interface is not bound to a radio.";
-        return "Error: Wireless request outcome unknown. Verify locally before retrying.";
+        return (
+          associationFailure(error instanceof Error ? error.message : "") ??
+          "Error: Wireless request outcome unknown. Verify locally before retrying."
+        );
       }
     },
   }),

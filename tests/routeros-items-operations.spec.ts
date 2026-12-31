@@ -2308,6 +2308,58 @@ test.each(["deep", "abort"])("UPS %s requires a fresh confirmation", async (hid_
   );
 });
 
+test("WiFi association receipts never claim connectivity or expose enrollment data", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const roam = "/interface/wifi/roam";
+  const client = "/interface/wifi/wps-client";
+  const request = (action: string, extra: Record<string, unknown> = {}) =>
+    run("manage_radio_association", {
+      action,
+      id: "*A",
+      mac: "02:11:22:33:44:55",
+      confirm_target: `${action} *A 02:11:22:33:44:55`,
+      ...(action.endsWith("/wps-client")
+        ? { physical_pairing: true, profile: "new", ssid: "lab" }
+        : {}),
+      as_value: true,
+      ...extra,
+    });
+  for (const opts of [{ without_paging: true }, { freeze_frame_interval: "1s" }]) {
+    expect(await request(roam, opts)).toMatch(/^Error/);
+    expect(
+      await request("/interface/wireless/wps-client", { ...opts, as_value: undefined }),
+    ).toMatch(/^Error/);
+  }
+  expect(await request("/interface/wireless/wps-client")).toMatch(/^Error/);
+  for (const freeze_frame_interval of ["15001ms", "20500us"])
+    expect(await request(client, { freeze_frame_interval })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const receipt = JSON.stringify({ submitted: true, association_verified: false });
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await request(roam)).toBe(receipt);
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/interface wifi roam number=*A addr=02:11:22:33:44:55 as-value",
+  );
+  expect(bindings(roam, [])[0]?.fields).toEqual(
+    expect.arrayContaining(["number", "addr", "as-value"]),
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("passphrase=private");
+  expect(await request(client, { freeze_frame_interval: "250ms", without_paging: true })).toBe(
+    receipt,
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "proplist=status duration=15s freeze-frame-interval=250ms without-paging as-value",
+  );
+  const failure = "failure: interface must be running in STA mode";
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error(failure));
+  expect(await request(roam)).toContain("running WiFi station");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(failure);
+  expect(await request(roam)).toContain("running WiFi station");
+});
+
 test("DPP pairing validates the public bootstrap URI, checks support and hides it in diagnostics", async () => {
   const { generateKeyPairSync } = await import("node:crypto");
   const { redactAuditText, redact } = await import("../src/observability/event");
@@ -2381,7 +2433,15 @@ test("DPP pairing validates the public bootstrap URI, checks support and hides i
   expect(bindings(action, [])).toContainEqual(
     expect.objectContaining({
       tool: "manage_radio_association",
-      fields: expect.arrayContaining(["dpp-uri", "number", "duration", "interval"]),
+      fields: expect.arrayContaining([
+        "dpp-uri",
+        "number",
+        "duration",
+        "interval",
+        "as-value",
+        "freeze-frame-interval",
+        "without-paging",
+      ]),
     }),
   );
 });

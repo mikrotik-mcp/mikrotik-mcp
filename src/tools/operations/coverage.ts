@@ -110,11 +110,11 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/sniffer/quick": `interface direction duration rows proplist without-paging as-value freeze-frame-interval show-frame ${snifferFilters}`,
   "/tool/sniffer/start": `interface direction ${snifferFilters}`,
   "/tool/sniffer/save": "file-name",
-  "/interface/wifi/roam": "addr",
+  "/interface/wifi/roam": "number addr as-value",
   "/interface/wireless/setup-repeater":
     "number address ssid passphrase country duration interval proplist",
   "/interface/wifi/wps-client":
-    "number mac-address ssid create-profile dpp-uri duration interval proplist",
+    "number mac-address ssid create-profile dpp-uri duration interval proplist as-value freeze-frame-interval without-paging",
   "/interface/wireless/wps-client":
     "number mac-address ssid create-profile duration interval proplist",
   "/interface/ovpn-client/import-ovpn-configuration":
