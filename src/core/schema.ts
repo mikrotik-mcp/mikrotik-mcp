@@ -13,6 +13,72 @@ import { scaledValue } from "./routeros-parse";
 import { routerOSDurationNanos } from "./routeros-time";
 
 export const routerUint32 = z.int().min(0).max(4294967295);
+/** Accept RouterOS decimal and hex values as well as native MCP integers. */
+export function switchNumber(max: number) {
+  return z
+    .union([
+      z.int().min(0).max(max),
+      z
+        .string()
+        .regex(/^(?:\d+|0x[\da-f]+)$/i)
+        .refine((v) => Number(v) <= max),
+    ])
+    .describe(`Integer from 0 to ${max}.`);
+}
+
+const tpid = switchNumber(65535)
+  .optional()
+  .describe("16-bit VLAN tag protocol identifier, e.g. 0x8100.");
+const assignment = z
+  .enum(["none", "untagged-and-priority-tagged-frame-only", "tagged-frame-only", "all"])
+  .optional();
+export const crsPortControls = {
+  ingress_customer_tpid_override: tpid,
+  egress_customer_tpid_override: tpid,
+  ingress_service_tpid_override: tpid,
+  egress_service_tpid_override: tpid,
+  learn_limit: switchNumber(4294967295)
+    .optional()
+    .describe(
+      "Limit the MAC addresses learned on this port. The chip determines the effective range.",
+    ),
+  drop_secure_static_mac_move: z.boolean().optional(),
+  drop_dynamic_mac_move: z.boolean().optional(),
+  drop_when_ufdb_entry_src_drop: z.boolean().optional(),
+  isolation_leakage_profile_override: switchNumber(31)
+    .optional()
+    .describe("0 for an uplink, 1 for an isolated port, 2..31 for a community."),
+  vlan_type: z.enum(["edge-port", "network-port"]).optional(),
+  allow_fdb_based_vlan_translate: z.boolean().optional(),
+  allow_mac_based_service_vlan_assignment_for: assignment,
+  allow_mac_based_customer_vlan_assignment_for: assignment,
+  filter_untagged_frame: z.boolean().optional(),
+  filter_priority_tagged_frame: z.boolean().optional(),
+  filter_tagged_frame: z.boolean().optional(),
+  egress_vlan_tag_table_lookup_key: z.enum(["egress-vid", "according-to-bridge-type"]).optional(),
+  egress_vlan_mode: z.enum(["untagged", "tagged", "unmodified"]).optional(),
+  default_customer_pcp: switchNumber(7).optional(),
+  default_service_pcp: switchNumber(7).optional(),
+  pcp_propagation_for_initial_pcp: z.boolean().optional(),
+  egress_pcp_propagation: z.boolean().optional(),
+  dscp_based_qos_dscp_to_dscp_mapping: z.boolean().optional(),
+  pcp_or_dscp_based_qos_change_dei: z.boolean().optional(),
+  pcp_or_dscp_based_qos_change_pcp: z.boolean().optional(),
+  pcp_or_dscp_based_qos_change_dscp: z.boolean().optional(),
+};
+export const crsChipControls = {
+  bridge_type: z
+    .enum(["customer-vid-used-as-lookup-vid", "service-vid-used-as-lookup-vid"])
+    .optional(),
+  unknown_vlan_lookup_mode: z.enum(["ivl", "svl"]).optional(),
+  forward_unknown_vlan: z.boolean().optional(),
+  use_svid_in_one2one_vlan_lookup: z.boolean().optional(),
+  use_cvid_in_one2one_vlan_lookup: z.boolean().optional(),
+  mac_level_isolation: z.boolean().optional(),
+  multicast_lookup_mode: z.enum(["dst-mac-and-vid-always", "dst-ip-and-vid-for-ipv4"]).optional(),
+  override_existing_when_ufdb_full: z.boolean().optional(),
+};
+
 export const dnsPacketSize = z.int().min(64).max(65507);
 export const dnsCacheSize = routerUint32.min(64);
 export const dohLimit = routerUint32.min(1);

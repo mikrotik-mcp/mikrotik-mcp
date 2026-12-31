@@ -3,6 +3,7 @@
  * (base and extra packages). Keep selectors and executable hooks out of the
  * property lists. Only arguments whose complete choices are yes/no go in switches.
  */
+import { crsChipControls, crsPortControls } from "./schema";
 import { provisionMenus } from "./routeros-menus";
 
 export interface FieldList {
@@ -2570,7 +2571,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/file": { values: "name contents", selector: "source" },
   "/interface/ethernet/switch": {
-    setOnly: "l3-hw-offloading",
+    setOnly: `l3-hw-offloading ${Object.keys(crsChipControls).join(" ").replaceAll("_", "-")}`,
     values: "cpu-flow-control mirror-source mirror-target name switch-all-ports",
     selector: "switch_id",
   },
@@ -2581,8 +2582,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     fixed: { action: "set" },
   },
   "/interface/ethernet/switch/port": {
-    setOnly:
-      "storm-rate limit-broadcasts limit-unknown-multicasts limit-unknown-unicasts l3-hw-offloading",
+    setOnly: `storm-rate limit-broadcasts limit-unknown-multicasts limit-unknown-unicasts l3-hw-offloading ${Object.keys(crsPortControls).join(" ").replaceAll("_", "-")}`,
     values: "default-vlan-id egress-rate ingress-rate vlan-header vlan-mode",
     selector: "port_id",
   },

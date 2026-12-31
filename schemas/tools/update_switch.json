@@ -11,6 +11,33 @@
       "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
       "type": "boolean"
     },
+    "bridge_type": {
+      "type": "string",
+      "enum": ["customer-vid-used-as-lookup-vid", "service-vid-used-as-lookup-vid"]
+    },
+    "unknown_vlan_lookup_mode": {
+      "type": "string",
+      "enum": ["ivl", "svl"]
+    },
+    "forward_unknown_vlan": {
+      "type": "boolean"
+    },
+    "use_svid_in_one2one_vlan_lookup": {
+      "type": "boolean"
+    },
+    "use_cvid_in_one2one_vlan_lookup": {
+      "type": "boolean"
+    },
+    "mac_level_isolation": {
+      "type": "boolean"
+    },
+    "multicast_lookup_mode": {
+      "type": "string",
+      "enum": ["dst-mac-and-vid-always", "dst-ip-and-vid-for-ipv4"]
+    },
+    "override_existing_when_ufdb_full": {
+      "type": "boolean"
+    },
     "unset": {
       "type": "array",
       "items": {

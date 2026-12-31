@@ -1728,6 +1728,15 @@ Use `as_value: true` with [head](https://manual.mikrotik.com/docs/cli-reference/
 
 On older routers without these commands, including 6.49.18 and 7.17.2, the tool reads the complete file into memory only if it fits within 4095 bytes, checks the byte count and selects the requested lines. Use a public file and avoid credential or configuration files.
 
+## Configure CRS switch and port properties
+
+Use an independent management connection when changing VLAN lookup, frame filters or isolation. Verify the chip and port with `get_switch` and `get_switch_port`. For [CRS1xx and CRS2xx](https://manual.mikrotik.com/docs/bridging-and-switching/user-guides/crs1xx-2xx-series-switches-examples/), use `describe_routeros_fields` with `operation="set"` on the exact menu.
+
+- [Switch](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/) settings use `update_switch` with `switch_id`. Choose `bridge_type` for customer or service VID lookup. Review unknown VLAN forwarding and MAC isolation before applying a change.
+- [Port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/) settings use `update_switch_port` with `port_id`. The VLAN TPID overrides accept decimal or hexadecimal values such as `0x8100`. Use `learn_limit` to limit MAC learning. Isolation profile 0 is an uplink, 1 isolates a port and profiles 2 through 31 select communities. Default service and customer PCP values range from 0 to 7.
+
+The tools read the requested CRS properties on the selected row before sending the change and compare the saved values afterward. A successful readback confirms configuration only. Verify forwarding on the actual hardware.
+
 ## Switch counter resets
 
 Use `reset_routeros_counters` with scope `item` for one switch port or rule. Capture the old counters first. Read the device-specific [switch port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/reset-counters/) and [rule](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/reset-counters/) requirements. The tool does not fall back to a switch-wide reset if the chip rejects the selected ID.

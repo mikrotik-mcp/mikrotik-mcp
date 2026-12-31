@@ -1,4 +1,5 @@
 /** Switch chip ports — `/interface ethernet switch port`. */
+import { crsPortControls } from "../core/schema";
 import { applySwitchUpdate, switchRouting } from "./_switch-update";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -85,7 +86,7 @@ export const switchPortTools: ToolModule = [
       "controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). " +
       "To inspect current settings first use get_switch_port or list_switch_ports. " +
       "port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. " +
-      "Returns the updated port's full detail on success.\n\n" +
+      "Review VLAN and isolation changes over an independent management link. Port-specific CRS settings are read before and after the write.\n\n" +
       "Notes:\n" +
       "    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n" +
       "        'secure' (strict VLAN table enforcement).\n" +
@@ -94,6 +95,7 @@ export const switchPortTools: ToolModule = [
       "    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
     inputSchema: {
       ...switchRouting,
+      ...crsPortControls,
       storm_rate: z
         .int()
         .min(0)

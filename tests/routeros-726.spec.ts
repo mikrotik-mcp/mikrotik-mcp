@@ -4630,6 +4630,112 @@ test.each([
     expect(command).toHaveBeenCalledTimes(4);
   },
 );
+test("CRS chip and port fields are discoverable and target one verified row", async () => {
+  for (const [name, menu, target, settings] of [
+    [
+      "update_switch",
+      "/interface/ethernet/switch",
+      { switch_id: "switch1" },
+      {
+        bridge_type: "service-vid-used-as-lookup-vid",
+        unknown_vlan_lookup_mode: "ivl",
+        forward_unknown_vlan: false,
+        use_svid_in_one2one_vlan_lookup: true,
+        use_cvid_in_one2one_vlan_lookup: false,
+        mac_level_isolation: true,
+        multicast_lookup_mode: "dst-ip-and-vid-for-ipv4",
+        override_existing_when_ufdb_full: false,
+      },
+    ],
+    [
+      "update_switch_port",
+      "/interface/ethernet/switch/port",
+      { port_id: "ether6" },
+      {
+        ingress_customer_tpid_override: "0x8100",
+        egress_customer_tpid_override: 33024,
+        ingress_service_tpid_override: "0x88A8",
+        egress_service_tpid_override: 34984,
+        learn_limit: 1,
+        drop_secure_static_mac_move: true,
+        drop_dynamic_mac_move: false,
+        drop_when_ufdb_entry_src_drop: true,
+        isolation_leakage_profile_override: 0,
+        vlan_type: "network-port",
+        allow_fdb_based_vlan_translate: false,
+        allow_mac_based_service_vlan_assignment_for: "all",
+        allow_mac_based_customer_vlan_assignment_for: "none",
+        filter_untagged_frame: false,
+        filter_priority_tagged_frame: true,
+        filter_tagged_frame: false,
+        egress_vlan_tag_table_lookup_key: "according-to-bridge-type",
+        egress_vlan_mode: "unmodified",
+        default_customer_pcp: 7,
+        default_service_pcp: 0,
+        pcp_propagation_for_initial_pcp: true,
+        egress_pcp_propagation: false,
+        dscp_based_qos_dscp_to_dscp_mapping: true,
+        pcp_or_dscp_based_qos_change_dei: false,
+        pcp_or_dscp_based_qos_change_pcp: true,
+        pcp_or_dscp_based_qos_change_dscp: false,
+      },
+    ],
+  ] as const) {
+    for (const [key, value] of Object.entries(settings)) {
+      command.mockClear();
+      const field = key.replaceAll("_", "-");
+      const info = await run("describe_routeros_fields", { menu, operation: "set", field });
+      expect(JSON.parse(z.string().parse(info)).fields[0].name).toBe(field);
+      const read =
+        typeof value === "string" && value.startsWith("0x") ? String(Number(value)) : String(value);
+      const arg = typeof value === "boolean" ? (value ? "yes" : "no") : String(value);
+      command
+        .mockResolvedValueOnce("*B")
+        .mockResolvedValueOnce(read)
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(read)
+        .mockResolvedValueOnce("name=fixture");
+      expect(await run(name, { ...target, [key]: value })).toContain("updated successfully");
+      const calls = command.mock.calls.map(([cmd]) => cmd);
+      expect(calls[1]).toContain(`number=*B value-name=${field}`);
+      expect(calls[2]).toBe(
+        `/${menu.slice(1).replaceAll("/", " ")} set ${field}=${arg} numbers=*B`,
+      );
+      expect(calls[3]).toBe(calls[1]);
+    }
+  }
+});
+
+test("CRS rejects invalid tag values, unavailable chip features and failed readback", async () => {
+  const update = (patch: Record<string, unknown>) =>
+    run("update_switch_port", { port_id: "ether6", ...patch });
+  for (const patch of [
+    { learn_limit: -1 },
+    { isolation_leakage_profile_override: 32 },
+    { default_customer_pcp: 8 },
+    { ingress_service_tpid_override: "0x10000" },
+    { egress_service_tpid_override: "0x8100;print" },
+    { vlan_type: "edge" },
+    { egress_vlan_mode: "secure" },
+  ])
+    await expect(update(patch)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("bad command name");
+  expect(await update({ default_vlan_id: 10, learn_limit: 2, vlan_type: "edge-port" })).toContain(
+    "No change sent",
+  );
+  expect(command).toHaveBeenCalledTimes(3);
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("0x8100")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("33024");
+  expect(await update({ ingress_service_tpid_override: "0x88a8" })).toContain("readback differs");
+});
+
 test("switch controls reject unsupported chips and conflicting requests before writes", async () => {
   const update = (args: Record<string, unknown>) =>
     run("update_switch_port", { port_id: "ether4", ...args });

@@ -1,4 +1,5 @@
 /** Switch chip settings — `/interface ethernet switch`. */
+import { crsChipControls } from "../core/schema";
 import { applySwitchUpdate, switchRouting } from "./_switch-update";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -81,9 +82,10 @@ export const switchSettingsTools: ToolModule = [
       "mirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\n" +
       "mirror_egress: egress mirror source port on newer chips.\n" +
       "Pass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\n" +
-      "Returns updated switch details on success.",
+      "Review VLAN and isolation changes over an independent management link. Chip-specific settings are read before and after the write.",
     inputSchema: {
       ...switchRouting,
+      ...crsChipControls,
       unset: z.array(z.enum(["cpu-flow-control", "cpu_flow_control"])).optional(),
       switch_id: z.string().describe("Switch name (e.g. 'switch1') or RouterOS '.id'"),
       name: z.string().optional().describe("Rename the switch"),

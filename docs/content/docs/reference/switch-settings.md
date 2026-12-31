@@ -42,18 +42,26 @@ mirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' 
 mirror_egress: egress mirror source port on newer chips.
 Pass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.
 
-Returns updated switch details on success.
+Review VLAN and isolation changes over an independent management link. Chip-specific settings are read before and after the write.
 
-| Parameter               | Required | Definition                                                                                                                       |
-| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `l3_hw_offloading`      | No       | Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling. `{"type":"boolean"}` |
-| `confirm_l3_offloading` | No       | Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing. `{"type":"boolean"}`      |
-| `unset`                 | No       | `{"type":"array","items":{"type":"string","enum":["cpu-flow-control","cpu_flow_control"]}}`                                      |
-| `switch_id`             | Yes      | Switch name (e.g. 'switch1') or RouterOS '.id' `{"type":"string"}`                                                               |
-| `name`                  | No       | Rename the switch `{"type":"string"}`                                                                                            |
-| `cpu_flow_control`      | No       | `{"type":"boolean"}`                                                                                                             |
-| `mirror_source`         | No       | Source port to mirror, or 'none' `{"type":"string"}`                                                                             |
-| `mirror_target`         | No       | Monitor port, 'cpu', or 'none' `{"type":"string"}`                                                                               |
-| `mirror_egress`         | No       | Egress mirror source port (newer chips), or 'none' `{"type":"string"}`                                                           |
-| `mirror_egress_target`  | No       | Egress mirror target port (88E6393X/88E6191X/88E6190 chips), or 'none' `{"type":"string"}`                                       |
-| `switch_all_ports`      | No       | Switch all ports together (RB450G/RB435G/RB850Gx2 only) `{"type":"boolean"}`                                                     |
+| Parameter                          | Required | Definition                                                                                                                       |
+| ---------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `l3_hw_offloading`                 | No       | Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling. `{"type":"boolean"}` |
+| `confirm_l3_offloading`            | No       | Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing. `{"type":"boolean"}`      |
+| `bridge_type`                      | No       | `{"type":"string","enum":["customer-vid-used-as-lookup-vid","service-vid-used-as-lookup-vid"]}`                                  |
+| `unknown_vlan_lookup_mode`         | No       | `{"type":"string","enum":["ivl","svl"]}`                                                                                         |
+| `forward_unknown_vlan`             | No       | `{"type":"boolean"}`                                                                                                             |
+| `use_svid_in_one2one_vlan_lookup`  | No       | `{"type":"boolean"}`                                                                                                             |
+| `use_cvid_in_one2one_vlan_lookup`  | No       | `{"type":"boolean"}`                                                                                                             |
+| `mac_level_isolation`              | No       | `{"type":"boolean"}`                                                                                                             |
+| `multicast_lookup_mode`            | No       | `{"type":"string","enum":["dst-mac-and-vid-always","dst-ip-and-vid-for-ipv4"]}`                                                  |
+| `override_existing_when_ufdb_full` | No       | `{"type":"boolean"}`                                                                                                             |
+| `unset`                            | No       | `{"type":"array","items":{"type":"string","enum":["cpu-flow-control","cpu_flow_control"]}}`                                      |
+| `switch_id`                        | Yes      | Switch name (e.g. 'switch1') or RouterOS '.id' `{"type":"string"}`                                                               |
+| `name`                             | No       | Rename the switch `{"type":"string"}`                                                                                            |
+| `cpu_flow_control`                 | No       | `{"type":"boolean"}`                                                                                                             |
+| `mirror_source`                    | No       | Source port to mirror, or 'none' `{"type":"string"}`                                                                             |
+| `mirror_target`                    | No       | Monitor port, 'cpu', or 'none' `{"type":"string"}`                                                                               |
+| `mirror_egress`                    | No       | Egress mirror source port (newer chips), or 'none' `{"type":"string"}`                                                           |
+| `mirror_egress_target`             | No       | Egress mirror target port (88E6393X/88E6191X/88E6190 chips), or 'none' `{"type":"string"}`                                       |
+| `switch_all_ports`                 | No       | Switch all ports together (RB450G/RB435G/RB850Gx2 only) `{"type":"boolean"}`                                                     |

@@ -30384,7 +30384,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN), CPU flow control or Prestera hardware routing. QoS offloading is always enabled on current supported chips. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\ncpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\nmirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\nmirror_egress: egress mirror source port on newer chips.\nPass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\nReturns updated switch details on success.",
+      "description": "Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN), CPU flow control or Prestera hardware routing. QoS offloading is always enabled on current supported chips. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\ncpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\nmirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\nmirror_egress: egress mirror source port on newer chips.\nPass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\nReview VLAN and isolation changes over an independent management link. Chip-specific settings are read before and after the write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30395,6 +30395,33 @@
           },
           "confirm_l3_offloading": {
             "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
+            "type": "boolean"
+          },
+          "bridge_type": {
+            "type": "string",
+            "enum": ["customer-vid-used-as-lookup-vid", "service-vid-used-as-lookup-vid"]
+          },
+          "unknown_vlan_lookup_mode": {
+            "type": "string",
+            "enum": ["ivl", "svl"]
+          },
+          "forward_unknown_vlan": {
+            "type": "boolean"
+          },
+          "use_svid_in_one2one_vlan_lookup": {
+            "type": "boolean"
+          },
+          "use_cvid_in_one2one_vlan_lookup": {
+            "type": "boolean"
+          },
+          "mac_level_isolation": {
+            "type": "boolean"
+          },
+          "multicast_lookup_mode": {
+            "type": "string",
+            "enum": ["dst-mac-and-vid-always", "dst-ip-and-vid-for-ipv4"]
+          },
+          "override_existing_when_ufdb_full": {
             "type": "boolean"
           },
           "unset": {
@@ -30499,7 +30526,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
+      "description": "Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Review VLAN and isolation changes over an independent management link. Port-specific CRS settings are read before and after the write.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30510,6 +30537,177 @@
           },
           "confirm_l3_offloading": {
             "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
+            "type": "boolean"
+          },
+          "ingress_customer_tpid_override": {
+            "description": "16-bit VLAN tag protocol identifier, e.g. 0x8100.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ]
+          },
+          "egress_customer_tpid_override": {
+            "description": "16-bit VLAN tag protocol identifier, e.g. 0x8100.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ]
+          },
+          "ingress_service_tpid_override": {
+            "description": "16-bit VLAN tag protocol identifier, e.g. 0x8100.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ]
+          },
+          "egress_service_tpid_override": {
+            "description": "16-bit VLAN tag protocol identifier, e.g. 0x8100.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ]
+          },
+          "learn_limit": {
+            "description": "Limit the MAC addresses learned on this port. The chip determines the effective range.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ]
+          },
+          "drop_secure_static_mac_move": {
+            "type": "boolean"
+          },
+          "drop_dynamic_mac_move": {
+            "type": "boolean"
+          },
+          "drop_when_ufdb_entry_src_drop": {
+            "type": "boolean"
+          },
+          "isolation_leakage_profile_override": {
+            "description": "0 for an uplink, 1 for an isolated port, 2..31 for a community.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ]
+          },
+          "vlan_type": {
+            "type": "string",
+            "enum": ["edge-port", "network-port"]
+          },
+          "allow_fdb_based_vlan_translate": {
+            "type": "boolean"
+          },
+          "allow_mac_based_service_vlan_assignment_for": {
+            "type": "string",
+            "enum": ["none", "untagged-and-priority-tagged-frame-only", "tagged-frame-only", "all"]
+          },
+          "allow_mac_based_customer_vlan_assignment_for": {
+            "type": "string",
+            "enum": ["none", "untagged-and-priority-tagged-frame-only", "tagged-frame-only", "all"]
+          },
+          "filter_untagged_frame": {
+            "type": "boolean"
+          },
+          "filter_priority_tagged_frame": {
+            "type": "boolean"
+          },
+          "filter_tagged_frame": {
+            "type": "boolean"
+          },
+          "egress_vlan_tag_table_lookup_key": {
+            "type": "string",
+            "enum": ["egress-vid", "according-to-bridge-type"]
+          },
+          "egress_vlan_mode": {
+            "type": "string",
+            "enum": ["untagged", "tagged", "unmodified"]
+          },
+          "default_customer_pcp": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ],
+            "description": "Integer from 0 to 7."
+          },
+          "default_service_pcp": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+|0x[\\da-f]+)$"
+              }
+            ],
+            "description": "Integer from 0 to 7."
+          },
+          "pcp_propagation_for_initial_pcp": {
+            "type": "boolean"
+          },
+          "egress_pcp_propagation": {
+            "type": "boolean"
+          },
+          "dscp_based_qos_dscp_to_dscp_mapping": {
+            "type": "boolean"
+          },
+          "pcp_or_dscp_based_qos_change_dei": {
+            "type": "boolean"
+          },
+          "pcp_or_dscp_based_qos_change_pcp": {
+            "type": "boolean"
+          },
+          "pcp_or_dscp_based_qos_change_dscp": {
             "type": "boolean"
           },
           "storm_rate": {
