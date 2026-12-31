@@ -260,6 +260,59 @@ test("skipped argument collection does not turn a command into a zero-argument c
   expect(command).toHaveBeenCalledTimes(1);
 });
 
+test("coverage separates fixed lab limits from configurable inputs without running any sample", async () => {
+  const path = "/tool/traffic-generator/quick",
+    lab = "test_local_generator_fixture";
+  const fixed = [
+    "port",
+    "tx-template",
+    "packet-size",
+    "packet-count",
+    "pps",
+    "duration",
+    "proplist",
+    "without-paging",
+  ];
+  const operations = [
+    { path, arguments: [...fixed, "interface", "stream", "mbps"] },
+    ...["packet-template", "raw-packet-template"].map((menu) => ({
+      path: `/tool/traffic-generator/${menu}/add`,
+      arguments: ["copy-from", "name", "port", "comment", "custom"],
+    })),
+    {
+      path: "/interface/wifi/sniffer",
+      arguments: ["filter", "show-frame", "pcap-file", "stream-address"],
+    },
+    { path: "/system/ssh-exec", arguments: ["address", "known-hosts-ignore"] },
+  ];
+  const { report, mapped } = await json("audit_routeros_coverage", { operations });
+  expect(mapped).toBe(5);
+  expect(report[0].tools).toEqual([{ name: lab, source: "dedicated", fixed_arguments: fixed }]);
+  expect(report[0].unmapped_arguments).toEqual(["interface", "stream", "mbps"]);
+  for (const copy of report.slice(1, 3)) {
+    expect(copy.tools).toEqual([
+      {
+        name: "copy_lab_traffic_template",
+        source: "dedicated",
+        fixed_arguments: ["port", "comment"],
+      },
+    ]);
+    expect(copy.unmapped_arguments).toEqual(["custom"]);
+  }
+  expect(report[3].tools[0].fixed_arguments).toEqual(["show-frame"]);
+  expect(report[3].unmapped_arguments).toEqual(["pcap-file", "stream-address"]);
+  expect(report[4].tools[0].fixed_arguments).toEqual(["known-hosts-ignore"]);
+  const scoped = await json("audit_routeros_coverage", { operations, include_arguments: false });
+  expect(scoped.report[0].tools[0]).not.toHaveProperty("fixed_arguments");
+  const diff = await json("diff_routeros_capabilities", {
+    before: { id: "before", operations: [] },
+    after: { id: "after", operations },
+    bindings: [{ path, tool: lab, fields: ["custom"] }],
+  });
+  expect(diff.changes[0].bindings).toEqual([{ tool: lab }, { tool: lab, fixed_arguments: fixed }]);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("inspection reports the same tool as CLI discovery with only supported selectors", async () => {
   const { cliToolForQuery } = await import("../src/core/tool-search");
   const operations = [

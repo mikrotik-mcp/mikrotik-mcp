@@ -102,6 +102,9 @@ test.each([true, false])(
       expect(auditOutput(name, input, "private", error)).not.toContain("private");
       expect(auditOutput("invoke_tool", args, "private", error)).not.toContain("private");
     }
+    expect(
+      redactSecrets(':put "begin"; /system ssh user=operator command="private"'),
+    ).not.toContain("private");
     expect(redactSecrets('/system ssh-exec address=192.0.2.2 command="private"')).not.toContain(
       "private",
     );

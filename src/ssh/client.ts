@@ -107,6 +107,8 @@ export function decodeOutput(data: Buffer): string {
 export interface RunOptions {
   /** /task needs a dedicated PTY and redraws its prompt instead of exiting. */
   taskPty?: "add" | "update" | "view";
+  /** Close the outbound SSH terminal when this complete line arrives. */
+  sshPtyEnd?: string;
   /** A serial write opens an interactive PTY. Close it without sending control bytes. */
   serialDrainMs?: number;
   /** A continuous read must supply both a consumer and a cancellation signal. */
@@ -629,14 +631,17 @@ export class MikroTikSSHClient {
               return;
             }
             if (!following) stdout.push(d);
-            if (opts.taskPty || opts.serialDrainMs) {
+            if (opts.taskPty || opts.serialDrainMs || opts.sshPtyEnd) {
               ptyTail += d.toString("utf8");
               if (
-                opts.serialDrainMs
-                  ? ptyTail.includes(SERIAL_READY)
-                  : opts.taskPty === "add"
-                    ? ptyTail.includes(" in the background.")
-                    : /(?:^|[\r\n])mcp-task-updated[\r\n]/.test(ptyTail)
+                opts.sshPtyEnd
+                  ? ptyTail.includes(`\n${opts.sshPtyEnd}\r`) ||
+                    ptyTail.includes(`\n${opts.sshPtyEnd}\n`)
+                  : opts.serialDrainMs
+                    ? ptyTail.includes(SERIAL_READY)
+                    : opts.taskPty === "add"
+                      ? ptyTail.includes(" in the background.")
+                      : /(?:^|[\r\n])mcp-task-updated[\r\n]/.test(ptyTail)
               ) {
                 const close = () => {
                   finish();
@@ -677,7 +682,7 @@ export class MikroTikSSHClient {
       if (opts.signal?.aborted) return onAbort();
       opts.signal?.addEventListener("abort", onAbort, { once: true });
       try {
-        if (opts.taskPty || opts.serialDrainMs)
+        if (opts.taskPty || opts.serialDrainMs || opts.sshPtyEnd)
           connection.exec(
             command,
             { pty: { term: view ? "xterm" : "dumb", ...PTY_SIZE } },

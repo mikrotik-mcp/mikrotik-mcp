@@ -93,7 +93,23 @@ const legacyChannelFields =
 const wifiFilters = "address bssid event time time-start time-end";
 const snifferFilters =
   "mac-address src-mac-address dst-mac-address mac-protocol ip-protocol ip-address src-ip-address dst-ip-address ipv6-address src-ipv6-address dst-ipv6-address port src-port dst-port vlan-id operator-between-entries cpu size";
+// These arguments are sent by the tool but cannot be chosen by its caller.
+const fixedLabSample =
+  "port tx-template packet-size packet-count pps duration proplist without-paging";
+const fixedLabCopy = "port comment";
+const fixedByTool: Readonly<Record<string, string>> = {
+  test_local_generator_fixture: fixedLabSample,
+  copy_lab_traffic_template: fixedLabCopy,
+  quick_sniffer: "show-frame without-paging",
+  test_ssh_from_device: "known-hosts-ignore",
+  transfer_router_file: "sftp-known-hosts-ignore",
+  fetch_from_router: "check-certificate http-max-redirect-count",
+  send_routeros_https_request: "check-certificate http-max-redirect-count",
+};
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/tool/traffic-generator/quick": fixedLabSample,
+  "/tool/traffic-generator/packet-template/add": `copy-from name ${fixedLabCopy}`,
+  "/tool/traffic-generator/raw-packet-template/add": `copy-from name ${fixedLabCopy}`,
   "/container/start": "numbers",
   "/container/stop": "numbers",
   "/interface/reset-counters": "numbers",
@@ -131,6 +147,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf proplist as-value without-paging",
   "/tool/torch":
     "interface src-address dst-address src-address6 dst-address6 mac-protocol ip-protocol port vlan-id dscp cpu duration freeze-frame-interval proplist as-value without-paging",
+  "/system/ssh": "address command output-to-file port src-address user vrf",
   "/system/ssh-exec":
     "address command user password port known-hosts-ignore src-address vrf output-to-file as-value",
   "/tool/traceroute":
@@ -754,5 +771,14 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     if (op === verb && menus.some((m) => m === menu))
       add(tool, verb === "move" ? ["numbers", "destination"] : ["numbers"]);
   }
-  return result;
+  return result.map((binding) => {
+    const fixed =
+      binding.source === "declared"
+        ? undefined
+        : path === "/interface/wifi/sniffer" && binding.tool === "sample_routeros_radio"
+          ? "show-frame"
+          : fixedByTool[binding.tool];
+    const args = fixed?.split(" ").filter((field) => binding.fields.includes(field));
+    return { ...binding, fixed_arguments: args?.length ? args : undefined };
+  });
 }

@@ -20,7 +20,7 @@ export const auditRouterosCoverage = defineTool({
   name: "audit_routeros_coverage",
   title: "Audit RouterOS operation coverage",
   description:
-    "Compare CLI operations with MCP bindings. For live discovery, supply menus with menu or command paths such as /task, /quit or /ip/address/add. Use / for top-level commands. Up to 32 /console inspect requests run. Narrow the scope to retry unknown paths. Use operations for offline analysis and snapshot_id to export a partial inventory. Interactive Shell guidance is separate from tool coverage. Test references are caller evidence. No inspected command is run.",
+    "Compare CLI operations with MCP bindings. For live discovery, supply menus with menu or command paths such as /task, /quit or /ip/address/add. Use / for top-level commands. Up to 32 /console inspect requests run. Narrow the scope to retry unknown paths. Use operations for offline analysis and snapshot_id to export a partial inventory. Each tool's fixed_arguments lists known CLI arguments with tool-controlled values. Interactive Shell guidance is separate from tool coverage. Test references are caller evidence. No inspected command is run.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
@@ -101,6 +101,7 @@ export const auditRouterosCoverage = defineTool({
         tools: links.map((b) => ({
           name: b.tool,
           source: b.source,
+          fixed_arguments: a.include_arguments ? b.fixed_arguments : undefined,
           test: a.include_test_coverage ? b.test : undefined,
         })),
         unmapped_arguments:

@@ -1592,7 +1592,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare CLI operations with MCP bindings. For live discovery, supply menus with menu or command paths such as /task, /quit or /ip/address/add. Use / for top-level commands. Up to 32 /console inspect requests run. Narrow the scope to retry unknown paths. Use operations for offline analysis and snapshot_id to export a partial inventory. Interactive Shell guidance is separate from tool coverage. Test references are caller evidence. No inspected command is run.",
+      "description": "Compare CLI operations with MCP bindings. For live discovery, supply menus with menu or command paths such as /task, /quit or /ip/address/add. Use / for top-level commands. Up to 32 /console inspect requests run. Narrow the scope to retry unknown paths. Use operations for offline analysis and snapshot_id to export a partial inventory. Each tool's fixed_arguments lists known CLI arguments with tool-controlled values. Interactive Shell guidance is separate from tool coverage. Test references are caller evidence. No inspected command is run.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1731,7 +1731,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare two supplied command inventories with argument and enum differences. Include complete=true on both only for exhaustive inventories. Otherwise absent commands are unobserved. Optional explicit tool/test bindings supplement generic policy matches.",
+      "description": "Compare two supplied command inventories with argument and enum differences. Include complete=true on both only for exhaustive inventories. Otherwise absent commands are unobserved. Bindings include known fixed_arguments controlled by the tool. Supply explicit tool/test bindings to supplement policy matches.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -75690,11 +75690,17 @@
         "destructiveHint": true,
         "openWorldHint": true
       },
-      "description": "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec. Use the default identity check to test connectivity. A custom command can change the remote host. Prefer a key stored on the router. For password authentication verify and pin the server first with pin_router_ssh_host. For connections from the MCP host use test_ssh_to_device or test_ssh_to_host.",
+      "description": "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec (default) or /system ssh (key and PTY required). Use the default identity check to test connectivity. A custom command can change the remote host. Prefer a key stored on the router. For password authentication verify and pin the server first with pin_router_ssh_host. For connections from the MCP host use test_ssh_to_device or test_ssh_to_host.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "operation": {
+            "default": "ssh-exec",
+            "description": "Select ssh for one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
+            "type": "string",
+            "enum": ["ssh-exec", "ssh"]
+          },
           "address": {
             "description": "Destination IP. Append %interface for link-local IPv6. Supply address or host.",
             "type": "string",

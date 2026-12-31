@@ -237,7 +237,10 @@ test.each([true, false])(
   },
 );
 
-test("task PTY closes after a split background acknowledgement without interrupting the task", async () => {
+test.each([
+  [{ taskPty: "add" as const }, "Executing test in the back", "ground."],
+  [{ sshPtyEnd: "finished" }, "echo finished\r\nfinish", "ed\r\n"],
+] as const)("PTY %j closes only after a split acknowledgement", async (options, first, last) => {
   const client = new MikroTikSSHClient({ host: "up.invalid", username: "test" });
   expect(await client.connect()).toBe(true);
   const channel = Object.assign(new EventEmitter(), {
@@ -250,11 +253,11 @@ test("task PTY closes after a split background acknowledgement without interrupt
       cb(undefined, channel),
   );
   Object.assign(state.made[0]!, { exec });
-  const response = client.run("/task add source=test", { taskPty: "add", maxMs: 25000 });
-  channel.emit("data", Buffer.from("Executing test in the back"));
+  const response = client.run("test", { ...options, maxMs: 25000 });
+  channel.emit("data", Buffer.from(first));
   expect(channel.close).not.toHaveBeenCalled();
-  channel.emit("data", Buffer.from("ground."));
-  await expect(response).resolves.toContain("in the background.");
+  channel.emit("data", Buffer.from(last));
+  await expect(response).resolves.toContain((first + last).trim());
   expect(exec.mock.calls[0]?.[1]).toMatchObject({ pty: { term: "dumb" } });
   expect(channel.close).toHaveBeenCalledOnce();
   expect(channel.signal).not.toHaveBeenCalled();

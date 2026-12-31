@@ -553,9 +553,6 @@ for (const driver of ["wifi", "wifiwave2", "wireless", "wlan"]) {
 }
 tableRoutes.set("certificate builtin print", "list_builtin_certificates");
 tableRoutes.set("certificate settings print", "get_certificate_settings");
-tableRoutes.set("tool traffic-generator quick", "test_local_generator_fixture");
-tableRoutes.set("tool traffic-generator raw-packet-template add", "copy_lab_traffic_template");
-tableRoutes.set("tool traffic-generator packet-template add", "copy_lab_traffic_template");
 tableRoutes.set("ip firewall calea print", "list_calea_rules");
 tableRoutes.set("interface bridge calea print", "list_calea_rules");
 tableRoutes.set("iot lora send", "test_lora_lab_transmitter");

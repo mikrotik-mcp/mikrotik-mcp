@@ -3,6 +3,12 @@
   "title": "test_ssh_from_device",
   "type": "object",
   "properties": {
+    "operation": {
+      "default": "ssh-exec",
+      "description": "Select ssh for one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
+      "type": "string",
+      "enum": ["ssh-exec", "ssh"]
+    },
     "address": {
       "description": "Destination IP. Append %interface for link-local IPv6. Supply address or host.",
       "type": "string",

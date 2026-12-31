@@ -187,14 +187,16 @@ describe("connector transport lifecycle", () => {
   });
 });
 
-test.each([{ taskPty: "add" as const }, { serialDrainMs: 500 }])(
+test.each([{ taskPty: "add" as const }, { serialDrainMs: 500 }, { sshPtyEnd: "finished" }])(
   "PTY %j requires SSH and cannot replace a Safe Mode shell",
   async (options) => {
     const submit = (device = "default") =>
       executeMikrotikCommand(
         "taskPty" in options
           ? "/task add source=test"
-          : "/system serial-terminal port=serial1 write=test",
+          : "sshPtyEnd" in options
+            ? "/system ssh address=192.0.2.2"
+            : "/system serial-terminal port=serial1 write=test",
         createContext(undefined, device),
         options,
       );

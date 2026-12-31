@@ -9,6 +9,8 @@ Start with `find_tools`. Enter a single RouterOS path such as `/interface bridge
 
 Use `audit_routeros_coverage` with `{"menus":["/task","/quit","/ip/address/add"],"snapshot_id":"lab"}`. It reads the [console command tree](https://manual.mikrotik.com/docs/cli-reference/console/inspect/) without executing the listed commands. Use complete names. A menu lists its direct commands. Use `/` for top-level commands. The tool checks explicit requests first and makes up to 32 inspect calls. Retry paths in `unknown` individually.
 
+Check each tool's `fixed_arguments` in the audit and comparison results. These are CLI arguments whose values the tool controls. For example, `test_local_generator_fixture` fixes the sample size and port on the isolated bench. The template copy tools accept `source_id` for `copy-from` and fix the port and comment. A matching path alone does not establish support for arbitrary settings. Use `describe_tool` for actual inputs and limits.
+
 Pass the returned snapshot to `diff_routeros_capabilities` as `before` or `after`. Its `menus` filter accepts command paths, menu prefixes and `/` for top-level commands. When a snapshot marks a command with `arguments_unknown`, the comparison lists it under `unknown_arguments` and skips argument differences for that command.
 
 For `/task/next` and `/quit`, follow `interactive_shell` in the matching dashboard Shell pane. **Next task** sends Ctrl+T. Press B to return to the prompt. **Prepare quit** types `/quit` at an empty prompt. Press Enter to close that session. These shortcuts do not count as MCP tool bindings.
@@ -1115,6 +1117,8 @@ Use `test_ssh_from_device` for [`/system ssh-exec`](https://manual.mikrotik.com/
   "reason": "Verify the lab router identity from the management network"
 }
 ```
+
+For [`/system ssh`](https://manual.mikrotik.com/docs/cli-reference/system/ssh/), set `operation` to `"ssh"` and omit `as_value`, `password` and `known_hosts_ignore`. Supply the remote user explicitly. Configure the key and verify the host first. This mode needs an SSH terminal outside Safe Mode and runs one command. It never answers prompts. RouterOS reports no exit code in this mode. Verify the remote state before retrying if output is missing.
 
 - The existing `host` alias still works. For link-local IPv6, use an exact interface suffix such as `fe80::2%ether2`. RouterOS 6 supports only the main table. Use the same IP family for the source and destination.
 - Prefer the router's SSH key. To supply `password`, first pin the server IP with `pin_router_ssh_host` and provide an independently verified `expected_fingerprint`. SHA256 fingerprints with or without the trailing `=` are accepted. Host validation must be enabled without trusted subnet exemptions. Only `false` is accepted for `known_hosts_ignore`. Omit that switch on older versions without host validation.

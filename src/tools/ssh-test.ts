@@ -8,11 +8,12 @@
  *   • test_ssh_to_host    — the MCP HOST connects to an ARBITRARY host:port
  *                           with supplied credentials (pre-flight before adding).
  *   • test_ssh_from_device — a RouterOS DEVICE connects OUT to a remote host
- *                           using its own SSH client (`/system ssh-exec`).
+ *                           using its own SSH client (`/system ssh-exec` or `/system ssh`).
  *
  * The first two open a real SSH connection from the Bun process running this
  * MCP server (not via the device command channel); the third runs on the device.
  */
+import { stripVTControlCharacters } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { isIP } from "node:net";
 import { peerAddress, sshFingerprint } from "../core/schema";
@@ -136,11 +137,17 @@ export const sshTestTools: ToolModule = [
     title: "Test SSH Outbound From a RouterOS Device",
     annotations: { ...DANGEROUS, openWorldHint: true },
     description:
-      "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec. " +
+      "Run one authorized non-interactive SSH command FROM the router using /system ssh-exec (default) or /system ssh (key and PTY required). " +
       "Use the default identity check to test connectivity. A custom command can change the remote host. " +
       "Prefer a key stored on the router. For password authentication verify and pin the server first with pin_router_ssh_host. " +
       "For connections from the MCP host use test_ssh_to_device or test_ssh_to_host.",
     inputSchema: {
+      operation: z
+        .enum(["ssh-exec", "ssh"])
+        .default("ssh-exec")
+        .describe(
+          "Select ssh for one terminal command with a preconfigured key. Only ssh-exec reports an exit code.",
+        ),
       address: z
         .string()
         .trim()
@@ -194,6 +201,12 @@ export const sshTestTools: ToolModule = [
         .describe("Return exit-code and output as structured fields."),
     },
     async handler(a, ctx) {
+      const terminal = a.operation === "ssh";
+      if (
+        terminal &&
+        (a.password || a.known_hosts_ignore !== undefined || a.as_value !== undefined)
+      )
+        return "Error: password, known_hosts_ignore and as_value require ssh-exec.";
       const address = a.address ?? a.host;
       if (!address || (a.host && a.host !== address))
         return "Error: Supply one SSH destination in address or host.";
@@ -214,7 +227,8 @@ export const sshTestTools: ToolModule = [
       if (a.expected_fingerprint && !family)
         return "Error: Use a pinned IP address with expected_fingerprint.";
       const legacy = a.vrf ? await isRouterOS6(ctx) : false;
-      if (legacy && a.vrf !== "main") return "Error: RouterOS 6 ssh-exec does not support a VRF.";
+      if (legacy && a.vrf !== "main")
+        return "Error: RouterOS 6 only supports main for outbound SSH.";
       const checks =
         a.expected_fingerprint || a.known_hosts_ignore === false
           ? sshHostChecks(host, a.expected_fingerprint)
@@ -231,21 +245,26 @@ export const sshTestTools: ToolModule = [
         const dest = new Cmd("/file find where").set("name", file);
         checks.push(`([:len [${dest.build()}]]=0)`);
       }
-      const cmd = new Cmd("/system ssh-exec")
+      const cmd = new Cmd(terminal ? "/system ssh" : "/system ssh-exec")
         .set("address", address)
         .set("port", a.port)
         .set("user", a.user)
         .set("command", a.command)
         .opt("src-address", a.src_address)
         .opt("vrf", legacy ? undefined : a.vrf)
-        .bool("known-hosts-ignore", a.expected_fingerprint ? false : a.known_hosts_ignore)
+        .bool(
+          "known-hosts-ignore",
+          terminal ? undefined : a.expected_fingerprint ? false : a.known_hosts_ignore,
+        )
         .opt("password", a.password)
         .opt("output-to-file", file)
-        .raw("as-value");
+        .raw(terminal ? undefined : "as-value");
       // A separate first line preserves the shell exit code even without :serialize on RouterOS 6.
-      const probe = new Cmd(`:local reply [${cmd.build()}];`).raw(
-        ':put ($reply->"exit-code"); :put ($reply->"output")',
-      );
+      const probe = terminal
+        ? cmd
+        : new Cmd(`:local reply [${cmd.build()}];`).raw(
+            ':put ($reply->"exit-code"); :put ($reply->"output")',
+          );
       const request = checks.length
         ? new Cmd(`:if (${checks.join(" and ")}) do={`)
             .raw(probe.build())
@@ -254,19 +273,53 @@ export const sshTestTools: ToolModule = [
         : probe.build();
       ctx.info("Testing outbound SSH from this router");
       try {
-        const result = (
-          await executeMikrotikCommand(scopedProbe(request, zone, a.vrf, legacy), ctx)
-        ).trim();
+        const guarded = scopedProbe(request, zone, a.vrf, legacy);
+        let result: string;
+        if (terminal) {
+          // Exclude the login banner and prompt. A timeout may still return partial stdout.
+          const marker = `mcp-ssh-${crypto.randomUUID()}`;
+          const start = `${marker}-begin`;
+          const end = `${marker}-end`;
+          const script = new Cmd(`:put "${start}";`).raw(guarded).raw(`; :put "${end}"`);
+          const raw = await executeMikrotikCommand(script.build(), ctx, {
+            sshPtyEnd: end,
+            maxMs: 25000,
+          });
+          const lines = raw.split(/\r*\n/);
+          // RouterOS 6 prefixes the first line with cursor controls.
+          const first = lines.findIndex((line) => line.endsWith(start));
+          const last = lines.indexOf(end);
+          if (first < 0 || last <= first)
+            return "Error: SSH terminal result unconfirmed. Check the remote state before retrying.";
+          result = stripVTControlCharacters(
+            lines
+              .slice(first + 1, last)
+              .join("\n")
+              .replaceAll("\u001B7", "")
+              .replaceAll("\u001B8", ""),
+          ).trim();
+        } else result = (await executeMikrotikCommand(guarded, ctx)).trim();
         if (result === "guard")
           return "Error: Check host validation, fingerprint and unused file path. SSH was not run.";
         if (result.startsWith("error: use the exact")) return `Error: ${result.slice(7)}`;
-        const [code, ...lines] = result.split(/\r?\n/);
-        if (!code || !/^-?\d+$/.test(code))
-          return "Error: SSH returned no output or an invalid exit code. Check the remote state before retrying.";
-        const text = lines.join("\n").trim();
+        let code: string | undefined;
+        let text: string;
+        if (terminal) {
+          if (!/(?:^|\n)Welcome back!$/.test(result))
+            return "Error: SSH terminal did not return normally. Check the remote state before retrying.";
+          text = result.slice(0, -"Welcome back!".length).trim();
+          if (!text && !file)
+            return "Error: No SSH terminal output or exit code. Check the remote state before retrying.";
+        } else {
+          const lines = result.split(/\r?\n/);
+          code = lines.shift();
+          if (!code || !/^-?\d+$/.test(code))
+            return "Error: SSH returned no output or an invalid exit code. Check the remote state before retrying.";
+          text = lines.join("\n").trim();
+        }
         const output = redactSecrets(a.password ? text.replaceAll(a.password, "***") : text);
-        if (code !== "0" || looksLikeError(text))
-          return `Error: Remote SSH command failed (exit-code ${code}). ${output}`.trim();
+        if ((code !== undefined && code !== "0") || looksLikeError(text))
+          return `Error: Remote SSH command failed${terminal ? "" : ` (exit-code ${code})`}. ${output}`.trim();
         if (file) {
           const check = new Cmd("/file print count-only where")
             .set("name", file)
@@ -279,10 +332,10 @@ export const sshTestTools: ToolModule = [
             count = (await executeMikrotikCommand(check, ctx)).trim();
           }
           if (count !== "1")
-            return "Error: SSH returned zero but the output file is unconfirmed. Inspect the router before retrying.";
+            return "Error: SSH output file is unconfirmed. Inspect the router before retrying.";
         }
         if (a.as_value) return JSON.stringify({ "exit-code": Number(code), output });
-        return `SSH-exec FROM this device to ${address}:${a.port} (user ${a.user}):\n\n${file ? `Output saved to ${file}. Check the file for remote errors.` : output || "Exit code 0, no output."}`;
+        return `${terminal ? "SSH (exit code unavailable)" : "SSH-exec"} FROM this device to ${address}:${a.port} (user ${a.user}):\n\n${file ? `Output saved to ${file}. Check the file for remote errors.` : output || "Exit code 0, no output."}`;
       } catch {
         return "Error: SSH result unconfirmed. Check host trust, authentication, routing and remote state before retrying.";
       }

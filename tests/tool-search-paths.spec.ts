@@ -16,6 +16,7 @@ const index = buildToolIndex(
   ),
 );
 test.each([
+  ["/system ssh address=192.0.2.2 user=operator", "test_ssh_from_device"],
   ["/system ssh-exec address=192.0.2.2 user=operator", "test_ssh_from_device"],
   ["/ip cloud set back-to-home-vpn=enabled", "set_back_to_home_vpn"],
   ["/user/active/remove numbers=*A", "disconnect_user"],

@@ -104,6 +104,37 @@ const check = async (input: Record<string, unknown>) =>
   call(outbound.name, z.object(outbound.inputSchema!).parse({ user: "operator", ...input }));
 const address = "192.0.2.2";
 const fp = `SHA256:${"A".repeat(43)}`;
+test("ssh accepts only a complete terminal response and checks errors after return", async () => {
+  const request = { address, operation: "ssh", expected_fingerprint: fp };
+  for (const arg of [{ password: "secret" }, { known_hosts_ignore: false }, { as_value: false }])
+    expect(await check({ ...request, ...arg })).toContain("require ssh-exec");
+  expect(mocks.command).not.toHaveBeenCalled();
+  const reply = (body: string, complete = true) =>
+    mocks.command.mockImplementationOnce(async (_cmd, _ctx, { sshPtyEnd: end }) => {
+      const start = end.replace(/-end$/, "-begin");
+      const tail = complete ? `${end}\r\nprivate prompt` : "";
+      return `private banner\r\n\u001B[9999B${start}\r\n\u001B7\u001B8${body}\r\r\n${tail}`;
+    });
+  reply("name: labpeer\r\r\nWelcome back!");
+  const out = await check(request);
+  expect(out).toContain("exit code unavailable");
+  expect(out).toMatch(/name: labpeer$/);
+  expect(out).not.toContain("private");
+  const raw = mocks.command.mock.calls[0][0];
+  expect(raw).toContain(
+    '/system ssh address=192.0.2.2 port=22 user=operator command="/system identity print"',
+  );
+  expect(raw).toContain(`fingerprint=${fp}`);
+  expect(raw).not.toMatch(/known-hosts-ignore|as-value/);
+  reply("input does not match any value of value-name\r\nWelcome back!");
+  expect(await check(request)).toMatch(/^Error: Remote SSH/);
+  for (const body of ["guard", "Welcome back!", "no return"]) {
+    reply(body);
+    expect(await check(request)).toMatch(/^Error:/);
+  }
+  reply("name: labpeer\r\nWelcome back!", false);
+  expect(await check(request)).toContain("unconfirmed");
+});
 test("ssh-exec checks the actual route, pin and destination file before sending", async () => {
   mocks.command
     .mockResolvedValueOnce("0\r\n")

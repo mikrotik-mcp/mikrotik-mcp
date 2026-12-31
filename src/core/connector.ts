@@ -108,6 +108,7 @@ async function runOnce(
   if (
     !ctx?.sshOnly &&
     !opts?.follow &&
+    !opts?.sshPtyEnd &&
     !opts?.taskPty &&
     !opts?.serialDrainMs &&
     isRestDevice(dc)
@@ -187,11 +188,11 @@ export async function executeMikrotikCommand(
   const deviceName = resolveDeviceName(ctx.device);
   const safe = getSafeModeManager(deviceName);
 
-  if (opts?.taskPty || opts?.serialDrainMs) {
+  if (opts?.taskPty || opts?.serialDrainMs || opts?.sshPtyEnd) {
     if (isMacTelnetDevice(getDevice(deviceName)))
-      throw new Error("Task and serial operations require SSH.");
+      throw new Error("These terminal operations require SSH.");
     if (safe.isActive || safe.requiresRecovery)
-      throw new Error("Task and serial operations cannot be rolled back. Resolve Safe Mode first.");
+      throw new Error("These terminal operations cannot be rolled back. Resolve Safe Mode first.");
   }
 
   // Transport/connection failures throw here and propagate to the registry,

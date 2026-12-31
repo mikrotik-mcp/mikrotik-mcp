@@ -24,7 +24,7 @@ export const diffRouterosCapabilities = defineTool({
   name: "diff_routeros_capabilities",
   title: "Compare RouterOS capability snapshots",
   description:
-    "Compare two supplied command inventories with argument and enum differences. Include complete=true on both only for exhaustive inventories. Otherwise absent commands are unobserved. Optional explicit tool/test bindings supplement generic policy matches.",
+    "Compare two supplied command inventories with argument and enum differences. Include complete=true on both only for exhaustive inventories. Otherwise absent commands are unobserved. Bindings include known fixed_arguments controlled by the tool. Supply explicit tool/test bindings to supplement policy matches.",
   annotations: READ,
   noDevice: true,
   inputSchema: input.shape,
@@ -87,7 +87,11 @@ export const diffRouterosCapabilities = defineTool({
           added,
           missing,
           enums,
-          bindings: bindings(path, a.bindings).map(({ tool, test }) => ({ tool, test })),
+          bindings: bindings(path, a.bindings).map(({ tool, test, fixed_arguments }) => ({
+            tool,
+            test,
+            fixed_arguments,
+          })),
         });
     }
     return JSON.stringify({
