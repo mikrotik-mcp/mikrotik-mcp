@@ -9034,7 +9034,7 @@ export const routerConfigTools: ToolModule = [
           "Verify the local network and set authorized_network=true. Supply a known destination in request.mac.";
       else if (throughput)
         guidance =
-          "Use an authorized target. Measurements generate traffic and can saturate a link. Set as_value=true for a JSON snapshot. The first sample can show setup or zero rates.";
+          "Use an authorized target. Measurements generate traffic and can saturate a link. Set as_value=true for a JSON snapshot. File output can end at setup or zero rates and returns only a sample receipt.";
       else if (peerFields)
         guidance =
           a.menu === "/cmr/client"
@@ -9151,7 +9151,7 @@ export const routerConfigTools: ToolModule = [
                   confirmation: "confirm_file",
                   immediate_only: true,
                 }
-              : certificateLog || path === "/system/device-mode/update"
+              : certificateLog || throughput || path === "/system/device-mode/update"
                 ? {
                     tool: dedicatedOperations.get(path),
                     input_key: `${certificatePrefix}progress_file`,

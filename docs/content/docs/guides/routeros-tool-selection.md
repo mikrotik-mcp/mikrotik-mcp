@@ -338,7 +338,9 @@ These tests send traffic. A full speed test can saturate the link. To inspect av
 
 Use `as_value=true` for a JSON snapshot. A `proplist` such as `["status","rx-total-average"]` selects fields from the final bandwidth snapshot. Without either option, text can include intermediate updates. Use `once=true` for a single early sample. Include `status` for bandwidth and speed tests, since setup can return zero rates or only latency. A first sample cannot establish link capacity.
 
-Where supported, `without_paging` disables console paging and `freeze_frame_interval` controls display refresh within the measurement window. RouterOS 6.49.18 lacks native column selection for ping-speed. The tool reads the two rates once and selects `current` or `average` locally.
+Where supported, `without_paging` disables console paging and `freeze_frame_interval` controls display refresh within the measurement window. On RouterOS 6.49.18 and 7.17.2 the tool can select reply columns locally from a single run. On devices without native `proplist`, omit it for file output.
+
+To save a private sample on the router, set `progress_file="rates.txt"` and `confirm_file="rates.txt"`. To add to an existing log, set `append=true` and `confirm_file="rates.txt append"`. RouterOS can stop at `connecting` or `ping` even with a longer duration. With `as_value=true`, the receipt includes `sample_only=true`, the filename and the new status or ICMP rate. A file can include additional verification columns. Omit file options, `once` and `sample_duration` for a complete test.
 
 ### Read interface and disk traffic
 

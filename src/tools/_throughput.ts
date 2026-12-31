@@ -7,7 +7,14 @@ import { Cmd, flattenLiveOutput, looksLikeError } from "../core/routeros";
 import { throughputFields } from "../core/routeros-menus";
 import { parseKeyValues } from "../core/routeros-parse";
 import { routerOSDurationNanos } from "../core/routeros-time";
-import { isRouterOS6 } from "../core/routeros-v6";
+import { legacyProjection, legacyRows, routerOSVersion } from "../core/routeros-v6";
+import { inspectArguments } from "./_checked-write";
+import {
+  confirmedLogOptions,
+  progressFileCommand,
+  progressLogError,
+  readFileProgress,
+} from "./_diagnostic-file";
 import { redactSecrets } from "../utils/redact-secrets";
 import { monitorOptions, probeOutput } from "./_monitor";
 
@@ -40,6 +47,10 @@ type Measurement = keyof typeof throughputFields;
 export function throughputOptions(kind: Measurement) {
   return {
     ...probeOutput(throughputFields[kind]),
+    ...confirmedLogOptions,
+    progress_file: confirmedLogOptions.progress_file.describe(
+      "Private .txt sample on the router. Can end the test at connection setup. Omit for a complete measurement. JSON returns a sample receipt.",
+    ),
     once: z
       .boolean()
       .optional()
@@ -57,7 +68,24 @@ type Options = z.infer<z.ZodObject<ReturnType<typeof throughputOptions>>> & {
 };
 
 const phases = ["ping", "tcp download", "tcp upload", "udp download", "udp upload"];
+const bandwidthPhases = ["connecting", "running", "done testing"];
 const rates = ["tcp-download", "tcp-upload", "udp-download", "udp-upload"];
+
+/** Preserve numeric rates and counters when RouterOS 6 has no JSON serializer. */
+function legacySample(raw: string, fields: string[]) {
+  const rows = legacyRows(raw, fields);
+  if (rows.length !== 1) throw new Error("Expected one measurement.");
+  const row: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rows[0]!)) {
+    if (!value) continue;
+    row[key] = /^\d+$/.test(value)
+      ? Number(value)
+      : key === "random-data" && /^(true|false)$/.test(value)
+        ? value === "true"
+        : value;
+  }
+  return row;
+}
 
 /** Verify the final phase and its rates even when the caller requests fewer columns. */
 export async function runThroughput(
@@ -69,7 +97,9 @@ export async function runThroughput(
 ) {
   const bandwidth = kind === "bandwidth-test";
   const speed = kind === "speed-test";
-  const partial = !!a.once || !!a.sample_duration;
+  const logError = progressLogError(a);
+  if (logError) return logError;
+  const partial = !!a.once || !!a.sample_duration || !!a.progress_file;
   const refresh = a.freeze_frame_interval
     ? Number(routerOSDurationNanos(a.freeze_frame_interval)) / 1e6
     : undefined;
@@ -78,51 +108,81 @@ export async function runThroughput(
   const required = bandwidth
     ? [
         "status",
-        ...(!a.once && a.direction !== "receive" ? ["tx-total-average"] : []),
-        ...(!a.once && a.direction !== "transmit" ? ["rx-total-average"] : []),
+        ...(!partial && a.direction !== "receive" ? ["tx-total-average"] : []),
+        ...(!partial && a.direction !== "transmit" ? ["rx-total-average"] : []),
       ]
     : speed
       ? ["status", ...(partial ? [] : rates)]
       : [];
   // A selected snapshot needs private verification columns removed before presentation.
   const snapshot = a.as_value || !!a.proplist;
-  const legacyPing = kind === "ping-speed" && snapshot && (await isRouterOS6(ctx));
+  const version = snapshot || refresh ? await routerOSVersion(ctx.device) : null;
+  const legacy = version?.major === 6;
   const fields = a.proplist && [...new Set([...a.proplist, ...required])];
+  const check = (fields || refresh) && version?.major === 7 && version.minor < 25;
+  const supported = check
+    ? await inspectArguments(`/tool/${kind}`, ctx, true).catch(() => undefined)
+    : undefined;
+  const projectLocally = legacy || (check && !supported?.has("proplist"));
+  if (a.progress_file && fields && projectLocally)
+    return "Error: Native proplist unavailable for this log. Omit progress_file for local column selection.";
+  if (refresh && (legacy || (check && !supported?.has("freeze-frame-interval"))))
+    return "Error: Refresh interval unavailable on this router. No traffic sent.";
   cmd
     .raw(a.once ? "once" : undefined)
     .opt("freeze-frame-interval", a.freeze_frame_interval)
     .raw(a.without_paging ? "without-paging" : undefined)
-    .opt("proplist", legacyPing ? undefined : fields?.join(","));
+    .opt("proplist", projectLocally ? undefined : fields?.join(","));
   const label = bandwidth ? "bandwidth test" : speed ? "speed test" : "ping-speed";
   const failure = `Error: Failed to run ${label}. Check the target, device mode and requested fields.`;
   try {
+    const timeout = { maxMs: (a.once ? 0 : windowMs) + (speed ? 15000 : 12000) };
+    if (a.progress_file) {
+      const request = progressFileCommand(cmd, a.progress_file, a.append);
+      const receipt = (await executeMikrotikCommand(request.build(), ctx, timeout)).trim();
+      if (receipt === "guard")
+        return "Error: Check the log directory and append mode. No traffic sent.";
+      const line = await readFileProgress(
+        a.progress_file,
+        receipt,
+        ctx,
+        kind === "ping-speed" ? kind : "throughput",
+      );
+      const [key, value, extra] = line.split(": ");
+      const valid =
+        kind === "ping-speed"
+          ? (key === "current" || key === "average") && bandwidthRate(value) !== null
+          : key === "status" && (bandwidth ? bandwidthPhases : [...phases, "done"]).includes(value);
+      if (!valid || extra !== undefined)
+        return "Error: Measurement log unconfirmed. Inspect the router before retrying.";
+      return a.as_value
+        ? JSON.stringify({ file: a.progress_file, sample_only: true, [key]: value })
+        : `Sample only. ${line}. Inspect ${a.progress_file} on the router.`;
+    }
     if (snapshot) cmd.raw("as-value");
-    // RouterOS 6 has neither :serialize nor proplist. Read both counters in one run.
+    const projection = fields ?? throughputFields[kind];
     const raw = await executeMikrotikCommand(
-      legacyPing
-        ? new Cmd(`:put [:tostr [${cmd.build()}]]`).build()
+      legacy && snapshot
+        ? new Cmd(`:local row [${cmd.build()}]; ${legacyProjection(projection)}`).build()
         : snapshot
           ? cmd.jsonResult(true)
           : cmd.build(),
       ctx,
-      { maxMs: (a.once ? 0 : windowMs) + (speed ? 15000 : 12000) },
+      timeout,
     );
     if (!raw.trim()) return `Error: No ${label} results from the server.`;
     if (looksLikeError(raw)) return failure;
     const output = flattenLiveOutput(raw);
     if (!snapshot && a.password && output.includes(a.password)) return failure;
-    let row: Record<string, unknown>;
-    if (legacyPing) {
-      const pair = /^average=(\d+);current=(\d+)$/.exec(output);
-      if (!pair) return failure;
-      row = { average: Number(pair[1]), current: Number(pair[2]) };
-    } else
-      row = snapshot
-        ? z.record(z.string(), z.unknown()).parse(JSON.parse(raw))
-        : parseKeyValues(output.split(/(?=^[ \t]*status:)/m).at(-1)!);
+    const row =
+      legacy && snapshot
+        ? legacySample(raw, projection)
+        : snapshot
+          ? z.record(z.string(), z.unknown()).parse(JSON.parse(raw))
+          : parseKeyValues(output.split(/(?=^[ \t]*status:)/m).at(-1)!);
     if (bandwidth) {
       if (a.once) {
-        if (!["connecting", "running", "done testing"].includes(String(row.status))) return failure;
+        if (!bandwidthPhases.includes(String(row.status))) return failure;
       } else if (snapshot) {
         if (
           row.status !== "done testing" ||

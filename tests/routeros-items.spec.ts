@@ -1833,10 +1833,19 @@ test.each([
     const args = { operation, menu: "/tool" };
     const doc = JSON.parse(z.string().parse(await run("describe_routeros_fields", args)));
     expect(doc.monitor).toMatchObject({ tool, selector_key: "address", id_required: false });
+    expect(doc.file_output).toEqual({
+      tool,
+      input_key: "progress_file",
+      append_key: "append",
+      confirmation: "confirm_file",
+      sample_only: true,
+    });
     expect(doc.fields).toHaveLength(count);
     expect(command).not.toHaveBeenCalled();
     expect(bindings(`/tool/${operation}`, [])[0]?.fields).toEqual(
       expect.arrayContaining([
+        "file",
+        "append",
         "once",
         "duration",
         "interval",

@@ -283,7 +283,13 @@ export async function readFileProgress(
   file: string,
   receipt: string,
   ctx: ToolContext,
-  kind: "transfer" | "certificate" | "device-mode" | "cloud" = "transfer",
+  kind:
+    | "transfer"
+    | "certificate"
+    | "device-mode"
+    | "cloud"
+    | "throughput"
+    | "ping-speed" = "transfer",
 ) {
   const before = Number(/^saved:(\d+)$/.exec(receipt)?.[1]);
   if (!Number.isSafeInteger(before)) return "";
@@ -294,16 +300,19 @@ export async function readFileProgress(
   const safe = quoted(
     "^ *(status: [0-9]+ / [0-9]+ [(][0-9]+%[)]|progress: (config 'ovpn-import[0-9]+' (was imported successfully|import completed with warnings(, please see system log)?)|ovpn client configuration 'client[0-9]+[.]ovpn' file exported)) *$",
   );
+  const sample = kind === "throughput" || kind === "ping-speed";
   const data =
-    (kind === "certificate" || kind === "cloud") && (await isRouterOS6(ctx))
+    (sample || kind === "certificate" || kind === "cloud") && (await isRouterOS6(ctx))
       ? "[:pick [/file get $rows contents] $start $sz]"
       : `([${read.build()}]->"data")`;
   const cloudStatus = quoted("^ *status: (working[.][.][.]|finished) *$");
+  const metric = kind === "ping-speed" ? "^ *(current|average):" : "^ *status:";
   const verify = new Cmd(`:local rows [${rows.build()}];`)
     .raw(`:if ([:len $rows]=1) do={ :local sz [/file get $rows size]; :if ($sz>${before}) do={`)
     .raw(`:local start ${before}; :if (($sz-$start)>2048) do={ :set start ($sz-2048) };`)
     .raw(`:local body ${data}; :local last "";`)
     .raw(kind === "cloud" ? ":local rejected false;" : undefined)
+    .raw(sample ? ':local metric "";' : undefined)
     .raw(
       ':local pos [:find $body "\\n"]; :while ([:typeof $pos]="num") do={ :if ($pos>0) do={ :set last [:pick $body 0 $pos];',
     )
@@ -312,9 +321,16 @@ export async function readFileProgress(
         ? `:if (($last~"^ *status:") and !($last~${cloudStatus})) do={ :set rejected true }`
         : undefined,
     )
+    .raw(sample ? `:if ($last~${quoted(metric)}) do={ :set metric $last }` : undefined)
     .raw('}; :set body [:pick $body ($pos+1) [:len $body]]; :set pos [:find $body "\\n"] };')
     .raw(":if ([:len $body]=0) do={");
-  if (kind === "cloud") {
+  if (sample) {
+    const allowed =
+      kind === "ping-speed"
+        ? "^ *(current|average): [0-9.]+[kKMGT]?bps *$"
+        : "^ *status: (connecting|running|done testing|ping|tcp download|tcp upload|udp download|udp upload|done) *$";
+    verify.raw(`:if ($metric~${quoted(allowed)}) do={ :put $metric }`);
+  } else if (kind === "cloud") {
     // Keep cloud error details and any download keys on the router.
     verify.raw(
       `:if ($rejected) do={ :put "rejected" } else={ :if ($last~${cloudStatus}) do={ :put $last } }`,

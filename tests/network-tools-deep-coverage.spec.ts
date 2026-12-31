@@ -6,6 +6,11 @@ import { diagnosticExtrasTools } from "../src/tools/tool-diagnostics-extra";
 
 const execute = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: execute }));
+const capabilities = vi.hoisted(() => vi.fn());
+vi.mock(import("../src/core/capability-cache"), async (original) => ({
+  ...(await original()),
+  getCapabilities: capabilities,
+}));
 
 const ctx = { device: "lab", info: vi.fn() };
 async function call(name: string, args: Record<string, unknown>) {
@@ -16,6 +21,7 @@ async function call(name: string, args: Record<string, unknown>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  capabilities.mockReset().mockResolvedValue({ version: { major: 7, minor: 26 } });
   execute.mockResolvedValue("");
 });
 
@@ -456,6 +462,89 @@ test("speed test separates the overall observation window from the five phase du
   expect(await run()).toContain("udp-upload: 2Mbps");
   execute.mockResolvedValueOnce(`${text}\r\nstatus: udp upload`);
   expect(await run()).toMatch(/^Error/);
+});
+
+test.each([
+  ["bandwidth_test", "status: connecting", { status: "connecting" }],
+  ["speed_test", "status: ping", { status: "ping" }],
+  ["ping_speed", "average: 0bps", { average: "0bps" }],
+] as const)(
+  "%s verifies a new sample without repeating the measurement",
+  async (name, line, field) => {
+    const tool = [...networkToolTools, ...speedTestTools, ...diagnosticExtrasTools].find(
+      (t) => t.name === name,
+    )!;
+    const schema = z.object(tool.inputSchema!);
+    const run = (extra = {}) =>
+      tool.handler(
+        schema.parse({
+          address: "192.0.2.2",
+          as_value: true,
+          progress_file: "rates.txt",
+          append: true,
+          confirm_file: "rates.txt append",
+          ...extra,
+        }) as never,
+        ctx as never,
+      );
+    expect(() => run({ progress_file: "../rates.txt" })).toThrow();
+    expect(await run({ confirm_file: "rates.txt" })).toMatch(/^Error/);
+    expect(await run({ progress_file: undefined })).toMatch(/^Error/);
+    expect(execute).not.toHaveBeenCalled();
+    execute.mockResolvedValueOnce("guard");
+    expect(await run()).toContain("No traffic sent");
+    execute.mockResolvedValueOnce("saved:117").mockResolvedValueOnce(line);
+    expect(JSON.parse(z.string().parse(await run()))).toEqual({
+      file: "rates.txt",
+      sample_only: true,
+      ...field,
+    });
+    expect(execute.mock.calls[1]?.[0]).toContain("file=rates.txt append");
+    expect(execute.mock.calls[1]?.[0]).not.toContain("as-value");
+    expect(execute.mock.calls[2]?.[0]).toContain(":local start 117;");
+    for (const invalid of [
+      "status: authentication failed",
+      "average: private",
+      `${line}: unexpected`,
+    ]) {
+      execute.mockResolvedValueOnce("saved:0").mockResolvedValueOnce(invalid);
+      const result = await run({ append: false, confirm_file: "rates.txt" });
+      expect(result).toMatch(/^Error/);
+      expect(result).not.toContain(invalid);
+    }
+    expect(execute).toHaveBeenCalledTimes(9);
+  },
+);
+
+test("RouterOS 6 projects the requested counters and validates final rates in one test", async () => {
+  capabilities.mockResolvedValue({ version: { major: 6, minor: 49 } });
+  const input = { address: "192.0.2.2", proplist: ["rx-total-average"], as_value: true };
+  execute.mockResolvedValueOnce("5:57968,\r\n12:done testing,");
+  expect(await call("bandwidth_test", input)).toBe('{"rx-total-average":57968}');
+  expect(execute.mock.calls[0]?.[0]).toContain(":local row [/tool bandwidth-test");
+  expect(execute.mock.calls[0]?.[0]).not.toMatch(/serialize|proplist/);
+  expect(
+    await call("bandwidth_test", { ...input, progress_file: "rate.txt", confirm_file: "rate.txt" }),
+  ).toContain("Native proplist unavailable");
+  expect(execute).toHaveBeenCalledTimes(1);
+  execute.mockResolvedValueOnce("0:,\n12:done testing,");
+  expect(await call("bandwidth_test", input)).toMatch(/^Error/);
+});
+
+test("older RouterOS 7 can select replies locally but cannot silently broaden a log", async () => {
+  capabilities.mockResolvedValue({ version: { major: 7, minor: 17 } });
+  const input = { address: "192.0.2.2", once: true, as_value: true, proplist: ["status"] };
+  const inspect = "self bandwidth-test cmd\nchild file arg\nchild once arg";
+  execute
+    .mockResolvedValueOnce(inspect)
+    .mockResolvedValueOnce('{"status":"connecting","rx-current":0}');
+  expect(await call("bandwidth_test", input)).toBe('{"status":"connecting"}');
+  expect(execute.mock.calls[1]?.[0]).not.toContain("proplist");
+  execute.mockResolvedValueOnce(inspect);
+  expect(
+    await call("bandwidth_test", { ...input, progress_file: "rate.txt", confirm_file: "rate.txt" }),
+  ).toContain("Native proplist unavailable");
+  expect(execute).toHaveBeenCalledTimes(3);
 });
 
 test("ping-speed returns the selected numeric rate and rejects absent data", async () => {

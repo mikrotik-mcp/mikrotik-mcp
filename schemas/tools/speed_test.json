@@ -31,6 +31,21 @@
       "description": "Return inline JSON on routers with :serialize support. A single row is an object, multiple rows form an array.",
       "type": "boolean"
     },
+    "progress_file": {
+      "description": "Private .txt sample on the router. Can end the test at connection setup. Omit for a complete measurement. JSON returns a sample receipt.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+    },
+    "append": {
+      "description": "Append to an existing progress_file.",
+      "type": "boolean"
+    },
+    "confirm_file": {
+      "description": "Repeat progress_file exactly. For append add a space and append.",
+      "type": "string"
+    },
     "once": {
       "description": "Take one early sample. It may show connection setup or zero rates.",
       "type": "boolean"
