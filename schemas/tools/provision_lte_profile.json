@@ -12,6 +12,21 @@
       "minLength": 1,
       "maxLength": 2048
     },
+    "progress_file": {
+      "description": "Private .txt progress sample on this router. Confirm with confirm_file. The receipt cannot verify completion.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+    },
+    "append": {
+      "description": "Append to an existing progress_file.",
+      "type": "boolean"
+    },
+    "confirm_file": {
+      "description": "Repeat progress_file exactly. For append add a space and append.",
+      "type": "string"
+    },
     "sm_dp_plus": {
       "description": "Carrier SM-DP+ server hostname.",
       "type": "string",
@@ -65,7 +80,7 @@
       "type": "boolean"
     },
     "proplist": {
-      "description": "Distinct progress columns. ICCID is masked and status is checked even if omitted.",
+      "description": "Distinct progress columns. Responses mask ICCID. Private files store the selected columns unmasked. Status is always checked.",
       "minItems": 1,
       "maxItems": 4,
       "type": "array",

@@ -496,6 +496,8 @@ Sampling can consume an attempt and end the request early. To save one private s
 
 For [CHR renewal](https://manual.mikrotik.com/docs/cli-reference/system/license/renew/), place progress options inside `manage_chr_license`'s `request` with `action="renew"`. Confirm the system ID and requested level. Only `status` is returned for sampled renewal. Check `get_license` and the account before any retry. Neither device-mode nor license progress supports `proplist`.
 
+To save a private CHR sample, set `request.progress_file="renew.txt"` and `request.confirm_file="renew.txt"`. To extend an existing log, set `request.append=true` and `request.confirm_file="renew.txt append"`. Include `request.once=true` for one sample. A file receipt with `verified=false` can mean the router is still connecting.
+
 ## Check the selected IPv4 next hop
 
 Use `check_ip_route` to ask RouterOS which next hop it selects for one destination. The [route check reference](https://manual.mikrotik.com/docs/cli-reference/ip/route/check/) lists the optional source and three output fields.
@@ -1294,6 +1296,8 @@ Use a fresh LTE interface ID or serial PPP client ID. To check available columns
 
 For [eSIM provisioning](https://manual.mikrotik.com/docs/cli-reference/interface/lte/esim/provision/), pass the carrier code in `activation_secret` or use `sm_dp_plus` and `matching_id`. Keep codes out of `reason`. Activation defaults to off. Repeat the modem ID in `confirm_modem`, appending `activate` and `force-confirmation` in that order for each enabled option. Use `once=true` or an `interval` to sample progress. With `as_value=true` you get `status` by default. Choose `name` or `spn` explicitly to display them. ICCID stays masked. A progress sample can arrive before registration. Check the profile list before retrying a single-use code.
 
+For a private sample use `progress_file="esim.txt"` and `confirm_file="esim.txt"` alongside `confirm_modem`. To append to an existing file set `append=true` and `confirm_file="esim.txt append"`. RouterOS stores the selected columns unmasked in this file. Keep the default status-only selection unless you need subscriber data. The tool checks provisioning options on the modem before sending the code for file output.
+
 CHR 7.17.2 advertised `switch` instead of `activate` for provisioning and lacked `proplist` for both provisioning and PPP info. Use a compatible driver and version. The tool does not translate activation flags or retry on failure.
 
 ## Sample a port, modem or mesh link
@@ -1324,6 +1328,10 @@ For [mesh traceroute](https://manual.mikrotik.com/docs/cli-reference/interface/m
 ## Review CMR pairing ports
 
 In `manage_cmr_operation`, set `request.action` to the supported `/cmr/client/push-button` or `/cmr/push-button` path. Pairing can grant access. Use one exact interface name in `request.interface` or an array of names. Arrays also accept interface lists, so verify their current membership before confirming. For arrays or sampling options, copy the complete preview command into `confirm_target`. Use `request.as_value=true` for state and error details. Select `peer` or `peer-id` explicitly in `request.proplist` when needed. A discovery sample does not establish that pairing succeeded.
+
+For a private log, set `request.progress_file="pair.txt"` and optionally `request.append=true` for an existing file. Confirm the whole preview including the destination. The log includes state and error, plus any selected peer fields. On CHR 7.26rc4 the client reported `server discovery` with the server disabled. The enabled server reported `client discovery` with the CMR package installed.
+
+For CMR, CHR renewal and eSIM, the tool checks only newly written, complete lines on the router. More than 2,048 new bytes, unknown states or an error leave progress unconfirmed. The operation may already have started. Check its state before another attempt.
 
 For [client approval](https://manual.mikrotik.com/docs/cli-reference/cmr/client/pair/), use `request.action="/cmr/client/pair"` and the exact active or sole pending `request.controller_address`. For [controller approval](https://manual.mikrotik.com/docs/cli-reference/cmr/device/pair/), use `request.action="/cmr/device/pair"` with one stable `request.id` or reviewed `request.labels`. Check label membership before confirming. Credentials require a single trusted peer. Omit `confirm_target` to preview, then repeat the exact target after review.
 

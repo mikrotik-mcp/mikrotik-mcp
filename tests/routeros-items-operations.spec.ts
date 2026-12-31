@@ -528,6 +528,41 @@ test.each(["/cmr/client/push-button", "/cmr/push-button"])(
   },
 );
 
+test.each(["/cmr/client/push-button", "/cmr/push-button"])(
+  "bind %s progress logs to the full preview",
+  async (action) => {
+    const name = "manage_cmr_operation";
+    const request = {
+      action,
+      interface: "ether1",
+      progress_file: "cmr.txt",
+      append: true,
+      as_value: true,
+    };
+    const confirm_target = `/${action.slice(1).replaceAll("/", " ")} interface=ether1 once proplist=state,error file=cmr.txt append`;
+    expect(
+      await run(name, { request, confirm_target: confirm_target.replace(" append", "") }),
+    ).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1");
+    expect(await run(name, { request })).toContain(`Confirm ${confirm_target}`);
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("saved:84")
+      .mockResolvedValueOnce("sample");
+    expect(JSON.parse(z.string().parse(await run(name, { request, confirm_target })))).toEqual({
+      file: "cmr.txt",
+      sample_only: true,
+      verified: false,
+    });
+    expect(command.mock.calls.at(-2)?.[0]).toContain(confirm_target);
+    const check = command.mock.calls.at(-1)?.[0];
+    expect(check).toContain(":local start 84;");
+    expect(check).toContain("($sz-$start)<=2048");
+    expect(check).not.toContain(":put $metric");
+  },
+);
+
 test("disk reads bind the complete test options to confirmation and forbid writes", async () => {
   const name = "run_routeros_hardware_task";
   const disk_test = {

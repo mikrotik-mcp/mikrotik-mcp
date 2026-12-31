@@ -36,7 +36,13 @@ import {
   hasMonitorOptions,
   monitorJSON,
 } from "./_monitor";
-import { diagnosticPath, saveDiagnosticFile, writeDiagnosticFile } from "./_diagnostic-file";
+import {
+  diagnosticPath,
+  saveDiagnosticFile,
+  writeDiagnosticFile,
+  privateSample,
+  progressFileCommand,
+} from "./_diagnostic-file";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -1488,6 +1494,15 @@ const cmrPort = z.string().regex(/^[A-Za-z0-9._-]{1,63}$/);
 const cmrColumns = summaryFields["/cmr/client"]!.values.split(" ");
 const cmrPush = z.strictObject({
   action: z.enum(["/cmr/push-button", "/cmr/client/push-button"]),
+  progress_file: diagnosticPath
+    .optional()
+    .describe(
+      "Private .txt pairing sample. Review the exact file and selected peer fields in the preview.",
+    ),
+  append: z
+    .boolean()
+    .optional()
+    .describe("Append to an existing progress_file. Confirm the full preview."),
   interface: z
     .union([cmrPort, z.array(cmrPort).min(1).max(16)])
     .describe(
@@ -1509,6 +1524,7 @@ async function pushCmrButton(
   ctx: ToolContext,
 ) {
   const names = Array.isArray(r.interface) ? r.interface : [r.interface];
+  if (!r.progress_file && r.append !== undefined) return "Error: append requires progress_file.";
   if (new Set(names).size !== names.length) return "Error: Duplicate CMR interface.";
   if (r.proplist && new Set(r.proplist).size !== r.proplist.length)
     return "Error: Select distinct pairing columns.";
@@ -1517,7 +1533,11 @@ async function pushCmrButton(
   const timing = monitorTiming(r.duration, r.interval, r.freeze_frame_interval);
   if (typeof timing === "string") return timing;
   const columns = r.proplist ?? ["state", "error"];
-  const fields = r.as_value && !columns.includes("error") ? [...columns, "error"] : columns;
+  const fields = r.progress_file
+    ? [...new Set([...columns, "state", "error"])]
+    : r.as_value && !columns.includes("error")
+      ? [...columns, "error"]
+      : columns;
   const cmd = new Cmd(cliMenu(r.action))
     .set("interface", names.join(","))
     .raw(r.duration ? undefined : "once")
@@ -1525,9 +1545,11 @@ async function pushCmrButton(
     .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
     .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
     .raw(r.without_paging ? "without-paging" : undefined)
-    .raw(r.as_value ? "as-value" : undefined)
-    .opt("proplist", hasMonitorOptions(r) ? fields.join(",") : undefined);
-  const simple = !Array.isArray(r.interface) && !hasMonitorOptions(r);
+    .raw(r.as_value && !r.progress_file ? "as-value" : undefined)
+    .opt("proplist", r.progress_file || hasMonitorOptions(r) ? fields.join(",") : undefined);
+  // Bind the file switches in the preview before checking confirmation.
+  const log = r.progress_file && progressFileCommand(cmd, r.progress_file, r.append);
+  const simple = !log && !Array.isArray(r.interface) && !hasMonitorOptions(r);
   const target = simple ? `${r.action} ${names[0]}` : cmd.build();
   if (confirmation !== undefined && confirmation !== target)
     return "Error: Confirm the exact CMR target.";
@@ -1544,6 +1566,8 @@ async function pushCmrButton(
       return "Error: Expected one named interface. For interface lists supply an array and review membership.";
   }
   if (!confirmation) return `Preview only. ${cmd.build()}. Confirm ${target}`;
+  if (log && r.progress_file)
+    return privateSample(log, ctx, r.progress_file, "pairing", r.as_value);
   const raw = await executeMikrotikCommand(r.as_value ? cmd.jsonResult(true) : cmd.build(), ctx, {
     maxMs: 30000,
   });

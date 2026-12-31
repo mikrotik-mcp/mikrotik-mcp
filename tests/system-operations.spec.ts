@@ -218,6 +218,39 @@ test("CHR ID changes require a never-licensed free instance and a matching ID", 
   expect(await run("manage_chr_license", input)).toContain("submitted");
   expect(command.mock.calls.at(-1)?.[0]).toBe("/system license generate-new-id");
 });
+test("CHR renewal requires separate log consent and never retries a rejected sample", async () => {
+  const request = {
+    action: "renew",
+    account: "lab@example.org",
+    password: "PRIVATE",
+    level: "p1",
+    progress_file: "license.txt",
+    once: true,
+    as_value: true,
+  };
+  const renew = (confirm_file: string) =>
+    run("manage_chr_license", {
+      system_id: "abc123",
+      confirm_target: "renew abc123 p1",
+      request: { ...request, confirm_file },
+    });
+  expect(await renew("license.txt append")).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const log = (reply: string) =>
+    command
+      .mockResolvedValueOnce('{"system-id":"abc123","level":"free"}')
+      .mockResolvedValueOnce("saved:0")
+      .mockResolvedValueOnce(reply);
+  log("sample");
+  expect(await renew("license.txt")).toBe(
+    '{"file":"license.txt","sample_only":true,"verified":false}',
+  );
+  expect(command.mock.calls.at(-2)?.[0]).toContain("level=p1 once file=license.txt");
+  log("rejected");
+  expect(await renew("license.txt")).toMatch(/^Error: Progress unconfirmed/);
+  expect(command.mock.calls.filter(([cmd]) => cmd.includes("PRIVATE"))).toHaveLength(2);
+});
+
 test("CHR renewal returns only status after confirming the ID and level", async () => {
   const base = { system_id: "abc123", confirm_target: "renew abc123 p1" };
   const request = { action: "renew", account: "lab@example.org", password: "PRIVATE", level: "p1" };

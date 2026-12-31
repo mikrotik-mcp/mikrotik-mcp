@@ -929,6 +929,31 @@ test("fixed read commands advertise only public fields and their native switches
 });
 
 test.each([
+  ["/cmr/client", "push-button", "manage_cmr_operation", "request.", "confirm_target"],
+  ["/cmr", "push-button", "manage_cmr_operation", "request.", "confirm_target"],
+  ["/system/license", "renew", "manage_chr_license", "request.", "request.confirm_file"],
+  ["/interface/lte/esim", "provision", "provision_lte_profile", "", "confirm_file"],
+])(
+  "discover %s %s private progress logs offline",
+  async (menu, operation, tool, prefix, confirmation) => {
+    const doc = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation })),
+    );
+    expect(doc.file_output).toEqual({
+      tool,
+      input_key: `${prefix}progress_file`,
+      append_key: `${prefix}append`,
+      confirmation,
+      sample_only: true,
+    });
+    expect(bindings(`${menu}/${operation}`, [])[0]?.fields).toEqual(
+      expect.arrayContaining(["file", "append"]),
+    );
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
   ["/system/package/update", "download", "firmware_stage"],
   ["/system/package/update", "install", "firmware_upgrade"],
   ["/system/device-mode", "update", "update_device_mode_features"],

@@ -23,6 +23,13 @@ import {
   packageCommand,
 } from "./_update-check";
 import { hasMonitorOptions } from "./_monitor";
+import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
+import {
+  privateSampleOptions,
+  privateSample,
+  progressFileCommand,
+  progressLogError,
+} from "./_diagnostic-file";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import {
@@ -904,6 +911,7 @@ export const systemTools: ToolModule = [
         z.strictObject({
           action: z.literal("renew"),
           ...progressOptions,
+          ...privateSampleOptions,
           account: z.string().trim().min(1).max(254),
           password: z.string().min(1).max(512),
           level: z.enum(["p1", "p10", "p-unlimited"]),
@@ -930,28 +938,59 @@ export const systemTools: ToolModule = [
             .set("password", r.password)
             .set("level", r.level);
       if (!init) {
-        const invalid = applyProgress(cmd, r);
+        const invalid =
+          progressLogError(r) ??
+          (r.progress_file
+            ? await applyFileProgress(
+                cmd,
+                { ...r, as_value: undefined },
+                "/system/license/renew",
+                ctx,
+              )
+            : applyProgress(cmd, r));
         if (invalid) return invalid;
       }
-      const read = new Cmd("/system license print as-value").jsonResult(true);
       try {
+        const legacy = !init && (await isRouterOS6(ctx));
+        const fields = ["system-id", "level"];
+        const read = legacy
+          ? new Cmd(":local row [/system license print as-value];")
+              .raw(legacyProjection(fields))
+              .build()
+          : new Cmd("/system license print as-value").jsonResult(true);
         const raw = await executeMikrotikCommand(read, ctx);
         const status = z
           .object({ "system-id": z.string(), level: z.string().min(1) })
-          .parse(JSON.parse(raw));
+          .parse(legacy ? legacyRows(raw, fields)[0] : JSON.parse(raw));
         if (status["system-id"] !== a.system_id) return "Error: CHR ID changed or unavailable.";
         if (init && (status.level.toLowerCase() !== "free" || !r.never_licensed_clone))
           return "Error: Only a new free CHR clone is eligible.";
+        if (!init && r.progress_file)
+          return privateSample(
+            progressFileCommand(cmd, r.progress_file, r.append),
+            ctx,
+            r.progress_file,
+            "renew",
+            r.as_value,
+          );
+        const json = !init && r.as_value;
         const result = await executeMikrotikCommand(
-          !init && r.as_value ? cmd.jsonResult(true) : cmd.build(),
+          !json
+            ? cmd.build()
+            : legacy
+              ? new Cmd(`:local row [${cmd.build()}];`).raw(legacyProjection(["status"])).build()
+              : cmd.jsonResult(true),
           ctx,
           { maxMs: 60000 },
         );
         const failure =
           "Error: License request rejected or unconfirmed. Verify account status before retrying.";
         if (looksLikeError(result) || rejectedProgress(result)) return failure;
-        if (!init && hasMonitorOptions(r))
-          return progressResult(result, r, "status", failure, ["status"], [r.account, r.password]);
+        if (!init && hasMonitorOptions(r)) {
+          const output =
+            legacy && json ? JSON.stringify(legacyRows(result, ["status"])[0]) : result;
+          return progressResult(output, r, "status", failure, ["status"], [r.account, r.password]);
+        }
         return "Request submitted. Inspect get_license and the account before any retry.";
       } catch {
         return "Error: CHR request unconfirmed. Verify license and account status before retrying.";

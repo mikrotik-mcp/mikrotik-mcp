@@ -247,6 +247,15 @@ export const confirmedLogOptions = {
     .describe("Repeat progress_file exactly. For append add a space and append."),
 };
 
+export const privateSampleOptions = {
+  ...confirmedLogOptions,
+  progress_file: diagnosticPath
+    .optional()
+    .describe(
+      "Private .txt progress sample on this router. Confirm with confirm_file. The receipt cannot verify completion.",
+    ),
+};
+
 /** Require a distinct acknowledgement before writing a private progress log. */
 export function progressLogError(a: z.infer<z.ZodObject<typeof confirmedLogOptions>>) {
   if (!a.progress_file) {
@@ -278,6 +287,32 @@ export async function certificateLog(
   return ["done", "pending", "working", "failed", "migration"].includes(progress) ? progress : "";
 }
 
+/** Confirm a new pairing, provisioning or renewal sample without returning account or subscriber data. */
+export async function privateSample(
+  request: Cmd,
+  ctx: ToolContext,
+  file: string,
+  kind: "pairing" | "provision" | "renew",
+  asValue?: boolean,
+) {
+  try {
+    const receipt = (
+      await executeMikrotikCommand(request.build(), ctx, {
+        maxMs: kind === "pairing" ? 30000 : 60000,
+      })
+    ).trim();
+    if (receipt === "guard")
+      return "Error: Check the log directory and append mode. No operation requested.";
+    if ((await readFileProgress(file, receipt, ctx, kind)) === "sample")
+      return asValue
+        ? JSON.stringify({ file, sample_only: true, verified: false })
+        : "Private progress sample saved. Verify the operation separately before retrying.";
+  } catch {
+    // Transport errors can echo the command, including a one-time code or account credentials.
+  }
+  return "Error: Progress unconfirmed. Verify the operation and private log before retrying.";
+}
+
 /** Read the final progress line only from this request, without exposing profile data or earlier entries. */
 export async function readFileProgress(
   file: string,
@@ -288,6 +323,9 @@ export async function readFileProgress(
     | "certificate"
     | "device-mode"
     | "cloud"
+    | "pairing"
+    | "provision"
+    | "renew"
     | "throughput"
     | "ping-speed" = "transfer",
 ) {
@@ -301,18 +339,35 @@ export async function readFileProgress(
     "^ *(status: [0-9]+ / [0-9]+ [(][0-9]+%[)]|progress: (config 'ovpn-import[0-9]+' (was imported successfully|import completed with warnings(, please see system log)?)|ovpn client configuration 'client[0-9]+[.]ovpn' file exported)) *$",
   );
   const sample = kind === "throughput" || kind === "ping-speed";
+  const privateStatus = kind === "pairing" || kind === "provision" || kind === "renew";
   const data =
-    (sample || kind === "certificate" || kind === "cloud") && (await isRouterOS6(ctx))
+    (sample || kind === "certificate" || kind === "cloud" || kind === "renew") &&
+    (await isRouterOS6(ctx))
       ? "[:pick [/file get $rows contents] $start $sz]"
       : `([${read.build()}]->"data")`;
   const cloudStatus = quoted("^ *status: (working[.][.][.]|finished) *$");
-  const metric = kind === "ping-speed" ? "^ *(current|average):" : "^ *status:";
+  const metric =
+    kind === "ping-speed"
+      ? "^ *(current|average):"
+      : kind === "pairing"
+        ? "^ *state:"
+        : "^ *status:";
+  const accepted = quoted(
+    kind === "pairing"
+      ? "^ *state: (server discovery|client discovery|pairing|paired|waiting for confirmation) *$"
+      : "^ *status: (connecting|contacting|downloading|provisioning|installing|working[.][.][.]|in progress|completed|finished|done) *$",
+  );
   const verify = new Cmd(`:local rows [${rows.build()}];`)
-    .raw(`:if ([:len $rows]=1) do={ :local sz [/file get $rows size]; :if ($sz>${before}) do={`)
-    .raw(`:local start ${before}; :if (($sz-$start)>2048) do={ :set start ($sz-2048) };`)
+    .raw(`:if ([:len $rows]=1) do={ :local sz [/file get $rows size]; :local start ${before};`)
+    // A truncated private sample can hide a rejection before the last status.
+    .raw(
+      privateStatus
+        ? ":if (($sz>$start) and (($sz-$start)<=2048)) do={"
+        : ":if ($sz>$start) do={ :if (($sz-$start)>2048) do={ :set start ($sz-2048) };",
+    )
     .raw(`:local body ${data}; :local last "";`)
-    .raw(kind === "cloud" ? ":local rejected false;" : undefined)
-    .raw(sample ? ':local metric "";' : undefined)
+    .raw(kind === "cloud" || privateStatus ? ":local rejected false;" : undefined)
+    .raw(sample || privateStatus ? ':local metric "";' : undefined)
     .raw(
       ':local pos [:find $body "\\n"]; :while ([:typeof $pos]="num") do={ :if ($pos>0) do={ :set last [:pick $body 0 $pos];',
     )
@@ -321,10 +376,23 @@ export async function readFileProgress(
         ? `:if (($last~"^ *status:") and !($last~${cloudStatus})) do={ :set rejected true }`
         : undefined,
     )
-    .raw(sample ? `:if ($last~${quoted(metric)}) do={ :set metric $last }` : undefined)
+    .raw(
+      privateStatus
+        ? `:if (($last~"^ *error: *[^ ]") or (($last~${quoted(metric)}) and !($last~${accepted}))) do={ :set rejected true };`
+        : undefined,
+    )
+    .raw(
+      sample || privateStatus
+        ? `:if ($last~${quoted(metric)}) do={ :set metric $last }`
+        : undefined,
+    )
     .raw('}; :set body [:pick $body ($pos+1) [:len $body]]; :set pos [:find $body "\\n"] };')
     .raw(":if ([:len $body]=0) do={");
-  if (sample) {
+  if (privateStatus) {
+    verify.raw(
+      ':if ($rejected) do={ :put "rejected" } else={ :if ([:len $metric]>0) do={ :put "sample" } }',
+    );
+  } else if (sample) {
     const allowed =
       kind === "ping-speed"
         ? "^ *(current|average): [0-9.]+[kKMGT]?bps *$"

@@ -128,6 +128,42 @@ test("eSIM ID reads only the native eid and projects a four digit suffix", async
   expect(await run("inspect_lte_modem", input)).toMatch(/^Error/);
 });
 
+test("check provisioning log support and destination before spending a carrier code", async () => {
+  const input = {
+    id: "*A",
+    confirm_modem: "*A",
+    activation_secret: "PRIVATE",
+    progress_file: "lte.txt",
+    append: true,
+    once: true,
+  };
+  const provision = (confirm_file: string) =>
+    run("provision_lte_profile", { ...input, confirm_file });
+  expect(await provision("lte.txt")).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const inspect = (keys: string[]) =>
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(
+        ["self provision cmd", ...keys.map((k) => `child ${k} arg`)].join("\n"),
+      );
+  const flags = ["interface", "activation-code", "file", "append", "once"];
+  inspect([...flags, "switch"]);
+  expect(await provision("lte.txt append")).toContain("No carrier code submitted");
+  expect(JSON.stringify(command.mock.calls)).not.toContain("PRIVATE");
+  const supported = [...flags, "activate", "proplist"];
+  inspect(supported).mockResolvedValueOnce("saved:84").mockResolvedValueOnce("sample");
+  expect(await provision("lte.txt append")).toContain("sample saved");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(
+    "activate=no once proplist=status file=lte.txt append",
+  );
+  inspect(supported).mockRejectedValueOnce(new Error("PRIVATE"));
+  const failure = await provision("lte.txt append");
+  expect(failure).toMatch(/^Error: Progress unconfirmed/);
+  expect(failure).not.toContain("PRIVATE");
+  expect(command.mock.calls.filter(([cmd]) => cmd.includes("PRIVATE"))).toHaveLength(2);
+});
+
 test("provisioning checks hidden status, masks identifiers and never replays a carrier token", async () => {
   const name = "provision_lte_profile";
   const base = {

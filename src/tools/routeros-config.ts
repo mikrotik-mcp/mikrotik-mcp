@@ -8794,7 +8794,7 @@ export const routerConfigTools: ToolModule = [
       const fixed = fixedReadFields[path];
       const cloudBackup = a.menu === "/system/backup/cloud" && !!fixed;
       const certificateLog = a.menu === "/certificate" && fixed?.values === "progress";
-      const certificatePrefix = fixed?.action === "create" ? "request." : "";
+      const renewal = path === "/system/license/renew";
       const ovpnTransfer = fixed?.action === "ovpn-import" || fixed?.action === "ovpn-export";
       const transfer =
         a.menu === "/system/package/update" &&
@@ -8843,7 +8843,9 @@ export const routerConfigTools: ToolModule = [
       const installation = summary?.operation === "check-installation";
       const hardware = dedicatedOperations.get(path) === "run_routeros_hardware_task" && !!summary;
       const mesh = summary?.operation === "traceroute";
-      const pairing = !!peerFields || summary?.operation === "push-button";
+      const pushButton = summary?.operation === "push-button";
+      const pairing = !!peerFields || pushButton;
+      const progressPrefix = fixed?.action === "create" || renewal || pushButton ? "request." : "";
       const fixedOutput = !!fixed || installation || (diagnostic && !diagnostic.durationMs);
       const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
       const member =
@@ -9042,7 +9044,7 @@ export const routerConfigTools: ToolModule = [
             : "Pairing grants access. Review one device ID or verify request.labels membership and omit credentials and ID.";
       else if (pairing)
         guidance =
-          "Physical pairing can grant access. Review every selected interface before confirming.";
+          "Physical pairing can grant access. Review every selected interface and private log in the full preview. A discovery sample cannot confirm pairing.";
       else if (summary?.operation === "firmware-upgrade")
         guidance =
           "Keep upgrade=false for a version check. Review the source and verify backups before installing.";
@@ -9079,12 +9081,12 @@ export const routerConfigTools: ToolModule = [
             : fixed.values === ".id"
               ? "Confirm the exact operation. Check the returned local record and its issuance status."
               : "Signing and CSR generation can continue after sampling ends. Check the certificate store or CSR files before retrying.";
-      else if (path === "/system/license/renew")
+      else if (renewal)
         guidance =
           "Confirm the current system ID and license level. Check the account before retrying.";
       else if (provisioning)
         guidance =
-          "Carrier codes may be single-use. Confirm the modem and activation choices. ICCID is masked. Never retry automatically.";
+          "Carrier codes may be single-use. Confirm the modem and activation choices. Private files store selected identifiers unmasked. Never retry automatically.";
       else if (modemRead)
         guidance =
           a.operation === "esim-id"
@@ -9151,12 +9153,17 @@ export const routerConfigTools: ToolModule = [
                   confirmation: "confirm_file",
                   immediate_only: true,
                 }
-              : certificateLog || throughput || path === "/system/device-mode/update"
+              : certificateLog ||
+                  throughput ||
+                  renewal ||
+                  pushButton ||
+                  provisioning ||
+                  path === "/system/device-mode/update"
                 ? {
                     tool: dedicatedOperations.get(path),
-                    input_key: `${certificatePrefix}progress_file`,
-                    append_key: `${certificatePrefix}append`,
-                    confirmation: `${certificatePrefix}confirm_file`,
+                    input_key: `${progressPrefix}progress_file`,
+                    append_key: `${progressPrefix}append`,
+                    confirmation: pushButton ? "confirm_target" : `${progressPrefix}confirm_file`,
                     ...(certificateLog
                       ? { legacy_only: a.operation === "enable-ssl-certificate" }
                       : { sample_only: true }),

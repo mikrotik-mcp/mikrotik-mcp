@@ -58,6 +58,21 @@
               "description": "Return a JSON progress sample. Confirm the outcome separately before retrying.",
               "type": "boolean"
             },
+            "progress_file": {
+              "description": "Private .txt progress sample on this router. Confirm with confirm_file. The receipt cannot verify completion.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+            },
+            "append": {
+              "description": "Append to an existing progress_file.",
+              "type": "boolean"
+            },
+            "confirm_file": {
+              "description": "Repeat progress_file exactly. For append add a space and append.",
+              "type": "string"
+            },
             "account": {
               "type": "string",
               "minLength": 1,

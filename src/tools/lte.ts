@@ -22,7 +22,13 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { modemDiagnostic, mtuBytes, interfaceName } from "../core/schema";
-import { prepareRename } from "./_checked-write";
+import { inspectArguments, prepareRename } from "./_checked-write";
+import {
+  privateSampleOptions,
+  privateSample,
+  progressFileCommand,
+  progressLogError,
+} from "./_diagnostic-file";
 import { routerOSVersion } from "../core/routeros-v6";
 
 // Only support the LTE manual's cell selection and band configuration forms.
@@ -485,6 +491,7 @@ export const lteTools: ToolModule = [
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       activation_secret: z.string().min(1).max(2048).optional(),
+      ...privateSampleOptions,
       sm_dp_plus: z.hostname().max(253).optional().describe("Carrier SM-DP+ server hostname."),
       matching_id: z
         .string()
@@ -522,7 +529,7 @@ export const lteTools: ToolModule = [
         .max(4)
         .optional()
         .describe(
-          "Distinct progress columns. ICCID is masked and status is checked even if omitted.",
+          "Distinct progress columns. Responses mask ICCID. Private files store the selected columns unmasked. Status is always checked.",
         ),
       confirm_modem: z
         .string()
@@ -540,6 +547,8 @@ export const lteTools: ToolModule = [
       )
         return "Error: Supply the full carrier code or the server hostname and matching ID, never both.";
       if (a.once && a.interval) return "Error: Choose one sample or an interval.";
+      const logError = progressLogError(a);
+      if (logError) return logError;
       if (a.proplist && new Set(a.proplist).size !== a.proplist.length)
         return "Error: Choose distinct progress columns.";
       const timing = monitorTiming(undefined, a.interval, a.freeze_frame_interval);
@@ -553,6 +562,33 @@ export const lteTools: ToolModule = [
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: LTE modem not found.";
       try {
+        const version = await routerOSVersion(ctx.device);
+        if (
+          a.progress_file ||
+          (version && (version.major < 7 || (version.major === 7 && version.minor < 25)))
+        ) {
+          const args = await inspectArguments("/interface/lte/esim/provision", ctx, true).catch(
+            () => undefined,
+          );
+          const required = [
+            "activate",
+            "proplist",
+            "interface",
+            ...(a.activation_secret ? ["activation-code"] : ["sm-dp-plus", "matching-id"]),
+          ];
+          if (a.progress_file) required.push("file");
+          if (a.append) required.push("append");
+          if (a.sm_dp_plus_oid) required.push("sm-dp-plus-oid");
+          if (a.confirmation_secret) required.push("confirmation-code");
+          if (a.force_confirmation !== undefined) required.push("force-confirmation");
+          if (a.freeze_frame_interval) required.push("freeze-frame-interval");
+          if (a.once) required.push("once");
+          if (a.interval) required.push("interval");
+          if (a.without_paging) required.push("without-paging");
+          if (!a.progress_file && (a.as_value || a.proplist)) required.push("as-value");
+          if (!args || required.some((key) => !args.has(key)))
+            return "Error: Provisioning options unavailable. No carrier code submitted.";
+        }
         const selected = a.proplist ?? ["status"];
         // Request a structured receipt for projection without submitting the carrier code twice.
         const structured = a.as_value || !!a.proplist;
@@ -569,8 +605,16 @@ export const lteTools: ToolModule = [
           .opt("interval", timing.stepMs && `${timing.stepMs}ms`)
           .opt("freeze-frame-interval", timing.refreshMs && `${timing.refreshMs}ms`)
           .raw(a.without_paging ? "without-paging" : undefined)
-          .raw(structured ? "as-value" : undefined)
+          .raw(structured && !a.progress_file ? "as-value" : undefined)
           .set("proplist", [...new Set([...selected, "status"])].join(","));
+        if (a.progress_file)
+          return privateSample(
+            progressFileCommand(cmd, a.progress_file, a.append),
+            ctx,
+            a.progress_file,
+            "provision",
+            a.as_value,
+          );
         const result = await executeMikrotikCommand(
           structured ? cmd.jsonResult(true) : cmd.build(),
           ctx,

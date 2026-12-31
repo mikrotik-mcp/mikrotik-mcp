@@ -217,7 +217,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/device-mode/update":
     "mode flagged flagging-enabled scheduler socks fetch pptp l2tp bandwidth-test traffic-gen sniffer ipsec romon proxy hotspot smb email zerotier container install-any-version partitions routerboard activation-timeout once duration interval freeze-frame-interval as-value without-paging file append",
   "/system/license/renew":
-    "account password level once duration interval freeze-frame-interval as-value without-paging",
+    "account password level once duration interval freeze-frame-interval as-value without-paging file append",
   "/system/logging/action/clear": "action as-value",
   "/system/package/apply-changes": "ignore-missing",
   "/system/check-installation":
@@ -306,7 +306,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/lte/esim/refresh-profile-list": "interface",
   "/interface/lte/esim/send-notifications": "interface",
   "/interface/lte/esim/provision":
-    "interface activation-code activate sm-dp-plus matching-id confirmation-code sm-dp-plus-oid force-confirmation once interval freeze-frame-interval as-value without-paging proplist",
+    "interface activation-code activate sm-dp-plus matching-id confirmation-code sm-dp-plus-oid force-confirmation once interval freeze-frame-interval as-value without-paging proplist file append",
   "/system/backup/cloud/upload-file":
     "action name replace src-file password once duration interval freeze-frame-interval as-value without-paging file append",
   "/system/backup/cloud/download-file":
@@ -365,7 +365,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/cmr/device/pair":
     "numbers labels username password duration proplist as-value freeze-frame-interval without-paging",
   "/cmr/client/push-button":
-    "interface once duration interval freeze-frame-interval proplist without-paging as-value",
+    "interface once duration interval freeze-frame-interval proplist without-paging as-value file append",
   "/cmr/device/reboot": "numbers labels",
   "/cmr/device/run-script":
     "numbers script labels order strategy fail-policy timeout duration proplist as-value",
@@ -374,7 +374,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/cmr/layout/add-devices": "numbers devices labels",
   "/cmr/layout/rebuild-links": "numbers devices labels",
   "/cmr/push-button":
-    "interface once duration interval freeze-frame-interval proplist without-paging as-value",
+    "interface once duration interval freeze-frame-interval proplist without-paging as-value file append",
   "/cmr/upgrade/job/run-next": "number",
   "/cmr/upgrade/job/show-devices": "number",
   "/cmr/upgrade/show-devices": "number only-upgradable",
