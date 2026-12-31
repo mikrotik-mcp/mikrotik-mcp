@@ -222,6 +222,8 @@ For CAPsMAN, use the stable interface ID and repeat the action and ID in `confir
 
 Each scan accepts `rounds` (1–30 within the duration), `without_paging`, `proplist` and `as_value` for JSON on RouterOS 7. Use `save_file` only to retain a native report. Choose a new filename stem and append it to the CAPsMAN confirmation. The tool checks the prefix before and after the scan. Native files may contain network identifiers. Check the router before retrying after a disconnect.
 
+For [WiFi spectral scans](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/spectral-scan/), give `peak_hold_duration` in seconds from 0.1 to 4294967.295 in millisecond steps. Legacy wireless accepts 10..10000 samples. Its [spectral scan](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/spectral-scan/) takes 0..200 buckets and spectral history accepts 0..4294967295.
+
 CHR with the wireless package confirmed the command syntax and column names on 7.17.2, 7.25.3 and 7.26rc4. Measuring signal and verifying native reports require a compatible physical radio.
 
 ### Check legacy Wireless counters
@@ -1448,6 +1450,8 @@ Use `enable_disk_self_encryption` only for physical drives. On CHR 7.26rc4, sett
 
 ## Disk sizes
 
+For [disk](https://manual.mikrotik.com/docs/cli-reference/disk/) partitions use numbers 1..128. RAID device counts start at 1 and member positions start at 0. Check the role names supported by the installed storage package. CHR 7.17.2 accepts `unspecified`, while 7.25.3 and 7.26rc4 accept `spare`.
+
 For `add_disk` and `set_disk`, use an integer byte count or an exact size. `4M` and `4MB` mean 4,000,000 bytes. `4MiB` means 4,194,304 bytes. Pass counts above 9,007,199,254,740,991 as strings. Fractional bytes are rejected.
 
 Use `tmpfs_max_size` for a RAM folder and `ramdisk_size` for a RAM block device. Both tools check the saved size. The [disk reference](https://manual.mikrotik.com/docs/cli-reference/disk/) describes 16 KiB alignment for RAM disks. On x86 CHR 7.26rc4, a request for `4M` rounded up to 4,063,232 bytes on a 64 KiB boundary. Check the returned byte count before using the disk.
@@ -2554,6 +2558,8 @@ On the server, [make-static](https://manual.mikrotik.com/docs/cli-reference/ip/d
 
 ## Reset a DHCP client, server or alert
 
+For [IPv4 DHCP servers](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/), use `client_mac_limit` on creation and `client-mac-limit` on edit or reset. Use `unlimited` to remove the cap. Zero is a separate stored value. All four CHR versions stored 2147483648 as 2147483647, so the tools reject higher values.
+
 Use `reset_routeros_properties` for `/ip/dhcp-client`, `/ipv6/dhcp-client`, `/ip/dhcp-server`, `/ipv6/dhcp-server` or `/ip/dhcp-server/alert`. Read the static row first. Supply its stable `id` and specify `interface` and `disabled` explicitly. Both servers and the IPv4 client require a name because a reset can erase it.
 
 For example, preview a staged [DHCPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/) reset with the following arguments. Replace the ID and interface with values from the device.
@@ -2911,6 +2917,8 @@ For [DHCP clients, servers and relays](https://manual.mikrotik.com/docs/network-
 | IPv4 relay  | `list_ip_dhcp_relays`    | `{"interface_filter":"bridge","disabled":"no","print_mode":"brief"}`                       |
 | IPv6 relay  | `list_ipv6_dhcp_relays`  | `{"exact_name":"uplink","invalid":true,"print_mode":"detail"}`                             |
 
+On RouterOS 7 before 7.25, the DHCP service tools check which public columns the device supports before listing rows or verifying writes. A single unsupported column can hide a successful write. If verification fails, check the returned ID before creating another row.
+
 For [DHCP servers](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/), [relays](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/) and [alerts](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/alert/), specify the complete interface name when creating, copying or moving a row. Check the stable ID after a change. Server detail reads omit lease and binding scripts. When using `setup_dhcp_server`, check the preview first. Direct setup requires an address on that exact interface and verifies the assigned interface and pool before enabling the server.
 
 Use the complete interface name with the [IPv4 client](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/) and [IPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/) tools, including add and copy destinations. The DHCPv6 `client_id` also accepts a stable row ID such as `*A`. When changing a client, refresh the list if the tool cannot identify one row. Detail reads omit scripts and reconfiguration keys.
@@ -3038,6 +3046,7 @@ Use `ap` or `sta`, omit both mode options for the default, or use `unset_mode=tr
   - Temperature is in °C, battery level in percent, voltage in volts, acceleration in g, signal strength in dBm and uptime in seconds. Clients that previously scaled raw `as-value` readings should remove that conversion.
 - `read_modbus_holding_registers` reads one through eight registers. Match the instrument's register map, unit and transport before a read.
   - For TCP, supply `ip`, `unit`, `register` and `count`. Include a non-default port in `confirm_target`, for example `tcp 192.0.2.1:1502 1 8192 1`.
+  - [Modbus settings](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/) accept `rx-switch-offset` from -100 to 100 microseconds and `interframe-gap` from 0 to 1000 milliseconds. A single RTU read accepts a signed 32-bit `rx_switch_offset_us` on supported versions.
   - For [serial RTU](https://manual.mikrotik.com/docs/cli-reference/iot/modbus/transceive/), `register=8192` and `count=1` can also be expressed as `data="20000001"` or `values=[32,0,0,1]`. The two words are big-endian. Confirm `rtu 1 8192 1` for unit 1. Only function 3 is accepted. Conflicting ranges are rejected before contacting the router.
   - `as_value=true` returns JSON on routers with `:serialize` support. The returned `values` are 16-bit register readings. Their count must match the request.
 - `test_lora_lab_transmitter` requests one fixed marker on a shielded bench. Confirm the approved channel and RF setup with the operator. Verify actual reception separately.

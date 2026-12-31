@@ -68,10 +68,11 @@
         },
         {
           "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
+          "minimum": 0,
+          "maximum": 2147483647
         }
-      ]
+      ],
+      "description": "Use 0..2147483647 leases per client MAC or unlimited."
     },
     "name": {
       "description": "RouterOS generates a name if omitted. Required on copy.",

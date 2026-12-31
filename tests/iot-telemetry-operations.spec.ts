@@ -285,7 +285,7 @@ test("Modbus confirms custom TCP ports and keeps timing parameters on the right 
     unit: 1,
     register: 1,
     count: 2,
-    rx_switch_offset_us: 0,
+    rx_switch_offset_us: -101,
     confirm_target: "rtu 1 1 2",
   };
   expect(await run(name, { ...tcp, confirm_target: "tcp 192.0.2.1 1 1 2" })).toMatch(/^Error/);
@@ -302,7 +302,7 @@ test("Modbus confirms custom TCP ports and keeps timing parameters on the right 
   );
   expect(await run(name, rtu)).toContain("23,24");
   expect(command.mock.calls.at(-1)?.[0]).toBe(
-    "/iot modbus transceive address=1 function=3 data=00010002 rx-switch-offset=0",
+    "/iot modbus transceive address=1 function=3 data=00010002 rx-switch-offset=-101",
   );
 });
 

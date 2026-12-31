@@ -198,6 +198,10 @@ export function supportsTableFilter(
   return true;
 }
 
+// The CLI advertises uint32 but stores larger positive values as 2147483647.
+export const dhcpClientMacLimit = z
+  .union([z.literal("unlimited"), z.int().min(0).max(2147483647)])
+  .describe("Use 0..2147483647 leases per client MAC or unlimited.");
 export const dhcpLeaseTime = wholeSecondTimer("30m", 1);
 export const dhcp6LeaseTime = wholeSecondTimer("3d");
 export const dhcpBootpTime = wholeSecondTimer("lease-time")

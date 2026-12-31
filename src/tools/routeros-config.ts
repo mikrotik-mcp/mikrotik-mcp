@@ -228,6 +228,7 @@ import {
   dhcpPath,
   dhcpHooks,
   inspectArguments,
+  inspectFieldNames,
   pppQuotaWrite,
 } from "./_checked-write";
 import {
@@ -274,6 +275,7 @@ import {
   routeDistance,
   routerDateTime,
   eventScriptName,
+  dhcpClientMacLimit,
   dhcpLeaseTime,
   dhcp6LeaseTime,
   dhcpDelay,
@@ -1762,6 +1764,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .describe("Use RouterOS regular expression text. An empty string clears the expression."),
   },
   "/ip/dhcp-server": {
+    "client-mac-limit": numericField(dhcpClientMacLimit).describe(dhcpClientMacLimit.description!),
     "lease-time": scalarText(dhcpLeaseTime),
     "delay-threshold": scalarText(dhcpDelay),
     "bootp-lease-time": scalarText(dhcpBootpTime),
@@ -3562,8 +3565,8 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "hardware-port": z.string().trim().min(1),
       "tcp-port": portNumber(),
       timeout: z.int().min(10).max(10000),
-      "rx-switch-offset": z.int().nonnegative(),
-      "interframe-gap": z.int().nonnegative(),
+      "rx-switch-offset": z.int().min(-100).max(100),
+      "interframe-gap": z.int().min(0).max(1000),
       "disable-security-rules": z.literal(false),
       disabled: z.boolean(),
     })
@@ -9053,27 +9056,12 @@ export const routerConfigTools: ToolModule = [
       if (a.live && fixedOutput)
         return "Error: This diagnostic has no proplist completion. Use live=false for documented output fields.";
       if (a.live && (a.operation === "unset" || a.operation === "edit" || monitoring)) {
-        // Only completion lists the fields accepted by value-name and proplist.
-        const cmd = new Cmd("/console inspect")
-          .set("request", "completion")
-          .set("input", `${cli(a.menu)} ${a.operation} ${monitoring ? "proplist" : "value-name"}=`)
-          .raw("as-value")
-          .jsonResult(true);
         try {
-          const raw: unknown = JSON.parse(await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 }));
-          if (raw === null) return `Error: No ${a.operation} fields recognized on this target.`;
-          const rows = z
-            .array(z.object({ type: z.string(), completion: z.string().optional() }))
-            .parse(Array.isArray(raw) ? raw : [raw]);
-          available = new Set(
-            rows.flatMap((r) =>
-              r.type === "completion" &&
-              r.completion &&
-              /^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\/g)$/.test(r.completion)
-                ? [r.completion]
-                : [],
-            ),
+          available = await inspectFieldNames(
+            `${cli(a.menu)} ${a.operation} ${monitoring ? "proplist" : "value-name"}=`,
+            ctx,
           );
+
           if (!available.size) return `Error: No ${a.operation} fields recognized on this target.`;
         } catch {
           return `Error: Could not inspect target ${a.operation} fields.`;

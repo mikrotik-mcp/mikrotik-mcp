@@ -13,6 +13,7 @@ import { fingerprintOf } from "../core/approvals";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { isRouterOS6, legacyPrint, specialLoginPrint } from "../core/routeros-v6";
 import {
+  routerUint32,
   serialLatency,
   ntpKeyReference,
   watchdogAddress,
@@ -369,7 +370,7 @@ export const systemConfigTools: ToolModule = [
           "Port names cannot contain control characters.",
         )
         .describe("Exact port name from list_ports."),
-      channel: z.int().nonnegative().default(0).describe("Zero-based serial channel."),
+      channel: routerUint32.default(0).describe("Zero-based serial channel."),
       write: z
         .string()
         .min(1)

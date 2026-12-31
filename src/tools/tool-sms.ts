@@ -1,6 +1,7 @@
 /** SMS over an LTE/modem channel — `/tool sms`. */
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
+import { routerUint32 } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -52,7 +53,7 @@ export const smsTools: ToolModule = [
         .describe(
           "Comma-separated allowed senders with country codes. Omit to keep the current list. An empty string clears sender restrictions.",
         ),
-      channel: z.number().int().min(0).max(4294967295).optional(),
+      channel: routerUint32.optional(),
       sim_pin: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -116,7 +117,7 @@ export const smsTools: ToolModule = [
         .describe("Message class or USSD request"),
       status_report_request: z.boolean().optional().describe("Request a delivery status report"),
       smsc: z.string().optional().describe("SMS service center number"),
-      channel: z.number().int().min(0).optional(),
+      channel: routerUint32.optional(),
     },
     async handler(a, ctx) {
       ctx.info("Sending SMS through the router modem");

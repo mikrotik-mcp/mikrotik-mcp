@@ -58,6 +58,7 @@ import type { ToolContext } from "../core/context";
 import { parseKeyValues, parseRouterosDate } from "../core/routeros-parse";
 import {
   measurementTime,
+  routerUint32,
   wholeMillisecondTimer,
   modemDiagnostic,
   routerDateTime,
@@ -805,15 +806,17 @@ const signalInput = {
   data: z.enum(["avg", "min", "max"]).optional().describe("WiFi signal statistic per interval."),
   peak_mode: z.enum(["disabled", "avg", "max"]).optional().describe("WiFi spectral-scan only."),
   peak_hold_duration: z
-    .int()
-    .nonnegative()
+    .number()
+    .min(0.1)
+    .max(4294967.295)
+    .multipleOf(0.001)
     .optional()
     .describe("WiFi spectral-scan peak hold in seconds."),
   show_interference: z
     .boolean()
     .optional()
     .describe("Classify interference on WiFi or legacy spectral-scan."),
-  samples: z.int().positive().optional().describe("Legacy wireless samples per frequency."),
+  samples: z.int().min(10).max(10000).optional().describe("Legacy wireless samples per frequency."),
   average_samples: z
     .int()
     .positive()
@@ -826,7 +829,11 @@ const signalInput = {
     .describe(
       "Legacy history interference samples per frequency, only if advertised by the radio.",
     ),
-  buckets: z.int().positive().optional().describe("Legacy wireless frequency buckets."),
+  buckets: routerUint32
+    .optional()
+    .describe(
+      "Legacy wireless frequency buckets. Use 0..200 for spectral-scan or 0..4294967295 for spectral-history.",
+    ),
   peak_hold_time: measurementTime(0, 30000).describe(
     "Legacy spectral-scan peak hold from 0s to 30s.",
   ),
@@ -2942,6 +2949,12 @@ export const itemTools: ToolModule = [
           Number(options.range.split("-")[0]) < 2400)
       )
         return "Error: WiFi spectrum requires an increasing MHz range within 2400-7000.";
+      if (
+        action === "/interface/wireless/spectral-scan" &&
+        options.buckets !== undefined &&
+        options.buckets > 200
+      )
+        return "Error: Use 0..200 buckets for wireless spectral-scan.";
       if (options.value === "interference" && options.audible)
         return "Error: Interference classification cannot be played aloud.";
       const cmd = new Cmd(cliMenu(action))

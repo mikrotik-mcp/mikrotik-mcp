@@ -51,7 +51,7 @@ Send an SMS message via the device's LTE/modem interface (`/tool sms send`). Req
 | `type`                  | No       | Message class or USSD request `{"type":"string","enum":["class-1","class-0","ussd"]}`                                   |
 | `status_report_request` | No       | Request a delivery status report `{"type":"boolean"}`                                                                   |
 | `smsc`                  | No       | SMS service center number `{"type":"string"}`                                                                           |
-| `channel`               | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                             |
+| `channel`               | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                   |
 
 ## list_sms_inbox
 

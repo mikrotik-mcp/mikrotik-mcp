@@ -1105,7 +1105,7 @@ test("WiFi devel rejects incompatible options and unbound interfaces before samp
     { mode: "ap", unset_mode: true },
     { proplist: ["freq"] },
     { range: "2400-2500" },
-    { samples: 3 },
+    { samples: 10 },
     { confirm_target: "wrong" },
   ])
     expect(await spectrum(devel, opts)).toMatch(/^Error:/);
@@ -1127,7 +1127,7 @@ test("WiFi spectrum uses MHz endpoints, signal statistics and explicit projectio
       resolution: "1.25mhz",
       data: "min",
       peak_mode: "max",
-      peak_hold_duration: 5,
+      peak_hold_duration: 0.101,
       show_interference: false,
       duration: "2s",
       freeze_frame_interval: "20ms",
@@ -1136,7 +1136,7 @@ test("WiFi spectrum uses MHz endpoints, signal statistics and explicit projectio
     }),
   ).toBe('[{"freq":2412,"magn":-70}]');
   expect(command.mock.lastCall?.[0]).toBe(
-    ":put [:serialize to=json options=json.no-string-conversion value=[/interface wifi spectral-scan number=*2 duration=2s proplist=freq,magn range=2400-2500 resolution=1.25mhz data=min peak-mode=max peak-hold-duration=5 show-interference=no freeze-frame-interval=20ms as-value without-paging]]",
+    ":put [:serialize to=json options=json.no-string-conversion value=[/interface wifi spectral-scan number=*2 duration=2s proplist=freq,magn range=2400-2500 resolution=1.25mhz data=min peak-mode=max peak-hold-duration=0.101 show-interference=no freeze-frame-interval=20ms as-value without-paging]]",
   );
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("freq=5800");
   await spectrum(wifiHistory, {
@@ -1180,24 +1180,24 @@ test("legacy history and scan use separate controls and output columns", async (
   await spectrum(wirelessHistory, {
     range: "current-channel",
     samples: 10,
-    buckets: 8,
+    buckets: 4294967295,
     value: "interference",
     audible: false,
     interval: "20ms",
   });
   expect(command.mock.lastCall?.[0]).toBe(
-    "/interface wireless spectral-history number=*2 duration=3s proplist=freq,interference range=current-channel samples=10 buckets=8 value=interference audible=no interval=20ms",
+    "/interface wireless spectral-history number=*2 duration=3s proplist=freq,interference range=current-channel samples=10 buckets=4294967295 value=interference audible=no interval=20ms",
   );
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("signal -60");
   await spectrum(wirelessScan, {
     range: "2.4ghz",
     peak_hold_time: "30s",
     samples: 20,
-    buckets: 6,
+    buckets: 0,
     show_interference: true,
   });
   expect(command.mock.lastCall?.[0]).toContain(
-    "range=2.4ghz show-interference=yes samples=20 buckets=6 peak-hold-time=30s without-paging",
+    "range=2.4ghz show-interference=yes samples=20 buckets=0 peak-hold-time=30s without-paging",
   );
 });
 
@@ -1206,7 +1206,8 @@ test("spectrum options reject missing ranges, incompatible drivers and excessive
     [wifiScan, {}],
     [wifiHistory, { range: "current-channel" }],
     [wifiScan, { range: "2399-2401" }],
-    [wifiScan, { range: "2400-2500", samples: 5 }],
+    [wifiScan, { range: "2400-2500", samples: 10 }],
+    [wirelessScan, { buckets: 201 }],
     [wifiHistory, { range: "2400-2500", peak_mode: "max" }],
     [wirelessScan, { data: "min" }],
     [wirelessScan, { interval: "1s" }],
@@ -1223,8 +1224,13 @@ test("spectrum options reject missing ranges, incompatible drivers and excessive
     { range: "2400-2500;:put" },
     { duration: "0s" },
     { duration: "3001ms" },
-    { samples: 0 },
-    { buckets: 0 },
+    { samples: 9 },
+    { samples: 10001 },
+    { buckets: -1 },
+    { buckets: 4294967296 },
+    { peak_hold_duration: 0.099 },
+    { peak_hold_duration: 0.1001 },
+    { peak_hold_duration: 4294967.296 },
     { interval: "19ms" },
     { freeze_frame_interval: "30001ms" },
     { peak_hold_time: "31s" },

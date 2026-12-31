@@ -1,6 +1,7 @@
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
+  dhcpClientMacLimit,
   dhcpLeaseStatus,
   dhcpLeaseTime,
   dhcpBootpTime,
@@ -81,7 +82,7 @@ export const dhcpTools: ToolModule = [
       support_broadband_tr101: z.boolean().optional(),
       use_framed_as_classless: z.boolean().optional(),
 
-      client_mac_limit: z.union([z.literal("unlimited"), z.number().int().positive()]).optional(),
+      client_mac_limit: dhcpClientMacLimit.optional(),
 
       name: z
         .string()

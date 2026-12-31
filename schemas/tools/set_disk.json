@@ -50,8 +50,8 @@
     },
     "partition_number": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 128
     },
     "partition_offset": {
       "anyOf": [
@@ -173,8 +173,8 @@
     },
     "raid_device_count": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 4294967295
     },
     "raid_master": {
       "type": "string",
@@ -208,13 +208,14 @@
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         {
           "type": "string",
-          "const": "spare"
+          "enum": ["spare", "unspecified"]
         }
-      ]
+      ],
+      "description": "Zero-based position. CHR 7.17.2 uses unspecified and 7.25.3 and 7.26rc4 use spare. Check the array before assigning a role."
     },
     "nfs_address": {
       "anyOf": [

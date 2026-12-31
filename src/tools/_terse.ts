@@ -1,3 +1,4 @@
+import { inspectFieldNames } from "./_checked-write";
 import { interfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { vlanId, dhcpClientWireStatus } from "../core/schema";
@@ -210,14 +211,21 @@ const dhcpLabels = {
 };
 type ServiceMenu = keyof typeof dhcpLabels;
 
-export function dhcpPrintFields(
+export async function dhcpPrintFields(
   menu: ServiceMenu,
   version: Awaited<ReturnType<typeof routerOSVersion>>,
+  ctx: ToolContext,
 ) {
   const columns =
     tableQueryFields[menu.replace(" ", "/") as keyof typeof tableQueryFields].split(",");
   if (menu !== "/ip dhcp-relay") columns.unshift("comment");
+  // Older releases reject the entire print if even one newer column is absent.
+  const supported =
+    version?.major === 7 && version.minor < 25
+      ? await inspectFieldNames(`${menu} print proplist=`, ctx).catch(() => undefined)
+      : undefined;
   return columns
+    .filter((k) => !supported?.has("interface") || supported.has(k))
     .filter(
       (k) =>
         (k !== "cmr-address" && k !== "dns-none") ||
@@ -268,7 +276,7 @@ export async function printDhcpService(
   const legacy = version?.major === 6;
   if (legacy && (a.print_mode || a.show_ids !== undefined))
     return "Error: Native DHCP layouts require RouterOS 7. Use the default read on RouterOS 6.";
-  const fields = dhcpPrintFields(menu, version);
+  const fields = await dhcpPrintFields(menu, version, ctx);
   if (mode === "terse") return tersePrint(menu, where, ctx, ids, fields);
   const cmd = new Cmd(`${menu} print`).raw(mode).raw(ids || legacy ? "show-ids" : undefined);
   if (!legacy) cmd.set("proplist", fields);

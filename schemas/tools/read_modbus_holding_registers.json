@@ -25,10 +25,10 @@
       "maximum": 10000
     },
     "rx_switch_offset_us": {
-      "description": "RTU only. Transmit to receive switch offset in microseconds.",
+      "description": "RTU only. Signed transmit to receive switch offset in microseconds for this request.",
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": -2147483648,
+      "maximum": 2147483647
     },
     "unit": {
       "type": "integer",

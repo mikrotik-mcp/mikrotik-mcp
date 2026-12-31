@@ -7449,10 +7449,32 @@ test.each([
   ["update_ospf_instance", "domain_tag", -1],
   ["update_routing_rule", "realm", 4294967296],
   ["add_routing_rule", "min_prefix", 4294967296],
+  ["create_dhcp_server", "client_mac_limit", 2147483648],
+  ["add_disk", "partition_number", 129],
+  ["set_disk", "partition_number", 0],
+  ["add_disk", "raid_device_count", 4294967296],
+  ["set_disk", "raid_role", 4294967296],
+  ["use_serial_terminal", "channel", 4294967296],
+  ["send_sms", "channel", 4294967296],
+  ["read_modbus_holding_registers", "rx_switch_offset_us", -2147483649],
+  ["read_modbus_holding_registers", "rx_switch_offset_us", 2147483648],
   ["set_port", "latency_timer", 256],
   ["import_configuration", "from_line", 4294967296],
 ] as const)("%s rejects unsupported %s=%s", (tool, field, value) => {
   expect(z.safeParse(tools.get(tool)!.inputSchema![field]!, value).success).toBe(false);
+});
+
+test("disk options keep legacy RAID roles and check string properties before writes", async () => {
+  for (const role of ["unspecified", "spare", 0])
+    expect(z.safeParse(tools.get("set_disk")!.inputSchema!.raid_role!, role).success).toBe(true);
+  expect(
+    await run("add_disk", {
+      type: "partition",
+      parent: "usb",
+      properties: { "partition-number": "129" },
+    }),
+  ).toContain("Invalid storage options");
+  expect(command).not.toHaveBeenCalled();
 });
 
 test("neighbor thresholds reject impossible combinations before a write", async () => {
@@ -10061,6 +10083,8 @@ test.each([
   ["/interface/wifi/security", "ft-mobility-domain", "0xAA11", "aa11"],
   ["/interface/wifi/security/multi-passphrase", "vlan-id", "4095", "4096"],
   ["/interface/wifi/interworking", "wan-measurement-duration", "65535", "65536"],
+  ["/ip/dhcp-server", "client-mac-limit", "0", "2147483648"],
+  ["/ip/dhcp-server", "client-mac-limit", "unlimited", "-1"],
   ["/interface/wifi/interworking", "wan-uplink", "4294967295", "4294967296"],
   ["/interface/wifi/configuration", "datapath.bridge-cost", "200000000", "0"],
   ["/interface/wifi/network", "datapath.bridge-horizon", "none", "4294967296"],
@@ -10116,6 +10140,27 @@ test("global limits and Bluetooth timing checks run before device access", async
     await run("add_routeros_item", { menu, confirm_menu: menu, properties: { "hdd-above": 1.5 } }),
   ).toContain("hdd-above");
   expect(command).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["list_dhcp_clients", "/ip dhcp-client", "custom-source-mac-address"],
+  ["list_dhcp_servers", "/ip dhcp-server", "add-dns-entries"],
+  ["list_ipv6_dhcp_clients", "/ipv6 dhcp-client", "validate-server-duid"],
+  ["list_ipv6_dhcp_servers", "/ipv6 dhcp-server", "ignore-ia-na-bindings"],
+  ["list_ipv6_dhcp_relays", "/ipv6 dhcp-relay", "store-relayed-bindings"],
+])("%s intersects old RouterOS completions with public fields", async (tool, menu, missing) => {
+  version.minor = 17;
+  const fields = ["interface", "disabled", "script", "reconfigure-key"].map((completion) => ({
+    type: "completion",
+    completion,
+  }));
+  command.mockResolvedValueOnce(JSON.stringify(fields)).mockResolvedValueOnce("*2 X interface=lab");
+  expect(await run(tool, {})).toContain("interface=lab");
+  expect(command.mock.calls[0]?.[0]).toContain(`input="${menu} print proplist="`);
+  const read = command.mock.calls[1]?.[0];
+  expect(read).toContain("proplist=disabled,interface");
+  expect(read).not.toContain(missing);
+  expect(read).not.toMatch(/script|reconfigure-key/);
 });
 
 test("WDS accepts extended bridge costs only on RouterOS 6", async () => {

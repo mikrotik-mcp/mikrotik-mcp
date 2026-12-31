@@ -733,9 +733,12 @@ export const iotTelemetryTools: ToolModule = [
         .describe("TCP response timeout in milliseconds."),
       rx_switch_offset_us: z
         .int()
-        .nonnegative()
+        .min(-2147483648)
+        .max(2147483647)
         .optional()
-        .describe("RTU only. Transmit to receive switch offset in microseconds."),
+        .describe(
+          "RTU only. Signed transmit to receive switch offset in microseconds for this request.",
+        ),
       unit: z.number().int().min(1).max(247),
       register: z
         .int()

@@ -197,6 +197,29 @@ export async function prepareEventChange(
   };
 }
 
+/** Read the column names a particular RouterOS command accepts for value-name or proplist. */
+export async function inspectFieldNames(input: string, ctx: ToolContext) {
+  const cmd = new Cmd("/console inspect")
+    .set("request", "completion")
+    .set("input", input)
+    .raw("as-value")
+    .jsonResult(true);
+  const raw: unknown = JSON.parse(await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 }));
+  if (raw === null) return new Set<string>();
+  const rows = z
+    .array(z.object({ type: z.string(), completion: z.string().optional() }))
+    .parse(Array.isArray(raw) ? raw : [raw]);
+  return new Set(
+    rows.flatMap((r) =>
+      r.type === "completion" &&
+      r.completion &&
+      /^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\/g)$/.test(r.completion)
+        ? [r.completion]
+        : [],
+    ),
+  );
+}
+
 export async function inspectArguments(path: string, ctx: ToolContext, exact = false) {
   const cmd = new Cmd("/console inspect")
     .set("request", "child")

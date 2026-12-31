@@ -12109,9 +12109,10 @@
           },
           "peak_hold_duration": {
             "description": "WiFi spectral-scan peak hold in seconds.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 4294967.295,
+            "multipleOf": 0.001
           },
           "show_interference": {
             "description": "Classify interference on WiFi or legacy spectral-scan.",
@@ -12120,8 +12121,8 @@
           "samples": {
             "description": "Legacy wireless samples per frequency.",
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 10,
+            "maximum": 10000
           },
           "average_samples": {
             "description": "Legacy history power samples per frequency, only if advertised by the radio.",
@@ -12136,10 +12137,10 @@
             "maximum": 9007199254740991
           },
           "buckets": {
-            "description": "Legacy wireless frequency buckets.",
+            "description": "Legacy wireless frequency buckets. Use 0..200 for spectral-scan or 0..4294967295 for spectral-history.",
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "peak_hold_time": {
             "description": "Legacy spectral-scan peak hold from 0s to 30s.",
@@ -35205,10 +35206,11 @@
               },
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991
+                "minimum": 0,
+                "maximum": 2147483647
               }
-            ]
+            ],
+            "description": "Use 0..2147483647 leases per client MAC or unlimited."
           },
           "name": {
             "description": "RouterOS generates a name if omitted. Required on copy.",
@@ -71390,7 +71392,7 @@
             "description": "Zero-based serial channel.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "write": {
             "description": "Exact non-secret UTF-8 text up to 1024 bytes, including any required line ending.",
@@ -72470,10 +72472,10 @@
             "maximum": 10000
           },
           "rx_switch_offset_us": {
-            "description": "RTU only. Transmit to receive switch offset in microseconds.",
+            "description": "RTU only. Signed transmit to receive switch offset in microseconds for this request.",
             "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "minimum": -2147483648,
+            "maximum": 2147483647
           },
           "unit": {
             "type": "integer",
@@ -79003,7 +79005,7 @@
           "channel": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           }
         },
         "required": ["port", "phone_number", "message"]
@@ -85114,8 +85116,8 @@
           },
           "partition_number": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 128
           },
           "partition_offset": {
             "anyOf": [
@@ -85237,8 +85239,8 @@
           },
           "raid_device_count": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "raid_master": {
             "type": "string",
@@ -85272,13 +85274,14 @@
               {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 4294967295
               },
               {
                 "type": "string",
-                "const": "spare"
+                "enum": ["spare", "unspecified"]
               }
-            ]
+            ],
+            "description": "Zero-based position. CHR 7.17.2 uses unspecified and 7.25.3 and 7.26rc4 use spare. Check the array before assigning a role."
           },
           "nfs_address": {
             "anyOf": [
@@ -85583,8 +85586,8 @@
           },
           "partition_number": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 128
           },
           "partition_offset": {
             "anyOf": [
@@ -85706,8 +85709,8 @@
           },
           "raid_device_count": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "raid_master": {
             "type": "string",
@@ -85741,13 +85744,14 @@
               {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 4294967295
               },
               {
                 "type": "string",
-                "const": "spare"
+                "enum": ["spare", "unspecified"]
               }
-            ]
+            ],
+            "description": "Zero-based position. CHR 7.17.2 uses unspecified and 7.25.3 and 7.26rc4 use spare. Check the array before assigning a role."
           },
           "nfs_address": {
             "anyOf": [

@@ -11,7 +11,7 @@
  */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
-import { portNumber } from "../core/schema";
+import { portNumber, routerUint32 } from "../core/schema";
 import { sizePattern, exactByteCount } from "../core/routeros-parse";
 import { addSelectors } from "./_create-rule";
 import { prepareSelectorChange } from "./_checked-write";
@@ -149,7 +149,7 @@ const storage = cliOptions({
   compress: z.boolean().describe("Enable compression on Btrfs"),
   swap: z.boolean(),
   parent: diskName,
-  "partition-number": z.number().int().positive(),
+  "partition-number": z.int().min(1).max(128),
   "partition-offset": z.union([bytes, z.literal("auto")]),
   "partition-size": bytes,
   "file-path": diskName,
@@ -159,10 +159,14 @@ const storage = cliOptions({
   "ramdisk-size": bytes,
   "raid-type": raidType,
   "raid-chunk-size": z.enum(["64K", "128K", "256K", "512K", "1M", "2M", "4M"]),
-  "raid-device-count": z.number().int().positive(),
+  "raid-device-count": routerUint32.min(1),
   "raid-master": diskName,
   "raid-max-component-size": z.union([bytes, z.literal("none")]),
-  "raid-role": z.union([z.number().int().nonnegative(), z.literal("spare")]),
+  "raid-role": z
+    .union([routerUint32, z.enum(["spare", "unspecified"])])
+    .describe(
+      "Zero-based position. CHR 7.17.2 uses unspecified and 7.25.3 and 7.26rc4 use spare. Check the array before assigning a role.",
+    ),
   "nfs-address": address,
   "nfs-share": diskName,
   "smb-address": address,

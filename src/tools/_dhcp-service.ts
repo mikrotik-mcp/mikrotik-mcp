@@ -34,7 +34,7 @@ export async function dhcpDetails(
 ) {
   const { id, name, interface: iface } = filters;
   const version = await routerOSVersion(ctx.device);
-  const fields = dhcpPrintFields(menu, version);
+  const fields = await dhcpPrintFields(menu, version, ctx);
   const print = new Cmd(`${menu} print detail show-ids`);
   if (version?.major !== 6) print.set("proplist", fields);
   print.raw("where");
