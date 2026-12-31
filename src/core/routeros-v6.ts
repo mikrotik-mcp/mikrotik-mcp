@@ -31,6 +31,15 @@ export async function isRouterOS6(ctx: { device?: string }) {
   return (await routerOSVersion(ctx.device))?.major === 6;
 }
 
+export const bridgePortCostHint =
+  "Use 1..200000000. A confirmed RouterOS 6 bridge port also accepts 0..4294967295.";
+
+/** Only ordinary bridge ports accept the wider legacy range, never MST overrides. */
+export async function bridgePortCostError(ctx: { device?: string }, ...costs: unknown[]) {
+  if (costs.some((v) => Number(v) === 0 || Number(v) > 200000000) && !(await isRouterOS6(ctx)))
+    return `Error: Invalid bridge port path cost. ${bridgePortCostHint}`;
+}
+
 // Verified against the 7.25.3 and 7.26rc4 command trees. Keep the existing dialect on older or unknown devices.
 export async function isRouterOS725OrLater(ctx: { device?: string }) {
   const v = await routerOSVersion(ctx.device);

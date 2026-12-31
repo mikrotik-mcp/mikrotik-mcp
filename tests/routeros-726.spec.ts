@@ -7394,6 +7394,9 @@ test.each([
   ["create_ppp_profile", "dhcpv6_use_radius", "accounting"],
   ["update_ppp_profile", "bridge_learning", "auto"],
   ["add_bridge_port", "priority", "32"],
+  ["add_bridge_port", "horizon", 4294967296],
+  ["add_bridge_port", "path_cost", -1],
+  ["add_bridge_port", "internal_path_cost", 4294967296],
   ["add_default_route", "check_gateway", "icmp"],
   ["add_ipv6_default_route", "check_gateway", "ndp"],
   ["update_bgp_connection", "nexthop_choice", "self"],
@@ -7405,6 +7408,56 @@ test.each([
   ["update_ip_settings", "tcp_timestamps", "raw-ts"],
 ] as const)("%s rejects unsupported %s=%s", (tool, field, value) => {
   expect(z.safeParse(tools.get(tool)!.inputSchema![field]!, value).success).toBe(false);
+});
+
+test("bridge costs keep the RouterOS 6 range only on ordinary ports", async () => {
+  const menu = "/interface/bridge/port";
+  const override = `${menu}/mst-override`;
+  const add = { bridge: "br", interface: "vlan1", horizon: "none" };
+  const row = { menu, id: "*A", confirm_target: `${menu} *A` };
+  const properties = { "path-cost": "0", "internal-path-cost": 4294967295 };
+  expect(await run("add_bridge_port", { ...add, path_cost: 0 })).toContain("Error:");
+  expect(await run("add_bridge_port", { ...add, internal_path_cost: 200000001 })).toContain(
+    "Error:",
+  );
+  expect(await run("edit_routeros_item", { ...row, properties })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  version.major = 6;
+  try {
+    for (const [path, key] of [
+      [menu, "path-cost"],
+      [override, "internal-path-cost"],
+    ] as const) {
+      expect(
+        await run("edit_routeros_item", {
+          menu: path,
+          id: "*A",
+          confirm_target: `${path} *A`,
+          unset: [key],
+        }),
+      ).toContain("cannot unset");
+    }
+    expect(
+      await run("add_routeros_item", {
+        menu: override,
+        properties: {
+          interface: "vlan1",
+          identifier: 1,
+          "internal-path-cost": 0,
+        },
+        confirm_menu: override,
+      }),
+    ).toContain("Error:");
+    expect(command).not.toHaveBeenCalled();
+    await run("add_bridge_port", { ...add, path_cost: 0, internal_path_cost: 4294967295 });
+    expect(command.mock.calls[0]?.[0]).toContain(
+      "path-cost=0 internal-path-cost=4294967295 horizon=none",
+    );
+    expect(await run("edit_routeros_item", { ...row, properties })).toContain("Edit accepted");
+    expect(command.mock.calls[3]?.[0]).toContain("path-cost=0 internal-path-cost=4294967295");
+  } finally {
+    version.major = 7;
+  }
 });
 
 test.each(["input", "output", "guest-v6"])("IPv6 NAT accepts chain %s", async (chain) => {
@@ -9932,6 +9985,11 @@ test.each([
   ["/cmr/wifi", "vlan-id", "none", "4096"],
   ["/cmr/wifi/radio", "configuration.tx-power", "40", "41"],
   ["/interface/bridge/msti", "identifier", "31", "32"],
+  ["/interface/bridge/port", "horizon", "none", "4294967296"],
+  ["/interface/bridge/port", "path-cost", "1", "0"],
+  ["/interface/bridge/port", "internal-path-cost", "200000000", "200000001"],
+  ["/interface/bridge/port/mst-override", "identifier", "31", "32"],
+  ["/interface/bridge/port/mst-override", "internal-path-cost", "1", "0"],
   ["/interface/macsec/profile", "server-priority", "255", "256"],
   ["/interface/wifi/access-list", "vlan-id", "4095", "0"],
   ["/interface/wifi/configuration", "antenna-gain", "0", "31"],

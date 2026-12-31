@@ -2575,6 +2575,10 @@ For `update_bridge`, `update_vlan_interface` and `update_ip_dhcp_relay`, supply 
 
 ## Set bridge and overlay limits
 
+For [bridge ports](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/), `add_bridge_port` accepts `path_cost` and `internal_path_cost` from 1 to 200000000. On a confirmed RouterOS 6 device the range is 0 to 4294967295. Use `horizon="none"` to clear a split-horizon group, including when copying a port. RouterOS reports this as zero. Ports in the same nonzero group cannot forward to one another.
+
+On RouterOS 7, use `edit_routeros_item` with `unset: ["path-cost","internal-path-cost"]` to restore automatic costs. On 6.49.18 supply explicit costs instead. For [MST overrides](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/mst-override/), both versions require `identifier` from 1 to 31 and a manual `internal-path-cost` from 1 to 200000000. The override has no `path-cost` field.
+
 For `create_bridge` and `update_bridge`, use `mtu="auto"` to follow the bridge ports. Check `actual-mtu` after membership changes. For MSTP, use `max_hops` from 6 to 40 and a `region_name` of at most 32 UTF-8 bytes. An empty name clears the region. Use the same region settings on participating switches.
 
 | Bridge field                                         | Accepted values                                                                                                                 |

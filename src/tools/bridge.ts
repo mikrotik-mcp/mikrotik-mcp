@@ -6,7 +6,12 @@
  * and the VLAN table (`/interface bridge vlan`). Follows the canonical
  * tool-module pattern from `vlan.ts`.
  */
-import { routerOSVersion, legacyBridgeInterval } from "../core/routeros-v6";
+import {
+  routerOSVersion,
+  legacyBridgeInterval,
+  bridgePortCostHint,
+  bridgePortCostError,
+} from "../core/routeros-v6";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { interfaceTimers } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
@@ -62,6 +67,7 @@ const FrameTypes = z.enum([
   "admit-only-vlan-tagged",
 ]);
 const PortLearn = z.enum(["auto", "yes", "no"]);
+const PortCost = z.int().min(0).max(4294967295).optional();
 const PortEdge = z.enum(["auto", "no", "yes", "no-discover", "yes-discover"]);
 const PortPointToPoint = z.enum(["auto", "yes", "no"]);
 const MulticastRouter = z.enum(["disabled", "permanent", "temporary-query"]);
@@ -614,14 +620,15 @@ export const bridgeTools: ToolModule = [
         .describe("Drop ingress frames tagged with a VLAN the port isn't a member of"),
       tag_stacking: z.boolean().optional().describe("Force an extra VLAN tag (Q-in-Q) on ingress"),
       priority: bridgePortPriority.optional().describe("STP port priority, e.g. '0x80'"),
-      path_cost: z.number().int().min(1).optional().describe("STP path cost for this port"),
-      internal_path_cost: z.number().int().min(1).optional().describe("MSTP internal path cost"),
+      path_cost: PortCost.describe(`STP path cost. ${bridgePortCostHint}`),
+      internal_path_cost: PortCost.describe(`MSTP internal path cost. ${bridgePortCostHint}`),
       horizon: z
-        .number()
-        .int()
-        .min(0)
+        .uint32()
+        .or(z.literal("none"))
         .optional()
-        .describe("Split-horizon group number for forwarding isolation"),
+        .describe(
+          "Split-horizon group from 0 to 4294967295. Use none to clear an inherited group.",
+        ),
       learn: PortLearn.optional().describe("MAC address learning mode"),
       edge: PortEdge.optional().describe("STP edge-port setting"),
       point_to_point: PortPointToPoint.optional().describe("STP point-to-point link setting"),
@@ -656,6 +663,8 @@ export const bridgeTools: ToolModule = [
       broadcast_flood: z.boolean().optional().describe("Flood broadcast frames to this port"),
     },
     async handler(a, ctx) {
+      const problem = await bridgePortCostError(ctx, a.path_cost, a.internal_path_cost);
+      if (problem) return problem;
       ctx.info(`Adding bridge port: bridge=${a.bridge}, interface=${a.interface}`);
       const cmd = new Cmd("/interface bridge port add")
         .set("bridge", a.bridge)

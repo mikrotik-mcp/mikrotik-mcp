@@ -348,6 +348,9 @@ import {
 } from "../core/schema";
 import {
   routerOSVersion,
+  bridgePortCostHint,
+  bridgePortCostError,
+  isRouterOS6,
   pppQueueError,
   tlsVersionError,
   isRouterOS7253,
@@ -1234,6 +1237,7 @@ const capsInterfaceFields = {
   "configuration.ssid": wifiTiming.ssid,
 };
 const bridgeVid = numericField(vlanId()).describe("Use a bridge VLAN ID from 1 to 4094.");
+const portCost = uint32Field.describe(bridgePortCostHint);
 const timeProperties = (fields: Record<string, z.ZodString>) =>
   Object.fromEntries(Object.entries(fields).map(([field, timer]) => [field, scalarText(timer)]));
 const pimCandidate = {
@@ -1331,7 +1335,16 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/bonding": timeProperties(bondTimers),
   "/interface/bridge/host": { vid: bridgeVid },
   "/interface/bridge/mdb": { vid: bridgeVid },
-  "/interface/bridge/port": { pvid: bridgeVid },
+  "/interface/bridge/port": {
+    pvid: bridgeVid,
+    horizon: bridgeAttachment["bridge-horizon"],
+    "path-cost": portCost,
+    "internal-path-cost": portCost,
+  },
+  "/interface/bridge/port/mst-override": {
+    identifier: integer(1, 31).describe("Use a spanning tree instance identifier from 1 to 31."),
+    "internal-path-cost": bridgeAttachment["bridge-cost"],
+  },
   [systemDashboard]: {
     "uplink-interfaces": z
       .string()
@@ -3837,6 +3850,20 @@ async function applyFields(
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
+  if (menu === "/interface/bridge/port") {
+    const problem = await bridgePortCostError(
+      ctx,
+      changes["path-cost"],
+      changes["internal-path-cost"],
+    );
+    if (problem) return problem;
+  }
+  if (
+    (menu === "/interface/bridge/port" || menu === "/interface/bridge/port/mst-override") &&
+    unset.some((key) => key === "path-cost" || key === "internal-path-cost") &&
+    (await isRouterOS6(ctx))
+  )
+    return "Error: RouterOS 6 cannot unset bridge port costs. Supply an explicit cost.";
   if (menu === "/ipv6/neighbor" || menu === "/ipv6/nd" || menu.startsWith("/ipv6/nd/")) {
     const problem = await checkNdProperties(ctx, menu, changes);
     if (problem) return problem;
