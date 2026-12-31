@@ -2508,6 +2508,13 @@ async function verifyDhcpReset(
   return "Reset accepted. Requested DHCP settings and event binding verified. Review omitted defaults.";
 }
 
+/** RouterOS accepts a destination port only on positive matches for these IP protocols. */
+function gardenPortProtocol(value: unknown) {
+  return ["tcp", "udp", "udp-lite", "dccp", "sctp", "6", "17", "136", "33", "132"].includes(
+    String(value).replace(/^0+(?=\d)/, ""),
+  );
+}
+
 async function ipRowError(
   ctx: ToolContext,
   menu: string,
@@ -2606,9 +2613,7 @@ async function ipRowError(
     if (
       changes["dst-port"] !== undefined &&
       (changes.protocol !== undefined || (operation !== "set" && !changes["copy-from"])) &&
-      !["tcp", "udp", "udp-lite", "dccp", "sctp", "6", "17", "136", "33", "132"].includes(
-        String(changes.protocol),
-      )
+      !gardenPortProtocol(changes.protocol)
     )
       return "Error: A destination port requires tcp, udp, udp-lite, dccp or sctp.";
   }
@@ -4203,6 +4208,15 @@ async function applyFields(
       const host = changes["dst-address"] && changes["dst-host"] === undefined;
       const address = changes["dst-host"] && !unset.includes("dst-address");
       const port = changes["dst-port"] !== undefined && changes.protocol === undefined;
+      if (port && unset.includes("protocol"))
+        return "Error: Cannot unset protocol while specifying dst-port.";
+      // A copy or edit can inherit even a zero or inverted port. Never drop it implicitly.
+      const needsNoPort =
+        changes["dst-port"] === undefined &&
+        !unset.includes("dst-port") &&
+        (unset.includes("protocol") ||
+          (changes.protocol !== undefined && !gardenPortProtocol(changes.protocol)));
+      if (needsNoPort) match.raw("and !dst-port");
       if (host) match.raw("and !dst-host");
       if (address) match.raw("and !dst-address");
       if (port)
@@ -4210,11 +4224,12 @@ async function applyFields(
           "and (protocol=tcp or protocol=udp or protocol=udp-lite or protocol=dccp or protocol=sctp)",
         );
       if (
-        (host || address || port) &&
-        ((port && unset.includes("protocol")) ||
-          (await executeMikrotikCommand(match.build(), ctx)).trim() !== "1")
+        (host || address || port || needsNoPort) &&
+        (await executeMikrotikCommand(match.build(), ctx)).trim() !== "1"
       )
-        return 'Error: Check the inherited protocol and destination. Clear dst-host with "" or unset dst-address before changing match type.';
+        return needsNoPort
+          ? "Error: Check the inherited dst-port and destination. Unset dst-port in the same edit or copy from a rule without a port."
+          : 'Error: Check the inherited protocol and destination. Clear dst-host with "" or unset dst-address before changing match type.';
     }
   }
   if (menu === "/ip/proxy/access" && changes["action-data"] !== undefined) {

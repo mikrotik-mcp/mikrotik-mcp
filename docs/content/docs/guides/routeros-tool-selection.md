@@ -2292,7 +2292,9 @@ Use `reset_routeros_properties` with the exact menu, stable `id` and `properties
 
 Use a trusted client and transport. A reset may erase a stored MAC password hidden by the current login method. The tool checks the supplied credentials on the router and verifies requested settings after the write. If verification fails, inspect the row before retrying.
 
-In the IP garden choose one of `dst-address` and `dst-host`. When copying a host rule to an address rule, supply `dst-host=""` to clear the inherited name. When editing in the reverse direction, include `unset=["dst-address"]`. A destination port requires TCP, UDP, UDP-Lite, DCCP or SCTP. Use `unset` to remove a port condition. Port zero is retained by IP rules and can disappear from HTTP rules.
+In the IP garden choose one of `dst-address` and `dst-host`. When copying a host rule to an address rule, supply `dst-host=""` to clear the inherited name. When editing in the reverse direction, include `unset=["dst-address"]`. A [destination port](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/walled-garden/ip/) requires a positive match for TCP, UDP, UDP-Lite, DCCP or SCTP. An edit or copy inherits the existing port, including zero and inverted ranges. On a disabled rule, use `properties={"protocol":"icmp"}` with `unset=["dst-port"]` to switch to ICMP. Use `unset=["dst-port","protocol"]` to remove both conditions. Review the broader match before enabling. For a copy with a different protocol that cannot use ports, choose a source without a port.
+
+On [HTTP rules](https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/walled-garden/), a standalone zero clears the port on RouterOS. Use `unset=["dst-port"]` explicitly. The HTTP rule's `dst-address` is read-only. Choose the IP rule menu to edit a destination address.
 
 For users and vouchers, specify uptime in whole seconds up to `4294967295s`. Both `1h30m` and `01:30:00` work. Send large byte limits as decimal strings to preserve the exact count.
 

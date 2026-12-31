@@ -5356,6 +5356,8 @@ test("HotSpot IP garden rejects inherited protocol and destination conflicts", a
     { "dst-address": "192.0.2.1" },
     { "dst-host": "lab.invalid" },
     { "dst-port": "80" },
+    { protocol: "icmp" },
+    { protocol: "!tcp" },
   ]) {
     command.mockResolvedValueOnce("0");
     expect(
@@ -5370,7 +5372,40 @@ test("HotSpot IP garden rejects inherited protocol and destination conflicts", a
     "!dst-host",
     "!dst-address",
     expect.stringContaining("protocol=tcp"),
+    "!dst-port",
+    "!dst-port",
   ]);
+});
+
+test("HotSpot IP garden keeps the inherited destination port unless explicitly cleared", async () => {
+  const menu = "/ip/hotspot/walled-garden/ip";
+  const edit = (properties?: Record<string, unknown>, unset?: string[]) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties, unset });
+  expect(await edit({ "dst-port": 0 }, ["protocol"])).toContain("Cannot unset protocol");
+  expect(command).not.toHaveBeenCalled();
+  for (const [properties, unset] of [
+    [undefined, ["protocol"]],
+    [{ protocol: "icmp" }, undefined],
+  ] as const) {
+    command.mockResolvedValueOnce("0");
+    expect(await edit(properties, unset ? [...unset] : undefined)).toContain("inherited dst-port");
+  }
+  const check = "/ip hotspot walled-garden ip print count-only where .id=*A and !dst-port";
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([check, check]);
+  command.mockClear();
+  command.mockImplementation(async (cmd) => (cmd.includes(" print count-only ") ? "1" : ""));
+  expect(await edit({ protocol: "icmp" }, ["dst-port"])).toContain("verified");
+  expect(await edit(undefined, ["dst-port", "protocol"])).toContain("verified");
+  expect(await edit({ protocol: "006", "dst-port": 0 })).toContain("verified");
+  expect(await edit({ protocol: "icmp" })).toContain("verified");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  expect(calls.filter((cmd) => cmd.includes(" set numbers="))).toEqual([
+    "/ip hotspot walled-garden ip set numbers=*A !dst-port protocol=icmp",
+    "/ip hotspot walled-garden ip set numbers=*A !dst-port !protocol",
+    "/ip hotspot walled-garden ip set numbers=*A protocol=006 dst-port=0",
+    "/ip hotspot walled-garden ip set numbers=*A protocol=icmp",
+  ]);
+  expect(calls.filter((cmd) => cmd === check)).toHaveLength(1);
 });
 
 test("file service resets require explicit access decisions and disabled rows", async () => {
