@@ -4677,6 +4677,69 @@ test("a rejected table projection names only requested columns absent from live 
   expect(command).toHaveBeenCalledTimes(7);
 });
 
+test("default print retries once with supported columns and preserves the page and where clause", async () => {
+  const menu = "/ip/arp";
+  const args = { menu, where: "interface=ether1", limit: 3, offset: 1 };
+  const error = "input does not match any value of value-name";
+  const names = JSON.stringify(
+    ["address", "interface", "secret"].map((completion) => ({ type: "completion", completion })),
+  );
+  command
+    .mockRejectedValueOnce(new Error(error))
+    .mockResolvedValueOnce(names)
+    .mockResolvedValueOnce(
+      JSON.stringify({
+        total: 2,
+        rows: [{ ".id": "*2", address: "192.0.2.1", interface: "ether1", secret: "hidden" }],
+      }),
+    );
+  const result = JSON.parse((await run("read_routeros_table", args)) as string);
+  expect(result.fields).toEqual([".id", "address", "interface"]);
+  expect(result.rows).toEqual([{ ".id": "*2", address: "192.0.2.1", interface: "ether1" }]);
+  expect(command.mock.calls[0]?.[0]).toContain("vrf");
+  expect(command.mock.calls[2]?.[0]).toContain("proplist=address,interface");
+  expect(command.mock.calls[2]?.[0]).not.toMatch(/secret|vrf/);
+  for (const i of [0, 2]) {
+    expect(command.mock.calls[i]?.[0]).toContain("ether1");
+    expect(command.mock.calls[i]?.[0]).toContain("[:pick $ids 1 4]");
+  }
+  command
+    .mockResolvedValueOnce(error)
+    .mockResolvedValueOnce(names)
+    .mockResolvedValueOnce(error)
+    .mockResolvedValueOnce(names);
+  expect(await run("read_routeros_table", args)).toContain("rejected the field list");
+  expect(command).toHaveBeenCalledTimes(7);
+});
+
+test("7.17.2 uses one memory snapshot and only treats IGMP templates as empty after an exact count", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const memory = "/routing/stats/memory";
+  command.mockResolvedValueOnce(
+    JSON.stringify({ total: 20, rows: [{ ".id": "*1", name: "rib", used: 13 }] }),
+  );
+  expect(await run("read_routeros_table", { menu: memory, limit: 1 })).toContain('"next":1');
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "/routing stats memory print as-value proplist=name,object-size",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("[:pick $ids 0 1]");
+  expect(command.mock.calls[0]?.[0]).not.toMatch(/order-by|memory get|memory find/);
+  expect(command.mock.calls[0]?.[0]).not.toContain(".id in $page");
+  const menu = "/routing/pimsm/igmp-interface-template";
+  for (const ids_only of [false, true]) {
+    command.mockResolvedValueOnce("0");
+    const result = JSON.parse((await run("read_routeros_table", { menu, ids_only })) as string);
+    expect(result[ids_only ? "ids" : "rows"]).toEqual([]);
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      "/routing pimsm igmp-interface-template print count-only",
+    );
+  }
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("interrupted");
+  expect(await run("read_routeros_table", { menu })).toContain("interrupted");
+  expect(command).toHaveBeenCalledTimes(5);
+});
+
 test("a field containing a parser error is ordinary row data", async () => {
   const name = "input does not match any value of value-name";
   command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [{ ".id": "*1", name }] }));

@@ -107,10 +107,11 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
 
 const menus = Object.keys(tableQueryFields) as [Menu, ...Menu[]];
 
+const maxFields = 64;
 const selection = z
   .array(z.string().min(1))
   .min(1)
-  .max(64)
+  .max(maxFields)
   .optional()
   .describe("Public columns to return. Omit for defaults on menus without dedicated summaries.");
 const valueInput = {
@@ -184,6 +185,8 @@ function healthState(value: unknown) {
 
 // CHR get omits inherited CAPsMAN properties, proxy cache values and latency counters.
 async function usePrintedRow(a: ValueInput, ctx: ToolContext) {
+  if (a.menu === "/routing/stats/memory" && a.as_string === undefined && !a.as_string_value)
+    return isRouterOS7172(await routerOSVersion(ctx.device));
   if (a.menu === "/caps-man/actual-interface-configuration")
     return a.as_string === undefined && a.as_string_value === undefined;
   return (
@@ -695,7 +698,10 @@ export const inventoryTools: ToolModule = [
     description:
       "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. Select owner on /system/scheduler, by on /system/history or script and policy on /system/script/job. Job script equality uses the complete name or a saved script ID. For get supply value_name for one field or get_all for the public row, with id, item_name or a find condition (where or filters) matching exactly one row. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
-    async handler(input, ctx) {
+    handler: async function readTable(
+      input: z.infer<z.ZodObject<typeof inventoryInput>>,
+      ctx,
+    ): Promise<string> {
       const a = z.object(inventoryInput).parse(input);
       if (a.filter_logic && !a.filters) return "Error: Supply filters with filter_logic.";
       const get = Boolean(a.value_name || a.get_all);
@@ -789,10 +795,15 @@ export const inventoryTools: ToolModule = [
         ((a.entry_type || a.chain) && (get || (a.ids_only && !a.group_by)))
       )
         return "Error: Use supported entry_type and chain selectors only with print. Omit duplicate filters.";
+      const igmpTemplates = a.menu === "/routing/pimsm/igmp-interface-template";
       const previous = legacyFields[a.menu];
       const newer = since726[a.menu];
       const version =
-        previous || newer || a.menu === "/interface/bridge" || a.menu === "/interface/vrrp"
+        previous ||
+        newer ||
+        igmpTemplates ||
+        a.menu === "/interface/bridge" ||
+        a.menu === "/interface/vrrp"
           ? await routerOSVersion(ctx.device)
           : null;
       // Deprecated names can accept writes but return empty values from get and print.
@@ -1111,6 +1122,21 @@ export const inventoryTools: ToolModule = [
           return "Error: Count unavailable. Check menu support and permissions.";
         return count.trim();
       }
+      // CHR 7.17.2 interrupts find on the empty IGMP template menu. Verify zero independently.
+      if (igmpTemplates && isRouterOS7172(version) && !get && !where && !a.order_by && !a.fields) {
+        const count = await executeMikrotikCommand(
+          new Cmd(`${base} print count-only`).build(),
+          ctx,
+        );
+        if (count.trim() === "0")
+          return JSON.stringify({
+            menu: a.menu,
+            total: 0,
+            offset: a.offset,
+            next: null,
+            ...(a.ids_only ? { ids: [] } : { fields: [".id", "instance"], rows: [] }),
+          });
+      }
       const end = filteredGet ? 1 : a.offset + a.limit;
       const find = new Cmd(`${base} find`)
         .opt("values", a.config ? "config" : get ? undefined : a.values)
@@ -1159,24 +1185,32 @@ export const inventoryTools: ToolModule = [
         ? [...new Set([...sortColumns, "AH", "ESP"])]
         : sortColumns;
       // Each print of /system/script/job can itself create a new transient job ID.
-      const snapshotJobs = nativeOrder && a.menu === "/system/script/job";
-      const ordering = nativeOrder
-        ? new Cmd(`${base} print as-value${oid ? "" : view}`)
-            .set("proplist", snapshotJobs ? fields : sortFields.join(","))
-            .set(
-              "order-by",
-              order.map(({ descending }, i) => (descending ? "-" : "") + sortColumns[i]).join(","),
-            )
-            .raw(where.trim())
-            .build()
-        : undefined;
+      // CHR 7.17.2 loses memory rows with ".id in $page" and individual gets can time out.
+      const snapshotRows =
+        (nativeOrder && a.menu === "/system/script/job") ||
+        (a.menu === "/routing/stats/memory" && isRouterOS7172(version) && !a.get_all && !oid);
+      const ordering =
+        nativeOrder || snapshotRows
+          ? new Cmd(`${base} print as-value${oid ? "" : view}`)
+              .set("proplist", snapshotRows ? fields : sortFields.join(","))
+              .opt(
+                "order-by",
+                nativeOrder
+                  ? order
+                      .map(({ descending }, i) => (descending ? "-" : "") + sortColumns[i])
+                      .join(",")
+                  : undefined,
+              )
+              .raw(where.trim())
+              .build()
+          : undefined;
       // order-by ignores local arrays in where clauses. Filter the sorted rows before slicing.
       // Resolve and read a unique get target in the same device command, before any paging.
       const pageSelection = a.get_all
         ? `${resolve}; :local page [:toarray ""]; :if ([:len $ids]=1) do={ :set page $ids }`
         : ordering && protocolChecks.length
           ? `${protocolIds(ordering)}:local ids $saIds; :local page [:pick $ids ${a.offset} ${end}]`
-          : snapshotJobs
+          : snapshotRows
             ? `:local ids [${ordering}]; :local page [:pick $ids ${a.offset} ${end}]`
             : ordering
               ? `:local ids [${ordering}]; :local page [:toarray ""]; :foreach item in=[:pick $ids ${a.offset} ${end}] do={ :local ref ($item->".id"); :if ([:len [:tostr $ref]]=0) do={ :error "Missing row ID" }; :set ($page->[:len $page]) $ref }`
@@ -1223,7 +1257,7 @@ export const inventoryTools: ToolModule = [
           : "";
       const assign = a.get_all
         ? `:local ref [:pick $page 0]; ${loadRow}; :set ($rows->0) $row`
-        : snapshotJobs
+        : snapshotRows
           ? ":set rows $page"
           : `:set rows [${read(fields)}]${retryRoutes}${reorder}`;
       const fetch = fallback
@@ -1269,24 +1303,30 @@ export const inventoryTools: ToolModule = [
             : command;
       // SSH can report the same parser rejection as output or as a nonzero exit.
       // Some builds call the rejected proplist entry "value-name" even on print.
-      const explicitList = a.fields && !legacy && !ipCalea;
+      const usesList = !a.get_all && !legacy && !ipCalea;
       const rejectedList = /input does not match any value of (?:proplist|value-name)\b/i;
       let raw: string;
       try {
         raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
       } catch (error) {
-        if (!explicitList || !(error instanceof Error) || !rejectedList.test(error.message))
+        if (!usesList || !(error instanceof Error) || !rejectedList.test(error.message))
           throw error;
         raw = error.message;
       }
       // A valid JSON row can itself contain a RouterOS error message.
       if ((legacy || ipCalea || !raw.trimStart().startsWith("{")) && looksLikeError(raw)) {
-        if (!explicitList || !rejectedList.test(raw))
+        if (!usesList || !rejectedList.test(raw))
           return "Error: Inventory unavailable. Verify RouterOS version, package and access.";
         const names = await inspectFieldNames(`${base} print proplist=`, ctx).catch(
           () => undefined,
         );
         const missing = columns.filter((k) => names?.size && !names.has(k));
+        // A single retry with explicit fields keeps selectors and prevents another reduction.
+        if (!a.fields && missing.length && !a.order_by && !a.print_mode) {
+          const fields = selected.filter((key) => names?.has(column(key)));
+          if (fields.length && fields.length <= maxFields)
+            return readTable({ ...input, fields }, ctx);
+        }
         return missing.length
           ? `Error: RouterOS rejected the field list. Columns absent from ${a.menu} print completion: ${missing.join(", ")}.`
           : "Error: RouterOS rejected the field list. Check the selected columns and print mode.";
