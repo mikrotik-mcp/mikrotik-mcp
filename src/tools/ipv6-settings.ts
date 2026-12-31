@@ -1,7 +1,8 @@
 /** Global IPv6 settings — `/ipv6 settings`. */
 import { z } from "zod";
 import { routerUint32 } from "../core/schema";
-import { neighborLimitError } from "../core/routeros-v6";
+import { isRouterOS7172, neighborLimitError, routerOSVersion } from "../core/routeros-v6";
+import { parseKeyValues } from "../core/routeros-parse";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -9,6 +10,20 @@ import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
 
 const AcceptMode = z.enum(["yes", "no", "yes-if-forwarding-disabled"]);
 const MultipathHashPolicy = z.enum(["l3", "l4", "l3-inner"]);
+
+const recentFields = [
+  "accept_router_advertisements_on",
+  "disable_link_local_address",
+  "allow_fast_path",
+] as const;
+const v7Fields = [
+  "disable_ipv6",
+  "min_neighbor_entries",
+  "soft_max_neighbor_entries",
+  "multipath_hash_policy",
+  "stale_neighbor_timeout",
+  "stale_neighbor_detect_interval",
+] as const;
 
 export const ipv6SettingsTools: ToolModule = [
   defineTool({
@@ -48,7 +63,7 @@ export const ipv6SettingsTools: ToolModule = [
       "    forward: true enables IPv6 packet forwarding (router mode).\n" +
       "    accept_redirects / accept_router_advertisements: 'yes', 'no', or\n" +
       "        'yes-if-forwarding-disabled' (the host-like default).\n" +
-      "    max_neighbor_entries: integer cap on the IPv6 neighbor cache.\n\n" +
+      "    max_neighbor_entries: integer cap on the IPv6 neighbor cache. RouterOS 6 supports only this threshold. On RouterOS 7, partial changes use the existing limits. Require min_neighbor_entries <= soft_max_neighbor_entries < max_neighbor_entries.\n\n" +
       "Returns the updated `/ipv6 settings print` output on success.",
     inputSchema: {
       disable_link_local_address: z.boolean().optional(),
@@ -104,6 +119,31 @@ export const ipv6SettingsTools: ToolModule = [
         return "Error: Require min_neighbor_entries <= soft_max_neighbor_entries < max_neighbor_entries.";
       const limitError = await neighborLimitError(ctx, max ?? (soft ?? min ?? 0) + 1);
       if (limitError) return limitError;
+      const recent = recentFields.find((key) => a[key] !== undefined);
+      const v7 = v7Fields.find((key) => a[key] !== undefined);
+      const version = recent || v7 || max !== undefined ? await routerOSVersion(ctx.device) : null;
+      if (recent && isRouterOS7172(version)) return `Error: RouterOS 7.17.2 lacks ${recent}.`;
+      const legacy = version?.major === 6;
+      if (legacy && (recent || v7)) return `Error: RouterOS 6 lacks ${recent ?? v7}.`;
+
+      const limits = {
+        "min-neighbor-entries": min,
+        "soft-max-neighbor-entries": soft,
+        "max-neighbor-entries": max,
+      };
+      const count = Object.values(limits).filter((v) => v !== undefined).length;
+      // Check the completed tuple, but send only the caller's patch.
+      if (!legacy && count > 0 && count < 3) {
+        const current = parseKeyValues(await executeMikrotikCommand("/ipv6 settings print", ctx));
+        const [low, middle, high] = Object.entries(limits).map(
+          ([field, value]) =>
+            value ?? (/^\d+$/.test(current[field] ?? "") ? Number(current[field]) : Number.NaN),
+        );
+        if (![low, middle, high].every(Number.isSafeInteger))
+          return "Error: Cannot verify current IPv6 neighbor limits. Read get_ipv6_settings or supply all three thresholds.";
+        if (low > middle || middle >= high)
+          return `Error: Require min_neighbor_entries <= soft_max_neighbor_entries < max_neighbor_entries. The requested and current limits give ${low}, ${middle}, ${high}.`;
+      }
       ctx.info("Updating IPv6 settings");
       const cmd = new Cmd("/ipv6 settings set")
         .bool("disable-link-local-address", a.disable_link_local_address)
@@ -127,6 +167,15 @@ export const ipv6SettingsTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update IPv6 settings: ${result}`;
 
       const details = await executeMikrotikCommand("/ipv6 settings print", ctx);
+      if (count) {
+        const saved = parseKeyValues(details);
+        if (
+          Object.entries(limits).some(
+            ([field, value]) => value !== undefined && saved[field] !== String(value),
+          )
+        )
+          return "Error: IPv6 neighbor limits unconfirmed. Read get_ipv6_settings before retrying.";
+      }
       return `IPv6 settings updated successfully:\n\n${details}`;
     },
   }),

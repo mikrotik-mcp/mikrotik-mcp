@@ -33,7 +33,7 @@ disable_ipv6: true turns off IPv6 device-wide.
 forward: true enables IPv6 packet forwarding (router mode).
 accept_redirects / accept_router_advertisements: 'yes', 'no', or
 'yes-if-forwarding-disabled' (the host-like default).
-max_neighbor_entries: integer cap on the IPv6 neighbor cache.
+max_neighbor_entries: integer cap on the IPv6 neighbor cache. RouterOS 6 supports only this threshold. On RouterOS 7, partial changes use the existing limits. Require min_neighbor_entries <= soft_max_neighbor_entries < max_neighbor_entries.
 
 Returns the updated `/ipv6 settings print` output on success.
 

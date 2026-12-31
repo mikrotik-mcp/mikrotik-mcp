@@ -7850,6 +7850,83 @@ test("neighbor thresholds reject impossible combinations before a write", async 
   expect(command.mock.calls[0]?.[0]).toContain("max-neighbor-entries=2147483648");
 });
 
+const neighborState = (min = 256, soft = 1024, max = 4096) =>
+  `  max-neighbor-entries: ${max}\r\n  min-neighbor-entries: ${min}\r\n  soft-max-neighbor-entries: ${soft}\r\n`;
+
+test("partial IPv6 edits respect the current limits and leave untouched values out of the set", async () => {
+  for (const patch of [
+    { min_neighbor_entries: 1025 },
+    { soft_max_neighbor_entries: 255 },
+    { soft_max_neighbor_entries: 4096 },
+    { max_neighbor_entries: 1024 },
+    { min_neighbor_entries: 128, max_neighbor_entries: 512 },
+  ]) {
+    command.mockResolvedValueOnce(neighborState());
+    expect(await run("update_ipv6_settings", { ...patch, forward: false })).toContain(
+      "Require min_neighbor_entries",
+    );
+  }
+  command.mockResolvedValueOnce("max-neighbor-entries: 4096");
+  expect(await run("update_ipv6_settings", { min_neighbor_entries: 0 })).toContain("Cannot verify");
+  expect(command.mock.calls.every(([cmd]) => cmd === "/ipv6 settings print")).toBe(true);
+  command.mockClear();
+  command
+    .mockResolvedValueOnce(neighborState())
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(neighborState(1024));
+  expect(await run("update_ipv6_settings", { min_neighbor_entries: 1024 })).toContain(
+    "updated successfully",
+  );
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/ipv6 settings print",
+    "/ipv6 settings set min-neighbor-entries=1024",
+    "/ipv6 settings print",
+  ]);
+});
+
+test("neighbor updates distinguish accepted writes from verified limits", async () => {
+  const values = {
+    min_neighbor_entries: 0,
+    soft_max_neighbor_entries: 0,
+    max_neighbor_entries: 128,
+  };
+  command.mockResolvedValueOnce("").mockResolvedValueOnce(neighborState(0, 0, 128));
+  expect(await run("update_ipv6_settings", values)).toContain("updated successfully");
+  expect(command.mock.calls[0]?.[0]).toContain("settings set");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce(neighborState(0, 0, 512));
+  expect(await run("update_ipv6_settings", values)).toContain("unconfirmed");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("ip-forward: yes");
+  expect(await run("update_ip_settings", { max_neighbor_entries: 1024 })).toContain("unconfirmed");
+  expect(command.mock.calls.filter(([cmd]) => cmd.includes(" settings set "))).toHaveLength(3);
+});
+
+test("older IP settings reject absent fields without applying the other options", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  for (const [name, input] of [
+    ["update_ip_settings", { ipv4_fragment_time: 0, ip_forward: false }],
+    ["update_ip_settings", { ipv4_high_fragment_thresh: 262145 }],
+    ["update_ipv6_settings", { allow_fast_path: false, forward: false }],
+    ["update_ipv6_settings", { disable_link_local_address: false }],
+    ["update_ipv6_settings", { accept_router_advertisements_on: "all" }],
+  ] as const)
+    expect(await run(name, input)).toContain("7.17.2 lacks");
+  version.major = 6;
+  try {
+    expect(await run("update_ipv6_settings", { min_neighbor_entries: 0 })).toContain("6 lacks");
+    expect(await run("update_ipv6_settings", { disable_ipv6: false })).toContain("6 lacks");
+    expect(await run("update_ip_settings", { tcp_timestamps: "enabled" })).toContain("6 lacks");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("max-neighbor-entries: 128");
+    expect(await run("update_ipv6_settings", { max_neighbor_entries: 128 })).toContain(
+      "updated successfully",
+    );
+    expect(command.mock.calls[0]?.[0]).toBe("/ipv6 settings set max-neighbor-entries=128");
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("bridge costs keep the RouterOS 6 range only on ordinary ports", async () => {
   const menu = "/interface/bridge/port";
   const override = `${menu}/mst-override`;

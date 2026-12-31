@@ -1,6 +1,7 @@
 /** Global IPv4 settings — `/ip settings`. */
 import { projectedRows } from "./_projected-rows";
-import { isRouterOS6, neighborLimitError } from "../core/routeros-v6";
+import { isRouterOS7172, neighborLimitError, routerOSVersion } from "../core/routeros-v6";
+import { parseKeyValues } from "../core/routeros-parse";
 import { portNumber, routerUint32 } from "../core/schema";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
@@ -12,6 +13,13 @@ import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 const RpFilter = z.enum(["no", "loose", "strict"]);
 const TcpTimestamps = z.enum(["random-offset", "enabled", "disabled"]);
 const MultipathHashPolicy = z.enum(["l3", "l4", "l3-inner"]);
+
+const recentFields = ["ipv4_fragment_time", "ipv4_high_fragment_thresh"] as const;
+const v7Fields = [
+  "ipv4_multipath_hash_policy",
+  "tcp_timestamps",
+  "icmp_errors_use_inbound_interface_address",
+] as const;
 
 const connectionFilters = {
   protocol_filter: z.string().optional().describe("Exact protocol, e.g. 'tcp', 'udp', 'icmp'"),
@@ -256,7 +264,13 @@ export const ipSettingsTools: ToolModule = [
     async handler(a, ctx) {
       if (a.loose_tcp_tracking !== undefined)
         return "Error: Supply loose_tcp_tracking to update_connection_tracking_settings.";
-      if (a.route_cache !== undefined && !(await isRouterOS6(ctx)))
+      const recent = recentFields.find((key) => a[key] !== undefined);
+      const v7 = v7Fields.find((key) => a[key] !== undefined);
+      const version =
+        recent || v7 || a.route_cache !== undefined ? await routerOSVersion(ctx.device) : null;
+      if (recent && isRouterOS7172(version)) return `Error: RouterOS 7.17.2 lacks ${recent}.`;
+      if (version?.major === 6 && (recent || v7)) return `Error: RouterOS 6 lacks ${recent ?? v7}.`;
+      if (a.route_cache !== undefined && version?.major !== 6)
         return "Error: route_cache requires RouterOS v6.";
       const limitError = await neighborLimitError(ctx, a.max_neighbor_entries);
       if (limitError) return limitError;
@@ -291,6 +305,11 @@ export const ipSettingsTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update IPv4 settings: ${result}`;
 
       const details = await executeMikrotikCommand("/ip settings print", ctx);
+      if (
+        a.max_neighbor_entries !== undefined &&
+        parseKeyValues(details)["max-neighbor-entries"] !== String(a.max_neighbor_entries)
+      )
+        return "Error: IPv4 neighbor limit unconfirmed. Read get_ip_settings before retrying.";
       return `IPv4 settings updated successfully:\n\n${details}`;
     },
   }),
