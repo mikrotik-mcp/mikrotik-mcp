@@ -51379,11 +51379,16 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read RouterOS `/ip proxy` settings, including enabled, port, outgoing source and cache.",
+      "description": "Read RouterOS `/ip proxy` settings, including enabled, port, outgoing source and cache. Use upload_counters=true to diagnose dashboard upload accounting with `/ip proxy get src-address`, mangle counters and router uptime in one read.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "upload_counters": {
+            "description": "Return structuredContent with srcAddress, routerUptimeSeconds and output mark-routing rules whose comments match [Pp]roxy. Each rule reports cumulative bytes as a decimal string. matched requires an active non-passthrough TCP rule for the dedicated source and a safe integer counter.",
+            "type": "boolean"
+          }
+        }
       }
     },
     {

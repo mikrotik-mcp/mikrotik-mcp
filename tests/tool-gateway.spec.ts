@@ -1057,6 +1057,9 @@ describe("find_tools", () => {
   });
 
   test("web proxy and device-mode queries surface their dedicated tools", async () => {
+    expect(await run("find_tools", { query: "web proxy upload counters", limit: 5 })).toMatch(
+      /1\. get_web_proxy\s+\[web-proxy\]/,
+    );
     expect(await run("find_tools", { query: "read web proxy settings", limit: 5 })).toMatch(
       /1\. get_web_proxy\s+\[web-proxy\]/,
     );

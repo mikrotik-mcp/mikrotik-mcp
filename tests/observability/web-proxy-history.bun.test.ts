@@ -2,12 +2,12 @@
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { parseProxyUpload } from "../../src/core/web-proxy-upload";
 import { join } from "node:path";
 import {
   openProxyHistory,
   PROXY_RANGES,
   proxyReading,
-  proxyUpload,
   proxyReport,
 } from "../../src/observability/web-proxy-history";
 
@@ -103,10 +103,23 @@ test("upload uses active TCP counters for the dedicated source only", () => {
     "*76 10.0.0.1 99 tcp false true false",
     "*77 10.0.0.1 99 tcp false false true",
     "*78 10.0.0.1 99 udp false false false",
+    "*79 10.0.0.1 18446744073709551615 tcp false false false",
+    "*80  0  false false false",
+    "1h",
   ].join("\r\n");
-  expect(proxyUpload(text)).toEqual({ "10.0.0.1/*72": 14142, "10.0.0.1/*73": 1122406455 });
-  expect(proxyUpload("0.0.0.0\n*1 0.0.0.0 0 tcp false false false")).toBeUndefined();
-  expect(proxyUpload("failure: no permissions")).toBeUndefined();
+  const rules = parseProxyUpload(text)!.rules;
+  expect(rules.filter((rule) => rule.matched).map((rule) => rule.id)).toEqual(["*72", "*73"]);
+  expect(rules[7].bytes).toBe("18446744073709551615");
+  expect(
+    parseProxyUpload("0.0.0.0\n*1 0.0.0.0 0 tcp false false false\n1h")?.rules[0].matched,
+  ).toBe(false);
+  expect(parseProxyUpload("10.0.0.1\n1h")?.rules).toEqual([]);
+  expect(parseProxyUpload("::\r\n1w2d03:04:05\r\n")).toEqual({
+    srcAddress: "::",
+    routerUptimeSeconds: 788645,
+    rules: [],
+  });
+  expect(parseProxyUpload("failure: no permissions")).toBeUndefined();
 });
 
 test("calendar totals survive proxy and MCP restarts, counter resets and raw sample retention", async () => {

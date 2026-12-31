@@ -10,11 +10,91 @@ const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promi
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 const capabilities = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/capability-cache", () => ({ getCapabilities: capabilities }));
+const access = vi.hoisted(() => vi.fn());
+vi.mock("../src/core/scoped-access", () => ({ assertDeviceAccess: access }));
 const ctx: ToolContext = { device: "home-ax3", info: vi.fn(), error: vi.fn() };
 const run = (tools: typeof webProxyTools, name: string, args: Record<string, unknown> = {}) =>
   tools.find((tool) => tool.name === name)!.handler(args as never, ctx);
 beforeEach(() => {
   command.mockReset().mockResolvedValue("");
+  access.mockReset();
+});
+
+test("proxy settings stay unchanged unless upload diagnostics are requested", async () => {
+  command.mockResolvedValueOnce("enabled: yes");
+  expect(await run(webProxyTools, "get_web_proxy")).toBe("enabled: yes");
+  expect(command).toHaveBeenCalledWith("/ip proxy print", ctx);
+  command
+    .mockClear()
+    .mockResolvedValueOnce(
+      "10.0.0.1\r\n*72 10.0.0.1/32 0 tcp false false false\r\n*84 10.0.0.2 99 tcp false false false\r\n2w3d17:30:42\r\n",
+    );
+  const result = await run(webProxyTools, "get_web_proxy", { upload_counters: true });
+  expect(command).toHaveBeenCalledTimes(1);
+  const script = command.mock.calls[0][0];
+  expect(script).toContain(":put [/ip proxy get src-address]");
+  expect(script).toContain(
+    'find where chain=output and action=mark-routing and comment~"[Pp]roxy"',
+  );
+  expect(script).toContain(":put [/system resource get uptime]");
+  if (typeof result === "string") throw new TypeError("Missing structured proxy snapshot");
+  expect(JSON.parse(result.text)).toEqual(result.structuredContent);
+  expect(result.structuredContent).toEqual({
+    srcAddress: "10.0.0.1",
+    routerUptimeSeconds: 1531842,
+    rules: [
+      {
+        id: "*72",
+        srcAddress: "10.0.0.1/32",
+        bytes: "0",
+        protocol: "tcp",
+        passthrough: false,
+        disabled: false,
+        invalid: false,
+        matched: true,
+      },
+      {
+        id: "*84",
+        srcAddress: "10.0.0.2",
+        bytes: "99",
+        protocol: "tcp",
+        passthrough: false,
+        disabled: false,
+        invalid: false,
+        matched: false,
+      },
+    ],
+  });
+});
+
+test("proxy diagnostics enforce the sampler's read permissions before running the script", async () => {
+  access.mockImplementation((_, name) => {
+    if (name === "list_mangle_rules") throw new Error("blocked");
+  });
+  expect(await run(webProxyTools, "get_web_proxy", { upload_counters: true })).toMatch(/^Error:/);
+  access.mockReset();
+  const tool = webProxyTools.find((tool) => tool.name === "get_web_proxy")!;
+  const tools = { shape: (name: string) => (name === "get_system_resources" ? undefined : {}) };
+  expect(
+    await tool.handler({ upload_counters: true } as never, {
+      ...ctx,
+      tools: tools as ToolContext["tools"],
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("proxy diagnostics reject failed or incomplete reads without leaking raw output", async () => {
+  for (const output of [
+    "10.0.0.1\nfailure: private detail\n1h",
+    "10.0.0.1\n*1 10.0.0.1 1 tcp false false false",
+    "999.0.0.1\n1h",
+  ]) {
+    command.mockResolvedValueOnce(output);
+    const result = await run(webProxyTools, "get_web_proxy", { upload_counters: true });
+    expect(result).toMatch(/^Error:/);
+    expect(result).not.toContain("private detail");
+  }
 });
 
 test("proxy settings update quotes values and reads back without guessing success", async () => {

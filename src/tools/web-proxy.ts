@@ -6,6 +6,8 @@ import { proxyMonitorFields } from "../core/routeros-menus";
 import { portNumber } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
+import { canReadProxyUpload, readProxyUpload } from "../core/web-proxy-upload";
+import { resolveDeviceName } from "../core/runtime";
 import {
   READ,
   WRITE,
@@ -87,8 +89,26 @@ export const webProxyTools: ToolModule = [
     title: "Get Web Proxy Settings",
     annotations: READ,
     description:
-      "Read RouterOS `/ip proxy` settings, including enabled, port, outgoing source and cache.",
-    async handler(_a, ctx) {
+      "Read RouterOS `/ip proxy` settings, including enabled, port, outgoing source and cache. " +
+      "Use upload_counters=true to diagnose dashboard upload accounting with `/ip proxy get src-address`, mangle counters and router uptime in one read.",
+    inputSchema: {
+      upload_counters: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return structuredContent with srcAddress, routerUptimeSeconds and output mark-routing rules whose comments match [Pp]roxy. " +
+            "Each rule reports cumulative bytes as a decimal string. matched requires an active non-passthrough TCP rule for the dedicated source and a safe integer counter.",
+        ),
+    },
+    async handler(a, ctx) {
+      if (a.upload_counters) {
+        if (!canReadProxyUpload(ctx.device ?? resolveDeviceName(), ctx.tools))
+          return "Error: Proxy upload diagnostics require proxy, mangle, firewall counter and system resource read access.";
+        const snapshot = await readProxyUpload(ctx);
+        return snapshot
+          ? { text: JSON.stringify(snapshot), structuredContent: snapshot }
+          : "Error: Invalid or incomplete proxy upload snapshot.";
+      }
       const result = await executeMikrotikCommand("/ip proxy print", ctx);
       return isEmpty(result) ? "Web proxy settings unavailable." : result;
     },

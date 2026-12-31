@@ -17,9 +17,11 @@ description: "HTTP/HTTPS CONNECT proxy settings, live status and ordered access 
 
 **Get Web Proxy Settings** · Risk: **read**
 
-Read RouterOS `/ip proxy` settings, including enabled, port, outgoing source and cache.
+Read RouterOS `/ip proxy` settings, including enabled, port, outgoing source and cache. Use upload_counters=true to diagnose dashboard upload accounting with `/ip proxy get src-address`, mangle counters and router uptime in one read.
 
-No tool-specific parameters.
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                                                                       |
+| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upload_counters` | No       | Return structuredContent with srcAddress, routerUptimeSeconds and output mark-routing rules whose comments match [Pp]roxy. Each rule reports cumulative bytes as a decimal string. matched requires an active non-passthrough TCP rule for the dedicated source and a safe integer counter. `{"type":"boolean"}` |
 
 ## update_web_proxy
 

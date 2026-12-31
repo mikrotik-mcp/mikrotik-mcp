@@ -2,5 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "get_web_proxy",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "upload_counters": {
+      "description": "Return structuredContent with srcAddress, routerUptimeSeconds and output mark-routing rules whose comments match [Pp]roxy. Each rule reports cumulative bytes as a decimal string. matched requires an active non-passthrough TCP rule for the dedicated source and a safe integer counter.",
+      "type": "boolean"
+    }
+  }
 }

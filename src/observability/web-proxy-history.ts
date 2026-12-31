@@ -5,6 +5,7 @@ import { createContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { parseAccountingUptimeSeconds } from "../core/openvpn-analytics";
 import { parseSize, parseKeyValues } from "../core/routeros-parse";
+import { canReadProxyUpload, readProxyUpload } from "../core/web-proxy-upload";
 import { getConfig } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { getSafeModeManager } from "../ssh/safe-mode";
@@ -108,37 +109,6 @@ export function proxyReport(rows: ProxyReading[], from: number, to: number) {
       tx: b.ms ? (8000 * b.sent) / b.ms : null,
     })),
   };
-}
-
-// The monitor's received and sent counters are both on the download path.
-const UPLOAD_COMMAND =
-  ':put [/ip proxy get src-address]; :foreach rule in=[/ip firewall mangle find where chain=output and action=mark-routing and comment~"[Pp]roxy"] do={:put ($rule . " " . [/ip firewall mangle get $rule src-address] . " " . [/ip firewall mangle get $rule bytes] . " " . [/ip firewall mangle get $rule protocol] . " " . [/ip firewall mangle get $rule passthrough] . " " . [/ip firewall mangle get $rule disabled] . " " . [/ip firewall mangle get $rule invalid])}; :put [/system resource get uptime]';
-
-export function canReadProxyUpload(device: string) {
-  try {
-    for (const name of [
-      "get_web_proxy",
-      "get_firewall_rule_counters",
-      "list_mangle_rules",
-      "get_system_resources",
-    ])
-      assertDeviceAccess([device], name, "READ");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function proxyUpload(output: string) {
-  const [source, ...rows] = output.trim().split(/\r?\n/);
-  if (!source || !/^\d+\.\d+\.\d+\.\d+$/.test(source) || source === "0.0.0.0") return;
-  const counters: Record<string, number> = {};
-  for (const row of rows) {
-    const m = /^(\*[\da-f]+) (\S+) (\d+) tcp false false false$/i.exec(row.trim());
-    if (m && m[2]?.replace(/\/32$/, "") === source && Number.isSafeInteger(Number(m[3])))
-      counters[`${source}/${m[1]}`] = Number(m[3]);
-  }
-  return Object.keys(counters).length ? counters : undefined;
 }
 
 type Meter = Pick<ProxyReading, "ts" | "sent" | "uptime" | "upload" | "routerUptime">;
@@ -333,10 +303,15 @@ export function startProxySampler(history: ProxyHistory) {
       if (reading) {
         try {
           if (canReadProxyUpload(device)) {
-            const output = await executeMikrotikCommand(UPLOAD_COMMAND, ctx);
-            reading.upload = proxyUpload(output);
-            reading.routerUptime =
-              parseAccountingUptimeSeconds(output.trim().split(/\r?\n/).at(-1)) ?? undefined;
+            const snapshot = await readProxyUpload(ctx);
+            if (snapshot) {
+              reading.routerUptime = snapshot.routerUptimeSeconds;
+              const matched = snapshot.rules.filter((rule) => rule.matched);
+              if (matched.length)
+                reading.upload = Object.fromEntries(
+                  matched.map((rule) => [`${snapshot.srcAddress}/${rule.id}`, Number(rule.bytes)]),
+                );
+            }
           }
         } catch {
           // A missing firewall permission or counter must not interrupt download history.

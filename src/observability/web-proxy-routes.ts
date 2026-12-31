@@ -10,7 +10,8 @@ import { webProxyTools } from "../tools/web-proxy";
 import { readOperationBody, DashboardInputError } from "./bounded-request";
 import { clientError, errorResponse } from "./http-error";
 import { recordToolCall } from "./recorder";
-import { PROXY_RANGES, canReadProxyUpload } from "./web-proxy-history";
+import { canReadProxyUpload } from "../core/web-proxy-upload";
+import { PROXY_RANGES } from "./web-proxy-history";
 import type { ProxyHistory, ProxyRange } from "./web-proxy-history";
 
 const json = (body: unknown, status = 200) =>
