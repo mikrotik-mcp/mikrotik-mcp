@@ -73873,12 +73873,13 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Sends ICMP echo requests to a target host (`/ping`) from the RouterOS device — use to verify reachability or measure round-trip latency from the router's vantage point. Output is a single bounded run of `count` packets (1–100, default 4); it does not stream continuously. A run is kept under 40 seconds, because hosts drop a tool call near 60 seconds ('No result received'): with no `interval`, a long run sends its packets closer together and says so; an `interval` that makes the run longer is refused. Optional `interface` pins egress to a specific interface; `src_address` sets the source IP for the probe. Returns packet statistics (sent/received/loss/RTT) or a failure message if unreachable. For hop-by-hop path discovery use `traceroute`; for throughput measurement use `bandwidth_test`.",
+      "description": "Test reachability from the router with ICMP, ARP, IPv6 Neighbor Discovery or MAC ping. A MAC target without an interface probes every interface. Output is a single bounded run of `count` packets (1–100, default 4); it does not stream continuously. A run is kept under 40 seconds, because hosts drop a tool call near 60 seconds ('No result received'): with no `interval`, a long run sends its packets closer together and says so; an `interval` that makes the run longer is refused. Optional `interface` pins egress to a specific interface; `src_address` sets the source IP for the probe. Returns packet statistics (sent/received/loss/RTT) or a failure message if unreachable. For hop-by-hop path discovery use `traceroute`; for throughput measurement use `bandwidth_test`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "vrf": {
+            "description": "Exact VRF name or use @vrf on the destination. Maps to routing-table on RouterOS 6.",
             "type": "string",
             "minLength": 1
           },
@@ -73893,9 +73894,11 @@
             "maximum": 63
           },
           "arp_ping": {
+            "description": "Use ARP on the local IPv4 subnet. Requires an interface.",
             "type": "boolean"
           },
           "nd_ping": {
+            "description": "Use Neighbor Discovery for an on-link IPv6 destination. Requires an interface and nd-ping support.",
             "type": "boolean"
           },
           "proplist": {
@@ -73932,7 +73935,7 @@
           "address": {
             "type": "string",
             "minLength": 1,
-            "description": "Target host or IP to ping"
+            "description": "IPv4, IPv6, DNS name or MAC. Use %interface to select a link, for example fe80::1%ether2 or 02:00:00:00:00:05%bridge. Optional @vrf."
           },
           "count": {
             "default": 4,
@@ -73942,7 +73945,7 @@
             "maximum": 100
           },
           "interface": {
-            "description": "Outgoing interface for ARP or ND ping. On supported versions, a %interface suffix also selects it.",
+            "description": "Exact outgoing interface. Required for ARP, ND and IPv6 link-local targets unless supplied with %interface.",
             "type": "string",
             "minLength": 1
           },

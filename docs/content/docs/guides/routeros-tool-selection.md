@@ -253,7 +253,16 @@ Use `get_sniffer_settings` first. Check that you have permission to inspect the 
 
 Use [ping](https://manual.mikrotik.com/docs/cli-reference/tool/ping/) for a reachability check. Supply `count` and an optional `interval` from 10ms to 5s in whole milliseconds. Keep their product within 40 seconds. For IPv6, use a packet size of at least 48 bytes.
 
-For ARP or ND ping, specify the outgoing `interface` or use a scoped destination such as `fe80::1%ether2` on supported versions. RouterOS 7.17.2 requires the separate interface for ARP and lacks `nd-ping`.
+Use an exact interface name in `interface` or append `%interface` to the address. Specify a VRF in `vrf` or append `@vrf`. The tool sends each selector once and refuses conflicting values and abbreviated names. It translates suffixes into separate arguments for compatibility with older versions. On RouterOS 6, `vrf` selects `routing-table` using the VRF's routing mark or `main`.
+
+| Probe                                     | Example input                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------- |
+| ARP on a directly connected IPv4 subnet   | `{"address":"192.0.2.2%ether2","arp_ping":true,"count":2}`            |
+| Neighbor Discovery on the local IPv6 link | `{"address":"fe80::2","interface":"ether2","nd_ping":true,"count":2}` |
+| MAC ping on one LAN                       | `{"address":"02:00:00:00:00:05%bridge-lan","count":2}`                |
+| ICMP in a VRF                             | `{"address":"192.0.2.2%ether2@blue","count":2}`                       |
+
+ARP, ND and IPv6 link-local destinations require a link. **MAC ping without an interface probes every interface.** Supply the interface to limit the scope. When specifying `src_address` with an IP destination, use the same address family. RouterOS 6.49.18 and 7.17.2 lack `nd-ping`. On RouterOS 6, omit `as_value`, `proplist` and `without_paging` for ping.
 
 For [traceroute](https://manual.mikrotik.com/docs/cli-reference/tool/traceroute/), use `count` for rounds, `duration` for a time limit up to 30s or both to stop at the first limit. A round may finish after the time limit. With neither, the tool runs three rounds. Set `timeout` from 10ms to 3s per probe and `freeze_frame_interval` from 20ms to 30s for display refresh.
 

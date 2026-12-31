@@ -5,10 +5,11 @@ import { setConfig } from "../src/core/runtime";
 import type { ToolContext } from "../src/core/context";
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
-const ros = vi.hoisted(() => ({ major: 7 }));
+const ros = vi.hoisted(() => ({ major: 7, minor: 25 }));
 vi.mock("../src/core/capability-cache", () => ({
+  peekCapabilities: () => ({ version: ros }),
   getCapabilities: async () => ({
-    version: { major: ros.major, minor: 25, raw: "7.25.3" },
+    version: { ...ros, raw: `${ros.major}.${ros.minor}.3` },
     board: "CHR",
     packages: new Set(["routeros"]),
   }),
@@ -23,12 +24,48 @@ const json = async (name: string, data: Record<string, unknown>) =>
   JSON.parse(await run(name, data));
 beforeEach(() => {
   ros.major = 7;
+  ros.minor = 25;
   command.mockReset().mockResolvedValue("");
   setConfig({
     devices: { edge: { host: "192.0.2.1", port: 22 }, core: { host: "192.0.2.2", port: 22 } },
     defaultDevice: "edge",
     serviceProbes: { targets: {}, timeoutMs: 1000, scheduled: {} },
   } as unknown as Parameters<typeof setConfig>[0]);
+});
+
+test("v6 ping uses the routing mark and refuses unavailable output modes", async () => {
+  ros.major = 6;
+  const address = "192.0.2.2%ether2@blue";
+  for (const options of [{ as_value: true }, { proplist: ["host"] }, { without_paging: true }])
+    expect(await run("ping", { address, ...options })).toContain("plain output");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("sent=1 received=1");
+  await run("ping", { address, count: 1, arp_ping: true, nd_ping: false });
+  const sent = command.mock.calls[0][0];
+  expect(sent).toContain('/ip route vrf find where [:tostr $"routing-mark"]="blue"');
+  expect(sent).toContain(
+    "/ping 192.0.2.2 count=1 routing-table=blue arp-ping=yes interface=ether2",
+  );
+  expect(sent).not.toContain("nd-ping");
+});
+
+test("ping avoids unsupported ND syntax and checks intermediate builds before probing", async () => {
+  ros.minor = 17;
+  const address = "fe80::2%ether2";
+  expect(await run("ping", { address, nd_ping: true })).toContain("nd-ping");
+  expect(command).not.toHaveBeenCalled();
+  await run("ping", { address, nd_ping: false });
+  expect(command.mock.calls[0][0]).not.toContain("nd-ping");
+  ros.minor = 20;
+  command
+    .mockClear()
+    .mockResolvedValueOnce("child arp-ping arg")
+    .mockResolvedValueOnce("child nd-ping arg")
+    .mockResolvedValueOnce("sent=1");
+  expect(await run("ping", { address, nd_ping: true })).toContain("nd-ping");
+  expect(command).toHaveBeenCalledTimes(1);
+  await run("ping", { address, nd_ping: true });
+  expect(command.mock.calls[2][0]).toContain("nd-ping=yes interface=ether2");
 });
 
 test("v6 reads project IDs and length-prefixed fields without JSON or proplist", async () => {

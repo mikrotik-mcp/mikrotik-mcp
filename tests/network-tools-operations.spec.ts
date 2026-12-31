@@ -792,7 +792,54 @@ test("ARP and ND ping require an interface and accept a scoped destination", asy
   command.mockResolvedValueOnce("sent=1");
   await run("ping", { address: "::1%lo", nd_ping: true, count: 1 });
   expect(command.mock.calls[0]?.[0]).toContain("nd-ping=yes");
-  expect(command.mock.calls[0]?.[0]).toContain("::1%lo");
+  expect(command.mock.calls[0]?.[0]).toContain("/ping ::1 count=1 nd-ping=yes interface=lo");
+});
+
+test("ping refuses conflicting selectors, missing scopes and incompatible probe families before sending", async () => {
+  for (const input of [
+    { address: "fe80::1" },
+    { address: "FEBF::2@main" },
+    { address: "192.0.2.2%lan", interface: "wan" },
+    { address: "192.0.2.2@blue", vrf: "red" },
+    { address: "192.0.2.2%lan%wan" },
+    { address: "192.0.2.2@blue@blue" },
+    { address: "192.0.2.2%@blue" },
+    { address: "192.0.2.2@" },
+    { address: "%lan" },
+    { address: "2001:db8::1%lan", arp_ping: true },
+    { address: "192.0.2.2%lan", nd_ping: true },
+    { address: "02:aB:00:00:00:12%lan", arp_ping: true },
+    { address: "fe80::1%lan", src_address: "192.0.2.2" },
+    { address: "192.0.2.2@main", src_address: "::1" },
+  ])
+    expect(await run("ping", input)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("ping checks exact names in the probe command and keeps the original scoped label", async () => {
+  const mac = "02:00:00:00:00:05";
+  command
+    .mockResolvedValueOnce('{"host":"02:00:00:00:00:05"}')
+    .mockResolvedValueOnce("error: use the exact interface and VRF names");
+  const address = `${mac}%guest LAN@blue`;
+  expect(
+    await run("ping", {
+      address,
+      interface: "guest LAN",
+      vrf: "blue",
+      count: 1,
+      as_value: true,
+      proplist: ["host"],
+    }),
+  ).toBe(`PING ${address}:\n\n{"host":"${mac}"}`);
+  const sent = command.mock.calls[0][0];
+  expect(sent).toContain('/interface find where name="guest LAN"');
+  expect(sent).toContain('/ip vrf find where name="blue"');
+  expect(sent).toContain(
+    `[/ping ${mac} count=1 vrf=blue interface="guest LAN" proplist=host as-value]`,
+  );
+  expect(await run("ping", { address: "192.0.2.2@bl%guest" })).toContain("Failed to ping");
+  expect(command).toHaveBeenCalledTimes(2);
 });
 
 test("ping keeps subsecond times and projects only requested fields on single and multiple replies", async () => {

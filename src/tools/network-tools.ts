@@ -9,11 +9,13 @@ import {
 import {
   copyEventRow,
   eventCopySource,
+  inspectArguments,
   eventScriptError,
   eventScriptsMatch,
 } from "./_checked-write";
 import {
   confirmScripts,
+  adapterMac,
   dataPath,
   reservedFile,
   eventScriptName,
@@ -29,6 +31,7 @@ import { rowId } from "./_row-operation";
 import { monitorJSON, probeOutput } from "./_monitor";
 import { throughputAddress, throughputOptions, runThroughput } from "./_throughput";
 import type { ToolContext } from "../core/context";
+import { peekCapabilities } from "../core/capability-cache";
 import { tableQueryFields } from "../core/routeros-menus";
 import { legacyPrint, routerOSVersion, tlsVersionError } from "../core/routeros-v6";
 /**
@@ -77,6 +80,54 @@ function pingJSON(cmd: Cmd) {
 /** IPv6 adds a 40-byte IP header to the minimum eight-byte probe. */
 function shortIPv6Probe(address: string, size?: number) {
   return size !== undefined && size < 48 && isIP(address.split(/[%@]/, 1)[0]!) === 6;
+}
+
+/** A suffix can silently override a separate ping selector. Resolve each destination once. */
+function pingTarget(address: string, iface?: string, vrf?: string) {
+  const [host, ...selectors] = address.split(/(?=[%@])/);
+  if (!host || /^[%@]/.test(host)) return "Error: Supply a ping destination before the selectors.";
+  let zone: string | undefined;
+  let table: string | undefined;
+  for (const selector of selectors) {
+    const value = selector.slice(1);
+    if (!value || value.trim() !== value) return "Error: Supply a complete interface or VRF name.";
+    if (selector.startsWith("%")) {
+      if (zone || (iface && iface !== value))
+        return "Error: Conflicting or repeated ping interface.";
+      zone = value;
+    } else {
+      if (table || (vrf && vrf !== value)) return "Error: Conflicting or repeated ping VRF.";
+      table = value;
+    }
+  }
+  return { host, iface: zone ?? iface, vrf: table ?? vrf };
+}
+
+/** Match complete names before ping, since RouterOS can expand a prefix to an unrelated link. */
+function scopedPing(
+  command: string,
+  iface: string | undefined,
+  vrf: string | undefined,
+  v6: boolean,
+) {
+  const checks: string[] = [];
+  if (iface) {
+    const find = new Cmd("/interface find where");
+    if (rowId.safeParse(iface).success) find.set(".id", iface);
+    else find.raw(`name=${quoted(iface)}`);
+    checks.push(`[:len [${find.build()}]]=1`);
+  }
+  if (vrf && !(v6 && vrf === "main")) {
+    const find = v6
+      ? new Cmd("/ip route vrf find where").raw(`[:tostr $"routing-mark"]=${quoted(vrf)}`)
+      : new Cmd("/ip vrf find where").raw(`name=${quoted(vrf)}`);
+    checks.push(`[:len [${find.build()}]]=1`);
+  }
+  if (!checks.length) return command;
+  return new Cmd(`:if (${checks.join(" && ")}) do={`)
+    .raw(command)
+    .raw('} else={ :put "error: use the exact interface and VRF names" }')
+    .build();
 }
 
 // RouterOS truncates probe timings to field-specific ticks before storing them.
@@ -1154,7 +1205,7 @@ export const networkToolTools: ToolModule = [
     title: "Ping Host via Router",
     annotations: READ,
     description:
-      "Sends ICMP echo requests to a target host (`/ping`) from the RouterOS device — use to verify reachability or measure round-trip latency from the router's vantage point. " +
+      "Test reachability from the router with ICMP, ARP, IPv6 Neighbor Discovery or MAC ping. A MAC target without an interface probes every interface. " +
       "Output is a single bounded run of `count` packets (1–100, default 4); it does not stream continuously. " +
       "A run is kept under 40 seconds, because hosts drop a tool call near 60 seconds ('No result received'): " +
       "with no `interval`, a long run sends its packets closer together and says so; an `interval` that makes the run longer is refused. " +
@@ -1162,14 +1213,35 @@ export const networkToolTools: ToolModule = [
       "Returns packet statistics (sent/received/loss/RTT) or a failure message if unreachable. " +
       "For hop-by-hop path discovery use `traceroute`; for throughput measurement use `bandwidth_test`.",
     inputSchema: {
-      vrf: z.string().trim().min(1).optional(),
+      vrf: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe(
+          "Exact VRF name or use @vrf on the destination. Maps to routing-table on RouterOS 6.",
+        ),
       ttl: z.number().int().min(1).max(255).optional(),
       dscp: z.number().int().min(0).max(63).optional(),
-      arp_ping: z.boolean().optional(),
-      nd_ping: z.boolean().optional(),
+      arp_ping: z
+        .boolean()
+        .optional()
+        .describe("Use ARP on the local IPv4 subnet. Requires an interface."),
+      nd_ping: z
+        .boolean()
+        .optional()
+        .describe(
+          "Use Neighbor Discovery for an on-link IPv6 destination. Requires an interface and nd-ping support.",
+        ),
 
       ...probeOutput(pingFields),
-      address: z.string().trim().min(1).describe("Target host or IP to ping"),
+      address: z
+        .string()
+        .trim()
+        .min(1)
+        .describe(
+          "IPv4, IPv6, DNS name or MAC. Use %interface to select a link, for example fe80::1%ether2 or 02:00:00:00:00:05%bridge. Optional @vrf.",
+        ),
       count: z
         .number()
         .int()
@@ -1183,7 +1255,7 @@ export const networkToolTools: ToolModule = [
         .min(1)
         .optional()
         .describe(
-          "Outgoing interface for ARP or ND ping. On supported versions, a %interface suffix also selects it.",
+          "Exact outgoing interface. Required for ARP, ND and IPv6 link-local targets unless supplied with %interface.",
         ),
       src_address: z.union([z.ipv4(), z.ipv6()]).optional().describe("Source IP to ping from"),
       size: z.number().int().min(28).max(65535).optional().describe("Packet size in bytes"),
@@ -1200,8 +1272,18 @@ export const networkToolTools: ToolModule = [
     },
     async handler(a, ctx) {
       if (a.arp_ping && a.nd_ping) return "Error: Choose either ARP or ND ping.";
-      if ((a.arp_ping || a.nd_ping) && !a.interface && !/%[^%]+$/.test(a.address))
-        return "Error: ARP and ND ping require an outgoing interface.";
+      const target = pingTarget(a.address, a.interface, a.vrf);
+      if (typeof target === "string") return target;
+      const { host, iface, vrf } = target;
+      const family = isIP(host);
+      if ((a.arp_ping || a.nd_ping || (family === 6 && /^fe[89ab][0-9a-f]:/i.test(host))) && !iface)
+        return "Error: ARP, ND and link-local IPv6 ping require an outgoing interface.";
+      if ((a.arp_ping || a.nd_ping) && adapterMac.safeParse(host).success)
+        return "Error: Omit ARP and ND for MAC ping.";
+      if (a.arp_ping && family === 6) return "Error: ARP ping needs an IPv4 destination.";
+      if (a.nd_ping && family === 4) return "Error: ND ping needs an IPv6 destination.";
+      if (family && a.src_address && isIP(a.src_address) !== family)
+        return "Error: Ping source and destination must use the same IP family.";
       if (shortIPv6Probe(a.address, a.size)) return "Error: IPv6 probes require at least 48 bytes.";
 
       ctx.info(`Pinging ${a.address} (count=${a.count})`);
@@ -1218,18 +1300,34 @@ export const networkToolTools: ToolModule = [
         asked === undefined && a.count * 1000 > PING_BUDGET_MS
           ? Math.floor(PING_BUDGET_MS / a.count)
           : undefined;
-      const cmd = new Cmd(`/ping ${quoteValue(a.address)}`)
+      // Output-only requests must not turn a bounded ping into a capability probe.
+      const version =
+        vrf || a.nd_ping
+          ? await routerOSVersion(ctx.device)
+          : peekCapabilities(ctx.device)?.version;
+      const v6 = version?.major === 6;
+      if (v6 && (a.proplist || a.as_value || a.without_paging))
+        return "Error: RouterOS 6 ping requires plain output. Omit proplist, as_value and without_paging.";
+      if (a.nd_ping && version && (v6 || (version.major === 7 && version.minor < 25))) {
+        if (
+          v6 ||
+          version.minor <= 17 ||
+          !(await inspectArguments("/tool/ping", ctx))?.has("nd-ping")
+        )
+          return "Error: This RouterOS version does not advertise nd-ping.";
+      }
+      const cmd = new Cmd(`/ping ${quoteValue(host)}`)
         .set("count", a.count)
-        .opt("vrf", a.vrf)
+        .opt(v6 ? "routing-table" : "vrf", vrf)
         .opt("ttl", a.ttl)
         .opt("dscp", a.dscp)
         .bool("arp-ping", a.arp_ping)
-        .bool("nd-ping", a.nd_ping)
+        .flag("nd-ping", a.nd_ping)
         .opt(
           "interval",
           fitted !== undefined ? `${fitted}ms` : asked !== undefined ? `${asked}ms` : undefined,
         )
-        .opt("interface", a.interface)
+        .opt("interface", iface)
         .opt("src-address", a.src_address)
         .opt("size", a.size)
         .switch("do-not-fragment", a.do_not_fragment)
@@ -1237,9 +1335,13 @@ export const networkToolTools: ToolModule = [
         .switch("without-paging", a.without_paging || undefined);
       // Cap the read so an unreachable host can't hang, and never wait past the host's own limit.
       const result = flattenLiveOutput(
-        await executeMikrotikCommand(a.as_value ? pingJSON(cmd) : cmd.build(), ctx, {
-          maxMs: Math.min(a.count * Math.max(1500, asked ?? 0) + 6000, PING_BUDGET_MS + 8000),
-        }),
+        await executeMikrotikCommand(
+          scopedPing(a.as_value ? pingJSON(cmd) : cmd.build(), iface, vrf, v6),
+          ctx,
+          {
+            maxMs: Math.min(a.count * Math.max(1500, asked ?? 0) + 6000, PING_BUDGET_MS + 8000),
+          },
+        ),
       );
       if (looksLikeError(result)) return `Failed to ping ${a.address}: ${result}`;
       if (isEmpty(result)) return `No response from ${a.address}.`;
