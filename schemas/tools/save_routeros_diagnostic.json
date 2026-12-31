@@ -56,6 +56,7 @@
         "/system/check-installation",
         "/system/package/update/check-for-updates",
         "/ip/route/check",
+        "/interface/ppp-client/info",
         "/system/dashboard/show",
         "/interface/wifi/dashboard/show"
       ]

@@ -779,7 +779,15 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (snapshot)
     add("save_routeros_diagnostic", [
       ...(path === "/ip/route/check" ? ["dst-ip", "src-ip"] : []),
-      ...(snapshot.singleton ? [] : [snapshot.selector === "interfaces" ? "interface" : "numbers"]),
+      ...(snapshot.singleton
+        ? []
+        : [
+            path === "/interface/ppp-client/info"
+              ? "number"
+              : snapshot.selector === "interfaces"
+                ? "interface"
+                : "numbers",
+          ]),
       "file",
       "append",
       "once",

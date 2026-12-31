@@ -67,6 +67,14 @@ test("does not reorder missing IDs or a matching pair", async () => {
   expect(command).toHaveBeenCalledTimes(2);
 });
 
+const modemInfo = "/interface/ppp-client/info";
+const modemArguments = [
+  "self info cmd",
+  ...["number", "duration", "interval", "do", "once", "file", "proplist", "append"].map(
+    (k) => `child ${k} arg`,
+  ),
+].join("\n");
+
 test("file snapshots use a write tool for every advertised action and leave monitors read-only", async () => {
   for (const [action, spec] of diagnosticFileActions) {
     const tool = "save_routeros_diagnostic";
@@ -86,11 +94,17 @@ test("file snapshots use a write tool for every advertised action and leave moni
           : spec.selector === "interfaces"
             ? { interfaces: ["ether1"] }
             : { id: "*A" };
-    if (action === "/interface/pwr-line/monitor" || action === "/user-manager/user/monitor") {
+    if (
+      action === modemInfo ||
+      action === "/interface/pwr-line/monitor" ||
+      action === "/user-manager/user/monitor"
+    ) {
       command
         .mockReset()
-        .mockResolvedValueOnce("self monitor cmd\nchild proplist arg")
-        .mockResolvedValueOnce("saved:0")
+        .mockResolvedValueOnce(
+          action === modemInfo ? modemArguments : "self monitor cmd\nchild proplist arg",
+        )
+        .mockResolvedValueOnce(action === modemInfo ? "model: Lab\r\nppp-file=saved:0" : "saved:0")
         .mockResolvedValueOnce("218");
     }
     const result = await run(tool, {
@@ -114,6 +128,96 @@ test("file snapshots use a write tool for every advertised action and leave moni
   expect(cliToolForQuery('/interface monitor-traffic "LAN file=wifi" once')).toBe(
     "monitor_interface_traffic",
   );
+});
+
+test("PPP files save only once after the modem has populated an allowed column", async () => {
+  const tool = "save_routeros_diagnostic";
+  const request = {
+    action: modemInfo,
+    id: "*3",
+    file: "sim.txt",
+    append: true,
+    confirm_target: `${modemInfo} sim.txt append`,
+    reason: "Record modem status",
+  };
+  const binding = bindings(modemInfo, []).find((b) => b.tool === tool)!;
+  expect(new Set(binding.fields)).toEqual(
+    new Set(["file", "append", "number", "once", "proplist"]),
+  );
+  const doc = JSON.parse(
+    z
+      .string()
+      .parse(
+        await run("describe_routeros_fields", { menu: "/interface/ppp-client", operation: "info" }),
+      ),
+  );
+  expect(doc.file_output).toMatchObject({
+    tool,
+    action: modemInfo,
+    once: true,
+    selector_key: "id",
+  });
+  for (const field of [
+    "imsi",
+    "iccid",
+    "serial-number",
+    "user-command",
+    "current-cellid",
+    "phy-cellid",
+    "current-operator",
+  ]) {
+    expect(doc.file_output.columns).not.toContain(field);
+    expect(await run(tool, { ...request, proplist: [field] })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce(modemArguments)
+    .mockResolvedValueOnce("model: Private\r\nppp-file=saved:123")
+    .mockResolvedValueOnce("222");
+  expect(await run(tool, request)).toBe("Appended one sample to sim.txt (99 new bytes).");
+  const script = command.mock.calls[1]![0];
+  const columns = doc.file_output.columns.join(",");
+  expect(script).toContain(
+    `/interface ppp-client info number=*3 duration=3s interval=1s proplist=${columns} do={`,
+  );
+  expect(script).toContain('($receipt="empty")');
+  expect(script.split("/interface ppp-client find where .id=*3")).toHaveLength(3);
+  expect(script.indexOf("/file find where name=sim.txt")).toBeLessThan(
+    script.indexOf("/interface ppp-client info"),
+  );
+  expect(script).toContain('[:len [:tostr $"signal-strength"]]>0');
+  for (const key of ["rsrp", "rsrq", "sinr"]) {
+    expect(script).toContain(`[:typeof $"${key}"]="num"`);
+    expect(script).not.toContain(`[:tostr $"${key}"]`);
+  }
+  expect(script).toContain(
+    `/interface ppp-client info number=*3 once proplist=${columns} file=sim.txt append`,
+  );
+  expect(script).not.toMatch(/imsi|iccid|serial-number|user-command/);
+  expect(command.mock.calls[2]![0]).toContain("offset=123");
+});
+
+test("PPP snapshots stop on missing device options or empty samples and reject partial receipts", async () => {
+  const save = () =>
+    run("save_routeros_diagnostic", {
+      action: modemInfo,
+      id: "*3",
+      file: "sim.txt",
+      proplist: ["model"],
+      confirm_target: `${modemInfo} sim.txt`,
+      reason: "Record modem model",
+    });
+  command.mockResolvedValueOnce(modemArguments.replace("child do arg", ""));
+  expect(await save()).toContain("unavailable");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce(modemArguments).mockResolvedValueOnce("model:\r\nppp-file=empty");
+  expect(await save()).toContain("Nothing written");
+  expect(command.mock.calls[2]![0]).not.toContain("signal-strength");
+  command
+    .mockResolvedValueOnce(modemArguments)
+    .mockResolvedValueOnce("model: private\nppp-file=saved:1\nfailure: command interrupted");
+  expect(await save()).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(5);
 });
 
 test("dashboard snapshots validate each Wi-Fi row before writing a summary", async () => {

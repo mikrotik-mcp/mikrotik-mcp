@@ -1186,6 +1186,13 @@ export const diagnosticFileActions = new Map<string, MonitorFields>([
   ["/system/package/update/check-for-updates", { singleton: true, values: packageProgressFields }],
   ["/ip/route/check", { singleton: true, values: summaryFields["/ip/route"]!.values }],
   [
+    "/interface/ppp-client/info",
+    {
+      values:
+        "modem-status functionality manufacturer model revision access-technology signal-strength frame-error-rate rsrp rsrq sinr",
+    },
+  ],
+  [
     "/system/dashboard/show",
     { singleton: true, values: summaryFields["/system/dashboard"]!.values },
   ],

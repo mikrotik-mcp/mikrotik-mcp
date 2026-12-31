@@ -2904,6 +2904,25 @@ Use `list_serial_ppp` to find the client ID. Pass that `id` and `action="/interf
 
 The optional [user command](https://manual.mikrotik.com/docs/cli-reference/interface/ppp-client/info/) accepts `AT+CSQ` for signal quality or `AT+CGMR` for firmware revision. RouterOS may report the signal as `signal-strength` and `frame-error-rate` instead of a `user-command` line. For a direct query, use `inspect_lte_modem` with `interface_type="ppp-client"` and the same command in `input`.
 
+### Save one serial modem reading
+
+Use `save_routeros_diagnostic` to save a private text file on the router. For example, after checking the serial client ID, use
+
+```json
+{
+  "action": "/interface/ppp-client/info",
+  "id": "*3",
+  "proplist": ["model", "revision", "signal-strength"],
+  "file": "modem.txt",
+  "confirm_target": "/interface/ppp-client/info modem.txt",
+  "reason": "Record signal quality before relocating the modem"
+}
+```
+
+For an existing file, add `append: true` and use `"/interface/ppp-client/info modem.txt append"` as the confirmation. The native [PPP info](https://manual.mikrotik.com/docs/cli-reference/interface/ppp-client/info/) command can write empty labels before the modem responds. The tool samples for three seconds and writes once when at least one requested field has a value. Other fields can still be empty. It leaves the file untouched if all samples are empty.
+
+Use `describe_routeros_fields` with `menu="/interface/ppp-client"` and `operation="info"` for the allowed `file_output.columns`. The file omits subscriber and serial identifiers, cell IDs, the operator and user commands. The tool refuses file output on drivers without column selection or the required sampling options.
+
 ## Sample WiFi driver diagnostics
 
 Radio measurements can interrupt service. Use an authorized local radio with an independent management route. To see the available columns before sampling, call `describe_routeros_fields` with the menu, operation and `live=true`. This checks completion without starting a measurement.

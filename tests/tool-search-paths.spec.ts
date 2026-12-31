@@ -66,6 +66,8 @@ test.each([
     "save_routeros_diagnostic",
   ],
   ["/ip route check dst-ip=192.0.2.1 file=route.txt", "save_routeros_diagnostic"],
+  ["/interface ppp-client info number=*3 once file=modem.txt append", "save_routeros_diagnostic"],
+  ["/interface ppp-client info number=*3 once", "diagnose_routeros_item"],
   ["/ip/dns/adlist/disable", "set_routeros_item_enabled"],
   ["/routing rule move", "move_routeros_item"],
   ["/container/layers/print", "read_routeros_table"],

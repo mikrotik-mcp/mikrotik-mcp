@@ -1191,6 +1191,7 @@ export function cliToolForQuery(query: string): string | undefined {
         "monitor-traffic",
         "check-installation",
         "check-for-updates",
+        "info",
         "show",
         "check",
       ].includes(t),

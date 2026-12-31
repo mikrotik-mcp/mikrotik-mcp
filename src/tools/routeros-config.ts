@@ -9110,7 +9110,17 @@ export const routerConfigTools: ToolModule = [
       return JSON.stringify({
         path,
         file_output: diagnosticFileActions.has(path)
-          ? { tool: "save_routeros_diagnostic", action: path, once: true }
+          ? {
+              tool: "save_routeros_diagnostic",
+              action: path,
+              once: true,
+              ...(path === "/interface/ppp-client/info"
+                ? {
+                    selector_key: "id",
+                    columns: diagnosticFileActions.get(path)!.values.split(" "),
+                  }
+                : {}),
+            }
           : summary?.operation === "cable-test" || summary?.operation === "firmware-upgrade"
             ? {
                 tool: "run_routeros_hardware_task",

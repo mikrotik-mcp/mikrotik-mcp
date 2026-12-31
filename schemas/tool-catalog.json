@@ -11109,7 +11109,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Write one native monitor, traffic, dashboard, IPv4 route or system check snapshot to a private .txt file on the router. Use append only for an existing text file. A saved route result can have failed status. System checks can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
+      "description": "Write one native monitor, traffic, dashboard, PPP modem, IPv4 route or system check snapshot to a private .txt file on the router. PPP info waits up to three seconds for a populated sample. Use file_output.columns from describe_routeros_fields for PPP. Use append only for an existing text file. A saved route result can have failed status. System checks can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11167,6 +11167,7 @@
               "/system/check-installation",
               "/system/package/update/check-for-updates",
               "/ip/route/check",
+              "/interface/ppp-client/info",
               "/system/dashboard/show",
               "/interface/wifi/dashboard/show"
             ]

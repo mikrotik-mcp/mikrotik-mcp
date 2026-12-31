@@ -53,7 +53,7 @@ export const saveDiagnosticFile = defineTool({
   title: "Save one RouterOS diagnostic sample",
   annotations: DANGEROUS,
   description:
-    "Write one native monitor, traffic, dashboard, IPv4 route or system check snapshot to a private .txt file on the router. Use append only for an existing text file. A saved route result can have failed status. System checks can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
+    "Write one native monitor, traffic, dashboard, PPP modem, IPv4 route or system check snapshot to a private .txt file on the router. PPP info waits up to three seconds for a populated sample. Use file_output.columns from describe_routeros_fields for PPP. Use append only for an existing text file. A saved route result can have failed status. System checks can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
   inputSchema: {
     action: z.enum([...diagnosticFileActions.keys()]),
     file: diagnosticPath,
@@ -86,6 +86,7 @@ export const saveDiagnosticFile = defineTool({
       return "Error: Confirm the exact diagnostic action, file and append mode.";
     const spec = diagnosticFileActions.get(action)!;
     const wifi = action === "/interface/wifi/dashboard/show";
+    const ppp = action === "/interface/ppp-client/info";
     if (action === "/ip/route/check" ? !a.dst_ip : a.dst_ip || a.src_ip)
       return "Error: Supply dst_ip and optional src_ip only for /ip/route/check.";
     if (spec.selector === "interfaces") {
@@ -101,7 +102,7 @@ export const saveDiagnosticFile = defineTool({
     // Omitted fields can expose PLC keys or per-user RADIUS attributes in native output.
     const fields: string[] | undefined =
       a.proplist ??
-      (action === "/interface/pwr-line/monitor" || action === "/user-manager/user/monitor"
+      (ppp || action === "/interface/pwr-line/monitor" || action === "/user-manager/user/monitor"
         ? allowed
         : undefined);
     if (
@@ -110,12 +111,26 @@ export const saveDiagnosticFile = defineTool({
     )
       return "Error: Choose distinct public columns supported by this diagnostic.";
     const legacy = await isRouterOS6(ctx);
-    if (
-      fields &&
-      (legacy ||
-        !(await inspectArguments(action, ctx, true).catch(() => undefined))?.has("proplist"))
-    )
-      return "Error: Column selection is unavailable on this router. Nothing written.";
+    if (fields) {
+      const args = legacy
+        ? undefined
+        : await inspectArguments(action, ctx, true).catch(() => undefined);
+      if (!args?.has("proplist"))
+        return "Error: Column selection is unavailable on this router. Nothing written.";
+      if (
+        ppp &&
+        ![
+          "number",
+          "duration",
+          "interval",
+          "do",
+          "once",
+          "file",
+          ...(append ? ["append"] : []),
+        ].every((k) => args.has(k))
+      )
+        return "Error: PPP file sampling is unavailable on this router. Nothing written.";
+    }
     const path = `/${action.slice(1).replaceAll("/", " ")}`;
     const base = wifi ? "/interface wifi" : path.slice(0, path.lastIndexOf(" "));
     const checks: string[] = [];
@@ -130,12 +145,30 @@ export const saveDiagnosticFile = defineTool({
       .raw(interfaces ? `${wifi ? "interface=" : ""}${trafficTargets(interfaces)}` : undefined)
       .opt("dst-ip", a.dst_ip)
       .opt("src-ip", a.src_ip)
-      .opt("numbers", id)
+      .opt(ppp ? "number" : "numbers", id)
       .raw("once")
       .opt("proplist", fields?.join(","))
       .set("file", file)
       .raw(append ? "append" : undefined);
-    return writeDiagnosticFile(cmd, ctx, { action, file, append, legacy, checks });
+    const waitFor =
+      ppp && id && fields
+        ? {
+            command: new Cmd(path)
+              .set("number", id)
+              .set("duration", "3s")
+              .set("interval", "1s")
+              .set("proplist", fields.join(",")),
+            // After a find, unreported RSRQ and SINR can be booleans in the RouterOS callback.
+            ready: fields
+              .map((k) =>
+                ["rsrp", "rsrq", "sinr"].includes(k)
+                  ? `([:typeof $"${k}"]="num")`
+                  : `(([:typeof $"${k}"]="str") and ([:len [:tostr $"${k}"]]>0))`,
+              )
+              .join(" or "),
+          }
+        : undefined;
+    return writeDiagnosticFile(cmd, ctx, { action, file, append, legacy, checks, waitFor });
   },
 });
 
@@ -149,6 +182,7 @@ export async function writeDiagnosticFile(
     append: boolean;
     legacy: boolean;
     checks: string[];
+    waitFor?: { command: Cmd; ready: string };
   },
 ) {
   const { action, file, append, legacy, checks } = options;
@@ -160,22 +194,38 @@ export async function writeDiagnosticFile(
     checks.push(`([:len [${parent.build()}]]=1)`);
   }
   const dest = new Cmd("/file find where").set("name", file);
-  checks.push(`([:len $rows]=${append ? 1 : 0})`);
-  const script = new Cmd(`:local rows [${dest.build()}];`)
-    .raw(`:if (${checks.join(" and ")}) do={`)
+  const guard = (rows: string) => [...checks, `([:len ${rows}]=${append ? 1 : 0})`].join(" and ");
+  const write = new Cmd(`:local rows [${dest.build()}];`)
+    .raw(`:if (${guard("$rows")}) do={`)
     .raw(
       append
-        ? ':if ([/file get $rows type]!=".txt file") do={ :put "guard" } else={ :local prev [/file get $rows size];'
+        ? ':if ([/file get $rows type]!=".txt file") do={ :set receipt "guard" } else={ :local prev [/file get $rows size];'
         : ":local prev 0;",
     )
     .raw(cmd.build())
-    .raw('; :put ("saved:" . $prev)')
+    .raw('; :set receipt ("saved:" . $prev)')
     .raw(append ? "}" : undefined)
-    .raw('} else={ :put "guard" }')
+    .raw('} else={ :set receipt "guard" }')
     .build();
+  // PPP writes the first frame even when it contains only empty labels. Save once while the modem is responding.
+  const script = new Cmd(':local receipt "empty";');
+  if (options.waitFor) {
+    const { command, ready } = options.waitFor;
+    // A missing modem can stall info. Check before polling and again at the actual write.
+    if (append) dest.raw("and").set("type", ".txt file");
+    script
+      .raw(`:if (${guard(`[${dest.build()}]`)}) do={`)
+      .raw(command.build())
+      .raw(`do={ :if (($receipt="empty") and (${ready})) do={ :set receipt "pending"; ${write} } }`)
+      .raw('} else={ :set receipt "guard" };')
+      .raw(':put ("ppp-file=" . $receipt)');
+  } else script.raw(write).raw("; :put $receipt");
   try {
-    const receipt = (await executeMikrotikCommand(script, ctx, { maxMs: 15000 })).trim();
-    if (commandUnsupported(receipt)) return "Error: Diagnostic command unavailable on this router.";
+    const output = (await executeMikrotikCommand(script.build(), ctx, { maxMs: 15000 })).trim();
+    if (commandUnsupported(output)) return "Error: Diagnostic command unavailable on this router.";
+    const receipt = options.waitFor ? /(?:^|\n)ppp-file=(\S+)$/.exec(output)?.[1] : output;
+    if (!receipt) return unconfirmed;
+    if (receipt === "empty") return "Error: No populated PPP modem sample. Nothing written.";
     if (receipt === "guard")
       return "Error: Check the target, parent directory and file mode. Nothing written.";
     const saved = /^saved:(\d+)$/.exec(receipt);
