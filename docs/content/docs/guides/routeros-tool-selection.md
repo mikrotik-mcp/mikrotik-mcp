@@ -198,6 +198,10 @@ Use an unused relative `.txt` path in an existing directory. To append, supply `
 
 For row monitors and disk traffic, supply one stable `id`. For [interface traffic](https://manual.mikrotik.com/docs/cli-reference/interface/monitor-traffic/), use `interfaces` with exact names or IDs. Omit both selectors for global monitors and system checks. Use `proplist` only where the device advertises column selection. RouterOS 6 supports plain snapshots.
 
+For the [system dashboard](https://manual.mikrotik.com/docs/cli-reference/system/dashboard/show/), omit selectors. For the [Wi-Fi summary](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show/), pass `interfaces` with exact Wi-Fi names or stable IDs, or omit it to include all configured Wi-Fi interfaces. The tool checks that the selection exists before writing. Both dashboards were available on CHR 7.26rc4.
+
+For an [IPv4 route check](https://manual.mikrotik.com/docs/cli-reference/ip/route/check/), supply `dst_ip` and optionally `src_ip`. Include `status` when selecting columns to capture failed lookups. Saving a sample does not establish reachability. CHR 6.49.18, 7.25.3 and 7.26rc4 supported the check. CHR 7.17.2 lacked it.
+
 A saved [installation check](https://manual.mikrotik.com/docs/cli-reference/system/check-installation/) or [update check](https://manual.mikrotik.com/docs/cli-reference/system/package/update/check-for-updates/) can show initial progress. File verification confirms that a sample was written. Use the normal check without sampling options to obtain the final status.
 
 ### Choose a radio scan

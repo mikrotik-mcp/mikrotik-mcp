@@ -54,7 +54,10 @@
         "/interface/monitor-traffic",
         "/disk/monitor-traffic",
         "/system/check-installation",
-        "/system/package/update/check-for-updates"
+        "/system/package/update/check-for-updates",
+        "/ip/route/check",
+        "/system/dashboard/show",
+        "/interface/wifi/dashboard/show"
       ]
     },
     "file": {
@@ -78,7 +81,7 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "interfaces": {
-      "description": "Only for /interface/monitor-traffic. Exact names or stable .ids.",
+      "description": "Exact names or stable .ids. Required for /interface/monitor-traffic. Omit for all Wi-Fi interfaces on /interface/wifi/dashboard/show.",
       "minItems": 1,
       "maxItems": 10,
       "type": "array",
@@ -87,6 +90,18 @@
         "minLength": 1,
         "maxLength": 128
       }
+    },
+    "dst_ip": {
+      "description": "Destination required only for /ip/route/check.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "src_ip": {
+      "description": "Optional source only for /ip/route/check.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "proplist": {
       "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",

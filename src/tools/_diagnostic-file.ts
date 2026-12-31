@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, defineTool } from "../core/registry";
-import { Cmd, quoted } from "../core/routeros";
+import { Cmd, quoted, commandUnsupported } from "../core/routeros";
 import { diagnosticFileActions } from "../core/routeros-menus";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { dataPath } from "../core/schema";
@@ -36,7 +36,7 @@ export const saveDiagnosticFile = defineTool({
   title: "Save one RouterOS diagnostic sample",
   annotations: DANGEROUS,
   description:
-    "Write one native monitor, traffic or system check snapshot to a private .txt file on the router. Use append only for an existing text file. Check snapshots can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
+    "Write one native monitor, traffic, dashboard, IPv4 route or system check snapshot to a private .txt file on the router. Use append only for an existing text file. A saved route result can have failed status. System checks can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
   inputSchema: {
     action: z.enum([...diagnosticFileActions.keys()]),
     file: dataPath
@@ -60,7 +60,11 @@ export const saveDiagnosticFile = defineTool({
       .min(1)
       .max(10)
       .optional()
-      .describe("Only for /interface/monitor-traffic. Exact names or stable .ids."),
+      .describe(
+        "Exact names or stable .ids. Required for /interface/monitor-traffic. Omit for all Wi-Fi interfaces on /interface/wifi/dashboard/show.",
+      ),
+    dst_ip: z.ipv4().optional().describe("Destination required only for /ip/route/check."),
+    src_ip: z.ipv4().optional().describe("Optional source only for /ip/route/check."),
     proplist: monitorOptions.proplist,
   },
   async handler(a, ctx) {
@@ -68,8 +72,15 @@ export const saveDiagnosticFile = defineTool({
     if (a.confirm_target !== `${action} ${file}${append ? " append" : ""}`)
       return "Error: Confirm the exact diagnostic action, file and append mode.";
     const spec = diagnosticFileActions.get(action)!;
+    const wifi = action === "/interface/wifi/dashboard/show";
+    if (action === "/ip/route/check" ? !a.dst_ip : a.dst_ip || a.src_ip)
+      return "Error: Supply dst_ip and optional src_ip only for /ip/route/check.";
     if (spec.selector === "interfaces") {
-      if (id || !interfaces || new Set(interfaces).size !== interfaces.length)
+      if (
+        id ||
+        (!interfaces && !wifi) ||
+        (interfaces && new Set(interfaces).size !== interfaces.length)
+      )
         return "Error: Supply distinct interface names or IDs only.";
     } else if (interfaces || (spec.singleton ? id : !id))
       return "Error: Supply one .id only for row monitors.";
@@ -93,8 +104,9 @@ export const saveDiagnosticFile = defineTool({
     )
       return "Error: Column selection is unavailable on this router. Nothing written.";
     const path = `/${action.slice(1).replaceAll("/", " ")}`;
-    const base = path.slice(0, path.lastIndexOf(" "));
+    const base = wifi ? "/interface wifi" : path.slice(0, path.lastIndexOf(" "));
     const checks: string[] = [];
+    if (wifi && !interfaces) checks.push("([:len [/interface wifi find]]>0)");
     for (const target of interfaces ?? (id ? [id] : [])) {
       const match = new Cmd(`${base} find where`);
       if (rowId.safeParse(target).success) match.set(".id", target);
@@ -111,7 +123,9 @@ export const saveDiagnosticFile = defineTool({
     const dest = new Cmd("/file find where").set("name", file);
     checks.push(`([:len $rows]=${append ? 1 : 0})`);
     const cmd = new Cmd(path)
-      .raw(interfaces ? trafficTargets(interfaces) : undefined)
+      .raw(interfaces ? `${wifi ? "interface=" : ""}${trafficTargets(interfaces)}` : undefined)
+      .opt("dst-ip", a.dst_ip)
+      .opt("src-ip", a.src_ip)
       .opt("numbers", id)
       .raw("once")
       .opt("proplist", fields?.join(","))
@@ -131,6 +145,8 @@ export const saveDiagnosticFile = defineTool({
       .build();
     try {
       const receipt = (await executeMikrotikCommand(script, ctx, { maxMs: 15000 })).trim();
+      if (commandUnsupported(receipt))
+        return "Error: Diagnostic command unavailable on this router.";
       if (receipt === "guard")
         return "Error: Check the target, parent directory and file mode. Nothing written.";
       const saved = /^saved:(\d+)$/.exec(receipt);

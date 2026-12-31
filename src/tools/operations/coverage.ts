@@ -777,6 +777,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const snapshot = diagnosticFileActions.get(path);
   if (snapshot)
     add("save_routeros_diagnostic", [
+      ...(path === "/ip/route/check" ? ["dst-ip", "src-ip"] : []),
       ...(snapshot.singleton ? [] : [snapshot.selector === "interfaces" ? "interface" : "numbers"]),
       "file",
       "append",

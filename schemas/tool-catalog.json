@@ -11109,7 +11109,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Write one native monitor, traffic or system check snapshot to a private .txt file on the router. Use append only for an existing text file. Check snapshots can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
+      "description": "Write one native monitor, traffic, dashboard, IPv4 route or system check snapshot to a private .txt file on the router. Use append only for an existing text file. A saved route result can have failed status. System checks can show initial progress and do not establish installation integrity or update availability. Native output may contain comments and device identifiers. No upload.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11165,7 +11165,10 @@
               "/interface/monitor-traffic",
               "/disk/monitor-traffic",
               "/system/check-installation",
-              "/system/package/update/check-for-updates"
+              "/system/package/update/check-for-updates",
+              "/ip/route/check",
+              "/system/dashboard/show",
+              "/interface/wifi/dashboard/show"
             ]
           },
           "file": {
@@ -11189,7 +11192,7 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "interfaces": {
-            "description": "Only for /interface/monitor-traffic. Exact names or stable .ids.",
+            "description": "Exact names or stable .ids. Required for /interface/monitor-traffic. Omit for all Wi-Fi interfaces on /interface/wifi/dashboard/show.",
             "minItems": 1,
             "maxItems": 10,
             "type": "array",
@@ -11198,6 +11201,18 @@
               "minLength": 1,
               "maxLength": 128
             }
+          },
+          "dst_ip": {
+            "description": "Destination required only for /ip/route/check.",
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "src_ip": {
+            "description": "Optional source only for /ip/route/check.",
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "proplist": {
             "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",

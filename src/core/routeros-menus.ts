@@ -1184,6 +1184,15 @@ export const diagnosticFileActions = new Map<string, MonitorFields>([
   ),
   ["/system/check-installation", { singleton: true, values: "" }],
   ["/system/package/update/check-for-updates", { singleton: true, values: packageProgressFields }],
+  ["/ip/route/check", { singleton: true, values: summaryFields["/ip/route"]!.values }],
+  [
+    "/system/dashboard/show",
+    { singleton: true, values: summaryFields["/system/dashboard"]!.values },
+  ],
+  [
+    "/interface/wifi/dashboard/show",
+    { selector: "interfaces", values: summaryFields["/interface/wifi/dashboard"]!.values },
+  ],
 ]);
 
 export const counterMenus = [

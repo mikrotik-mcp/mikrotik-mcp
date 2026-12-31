@@ -78,11 +78,14 @@ test("file snapshots use a write tool for every advertised action and leave moni
     expect(binding.fixed_arguments).toEqual(["once"]);
     expect(binding.fields.includes("proplist")).toBe(Boolean(spec.values));
     command.mockResolvedValueOnce("saved:0").mockResolvedValueOnce("218");
-    const selector = spec.singleton
-      ? {}
-      : spec.selector === "interfaces"
-        ? { interfaces: ["ether1"] }
-        : { id: "*A" };
+    const selector =
+      action === "/ip/route/check"
+        ? { dst_ip: "192.0.2.1" }
+        : spec.singleton
+          ? {}
+          : spec.selector === "interfaces"
+            ? { interfaces: ["ether1"] }
+            : { id: "*A" };
     if (action === "/interface/pwr-line/monitor" || action === "/user-manager/user/monitor") {
       command
         .mockReset()
@@ -110,6 +113,53 @@ test("file snapshots use a write tool for every advertised action and leave moni
   }
   expect(cliToolForQuery('/interface monitor-traffic "LAN file=wifi" once')).toBe(
     "monitor_interface_traffic",
+  );
+});
+
+test("dashboard snapshots validate each Wi-Fi row before writing a summary", async () => {
+  const action = "/interface/wifi/dashboard/show";
+  const save = (interfaces?: string[]) =>
+    run("save_routeros_diagnostic", {
+      action,
+      interfaces,
+      file: "wifi.txt",
+      confirm_target: `${action} wifi.txt`,
+      reason: "Save Wi-Fi counts",
+    });
+  expect(await save(["*2", "*2"])).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("guard");
+  expect(await save(["*2", "wifi two"])).toContain("Nothing written");
+  const script = command.mock.calls[0]![0];
+  expect(script).toContain("/interface wifi find where .id=*2");
+  expect(script).toContain('/interface wifi find where name="wifi two"');
+  expect(script).toContain('/interface wifi dashboard show interface=("*2","wifi two") once');
+  command.mockResolvedValueOnce("guard");
+  expect(await save()).toContain("Nothing written");
+  expect(command.mock.calls[1]![0]).toContain("[:len [/interface wifi find]]>0");
+  expect(command.mock.calls[1]![0]).toContain("/interface wifi dashboard show once");
+});
+
+test("route snapshots require IPv4 and report unavailable commands without retrying", async () => {
+  const route = "/ip/route/check";
+  const save = (args: Record<string, unknown>, action = route) =>
+    run("save_routeros_diagnostic", {
+      action,
+      file: "route.txt",
+      confirm_target: `${action} route.txt`,
+      reason: "Record the next hop",
+      ...args,
+    });
+  const addresses = { dst_ip: "192.0.2.1", src_ip: "192.0.2.2" };
+  expect(await save({ src_ip: addresses.src_ip })).toMatch(/^Error:/);
+  expect(await save(addresses, "/system/dashboard/show")).toMatch(/^Error:/);
+  await expect(save({ dst_ip: "::1" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("bad command name check (line 1 column 11)");
+  expect(await save(addresses)).toContain("unavailable");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]![0]).toContain(
+    "/ip route check dst-ip=192.0.2.1 src-ip=192.0.2.2 once",
   );
 });
 
@@ -565,7 +615,24 @@ test.each([
     expect(doc.fields).toHaveLength(count);
     expect(cliToolForQuery(path)).toBe(tool);
     const routes = bindings(path, []);
-    expect(routes.map((b) => b.tool)).toEqual([tool]);
+    if (dashboard || operation === "check") {
+      expect(doc.file_output).toEqual({
+        tool: "save_routeros_diagnostic",
+        action: path,
+        once: true,
+      });
+      expect(routes.map((b) => b.tool)).toEqual([tool, "save_routeros_diagnostic"]);
+      expect(new Set(routes[1]?.fields)).toEqual(
+        new Set([
+          "once",
+          "file",
+          "append",
+          "proplist",
+          ...(wifi ? ["interface"] : []),
+          ...(operation === "check" ? ["src-ip", "dst-ip"] : []),
+        ]),
+      );
+    } else expect(routes.map((b) => b.tool)).toEqual([tool]);
     expect(new Set(routes[0]?.fields)).toEqual(
       new Set([
         ...(operation === "inspect"

@@ -1186,7 +1186,14 @@ export function cliToolForQuery(query: string): string | undefined {
   if (q.includes("file=")) {
     const tokens = inventoryTokens(q);
     const end = tokens.findIndex((t) =>
-      ["monitor", "monitor-traffic", "check-installation", "check-for-updates"].includes(t),
+      [
+        "monitor",
+        "monitor-traffic",
+        "check-installation",
+        "check-for-updates",
+        "show",
+        "check",
+      ].includes(t),
     );
     if (
       end > 0 &&

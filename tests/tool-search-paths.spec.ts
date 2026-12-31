@@ -60,6 +60,12 @@ test.each([
   ["/system/resource/monitor once file=cpu.txt", "save_routeros_diagnostic"],
   ["/interface monitor-traffic ether1 once file=ports.txt append", "save_routeros_diagnostic"],
   ["/system package update check-for-updates once file=progress.txt", "save_routeros_diagnostic"],
+  ["/system dashboard show once file=system.txt", "save_routeros_diagnostic"],
+  [
+    "/interface wifi dashboard show interface=wifi1 once file=wifi.txt append",
+    "save_routeros_diagnostic",
+  ],
+  ["/ip route check dst-ip=192.0.2.1 file=route.txt", "save_routeros_diagnostic"],
   ["/ip/dns/adlist/disable", "set_routeros_item_enabled"],
   ["/routing rule move", "move_routeros_item"],
   ["/container/layers/print", "read_routeros_table"],
