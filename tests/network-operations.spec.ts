@@ -322,7 +322,7 @@ test("coverage separates fixed lab limits from configurable inputs without runni
 test("inspection reports the same tool as CLI discovery with only supported selectors", async () => {
   const { cliToolForQuery } = await import("../src/core/tool-search");
   const operations = [
-    { path: "/interface/ethernet/monitor", arguments: ["numbers", "once", "file"] },
+    { path: "/interface/ethernet/monitor", arguments: ["numbers", "once", "file", "append", "do"] },
     { path: "/interface/reset-counters", arguments: ["numbers"] },
     { path: "/ip/firewall/filter/reset-counters", arguments: ["numbers"] },
     { path: "/ipv6/firewall/nat/reset-counters-all", arguments: ["numbers"] },
@@ -333,11 +333,19 @@ test("inspection reports the same tool as CLI discovery with only supported sele
   ];
   const { report, mapped } = await json("audit_routeros_coverage", { operations });
   expect(mapped).toBe(operations.length);
-  for (const row of report) {
+  expect(report[0].tools).toEqual([
+    { name: cliToolForQuery(report[0].path), source: "dedicated" },
+    {
+      name: cliToolForQuery("/interface ethernet monitor once file=sample.txt"),
+      source: "generic",
+      fixed_arguments: ["once"],
+    },
+  ]);
+  for (const row of report.slice(1)) {
     expect(row.tools).toEqual([{ name: cliToolForQuery(row.path), source: "dedicated" }]);
   }
   expect(report.map((r: { unmapped_arguments: string[] }) => r.unmapped_arguments)).toEqual([
-    ["file"],
+    ["do"],
     [],
     [],
     ["numbers"],

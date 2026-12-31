@@ -178,6 +178,28 @@ On RouterOS 7, use whole milliseconds. Duration and interval each accept 20ms th
 
 Use `as_value: true` for one JSON object. RouterOS returns one object even with a duration. Values keep native types and units. In CHR tests, `free-memory` used KiB on 7.25.3 and bytes on 7.26rc4. The plain text includes units. Use the default single text sample on RouterOS 6. The monitor tool excludes script hooks and router file output.
 
+### Save one diagnostic sample on the router
+
+`save_routeros_diagnostic` writes one text snapshot. Use `describe_routeros_fields` to find the `file_output.action` for a supported monitor or check. The console options `file` and `append` require write access. Keep the file private because native output can include row comments and device identifiers.
+
+```json
+{
+  "name": "save_routeros_diagnostic",
+  "arguments": {
+    "action": "/system/resource/monitor",
+    "file": "cpu.txt",
+    "confirm_target": "/system/resource/monitor cpu.txt",
+    "reason": "Record resource use before maintenance"
+  }
+}
+```
+
+Use an unused relative `.txt` path in an existing directory. To append, supply `append: true` and repeat the mode in `confirm_target`, for example `/system/resource/monitor cpu.txt append`. Reserve the path for this operation. If verification fails, inspect the file before retrying. RouterOS can leave a header without a measurement.
+
+For row monitors and disk traffic, supply one stable `id`. For [interface traffic](https://manual.mikrotik.com/docs/cli-reference/interface/monitor-traffic/), use `interfaces` with exact names or IDs. Omit both selectors for global monitors and system checks. Use `proplist` only where the device advertises column selection. RouterOS 6 supports plain snapshots.
+
+A saved [installation check](https://manual.mikrotik.com/docs/cli-reference/system/check-installation/) or [update check](https://manual.mikrotik.com/docs/cli-reference/system/package/update/check-for-updates/) can show initial progress. File verification confirms that a sample was written. Use the normal check without sampling options to obtain the final status.
+
 ### Choose a radio scan
 
 For a read-only check, use `get_wireless_interface_status`. To list available scan columns without starting a scan, call `describe_routeros_fields` with `operation: "scan"` and the menu below. Use `live: true` to compare the list with the router's console.

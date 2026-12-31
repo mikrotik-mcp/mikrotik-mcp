@@ -36,6 +36,7 @@ import {
   hasMonitorOptions,
   monitorJSON,
 } from "./_monitor";
+import { saveDiagnosticFile } from "./_diagnostic-file";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -2223,6 +2224,7 @@ export const itemTools: ToolModule = [
       return readMonitor(a.menu, a, ctx);
     },
   }),
+  saveDiagnosticFile,
   defineTool({
     name: "reset_routeros_counters",
 

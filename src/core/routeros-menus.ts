@@ -1176,6 +1176,16 @@ export const summaryFields: Readonly<
   },
 };
 
+/** Snapshot commands whose console text can be saved separately from the read-only tools. */
+export const diagnosticFileActions = new Map<string, MonitorFields>([
+  ...Object.entries(monitorFields).map(([menu, spec]) => [`${menu}/monitor`, spec] as const),
+  ...Object.entries(trafficMonitorFields).map(
+    ([menu, spec]) => [`${menu}/monitor-traffic`, spec] as const,
+  ),
+  ["/system/check-installation", { singleton: true, values: "" }],
+  ["/system/package/update/check-for-updates", { singleton: true, values: packageProgressFields }],
+]);
+
 export const counterMenus = [
   "/interface/ethernet/switch/qos/port",
   "/interface/pwr-line",

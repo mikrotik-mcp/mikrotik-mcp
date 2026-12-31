@@ -3,6 +3,7 @@ import {
   accessStateMenus,
   moveMenus,
   monitorMenus,
+  diagnosticFileActions,
   serviceActions,
   itemActions,
   removableMenus,
@@ -64,6 +65,114 @@ test("does not reorder missing IDs or a matching pair", async () => {
   expect(await run("move_routeros_item", input)).toContain("missing");
   expect(await run("move_routeros_item", input)).toContain("already");
   expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("file snapshots use a write tool for every advertised action and leave monitors read-only", async () => {
+  for (const [action, spec] of diagnosticFileActions) {
+    const tool = "save_routeros_diagnostic";
+    const query = `${action} once file=report.txt append`;
+    expect(cliToolForQuery(query), action).toBe(tool);
+    expect(cliToolForQuery(action), action).not.toBe(tool);
+    const binding = bindings(action, []).find((b) => b.tool === tool)!;
+    expect(binding.fields).toEqual(expect.arrayContaining(["once", "file", "append"]));
+    expect(binding.fixed_arguments).toEqual(["once"]);
+    expect(binding.fields.includes("proplist")).toBe(Boolean(spec.values));
+    command.mockResolvedValueOnce("saved:0").mockResolvedValueOnce("218");
+    const selector = spec.singleton
+      ? {}
+      : spec.selector === "interfaces"
+        ? { interfaces: ["ether1"] }
+        : { id: "*A" };
+    if (action === "/interface/pwr-line/monitor" || action === "/user-manager/user/monitor") {
+      command
+        .mockReset()
+        .mockResolvedValueOnce("self monitor cmd\nchild proplist arg")
+        .mockResolvedValueOnce("saved:0")
+        .mockResolvedValueOnce("218");
+    }
+    const result = await run(tool, {
+      action,
+      ...selector,
+      file: "report.txt",
+      confirm_target: `${action} report.txt`,
+      reason: "Record the lab snapshot",
+    });
+    expect(result, action).toContain("Saved one sample");
+    const script = command.mock.calls.at(-2)![0];
+    expect(script, action).toContain(`/${action.slice(1).replaceAll("/", " ")}`);
+    expect(script).toContain("[:len $rows]=0");
+    expect(script).toContain("once");
+    expect(script).toContain("file=report.txt");
+    expect(script).not.toContain(" append");
+    if ("id" in selector) expect(script).toContain("find where .id=*A");
+    if ("interfaces" in selector) expect(script).toContain('find where name="ether1"');
+    command.mockReset();
+  }
+  expect(cliToolForQuery('/interface monitor-traffic "LAN file=wifi" once')).toBe(
+    "monitor_interface_traffic",
+  );
+});
+
+test("appends only after explicit confirmation and verifies new data after a delayed file update", async () => {
+  const action = "/system/resource/monitor";
+  const request = {
+    action,
+    file: "usb1/stats.txt",
+    append: true,
+    confirm_target: `${action} usb1/stats.txt append`,
+    reason: "Verify a new lab sample",
+  };
+  command
+    .mockResolvedValueOnce("saved:300")
+    .mockResolvedValueOnce("300")
+    .mockResolvedValueOnce("396");
+  expect(await run("save_routeros_diagnostic", request)).toContain("96 new bytes");
+  const [write, read, again] = command.mock.calls.map(([text]) => text);
+  expect(write).toContain("name=usb1 and (type=directory or type=disk)");
+  expect(write).toContain('[/file get $rows type]!=".txt file"');
+  expect(write).toContain("/system resource monitor once file=usb1/stats.txt append");
+  expect(read).toBe(again);
+  expect(read).toContain("/file read file=usb1/stats.txt offset=300");
+  expect(command).toHaveBeenCalledTimes(3);
+  command.mockResolvedValueOnce("guard");
+  expect(await run("save_routeros_diagnostic", request)).toContain("Nothing written");
+  command
+    .mockResolvedValueOnce("saved:300")
+    .mockRejectedValueOnce(new Error("private file content"));
+  expect(await run("save_routeros_diagnostic", request)).toMatch(
+    /^Error: Diagnostic file contents unconfirmed/,
+  );
+});
+
+test("file samples reject ambiguous selectors, unsafe paths and unsupported projections", async () => {
+  const action = "/system/resource/monitor";
+  const make = (opts: Record<string, unknown>) =>
+    run("save_routeros_diagnostic", {
+      action,
+      file: "one.txt",
+      confirm_target: `${action} one.txt`,
+      reason: "Save a test sample",
+      ...opts,
+    });
+  for (const file of ["../one.txt", "usb//one.txt", "one.auto.rsc", "/one.txt", "one.txt\n"])
+    await expect(make({ file })).rejects.toThrow();
+  for (const arg of [
+    { append: true },
+    { id: "*1" },
+    { interfaces: ["ether1"] },
+    { proplist: ["password"] },
+    { proplist: ["cpu-used", "cpu-used"] },
+    { action: "/interface/bridge/monitor", confirm_target: "/interface/bridge/monitor one.txt" },
+  ])
+    expect(await make(arg)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("self monitor cmd\nchild once arg");
+  expect(await make({ proplist: ["cpu-used"] })).toContain("Column selection is unavailable");
+  expect(command).toHaveBeenCalledTimes(1);
+  vi.mocked(isRouterOS6).mockResolvedValueOnce(true);
+  command.mockResolvedValueOnce("saved:0").mockResolvedValueOnce("123");
+  expect(await make({})).toContain("123 new bytes");
+  expect(command.mock.calls.at(-1)![0]).toContain(":pick [/file get $rows contents]");
 });
 
 test("monitor once distinguishes a global sample from a table row", async () => {
@@ -220,7 +329,9 @@ test.each([
     expect(command).not.toHaveBeenCalled();
     expect(cliToolForQuery(path)).toBe(tool);
     const routes = bindings(path, []);
-    expect(routes.map((b) => b.tool)).toEqual([tool]);
+    expect(doc.file_output).toEqual({ tool: "save_routeros_diagnostic", action: path, once: true });
+    expect(routes.map((b) => b.tool)).toEqual([tool, "save_routeros_diagnostic"]);
+    expect(routes[1]?.fields).toEqual([selector, "file", "append", "once", "proplist"]);
     expect(routes[0]?.fields).toEqual([
       selector,
       "once",

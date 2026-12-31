@@ -54,6 +54,7 @@ import {
   accessStateMenus,
   moveMenus,
   monitorMenus,
+  diagnosticFileActions,
   inventoryFields,
   tableQueryFields,
   lookupColumns,
@@ -1182,6 +1183,18 @@ export function cliToolForQuery(query: string): string | undefined {
   if (/^:put[ \t]/.test(q)) return lookupSelection(query)?.tool;
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
+  if (q.includes("file=")) {
+    const tokens = inventoryTokens(q);
+    const end = tokens.findIndex((t) =>
+      ["monitor", "monitor-traffic", "check-installation", "check-for-updates"].includes(t),
+    );
+    if (
+      end > 0 &&
+      diagnosticFileActions.has(tokens.slice(0, end + 1).join("/")) &&
+      tokens.slice(end + 1).some((t) => t.startsWith("file="))
+    )
+      return "save_routeros_diagnostic";
+  }
   if (
     words[0] === "certificate" &&
     words[1] === "export-certificate" &&

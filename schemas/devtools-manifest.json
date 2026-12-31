@@ -364,6 +364,7 @@
         "set_routeros_item_enabled",
         "move_routeros_item",
         "monitor_routeros_item",
+        "save_routeros_diagnostic",
         "reset_routeros_counters",
         "remove_routeros_item",
         "run_routeros_item_action",
@@ -4664,6 +4665,14 @@
     },
     {
       "name": "monitor_routeros_item",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "save_routeros_diagnostic",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

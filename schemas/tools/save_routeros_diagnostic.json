@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "save_routeros_diagnostic",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/interface/ethernet/switch/l3hw-settings/advanced/monitor",
+        "/interface/pwr-line/monitor",
+        "/interface/w60g/station/monitor",
+        "/system/ptp/monitor",
+        "/interface/ethernet/pon/monitor",
+        "/system/ups/monitor",
+        "/interface/ethernet/switch/l3hw-settings/monitor",
+        "/interface/ethernet/switch/qos/monitor",
+        "/interface/bridge/monitor",
+        "/interface/bridge/msti/monitor",
+        "/interface/bridge/port/monitor",
+        "/interface/bridge/port/mst-override/monitor",
+        "/interface/l2tp-client/monitor",
+        "/interface/l2tp-ether/monitor",
+        "/interface/l2tp-server/monitor",
+        "/interface/macsec/monitor",
+        "/interface/ovpn-server/monitor",
+        "/interface/ppp-client/monitor",
+        "/interface/ppp-server/monitor",
+        "/interface/pppoe-server/monitor",
+        "/interface/pptp-client/monitor",
+        "/interface/pptp-server/monitor",
+        "/interface/sstp-client/monitor",
+        "/interface/sstp-server/monitor",
+        "/interface/vpls/monitor",
+        "/interface/wireless/nstreme-dual/monitor",
+        "/interface/wireless/wds/monitor",
+        "/ip/dhcp-relay/monitor",
+        "/ip/traffic-flow/monitor",
+        "/ipv6/dhcp-relay/monitor",
+        "/queue/monitor",
+        "/radius/monitor",
+        "/radius/incoming/monitor",
+        "/system/resource/monitor",
+        "/user-manager/monitor",
+        "/user-manager/user/monitor",
+        "/interface/ethernet/monitor",
+        "/interface/bonding/monitor",
+        "/interface/lte/monitor",
+        "/interface/pppoe-client/monitor",
+        "/interface/ovpn-client/monitor",
+        "/interface/wifi/monitor",
+        "/interface/wireless/monitor",
+        "/user-manager/router/monitor",
+        "/ip/proxy/monitor",
+        "/interface/monitor-traffic",
+        "/disk/monitor-traffic",
+        "/system/check-installation",
+        "/system/package/update/check-for-updates"
+      ]
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$",
+      "description": "New .txt file inside an existing router directory, or an existing .txt file for append."
+    },
+    "append": {
+      "default": false,
+      "type": "boolean"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat the exact action, a space, and the filename. For append add a space and append."
+    },
+    "id": {
+      "description": "One stable .id for a row monitor, including disk traffic. Omit for global checks.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "interfaces": {
+      "description": "Only for /interface/monitor-traffic. Exact names or stable .ids.",
+      "minItems": 1,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "proplist": {
+      "description": "Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status.",
+      "minItems": 1,
+      "maxItems": 66,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]{1,64}$"
+      }
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["action", "file", "confirm_target", "reason"]
+}

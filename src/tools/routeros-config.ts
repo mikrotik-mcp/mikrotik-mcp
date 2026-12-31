@@ -195,6 +195,7 @@ import {
   provisionMenus,
   nestedAddFields,
   monitorFields,
+  diagnosticFileActions,
   trafficMonitorFields,
   diagnosticFields,
   summaryFields,
@@ -9108,6 +9109,9 @@ export const routerConfigTools: ToolModule = [
       if (guidance) warning = [warning, guidance].filter(Boolean).join(" ");
       return JSON.stringify({
         path,
+        file_output: diagnosticFileActions.has(path)
+          ? { tool: "save_routeros_diagnostic", action: path, once: true }
+          : undefined,
         monitor: monitoring
           ? {
               tool:

@@ -15,6 +15,7 @@ import {
   removableMenus,
   moveMenus,
   monitorFields,
+  diagnosticFileActions,
   trafficMonitorFields,
   stateMenus,
   accessStateMenus,
@@ -98,6 +99,7 @@ const fixedLabSample =
   "port tx-template packet-size packet-count pps duration proplist without-paging";
 const fixedLabCopy = "port comment";
 const fixedByTool: Readonly<Record<string, string>> = {
+  save_routeros_diagnostic: "once",
   test_local_generator_fixture: fixedLabSample,
   copy_lab_traffic_template: fixedLabCopy,
   quick_sniffer: "show-frame without-paging",
@@ -772,6 +774,15 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     if (op === verb && menus.some((m) => m === menu))
       add(tool, verb === "move" ? ["numbers", "destination"] : ["numbers"]);
   }
+  const snapshot = diagnosticFileActions.get(path);
+  if (snapshot)
+    add("save_routeros_diagnostic", [
+      ...(snapshot.singleton ? [] : [snapshot.selector === "interfaces" ? "interface" : "numbers"]),
+      "file",
+      "append",
+      "once",
+      ...(snapshot.values ? ["proplist"] : []),
+    ]);
   return result.map((binding) => {
     const fixed =
       binding.source === "declared"
