@@ -61142,6 +61142,10 @@
                     "type": "string",
                     "const": "import"
                   },
+                  "as_value": {
+                    "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+                    "type": "boolean"
+                  },
                   "name": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -61173,6 +61177,10 @@
                   "file": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+                  },
+                  "as_value": {
+                    "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action", "name", "file"],
@@ -61192,6 +61200,10 @@
                   "file": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,60}\\.pub$"
+                  },
+                  "as_value": {
+                    "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action", "name", "file"],
@@ -61211,6 +61223,10 @@
                   "file": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,60}\\.pub$"
+                  },
+                  "as_value": {
+                    "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action", "name", "file"],
@@ -61222,6 +61238,10 @@
                   "action": {
                     "type": "string",
                     "const": "generate-psk"
+                  },
+                  "as_value": {
+                    "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+                    "type": "boolean"
                   },
                   "peer": {
                     "type": "string",
@@ -83768,6 +83788,10 @@
                     "type": "string",
                     "const": "wg-import"
                   },
+                  "as_value": {
+                    "description": "Request native as-value and return verified interface or file metadata only. Never return the profile, key or QR code.",
+                    "type": "boolean"
+                  },
                   "file": {
                     "description": "Trusted local profile path up to 1 MiB. Omit for config_string.",
                     "type": "string",
@@ -83799,6 +83823,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 240
+                  },
+                  "as_value": {
+                    "description": "Request native as-value and return verified interface or file metadata only. Never return the profile, key or QR code.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action", "id", "file"],
@@ -83819,6 +83847,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 240
+                  },
+                  "as_value": {
+                    "description": "Request native as-value and return verified interface or file metadata only. Never return the profile, key or QR code.",
+                    "type": "boolean"
+                  },
+                  "show_sensitive": {
+                    "description": "Request show-sensitive on the router only. Append show-sensitive to confirm_target. The local file can contain keys even without this flag.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["action", "id", "file"],

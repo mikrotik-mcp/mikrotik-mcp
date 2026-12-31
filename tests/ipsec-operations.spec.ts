@@ -396,11 +396,61 @@ test("legacy RSA menu fallback is read-only before a single verified write", asy
   ]);
 });
 
+test("public RSA export guards the destination and polls only the new file after an empty receipt", async () => {
+  for (const value of ["1", "0", "1", "array:0", "0", "1", "true"])
+    command.mockResolvedValueOnce(value);
+  expect(
+    await run("manage_ipsec_key_material", {
+      request: { action: "export-public", name: "vpn", file: "lab.pub", as_value: true },
+      confirm_target: "export-public vpn lab.pub",
+    }),
+  ).toBe("[]");
+  const writes = command.mock.calls.filter(([line]) => line.includes("export-pub-key"));
+  expect(writes).toHaveLength(1);
+  expect(writes[0]?.[0]).toContain("/file find where name=lab.pub");
+  expect(writes[0]?.[0]).toContain("[:len $receipt]");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("BEGIN PUBLIC KEY");
+});
+
 test.each([
-  ["psk/generate", "peer count size"],
-  ["rsa/export-pub-key", "key file-name"],
+  ["array:0", "3", true],
+  ["array:0", "2", false],
+  ["array:1", "3", false],
+  ["key=private", "3", false],
+] as const)("PSK receipt %s requires the exact count delta (%s)", async (receipt, after, ok) => {
+  for (const value of ["1", "1", receipt, after]) command.mockResolvedValueOnce(value);
+  const result = await run("manage_ipsec_key_material", {
+    request: { action: "generate-psk", peer: "edge", count: 2, as_value: true },
+    confirm_target: "generate-psk edge count=2",
+  });
+  if (ok) expect(result).toBe("[]");
+  else expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("private");
+  expect(command.mock.calls[2]?.[0]).toContain("generate peer=edge count=2 as-value]");
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
+test("legacy public RSA import verifies the envelope and key type without JSON serialization", async () => {
+  for (const value of ["bad command name rsa", "0", "1", "true", "array:0", "1"])
+    command.mockResolvedValueOnce(value);
+  expect(
+    await run("manage_ipsec_key_material", {
+      request: { action: "import-public", file: "lab.pub", name: "vpn", as_value: true },
+      confirm_target: "import-public vpn lab.pub",
+    }),
+  ).toBe("[]");
+  expect(command.mock.calls[4]?.[0]).toContain(
+    "/ip ipsec key import name=vpn file-name=lab.pub as-value]",
+  );
+  expect(command.mock.calls[4]?.[0]).not.toContain(":serialize");
+  expect(command.mock.calls[5]?.[0]).toContain("private-key=no");
+});
+
+test.each([
+  ["psk/generate", "peer count size as-value"],
+  ["rsa/export-pub-key", "key file-name as-value"],
   ["rsa/generate-key", "name key-size"],
-  ["rsa/import", "name file-name passphrase"],
+  ["rsa/import", "name file-name passphrase as-value"],
 ])("IPsec discovery and argument coverage agree for %s", (suffix, fields) => {
   const path = `/ip/ipsec/key/${suffix}`;
   expect(cliToolForQuery(path)).toBe("manage_ipsec_key_material");

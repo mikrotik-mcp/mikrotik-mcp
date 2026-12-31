@@ -546,12 +546,13 @@ test("inline profile confirmation is local, device-specific and tied to the comp
       /^Error/,
     );
   expect(command).not.toHaveBeenCalled();
-  for (const value of ["*1", "", "*1\n*2", "1", "1"]) command.mockResolvedValueOnce(value);
+  for (const value of ["self wg-import cmd\nchild config-string arg", "*1", "", "*1\n*2", "1", "1"])
+    command.mockResolvedValueOnce(value);
   expect(await run(vpnTool, input)).toContain("*2 added (disabled)");
-  const issued = command.mock.calls[1]![0];
+  const issued = command.mock.calls[2]![0];
   expect(issued).toContain('/interface wireguard wg-import config-string="[Interface]\\r\\n');
   expect(issued).not.toMatch(/[\r\n]/);
-  expect(command.mock.calls[3]![0]).toContain("interface=[/interface wireguard get *2 name]");
+  expect(command.mock.calls[4]![0]).toContain("interface=[/interface wireguard get *2 name]");
   expect(redactSecrets(issued)).not.toContain("never-print");
   expect(redactSecrets(wgText)).not.toContain("never-print");
   for (const broad of [true, false]) {
@@ -573,7 +574,8 @@ test.each([
     const preview = await run(vpnTool, wgInline);
     if (typeof preview !== "string") throw new TypeError("Missing WireGuard preview");
     const confirm_target = preview.split("confirm_target: ")[1];
-    for (const value of ["*1", "", after, peers]) command.mockResolvedValueOnce(value);
+    for (const value of ["self wg-import cmd\nchild config-string arg", "*1", "", after, peers])
+      command.mockResolvedValueOnce(value);
     expect(await run(vpnTool, { ...wgInline, confirm_target })).toContain("unconfirmed");
     expect(command.mock.calls.filter(([cmd]) => cmd.includes(" wg-import "))).toHaveLength(1);
   },
@@ -585,15 +587,25 @@ test("WireGuard file imports count sections on device and verify a single new in
     confirm_target: "wg-import flash/lab.conf",
     sensitive_file_approved: true,
   };
-  for (const value of ["1", "2", "", "", "*B", "2", "0"]) command.mockResolvedValueOnce(value);
+  for (const value of [
+    "1",
+    "2",
+    "self wg-import cmd\nchild config-file arg",
+    "",
+    "",
+    "*B",
+    "2",
+    "0",
+  ])
+    command.mockResolvedValueOnce(value);
   expect(await run(vpnTool, input)).toContain("*B added (enabled)");
   expect(command.mock.calls[1]![0]).toContain('[:find $profile "[Peer]"]');
-  expect(command.mock.calls[3]![0]).toBe(
+  expect(command.mock.calls[4]![0]).toBe(
     "/interface wireguard wg-import config-file=flash/lab.conf",
   );
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: no interface");
   expect(await run(vpnTool, input)).toMatch(/^Error/);
-  expect(command).toHaveBeenCalledTimes(9);
+  expect(command).toHaveBeenCalledTimes(10);
 });
 
 test.each(["../site.conf", "flash/../site", "update.auto.rsc", "boot.npk", "/profile", "wg//site"])(
@@ -624,10 +636,69 @@ test("WireGuard exports require an available private key and matching file", asy
   expect(command.mock.calls.at(-1)?.[0]).toContain("[:find $profile $material]");
 });
 
+test("legacy WireGuard file imports select file before writing and report only verified metadata", async () => {
+  const input = {
+    request: { action: "wg-import", file: "lab.conf", as_value: true },
+    confirm_target: "wg-import lab.conf",
+    sensitive_file_approved: true,
+  };
+  const legacy = "self wg-import cmd\nchild file arg\nchild as-value arg";
+  for (const value of ["1", "2", legacy, "*1", "array:0", "*1\n*2", "2", "1"])
+    command.mockResolvedValueOnce(value);
+  expect(await run(vpnTool, input)).toBe('{"id":"*2","disabled":true,"peers":2}');
+  expect(command.mock.calls[4]?.[0]).toContain("wg-import file=lab.conf as-value]");
+  const preview = z.string().parse(await run(vpnTool, wgInline));
+  command.mockResolvedValueOnce(legacy);
+  expect(
+    await run(vpnTool, { ...wgInline, confirm_target: preview.split("confirm_target: ")[1] }),
+  ).toContain("No profile submitted");
+  expect(command.mock.calls.filter(([line]) => line.includes(" wg-import "))).toHaveLength(1);
+});
+
+test.each(["array:1", "array:2", "conf=private;qr=private"])(
+  "peer file verification with native receipt %s",
+  async (receipt) => {
+    const input = {
+      request: { action: "peer-export", id: "*A", file: "peer.conf", as_value: true },
+      confirm_target: "peer-export *A peer.conf",
+      sensitive_file_approved: true,
+    };
+    for (const value of ["0", "1", "44", receipt, "1", "1"]) command.mockResolvedValueOnce(value);
+    const result = await run(vpnTool, input);
+    if (receipt.startsWith("array:")) expect(result).toBe('{"file":"peer.conf","peers":1}');
+    else expect(result).toContain("unconfirmed");
+    expect(result).not.toContain("private;");
+    const line = command.mock.calls[3]![0];
+    expect(line).toContain("/file find where name=peer.conf");
+    expect(line).toContain("show-client-config number=*A file=peer.conf as-value]");
+    expect(line).not.toContain(":put $receipt");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("[:find $profile $material]");
+  },
+);
+
+test("explicit sensitive peer export requires confirmation and capability before writing", async () => {
+  const input = {
+    request: { action: "peer-export", id: "*A", file: "peer.conf", show_sensitive: true },
+    confirm_target: "peer-export *A peer.conf",
+    sensitive_file_approved: true,
+  };
+  expect(await run(vpnTool, input)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  input.confirm_target += " show-sensitive";
+  const fields = "self show-client-config cmd\nchild file arg\nchild as-value arg";
+  command.mockResolvedValueOnce(fields);
+  expect(await run(vpnTool, input)).toContain("No profile exported");
+  expect(command).toHaveBeenCalledTimes(1);
+  for (const value of [`${fields}\nchild show-sensitive arg`, "0", "1", "44", "array:2", "1", "1"])
+    command.mockResolvedValueOnce(value);
+  expect(await run(vpnTool, input)).toContain("WireGuard file verified");
+  expect(command.mock.calls[5]?.[0]).toContain("file=peer.conf show-sensitive as-value]");
+});
+
 test.each([
-  ["wg-import", "config-file config-string"],
-  ["wg-export", "number file"],
-  ["peers/show-client-config", "number file"],
+  ["wg-import", "config-file config-string file as-value"],
+  ["wg-export", "number file as-value"],
+  ["peers/show-client-config", "number file as-value show-sensitive"],
 ])("WireGuard argument bindings for %s", (suffix, fields) => {
   const path = `/interface/wireguard/${suffix}`;
   expect(cliToolForQuery(path)).toBe(vpnTool);

@@ -12,6 +12,10 @@
               "type": "string",
               "const": "wg-import"
             },
+            "as_value": {
+              "description": "Request native as-value and return verified interface or file metadata only. Never return the profile, key or QR code.",
+              "type": "boolean"
+            },
             "file": {
               "description": "Trusted local profile path up to 1 MiB. Omit for config_string.",
               "type": "string",
@@ -43,6 +47,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240
+            },
+            "as_value": {
+              "description": "Request native as-value and return verified interface or file metadata only. Never return the profile, key or QR code.",
+              "type": "boolean"
             }
           },
           "required": ["action", "id", "file"],
@@ -63,6 +71,14 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240
+            },
+            "as_value": {
+              "description": "Request native as-value and return verified interface or file metadata only. Never return the profile, key or QR code.",
+              "type": "boolean"
+            },
+            "show_sensitive": {
+              "description": "Request show-sensitive on the router only. Append show-sensitive to confirm_target. The local file can contain keys even without this flag.",
+              "type": "boolean"
             }
           },
           "required": ["action", "id", "file"],

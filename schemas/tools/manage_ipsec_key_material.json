@@ -32,6 +32,10 @@
               "type": "string",
               "const": "import"
             },
+            "as_value": {
+              "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+              "type": "boolean"
+            },
             "name": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -63,6 +67,10 @@
             "file": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+            },
+            "as_value": {
+              "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+              "type": "boolean"
             }
           },
           "required": ["action", "name", "file"],
@@ -82,6 +90,10 @@
             "file": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,60}\\.pub$"
+            },
+            "as_value": {
+              "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+              "type": "boolean"
             }
           },
           "required": ["action", "name", "file"],
@@ -101,6 +113,10 @@
             "file": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,60}\\.pub$"
+            },
+            "as_value": {
+              "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+              "type": "boolean"
             }
           },
           "required": ["action", "name", "file"],
@@ -112,6 +128,10 @@
             "action": {
               "type": "string",
               "const": "generate-psk"
+            },
+            "as_value": {
+              "description": "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+              "type": "boolean"
             },
             "peer": {
               "type": "string",

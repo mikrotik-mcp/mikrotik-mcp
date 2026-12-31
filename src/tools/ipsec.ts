@@ -6,6 +6,7 @@
  * (active-peers, installed-sa, flush, statistics).
  */
 import { redactSecrets } from "../utils/redact-secrets";
+import { waitForFile } from "../core/file-print";
 import { cliOptions } from "./_cli-options";
 import { projectedText } from "./_projected-rows";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -403,6 +404,12 @@ const identityOptions = cliOptions({
 const keyLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
 const privateFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:pem|key)$/);
 const publicFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.pub$/);
+const keyReceipt = z
+  .boolean()
+  .optional()
+  .describe(
+    "Return the native [] receipt only after verifying the key count, imported key type or public PEM file.",
+  );
 const materialInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({
@@ -412,15 +419,32 @@ const materialInput = {
     }),
     z.strictObject({
       action: z.literal("import"),
+      as_value: keyReceipt,
       name: keyLabel,
       file: privateFile,
       passphrase: z.string().min(1).max(512),
     }),
-    z.strictObject({ action: z.literal("import-unencrypted"), name: keyLabel, file: privateFile }),
-    z.strictObject({ action: z.literal("import-public"), name: keyLabel, file: publicFile }),
-    z.strictObject({ action: z.literal("export-public"), name: keyLabel, file: publicFile }),
+    z.strictObject({
+      action: z.literal("import-unencrypted"),
+      name: keyLabel,
+      file: privateFile,
+      as_value: keyReceipt,
+    }),
+    z.strictObject({
+      action: z.literal("import-public"),
+      name: keyLabel,
+      file: publicFile,
+      as_value: keyReceipt,
+    }),
+    z.strictObject({
+      action: z.literal("export-public"),
+      name: keyLabel,
+      file: publicFile,
+      as_value: keyReceipt,
+    }),
     z.strictObject({
       action: z.literal("generate-psk"),
+      as_value: keyReceipt,
       peer: keyLabel,
       count: z
         .number()
@@ -1840,12 +1864,7 @@ export const ipsecTools: ToolModule = [
               ).trim() !== "1"
             )
               return "Error: Export requires a private key.";
-            cmd = new Cmd(":if ([:len [/file find where")
-              .set("name", r.file)
-              .raw(']] != 0) do={ :error "destination exists" };')
-              .raw(`${menu} export-pub-key`)
-              .set("key", label)
-              .set("file-name", r.file);
+            cmd = new Cmd(`${menu} export-pub-key`).set("key", label).set("file-name", r.file);
             check = new Cmd("/file print count-only where").set("name", r.file).raw("and size>0");
             break;
           case "generate-psk": {
@@ -1861,11 +1880,23 @@ export const ipsecTools: ToolModule = [
             break;
           }
         }
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        const structured = r.action !== "generate" && r.as_value;
+        const write = structured ? cmd.receiptShape() : cmd.build();
+        const guarded = exporting
+          ? new Cmd(":if ([:len [/file find where")
+              .set("name", r.file)
+              .raw(']] != 0) do={ :error "destination exists" };')
+              .raw(write)
+              .build()
+          : write;
+        const result = await executeMikrotikCommand(guarded, ctx, { maxMs: 60000 });
         if (looksLikeError(result)) return "Error: IPsec key operation rejected.";
-        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== String(expected))
-          return uncertain;
-        if (exporting && !(await isPublicKeyFile(r.file, ctx))) return uncertain;
+        const readCount = async () => (await executeMikrotikCommand(check.build(), ctx)).trim();
+        if (exporting) {
+          if (!(await waitForFile(readCount)) || !(await isPublicKeyFile(r.file, ctx)))
+            return uncertain;
+        } else if ((await readCount()) !== String(expected)) return uncertain;
+        if (structured) return result.trim() === "array:0" ? "[]" : uncertain;
         return psk
           ? `Request submitted. Peer key count increased by ${r.count ?? 1}.`
           : "Request submitted. Verified the resulting key or public file on the router.";

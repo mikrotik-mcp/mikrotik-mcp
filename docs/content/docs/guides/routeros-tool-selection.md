@@ -1122,6 +1122,10 @@ Use `transfer_local_vpn_profile` only with a trusted configuration. Review the a
 
 An import checks the new interface ID, disabled flag and peer count. If verification fails, inspect interfaces, peers and addresses before retrying. RouterOS can retain a partial import. Check routing and connectivity separately. WireGuard exports omit interface IP addresses, routes and firewall rules.
 
+For [WireGuard import](https://manual.mikrotik.com/docs/cli-reference/interface/wireguard/wg-import/), keep the MCP input `request.file` across versions. The tool checks command arguments before submitting a profile. CHR 7.17.2 accepts `file` and lacks inline import. CHR 7.25.3 and 7.26rc4 use `config-file`. With `request.as_value=true`, the tool checks the native receipt and returns the new `id`, `disabled` flag and peer count. Check the flag before assuming the interface is inactive. In isolated tests, an inline interface-only profile was enabled immediately.
+
+For [interface export](https://manual.mikrotik.com/docs/cli-reference/interface/wireguard/wg-export/) and [peer export](https://manual.mikrotik.com/docs/cli-reference/interface/wireguard/peers/show-client-config/), `request.as_value=true` returns the verified file path and peer count. RouterOS can include a private key in the file even with the default flags. On a supporting router, `peer-export` also accepts `request.show_sensitive=true` with confirmation such as `peer-export *A flash/client.conf show-sensitive`. This explicitly requests sensitive output on the device. Only the response type and field count are read over SSH for that command. The tool keeps the configuration and QR image out of its response.
+
 ## Manage encrypted cloud backups
 
 Use `manage_cloud_backup` with an exact `confirm_target`. MikroTik cloud services require a supported license. Keep download keys and passwords in dedicated host references.
@@ -1243,6 +1247,8 @@ Use `get_ipsec_installed_sa` with `src_address`, `dst_address` or `spi` to inspe
 ## IPsec keys
 
 Use `manage_ipsec_key_material` with a trusted local file or an existing peer. Confirm the exact action and target. The tool returns no key material.
+
+For [PSK generation](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/key/psk/generate/), [public export](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/key/rsa/export-pub-key/) and [RSA import](https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/key/rsa/import/), `request.as_value=true` returns `[]` only after a native empty receipt and a separate check of the peer key count, public PEM file or imported key type. The tool waits up to five seconds for a delayed public file and never repeats the export. CHR 6.49.18 accepted our encrypted PKCS#1 sample. The three tested 7.x versions rejected it. Check the format and encryption support on the target before migration.
 
 - For `/ip/ipsec/key/psk/generate peer=edge count=10 size=256`, use `request: { action: "generate-psk", peer: "edge", count: 10, size: 256 }` and `confirm_target: "generate-psk edge count=10 size=256"`. The tool checks the change in the peer's key count. Avoid concurrent edits. It limits one batch to 256 keys. Omit both options to generate one key at the router's default size. Explicit sizes are in bytes.
 - For RSA generation, use `action: "generate"` and supply `name`. The default is 4096 bits. An 8192-bit request requires adding `bits=8192` to the confirmation, for example `generate edge bits=8192`. Key generation can block management access for minutes. After a timeout, wait and check the key name and size before retrying.
