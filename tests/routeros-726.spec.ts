@@ -4528,6 +4528,48 @@ test("certificate trust uses a separate singleton tool and current-defaults stay
   ).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+test.each([
+  ["/interface/bridge", "hello-time", "string"],
+  ["/interface/vlan", "l3-hw-offloading", "boolean"],
+  ["/ip/firewall/filter", "hw-offload", "boolean"],
+  ["/ip/route", "suppress-hw-offload", "boolean"],
+  ["/ipv6/route", "suppress-hw-offload", "boolean"],
+  ["/routing/bfd/configuration", "keyring", "string"],
+  ["/interface/ethernet/switch/rule", "new-qos-profile", "string"],
+  ["/interface/ethernet/switch/rule", "new-vrf", "string"],
+  ["/interface/ethernet/switch/rule", "cpu-high-priority", "boolean"],
+  ["/interface/ethernet/switch/rule", "keep-qos-fields", "boolean"],
+] as const)("discovers %s %s on add and set only when offered", async (menu, field, type) => {
+  const describe = tools.get("describe_routeros_fields")!;
+  for (const operation of ["add", "set"]) {
+    const path = `${menu}/${operation}`;
+    const tool = dedicatedOperations.get(path);
+    expect(bindings(path, []).find((b) => b.tool === tool)?.fields).toContain(field);
+    for (const advertised of [true, false]) {
+      command.mockResolvedValueOnce(
+        `self ${operation} cmd\nchild ${field}${advertised ? "" : "-status"} arg`,
+      );
+      const input = z.object(describe.inputSchema!).parse({ menu, operation, field, live: true });
+      const result = await describe.handler(input as never, { ...ctx, tools: registry });
+      const info = JSON.parse(z.string().parse(result));
+      expect((info.add ?? info.edit).tool).toBe(tool);
+      expect(info.fields).toMatchObject([
+        {
+          name: field,
+          input_key: field.replaceAll("-", "_"),
+          type,
+          advertised,
+          input_schema: { type },
+        },
+      ]);
+    }
+  }
+  expect(command.mock.calls.every(([cmd]) => cmd.startsWith("/console inspect "))).toBe(true);
+  expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
+    /^Error:/,
+  );
+});
+
 test("dedicated set discovery agrees with audited selectors and tool schemas", async () => {
   for (const [menu, spec] of Object.entries(dedicatedEditFields)) {
     const path = `${menu}/set`;

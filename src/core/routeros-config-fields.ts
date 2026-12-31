@@ -2234,7 +2234,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/ipv6/route": {
     aliases: { blackhole: "type" },
-    setOnly: "disabled",
+    setOnly: "disabled suppress-hw-offload",
     selector: "id",
     values:
       "blackhole check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
@@ -2258,7 +2258,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/interface/bonding"]} arp arp-interval arp-ip-targets arp-timeout comment down-delay lacp-mode lacp-rate lacp-strict lacp-system-priority lacp-user-key link-monitoring mii-interval min-links mlag-id mode mtu name primary slaves transmit-hash-policy up-delay`,
   },
   "/interface/bridge": {
-    setOnly: "disabled",
+    setOnly: "disabled hello-time",
     selector: "name",
     values: `last-member-interval ${dedicatedUnset["/interface/bridge"]} admin-mac ageing-time arp arp-inspection arp-timeout auto-mac comment dhcp-snooping dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-snooping ether-type fast-forward forward-delay forward-reserved-addresses frame-types igmp-snooping igmp-version ingress-filtering ip-source-guard last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-lacp-fallback mlag-peer-port mlag-priority mld-version mtu multicast-querier multicast-router mvrp name port-cost-mode priority protocol-mode pvid querier-interval querier-uses-bridge-address query-interval query-response-interval ra-guard region-name region-revision startup-query-count startup-query-interval transmit-hold-count vlan-filtering`,
   },
@@ -2290,7 +2290,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "allow-fast-path arp arp-accept arp-timeout clamp-tcp-mss comment dont-fragment dscp keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
   },
   "/interface/ethernet/switch/rule": {
-    setOnly: "disabled",
+    setOnly: "disabled cpu-high-priority keep-qos-fields new-qos-profile new-vrf",
     selector: "rule_id",
     values: `${dedicatedUnset["/interface/ethernet/switch/rule"]} comment copy-to-cpu mirror redirect-to-cpu switch`,
   },
@@ -2338,7 +2338,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     aliases: { "service-name": "new_service_name" },
   },
   "/interface/vlan": {
-    setOnly: "disabled",
+    setOnly: "disabled l3-hw-offloading",
     selector: "name",
     values:
       "arp arp-accept arp-timeout comment forced-mac-address interface loop-protect loop-protect-disable-time loop-protect-send-interval mtu mvrp name use-service-tag vlan-id",
@@ -2403,7 +2403,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "address address-list cname comment forward-to match-subdomain mx-exchange mx-preference name ns regexp srv-port srv-priority srv-target srv-weight text ttl type",
   },
   "/ip/firewall/filter": {
-    setOnly: "disabled",
+    setOnly: "disabled hw-offload",
     selector: "rule_id",
     values: `${dedicatedUnset["/ip/firewall/filter"]} action address-list address-list-timeout chain comment jump-target log log-prefix reject-with`,
   },
@@ -2436,7 +2436,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/ip/pool": { selector: "name", values: "comment name next-pool ranges" },
   "/ip/route": {
     aliases: { blackhole: "type" },
-    setOnly: "disabled",
+    setOnly: "disabled suppress-hw-offload",
     selector: "route_id",
     values:
       "blackhole check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
@@ -2499,7 +2499,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "accounting-backup accounting-port address authentication-port called-id certificate comment domain protocol radsec-timeout realm require-message-auth service src-address timeout",
   },
   "/routing/bfd/configuration": {
-    setOnly: "disabled",
+    setOnly: "disabled keyring",
     selector: "config_id",
     values: `${dedicatedUnset["/routing/bfd/configuration"]} comment`,
   },
@@ -3282,7 +3282,8 @@ export const resetFields: FieldMap = {
 };
 
 function firewallAddFields(menu: string) {
-  return { values: `${dedicatedEditFields[menu]!.values} copy-from disabled place-before` };
+  const { values, setOnly } = dedicatedEditFields[menu]!;
+  return { values: `${values} copy-from ${setOnly} place-before` };
 }
 
 export const requiredBackToHomeFileInputs = ["path", "expires"];
@@ -3459,7 +3460,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     },
     "/interface/bridge": {
       values:
-        "admin-mac ageing-time arp arp-inspection arp-timeout auto-mac comment copy-from dhcp-agent-circuit-id dhcp-agent-remote-id dhcp-snooping dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-agent-circuit-id dhcpv6-agent-remote-id dhcpv6-snooping disabled ether-type fast-forward forward-delay forward-reserved-addresses frame-types igmp-snooping igmp-version ingress-filtering ip-source-guard last-member-interval last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-lacp-fallback mlag-peer-port mlag-priority mld-version mtu multicast-querier multicast-router mvrp name port-cost-mode priority protocol-mode pvid querier-interval querier-uses-bridge-address query-interval query-response-interval ra-guard region-name region-revision startup-query-count startup-query-interval transmit-hold-count vlan-filtering",
+        "admin-mac ageing-time arp arp-inspection arp-timeout auto-mac comment copy-from dhcp-agent-circuit-id dhcp-agent-remote-id dhcp-snooping dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-agent-circuit-id dhcpv6-agent-remote-id dhcpv6-snooping disabled ether-type fast-forward forward-delay forward-reserved-addresses frame-types hello-time igmp-snooping igmp-version ingress-filtering ip-source-guard last-member-interval last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-lacp-fallback mlag-peer-port mlag-priority mld-version mtu multicast-querier multicast-router mvrp name port-cost-mode priority protocol-mode pvid querier-interval querier-uses-bridge-address query-interval query-response-interval ra-guard region-name region-revision startup-query-count startup-query-interval transmit-hold-count vlan-filtering",
     },
     "/interface/bridge/vlan": {
       values: "bridge comment copy-from disabled mvrp-forbidden tagged untagged vlan-ids",
@@ -3478,7 +3479,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     },
     "/interface/vlan": {
       values:
-        "arp arp-accept arp-timeout comment copy-from disabled forced-mac-address interface loop-protect loop-protect-disable-time loop-protect-send-interval mtu mvrp name use-service-tag vlan-id",
+        "arp arp-accept arp-timeout comment copy-from disabled forced-mac-address interface l3-hw-offloading loop-protect loop-protect-disable-time loop-protect-send-interval mtu mvrp name use-service-tag vlan-id",
     },
     "/interface/vrrp": {
       values:
