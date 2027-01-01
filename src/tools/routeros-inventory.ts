@@ -247,12 +247,19 @@ function capsFrequencyKey(menu: string) {
   if (menu.startsWith("/caps-man/")) return "channel.frequency";
 }
 
+const meshDelayField = "hwmp-rann-propagation-delay";
+
+/** RouterOS 6 has no as-string on mesh get. Keep missing or unfamiliar values intact. */
+function meshDelaySeconds(ticks: string) {
+  return /^\d{1,3}$/.test(ticks) ? String(Number(ticks) / 100) : ticks;
+}
+
 function displayedTextField(menu: string, field: string) {
   // Native queue scalars are in thousandths. Simple queue pairs already include the decimal.
   if (menu === "/queue/tree") return field === "bucket-size";
   if (menu === "/queue/simple") return field === "total-bucket-size";
   // Mesh uses hundredths of a second and legacy wireless stores kHz instead of MHz.
-  if (menu === "/interface/mesh") return field === "hwmp-rann-propagation-delay";
+  if (menu === "/interface/mesh") return field === meshDelayField;
   if (menu === "/interface/wireless/channels") return field === "frequency" || field === "width";
   if (menu === "/routing/route") return field === "dst-address";
   if (menu === "/interface/vpls") return field === "vpls-id";
@@ -318,11 +325,16 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
   const asString =
     a.as_string ??
     (!a.as_string_value && (price || display || displayedTextField(a.menu, a.value_name)));
+  const legacyDelay =
+    asString &&
+    a.menu === "/interface/mesh" &&
+    a.value_name === meshDelayField &&
+    (await isRouterOS6(ctx));
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
     .set("value-name", column ?? a.value_name)
     .opt("values", a.values)
-    .raw(asString ? "as-string" : undefined)
+    .raw(asString && !legacyDelay ? "as-string" : undefined)
     .raw(a.as_string_value ? "as-string-value" : undefined);
   // CHR returns an empty value for both missing rows and unset properties.
   const health = a.menu === "/container" && a.value_name === "healthcheck-status";
@@ -355,6 +367,7 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     return "Error: Value unavailable. Check the row, field and menu support.";
   }
   let value = raw.slice(6).replace(/\r?\n$/, "");
+  if (legacyDelay) value = meshDelaySeconds(value);
   if (column === "routing-mark" && a.value_name === "routing-table" && !value) value = "main";
   if (a.menu === "/system/health" && !a.id && !value)
     return "Error: No reading for this x86 sensor. Check state and the available hardware.";
@@ -1869,6 +1882,8 @@ export const inventoryTools: ToolModule = [
       const readById =
         a.get_all ||
         !!link ||
+        a.menu === "/interface/mesh" ||
+        (a.menu === "/interface/mesh/port" && !a.print_mode) ||
         (a.menu === "/interface/ethernet" && !a.print_mode) ||
         dhcpService ||
         ((dhcpTable || a.menu === "/ipv6/dhcp-server/binding") && !a.print_mode) ||
@@ -1967,6 +1982,8 @@ export const inventoryTools: ToolModule = [
           }
           if (legacyRoute && allowed.has("routing-table") && !item["routing-table"])
             item["routing-table"] = "main";
+          if (legacy && a.menu === "/interface/mesh" && typeof item[meshDelayField] === "string")
+            item[meshDelayField] = meshDelaySeconds(item[meshDelayField]);
           const distance = wifiDistanceKey(a.menu);
           if (distance && typeof item[distance] === "number") item[distance] /= 1000;
           const frequency = capsFrequencyKey(a.menu);

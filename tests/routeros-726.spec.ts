@@ -1469,6 +1469,32 @@ test.each([6, 7])(
   },
 );
 
+test("RouterOS 6 reads mesh port settings and formats RANN delay without as-string", async () => {
+  version.major = 6;
+  try {
+    const menu = "/interface/mesh",
+      tool = "read_routeros_table",
+      value_name = "hwmp-rann-propagation-delay";
+    for (const as_string of [undefined, true, false]) {
+      command.mockResolvedValueOnce("value=17");
+      const reply = await run(tool, { menu, id: "*A", value_name, as_string });
+      expect(JSON.parse(z.string().parse(reply)).values[value_name]).toBe(
+        as_string === false ? "17" : "0.17",
+      );
+      expect(command.mock.lastCall?.[0]).not.toContain("as-string");
+    }
+    command.mockResolvedValueOnce("1\n2:*A,\n2:17,");
+    const page = await run(tool, { menu, fields: [value_name] });
+    expect(JSON.parse(z.string().parse(page)).rows[0][value_name]).toBe("0.17");
+    command.mockResolvedValueOnce("1\n2:*B,\n4:1500,");
+    const ports = await run(tool, { menu: "/interface/mesh/port", fields: ["path-cost"] });
+    expect(JSON.parse(z.string().parse(ports)).rows[0]["path-cost"]).toBe("1500");
+    expect(command.mock.lastCall?.[0]).toContain("[/interface mesh port get number=$ref]");
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("RouterOS 6 reads DHCP flags by stable ID and uses one server pool for delegated prefixes", async () => {
   version.major = 6;
   try {
