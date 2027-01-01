@@ -1099,7 +1099,11 @@ CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4 ignore comments on ND interface rows, in
 
 Use aligned network prefixes. RouterOS drops host bits on write. In the tested versions only 7.25.3 and 7.26rc4 accept `prefix: "none"` for option-only advertisements. The lifetime `4294967295s` is stored as `infinity`. Use a smaller value for a finite lifetime.
 
-For `reset_routeros_properties`, read `reset.required` in `describe_routeros_fields`. A console reset can enable a disabled row. Repeat `interface`, `disabled` and the advertised `prefix` or [proxy](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/proxy/) `address`. Without the address a proxy can become `::`. On 7.17.2 a missing advertised prefix becomes `::/64`. Keep any 6to4 source explicit. Review the saved lifetimes and flags before enabling the row.
+Use aligned NAT64 networks for `pref64`. To clear the advertised lists, use `unset: ["dns", "pref64"]` in `update_ipv6_nd` or pass empty strings. The tool writes empty strings because 7.17.2 rejects `!dns` and `!pref64`. Add, copy, update and reset check the requested values on the saved row. Verify the advertisements separately on the link.
+
+For `reset_routeros_properties`, read `reset.required` in `describe_routeros_fields`. Repeat `interface` and `disabled` on ND rows. A console reset can enable a disabled row. On `/ipv6/nd`, 7.17.2 retains omitted `dns` and `pref64` lists while 7.25.3 and 7.26rc4 clear them. Repeat both lists to preserve them or pass empty strings to clear them.
+
+For prefix and proxy resets, also repeat the advertised `prefix` or [proxy](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/proxy/) `address`. Without the address a proxy can become `::`. On 7.17.2 a missing advertised prefix becomes `::/64`. Keep any 6to4 source explicit. Review the saved lifetimes and flags before enabling the row.
 
 On 7.25.3 and 7.26rc4, resetting [dynamic prefix defaults](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/prefix/default/) with empty properties restores valid and preferred lifetimes of 30 and 7 days, autonomous configuration enabled and DHCPv6 PD preference disabled. In [ND settings](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/settings/), `router-advertisement-ignored-options` accepts `dns`, `mtu`, both separated by a comma, or an empty string to clear the set. Resetting without overrides clears it and restores route distance 1.
 

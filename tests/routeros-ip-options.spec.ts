@@ -328,7 +328,10 @@ test("ND reads back a moved interface and validates all advertised NAT64 prefixe
   expect(issued()).toContain(
     'print detail show-ids where .id=*F and ([:tostr $"interface"]="bridge")',
   );
-  expect(() => parse("update_ipv6_nd", { ...options, pref64: "64:ff9b::/96,::/80" })).toThrow();
+  expect(issued()).toContain('([:tostr $"pref64"]="64:ff9b::/96;2001:db8::/32")');
+  expect(issued()).toContain('([:tostr $"advertise-dns"]="self")');
+  for (const pref64 of ["64:ff9b::/96,::/80", "2001:db8::1/96", "2001:db8::"])
+    expect(() => parse("update_ipv6_nd", { ...options, pref64 })).toThrow();
   await run("add_ipv6_nd_prefix", {
     prefix: "0:0:0:42::/64",
     interface: "bridge1",
@@ -837,6 +840,57 @@ test("advertisement inputs preserve special values and reject truncated timers o
     /^Error:/,
   );
   expect(command).not.toHaveBeenCalled();
+});
+test("ND verifies the saved interval, timer units, zero options and DHCPv6 flags on creation", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("");
+  expect(
+    await run("add_ipv6_nd", {
+      interface: "lan",
+      ra_interval: "40s-80s",
+      ra_delay: "0",
+      ra_lifetime: "5m",
+      mtu: 0,
+      hop_limit: "000",
+      reachable_time: "0s",
+      retransmit_interval: "1m",
+      ra_preference: "low",
+      advertise_dns: true,
+      advertise_mac_address: false,
+      managed_address_configuration: true,
+      other_configuration: false,
+      dns: "2001:0db8::1,2001:db8::2",
+    }),
+  ).toContain("unconfirmed");
+  const check = command.mock.lastCall![0];
+  for (const field of [
+    ".id=*F",
+    '[:tostr $"ra-interval"]="40s-1m20s"',
+    '[:totime $"ra-delay"]=[:totime "0s"]',
+    '[:totime $"ra-lifetime"]=[:totime "300s"]',
+    '[:totime $"retransmit-interval"]=[:totime "60s"]',
+    '[:tostr $"ra-preference"]="low"',
+    '[:tostr $"dns"]="2001:db8::1;2001:db8::2"',
+    '[:tostr $"advertise-dns"]="yes" or [:tostr $"advertise-dns"]="true"',
+    "and !advertise-mac-address",
+    "and managed-address-configuration",
+    "and !other-configuration",
+  ])
+    expect(check).toContain(field);
+  for (const field of ["mtu", "hop-limit", "reachable-time"])
+    expect(check).toContain(`[:tostr $"${field}"]="unspecified"`);
+});
+
+test("ND uses explicit empty lists so 7.17.2 can clear both options and verifies each", async () => {
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*F interface=all");
+  expect(await run("update_ipv6_nd", { nd_id: "all", unset: ["dns", "pref64"] })).toContain(
+    "successfully",
+  );
+  expect(issued()).toContain('set pref64="" dns="" numbers=*F');
+  for (const key of ["dns", "pref64"])
+    expect(command.mock.lastCall![0]).toContain(`[:tostr $"${key}"]=""`);
 });
 test("6to4 source and prefix lifetimes are checked before adding an advertisement", async () => {
   const base = { interface: "lan", prefix: "2001:db8::/64" };

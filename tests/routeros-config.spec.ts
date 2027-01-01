@@ -2339,6 +2339,9 @@ test("generic add, edit and singleton writes enforce the choices shown by discov
             ...confirm,
             properties: {
               [key]: "invalid-choice",
+              ...(operation === "reset" && menu === "/ipv6/nd"
+                ? { interface: "all", disabled: true }
+                : {}),
               ...(operation === "reset" && menu === "/ip/dhcp-server/matcher"
                 ? { name: "lab", server: "all", code: 60, value: "test", disabled: true }
                 : {}),
@@ -8612,8 +8615,8 @@ test.each([
   ],
   [
     "/ipv6/nd",
-    { "advertise-dns": "self", "advertise-mac-address": false },
-    "advertise-dns=self advertise-mac-address=no",
+    { interface: "all", disabled: true, "advertise-dns": "self", "advertise-mac-address": false },
+    "interface=all disabled=yes advertise-dns=self advertise-mac-address=no",
   ],
 ] as const)(
   "reset encodes native flags and boolean values for %s",

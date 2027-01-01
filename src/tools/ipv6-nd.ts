@@ -12,6 +12,7 @@ import { numeric } from "../core/address-interval";
 import type { ToolContext } from "../core/context";
 import {
   addressLiteral,
+  canonicalAddress,
   getInterfaceAddress,
   removeInterfaceAddress,
   resolveAddressId,
@@ -28,19 +29,21 @@ import type { ToolModule } from "../core/registry";
 import { yesno, readBackUnavailable, looksLikeError, Cmd, quoted } from "../core/routeros";
 
 const AdvertiseDns = z.union([z.boolean(), z.enum(["yes", "no", "self"])]);
+const network = hostOrNetwork(6);
 const Pref64 = z
   .string()
   .trim()
-  .min(1)
   .refine(
     (value) =>
+      value === "" ||
       value
         .split(",")
         .every(
-          (prefix) => z.cidrv6().safeParse(prefix).success && /\/(32|40|48|56|64|96)$/.test(prefix),
+          (prefix) => network.safeParse(prefix).success && /\/(32|40|48|56|64|96)$/.test(prefix),
         ),
-    "Expected comma-separated IPv6 prefixes with length 32, 40, 48, 56, 64 or 96",
-  );
+    "Expected aligned IPv6 prefixes with length 32, 40, 48, 56, 64 or 96",
+  )
+  .describe("Comma-separated NAT64 networks with zero host bits. An empty string clears the list.");
 const RaPreference = z.enum(["low", "medium", "high"]);
 
 const ndMtu = z
@@ -76,7 +79,6 @@ const raInterval = z
   }, "Specify whole seconds in min-max form. Min 3..1250, max 4..1800, min at most 75% of max.")
   .describe("Minimum-maximum RA interval, e.g. 3m20s-10m.");
 const ndLifetime = wholeSecondTimer("infinity");
-const network = hostOrNetwork(6);
 const ndPrefix = z.union([
   z
     .cidrv6()
@@ -90,6 +92,11 @@ const prefixDefaults = "/ipv6/nd/prefix/default",
 
 /** A row reset can enable a previously disabled advertisement or clear a proxy address. */
 export const ndResets: Readonly<Record<string, { required: string[]; warning: string }>> = {
+  "/ipv6/nd": {
+    required: ["interface", "disabled"],
+    warning:
+      "Repeat interface and disabled. Reset can enable advertisements. Repeat dns and pref64 to keep them or supply empty strings to clear them. RouterOS 7.17.2 retains omitted lists.",
+  },
   "/ipv6/nd/prefix": {
     required: ["interface", "prefix", "disabled"],
     warning:
@@ -221,9 +228,9 @@ function ndCommand(
       typeof a.advertise_dns === "boolean" ? yesno(a.advertise_dns) : a.advertise_dns,
     )
     .bool("advertise-mac-address", a.advertise_mac_address)
-    .opt("pref64", a.pref64)
     .opt("comment", a.comment)
     .bool("disabled", a.disabled);
+  if (a.pref64 !== undefined) cmd.set("pref64", a.pref64);
   if (a.dns !== undefined) cmd.set("dns", a.dns);
   return cmd;
 }
@@ -362,13 +369,71 @@ export async function checkNdProperties(
   return ndWriteError(ctx, menu, fields);
 }
 
+type Advertisement = z.infer<z.ZodObject<typeof ndOptions>>;
+
+/** RouterOS renders the two ends of an RA interval as compact minutes and seconds. */
+function intervalPart(value: string) {
+  const seconds = Number(routerOSDurationNanos(value)! / 1000000000n);
+  return (
+    (seconds >= 60 ? `${Math.floor(seconds / 60)}m` : "") + (seconds % 60 ? `${seconds % 60}s` : "")
+  );
+}
+
+/** Confirm requested options on the same row, including cleared lists and omitted RA options. */
+function matchAdvertisement(cmd: Cmd, input: Advertisement) {
+  for (const key of [
+    "advertise_mac_address",
+    "managed_address_configuration",
+    "other_configuration",
+  ] as const)
+    if (input[key] !== undefined) cmd.raw("and").switch(key.replaceAll("_", "-"), input[key]);
+  const dns = input.advertise_dns;
+  if (dns !== undefined) {
+    const mode = typeof dns === "boolean" ? yesno(dns) : dns;
+    cmd
+      .raw("and")
+      .raw(
+        mode === "self"
+          ? '([:tostr $"advertise-dns"]="self")'
+          : `([:tostr $"advertise-dns"]=${quoted(mode)} or [:tostr $"advertise-dns"]=${quoted(String(mode === "yes"))})`,
+      );
+  }
+  for (const key of [
+    "ra_interval",
+    "ra_preference",
+    "mtu",
+    "hop_limit",
+    "dns",
+    "pref64",
+  ] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    let saved = String(value).trim();
+    if (key === "ra_interval") saved = saved.split("-").map(intervalPart).join("-");
+    if (key === "dns" || key === "pref64") saved = saved.split(",").map(canonicalAddress).join(";");
+    if (key === "mtu" || key === "hop_limit") saved = String(Number(value) || "unspecified");
+    cmd.raw("and").raw(`([:tostr $"${key.replace("_", "-")}"]=${quoted(saved)})`);
+  }
+  for (const key of ["ra_delay", "ra_lifetime", "reachable_time", "retransmit_interval"] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    const field = key.replace("_", "-");
+    const nanos = routerOSDurationNanos(value);
+    cmd
+      .raw("and")
+      .raw(
+        nanos === null || (nanos === 0n && key !== "ra_delay")
+          ? `([:tostr $"${field}"]=${quoted(key === "ra_lifetime" ? "none" : "unspecified")})`
+          : `([:totime $"${field}"]=[:totime ${quoted(`${nanos / 1000000000n}s`)}])`,
+      );
+  }
+}
+
 function matchNdRow(
   cmd: Cmd,
-  input: {
+  input: Advertisement & {
     interface?: string;
     six_to_four_interface?: string;
-    disabled?: boolean;
-    comment?: string;
     prefix?: string;
     address?: string;
     on_link?: boolean;
@@ -380,6 +445,7 @@ function matchNdRow(
 ) {
   if (input.interface) cmd.raw("and").raw(interfaceCondition(input.interface));
   if (input.comment !== undefined) cmd.raw("and").raw(referenceCondition("comment", input.comment));
+  matchAdvertisement(cmd, input);
   if (input.prefix) cmd.raw("and").raw(`prefix=${addressLiteral(input.prefix)}`);
   if (input.address) cmd.raw("and").raw(`address=${addressLiteral(input.address)}`);
 
@@ -549,20 +615,25 @@ export const ipv6NdTools: ToolModule = [
           a.unset.some((key: string) => a[key] !== undefined))
       )
         return "Error: Do not repeat a field or both set and clear it.";
+      // RouterOS 7.17.2 rejects !dns and !pref64 but accepts explicit empty lists.
+      const fields = {
+        ...a,
+        ...Object.fromEntries((a.unset ?? []).map((key: string) => [key, ""])),
+      };
       const base = "/ipv6 nd set";
-      const cmd = ndCommand(base, a);
-      const built = cmd.unset(a.unset).build();
+      const cmd = ndCommand(base, fields);
+      const built = cmd.build();
       if (built === base) return "No updates specified.";
 
       const id = await resolveAddressId("/ipv6 nd", a.nd_id, ctx);
       if (!id)
         return "Error: IPv6 ND config not found or ambiguous. List rows with show_ids and use a stable .id.";
-      const error = await ndWriteError(ctx, "/ipv6/nd", a);
+      const error = await ndWriteError(ctx, "/ipv6/nd", fields);
       if (error) return error;
       const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
       if (looksLikeError(result)) return `Failed to update IPv6 ND config: ${result}`;
       const read = new Cmd("/ipv6 nd print detail show-ids where").set(".id", id);
-      matchNdRow(read, a);
+      matchNdRow(read, fields);
       const details = await executeMikrotikCommand(
         await printWithRowIds(read.build(), ctx),
         ctx,

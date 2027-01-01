@@ -1091,6 +1091,7 @@ const vteps = "/interface/vxlan/vteps";
 const verifiedIpRows = new Set([
   "/interface/list",
   "/interface/list/member",
+  "/ipv6/nd",
   "/ipv6/nd/prefix",
   "/ipv6/nd/proxy",
   vteps,
@@ -3370,7 +3371,7 @@ async function verifyRowSettings(
   unset: string[] = [],
 ) {
   if (path === flowPath) return verifyFlowTarget(ctx, id, changes);
-  if (path === "/ipv6 nd prefix" || path === "/ipv6 nd proxy")
+  if (path === "/ipv6 nd" || path === "/ipv6 nd prefix" || path === "/ipv6 nd proxy")
     return verifyNdRow(ctx, path, id, ndFields(changes));
   const check = new Cmd(`${path} print count-only where`).set(".id", id);
   // CHR 7.26rc4 accepts !certificate, !verify-peer and !isolate-controllers without clearing them.
@@ -7041,7 +7042,10 @@ export const routerConfigTools: ToolModule = [
         return `Error: ${listReset.warning}`;
       if (ndReset) {
         const version = await routerOSVersion(ctx.device);
-        if (version?.major === 6 || (menu !== "/ipv6/nd/prefix" && isRouterOS7172(version)))
+        if (
+          version?.major === 6 ||
+          (menu !== "/ipv6/nd" && menu !== "/ipv6/nd/prefix" && isRouterOS7172(version))
+        )
           return `Error: This RouterOS version lacks reset on ${menu}.`;
         if (ndReset.required.some((key) => properties[key] === undefined || properties[key] === ""))
           return `Error: ${ndReset.warning}`;

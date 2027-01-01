@@ -22,7 +22,7 @@
     },
     "pref64": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated NAT64 networks with zero host bits. An empty string clears the list."
     },
     "ra_interval": {
       "type": "string",

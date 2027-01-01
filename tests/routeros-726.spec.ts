@@ -14335,6 +14335,19 @@ test.each([6, 7])(
     }
   },
 );
+test("ND reset requires an explicit interface and state and reports retained lists", async () => {
+  const menu = "/ipv6/nd";
+  const plan = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "reset" })),
+  );
+  expect(plan.reset.required).toEqual(["interface", "disabled"]);
+  expect(JSON.stringify(plan.reset)).toContain("retains omitted lists");
+  for (const properties of [{ interface: "all" }, { disabled: true }])
+    expect(await run("reset_routeros_properties", { menu, id: "*A", properties })).toContain(
+      "Repeat interface",
+    );
+  expect(command).not.toHaveBeenCalled();
+});
 test.each([
   ["/ipv6/nd/prefix", "prefix", "2001:db8:5::/64"],
   ["/ipv6/nd/proxy", "address", "2001:db8::1"],
