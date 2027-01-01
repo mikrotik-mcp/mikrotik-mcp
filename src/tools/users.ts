@@ -854,16 +854,32 @@ export const userTools: ToolModule = [
     title: "Disconnect Active User Session",
     annotations: DESTRUCTIVE,
     description:
-      "End one active session. Use method=remove for /user active remove, or omit it for request-logout. " +
+      "End one active session. Omit method to select remove on RouterOS 7.20+ or request-logout on older supported builds. " +
       "Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. " +
       "Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.",
     inputSchema: {
       user_id: z.string().regex(/^\*[0-9a-fA-F]+$/),
-      method: z.enum(["request-logout", "remove"]).default("request-logout"),
+      method: z
+        .enum(["request-logout", "remove"])
+        .optional()
+        .describe(
+          "Pin the exact RouterOS command. Omit to use the device version. No fallback disconnect is attempted.",
+        ),
       expected_address: z.string().min(1),
       expected_when: z.string().min(1),
     },
     async handler(a, ctx) {
+      const version = await routerOSVersion(ctx.device);
+      if (version?.major === 6)
+        return { isError: true, text: "RouterOS 6 lacks both active user logout commands." };
+      const current =
+        version && (version.major > 7 || version.minor >= 20) ? "remove" : "request-logout";
+      if (version && a.method && a.method !== current)
+        return {
+          isError: true,
+          text: `This RouterOS version uses /user active ${current}. No session was changed.`,
+        };
+      const method = a.method ?? current;
       // RouterOS strips terminal options (e.g. +ct) from /user active names.
       const account = getDevice(ctx.device).username.split("+")[0];
       // Check inside the same command as removal to avoid an SSH round trip between them.
@@ -876,7 +892,7 @@ export const userTools: ToolModule = [
           `:if (([:tostr ($row->"address")] = ${quoted(a.expected_address)}) && ([:tostr ($row->"when")] = ${quoted(a.expected_when)})) do={`,
         )
         .raw(
-          `/user active ${a.method === "remove" ? "remove" : "request-logout"} numbers=($row->".id"); :set outcome "removed"} else={:set outcome "changed"}}}}; :put $outcome`,
+          `/user active ${method === "remove" ? "remove" : "request-logout"} numbers=($row->".id"); :set outcome "removed"} else={:set outcome "changed"}}}}; :put $outcome`,
         )
         .build();
       const result = (await executeMikrotikCommand(`{ ${cmd} }`, ctx)).trim();
@@ -884,7 +900,7 @@ export const userTools: ToolModule = [
         return `Skipped session ${a.user_id}: ${result}.`;
       // request-logout can end the RouterOS script before :put. Reconcile
       // the original session ID without ever retrying the disconnect.
-      if (!result || (a.method === "remove" && result === "removed")) {
+      if (!result || (method === "remove" && result === "removed")) {
         const check = new Cmd("/user active print count-only where").set(".id", a.user_id);
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "0")
           return `User session ${a.user_id} is no longer active.`;

@@ -51,8 +51,7 @@ import { shellCommandHint } from "../core/routeros";
 import { tryResolveDeviceName } from "../core/runtime";
 import {
   tableSummaryFields,
-  runtimeCopyMenus,
-  runtimeCopyNote,
+  runtimeRowCommands,
   inventoryFields,
   settingsFields,
   defaultScripts,
@@ -308,6 +307,11 @@ export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = 
   if (query) {
     const q = query.trim().toLowerCase();
     const parts = q.split(/[ /\t]+/);
+    if (name === "disconnect_user" && parts.slice(0, 3).join("/") === "/user/active") {
+      const method = parts[3];
+      if (method === "remove" || method === "request-logout")
+        return invokeCall(name, ctx.tools?.schema(name), { method });
+    }
     if (
       name === "reset_routeros_properties" &&
       parts.includes("reset") &&
@@ -423,22 +427,31 @@ function describeParams(
 // Menu trees also advertise runtime rows and actions without a scoped executor.
 // Do not promote lexical neighbours to executors or echo supplied parameters.
 const inspectionOnly = new Map<string, [string, string, string]>();
-for (const menu of [
-  "/routing/isis/interface",
-  "/routing/isis/neighbor",
-  "/routing/isis/lsp",
-  "/routing/ospf/neighbor",
-] as const) {
-  const ospf = menu === "/routing/ospf/neighbor";
-  for (const action of ["set", "edit", "reset", ospf ? "comment" : "unset"])
+for (const [menu, actions, note] of runtimeRowCommands) {
+  // OSPF interface is missing on 7.17.2 and area, timeout and dynamic are absent on v6.
+  const fields =
+    menu === "/routing/ospf/neighbor"
+      ? ["state", "address", "router-id", "instance", "priority"]
+      : tableSummaryFields[menu].split(",");
+  for (const action of [
+    "add",
+    "edit",
+    "set",
+    "reset",
+    "unset",
+    "comment",
+    "remove",
+    "disable",
+    "enable",
+  ]) {
+    if (cliToolForQuery(`${menu}/${action}`)) continue;
     inspectionOnly.set(`${menu}/${action}`, [
-      `Dynamic routing state. CHR 7.26rc4 rejected ${ospf ? "set and reset" : "set, reset and unset"} on readable live IDs. Review the matching ${ospf ? "/routing/ospf/interface-template" : "/routing/isis/interface-template"} before changing link settings.`,
+      actions.includes(action) ? note : "This table shows runtime state.",
       "read_routeros_table",
-      `${menu} and fields=${JSON.stringify(tableSummaryFields[menu].split(","))}`,
+      `${menu} and fields=${JSON.stringify(fields)}`,
     ]);
+  }
 }
-for (const path of runtimeCopyMenus)
-  inspectionOnly.set(`${path}/add`, [runtimeCopyNote, "read_routeros_table", path]);
 for (const path of ["/interface/bridge/calea/add", "/ip/firewall/calea/add", "/tool/calea/add"])
   inspectionOnly.set(path, [
     "Interception setup is outside the scoped tools.",

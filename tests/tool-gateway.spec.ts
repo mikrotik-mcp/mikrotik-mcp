@@ -1188,6 +1188,45 @@ test.each([
   }
   expect(await run("find_tools", { query: `${menu}/print` })).not.toContain("Inspection only");
 });
+test.each([
+  "/user/active/add",
+  "/ip/ipsec/active-peers/add",
+  "/ip/ipsec/active-peers/comment",
+  "/ip/pool/used/set",
+  "/ip/proxy/connections/set",
+  "/ip/socks/connections/edit",
+  "/system/script/job/set",
+  "/tool/mac-server/sessions/reset",
+  "/ppp/active/reset",
+  "/ip/hotspot/host/reset",
+  "/tool/netinstall/devices/add",
+  "/routing/isis/neighbor/remove",
+  "/system/script/job/add",
+])("runtime request %s does not suggest an unrelated write", async (path) => {
+  const result = await run("find_tools", { query: `${path} numbers=*ABC comment=private-input` });
+  expect(result).toContain(
+    `read_routeros_table with menu ${path.slice(0, path.lastIndexOf("/"))} and fields=[`,
+  );
+  expect(result).not.toMatch(/Best match|private-input|ABC|run_routeros_command|stop_script_job/);
+});
+test("session commands retain their selected method and execution tool", async () => {
+  for (const method of ["remove", "request-logout"]) {
+    const result = await run("find_tools", {
+      query: `/user active ${method} numbers=*B`,
+      limit: 1,
+    });
+    expect(result).toContain("Best match: disconnect_user");
+    expect(result).toContain(`"method":"${method}"`);
+  }
+  for (const [query, name] of [
+    ["/system/script/job/remove", "stop_script_job"],
+    ["/ip/ipsec/active-peers/remove", "disconnect_ipsec_peer"],
+    ["/ppp/active/remove", "disconnect_ppp_active"],
+    ["/ip/proxy/connections/remove", "remove_routeros_item"],
+  ] as const) {
+    expect(await run("find_tools", { query, limit: 1 })).toContain(`Best match: ${name}`);
+  }
+});
 test("inspection hints respect module filters", async () => {
   const context = createContext();
   const result = await tool("find_tools").handler(

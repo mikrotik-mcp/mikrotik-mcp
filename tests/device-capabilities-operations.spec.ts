@@ -55,6 +55,30 @@ test.each([
   expect(await run("inspect_routeros_command", { path })).toBe(reply);
 });
 
+test.each([
+  ["/user/active", "add"],
+  ["/ip/ipsec/active-peers/add", "copy-from"],
+  ["/system/script/job/set", "numbers"],
+  ["/ip/pool/used/edit", "number"],
+  ["/ip/socks/connections", "set"],
+  ["/routing/ospf/neighbor/reset", "numbers"],
+])("warns about advertised runtime writes and respects projections at %s", async (path, name) => {
+  command
+    .mockResolvedValueOnce(`child ${name} cmd`)
+    .mockResolvedValueOnce(JSON.stringify([{ type: "child", name }]));
+  expect(await run("inspect_routeros_command", { path })).toContain("CHR 7.26rc4");
+  const result = await run("inspect_routeros_command", {
+    path,
+    as_value: true,
+    proplist: ["type"],
+  });
+  expect(result).toMatchObject({
+    text: '[{"type":"child"}]',
+    structuredContent: { rows: [{ type: "child" }], note: expect.stringContaining("CHR 7.26rc4") },
+  });
+  expect(command.mock.calls[1]?.[0]).toContain("proplist=type,name");
+  expect(command).toHaveBeenCalledTimes(2);
+});
 test("rejects script syntax and assignment in inspection inputs", async () => {
   for (const path of ["/ip; /quit", "/ip/../user", "/ip firewall print where name=x"]) {
     const result = await run("inspect_routeros_command", { path }).catch(() => "Error:");

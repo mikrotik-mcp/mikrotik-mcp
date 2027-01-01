@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Cmd, hasConsoleError, isEmpty } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { runtimeCopyMenus, runtimeCopyNote, summaryFields } from "../core/routeros-menus";
+import { runtimeRowCommands, summaryFields } from "../core/routeros-menus";
 /**
  * Device Capabilities — what this router can actually do.
  *
@@ -231,14 +231,24 @@ export const capabilityTools: ToolModule = [
       const structured = a.as_value ?? a.request !== "child";
       const path = `/${parts.join("/")}`;
       const tree = requests.has("child") || requests.has("self");
-      const copy =
-        tree && runtimeCopyMenus.some((menu) => menu === path)
-          ? "add"
-          : tree && runtimeCopyMenus.some((menu) => path === `${menu}/add`)
-            ? "copy-from"
-            : undefined;
-      // Preserve the row kind for validation even when the caller only wants values.
-      const fields = structured && a.proplist ? [...new Set([...a.proplist, "type"])] : a.proplist;
+      const runtime =
+        tree &&
+        runtimeRowCommands.find(
+          ([menu, actions]) =>
+            path === menu || actions.some((action) => path === `${menu}/${action}`),
+        );
+      const warning = (names: string[]) => {
+        if (!runtime) return;
+        const [menu, actions, note] = runtime;
+        const relevant =
+          path === menu ? actions : path.endsWith("/add") ? ["copy-from"] : ["number", "numbers"];
+        if (relevant.some((name) => names.includes(name))) return note;
+      };
+      // Keep warning evidence and row kind internal when a projection omits them.
+      const fields =
+        structured && a.proplist
+          ? [...new Set([...a.proplist, "type", ...(runtime ? ["name"] : [])])]
+          : a.proplist;
       const cmd = new Cmd("/console inspect")
         .set("request", [...requests].join(","))
         .opt("path", parts.join(","))
@@ -262,9 +272,8 @@ export const capabilityTools: ToolModule = [
             raw.length > 16000
               ? `${raw.slice(0, 16000)}\n[Truncated. Inspect a narrower path.]`
               : raw;
-          return copy && listing.split(/\s+/).includes(copy)
-            ? `${listing}\n\n${runtimeCopyNote}`
-            : listing;
+          const note = runtime && warning(listing.split(/\s+/));
+          return note ? `${listing}\n\n${note}` : listing;
         }
         // Both tree requests return self and child. A single row can arrive as an object.
         const value: unknown = JSON.parse(raw);
@@ -280,9 +289,12 @@ export const capabilityTools: ToolModule = [
         if (output.length > 65536)
           return "Error: Too many results. Inspect a narrower path or input.";
         const note =
-          copy && result.some((row) => row.type === "child" && row.name === copy)
-            ? runtimeCopyNote
-            : undefined;
+          runtime &&
+          warning(
+            result.flatMap((row) =>
+              row.type === "child" && typeof row.name === "string" ? [row.name] : [],
+            ),
+          );
         return { text: output, structuredContent: { rows, ...(note ? { note } : {}) } };
       } catch {
         return failure;

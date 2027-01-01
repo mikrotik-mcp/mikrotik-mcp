@@ -2,6 +2,11 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 import type { ToolContext } from "../src/core/context";
 import { userTools } from "../src/tools/users";
 
+const version = vi.hoisted(() => vi.fn<() => { major: number; minor: number } | null>());
+vi.mock("../src/core/routeros-v6", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/core/routeros-v6")>()),
+  routerOSVersion: version,
+}));
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 vi.mock("../src/core/runtime", async (importOriginal) => ({
@@ -15,6 +20,7 @@ const run = (name: string, args: Record<string, unknown> = {}) => {
   return tool.handler(args as never, ctx);
 };
 beforeEach(() => {
+  version.mockReset().mockReturnValue(null);
   command.mockReset().mockResolvedValue("");
 });
 
@@ -44,6 +50,37 @@ test("group creation validates policies and verifies by returned id or name", as
   );
 });
 
+test.each([19, 20, 26])(
+  "selects one session command on RouterOS 7.%i without retry",
+  async (minor) => {
+    version.mockReturnValue({ major: 7, minor });
+    const args = { user_id: "*A", expected_address: "192.0.2.1", expected_when: "login" };
+    const method = minor < 20 ? "request-logout" : "remove";
+    expect(
+      await run("disconnect_user", { ...args, method: minor < 20 ? "remove" : "request-logout" }),
+    ).toMatchObject({ isError: true });
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("removed").mockResolvedValueOnce("0");
+    expect(await run("disconnect_user", args)).toContain(
+      minor < 20 ? "Logout requested" : "no longer active",
+    );
+    expect(command.mock.calls[0]?.[0]).toContain(`/user active ${method} numbers=`);
+    expect(command).toHaveBeenCalledTimes(minor < 20 ? 1 : 2);
+    if (minor >= 20)
+      expect(command.mock.calls[1]?.[0]).toBe("/user active print count-only where .id=*A");
+  },
+);
+test("rejects session disconnect before any RouterOS 6 write", async () => {
+  version.mockReturnValue({ major: 6, minor: 49 });
+  expect(
+    await run("disconnect_user", {
+      user_id: "*A",
+      expected_address: "192.0.2.1",
+      expected_when: "login",
+    }),
+  ).toMatchObject({ isError: true, text: expect.stringContaining("RouterOS 6") });
+  expect(command).not.toHaveBeenCalled();
+});
 test("active sessions, disconnection and export report router responses", async () => {
   expect(await run("get_active_users")).toContain("No active users");
   command.mockResolvedValueOnce(

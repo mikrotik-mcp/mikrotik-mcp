@@ -391,14 +391,6 @@ export const inventoryFields = {
   "/tool/traffic-generator/stats/stream": "rx-rate,tx-rate",
   "/user-manager/attribute": "default,name,value-type",
 } as const;
-/** RouterOS advertises add even when populated runtime tables reject copies. */
-export const runtimeCopyMenus = [
-  "/interface/dot1x/server/active",
-  "/ip/proxy/cache-contents",
-] as const satisfies readonly (keyof typeof inventoryFields)[];
-export const runtimeCopyNote =
-  "These rows reflect runtime state. ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2 rejected add copy-from with a valid source (code 3).";
-
 export const accessStateMenus = [
   "/ip/cloud/back-to-home-user",
   "/ip/hotspot/user",
@@ -2756,6 +2748,74 @@ export const tableQueryFields = {
   "/zerotier/interface": `${tableSummaryFields["/zerotier/interface"]},allow-default,allow-global,allow-managed,dhcp,disable-running-check`,
   "/zerotier/peer": `${tableSummaryFields["/zerotier/peer"]},bonded,latency,role`,
 } as const;
+
+/** Console completion exposes operations on dynamic rows even when the router rejects writes. */
+const rejectedCopy =
+  "ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2 rejected add copy-from with a valid source (code 3).";
+const rejectedReset = "CHR 7.26rc4 rejected reset on an active row (code 3).";
+const isisState =
+  "Dynamic routing state. CHR 7.26rc4 rejected set, reset and unset on readable live IDs. Review the matching /routing/isis/interface-template before changing link settings.";
+const isisEdits = ["set", "edit", "reset", "unset"];
+const commentEdits = ["set", "edit", "reset", "comment"];
+const rowEdits = ["set", "edit", "reset"];
+export const runtimeRowCommands: readonly [
+  menu: keyof typeof tableSummaryFields,
+  actions: readonly string[],
+  note: string,
+][] = [
+  ["/interface/dot1x/server/active", ["add"], rejectedCopy],
+  ["/ip/proxy/cache-contents", ["add"], rejectedCopy],
+  [
+    "/user/active",
+    ["add"],
+    "Login sessions are read-only. CHR 7.26rc4 rejected add copy-from on an active session.",
+  ],
+  [
+    "/ip/ipsec/active-peers",
+    ["add", ...commentEdits],
+    "CHR 7.26rc4 rejected add copy-from, set and comment on an established peer. The row represents a live session.",
+  ],
+  [
+    "/ip/pool/used",
+    rowEdits,
+    "CHR 7.26rc4 rejected set and reset on active allocations. Check the service that owns the address.",
+  ],
+  [
+    "/ip/proxy/connections",
+    commentEdits,
+    "CHR 7.26rc4 rejected set and comment on live client and server connections.",
+  ],
+  [
+    "/ip/socks/connections",
+    rowEdits,
+    "RouterOS documents SOCKS connections as read-only. CHR 7.26rc4 rejected set type on a live connection.",
+  ],
+  [
+    "/system/script/job",
+    commentEdits,
+    "CHR 7.26rc4 rejected set and reset on a running job. Editing a saved script does not change a running job.",
+  ],
+  [
+    "/tool/mac-server/sessions",
+    rowEdits,
+    "CHR 7.26rc4 rejected changes to interface and uptime on a MAC Telnet session. Changing src-address remains unverified.",
+  ],
+  ["/ppp/active", ["reset"], rejectedReset],
+  ["/ip/hotspot/host", ["reset"], rejectedReset],
+  [
+    "/tool/netinstall/devices",
+    ["add"],
+    "The Netinstall package discovers devices. Copying a live RouterBOOT entry is unverified.",
+  ],
+  ["/routing/isis/interface", isisEdits, isisState],
+  ["/routing/isis/neighbor", isisEdits, isisState],
+  ["/routing/isis/lsp", isisEdits, isisState],
+  [
+    "/routing/ospf/neighbor",
+    commentEdits,
+    "Dynamic routing state. CHR 7.26rc4 rejected set and reset on readable live IDs. Review the matching /routing/ospf/interface-template before changing link settings.",
+  ],
+];
 
 // The same path is a settings directory on x86 and a row per sensor on other boards.
 export const x86HealthFields =

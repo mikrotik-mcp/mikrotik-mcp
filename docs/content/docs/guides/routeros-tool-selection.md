@@ -858,6 +858,8 @@ Use `copy_user_manager_session` only when you intend to duplicate a historical a
 
 For current router management sessions, use `get_active_users` with `detail=true` for group, RADIUS and RoMON information. Filter by `user_id` and the exact printed `when` value to check a session. Set `by_romon` to a boolean or the agent MAC. Use the management session's `.id`, address and login time with `disconnect_user`.
 
+Omit `method` for automatic selection. [RouterOS 7.20](https://forum.mikrotik.com/t/v7-20-stable-is-released/265196) renamed `/user active request-logout` to `/user active remove`. With an unknown release, the default remains `request-logout`. Set `method` only to pin one spelling. The tool rejects conflicting selections on known versions. On CHR 6.49.18 neither command exists. The tool protects the management account and checks the session identity before sending a single command. For an uncertain result, refresh `get_active_users` before deciding whether another request is appropriate.
+
 For [active sessions](https://manual.mikrotik.com/docs/cli-reference/user/active/) on RouterOS 6.49.18, `detail=true` applies your filters before reading the matching IDs on the device. This includes RADIUS status even though the older print command omits it. If a session ends during the read, refresh the list before choosing a session.
 
 Use `list_mac_server_sessions` for MAC-Telnet clients. Select `interface_filter`, `src_address` or inclusive `min_uptime_seconds` and `max_uptime_seconds`. The IDs from `show_ids=true` belong to this table only. MAC WinBox sessions are excluded. Both `update_mac_server` and `update_mac_winbox` require an exact interface-list name. Check management connectivity before changing either list.
@@ -2003,6 +2005,12 @@ We tested each populated table on three isolated ARM64 CHR builds. Each test use
 | 7.26rc2  | 3 copies rejected      | 3 copies rejected    |
 
 For these two paths, `inspect_routeros_command` preserves the device listing and adds the test result when the listing advertises `add` or its `copy-from` argument. Inspection sends one read request and never attempts a copy. `find_tools` gives the same context for the corresponding `add` queries. Other menus and releases may behave differently.
+
+### Commands on active rows
+
+The console can offer commands that fail on live rows. For example, CHR 7.26rc4 advertised `set` for [pool allocations](https://manual.mikrotik.com/docs/cli-reference/ip/pool/used/) and rejected a write of the existing values. RouterOS documents [SOCKS connections](https://manual.mikrotik.com/docs/cli-reference/ip/socks/connections/) and [active login properties](https://manual.mikrotik.com/docs/cli-reference/user/active/) as read-only.
+
+When inspecting one of these menus or commands, check the text warning or `structuredContent.note` alongside the original rows. A warning describes the tested operations and releases. It does not imply that every action on the menu fails. For example, `find_tools` directs `/system/script/job/set` to the public job fields for inspection. Only `/system/script/job/remove` selects `stop_script_job` for that pair of queries. On Netinstall, copying an actual RouterBOOT entry remains unverified.
 
 ### Other inspection tools
 

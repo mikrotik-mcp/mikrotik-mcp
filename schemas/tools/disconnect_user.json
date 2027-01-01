@@ -8,7 +8,7 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "method": {
-      "default": "request-logout",
+      "description": "Pin the exact RouterOS command. Omit to use the device version. No fallback disconnect is attempted.",
       "type": "string",
       "enum": ["request-logout", "remove"]
     },
