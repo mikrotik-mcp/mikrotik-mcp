@@ -75574,7 +75574,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. `interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). `up_script` and `down_script` are inline RouterOS script strings executed on state change. test_script names a reviewed saved script to run after every test. Confirm this binding with confirm_scripts. Copies require a new name and disabled=true. Use confirmed saved scripts for any replacement hooks. Copies return the verified ID. Other adds return public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
+      "description": "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. `interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). Use inline RouterOS commands for up_script and down_script or pass saved script names with confirm_scripts=true. test_script requires a reviewed saved script name. RouterOS 6 supports simple probes with an IP address and up/down hooks. Copies require a new name and disabled=true. Use confirmed saved scripts for any replacement hooks. Copies return the verified ID. Other adds return public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -75585,16 +75585,16 @@
             "description": "Host to monitor. For type=dns use a DNS name such as example.org or example.org@main."
           },
           "interval": {
+            "description": "RouterOS 7 probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10. RouterOS 6 requires 1..4294967295 whole seconds.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 128,
-            "description": "Probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10."
+            "maxLength": 128
           },
           "timeout": {
+            "description": "RouterOS 7 probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval. RouterOS 6 accepts 0..4294967295 whole milliseconds.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 128,
-            "description": "Probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval."
+            "maxLength": 128
           },
           "test_script": {
             "description": "Existing script to run after each probe. Requires confirm_scripts.",
@@ -75636,6 +75636,7 @@
             "pattern": "^[^\\s/]+$"
           },
           "http_path": {
+            "description": "HTTP request path starting with /. Verified on the router and omitted from public readback. Do not include secrets.",
             "type": "string",
             "pattern": "^\\/[^\\s]*$"
           },
@@ -75767,7 +75768,7 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "port": {
-            "description": "Target port for TCP, HTTP or HTTPS probes",
+            "description": "Specify type=tcp-conn, http-get or https-get to set the port.",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
@@ -75777,11 +75778,11 @@
             "type": "string"
           },
           "up_script": {
-            "description": "Script to run when the host comes up",
+            "description": "Inline command or confirmed saved script name to run when the host comes up",
             "type": "string"
           },
           "down_script": {
-            "description": "Script to run when the host goes down",
+            "description": "Inline command or confirmed saved script name to run when the host goes down",
             "type": "string"
           },
           "comment": {
@@ -75825,7 +75826,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Returns public Netwatch probe details by exact host. Supply an ID to select one of several probes for that host. Excludes script bodies.",
+      "description": "Returns public Netwatch probe details by exact host. Supply an ID to select one of several probes for that host. Includes HTTP Host and TLS SNI on 7.26+. Excludes HTTP paths and script bodies.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -76399,16 +76400,16 @@
         "type": "object",
         "properties": {
           "interval": {
+            "description": "RouterOS 7 probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10. RouterOS 6 requires 1..4294967295 whole seconds.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 128,
-            "description": "Probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10."
+            "maxLength": 128
           },
           "timeout": {
+            "description": "RouterOS 7 probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval. RouterOS 6 accepts 0..4294967295 whole milliseconds.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 128,
-            "description": "Probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval."
+            "maxLength": 128
           },
           "test_script": {
             "description": "Existing script to run after each probe. Requires confirm_scripts.",
@@ -76450,6 +76451,7 @@
             "pattern": "^[^\\s/]+$"
           },
           "http_path": {
+            "description": "HTTP request path starting with /. Verified on the router and omitted from public readback. Do not include secrets.",
             "type": "string",
             "pattern": "^\\/[^\\s]*$"
           },
@@ -76609,6 +76611,7 @@
             }
           },
           "port": {
+            "description": "Specify type=tcp-conn, http-get or https-get to set the port.",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535

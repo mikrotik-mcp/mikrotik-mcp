@@ -6801,10 +6801,9 @@ test("Netwatch add emits the documented options for each probe type", async () =
       ...options,
     };
     if (options.test_script) command.mockResolvedValueOnce("*F").mockResolvedValueOnce("read;test");
-    command
-      .mockResolvedValueOnce("*B")
-      .mockResolvedValueOnce("*B status=unknown")
-      .mockResolvedValueOnce("true");
+    command.mockResolvedValueOnce("*B");
+    if (options.http_path) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("*B status=unknown").mockResolvedValueOnce("true");
     expect(await run("add_netwatch", { ...input, confirm_scripts: true })).toContain(
       "added successfully",
     );
@@ -6829,8 +6828,8 @@ test.each(["add_netwatch", "update_netwatch"])(
       { interval: "999ms" },
       { interval: "71w2h27m52s960ms" },
       { interval: "1s1ns" },
-      { timeout: "15ms" },
-      { timeout: "4w1s" },
+      { timeout: "15us" },
+      { timeout: "4294967296ms" },
       { packet_interval: "10ms" },
       { packet_interval: "25ms" },
       { start_delay: "1h10ms" },
@@ -6860,10 +6859,111 @@ test.each(["add_netwatch", "update_netwatch"])(
       ].map((http_codes) => ({ http_codes })),
     ])
       await expect(run(name, { host, ...args })).rejects.toThrow();
+    for (const type of [undefined, "dns", "icmp", "simple"])
+      expect(await run(name, { host, type, port: 443 })).toContain("port requires");
+    for (const timeout of ["15ms", "4w1s", "0s"])
+      expect(await run(name, { host, timeout })).toContain("Error: Netwatch timeout");
     expect(await run(name, { host, timeout: "1.01s", interval: "1s" })).toContain("interval");
     expect(command).not.toHaveBeenCalled();
   },
 );
+test("Netwatch v6 uses IP-only, whole seconds and millisecond timeouts without sending type", async () => {
+  version.major = 6;
+  const host = "127.0.0.1",
+    id = "*A";
+  try {
+    for (const args of [
+      { interval: "1s500ms" },
+      { host: "example.test" },
+      { type: "icmp" },
+      { port: 443 },
+      { src_address: host },
+      { test_script: "notify" },
+      { name: "probe" },
+      { startup_delay: "1s" },
+    ]) {
+      for (const name of ["add_netwatch", "update_netwatch"])
+        expect(await run(name, { host, ...args })).toContain("Error:");
+    }
+    expect(await run("update_netwatch", { host, unset: ["timeout"] })).toContain("Error:");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce(id).mockResolvedValueOnce(".id=*A;host=127.0.0.1;disabled=true");
+    expect(
+      await run("add_netwatch", {
+        host,
+        type: "simple",
+        disabled: true,
+        interval: "4294967295s",
+        timeout: "4294967295ms",
+      }),
+    ).toContain("disabled=true");
+    expect(command.mock.calls[0]?.[0]).toContain(
+      "host=127.0.0.1 interval=4294967295s timeout=4294967295ms disabled=yes",
+    );
+    const read = command.mock.calls[1]![0];
+    expect(read).toContain("netwatch find where .id=*A");
+    expect(read).toContain("netwatch get $ref");
+    expect(read).not.toMatch(/script|type=|name=|packet-/);
+    command
+      .mockResolvedValueOnce(id)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("true");
+    expect(
+      await run("update_netwatch", {
+        id,
+        host,
+        type: "simple",
+        timeout: "15ms",
+        unset: ["up-script", "down_script"],
+      }),
+    ).toContain("accepted");
+    expect(command.mock.calls[3]![0]).toContain(
+      'timeout=15ms up-script="" down-script="" numbers=*A',
+    );
+    const menu = "/tool/netwatch";
+    command.mockResolvedValueOnce("0");
+    await run("read_routeros_table", { menu, fields: ["host", "disabled"] });
+    expect(command.mock.lastCall![0]).toContain("netwatch get number=$ref");
+    expect(await run("read_routeros_table", { menu, fields: ["packet-size"] })).toContain("Error:");
+    expect(await run("read_routeros_table", { menu, print_mode: "stats" })).toContain("Error:");
+  } finally {
+    version.major = 7;
+  }
+});
+test("Netwatch HTTP settings are verified without returning request paths", async () => {
+  const menu = "/tool/netwatch",
+    host = "127.0.0.1",
+    id = "*A";
+  const fields = ["http-host", "sni"];
+  const input = {
+    host,
+    type: "https-get",
+    disabled: true,
+    http_path: "/ready?token=private",
+    sni: "probe.example.test",
+    http_host: "example.test",
+  };
+  command.mockResolvedValueOnce(id).mockResolvedValueOnce("0");
+  expect(await run("add_netwatch", input)).toContain("HTTP settings unconfirmed");
+  expect(command.mock.calls[1]![0]).toContain("count-only where .id=*A and http-path=");
+  command.mockResolvedValueOnce(id).mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("update_netwatch", { ...input, id })).toContain("accepted");
+  expect(command.mock.lastCall![0]).toContain(
+    "and http-host=example.test and sni=probe.example.test",
+  );
+  await run("get_netwatch", { host, id });
+  const cmd = command.mock.lastCall![0];
+  expect(cmd).toContain("http-host,sni");
+  expect(cmd).not.toContain("http-path");
+  command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+  await run("read_routeros_table", { menu, fields });
+  expect(command.mock.lastCall![0]).toContain("http-host,sni");
+  version.minor = 25;
+  expect(await run("read_routeros_table", { menu, fields })).toContain("7.26");
+  await run("get_netwatch", { host, id });
+  expect(command.mock.lastCall![0]).not.toMatch(/http-host|http-path|sni/);
+});
 test("Netwatch clears comments by assigning an empty string and checking absence", async () => {
   command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("1");
   expect(await run("update_netwatch", { host: "192.0.2.1", unset: ["comment", "port"] })).toContain(

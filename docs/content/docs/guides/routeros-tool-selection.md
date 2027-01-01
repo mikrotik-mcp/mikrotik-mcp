@@ -2452,6 +2452,23 @@ Use `reset_routeros_properties` with the menu and stable row ID. Preview the rep
 
 ## Reset a Netwatch probe
 
+On RouterOS 6 use `add_netwatch` or `update_netwatch` with an IP address. Omit
+`type` or use `simple`. The interval is 1 to 4294967295 whole seconds and timeout
+is 0 to 4294967295 whole milliseconds. CHR 6.49.18 stored `1s500ms` as a
+one-second interval and `4294968s` as a 704ms timeout. The tools reject both
+lossy conversions. Clear `up-script`, `down-script` or `comment` with `unset`.
+Set timers explicitly. RouterOS 6 has no Netwatch reset command.
+
+On RouterOS 7 specify `type=tcp-conn`, `http-get` or `https-get` when setting
+a port. On 7.26 and later, `get_netwatch` and `read_routeros_table` can show
+`http-host` and `sni`. The tools compare `http-path` on the router so query
+parameters stay out of public readback. Keep secrets out of the request path.
+
+For automatic actions, supply reviewed saved script names with
+`confirm_scripts=true`. Netwatch runs them with a limited set of permissions.
+An ordinary add also accepts inline RouterOS commands in `up_script` and
+`down_script`. A copy clears omitted scripts and requires a disabled target.
+
 For [ICMP probes](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/netwatch/), CHR 7.17.2 accepts packet sizes of 54 to 1400 bytes and lacks both early detection fields. CHR 7.25.3 and 7.26rc4 accept 50 to 65535 bytes. Use `packet_size` on add and update, or `packet-size` in reset properties. The tools cap `packet_count` at 1000 on every version.
 
 Use `update_netwatch` for individual changes. A failure threshold is an integer from 1 to 4294967295. To remove an explicit threshold, pass `thr-fail-count` in `unset`. DNS resolution thresholds accept whole microseconds from 0 to 4294967295. CHR 7.26rc4 stores `100ns` as zero, so the tools reject that input.

@@ -5,6 +5,7 @@ import { gpsInit, gpsCommands } from "./iot-telemetry";
 import { serviceSessions } from "./ip-service";
 import { schedulerReset } from "./scheduler";
 import { trafficMonitorReset } from "./tool-traffic-monitor";
+import { redactSecrets } from "../utils/redact-secrets";
 import { prepareNetwatchReset } from "./network-tools";
 import {
   protectedReset,
@@ -7014,7 +7015,13 @@ export const routerConfigTools: ToolModule = [
             : state,
       ]);
       if (confirm_target === undefined)
-        return JSON.stringify({ menu, id, command, warning, confirm_target: approval });
+        return JSON.stringify({
+          menu,
+          id,
+          command: netwatch && properties["http-path"] ? redactSecrets(command) : command,
+          warning,
+          confirm_target: approval,
+        });
       if (confirm_target !== approval)
         return "Error: Device, command or target state changed. Preview again.";
       if (menu === databaseMenu)

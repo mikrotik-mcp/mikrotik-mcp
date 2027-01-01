@@ -240,6 +240,22 @@ export const missingIoT7172 = {
   "/iot/mqtt/brokers": ["will-topic", "will-message", "will-qos", "will-retain"],
 } as const;
 
+export const netwatchV6Fields = [
+  "host",
+  "disabled",
+  "interval",
+  "timeout",
+  "status",
+  "since",
+  "comment",
+];
+export const netwatch726Fields = [
+  "http-host",
+  "sni",
+  "resolve-time",
+  "thr-fail-count",
+  "thr-resolve-time",
+];
 export const netwatchEarlyFields = ["early-failure-detection", "early-success-detection"] as const;
 export const modbusTimingFields = ["interframe-gap", "rx-switch-offset"] as const;
 
@@ -339,7 +355,9 @@ export function legacyPrint(command: string, fields?: string) {
     })
     .join(' . ";" . ');
   return new Cmd(
-    `:foreach row in=[${read}] do={ :put ${projection ? `(${projection})` : "$row"} }`,
+    read.startsWith("/tool netwatch print as-value") && projection
+      ? `:foreach ref in=[${read.replace("print as-value", "find")}] do={ :local row [/tool netwatch get $ref]; :put (${projection}) }`
+      : `:foreach row in=[${read}] do={ :put ${projection ? `(${projection})` : "$row"} }`,
   ).build();
 }
 

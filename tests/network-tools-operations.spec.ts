@@ -1075,3 +1075,38 @@ test("Netwatch inline script bodies stay out of traces, audit inputs and errors"
     JSON.stringify(auditArguments("invoke_tool", { name, arguments: args }, false)),
   ).not.toContain("private-value");
 });
+
+test("Netwatch checks saved up/down scripts on create and compares every hook", async () => {
+  const args = { host: "127.0.0.1", up_script: "notify", down_script: "notify", disabled: true };
+  expect(await run("add_netwatch", args)).toContain("confirm_scripts");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*3")
+    .mockResolvedValueOnce("read;test")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("*B status=unknown")
+    .mockResolvedValueOnce("false");
+  expect(await run("add_netwatch", { ...args, confirm_scripts: true })).toContain("unconfirmed");
+  expect(command.mock.calls.filter(([cmd]) => cmd.includes("script find"))).toHaveLength(1);
+  const check = command.mock.lastCall![0];
+  expect(check).toContain("value-name=up-script");
+  expect(check).toContain("value-name=down-script");
+});
+test("Netwatch request paths are redacted in audit arguments and command traces", async () => {
+  const { auditArguments, redact, redactAuditText } = await import("../src/observability/event");
+  const http_path = "/ready?token=private-value";
+  expect(
+    redactAuditText(`/tool netwatch print count-only where http-path="${http_path}"`),
+  ).not.toContain("private-value");
+  expect(JSON.stringify(redact({ properties: { "http-path": http_path } }))).not.toContain(
+    "private-value",
+  );
+  for (const name of ["add_netwatch", "update_netwatch"]) {
+    expect(JSON.stringify(auditArguments(name, { http_path }, false))).not.toContain(
+      "private-value",
+    );
+    expect(
+      JSON.stringify(auditArguments("invoke_tool", { name, arguments: { http_path } }, false)),
+    ).not.toContain("private-value");
+  }
+});

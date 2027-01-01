@@ -37,6 +37,8 @@ import { tableQueryFields } from "../core/routeros-menus";
 import {
   isRouterOS7172,
   netwatchEarlyFields,
+  netwatchV6Fields,
+  netwatch726Fields,
   legacyPrint,
   routerOSVersion,
   tlsVersionError,
@@ -246,19 +248,51 @@ const latency = probeTime(
   1000n,
   "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms.",
 );
-const probeOptions = {
+const currentProbeTimers = {
   interval: probeTime(
     second,
     probeMax,
     10n * ms,
-    "Probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10.",
+    "RouterOS 7 probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10.",
   ),
   timeout: probeTime(
     10n * ms,
     4n * 7n * 86400n * second,
     10n * ms,
-    "Probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval.",
+    "RouterOS 7 probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval.",
   ),
+};
+const legacyProbeTimers = {
+  interval: probeTime(
+    second,
+    4_294_967_295n * second,
+    second,
+    "RouterOS 6 requires 1..4294967295 whole seconds.",
+  ),
+  timeout: probeTime(
+    0n,
+    4_294_967_295n * ms,
+    ms,
+    "RouterOS 6 accepts 0..4294967295 whole milliseconds.",
+  ),
+};
+// The device is resolved after schema parsing. Reject values invalid on both generations here.
+function probeTimer(key: keyof typeof currentProbeTimers) {
+  const modern = currentProbeTimers[key].unwrap();
+  const legacy = legacyProbeTimers[key].unwrap();
+  const hint = `${modern.description} ${legacy.description}`;
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .refine((v) => modern.safeParse(v).success || legacy.safeParse(v).success, hint)
+    .optional()
+    .describe(hint);
+}
+const probeOptions = {
+  interval: probeTimer("interval"),
+  timeout: probeTimer("timeout"),
   test_script: eventScriptName
     .optional()
     .describe("Existing script to run after each probe. Requires confirm_scripts."),
@@ -274,7 +308,10 @@ const probeOptions = {
   http_path: z
     .string()
     .regex(/^\/[^\s]*$/)
-    .optional(),
+    .optional()
+    .describe(
+      "HTTP request path starting with /. Verified on the router and omitted from public readback. Do not include secrets.",
+    ),
   sni: z
     .string()
     .regex(/^[^\s/:]+$/)
@@ -338,10 +375,42 @@ const probeOptions = {
   accept_icmp_time_exceeded: z.boolean().optional(),
 };
 type ProbeOptions = { [K in keyof typeof probeOptions]?: z.infer<(typeof probeOptions)[K]> };
-async function probeError(
-  a: ProbeOptions & { host: string; new_host?: string; unset?: string[] },
-  ctx: ToolContext,
+function probeError(
+  a: ProbeOptions & {
+    host: string;
+    new_host?: string;
+    unset?: string[];
+    port?: number;
+  },
+  version: Awaited<ReturnType<typeof routerOSVersion>>,
 ) {
+  const legacy = version?.major === 6;
+  const timers = legacy ? legacyProbeTimers : currentProbeTimers;
+  for (const field of ["interval", "timeout"] as const) {
+    const parsed = timers[field].safeParse(a[field]);
+    if (!parsed.success) return `Error: Netwatch ${field}. ${parsed.error.issues[0]?.message}`;
+  }
+  if (legacy) {
+    if (!isIP(a.host) || (a.new_host !== undefined && !isIP(a.new_host)))
+      return "Error: Netwatch on RouterOS 6 requires IP addresses.";
+    const supported = new Set(
+      "host id new_host type interval timeout disabled up_script down_script comment confirm_scripts unset".split(
+        " ",
+      ),
+    );
+    const invalid = Object.entries(a).some(([k, v]) => v !== undefined && !supported.has(k));
+    if (
+      invalid ||
+      (a.type && a.type !== "simple") ||
+      a.unset?.some(
+        (k) => !["up-script", "down-script", "comment"].includes(k.replaceAll("_", "-")),
+      )
+    )
+      return "Error: RouterOS 6 only supports simple Netwatch probes. Set interval and timeout explicitly. Only comment and up/down scripts can be cleared.";
+    return;
+  }
+  if (a.port !== undefined && !["tcp-conn", "http-get", "https-get"].includes(a.type ?? ""))
+    return "Error: Netwatch port requires tcp-conn, http-get or https-get.";
   if (a.type === "dns") {
     const target = (a.new_host ?? a.host).split("@", 1)[0];
     if (!target || isIP(target) || /[:/\s]/.test(target))
@@ -380,10 +449,7 @@ async function probeError(
     a.early_success_detection !== undefined ||
     netwatchEarlyFields.some((k) => a.unset?.includes(k));
   const size = a.packet_size;
-  if (
-    (early || (size !== undefined && (size < 54 || size > 1400))) &&
-    isRouterOS7172(await routerOSVersion(ctx.device))
-  )
+  if ((early || (size !== undefined && (size < 54 || size > 1400))) && isRouterOS7172(version))
     return early
       ? "Error: RouterOS 7.17.2 lacks early failure and success detection."
       : "Error: Netwatch packet-size must be 54..1400 bytes on RouterOS 7.17.2.";
@@ -392,7 +458,6 @@ async function probeError(
     newer.some((k) => a[k as keyof ProbeOptions] !== undefined) ||
     a.unset?.some((k) => newer.includes(k.replaceAll("-", "_")))
   ) {
-    const version = await routerOSVersion(ctx.device);
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
       return "Error: Selected Netwatch options require RouterOS 7.26 or later.";
   }
@@ -428,6 +493,8 @@ export async function prepareNetwatchReset(
     return `Error: Netwatch ${issue.path.join(".").replaceAll("_", "-")} — ${issue.message}. Supply host, type and disabled=true.`;
   }
   const a = result.data;
+  const version = await routerOSVersion(ctx.device);
+  if (version?.major === 6) return "Error: RouterOS 6 lacks Netwatch reset. Use update_netwatch.";
   if (a.type === "https-get" && (!a.check_certificate || !a.certificate))
     return "Error: Specify check-certificate=true and certificate (or none) for an HTTPS reset.";
   const hooks = {
@@ -436,7 +503,7 @@ export async function prepareNetwatchReset(
     "test-script": a.test_script,
   };
   const error =
-    (await probeError(a, ctx)) ??
+    probeError(a, version) ??
     (await eventScriptError(ctx, Object.values(hooks).filter(Boolean), confirmed, true));
   if (error) return error;
   if (a.http_codes) a.http_codes = a.http_codes.replace(/\s/g, "");
@@ -447,9 +514,9 @@ export async function prepareNetwatchReset(
   };
 }
 
-function applyProbe(cmd: Cmd, a: ProbeOptions) {
+function applyProbe(cmd: Cmd, a: ProbeOptions, legacy: boolean) {
   return cmd
-    .opt("type", a.type)
+    .opt("type", legacy ? undefined : a.type)
     .opt("name", a.name)
     .opt("test-script", a.test_script)
     .opt("dns-server", a.dns_server)
@@ -483,6 +550,12 @@ function applyProbe(cmd: Cmd, a: ProbeOptions) {
     .bool("accept-icmp-time-exceeded", a.accept_icmp_time_exceeded);
 }
 
+// HTTP paths can contain query tokens. Compare on-device without returning the path.
+function checkProbeHttp(check: Cmd, a: ProbeOptions) {
+  if (a.http_path) check.raw("and").set("http-path", a.http_path);
+  if (a.http_host) check.raw("and").set("http-host", a.http_host);
+  if (a.sni) check.raw("and").set("sni", a.sni);
+}
 const probeTarget = {
   host: z.string().trim().min(1).describe("Exact current host as listed on the router"),
   id: rowId.optional().describe("Stable .id from list_netwatch. Required for duplicate hosts."),
@@ -508,15 +581,20 @@ async function readProbes(
 ) {
   const version = await routerOSVersion(ctx.device);
   const modern = version && (version.major > 7 || (version.major === 7 && version.minor >= 26));
-  const fields = detail
-    ? ["comment", ...tableQueryFields["/tool/netwatch"].split(",")]
-        .filter(
-          (field) =>
-            (modern || !["resolve-time", "thr-fail-count", "thr-resolve-time"].includes(field)) &&
-            !(isRouterOS7172(version) && netwatchEarlyFields.some((k) => k === field)),
-        )
-        .join(",")
-    : "name,host,type,status,interval,timeout,disabled";
+  const fields =
+    version?.major === 6
+      ? detail
+        ? netwatchV6Fields.join(",")
+        : "host,status,interval,timeout,disabled"
+      : detail
+        ? ["comment", ...tableQueryFields["/tool/netwatch"].split(",")]
+            .filter(
+              (field) =>
+                (modern || !netwatch726Fields.includes(field)) &&
+                !(isRouterOS7172(version) && netwatchEarlyFields.some((k) => k === field)),
+            )
+            .join(",")
+        : "name,host,type,status,interval,timeout,disabled";
   const cmd = new Cmd(
     detail ? "/tool netwatch print detail show-ids" : "/tool netwatch print show-ids",
   );
@@ -1631,7 +1709,7 @@ export const networkToolTools: ToolModule = [
     description:
       "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. " +
       "`interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). " +
-      "`up_script` and `down_script` are inline RouterOS script strings executed on state change. test_script names a reviewed saved script to run after every test. Confirm this binding with confirm_scripts. " +
+      "Use inline RouterOS commands for up_script and down_script or pass saved script names with confirm_scripts=true. test_script requires a reviewed saved script name. RouterOS 6 supports simple probes with an IP address and up/down hooks. " +
       "Copies require a new name and disabled=true. Use confirmed saved scripts for any replacement hooks. Copies return the verified ID. Other adds return public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. " +
       "To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
     inputSchema: {
@@ -1644,20 +1722,30 @@ export const networkToolTools: ToolModule = [
         ),
       ...probeOptions,
       copy_from: eventCopySource,
-      port: portNumber().optional().describe("Target port for TCP, HTTP or HTTPS probes"),
+      port: portNumber()
+        .optional()
+        .describe("Specify type=tcp-conn, http-get or https-get to set the port."),
       src_address: z.string().optional().describe("Source address for the probe"),
-      up_script: z.string().optional().describe("Script to run when the host comes up"),
-      down_script: z.string().optional().describe("Script to run when the host goes down"),
+      up_script: z
+        .string()
+        .optional()
+        .describe("Inline command or confirmed saved script name to run when the host comes up"),
+      down_script: z
+        .string()
+        .optional()
+        .describe("Inline command or confirmed saved script name to run when the host goes down"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
       ctx.info(`Adding netwatch for host ${a.host}`);
-      const error = await probeError(a, ctx);
+      const version = await routerOSVersion(ctx.device);
+      const error = probeError(a, version);
       if (error) return error;
       const cmd = applyProbe(
         new Cmd("/tool netwatch add").set("host", a.host),
         a.copy_from ? { ...a, test_script: undefined } : a,
+        version?.major === 6,
       )
         .opt("port", a.port)
         .opt("src-address", a.src_address)
@@ -1674,8 +1762,19 @@ export const networkToolTools: ToolModule = [
           interval: a.interval,
           timeout: a.timeout,
           port: a.port,
+          "http-host": a.http_host,
+          "http-path": a.http_path,
+          sni: a.sni,
         });
-      const invalid = await eventScriptError(ctx, [a.test_script], a.confirm_scripts, true);
+      const invalid = await eventScriptError(
+        ctx,
+        [
+          a.test_script,
+          ...[a.up_script, a.down_script].filter((v) => eventScriptName.safeParse(v).success),
+        ],
+        a.confirm_scripts,
+        true,
+      );
       if (invalid) return invalid;
       const id = (
         await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx).catch(
@@ -1685,10 +1784,20 @@ export const networkToolTools: ToolModule = [
       if (looksLikeError(id)) return "Error: RouterOS rejected Netwatch creation.";
       if (!rowId.safeParse(id).success)
         return "Error: Netwatch creation unconfirmed. Refresh before retrying.";
+      if (a.http_path || a.http_host || a.sni) {
+        const check = new Cmd("/tool netwatch print count-only where").set(".id", id);
+        checkProbeHttp(check, a);
+        if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+          return "Error: Netwatch HTTP settings unconfirmed. Verify the created probe before retrying.";
+      }
       const details = await readProbes(ctx, { id }).catch(() => "");
       return isEmpty(details) ||
         looksLikeError(details) ||
-        !(await eventScriptsMatch(ctx, "/tool netwatch", id, { "test-script": a.test_script }))
+        !(await eventScriptsMatch(ctx, "/tool netwatch", id, {
+          "test-script": a.test_script,
+          "up-script": a.up_script,
+          "down-script": a.down_script,
+        }))
         ? "Error: Netwatch creation unconfirmed. Refresh before retrying."
         : `Netwatch entry added successfully: ${id}\n\n${details}`;
     },
@@ -1721,7 +1830,7 @@ export const networkToolTools: ToolModule = [
     title: "Get Netwatch Entry Detail",
     annotations: READ,
     description:
-      "Returns public Netwatch probe details by exact host. Supply an ID to select one of several probes for that host. Excludes script bodies.",
+      "Returns public Netwatch probe details by exact host. Supply an ID to select one of several probes for that host. Includes HTTP Host and TLS SNI on 7.26+. Excludes HTTP paths and script bodies.",
     inputSchema: probeTarget,
     async handler(a, ctx) {
       const result = await readProbes(ctx, a);
@@ -1906,17 +2015,20 @@ export const networkToolTools: ToolModule = [
         .optional()
         .describe("Replacement host. The host input identifies the existing probe."),
       unset: unsetProperties,
-      port: portNumber().optional(),
+      port: portNumber()
+        .optional()
+        .describe("Specify type=tcp-conn, http-get or https-get to set the port."),
       src_address: z.string().trim().min(1).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const error = await probeError(a, ctx);
+      const version = await routerOSVersion(ctx.device);
+      const error = probeError(a, version);
       if (error) return error;
       const cmd = new Cmd("/tool netwatch set");
       const before = cmd.build();
-      applyProbe(cmd, a)
+      applyProbe(cmd, a, version?.major === 6)
         .opt("host", a.new_host)
         .opt("up-script", a.up_script)
         .opt("down-script", a.down_script);
@@ -1946,7 +2058,11 @@ export const networkToolTools: ToolModule = [
       }
       // CHR rejects !comment on Netwatch. An explicit empty string removes it.
       if (a.unset?.includes("comment")) cmd.set("comment", "");
-      cmd.unset(a.unset?.filter((key: string) => key !== "comment"));
+      const clear: string[] = a.unset?.map((k: string) => k.replaceAll("_", "-")) ?? [];
+      if (version?.major === 6) {
+        for (const field of ["up-script", "down-script"])
+          if (clear.includes(field)) cmd.set(field, "");
+      } else cmd.unset(clear.filter((key) => key !== "comment"));
       if (cmd.build() === before) return "Error: No changes requested.";
       const invalid = await eventScriptError(
         ctx,
@@ -1957,16 +2073,20 @@ export const networkToolTools: ToolModule = [
       if (invalid) return invalid;
       const id = await probeId(a, ctx);
       if (!id.startsWith("*")) return id;
-      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
+      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx).catch(
+        () => undefined,
+      );
+      if (result === undefined)
+        return "Error: Netwatch update unconfirmed. Refresh before retrying.";
       if (looksLikeError(result)) return "Error: Netwatch update rejected.";
       const check = new Cmd("/tool netwatch print count-only where")
         .set(".id", id)
         .raw("and")
         .set("host", a.new_host ?? a.host);
+      checkProbeHttp(check, a);
       if (a.unset?.includes("comment")) check.raw("and !comment");
-      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
         return "Error: Netwatch update unconfirmed. Refresh before retrying.";
-      const clear = a.unset?.map((k: string) => k.replaceAll("_", "-")) ?? [];
       if (
         !(await eventScriptsMatch(ctx, "/tool netwatch", id, {
           "up-script": clear.includes("up-script") ? "" : a.up_script,

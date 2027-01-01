@@ -452,9 +452,21 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   }, 60000);
   it("additional local netwatch probe", async () => {
     const key = { host: "127.0.0.1" };
-    await call("add_netwatch", { ...key, disabled: true });
+    await call("add_netwatch", {
+      ...key,
+      type: "simple",
+      interval: "3s",
+      timeout: isV6 ? "15ms" : "150ms",
+      disabled: true,
+    });
     await call("update_netwatch", { ...key, comment: "labnet" });
-    expect(await call("get_netwatch", key)).toContain("labnet");
+    const details = await call("get_netwatch", key);
+    expect(details).toContain("labnet");
+    if (isV6) {
+      expect(details).toContain("disabled=true");
+      expect(details).toContain("timeout=00:00:00.015");
+      expect(await call("list_netwatch", { host_filter: "127" })).toContain("disabled=true");
+    }
     await call("remove_netwatch", key);
     expect(await call("list_netwatch")).not.toContain("labnet");
   }, 30000);

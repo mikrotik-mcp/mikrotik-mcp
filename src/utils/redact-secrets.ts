@@ -42,6 +42,8 @@ export function isEventScriptField(key: string) {
 }
 
 const SENSITIVE_KEYS = [
+  "http-path",
+  "http_path",
   "write",
   "data-hex",
   "data-str",

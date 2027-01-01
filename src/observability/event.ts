@@ -121,6 +121,7 @@ function redactValue(value: unknown, broad: boolean): unknown {
         k === "app_definition" ||
         k === "script_source" ||
         isEventScriptField(k) ||
+        /^http[-_]path$/i.test(k) ||
         /^action\.http-(?:url|headers|body)$/i.test(k) ||
         CREDENTIAL_KEY.test(k) ||
         (broad && /pass/i.test(k));
@@ -209,7 +210,7 @@ function auditInputFor(tool: string, args: unknown): unknown {
     return { ...args, source: REDACTED };
   if ((tool === "add_netwatch" || tool === "update_netwatch") && args && typeof args === "object") {
     const input = { ...args } as Record<string, unknown>;
-    for (const key of ["up_script", "down_script", "test_script"])
+    for (const key of ["up_script", "down_script", "test_script", "http_path"])
       if (Object.hasOwn(input, key)) input[key] = REDACTED;
     return input;
   }

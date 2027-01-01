@@ -6,6 +6,8 @@ import {
   x86Health,
   legacyBridgeInterval,
   netwatchEarlyFields,
+  netwatchV6Fields,
+  netwatch726Fields,
   bgpFamilyField,
   missingBgp7172,
   missingLinkFields,
@@ -137,7 +139,7 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
   "/ip/dhcp-server/network": ["cmr-none", "cmr-server"],
   "/ipv6/dhcp-server": ["dns-none"],
   "/ipv6/pool": ["address-lists"],
-  "/tool/netwatch": ["resolve-time", "thr-fail-count", "thr-resolve-time"],
+  "/tool/netwatch": netwatch726Fields,
   "/user-manager/user/group": ["allowed-auth-methods", "offered-eap-methods"],
   "/interface/bridge": ["dhcp-snooping-option82-policy", "dhcp-snooping-vlan-ids"],
   "/interface/dot1x/client": ["check-certificate"],
@@ -969,7 +971,14 @@ export const inventoryTools: ToolModule = [
         return key;
       };
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
-      const legacyColumns = previous && older ? previous : undefined;
+      const legacyNetwatch = version?.major === 6 && a.menu === "/tool/netwatch";
+      const legacyColumns = legacyNetwatch
+        ? netwatchV6Fields.join(",")
+        : previous && older
+          ? previous
+          : undefined;
+      if (legacyNetwatch && a.print_mode)
+        return "Error: Netwatch on RouterOS 6 has no statistics view.";
       const nativeContainer = container && isRouterOS7172(version) ? container : undefined;
       const excluded: readonly string[] | undefined = link
         ? missingLinkFields(link, version)
@@ -1601,6 +1610,7 @@ export const inventoryTools: ToolModule = [
         a.get_all ||
         !!link ||
         route ||
+        legacyNetwatch ||
         a.menu === "/caps-man/access-list" ||
         a.menu === "/interface/wireless/access-list" ||
         a.menu === "/user/active" ||
