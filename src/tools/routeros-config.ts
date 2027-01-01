@@ -18,6 +18,7 @@ import {
   resolveDhcpAssignment,
   dhcpAssignmentCondition,
 } from "./_dhcp-options";
+import { relayInputError, verifyRelayReset, relayLinkError } from "./_dhcp-service";
 import { listField, listResets, detectionMatches } from "./_interface-list";
 import { multicastError, verifyMulticast, gmpMenu, mfcMenu, multicastResets } from "./_multicast";
 import {
@@ -408,6 +409,7 @@ import {
   dhcpDelay,
   dhcpBootpTime,
   dhcpRelayDelay,
+  dhcpServers,
   wifiSsidValue,
   wifiDriverFields,
   dhcpv6Servers,
@@ -680,10 +682,34 @@ const attachmentResets = {
       "Specify disabled. Reset can retain addresses, gateways and the container MAC while replacing the router MAC.",
   },
 };
+const pppBindings = new Set([
+  "/interface/pppoe-server",
+  "/interface/l2tp-server",
+  "/interface/ovpn-server",
+  "/interface/pptp-server",
+  "/interface/sstp-server",
+]);
+const relayReset = {
+  required: ["name", "interface", "dhcp-server", "disabled"],
+  warning:
+    "Repeat name, interface, dhcp-server and disabled. Reset can erase the relay name. Check the VRF, Option 82 or DHCPv6 link address and options before forwarding.",
+};
 const linkResets: Readonly<Record<string, { required: readonly string[]; warning: string }>> = {
   ...attachmentResets,
   ...addressResets,
   ...deviceResets,
+  "/ip/dhcp-relay": relayReset,
+  "/ipv6/dhcp-relay": relayReset,
+  ...Object.fromEntries(
+    [...pppBindings].map((menu) => [
+      menu,
+      {
+        required: ["disabled"],
+        warning:
+          "Specify disabled and keep the current name. Static PPP bindings can retain the user, service and comment when omitted.",
+      },
+    ]),
+  ),
   "/system/identity": {
     required: [],
     warning:
@@ -4136,6 +4162,11 @@ const wireguardKey = z
   .string()
   .regex(/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/)
   .refine((k) => k !== `${"A".repeat(43)}=`, "Supply a nonzero 32-byte key.");
+const relayFields = {
+  name: z.string().trim().min(1),
+  interface: z.string().trim().min(1),
+  "delay-threshold": z.union([dhcpRelayDelay, z.int().min(0).max(4294967295)]),
+};
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/wireless": legacyRadioReset,
   "/interface/wireguard": z
@@ -4235,9 +4266,17 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/l2tp-client": pppSizes(pppMtu),
   "/interface/pptp-client": pppSizes(pptpMtu),
   "/interface/ovpn-client": z.object({ "max-mtu": numericField(ovpnMtu).optional() }),
+  "/ip/dhcp-relay": z
+    .object({
+      ...relayFields,
+      "dhcp-server": dhcpServers,
+      "local-address": z.ipv4(),
+      "relay-info-remote-id": z.string().min(1),
+    })
+    .partial(),
   "/ipv6/dhcp-relay": z
     .object({
-      "delay-threshold": z.union([dhcpRelayDelay, z.int().min(0).max(4294967295)]),
+      ...relayFields,
       "dhcp-server": dhcpv6Servers,
       "link-address": z.ipv6(),
     })
@@ -5155,6 +5194,22 @@ async function applyFields(
     const issue = checked.error.issues[0]!;
     return `Error: ${issue.path.join(".") || menu} — ${issue.message}`;
   }
+  if (menu === "/ip/dhcp-relay" || menu === "/ipv6/dhcp-relay") {
+    const error = await relayInputError(ctx, changes, unset);
+    if (error) return error;
+    if (reset && typeof changes.interface === "string") {
+      const issue = await interfaceNameError(ctx, changes.interface);
+      if (issue) return issue;
+      if (
+        menu === "/ipv6/dhcp-relay" &&
+        typeof changes["link-address"] === "string" &&
+        isRouterOS7172(await routerOSVersion(ctx.device))
+      ) {
+        const link = await relayLinkError(ctx, changes.interface, changes["link-address"]);
+        if (link) return link;
+      }
+    }
+  }
   if (menu === "/iot/modbus") {
     const timing = modbusTimingFields.some((k) => k in changes);
     const timeout = changes.timeout;
@@ -5814,6 +5869,7 @@ const settingsInput = {
 
 // Do not reset learned entries, protocol-generated records or the main routing table.
 const resetHasDynamic = new Set([
+  ...pppBindings,
   ...mappingMenus,
   "/ip/dhcp-client",
   "/ip/dhcp-server",
@@ -5825,12 +5881,7 @@ const resetHasDynamic = new Set([
   "/interface/bridge/host",
   "/interface/bridge/port",
   "/interface/bridge/vlan",
-  "/interface/l2tp-server",
   "/interface/mesh/port",
-  "/interface/ovpn-server",
-  "/interface/pppoe-server",
-  "/interface/pptp-server",
-  "/interface/sstp-server",
   "/interface/vpls",
   "/interface/vxlan/vteps",
   "/ip/arp",
@@ -5862,6 +5913,7 @@ const resetHasDynamic = new Set([
   "/routing/table",
 ]);
 const resetInterfaces = new Set([
+  ...pppBindings,
   "/interface/bridge",
   "/interface/vlan",
   "/interface/macvlan",
@@ -5870,11 +5922,6 @@ const resetInterfaces = new Set([
   "/interface/mesh",
   "/interface/veth",
   "/interface/vpls",
-  "/interface/pppoe-server",
-  "/interface/l2tp-server",
-  "/interface/ovpn-server",
-  "/interface/pptp-server",
-  "/interface/sstp-server",
 ]);
 function resetSettingsError(
   menu: string,
@@ -7824,7 +7871,8 @@ export const routerConfigTools: ToolModule = [
             menu === "/interface/macvlan" ||
             menu === "/interface/veth" ||
             menu === "/interface/vxlan" ||
-            menu === "/interface/vpls") &&
+            menu === "/interface/vpls" ||
+            pppBindings.has(menu)) &&
           isRouterOS7172(await routerOSVersion(ctx.device))
             ? Object.fromEntries(Object.entries(properties).filter(([key]) => key !== "name"))
             : properties;
@@ -8588,6 +8636,15 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (after && id && pppBindings.has(menu))
+          return (
+            (await verifyRowSettings(ctx, path, id, properties)) ??
+            "Static PPP binding reset verified. Check user and service before enabling."
+          );
+        if (after && id && (menu === "/ip/dhcp-relay" || menu === "/ipv6/dhcp-relay"))
+          return (await verifyRelayReset(ctx, menu, id, properties))
+            ? "DHCP relay reset verified. Check omitted settings and forwarding separately."
+            : "Error: Relay reset unconfirmed. Check the saved destination and settings before retrying.";
         if (id && deviceRow(menu)) {
           if (!after)
             return "Error: Reset skipped or unconfirmed. Verify availability and the same row ID.";

@@ -2465,6 +2465,115 @@ test("bridge relay IDs respect the device byte limit and preserve placeholders",
   }
 });
 
+test("DHCP relays reject conflicting Option 82 changes and abbreviated destinations", async () => {
+  const p = { name: "relay", interface: "lan", dhcp_server: "192.0.2.1" };
+  const conflict = { ...p, add_relay_info: false, relay_info_remote_id: "id" };
+  for (const tool of ["add_ip_dhcp_relay", "update_ip_dhcp_relay"]) {
+    expect(await run(tool, conflict)).toContain("Option 82");
+    await expect(run(tool, { ...p, relay_info_remote_id: "" })).rejects.toThrow();
+  }
+  expect(
+    await run("update_ip_dhcp_relay", {
+      name: "relay",
+      add_relay_info: true,
+      unset: ["relay_info_remote_id"],
+    }),
+  ).toContain("Option 82");
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/ip/dhcp-relay",
+      id: "*A",
+      properties: { "add-relay-info": false, "relay-info-remote-id": "id" },
+    }),
+  ).toContain("Option 82");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await run("add_ip_dhcp_relay", { ...p, dhcp_server_vrf: "cust" })).toContain("exact VRF");
+  expect(
+    await run("add_ipv6_dhcp_relay", { ...p, dhcp_server: "2001:db8::1,fe80::2%eth" }),
+  ).toContain("complete name");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    "/ip vrf print count-only where name=cust",
+    "/interface print count-only where name=eth",
+  ]);
+});
+
+test("relay resets require a destination and compare the whole saved server list", async () => {
+  const tool = "reset_routeros_properties",
+    menu = "/ip/dhcp-relay",
+    id = "*A";
+  const properties = {
+    name: "test",
+    interface: "lan",
+    "dhcp-server": "192.0.2.1,192.0.2.2",
+    "delay-threshold": "60s",
+    disabled: true,
+    "relay-info-remote-id": "id",
+  };
+  expect(await run(tool, { menu, id, properties: { disabled: true } })).toContain("dhcp-server");
+  let saved = "true";
+  command.mockImplementation(async (c) => {
+    if (c.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild name arg\nchild interface arg\nchild dhcp-server arg\nchild delay-threshold arg\nchild disabled arg\nchild relay-info-remote-id arg\nchild add-relay-info arg";
+    if (c.includes("count-only")) return "1";
+    if (c.includes("print detail")) return "*A name=test";
+    if (c.startsWith(":local ids"))
+      return `found\nv=test\nv=lan\nv=192.0.2.1;192.0.2.2\nv=1m\nv=true\nv=id\nv=${saved}`;
+    return "";
+  });
+  const input = { menu, id, properties };
+  const plan = JSON.parse(z.string().parse(await run(tool, input)));
+  const confirm = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(tool, confirm)).toContain("relay reset verified");
+  saved = "false";
+  expect(await run(tool, confirm)).toContain("unconfirmed");
+});
+
+test("7.17.2 validates DHCPv6 link addresses before resetting a disabled relay", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const properties = {
+    name: "lab",
+    disabled: true,
+    interface: "lan",
+    "dhcp-server": "2001:db8::1",
+    "link-address": "2001:db8::2",
+  };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(
+    await run("reset_routeros_properties", { menu: "/ipv6/dhcp-relay", id: "*A", properties }),
+  ).toContain("active link-address");
+  expect(command.mock.lastCall?.[0]).toContain("interface=lan and !invalid and !disabled");
+});
+
+test("7.17.2 holds the static PPP binding name in the guard and verifies the user", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const tool = "reset_routeros_properties",
+    menu = "/interface/pppoe-server",
+    id = "*A";
+  const properties = { name: "lab", user: "alice", disabled: true };
+  expect(await run(tool, { menu, id, properties: { user: "alice" } })).toContain(
+    "Specify disabled",
+  );
+  command.mockImplementation(async (c) => {
+    if (c.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild name arg\nchild user arg\nchild disabled arg";
+    if (c.includes("count-only")) return "1";
+    if (c.includes("print detail")) return "*A name=lab";
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run(tool, { menu, id, properties })));
+  expect(plan.command).toContain("reset numbers=*A user=alice disabled=yes");
+  expect(
+    command.mock.calls.some(([c]) => c.includes("and !dynamic") && c.includes("and name=lab")),
+  ).toBe(true);
+  expect(await run(tool, { menu, id, properties, confirm_target: plan.confirm_target })).toContain(
+    "binding reset verified",
+  );
+  expect(command.mock.lastCall?.[0]).toContain("user=alice");
+});
+
 test("DHCP relay delays never truncate to a shorter time or disable forwarding thresholds", async () => {
   const menu = "/ipv6/dhcp-relay";
   const v4 = { name: "relay", interface: "lan", dhcp_server: "192.0.2.1,192.0.2.2" };
@@ -2489,10 +2598,11 @@ test("DHCP relay delays never truncate to a shorter time or disable forwarding t
   for (const dhcp_server of ["fe80::1%", "fe80::1%ether1%ether2", "::1@main", "192.0.2.1"])
     await expect(run("add_ipv6_dhcp_relay", { ...v6, dhcp_server })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
   await run("add_ipv6_dhcp_relay", { ...v6, delay_threshold: "4294967295s" });
-  expect(command.mock.calls[1]?.[0]).toContain("delay-threshold=4294967295s");
-  expect(command.mock.calls[1]?.[0]).toContain(v6.dhcp_server);
+  expect(command.mock.calls[0]?.[0]).toContain("name=ether3");
+  expect(command.mock.calls[2]?.[0]).toContain("delay-threshold=4294967295s");
+  expect(command.mock.calls[2]?.[0]).toContain(v6.dhcp_server);
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
   await run("update_ip_dhcp_relay", { ...v4, delay_threshold: "none", local_address: "0.0.0.0" });
   expect(command.mock.calls.at(-2)?.[0]).toContain("delay-threshold=none");

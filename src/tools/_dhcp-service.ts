@@ -3,6 +3,7 @@ import type { ToolContext } from "../core/context";
 import {
   Cmd,
   extractCreatedId,
+  quoted,
   hasConsoleError,
   looksLikeError,
   isEmpty,
@@ -21,7 +22,15 @@ import { redactSecrets } from "../utils";
 import { dhcpPrintFields } from "./_terse";
 import { addVerifiedRow } from "./_create-rule";
 import { copyDhcpRow } from "./_checked-write";
-import { interfaceCondition, interfaceNameError, resolveSingleRowId } from "./_row-operation";
+import ipaddr from "ipaddr.js";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import {
+  interfaceCondition,
+  interfaceNameError,
+  resolveSingleRowId,
+  vrfNameError,
+  readRowValues,
+} from "./_row-operation";
 
 const labels = {
   "/ip dhcp-client": "DHCP client",
@@ -100,6 +109,86 @@ export async function dhcpInputError(menu: Menu, ctx: ToolContext, input: Record
       version.major === 6 ? "6" : `${version.major}.${version.minor}.${version.patch}`;
     return `Error: RouterOS ${release} lacks ${unsupported} on ${menu}.`;
   }
+  if (menu === "/ip dhcp-relay" || menu === "/ipv6 dhcp-relay")
+    return relayInputError(
+      ctx,
+      Object.fromEntries(Object.entries(input).map(([k, v]) => [k.replaceAll("_", "-"), v])),
+      Array.isArray(input.unset) ? input.unset : [],
+    );
+}
+
+/** Prevent Option 82 overrides and silent prefix expansion of a relay destination. */
+export async function relayInputError(
+  ctx: ToolContext,
+  p: Record<string, unknown>,
+  unset: string[],
+) {
+  const clear = unset.map((k) => k.replaceAll("_", "-"));
+  const id = p["relay-info-remote-id"];
+  const info = p["add-relay-info"];
+  if (
+    (info !== undefined && clear.includes("add-relay-info")) ||
+    (id !== undefined &&
+      (info === false ||
+        clear.includes("add-relay-info") ||
+        clear.includes("relay-info-remote-id"))) ||
+    (info === true && clear.includes("relay-info-remote-id"))
+  )
+    return "Error: Setting relay-info-remote-id enables Option 82 and clearing it disables Option 82. Supply compatible settings.";
+  if (typeof p["dhcp-server"] === "string") {
+    const scopes = new Set(p["dhcp-server"].split(",").map((s) => s.trim().split("%")[1]));
+    for (const scope of scopes) {
+      if (scope === undefined) continue;
+      const error = await interfaceNameError(ctx, scope);
+      if (error) return error;
+    }
+  }
+  return vrfNameError(ctx, p["dhcp-server-vrf"]);
+}
+
+/** 7.17.2 rejects link-address on reset if the address is inactive, even on a disabled relay. */
+export async function relayLinkError(ctx: ToolContext, name: string, address: string) {
+  if (ipaddr.IPv6.parse(address).toString() === "::") return;
+  const query = new Cmd("/ipv6 address print count-only where")
+    .set("interface", name)
+    .raw(
+      `and !invalid and !disabled and ([:toip6 [:pick [:tostr $address] 0 [:find [:tostr $address] "/"]]]=[:toip6 ${quoted(address)}])`,
+    );
+  if ((await executeMikrotikCommand(query.build(), ctx)).trim() !== "1")
+    return "Error: RouterOS 7.17.2 requires an active link-address on the selected interface or :: for automatic selection.";
+}
+
+function relayValue(key: string, value: string) {
+  if (key === "delay-threshold") return value === "none" ? 0n : routerOSDurationNanos(value.trim());
+  if (key === "dhcp-options") return value.split(",").join(";");
+  if (key !== "dhcp-server" && key !== "link-address") return value;
+  return value
+    .split(/[,;]/)
+    .map((s) => {
+      const [address, scope] = s.trim().split("%");
+      const host =
+        address && ipaddr.IPv6.isValid(address) ? ipaddr.IPv6.parse(address).toString() : address;
+      return scope === undefined ? host : `${host}%${scope}`;
+    })
+    .join(";");
+}
+
+/** Compare saved relay settings without depending on wrapped print output or address formatting. */
+export async function verifyRelayReset(
+  ctx: ToolContext,
+  menu: "/ip/dhcp-relay" | "/ipv6/dhcp-relay",
+  id: string,
+  p: Record<string, unknown>,
+) {
+  const path = menu === "/ip/dhcp-relay" ? "/ip dhcp-relay" : "/ipv6 dhcp-relay";
+  const expected = { ...p };
+  if (p["relay-info-remote-id"] !== undefined) expected["add-relay-info"] = true;
+  const keys = Object.keys(expected);
+  const saved = await readRowValues(ctx, path, new Cmd(`${path} find where`).set(".id", id), keys);
+  return (
+    saved &&
+    keys.every((key, i) => relayValue(key, saved[i]!) === relayValue(key, String(expected[key])))
+  );
 }
 
 /** A unique abbreviation is accepted even by add. Check the destination by name before adding or copying. */

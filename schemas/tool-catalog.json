@@ -33491,7 +33491,9 @@
             "type": "boolean"
           },
           "relay_info_remote_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "description": "Setting this ID enables Option 82. Set add_relay_info=false alone to clear both."
           },
           "disabled": {
             "description": "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
@@ -33615,7 +33617,9 @@
             "type": "boolean"
           },
           "relay_info_remote_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "description": "Setting this ID enables Option 82. Set add_relay_info=false alone to clear both."
           },
           "disabled": {
             "type": "boolean"

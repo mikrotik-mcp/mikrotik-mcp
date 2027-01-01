@@ -431,6 +431,7 @@ function fixture(name: string) {
   if (name === "add_ipv6_dhcp_option") input.code = 23;
   if (name === "add_ipv6_dhcp_binding")
     Object.assign(input, { duid: "0x00030001020000000001", iaid: 0 });
+  if (name === "update_ip_dhcp_relay") input.add_relay_info = true;
   if (name === "add_ipv6_dhcp_relay") input.dhcp_server = "2001:db8::1";
   if (name === "add_ipv6_address") input.address = "2001:db8::1/64";
   if (name === "create_ipv6_pool")

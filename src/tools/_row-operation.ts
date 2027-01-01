@@ -45,6 +45,8 @@ export async function readRowValues(
     | "/system resource irq"
     | "/system logging"
     | "/system ntp client servers"
+    | "/ip dhcp-relay"
+    | "/ipv6 dhcp-relay"
     | "/ip address"
     | "/ipv6 address"
     | "/ip arp"

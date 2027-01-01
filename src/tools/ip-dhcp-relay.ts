@@ -7,28 +7,15 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, readBackUnavailable, looksLikeError } from "../core/routeros";
-import { unsetProperties, dhcpRelayDelay } from "../core/schema";
+import { unsetProperties, dhcpRelayDelay, dhcpServers } from "../core/schema";
 import { resolveSingleRowId, interfaceCondition, interfaceNameError } from "./_row-operation";
 import { prepareRename, replacementName } from "./_checked-write";
 
-const dhcpServers = z
+const remoteId = z
   .string()
-  .regex(/^[^\p{Cc}]+$/u)
-  .refine(
-    (list) =>
-      list.split(",").every((entry) => {
-        const address = entry.trim();
-        return (
-          address !== "0.0.0.0" &&
-          address !== "255.255.255.255" &&
-          z.ipv4().safeParse(address).success
-        );
-      }),
-    "Expected one or more valid upstream DHCP server IPv4 addresses.",
-  )
-  .describe(
-    "Comma-separated upstream DHCP server IPv4 addresses. Use dhcp_server_vrf for the routing table.",
-  );
+  .min(1)
+  .describe("Setting this ID enables Option 82. Set add_relay_info=false alone to clear both.")
+  .optional();
 
 export const ipDhcpRelayTools: ToolModule = [
   defineTool({
@@ -54,7 +41,7 @@ export const ipDhcpRelayTools: ToolModule = [
       local_address: z.ipv4().optional().describe("Local source IPv4 address for relayed packets"),
       delay_threshold: dhcpRelayDelay.optional(),
       add_relay_info: z.boolean().optional().describe("Insert DHCP Option 82 relay agent info"),
-      relay_info_remote_id: z.string().optional(),
+      relay_info_remote_id: remoteId,
       disabled: z
         .boolean()
         .optional()
@@ -108,7 +95,7 @@ export const ipDhcpRelayTools: ToolModule = [
       local_address: z.ipv4().optional(),
       delay_threshold: dhcpRelayDelay.optional(),
       add_relay_info: z.boolean().optional(),
-      relay_info_remote_id: z.string().optional(),
+      relay_info_remote_id: remoteId,
       disabled: z.boolean().optional(),
       unset: unsetProperties,
     },

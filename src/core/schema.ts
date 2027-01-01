@@ -643,6 +643,25 @@ export function validScopedIPv6(entry: string) {
   );
 }
 
+export const dhcpServers = z
+  .string()
+  .regex(/^[^\p{Cc}]+$/u)
+  .refine(
+    (list) =>
+      list.split(",").every((entry) => {
+        const address = entry.trim();
+        return (
+          address !== "0.0.0.0" &&
+          address !== "255.255.255.255" &&
+          z.ipv4().safeParse(address).success
+        );
+      }),
+    "Expected one or more valid upstream DHCP server IPv4 addresses.",
+  )
+  .describe(
+    "Comma-separated upstream DHCP server IPv4 addresses. Use dhcp_server_vrf for the routing table.",
+  );
+
 export const dhcpv6Servers = z
   .string()
   .regex(/^[^\p{Cc}]+$/u)

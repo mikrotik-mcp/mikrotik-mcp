@@ -2562,6 +2562,8 @@ Omitted link settings and comments can revert to defaults. Review the preview an
 
 ## Reset disabled PPP clients, PPPoE services and local accounts
 
+For a static [PPPoE binding](https://manual.mikrotik.com/docs/cli-reference/interface/pppoe-server/) or a static L2TP, OVPN, PPTP or SSTP server binding, select the interface ID and specify `disabled`. Supply the current name to guard against a rename. On 7.17.2 the tool checks the name separately because repeating it in the reset command fails. On CHR, omitted user, service and comment values could survive a reset. Review these before enabling the binding.
+
 Use `reset_routeros_properties` with `menu` alone to inspect fields. Repeat the row's stable `id`, `disabled=true` and its current access settings for the preview. Send a new `ppp_password` separately for clients and local accounts. Review the preview and resubmit the same inputs with `confirm_target`. Check the saved settings before enabling. The tool does not connect to a server.
 
 - For `/ppp/secret`, disconnect the user first. Repeat `name`, a specific `service`, `profile`, `caller-id`, `routes`, `ipv6-routes`, both byte limits and any assigned addresses or IPv6 prefix. Use empty strings for absent caller ID and routes. Use decimal strings for byte limits above 9007199254740991. Omitting the limits on a raw reset can remove both quotas.
@@ -3256,6 +3258,10 @@ These switches control LLDP messages only. The tool checks each requested hardwa
 If verification fails after writing, inspect `get_neighbor_discovery_settings` before retrying.
 
 For [IPv4 relay](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/), pass a comma-separated list of server addresses in `dhcp_server`. Use `dhcp_server_vrf` for the routing context. IPv6 accepts a scope on each server, for example `fe80::1%ether3,2001:db8::23`. For either family, `delay_threshold` must resolve to whole seconds from 0 to 4294967295. Use `none` or zero to disable the threshold. On CHR 7.26rc4, `500ms` disabled the threshold and `1500ms` became one second. The tools reject both values.
+
+Use the complete VRF and interface names, including each IPv6 scope. RouterOS may expand an abbreviated name and forward requests to an unintended network. Setting `relay_info_remote_id` enables Option 82 even when the command also requests `add_relay_info=false`. The tools reject this conflict and empty IDs. To turn off Option 82 and clear the ID, set `add_relay_info=false` alone. Unsetting the ID also disables Option 82.
+
+For `reset_routeros_properties` on either relay, specify `name`, `interface`, `dhcp-server` and `disabled`. Omitting the name can erase it. On 7.17.2, use an active address on the selected interface for a [DHCPv6 relay](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-relay/) or specify `::` for automatic selection. Check the saved VRF, relay options and forwarding path before enabling service. Readback verifies the requested settings only.
 
 [Bridge](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/) relay ID templates accept up to 255 UTF-8 bytes. Pass `$(INTERFACE):$(VID)` literally. On CHR 7.26rc4, `dhcp-snooping-option82-policy` was empty with snooping off. Reading `dhcp-snooping-vlan-ids` also required VLAN filtering. Check the existing flags before interpreting an empty value. Enabling VLAN filtering can interrupt management access.
 
