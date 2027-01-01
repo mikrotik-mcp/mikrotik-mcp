@@ -51,6 +51,8 @@ const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
   ":local ids [/interface vxlan find where name=vx57]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }";
 const checkedIpRows = [
+  "/ipv6/nd/prefix",
+  "/ipv6/nd/proxy",
   vtepMenu,
   "/iot/modbus/security-rules",
   "/ip/socks/access",
@@ -95,6 +97,11 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/ipv6/nd/settings")
+    return {
+      properties: { "router-advertisement-ignored-options": "dns" },
+      expected: "router-advertisement-ignored-options=dns",
+    };
   if (
     spec === rowAddFields[menu] &&
     (menu === "/ip/dhcp-server/option/sets" || menu === "/ipv6/dhcp-server/option/sets")
@@ -325,7 +332,12 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mockResolvedValueOnce("receive-errors: no\nmultiple-channels: no");
     if (menu === "/app/settings") command.mockResolvedValueOnce("4:none,5:false,");
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
-    if (menu === "/iot/wiliot") command.mockResolvedValueOnce("true");
+    if (
+      menu === "/iot/wiliot" ||
+      menu === "/ipv6/nd/settings" ||
+      menu === "/ipv6/nd/prefix/default"
+    )
+      command.mockResolvedValueOnce("true");
     if (
       menu === "/cmr" ||
       menu === "/cmr/client" ||
@@ -460,7 +472,7 @@ test("every supported table edit binds exactly one present row and one selected 
             menu.startsWith("/openflow") ||
             menu === "/zerotier/peer/hint" ||
             menu.startsWith("/interface/macsec")
-          ? `${check} and ${expected.replaceAll(" ", " and ")}`
+          ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
           : check,
     ]);
   }
@@ -1207,7 +1219,9 @@ test("all creation menus discover their own fields and check the returned stable
       checkedIpRows.includes(menu) ||
       ipsecRows.includes(menu) ||
       menu.startsWith("/openflow")
-        ? [`${path} print count-only where .id=*F and ${expected.replaceAll(" ", " and ")}`]
+        ? [
+            `${path} print count-only where .id=*F and ${menu === "/ipv6/nd/proxy" ? "!disabled" : expected.replaceAll(" ", " and ")}`,
+          ]
         : []),
       ...(menu.startsWith("/interface/macsec")
         ? [`${path} print count-only where .id=*F and ${expected.replace(" ", " and ")}`]

@@ -854,6 +854,23 @@ test("6to4 source and prefix lifetimes are checked before adding an advertisemen
   ).toContain("complete name");
   expect(issued()).toBe("/interface print count-only where name=wan");
 });
+test("ND prefix reads verify equivalent durations, infinite lifetime and the full prefix", async () => {
+  const base = {
+    interface: "lan",
+    prefix: "2001:0db8:20::/64",
+    valid_lifetime: "4294967295s",
+    preferred_lifetime: "7200s",
+  };
+  expect(() => parse("add_ipv6_nd_prefix", { ...base, prefix: "2001:db8:20::1/64" })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("");
+  expect(await run("add_ipv6_nd_prefix", base)).toContain("unconfirmed");
+  const check = command.mock.lastCall?.[0];
+  expect(check).toContain('prefix="2001:db8:20::/64"');
+  expect(check).toContain("valid-lifetime=infinity");
+  expect(check).toContain('[:totime $"preferred-lifetime"]=[:totime "7200s"]');
+});
+
 test("the neighbor and ND lists preserve exact and negated filters", async () => {
   await run("list_ipv6_neighbors", {
     print_mode: "brief",

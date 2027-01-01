@@ -1072,6 +1072,8 @@ test.each([
     expect(await set(invalid)).toContain(key);
     expect(command).not.toHaveBeenCalled();
     command.mockResolvedValue("");
+    if (menu === "/ipv6/nd/settings")
+      command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
     expect(await set(valid)).toContain("accepted");
     expect(command.mock.calls[0]?.[0]).toContain(`${key}=${valid}`);
   },
@@ -3353,6 +3355,7 @@ test("generic add validates selectors and verifies the inserted position in each
               ? "done"
               : menu === "/interface/lte" ||
                   menu === "/interface/vxlan/vteps" ||
+                  menu === "/ipv6/nd/proxy" ||
                   menu.startsWith("/interface/macsec") ||
                   menu === "/ip/socks/access" ||
                   menu === "/ip/reverse-proxy" ||
@@ -13618,6 +13621,53 @@ test.each([6, 7])(
     }
   },
 );
+test.each([
+  ["/ipv6/nd/prefix", "prefix", "2001:db8:5::/64"],
+  ["/ipv6/nd/proxy", "address", "2001:db8::1"],
+])(
+  "%s reset requires an explicit destination and disabled state before preview",
+  async (menu, key, value) => {
+    const plan = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "reset" })),
+    );
+    expect(plan.reset.required).toEqual(["interface", key, "disabled"]);
+    for (const properties of [
+      { interface: "lan", [key]: value },
+      { interface: "lan", disabled: false },
+      { disabled: true, [key]: value },
+    ]) {
+      expect(await run("reset_routeros_properties", { menu, id: "*A", properties })).toContain(
+        "Repeat interface",
+      );
+    }
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("ND settings check the full ignored option set and refuse invalid flags before writing", async () => {
+  const menu = "/ipv6/nd/settings",
+    key = "router-advertisement-ignored-options";
+  const apply = (value: string) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties: { [key]: value } });
+  for (const value of ["d", "dns,,mtu", "dns,mt"]) expect(await apply(value)).toContain(key);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("false");
+  expect(await apply("mtu, dns")).toContain("unconfirmed");
+  expect(command.mock.lastCall?.[0]).toContain('="dns;mtu"');
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(await apply("")).toContain("verified");
+  expect(command.mock.calls[2]?.[0]).toContain(`${key}=""`);
+});
+test("7.17.2 cannot select an option-only prefix or reset the dynamic ND defaults", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  expect(await run("list_ipv6_nd_prefixes", { exact_prefix: "none" })).toContain("lacks");
+  expect(await run("add_ipv6_nd_prefix", { interface: "lan", prefix: "none" })).toContain("lacks");
+  expect(
+    await run("reset_routeros_properties", { menu: "/ipv6/nd/prefix/default", properties: {} }),
+  ).toContain("lacks");
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("IPv6 pool reset on 7.17.2 requires both allocation fields before preview", async () => {
   version.minor = 17;
   version.patch = 2;

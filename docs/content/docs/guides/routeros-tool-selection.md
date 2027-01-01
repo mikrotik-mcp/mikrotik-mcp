@@ -1079,6 +1079,12 @@ Use whole seconds for advertisement timers. For `ra_interval`, the minimum must 
 
 CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4 ignore comments on ND interface rows, including disabled entries. Only the three tested RouterOS 7 builds retained prefix comments. On 6.49.18 and 7.17.2 use `advertise_dns=yes` or `no` and omit `dhcp6_pd_preferred`. RouterOS 6 also lacks `dns`, `pref64` and `ra_preference` on ND interfaces.
 
+Use aligned network prefixes. RouterOS drops host bits on write. In the tested versions only 7.25.3 and 7.26rc4 accept `prefix: "none"` for option-only advertisements. The lifetime `4294967295s` is stored as `infinity`. Use a smaller value for a finite lifetime.
+
+For `reset_routeros_properties`, read `reset.required` in `describe_routeros_fields`. A console reset can enable a disabled row. Repeat `interface`, `disabled` and the advertised `prefix` or [proxy](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/proxy/) `address`. Without the address a proxy can become `::`. On 7.17.2 a missing advertised prefix becomes `::/64`. Keep any 6to4 source explicit. Review the saved lifetimes and flags before enabling the row.
+
+On 7.25.3 and 7.26rc4, resetting [dynamic prefix defaults](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/prefix/default/) with empty properties restores valid and preferred lifetimes of 30 and 7 days, autonomous configuration enabled and DHCPv6 PD preference disabled. In [ND settings](https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/settings/), `router-advertisement-ignored-options` accepts `dns`, `mtu`, both separated by a comma, or an empty string to clear the set. Resetting without overrides clears it and restores route distance 1.
+
 ## IP pool allocations
 
 On RouterOS 6, pool definitions with IDs show the stable ID followed by named values. The default IPv6 pool view uses detail to keep names visible. Explicit brief output may clip names.

@@ -19,7 +19,7 @@
       "type": "boolean"
     },
     "prefix": {
-      "description": "IPv6 prefix or none for options only. Omit to inherit or default to ::/64.",
+      "description": "Aligned IPv6 prefix or none for options only on supported routers. Omit to inherit or default to ::/64.",
       "anyOf": [
         {
           "type": "string",

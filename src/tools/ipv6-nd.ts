@@ -5,7 +5,7 @@ import {
   missingAddressFields,
   printWithRowIds,
 } from "../core/routeros-v6";
-import { wholeSecondTimer } from "../core/schema";
+import { hostOrNetwork, wholeSecondTimer } from "../core/schema";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { ndPrintModes } from "../core/routeros-menus";
 import { numeric } from "../core/address-interval";
@@ -76,7 +76,90 @@ const raInterval = z
   }, "Specify whole seconds in min-max form. Min 3..1250, max 4..1800, min at most 75% of max.")
   .describe("Minimum-maximum RA interval, e.g. 3m20s-10m.");
 const ndLifetime = wholeSecondTimer("infinity");
-const ndPrefix = z.union([z.cidrv6(), z.literal("none")]);
+const network = hostOrNetwork(6);
+const ndPrefix = z.union([
+  z
+    .cidrv6()
+    .refine((value) => network.safeParse(value).success, "Supply a network with zero host bits."),
+  z.literal("none"),
+]);
+const ignoredOptions = "router-advertisement-ignored-options",
+  routeDistance = "router-advertisement-route-distance";
+const prefixDefaults = "/ipv6/nd/prefix/default",
+  ndSettings = "/ipv6/nd/settings";
+
+/** A row reset can enable a previously disabled advertisement or clear a proxy address. */
+export const ndResets: Readonly<Record<string, { required: string[]; warning: string }>> = {
+  "/ipv6/nd/prefix": {
+    required: ["interface", "prefix", "disabled"],
+    warning:
+      "Repeat interface, prefix and disabled. Reset can enable the advertisement or replace the prefix with ::/64. Repeat any 6to4 interface and lifetimes to keep them.",
+  },
+  "/ipv6/nd/proxy": {
+    required: ["interface", "address", "disabled"],
+    warning:
+      "Repeat interface, address and disabled. Reset can enable the proxy and clear the address to ::.",
+  },
+  [prefixDefaults]: {
+    required: [],
+    warning: "Reset restores omitted lifetime and autoconfiguration defaults for dynamic prefixes.",
+  },
+  [ndSettings]: {
+    required: [],
+    warning:
+      "Reset restores the route distance to 1 and clears ignored advertisement options when omitted.",
+  },
+};
+
+/** The all-ones 32-bit lifetime is stored as infinity. */
+function lifetime(value: string) {
+  return value === "infinity" || routerOSDurationNanos(value) === 0xffff_ffffn * 1_000_000_000n
+    ? "infinity"
+    : value;
+}
+
+/** RouterOS prints a multiline option set. Read the stored flags and durations directly. */
+export async function verifyNdSettings(
+  ctx: ToolContext,
+  menu: string,
+  values: Record<string, string | number | boolean>,
+  reset = false,
+) {
+  const defaults: Record<string, string | boolean | number> =
+    menu === ndSettings
+      ? { [routeDistance]: 1, [ignoredOptions]: "" }
+      : {
+          autonomous: true,
+          "dhcp6-pd-preferred": false,
+          "preferred-lifetime": "1w",
+          "valid-lifetime": "4w2d",
+        };
+  const path = menu === ndSettings ? "/ipv6 nd settings" : "/ipv6 nd prefix default";
+  const checks = [];
+  for (const [key, fallback] of Object.entries(defaults)) {
+    if (!reset && values[key] === undefined) continue;
+    const value = String(values[key] ?? fallback);
+    const get = new Cmd(`${path} get`).set("value-name", key);
+    const actual = `[:tostr [${get.build()}]]`;
+    if (key.endsWith("-lifetime") && lifetime(value) !== "infinity")
+      checks.push(`([:totime ${actual}]=[:totime ${quoted(value)}])`);
+    else {
+      const expected =
+        key === ignoredOptions
+          ? [...new Set(value.split(",").map((s) => s.trim()))].sort().join(";")
+          : key.endsWith("-lifetime")
+            ? lifetime(value)
+            : key === routeDistance
+              ? String(Number(value))
+              : value;
+      checks.push(`(${actual}=${quoted(expected)})`);
+    }
+  }
+  if (!checks.length) return false;
+  const cmd = new Cmd(":put").raw(`(${checks.join(" && ")})`);
+  return (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim() === "true";
+}
+
 const ndOptions = {
   pref64: Pref64.optional(),
   ra_interval: raInterval.optional(),
@@ -161,9 +244,35 @@ async function ndWriteError(ctx: ToolContext, menu: string, values: Record<strin
   const config = menu === "/ipv6/nd";
   const prefix = menu === "/ipv6/nd/prefix";
   const defaults = menu === "/ipv6/nd/prefix/default";
-  if (!config && !prefix && !defaults && menu !== "/ipv6/nd/proxy" && menu !== "/ipv6/neighbor")
+  if (
+    !config &&
+    !prefix &&
+    !defaults &&
+    menu !== ndSettings &&
+    menu !== "/ipv6/nd/proxy" &&
+    menu !== "/ipv6/neighbor"
+  )
     return;
   const version = await routerOSVersion(ctx.device);
+  if ((menu === ndSettings || menu === "/ipv6/nd/proxy") && isRouterOS6Or7172(version))
+    return `Error: This RouterOS version lacks ${menu}.`;
+  if (prefix && values.prefix === "none" && isRouterOS6Or7172(version))
+    return "Error: This RouterOS version lacks prefix=none.";
+  if (menu === ndSettings) {
+    const ignored = values.router_advertisement_ignored_options;
+    if (
+      ignored !== undefined &&
+      (typeof ignored !== "string" ||
+        (ignored !== "" && ignored.split(",").some((s) => !["dns", "mtu"].includes(s.trim()))))
+    )
+      return "Error: Use dns, mtu, both comma-separated or an empty string for router-advertisement-ignored-options.";
+  }
+  if (
+    menu === "/ipv6/nd/proxy" &&
+    values.address !== undefined &&
+    !z.ipv6().safeParse(values.address).success
+  )
+    return "Error: Supply one IPv6 proxy address without a prefix length.";
   const missing = missingAddressFields(menu, version).find(
     (field) => values[field.replaceAll("-", "_")] !== undefined,
   );
@@ -197,8 +306,8 @@ async function ndWriteError(ctx: ToolContext, menu: string, values: Record<strin
     if (
       typeof valid === "string" &&
       typeof preferred === "string" &&
-      valid !== "infinity" &&
-      (preferred === "infinity" ||
+      lifetime(valid) !== "infinity" &&
+      (lifetime(preferred) === "infinity" ||
         routerOSDurationNanos(preferred)! > routerOSDurationNanos(valid)!)
     )
       return "Error: Preferred lifetime cannot exceed valid lifetime.";
@@ -220,18 +329,23 @@ async function ndWriteError(ctx: ToolContext, menu: string, values: Record<strin
   }
 }
 
+/** Map native property names to the same checks as dedicated ND tools. */
+export function ndFields(values: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(values).map(([field, value]) => [
+      field === "6to4-interface" ? "six_to_four_interface" : field.replaceAll("-", "_"),
+      value,
+    ]),
+  );
+}
+
 /** Generic RouterOS properties use CLI names and can carry numeric fields as text. */
 export async function checkNdProperties(
   ctx: ToolContext,
   menu: string,
   values: Record<string, unknown>,
 ) {
-  const fields = Object.fromEntries(
-    Object.entries(values).map(([field, value]) => [
-      field === "6to4-interface" ? "six_to_four_interface" : field.replaceAll("-", "_"),
-      value,
-    ]),
-  );
+  const fields = ndFields(values);
   if (menu === "/ipv6/nd") {
     if (typeof fields.mtu === "string" && /^\d+$/.test(fields.mtu)) fields.mtu = Number(fields.mtu);
     const parsed = z.object(ndOptions).safeParse(fields);
@@ -239,7 +353,7 @@ export async function checkNdProperties(
       return `Error: Invalid ND property ${String(parsed.error.issues[0]?.path[0])}.`;
   } else if (menu === "/ipv6/nd/prefix" || menu === "/ipv6/nd/prefix/default") {
     if (fields.prefix !== undefined && !ndPrefix.safeParse(fields.prefix).success)
-      return "Error: Supply an IPv6 prefix or none.";
+      return "Error: Supply an aligned IPv6 prefix or none.";
     for (const key of ["preferred_lifetime", "valid_lifetime"]) {
       if (fields[key] !== undefined && !ndLifetime.safeParse(fields[key]).success)
         return "Error: Supply whole seconds or infinity.";
@@ -255,16 +369,41 @@ function matchNdRow(
     six_to_four_interface?: string;
     disabled?: boolean;
     comment?: string;
+    prefix?: string;
+    address?: string;
+    on_link?: boolean;
+    dhcp6_pd_preferred?: boolean;
+    autonomous?: boolean;
+    valid_lifetime?: string;
+    preferred_lifetime?: string;
   },
 ) {
   if (input.interface) cmd.raw("and").raw(interfaceCondition(input.interface));
-  if (input.comment) cmd.raw("and").set("comment", input.comment);
+  if (input.comment !== undefined) cmd.raw("and").raw(referenceCondition("comment", input.comment));
+  if (input.prefix) cmd.raw("and").raw(`prefix=${addressLiteral(input.prefix)}`);
+  if (input.address) cmd.raw("and").raw(`address=${addressLiteral(input.address)}`);
+
+  for (const key of ["on_link", "autonomous", "dhcp6_pd_preferred"] as const)
+    if (input[key] !== undefined) cmd.raw("and").switch(key.replaceAll("_", "-"), input[key]);
+  for (const key of ["valid_lifetime", "preferred_lifetime"] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    const field = key.replace("_", "-");
+    cmd
+      .raw("and")
+      .raw(
+        lifetime(value) === "infinity"
+          ? `${field}=infinity`
+          : `([:totime $"${field}"]=[:totime ${quoted(value)}])`,
+      );
+  }
   if (input.six_to_four_interface)
     cmd.raw("and").raw(referenceCondition("6to4-interface", input.six_to_four_interface));
   if (input.disabled !== undefined) cmd.raw("and").switch("disabled", input.disabled);
 }
 
-async function verifyNdCopy(
+/** Match the selected row and each requested ND field after a write. */
+export async function verifyNdRow(
   ctx: ToolContext,
   menu: string,
   id: string,
@@ -306,7 +445,7 @@ export const ipv6NdTools: ToolModule = [
       const cmd = ndCommand("/ipv6 nd add", a);
       if (a.copy_from)
         return addVerifiedRow("/ipv6 nd", cmd, ctx, a, async (id) =>
-          verifyNdCopy(ctx, "/ipv6 nd", id, a),
+          verifyNdRow(ctx, "/ipv6 nd", id, a),
         );
       return addWithDetails("/ipv6 nd", cmd, "IPv6 ND config", ctx, (read) => matchNdRow(read, a));
     },
@@ -479,7 +618,9 @@ export const ipv6NdTools: ToolModule = [
 
       prefix: ndPrefix
         .optional()
-        .describe("IPv6 prefix or none for options only. Omit to inherit or default to ::/64."),
+        .describe(
+          "Aligned IPv6 prefix or none for options only on supported routers. Omit to inherit or default to ::/64.",
+        ),
       interface: z
         .string()
         .trim()
@@ -511,7 +652,7 @@ export const ipv6NdTools: ToolModule = [
         .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
       if (a.copy_from || !a.prefix)
         return addVerifiedRow("/ipv6 nd prefix", builder, ctx, a, async (id) =>
-          verifyNdCopy(ctx, "/ipv6 nd prefix", id, a),
+          verifyNdRow(ctx, "/ipv6 nd prefix", id, a),
         );
       return addWithDetails("/ipv6 nd prefix", builder, "IPv6 ND prefix", ctx, (read) =>
         matchNdRow(read, a),
@@ -550,6 +691,8 @@ export const ipv6NdTools: ToolModule = [
       if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
       pushFlag(filters, "invalid", a.invalid);
       if (a.prefix_filter && a.exact_prefix) return "Error: Choose exact_prefix or prefix_filter.";
+      if (a.exact_prefix === "none" && isRouterOS6Or7172(await routerOSVersion(ctx.device)))
+        return "Error: This RouterOS version lacks prefix=none.";
       if (a.dynamic_only && a.dynamic !== undefined)
         return "Error: Choose dynamic or dynamic_only.";
       if (
