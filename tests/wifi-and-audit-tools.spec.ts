@@ -142,6 +142,8 @@ describe("update_wireless_interface — modern v7 /interface wifi dotted mapping
 
   test("maps modern v7 wifi tuning properties to dotted configuration/channel/security/steering keys", async () => {
     mockStack("/interface wifi", (cmd) => {
+      if (cmd.includes("configuration add country="))
+        return JSON.stringify([{ type: "completion", completion: "Taiwan" }]);
       if (cmd.includes("count-only where name=")) return "1";
       if (cmd.includes(" set ")) return "";
       if (cmd.includes("print detail")) return 'name="wifi 2GHz" passphrase="secret"';

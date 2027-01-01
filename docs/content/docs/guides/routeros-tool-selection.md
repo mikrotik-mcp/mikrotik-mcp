@@ -2385,6 +2385,15 @@ Read the disabled row first. Use `reset_routeros_properties` with its stable ID 
 
 Replace every stored key explicitly using separate inputs over a trusted connection. Client keys require one unicast MAC and an accept rule without a passphrase group. Use `wifi_passphrase` for the client PSK. Legacy wireless also supports `management_protection_key` and the 32-digit hexadecimal `wireless_private_key` with `private-algo=aes-ccm`. The latter option supports AES-CCM only.
 
+## Reset Wi-Fi profiles and provisioning rules
+
+Use `reset_routeros_properties` on a disabled [AAA](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/aaa/), channel, datapath, interworking or steering profile. Include `disabled=true`. On CHR 7.17.2, 7.25.3 and 7.26rc4, the name and comment survived while omitted overrides cleared. The tool checks the disabled state at write time and reads back requested settings. Review every interface using the profile before enabling it.
+
+- For [provisioning](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/provisioning/), repeat `action` and supply the intended match conditions. Reset clears omitted matchers and configuration references but can retain both name formats. Confirm the intended radios before enabling the rule.
+- Use complete bridge, interface list and configuration names. The device can expand an abbreviation. For a modern radio, use `list_wifi_countries` to look up the exact country name. It can use console completion if no country table is available. Only apply a [default country](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/radio/settings/) appropriate for the installation. Check actual radio limits separately.
+- Use whole seconds for [channel reselection](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/channel/) from 1 second to 300 days. For a range, put the smaller interval first, as in `1h..2h`. For [steering](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/steering/), `transition-time` accepts `immediate`, `unlimited` or up to 4294967294 whole seconds. On 7.25.3 and 7.26rc4 the next second means unlimited. Subsecond values can trigger an immediate transition.
+- For [interworking](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/interworking/), use comma-separated `authentication-types` such as `online-enrollment,dns-redirection,terms-and-conditions:https://example.org`. The tool writes the required empty URL for a bare indicator. On a Wi-Fi interface the dedicated input is `interworking_authentication_types`.
+
 ## Reset a WiFi or CAPsMAN interface
 
 Use `reset_routeros_properties` for `/interface/wifi`, `/caps-man/interface` or `/caps-man/actual-interface-configuration`. Choose a static, stopped, disabled interface. Supply its stable ID, current name and `disabled=true`. If you include the radio MAC, parent interface or MLD name, preserve the current value. Use exact names for referenced profiles.

@@ -2330,6 +2330,118 @@ test("Wi-Fi profile and radio inputs reject lossy timers and long UTF-8 SSIDs be
     expect(writes).toContain(part);
 });
 
+test("Wi-Fi profile resets require disabled rules and an explicit provisioning action", async () => {
+  const menu = "/interface/wifi/provisioning";
+  const reset = (properties: Record<string, unknown>) =>
+    run("reset_routeros_properties", { menu, id: "*A", properties });
+  expect(await reset({ disabled: true })).toContain("action");
+  expect(await reset({ disabled: false, action: "none" })).toContain("disabled=true");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await reset({ disabled: true, action: "none", "master-configuration": "offi" })).toContain(
+    "exact",
+  );
+  expect(command.mock.lastCall?.[0]).toBe(
+    "/interface wifi configuration print count-only where name=offi",
+  );
+});
+
+test("Wi-Fi channel and steering timers cannot truncate to a different policy", async () => {
+  const add = (group: string, fields: Record<string, string>) => {
+    const menu = `/interface/wifi/${group}`;
+    return run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "lab", disabled: true, ...fields },
+    });
+  };
+  for (const interval of ["1s..1.5s", "10ms", "2h..1h", "301d"])
+    expect(await add("channel", { "reselect-interval": interval })).toContain("reselect-interval");
+  for (const key of ["transition-time", "transition-request-period", "transition-threshold-time"])
+    expect(await add("steering", { [key]: "25ms" })).toContain(key);
+  expect(await add("steering", { "transition-time": "4294967295s" })).toContain("transition-time");
+  await expect(
+    run("update_wireless_interface", {
+      driver: "wifi",
+      name: "lab",
+      steering_transition_time: "25ms",
+    }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  await add("steering", {
+    "transition-time": "unlimited",
+    "transition-request-period": "4294967295s",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("transition-time=unlimited");
+});
+
+test("Wi-Fi interworking quotes each URL separately, including empty URLs", async () => {
+  const menu = "/interface/wifi/interworking";
+  const add = (types: string) =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "venue", disabled: true, "authentication-types": types },
+    });
+  expect(await add('bad:"";/quit')).toContain("authentication-types");
+  expect(command).not.toHaveBeenCalled();
+  await add('online-enrollment,dns-redirection:"",terms-and-conditions:https://example.org');
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'authentication-types=online-enrollment:"",dns-redirection:"",terms-and-conditions:"https://example.org"',
+  );
+});
+
+test("Wi-Fi profile reset verifies saved timers and keeps the disabled guard at write time", async () => {
+  const menu = "/interface/wifi/steering",
+    tool = "reset_routeros_properties";
+  const input = {
+    menu,
+    id: "*A",
+    properties: {
+      disabled: true,
+      "transition-time": "immediate",
+      "transition-request-period": "1m",
+    },
+  };
+  let period = "00:01:00";
+  command.mockImplementation(async (cmd) => {
+    if (cmd.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild disabled arg\nchild transition-time arg\nchild transition-request-period arg";
+    if (cmd.includes("sha512")) return "a".repeat(128);
+    if (cmd.startsWith(":local ids")) return `found\nv=true\nv=immediate\nv=${period}`;
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run(tool, input)));
+  expect(plan.command).toContain("find where .id=*A and disabled=yes");
+  const confirm = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(tool, confirm)).toContain("verified");
+  period = "00:00:01";
+  expect(await run(tool, confirm)).toContain("unconfirmed");
+});
+
+test("country completion handles 7.17.2 open quotes and rejects partial names", async () => {
+  const names = ['"United States', '"United Kingdom"', "Germany", "<value>", "("];
+  command.mockImplementation(async (c) =>
+    c.includes("request=completion")
+      ? JSON.stringify(names.map((completion) => ({ type: "completion", completion })))
+      : "bad command name",
+  );
+  const list = await run("list_wifi_countries", { search: "uNiTEd" });
+  expect(list).toContain("United States\nUnited Kingdom");
+  expect(list).not.toContain("Germany");
+  const menu = "/interface/wifi/radio/settings";
+  expect(
+    await run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "default-country": "Germa" },
+    }),
+  ).toContain("exact country");
+  expect(
+    command.mock.calls.every(([c]) => !c.startsWith("/interface wifi radio settings set")),
+  ).toBe(true);
+});
+
 test("provisioning checks action and CAP match lists, preserving inherited actions on copy", async () => {
   const menu = "/interface/wifi/provisioning";
   const add = (properties: Record<string, unknown>) =>

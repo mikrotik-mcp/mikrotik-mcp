@@ -286,6 +286,7 @@ test("removes by stable access ID and checks it disappeared", async () => {
 test("modern creation preserves false, zero, custom interface lists and masks returned credentials", async () => {
   command
     .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce('security.passphrase="hidden" nv2-sync-secret=second');
   const response = await run("create_wireless_interface", {
@@ -301,7 +302,8 @@ test("modern creation preserves false, zero, custom interface lists and masks re
     channel_preamble_puncturing: false,
     datapath_traffic_processing: "on-capsman-secure",
   });
-  const add = command.mock.calls[1]?.[0];
+  expect(command.mock.calls[1]?.[0]).toBe("/interface list print count-only where name=Clients");
+  const add = command.mock.calls[2]?.[0];
   for (const part of [
     "configuration.mode=ap",
     "channel.band=6ghz-be",

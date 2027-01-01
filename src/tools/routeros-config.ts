@@ -560,6 +560,9 @@ import {
   wifiDistance,
   wifiMacCaching,
   wifiInterimUpdate,
+  wifiReselectInterval,
+  wifiTransitionTime,
+  appendInterworkingAuth,
   wifiSignalGrace,
   wirelessRate,
   singleWifiClient,
@@ -574,6 +577,14 @@ import {
   wifiCredentials,
   appendWifiCredentials,
 } from "./_wifi-options";
+import {
+  wifiProfileResets,
+  wifiRadioSettings,
+  wifiProfileMenu,
+  verifyWifiProfile,
+  wifiRadioState,
+  wifiReferenceError,
+} from "./_wifi-profile";
 import {
   simSlotPairs,
   configChoices,
@@ -701,6 +712,7 @@ const linkResets: Readonly<Record<string, { required: readonly string[]; warning
   ...attachmentResets,
   ...addressResets,
   ...deviceResets,
+  ...wifiProfileResets,
   "/tool/graphing/interface": {
     required: [...graphRule, "interface"],
     warning: `${graphWarning} Repeat the current interface.`,
@@ -1796,6 +1808,9 @@ const wifiInterworking = {
   ),
 };
 const wifiSteering = {
+  "transition-threshold-time": scalarText(wholeSecondTimer("0s")),
+  "transition-request-period": scalarText(wholeSecondTimer("0s")),
+  "transition-time": scalarText(wifiTransitionTime),
   "transition-threshold": signedField,
   "transition-request-count": uint32Field
     .or(z.literal("unlimited"))
@@ -1803,7 +1818,9 @@ const wifiSteering = {
 };
 const saeLimit = integer(0, 65535).or(z.literal("disabled")).describe("Use disabled or 0..65535.");
 const saeFields = { "sae-anti-clogging-threshold": saeLimit, "sae-max-failure-rate": saeLimit };
+const wifiChannelTimers = { "reselect-interval": scalarText(wifiReselectInterval) };
 const wifiOverrides = profileOverrides({
+  channel: wifiChannelTimers,
   datapath: wifiDatapath,
   interworking: wifiInterworking,
   security: saeFields,
@@ -2780,6 +2797,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "configuration.chains": chainList,
     "configuration.tx-chains": chainList,
   },
+  "/interface/wifi/channel": wifiChannelTimers,
   "/interface/wifi/datapath": wifiDatapath,
   "/interface/wifi/interworking": wifiInterworking,
   "/interface/wifi/steering": wifiSteering,
@@ -5342,6 +5360,16 @@ async function applyFields(
         cmd.set(key, "127.0.0.1/32");
         continue;
       }
+      if (
+        (menu === "/interface/wifi/interworking" && key === "authentication-types") ||
+        ((menu === "/interface/wifi" || menu.startsWith("/interface/wifi/")) &&
+          key === "interworking.authentication-types")
+      ) {
+        if (typeof value !== "string") return "Error: Supply authentication-types as text.";
+        const err = appendInterworkingAuth(cmd, key, value);
+        if (err) return err;
+        continue;
+      }
       const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
@@ -5890,8 +5918,13 @@ async function applyFields(
     menu === "/interface/wireless/wds" ||
     menu.startsWith("/interface/wifi/") ||
     menu === "/cmr/wifi/radio"
-  )
-    return wifiVersionError(ctx, changes, unset, menu);
+  ) {
+    const error = await wifiVersionError(ctx, changes, unset, menu);
+    if (error) return error;
+    if (menu.startsWith("/interface/wifi/") || menu === "/interface/wifi")
+      return wifiReferenceError(ctx, menu, changes);
+    return;
+  }
   if (menu === "/routing/rule") return policyError(ctx, queuePath, changes, unset, row);
 }
 
@@ -8193,6 +8226,8 @@ export const routerConfigTools: ToolModule = [
       }
       if (linkReset?.required.some((key) => properties[key] === undefined))
         return `Error: ${linkReset.warning}`;
+      if (wifiProfileMenu(menu) && properties.disabled !== true)
+        return "Error: Specify disabled=true when resetting a Wi-Fi profile or provisioning rule.";
       if (menu === serialConsole) {
         const issue = await consolePairError(ctx, properties, id);
         if (issue) return issue;
@@ -8283,7 +8318,8 @@ export const routerConfigTools: ToolModule = [
       const service = Object.hasOwn(serviceResetFields, menu);
       // Recheck identity at write time. Reset otherwise accepts a blank user and all-zero MAC.
       const policy =
-        id && (policyRows.has(menu) || netwatch || subscription || eventRow)
+        id &&
+        (policyRows.has(menu) || wifiProfileMenu(menu) || netwatch || subscription || eventRow)
           ? new Cmd("where").set(".id", id).raw(subscription ? undefined : "and disabled=yes")
           : undefined;
       if (policy && eventRow) {
@@ -8343,6 +8379,7 @@ export const routerConfigTools: ToolModule = [
       const snapshot = async () => {
         if (menu === "/system/identity" || menu === "/system/note")
           return systemTextState(ctx, menu);
+        if (menu === wifiRadioSettings) return wifiRadioState(ctx, [...args]);
         if (id && deviceRow(menu)) return JSON.stringify(await deviceRowState(ctx, menu, id));
         if (timeMenu(menu)) return JSON.stringify(await timeState(ctx, menu, id));
         if (menu === databaseMenu) return inactiveManagerPath(ctx);
@@ -8460,6 +8497,7 @@ export const routerConfigTools: ToolModule = [
         return "Error: Check the unused non-default HotSpot profile or disabled static account, existing bindings, OTP replacement and active sessions.";
       if (!before && hotspotRows.includes(menu))
         return "Error: Verify the disabled HotSpot target, interface, server and binding before reset.";
+      if (!before && wifiProfileMenu(menu)) return `Error: ${linkReset!.warning}`;
       if (!before && policy)
         return "Error: Verify the disabled rule or exact Kid Control assignment and refresh the table.";
       if (!before && container)
@@ -8715,6 +8753,16 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (menu === wifiRadioSettings && after) {
+          const current = JSON.parse(after);
+          if ([...args].every((k) => current[k] === String(properties[k] ?? "")))
+            return "Radio settings reset verified. Check local regulatory requirements before enabling radios.";
+          return "Error: Radio reset unconfirmed. Check the hardware and regulatory settings.";
+        }
+        if (after && id && wifiProfileMenu(menu))
+          return (await verifyWifiProfile(ctx, menu, id, properties))
+            ? "Disabled Wi-Fi settings verified. Review omitted values and references before enabling."
+            : "Error: Wi-Fi reset unconfirmed. Inspect the profile before enabling.";
         if (after && id && pppBindings.has(menu))
           return (
             (await verifyRowSettings(ctx, path, id, properties)) ??

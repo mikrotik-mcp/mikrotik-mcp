@@ -5,7 +5,7 @@ import { bridgePortCostError, isRouterOS7172, routerOSVersion } from "../core/ro
 import { Cmd, quoted } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
-import { inspectArguments } from "./_checked-write";
+import { inspectArguments, inspectFieldNames } from "./_checked-write";
 import {
   interfaceName,
   radioMtu,
@@ -28,6 +28,54 @@ export const wifiBeacon = z
   .describe(
     "Beacon interval in whole milliseconds from 100ms to 1s. Use the same interval on every AP on one radio.",
   );
+/** Country names and regional variants vary by installed driver and RouterOS build. */
+export async function wifiCountries(ctx: ToolContext, radio = false) {
+  const input = radio
+    ? "/interface wifi radio settings set default-country="
+    : "/interface wifi configuration add country=";
+  return inspectFieldNames(input, ctx, /^[A-Z][A-Za-z0-9., -]+$/).catch(() => new Set<string>());
+}
+
+export const wifiTransitionTime = wholeSecondTimer("immediate", 0, 4294967294)
+  .or(z.literal("unlimited"))
+  .describe(
+    "Use immediate, unlimited or 0..4294967294 whole seconds. The next value means unlimited.",
+  );
+const reselectSeconds = wholeSecondTimer("1s", 1, 25920000);
+export const wifiReselectInterval = z
+  .string()
+  .refine((value) => {
+    const parts = value.split("..");
+    if (parts.length > 2 || !parts.every((part) => reselectSeconds.safeParse(part).success))
+      return false;
+    return (
+      parts.length === 1 || routerOSDurationNanos(parts[0]!)! <= routerOSDurationNanos(parts[1]!)!
+    );
+  }, "Supply a time or ascending min..max in whole seconds from 1 to 25920000.")
+  .describe(
+    "Channel reselection time or ascending range in whole seconds (1..25920000). Example 1h..2h.",
+  );
+
+/** RouterOS requires the empty URL to be quoted separately from its indicator. */
+export function appendInterworkingAuth(
+  cmd: Cmd,
+  key: "authentication-types" | "interworking.authentication-types",
+  value: string,
+) {
+  const pairs = [];
+  for (const item of value.split(",")) {
+    const match =
+      /^(terms-and-conditions|online-enrollment|https-redirection|dns-redirection)(?::(.*))?$/.exec(
+        item,
+      );
+    if (!match)
+      return "Error: Expected comma-separated authentication-types entries such as online-enrollment or terms-and-conditions:https://example.org.";
+    const url = match[2] === '""' ? "" : (match[2] ?? "");
+    pairs.push(`${match[1]}:${quoted(url)}`);
+  }
+  cmd.raw(`${key}=${pairs.join(",")}`);
+}
+
 export const wifiMacCaching = wholeSecondTimer("disabled");
 export const wifiInterimUpdate = wholeSecondTimer("disabled", 1);
 // Legacy wireless rounds each limit up to whole bytes per second. The last seven uint32 values wrap to zero.
@@ -533,7 +581,7 @@ const modern = cliOptions(
     "channel.deprioritize-unii-3-4": z.boolean(),
     "channel.frequency": value,
     "channel.preamble-puncturing": z.boolean(),
-    "channel.reselect-interval": value,
+    "channel.reselect-interval": wifiReselectInterval,
     "channel.reselect-time": value,
     "channel.secondary-frequency": value,
     "channel.skip-dfs-channels": z.enum(["10min-cac", "all", "disabled"]),
@@ -663,10 +711,10 @@ const modern = cliOptions(
     "steering.neighbor-group": value,
     "steering.rrm": z.boolean(),
     "steering.transition-request-count": z.union([uint, z.literal("unlimited")]),
-    "steering.transition-request-period": value,
+    "steering.transition-request-period": wholeSecondTimer("0s"),
     "steering.transition-threshold": z.int().min(-2147483648).max(2147483647),
-    "steering.transition-threshold-time": value,
-    "steering.transition-time": value,
+    "steering.transition-threshold-time": wholeSecondTimer("0s"),
+    "steering.transition-time": wifiTransitionTime,
     "steering.wnm": z.boolean(),
   },
   wifiInputNames,
@@ -1044,8 +1092,18 @@ export function applyWirelessSettings(
     return `Error: Wi-Fi distance must be in kilometers. ${wifiDistance.description}`;
   if (wifi && ((a.tx_power ?? 0) < 0 || (a.antenna_gain ?? 0) > 30))
     return "Error: Wi-Fi requires tx_power 0..40 and antenna_gain 0..30.";
+  const settings = { ...a, mode };
+  if (wifi && settings.interworking_authentication_types) {
+    const err = appendInterworkingAuth(
+      cmd,
+      "interworking.authentication-types",
+      settings.interworking_authentication_types,
+    );
+    if (err) return err;
+    delete settings.interworking_authentication_types;
+  }
   driver
-    .append(cmd, { ...a, mode })
+    .append(cmd, settings)
     .bool("disabled", a.disabled)
     .opt("comment", a.comment)
     .unset(unset, driver.names);

@@ -202,7 +202,7 @@ export async function prepareEventChange(
 export async function inspectFieldNames(
   input: string,
   ctx: ToolContext,
-  publicNames?: ReadonlySet<string>,
+  publicNames?: ReadonlySet<string> | RegExp,
 ) {
   const cmd = new Cmd("/console inspect")
     .set("request", "completion")
@@ -218,7 +218,12 @@ export async function inspectFieldNames(
   for (const { type, completion } of rows) {
     if (type !== "completion" || !completion) continue;
     // Console completion quotes multi-word columns such as "Will message enabled".
-    const name = completion.replace(/^"([^"]+)"$/, "$1");
+    // 7.17.2 leaves quoted multi-word completions open.
+    const name = completion.replace(/^"([^"]+)"?$/, "$1");
+    if (publicNames instanceof RegExp) {
+      if (publicNames.test(name)) names.add(name);
+      continue;
+    }
     if (
       publicNames
         ? publicNames.has(name)

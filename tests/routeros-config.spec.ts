@@ -6309,6 +6309,8 @@ function profileRead(
   ];
   let wrote = false;
   command.mockReset().mockImplementation(async (cmd) => {
+    if (cmd.includes("request=completion") && cmd.includes("configuration add country="))
+      return JSON.stringify([{ type: "completion", completion: "Germany" }]);
     if (cmd.includes("/console inspect"))
       return ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
     if (cmd.includes(" get number=")) {
@@ -8010,6 +8012,9 @@ test.each(Object.keys(wifiResetFields))(
       "radio-mac": "02:00:00:00:AA:01",
       "mac-address": "02:00:00:00:AA:02",
       "interworking.hessid": "02:00:00:00:AA:03",
+      "interworking.authentication-types": "terms-and-conditions:https://example.org",
+      "configuration.country": "Germany",
+      country: "Germany",
       "channel.frequency": "5180",
       "configuration.beacon-interval": "125ms",
       "rates.basic": "1Mbps",

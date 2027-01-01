@@ -47,6 +47,12 @@ export async function readRowValues(
     | "/system ntp client servers"
     | "/ip dhcp-relay"
     | "/ipv6 dhcp-relay"
+    | "/interface wifi aaa"
+    | "/interface wifi channel"
+    | "/interface wifi datapath"
+    | "/interface wifi interworking"
+    | "/interface wifi provisioning"
+    | "/interface wifi steering"
     | "/ip address"
     | "/ipv6 address"
     | "/ip arp"
@@ -88,7 +94,12 @@ export async function readRowValues(
 /** Read settings without the dynamic counters or wrapped list output of print. */
 export function readSettingsValues(
   ctx: ToolContext,
-  path: "/ip dns" | "/system clock manual" | "/system ntp client" | "/system ntp server",
+  path:
+    | "/interface wifi radio settings"
+    | "/ip dns"
+    | "/system clock manual"
+    | "/system ntp client"
+    | "/system ntp server",
   keys: string[],
 ) {
   return readSelectedValues(ctx, new Cmd(':do { :put "found";'), `${path} get`, keys);

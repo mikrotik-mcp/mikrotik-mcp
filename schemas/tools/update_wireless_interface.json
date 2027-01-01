@@ -212,7 +212,7 @@
     },
     "channel_reselect_interval": {
       "type": "string",
-      "minLength": 1
+      "description": "Channel reselection time or ascending range in whole seconds (1..25920000). Example 1h..2h."
     },
     "channel_reselect_time": {
       "type": "string",
@@ -760,7 +760,7 @@
     },
     "steering_transition_request_period": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "steering_transition_threshold": {
       "type": "integer",
@@ -769,11 +769,20 @@
     },
     "steering_transition_threshold_time": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "steering_transition_time": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "Use immediate or a RouterOS duration in whole seconds (0..4294967294)."
+        },
+        {
+          "type": "string",
+          "const": "unlimited"
+        }
+      ],
+      "description": "Use immediate, unlimited or 0..4294967294 whole seconds. The next value means unlimited."
     },
     "wnm": {
       "type": "boolean"

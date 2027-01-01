@@ -32,10 +32,12 @@ import {
   wirelessScanColumns,
   wirelessCounterFields,
 } from "../core/routeros-menus";
+import { wifiReferenceError } from "./_wifi-profile";
 import { runWifiSurvey } from "../core/wifi-survey";
 import {
   legacyBand,
   wifiVersionError,
+  wifiCountries,
   prepareWifiOverrides,
   wirelessSettings,
   wifiSignalGrace,
@@ -324,6 +326,10 @@ export const wirelessTools: ToolModule = [
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
+      if (interfaceType === "/interface wifi") {
+        const issue = await wifiReferenceError(ctx, "/interface/wifi", a);
+        if (issue) return issue;
+      }
       const verify = await prepareWifiOverrides(ctx, interfaceType, "add", a);
       if (typeof verify === "string") return verify;
       if (!modern) {
@@ -1412,6 +1418,10 @@ For legacy systems:
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a, a.unset);
       if (unsupported) return unsupported;
+      if (interfaceType === "/interface wifi") {
+        const issue = await wifiReferenceError(ctx, "/interface/wifi", a);
+        if (issue) return issue;
+      }
       if (nv2Key) nv2Credentials.append(builder, a);
       const cmd = builder.build();
       if (cmd === stem) return "No updates specified.";
@@ -1458,10 +1468,7 @@ For legacy systems:
     title: "List Wi-Fi Regulatory Countries",
     annotations: READ,
     description:
-      "Lists all available regulatory country codes for wireless configuration " +
-      "(`<auto-detected path> country print`). Each entry shows the country name/code and the " +
-      "regulatory constraints it implies (allowed frequencies, max TX power, DFS rules, etc.). " +
-      "Use this to discover valid values before setting a country on a wireless interface.",
+      "List available country names and regional variants. Use the exact name for Wi-Fi settings. Uses Wi-Fi console completion on routers without a country table. Check the radio separately for channel and power limits.",
     inputSchema: {
       search: z
         .string()
@@ -1486,13 +1493,25 @@ For legacy systems:
       const filter = a.search ? ` where name~${quoteValue(a.search)}` : "";
 
       for (const path of countryPaths) {
-        const result = await executeMikrotikCommand(`${path} country print${filter}`, ctx);
+        const result = await executeMikrotikCommand(`${path} country print${filter}`, ctx).catch(
+          () => "",
+        );
         if (result && !commandUnsupported(result) && !looksLikeError(result)) {
           if (isEmpty(result)) continue;
           return `WI-FI REGULATORY COUNTRIES:\n\n${result}`;
         }
       }
 
+      if (!(await isRouterOS6(ctx))) {
+        const names = await wifiCountries(ctx);
+        if (names.size) {
+          const search = a.search?.trim().toLowerCase() ?? "";
+          const matches = [...names].filter((n) => n.toLowerCase().includes(search));
+          return matches.length
+            ? `WI-FI REGULATORY COUNTRIES:\n\n${matches.join("\n")}`
+            : "No matching regulatory country.";
+        }
+      }
       return (
         `No countries found${a.search ? ` matching "${a.search}"` : ""} — ` +
         "the device may not expose a country list under any known wireless path."
