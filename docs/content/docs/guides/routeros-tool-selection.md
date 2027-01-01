@@ -1753,6 +1753,10 @@ For [switch ACLs](https://manual.mikrotik.com/docs/cli-reference/interface/ether
 
 The BFD authentication view excludes keys. The Back To Home file projection omits share URLs and keys. These views support inventory only. They do not provision keys, publish files or modify switch settings.
 
+## CMR device identities
+
+When creating or copying a [CMR device](https://manual.mikrotik.com/docs/cli-reference/cmr/device/), set `properties.ids` to the remote public ID or the pair `remote/local`. Each ID has 64 hexadecimal digits. A single ID requires a configured [controller identity](https://manual.mikrotik.com/docs/cli-reference/cmr/). The tool checks its presence on the router. Keep the 128-digit controller secret out of `properties`. When editing a device with assigned IDs, omit `ids` or repeat the exact pair.
+
 ## CMR alerts
 
 For [CMR alerts](https://manual.mikrotik.com/docs/cli-reference/cmr/alert/), compare `devices` (covered devices), `devices-on` (active state alerts), `fired` (occurrences) and `action-failures` (failed actions) with `read_routeros_table`. Request `peer` and `auto-labels` on [devices](https://manual.mikrotik.com/docs/cli-reference/cmr/device/) or `links` on [layout links](https://manual.mikrotik.com/docs/cli-reference/cmr/layout/link/) for topology details.

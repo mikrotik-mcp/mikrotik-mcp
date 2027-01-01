@@ -139,8 +139,10 @@ function sample(menu: string, spec: FieldList) {
       properties: { layout: "Office", node1: "Desk", node2: "Door" },
       expected: "layout=Office node1=Desk node2=Door",
     };
-  if (menu === "/cmr/device")
-    return { properties: { ids: "ab".repeat(32) }, expected: `ids=${"ab".repeat(32)}` };
+  if (menu === "/cmr/device") {
+    const ids = `${"ab".repeat(32)}/${"bc".repeat(32)}`;
+    return { properties: { ids }, expected: `ids=${ids}` };
+  }
   if (menu === "/cmr/vlan")
     return {
       properties: { "port-labels": "ether1", "vlan-ids": "12", disabled: true },
@@ -431,7 +433,9 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/ip/smb/shares" ||
       menu === "/ip/reverse-proxy"
         ? `${check} and !dynamic`
-        : check,
+        : menu === "/cmr/device"
+          ? `${check} and (!ids or ${expected} )`
+          : check,
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
@@ -6236,6 +6240,42 @@ test("CMR preserves an unset VLAN role without assigning a new one", async () =>
     await run(resetTool, { menu, id, properties, confirm_target: plan.confirm_target }),
   ).toContain("verified");
 });
+test("CMR single-ID creation checks controller identity presence without returning it", async () => {
+  const menu = "/cmr/device",
+    ids = "ab".repeat(32);
+  const add = (copy = false) =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: copy ? { ids, "copy-from": "*A" } : { ids },
+    });
+  command.mockResolvedValueOnce("false").mockRejectedValueOnce(new Error("unavailable"));
+  expect(await add()).toContain("remote/local");
+  expect(await add(true)).toContain("remote/local");
+  const probe = ":put ([:len [:tostr [/cmr get local-id]]] = 128)";
+  expect(command.mock.calls.map(([text]) => text)).toEqual([probe, probe]);
+  command.mockResolvedValueOnce("true").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await add()).toContain("verified *F");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(`/cmr device add ids=${ids}`);
+});
+
+test("CMR rejects a replacement identity before applying other edits", async () => {
+  const menu = "/cmr/device",
+    ids = `${"ab".repeat(32)}/${"de".repeat(32)}`;
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { ids, comment: "change" },
+    }),
+  ).toContain("exact identity pair");
+  expect(command.mock.calls.map(([text]) => text)).toEqual([
+    `/cmr device print count-only where .id=*A and (!ids or ids=${ids} )`,
+  ]);
+});
+
 test("CMR rejects pending devices, conflicting node references and incomplete new links", async () => {
   const menu = "/cmr/device",
     id = "*A",

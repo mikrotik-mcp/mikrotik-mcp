@@ -8410,6 +8410,15 @@ export const routerConfigTools: ToolModule = [
           if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
             return "Error: Duplicate or inaccessible Netinstall target.";
         }
+      } else if (menu === "/cmr/device" && typeof changes.ids === "string") {
+        // RouterOS advertises ids on set but rejects replacing an assigned pair.
+        const match = new Cmd(`${path} print count-only where`)
+          .set(".id", id)
+          .raw("and (!ids or")
+          .set("ids", changes.ids)
+          .raw(")");
+        if ((await executeMikrotikCommand(match.build(), ctx)).trim() !== "1")
+          return "Error: Check the CMR row. Omit ids on an assigned device or repeat its exact identity pair.";
       } else if (
         menu === "/certificate/scep-server/ra" &&
         typeof changes["on-smart-card"] === "boolean" &&
@@ -8931,6 +8940,12 @@ export const routerConfigTools: ToolModule = [
         return "Error: Supply the managed device for the copy.";
       if (source && menu === "/cmr/device" && !String(changes.ids ?? "").trim())
         return "Error: Supply the managed device identities in ids for the copy.";
+      if (menu === "/cmr/device" && typeof changes.ids === "string" && !changes.ids.includes("/")) {
+        // A single remote ID depends on the controller identity. Never transfer local-id.
+        const check = ":put ([:len [:tostr [/cmr get local-id]]] = 128)";
+        if ((await executeMikrotikCommand(check, ctx).catch(() => "")).trim() !== "true")
+          return "Error: Cannot verify the controller local-id. Supply the remote/local pair of 64-digit public IDs in ids. Never supply the controller secret here.";
+      }
       if (source && (menu === "/certificate/scep-server" || menu === "/ip/reverse-proxy")) {
         const key = menu === "/certificate/scep-server" ? "path" : "sni";
         const value = changes[key];
