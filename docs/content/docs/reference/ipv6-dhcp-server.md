@@ -167,16 +167,16 @@ Permanently deletes an IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding re
 Defines a named custom IPv6 DHCPv6 option (`/ipv6 dhcp-server option add`) by numeric option code and value. Use to configure vendor-specific or non-standard DHCPv6 options that can then be referenced by name in create_ipv6_dhcp_server via the `dhcp_option` field. For viewing existing options use list_ipv6_dhcp_options; to delete one use remove_ipv6_dhcp_option. Returns the created option's detail or a completion notice.
 
 Argument notes:
-code: numeric DHCPv6 option code (e.g. 23 for DNS recursive name server).
-value: option value; use '0x...' prefix for raw hex encoding.
+code: 1..65535 (e.g. 23 for DNS servers). Omit only when copying to inherit the source code.
+value: use '0x...' for raw hex. Pass an empty string to clear a copied value.
 
-| Parameter   | Required | Definition                                                                                                                                                           |
-| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `name`      | Yes      | `{"type":"string","minLength":1}`                                                                                                                                    |
-| `code`      | Yes      | Numeric DHCPv6 option code `{"type":"integer","minimum":1,"maximum":65535}`                                                                                          |
-| `value`     | No       | Option value (use '0x...' for raw hex) `{"type":"string"}`                                                                                                           |
-| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| Parameter   | Required | Definition                                                                                                                                                                            |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                  |
+| `name`      | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                     |
+| `code`      | No       | Use 1..65535 in decimal, scaled or hex notation. Required unless copying. `{"anyOf":[{"type":"integer","minimum":1,"maximum":65535},{"type":"string","minLength":1,"maxLength":64}]}` |
+| `value`     | No       | Option value (use '0x...' for raw hex) `{"type":"string"}`                                                                                                                            |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                                   |
 
 ## list_ipv6_dhcp_options
 
@@ -194,6 +194,6 @@ Lists all named custom IPv6 DHCPv6 option definitions (`/ipv6 dhcp-server option
 
 Permanently deletes a named custom IPv6 DHCPv6 option definition (`/ipv6 dhcp-server option remove`) after confirming it exists. Note: removing an option that is still referenced by an active server's `dhcp_option` list will affect that server's advertised options. For listing existing options use list_ipv6_dhcp_options; to add options use add_ipv6_dhcp_option. Returns a success or not-found message.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}` |

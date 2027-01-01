@@ -125,6 +125,7 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
   if ("common_name" in shape && "pem" in shape) input.common_name = "fixture.test";
   if ("radsec_timeout" in shape && "address" in input)
     Object.assign(input, { address: "192.0.2.1", service: "login", secret: "fixture-secret" });
+  if ("code" in shape && "value" in shape && "copy_from" in shape) input.code = 23;
   if ("ra_interval" in shape) input.mtu = 1400;
   else if ("comment" in shape) input.comment = "coverage-contract";
   if ("eap_methods" in input && "anonymous_identity" in shape) input.eap_methods = "eap-peap";

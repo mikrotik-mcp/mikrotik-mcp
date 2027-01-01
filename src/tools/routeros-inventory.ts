@@ -22,7 +22,8 @@ import {
   missingPoolFields,
   missingAddressFields,
   isDhcpServiceMenu,
-  dhcpServerTables,
+  dhcpRowTables,
+  dhcpMenuError,
   modbusTimingFields,
   isRouterOS7172,
   ripAfi,
@@ -51,10 +52,13 @@ import {
   namedReferenceCondition,
   jobScriptCondition,
   sharedLeaseCondition,
+  matcherReferences,
 } from "./_row-operation";
 import {
   inventoryItemName,
   dhcpNetworkPrefix,
+  dhcpCodeFields,
+  dhcpCodeNumber,
   dhcpAddressList,
   accountingStatus,
   validDhcpStatus,
@@ -914,7 +918,7 @@ export const inventoryTools: ToolModule = [
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
       const dhcpService = isDhcpServiceMenu(a.menu);
-      const dhcpTable = dhcpServerTables.has(a.menu);
+      const dhcpTable = dhcpRowTables.has(a.menu);
       const addressTable =
         dhcpService ||
         dhcpTable ||
@@ -950,8 +954,8 @@ export const inventoryTools: ToolModule = [
         a.menu === "/interface/bridge"
           ? await routerOSVersion(ctx.device)
           : null;
-      if (version?.major === 6 && a.menu === "/ip/dhcp-server/matcher")
-        return "Error: RouterOS 6 has no DHCP matcher menu.";
+      const unavailable = dhcpMenuError(a.menu, version);
+      if (unavailable) return unavailable;
       const advertisements = a.menu === "/routing/bgp/advertisements";
       const destinationWarning =
         "RouterOS converts numeric BGP destinations to times. Use list_bgp_advertisements with detail=true for the original dst.";
@@ -1218,11 +1222,25 @@ export const inventoryTools: ToolModule = [
       const dhcpLists = ["gateway", "dns-server", "wins-server", "ntp-server", "caps-manager"];
       const filters: z.infer<typeof tableFilter>[] = [];
       for (const filter of a.filters ?? []) {
-        if (!supportsTableFilter(a.menu, filter, matchAny))
+        if (!supportsTableFilter(a.menu, filter, matchAny)) {
+          if (filter.field === "code" && dhcpCodeFields[a.menu])
+            return `Error: ${dhcpCodeFields[a.menu].code.description}`;
+          if (filter.field === "matching-type" && a.menu === "/ip/dhcp-server/matcher")
+            return "Error: Use exact or substring.";
           return ["iaid", "custom-iana-id", "custom-iapd-id"].includes(filter.field)
             ? "Error: Use a 32-bit DHCPv6 identifier for comparisons."
             : "Error: Use simple flag values for boolean fields and AND for AH or ESP.";
+        }
         const { field, value } = filter;
+        if (
+          field === "code" &&
+          typeof value === "string" &&
+          dhcpCodeFields[a.menu] &&
+          !["~", "in", "contains"].includes(filter.operator ?? "=")
+        ) {
+          filters.push({ ...filter, value: String(dhcpCodeNumber(value)) });
+          continue;
+        }
         if (a.menu === "/ip/dhcp-server/network" && typeof value === "string") {
           if (field === "address" && ["=", "!="].includes(filter.operator ?? "=")) {
             const prefix = dhcpNetworkPrefix(value);
@@ -1528,6 +1546,16 @@ export const inventoryTools: ToolModule = [
               (field === "interface" || field === "actual-interface" || field === "vrf")))
         )
           return referenceCondition(field, value, operator);
+        if (
+          a.menu === "/ip/dhcp-server/matcher" &&
+          (operator === "=" || operator === "!=") &&
+          (field === "server" || field === "option-set" || field === "address-pool")
+        ) {
+          const [path, keyword] = matcherReferences[field];
+          // RouterOS stores server=all and option-set=none as absent references.
+          const target = value === keyword && field !== "address-pool" ? "" : value;
+          return namedReferenceCondition(path, field, target, true, operator);
+        }
         if (a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all") {
           if (operator === "=") return sharedLeaseCondition;
           if (operator === "!=") return `!${sharedLeaseCondition}`;

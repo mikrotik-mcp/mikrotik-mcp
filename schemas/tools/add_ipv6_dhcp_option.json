@@ -13,10 +13,19 @@
       "minLength": 1
     },
     "code": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "description": "Numeric DHCPv6 option code"
+      "description": "Use 1..65535 in decimal, scaled or hex notation. Required unless copying.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      ]
     },
     "value": {
       "description": "Option value (use '0x...' for raw hex)",
@@ -26,5 +35,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "code"]
+  "required": ["name"]
 }

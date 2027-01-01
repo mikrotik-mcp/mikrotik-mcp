@@ -60,7 +60,17 @@ export function isDhcpServiceMenu(menu: string) {
   return /^\/ip(?:v6)?\/dhcp-(?:client|relay|server)$/.test(menu);
 }
 
-export const dhcpServerTables = new Set([
+/** Avoid sending commands to missing DHCP submenus on older routers. */
+export function dhcpMenuError(menu: string, version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  if (version?.major === 6 && menu === "/ip/dhcp-server/matcher")
+    return "Error: RouterOS 6 has no DHCP matcher menu.";
+  if (isRouterOS6Or7172(version) && menu === "/ipv6/dhcp-relay/option")
+    return "Error: This RouterOS version has no DHCPv6 relay option menu.";
+}
+export const dhcpRowTables = new Set([
+  "/ip/dhcp-client/option",
+  "/ipv6/dhcp-client/option",
+  "/ipv6/dhcp-relay/option",
   "/ip/dhcp-server/network",
   "/ip/dhcp-server/lease",
   "/ip/dhcp-server/option",
@@ -175,7 +185,7 @@ export function missingAddressFields(
 /** Keep stable IDs first. On v6 get includes disabled and dynamic flags omitted by as-value. */
 export async function printWithRowIds(read: string, ctx: { device?: string }) {
   const match =
-    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server binding)) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
+    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server (?:binding|option))) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
       read,
     );
   if (!match || !(await isRouterOS6(ctx))) return read;

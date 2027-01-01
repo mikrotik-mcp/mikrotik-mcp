@@ -355,6 +355,34 @@ export function scaledInteger(min: number, max: number | bigint, unit?: "bps" | 
     .describe(hint);
 }
 
+const dhcp4Codes = { hostname: 12, "vendor-specific": 43, "vendor-class-id": 60, "client-id": 61 };
+const dhcp4Number = scaledInteger(1, 254);
+const dhcpServerCode = dhcp4Number
+  .or(z.literal("vendor-specific"))
+  .describe("Use 1..254 or vendor-specific (43).");
+export const dhcp6OptionCode = scaledInteger(1, 65535);
+export const dhcpCodeFields: Readonly<Record<string, { code: z.ZodType }>> = {
+  "/ip/dhcp-client/option": {
+    code: dhcp4Number
+      .or(z.enum(Object.keys(dhcp4Codes)))
+      .describe(
+        "Use 1..254, hostname (12), vendor-specific (43), vendor-class-id (60) or client-id (61).",
+      ),
+  },
+  "/ip/dhcp-server/option": { code: dhcpServerCode },
+  "/ip/dhcp-server/matcher": { code: dhcpServerCode },
+  "/ipv6/dhcp-client/option": { code: dhcp6OptionCode },
+  "/ipv6/dhcp-server/option": { code: dhcp6OptionCode },
+  "/ipv6/dhcp-relay/option": { code: dhcp6OptionCode },
+};
+
+/** Use decimal on the wire. RouterOS 6 rejects option names and 7.17.2 misses quoted hex in find. */
+export function dhcpCodeNumber(code: string | number) {
+  return Object.hasOwn(dhcp4Codes, code)
+    ? dhcp4Codes[code as keyof typeof dhcp4Codes]
+    : Number(scaledValue(String(code)));
+}
+
 export const ipv4Netmask = z
   .ipv4()
   .refine(
@@ -474,6 +502,14 @@ export function supportsTableFilter(
 ) {
   const protocol = menu === "/ip/ipsec/installed-sa" && (field === "AH" || field === "ESP");
   if (protocol && matchAny) return false;
+  if (
+    field === "code" &&
+    dhcpCodeFields[menu] &&
+    !["~", "in", "contains"].includes(operator ?? "=")
+  )
+    return dhcpCodeFields[menu].code.safeParse(value).success;
+  if (menu === "/ip/dhcp-server/matcher" && field === "matching-type" && operator !== "~")
+    return value === "exact" || value === "substring";
   // RouterOS can wrap 4294967296 to zero and select the wrong association.
   if (typeof value === "string" && operator !== "~") {
     if (field === "iaid") return dhcpIaid.safeParse(value).success;

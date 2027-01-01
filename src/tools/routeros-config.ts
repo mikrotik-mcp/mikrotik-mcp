@@ -387,6 +387,8 @@ import {
   dhcpIaid,
   dhcpCustomId,
   dhcpNetworkMask,
+  dhcpCodeFields,
+  dhcpCodeNumber,
   dhcpAddressList,
   dhcpSubnet,
   scaledInteger,
@@ -411,7 +413,8 @@ import {
   isRouterOS6Or7172,
   missingAddressFields,
   isDhcpServiceMenu,
-  dhcpServerTables,
+  dhcpRowTables,
+  dhcpMenuError,
   modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
@@ -458,6 +461,8 @@ import {
 import { listEntryError, listResetCheck } from "./_address-list";
 import {
   resolveNextPool,
+  matcherReferences,
+  matcherReference,
   resolveSingleRowId,
   nextPoolError,
   peerHintWrite,
@@ -552,6 +557,11 @@ function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    ...(dhcpCodeFields[menu] && { code: dhcpCodeFields[menu].code.description }),
+    ...(menu === "/ip/dhcp-server/matcher" && {
+      matcher:
+        "Use exact or substring, text or 0x followed by whole bytes, and exact reference names or stable IDs.",
+    }),
     ...(menu === "/routing/bgp/vpn" && {
       vpn: "Use exact VRF and instance names. Before RouterOS 7.20 omit instance and optionally supply import.router-id as IPv4 or an exact routing ID name.",
     }),
@@ -1551,7 +1561,6 @@ const radioChannelTime = scalarText(
 );
 const scaledUint32 = scaledInteger(0, 4294967295);
 const distanceField = scaledInteger(1, 255);
-const dhcpOptionCode = { code: scaledInteger(1, 65535) };
 const missingOn7172: Readonly<Record<string, readonly string[]>> = {
   "/console/settings": ["tab-width"],
   "/interface/lte/settings": ["link-recovery-timer"],
@@ -1706,9 +1715,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "next-server": z.ipv4().describe("IPv4 address of the boot server."),
     "cmr-server": z.ipv4().describe("IPv4 address of the CMR server."),
   },
-  "/ipv6/dhcp-client/option": dhcpOptionCode,
-  "/ipv6/dhcp-server/option": dhcpOptionCode,
-  "/ipv6/dhcp-relay/option": dhcpOptionCode,
+  ...dhcpCodeFields,
   "/ipv6/dhcp-server/binding": {
     iaid: dhcpIaid.describe("Use a decimal or hexadecimal 32-bit IAID."),
   },
@@ -4254,6 +4261,16 @@ async function applyFields(
   reset = false,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (dhcpCodeFields[menu]) {
+    if (changes.name !== undefined && !String(changes.name).trim())
+      return "Error: Supply a nonempty DHCP option or matcher name.";
+    if (menu === "/ip/dhcp-server/matcher" && changes.value !== undefined) {
+      const value = String(changes.value);
+      // RouterOS accepts malformed hex but saves an empty matcher.
+      if (!value || (value.startsWith("0x") && !/^0x(?:[a-fA-F0-9]{2})+$/.test(value)))
+        return "Error: Use nonempty matcher text or 0x followed by whole hexadecimal bytes.";
+    }
+  }
   if (menu === "/user-manager/user/group") {
     const error = normalizeGroupMethods(changes, await legacyManagerGroups(ctx.device), !!row);
     if (error) return error;
@@ -4261,12 +4278,12 @@ async function applyFields(
   if (
     menu === "/ipv6/address" ||
     isDhcpServiceMenu(menu) ||
-    dhcpServerTables.has(menu) ||
+    dhcpRowTables.has(menu) ||
     menu === "/ipv6/dhcp-server/binding"
   ) {
     const version = await routerOSVersion(ctx.device);
-    if (version?.major === 6 && menu === "/ip/dhcp-server/matcher")
-      return "Error: RouterOS 6 has no DHCP matcher menu.";
+    const unavailable = dhcpMenuError(menu, version);
+    if (unavailable) return unavailable;
     if (reset && version?.major === 6 && menu === "/ip/dhcp-client")
       return "Error: RouterOS 6 has no DHCP client reset. Use set_dhcp_client.";
     const unsupported = missingAddressFields(menu, version).find(
@@ -4547,6 +4564,21 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      if (key === "code" && dhcpCodeFields[menu]) {
+        cmd.set(key, dhcpCodeNumber(scalar));
+        continue;
+      }
+      if (menu === "/ip/dhcp-server/matcher" && Object.hasOwn(matcherReferences, key)) {
+        const ref = await matcherReference(
+          ctx,
+          key as keyof typeof matcherReferences,
+          String(scalar),
+        );
+        if (!ref)
+          return `Error: Supply an exact, unambiguous ${key} or its stable ID. A row can shadow a reserved name.`;
+        cmd.set(key, ref);
+        continue;
+      }
       if (menu === isisTemplate && key === "interfaces") continue;
       if (
         key === "interfaces" &&
@@ -8768,6 +8800,11 @@ export const routerConfigTools: ToolModule = [
       }
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
+      if (dhcpCodeFields[menu] && !changes["copy-from"]) {
+        for (const field of requiredOnCreate[menu]?.split(" ") ?? []) {
+          if (changes[field] === undefined) return `Error: Supply ${field} for ${menu}.`;
+        }
+      }
       const verifyOverrides = await prepareWifiOverrides(ctx, path, "add", changes);
       if (typeof verifyOverrides === "string") return verifyOverrides;
       if (Object.hasOwn(cmrResetWarnings, menu) && !changes["copy-from"]) {

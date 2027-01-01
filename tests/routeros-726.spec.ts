@@ -1027,7 +1027,7 @@ test.each([
   ["/ip/dhcp-server/network", "netmask", "255.255.128.0", "255.0.255.0"],
   ["/ipv6/dhcp-client", "custom-iana-id", "0xFFFFFFFF", "0x100000000"],
   ["/ipv6/dhcp-server", "preference", "255", "256"],
-  ["/ipv6/dhcp-client/option", "code", "0xAA", "0"],
+  ["/ipv6/dhcp-client/option", "code", "170", "0"],
   ["/ipv6/dhcp-server/binding", "iaid", "0x11", "-1"],
   ["/ipv6/dhcp-server", "route-distance", "1", "0"],
   ["/mpls/traffic-eng/path", "setup-priority", "7", "8"],
@@ -3879,6 +3879,149 @@ test("DHCP subnet creation requires an aligned prefix and reads back the new ID"
   ).toBe("list_dhcp_networks");
 });
 
+test.each([
+  ["/ip/dhcp-client/option", "hostname", 12],
+  ["/ip/dhcp-client/option", "client-id", 61],
+  ["/ip/dhcp-client/option", "vendor-class-id", 60],
+  ["/ip/dhcp-server/option", "vendor-specific", 43],
+  ["/ip/dhcp-server/matcher", "vendor-specific", 43],
+  ["/ipv6/dhcp-client/option", "0xAA", 170],
+  ["/ipv6/dhcp-server/option", "0XFFFF", 65535],
+  ["/ipv6/dhcp-relay/option", "1.5k", 1500],
+] as const)("%s normalizes %s for writes, filters and discovery", async (menu, value, code) => {
+  const field = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { menu, operation: "set", field: "code" })),
+  ).fields[0];
+  expect(JSON.stringify(field)).toContain(menu.startsWith("/ipv6") ? "65535" : "254");
+  const edit = (v: string | number) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { code: v },
+    });
+  for (const invalid of ["host", "23.7", 0, menu.startsWith("/ipv6") ? 65536 : 255]) {
+    expect(await edit(invalid)).toContain("Error: code");
+    expect(await run("read_routeros_table", { menu, where: `code=${invalid}` })).toContain(
+      "Error:",
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+  expect(await edit(value)).toContain("Edit accepted");
+  expect(command.mock.calls.some(([s]) => s.includes(`code=${code}`))).toBe(true);
+  command.mockClear();
+  await run("read_routeros_table", { menu, where: `code=${value}`, count_only: true });
+  expect(command.mock.calls[0]?.[0]).toContain(`code="${code}"`);
+});
+
+test("matcher writes reject empty or malformed hex, abbreviations and shadowed keywords", async () => {
+  const menu = "/ip/dhcp-server/matcher";
+  const edit = (properties: Record<string, string>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  for (const value of ["", "0x", "0x1", "0x0g", "0x0001'text'"])
+    expect(await edit({ value })).toContain("whole hexadecimal bytes");
+  expect(await edit({ code: "vendor-class-id" })).toContain("Error: code");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "lab", code: 60 },
+    }),
+  ).toContain("Supply server");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await edit({ server: "br" })).toContain("unambiguous");
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/ip dhcp-server find where name=br]");
+  expect(await edit({ "option-set": "none" })).toContain("unambiguous");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/ip dhcp-server option sets print count-only where name=none",
+  );
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*A").mockResolvedValueOnce("*B");
+  expect(
+    await edit({
+      server: "branch",
+      "option-set": "*A",
+      "address-pool": "staff",
+      value: "0x4c4142",
+    }),
+  ).toContain("Edit accepted");
+  expect(
+    command.mock.calls.some(([s]) =>
+      s.includes("server=*F option-set=*A address-pool=*B value=0x4c4142"),
+    ),
+  ).toBe(true);
+});
+
+test("matcher default references and absent relay option menus use the target dialect", async () => {
+  const menu = "/ip/dhcp-server/matcher";
+  version.minor = 17;
+  version.patch = 2;
+  const relay = "/ipv6/dhcp-relay/option";
+  expect(
+    await run("add_routeros_item", {
+      menu: relay,
+      confirm_menu: relay,
+      properties: { name: "test", code: 79 },
+    }),
+  ).toContain("no DHCPv6 relay option");
+  expect(await run("read_routeros_table", { menu: relay, fields: ["name"] })).toContain(
+    "no DHCPv6 relay option",
+  );
+  expect(await run("read_routeros_table", { menu, where: "matching-type=sub" })).toContain(
+    "Error:",
+  );
+  expect(command).not.toHaveBeenCalled();
+  await run("read_routeros_table", {
+    menu,
+    where: "server=all and option-set!=none and address-pool=static-only",
+    count_only: true,
+  });
+  const request = command.mock.calls[0]?.[0];
+  expect(request).toContain('[:tostr $"server"]=""');
+  expect(request).toContain('[:tostr $"option-set"]!=""');
+  expect(request).toContain('[:tostr $"address-pool"]="static-only"');
+});
+
+test("DHCPv6 options distinguish inherited and cleared values and verify the returned ID on v6", async () => {
+  const tool = "add_ipv6_dhcp_option",
+    name = "test";
+  expect(await run(tool, { name })).toContain("code or copy_from");
+  await expect(run(tool, { name, code: "1.2" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(tool, { name, copy_from: "*A", value: "" })).toContain("verified *F");
+  expect(command.mock.calls[1]?.[0]).toContain('name=test value="" copy-from=*A');
+  command.mockClear();
+  try {
+    version.major = 6;
+    command.mockResolvedValueOnce("*D").mockResolvedValueOnce("*D name=test code=65535");
+    expect(await run(tool, { name, code: "0xffff" })).toContain("success");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      ":put [/ipv6 dhcp-server option add name=test code=65535]",
+    );
+    expect(command.mock.calls[1]?.[0]).toContain(
+      'as-value where .id=*D and name="test" and code=65535',
+    );
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("DHCPv6 option listing treats punctuation literally and deletion pins one ID", async () => {
+  await run("list_ipv6_dhcp_options", { name_filter: "lab." });
+  expect(command.mock.calls[0]?.[0]).toContain('[:find $"name" "lab."]');
+  command.mockClear();
+  const remove = () => run("remove_ipv6_dhcp_option", { name: "lab" });
+  command.mockResolvedValueOnce("*A;*B");
+  expect(await remove()).toContain("not uniquely identified");
+  expect(command).toHaveBeenCalledOnce();
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await remove()).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toBe("/ipv6 dhcp-server option remove numbers=*A");
+  expect(command.mock.calls[3]?.[0]).toBe("/ipv6 dhcp-server option print count-only where .id=*A");
+});
 test("DHCP network filters preserve order and compare complete IP addresses", async () => {
   const menu = "/ip/dhcp-server/network";
   await run("read_routeros_table", {

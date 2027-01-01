@@ -420,6 +420,7 @@ function fixture(name: string) {
     input.numbers = "*F";
     delete input.interface;
   }
+  if (name === "add_ipv6_dhcp_option") input.code = 23;
   if (name === "add_ipv6_dhcp_binding") input.iaid = 0;
   if (name === "add_ipv6_dhcp_relay") input.dhcp_server = "2001:db8::1";
   if (name === "add_ipv6_address") input.address = "2001:db8::1/64";
@@ -654,6 +655,7 @@ update_script update_wireguard_peer
     [
       "remove_ip_dhcp_relay",
       "remove_ipv6_dhcp_relay",
+      "remove_ipv6_dhcp_option",
       "remove_dhcp_server",
       "remove_ipv6_dhcp_server",
     ].includes(name)

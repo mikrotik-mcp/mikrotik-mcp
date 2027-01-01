@@ -2918,6 +2918,36 @@ When copying a network, omit a list to inherit it or pass `[]` to clear it. An e
 
 Use `read_routeros_table` on `/ipv6/dhcp-client` to check `custom-iana-id` for addresses and `custom-iapd-id` for delegated prefixes. These columns show the configured overrides. To check what the server received, select `iaid`, `ia-type`, `address` and `status` on [DHCPv6 bindings](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/binding/). RouterOS 6 supports prefix delegation only. Omit `ia-type` on that version. The filter `iaid=0xffffffff` matches `4294967295` even on older releases. Values above this limit can wrap to zero on the router, so the tool rejects them. For a specific client, supply both `duid` and `iaid` to `list_ipv6_dhcp_bindings`.
 
+## Send and match DHCP options
+
+Use `add_routeros_item` and `edit_routeros_item` for IPv4 options. Use `describe_routeros_fields` with `field="code"` to check the code range before a write. The same names and numeric formats work in exact `read_routeros_table` filters.
+
+| Menu                                                                                                                                                                                                                                                            | Accepted code                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [IPv4 client](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/option/)                                                                                                                                                                            | 1–254, `hostname` (12), `vendor-specific` (43), `vendor-class-id` (60), `client-id` (61) |
+| [IPv4 server](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/option/) and [matcher](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/matcher/)                                                                                      | 1–254 or `vendor-specific` (43)                                                          |
+| DHCPv6 [client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/option/), [server](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/option/) and [relay](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-relay/option/) | 1–65535                                                                                  |
+
+Codes must resolve to whole numbers. For example, `0x2b` and `0.043k` both send 43. The tools convert names and numbers to decimal before comparing them. This also works on RouterOS 6, which rejects named codes, and on 7.17.2, where some quoted filters silently miss rows. RouterOS 6 lacks the matcher menu. The DHCPv6 relay option menu is unavailable on 6.49.18 and 7.17.2.
+
+For a client option, `{"name":"lab-class","code":"vendor-class-id","value":"'LAB568'"}` sends the text inside the single quotes when you include `lab-class` in the client's `dhcp_options`. The corresponding server matcher uses code 60. Start with a disabled rule and replace the example server and pool with exact names or stable IDs.
+
+```json
+{
+  "name": "lab-pool",
+  "server": "branch",
+  "address-pool": "staff",
+  "code": 60,
+  "value": "0x4c4142353638",
+  "matching-type": "exact",
+  "disabled": true
+}
+```
+
+A matcher accepts plain text or whole bytes after `0x`. The example matches `LAB568`. Set `matching-type` to `substring` to match `PREFIX-LAB568` as well. If a server, pool or option set has the reserved name `all`, `static-only` or `none`, use its stable ID to select the actual row. In filters, `server=all` and `option-set=none` include the respective empty references.
+
+For `add_ipv6_dhcp_option`, supply a name and a code. With `copy_from`, omit the code to inherit it. Omit `value` to keep the original bytes or pass `""` to clear them. Use `list_ipv6_dhcp_options` for a literal name substring. Check existing server references before removing an option.
+
 ## Renew a DHCP client or reserve a lease
 
 For [IPv4 renewal](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/renew/), call `renew_dhcp_client` with either the exact `interface` or one stable `numbers` ID from `list_dhcp_clients`. Set `release=true` only when the client should give up its address and request a new lease. For IPv6, use `renew_ipv6_dhcp_client` or `release_ipv6_dhcp_client` with `client_id` set to the interface name or stable ID. A release can interrupt management access. Check for `bound` after the request.

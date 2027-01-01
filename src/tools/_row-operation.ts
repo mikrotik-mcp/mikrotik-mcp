@@ -145,8 +145,21 @@ export function listCondition(
 
 /** Resolve the pinned row's current name on builds where an ID comparison silently misses references. */
 export function namedReferenceCondition(
-  menu: "/ip pool" | "/ipv6 pool" | "/interface",
-  field: "pool" | "next-pool" | "address-pool" | "interface" | "group-authority" | "group-master",
+  menu:
+    | "/ip pool"
+    | "/ipv6 pool"
+    | "/interface"
+    | "/ip dhcp-server"
+    | "/ip dhcp-server option sets",
+  field:
+    | "pool"
+    | "next-pool"
+    | "address-pool"
+    | "interface"
+    | "group-authority"
+    | "group-master"
+    | "server"
+    | "option-set",
   value: string,
   legacy: boolean,
   operator: "=" | "!=" = "=",
@@ -372,6 +385,8 @@ export async function resolveSingleRowId(
     | "/ip dhcp-client"
     | "/ipv6 dhcp-client"
     | "/ipv6 dhcp-server binding"
+    | "/ipv6 dhcp-server option"
+    | "/ip dhcp-server option sets"
     | "/ip address"
     | "/ipv6 address"
     | "/ipv6 nd"
@@ -416,6 +431,27 @@ export async function resolveSingleRowId(
   if (!id?.startsWith("*") || (numbers && id.toLowerCase() !== numbers.toLowerCase()))
     return undefined;
   return id;
+}
+
+/** Matcher keywords can be shadowed by real names. Resolve references before the write. */
+export const matcherReferences = {
+  server: ["/ip dhcp-server", "all"],
+  "address-pool": ["/ip pool", "static-only"],
+  "option-set": ["/ip dhcp-server option sets", "none"],
+} as const;
+
+export async function matcherReference(
+  ctx: ToolContext,
+  key: keyof typeof matcherReferences,
+  value: string,
+) {
+  const [menu, keyword] = matcherReferences[key];
+  if (value === keyword) {
+    const count = new Cmd(`${menu} print count-only where`).set("name", keyword);
+    return (await executeMikrotikCommand(count.build(), ctx)).trim() === "0" ? keyword : undefined;
+  }
+  const byId = rowId.safeParse(value).success;
+  return resolveSingleRowId(menu, "name", byId ? undefined : value, byId ? value : undefined, ctx);
 }
 
 /** Pin chained pools by ID. A real pool named "none" shadows the CLI clear value. */

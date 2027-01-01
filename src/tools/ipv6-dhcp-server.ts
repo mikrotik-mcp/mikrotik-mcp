@@ -6,6 +6,8 @@ import { resolveSingleRowId, rowId } from "./_row-operation";
 import { printDhcpService, dhcpServerInput, printDhcp, dhcpPrintInput } from "./_terse";
 import {
   dhcpIaid,
+  dhcp6OptionCode,
+  dhcpCodeNumber,
   dhcpDuid,
   dhcpIaType,
   dhcpBindingAddress,
@@ -17,7 +19,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { yesno, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 export const ipv6DhcpServerTools: ToolModule = [
   // ── Server ────────────────────────────────────────────────────────────────
@@ -352,33 +354,32 @@ export const ipv6DhcpServerTools: ToolModule = [
       "For viewing existing options use list_ipv6_dhcp_options; to delete one use remove_ipv6_dhcp_option. " +
       "Returns the created option's detail or a completion notice.\n\n" +
       "Argument notes:\n" +
-      "    code: numeric DHCPv6 option code (e.g. 23 for DNS recursive name server).\n" +
-      "    value: option value; use '0x...' prefix for raw hex encoding.",
+      "    code: 1..65535 (e.g. 23 for DNS servers). Omit only when copying to inherit the source code.\n" +
+      "    value: use '0x...' for raw hex. Pass an empty string to clear a copied value.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       name: z.string().trim().min(1),
-      code: z.number().int().min(1).max(65535).describe("Numeric DHCPv6 option code"),
+      code: dhcp6OptionCode
+        .optional()
+        .describe("Use 1..65535 in decimal, scaled or hex notation. Required unless copying."),
       value: z.string().optional().describe("Option value (use '0x...' for raw hex)"),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding DHCPv6 option: name=${a.name}, code=${a.code}`);
-      const cmd = new Cmd("/ipv6 dhcp-server option add")
-        .set("name", a.name)
-        .set("code", a.code)
-        .opt("value", a.value)
-        .opt("comment", a.comment);
-      if (a.copy_from) return addVerifiedRow("/ipv6 dhcp-server option", cmd, ctx, a);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add DHCPv6 option: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 dhcp-server option print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `DHCPv6 option added successfully:\n\n${details}`
-        : "DHCPv6 option addition completed but unable to verify.";
+      if (a.code === undefined && !a.copy_from)
+        return "Error: Supply a DHCPv6 option code or copy_from.";
+      const path = "/ipv6 dhcp-server option";
+      const code = a.code === undefined ? undefined : dhcpCodeNumber(a.code);
+      const cmd = new Cmd(`${path} add`).set("name", a.name).opt("code", code);
+      if (a.value !== undefined) cmd.set("value", a.value);
+      cmd.opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow(path, cmd, ctx, a);
+      return addWithDetails(path, cmd, "DHCPv6 option", ctx, (check) => {
+        check
+          .raw(`and name=${quoted(a.name)}`)
+          .raw("and")
+          .set("code", code!);
+      });
     },
   }),
 
@@ -394,13 +395,11 @@ export const ipv6DhcpServerTools: ToolModule = [
     inputSchema: { name_filter: z.string().optional() },
     async handler(a, ctx) {
       ctx.info("Listing DHCPv6 options");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server option print${whereClause(filters)}`,
-        ctx,
-      );
+      const cmd = new Cmd("/ipv6 dhcp-server option print");
+      if (a.name_filter)
+        cmd.raw(`where ([:typeof [:find $"name" ${quoted(a.name_filter)}]]="num")`);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Unable to read DHCPv6 options.";
       return isEmpty(result)
         ? "No DHCPv6 options found matching the criteria."
         : `DHCPV6 OPTIONS:\n\n${result}`;
@@ -416,20 +415,17 @@ export const ipv6DhcpServerTools: ToolModule = [
       "Note: removing an option that is still referenced by an active server's `dhcp_option` list will affect that server's advertised options. " +
       "For listing existing options use list_ipv6_dhcp_options; to add options use add_ipv6_dhcp_option. " +
       "Returns a success or not-found message.",
-    inputSchema: { name: z.string() },
+    inputSchema: { name: z.string().min(1) },
     async handler(a, ctx) {
-      ctx.info(`Removing DHCPv6 option: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/ipv6 dhcp-server option print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `DHCPv6 option '${a.name}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server option remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove DHCPv6 option: ${result}`;
+      const path = "/ipv6 dhcp-server option";
+      const id = await resolveSingleRowId(path, "name", a.name, undefined, ctx);
+      if (!id) return "Error: DHCPv6 option not found or not uniquely identified.";
+      const remove = new Cmd(`${path} remove`).set("numbers", id);
+      const result = await executeMikrotikCommand(remove.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected DHCPv6 option removal.";
+      const check = new Cmd(`${path} print count-only where`).set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: DHCPv6 option removal unconfirmed. Inspect the option list before retrying.";
       return `DHCPv6 option '${a.name}' removed successfully.`;
     },
   }),

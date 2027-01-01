@@ -95,6 +95,13 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (spec === rowAddFields[menu] && /^\/ip(?:v6)?\/dhcp-(client|server|relay)\/option$/.test(menu))
+    return { properties: { name: "lab", code: 23 }, expected: "name=lab code=23" };
+  if (spec === rowAddFields[menu] && menu === "/ip/dhcp-server/matcher")
+    return {
+      properties: { name: "lab", server: "all", code: 60, value: "test", "matching-type": "exact" },
+      expected: "name=lab server=all code=60 value=test matching-type=exact",
+    };
   if (menu === "/routing/bgp/vpn" && spec === rowAddFields[menu])
     return {
       properties: {
@@ -1131,6 +1138,7 @@ test("all creation menus discover their own fields and check the returned stable
               : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
+    if (menu === "/ip/dhcp-server/matcher") command.mockResolvedValueOnce("0");
     if (menu === "/routing/bgp/evpn") command.mockResolvedValueOnce("1");
     if (menu === "/routing/bgp/vpn") command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
@@ -1155,6 +1163,9 @@ test("all creation menus discover their own fields and check the returned stable
     );
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
+      ...(menu === "/ip/dhcp-server/matcher"
+        ? ["/ip dhcp-server print count-only where name=all"]
+        : []),
       ...(menu === vtepMenu ? [vtepParent] : []),
       ...(menu === "/routing/bgp/vpn"
         ? [

@@ -40121,7 +40121,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Defines a named custom IPv6 DHCPv6 option (`/ipv6 dhcp-server option add`) by numeric option code and value. Use to configure vendor-specific or non-standard DHCPv6 options that can then be referenced by name in create_ipv6_dhcp_server via the `dhcp_option` field. For viewing existing options use list_ipv6_dhcp_options; to delete one use remove_ipv6_dhcp_option. Returns the created option's detail or a completion notice.\n\nArgument notes:\n    code: numeric DHCPv6 option code (e.g. 23 for DNS recursive name server).\n    value: option value; use '0x...' prefix for raw hex encoding.",
+      "description": "Defines a named custom IPv6 DHCPv6 option (`/ipv6 dhcp-server option add`) by numeric option code and value. Use to configure vendor-specific or non-standard DHCPv6 options that can then be referenced by name in create_ipv6_dhcp_server via the `dhcp_option` field. For viewing existing options use list_ipv6_dhcp_options; to delete one use remove_ipv6_dhcp_option. Returns the created option's detail or a completion notice.\n\nArgument notes:\n    code: 1..65535 (e.g. 23 for DNS servers). Omit only when copying to inherit the source code.\n    value: use '0x...' for raw hex. Pass an empty string to clear a copied value.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -40136,10 +40136,19 @@
             "minLength": 1
           },
           "code": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 65535,
-            "description": "Numeric DHCPv6 option code"
+            "description": "Use 1..65535 in decimal, scaled or hex notation. Required unless copying.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            ]
           },
           "value": {
             "description": "Option value (use '0x...' for raw hex)",
@@ -40149,7 +40158,7 @@
             "type": "string"
           }
         },
-        "required": ["name", "code"]
+        "required": ["name"]
       }
     },
     {
@@ -40187,7 +40196,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["name"]
