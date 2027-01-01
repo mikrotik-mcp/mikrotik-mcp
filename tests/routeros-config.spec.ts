@@ -442,7 +442,7 @@ test("every supported table edit binds exactly one present row and one selected 
     command
       .mockResolvedValueOnce(snapshot)
       .mockResolvedValueOnce("")
-      .mockResolvedValueOnce(port ? "found\nv=false" : snapshot);
+      .mockResolvedValueOnce(port || menu === "/ip/dns/forwarders" ? "found\nv=false" : snapshot);
     expect(
       await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
     ).toContain("accepted");
@@ -470,21 +470,23 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
-      port
-        ? expect.stringMatching(
-            /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
-          )
-        : menu === "/ip/socksify"
-          ? `${check} and !dynamic and ${expected}`
-          : staged ||
-              dudeCases.some(([path]) => path === menu) ||
-              checkedIpRows.includes(menu) ||
-              ipsecRows.includes(menu) ||
-              menu.startsWith("/openflow") ||
-              menu === "/zerotier/peer/hint" ||
-              menu.startsWith("/interface/macsec")
-            ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
-            : check,
+      menu === "/ip/dns/forwarders"
+        ? expect.stringContaining("/ip dns forwarders find where .id=*A")
+        : port
+          ? expect.stringMatching(
+              /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
+            )
+          : menu === "/ip/socksify"
+            ? `${check} and !dynamic and ${expected}`
+            : staged ||
+                dudeCases.some(([path]) => path === menu) ||
+                checkedIpRows.includes(menu) ||
+                ipsecRows.includes(menu) ||
+                menu.startsWith("/openflow") ||
+                menu === "/zerotier/peer/hint" ||
+                menu.startsWith("/interface/macsec")
+              ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
+              : check,
     ]);
   }
 });
@@ -1185,6 +1187,7 @@ test("all creation menus discover their own fields and check the returned stable
       menu.startsWith("/interface/macsec")
     )
       command.mockResolvedValueOnce("1");
+    if (menu === "/ip/dns/forwarders") command.mockResolvedValueOnce("found\nv=false");
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
@@ -1236,6 +1239,9 @@ test("all creation menus discover their own fields and check the returned stable
         : []),
       ...(menu.startsWith("/interface/macsec")
         ? [`${path} print count-only where .id=*F and ${expected.replace(" ", " and ")}`]
+        : []),
+      ...(menu === "/ip/dns/forwarders"
+        ? [expect.stringContaining("/ip dns forwarders find where .id=*F")]
         : []),
       ...(transfer ? [":put [/disk btrfs transfer get number=*F value-name=status]"] : []),
     ]);

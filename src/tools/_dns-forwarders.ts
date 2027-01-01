@@ -54,7 +54,7 @@ const resolver = z.union([
   z.ipv6(),
   z.hostname().refine((host) => !/^[\d.]+$/.test(host)),
 ]);
-const doh = z.url({ protocol: /^https$/ }).refine((value) => {
+export const doh = z.url({ protocol: /^https$/ }).refine((value) => {
   if (!URL.canParse(value)) return false;
   const url = new URL(value);
   return !url.username && !url.password && !/[\s\\,;?#]/.test(value);
@@ -72,6 +72,37 @@ const settings = {
     .describe("Verify DoH certificates. Defaults to true for new groups."),
 };
 type Settings = z.infer<z.ZodObject<typeof settings>>;
+
+/** Apply the dedicated resolver checks to generic CLI overrides as well. */
+export function forwarderError(fields: Record<string, string | number | boolean>, reset: boolean) {
+  if (fields.name !== undefined && !groupName.safeParse(fields.name).success)
+    return "Error: Supply a nonempty forwarder name.";
+  for (const [key, schema] of [
+    ["dns-servers", resolver],
+    ["doh-servers", doh],
+  ] as const) {
+    const value = fields[key];
+    if (
+      value !== undefined &&
+      value !== "" &&
+      (typeof value !== "string" || !value.split(",").every((v) => schema.safeParse(v).success))
+    )
+      return `Error: Supply valid comma-separated ${key}.`;
+  }
+  if (reset) {
+    if (
+      !fields.name ||
+      fields.disabled === undefined ||
+      (!fields["dns-servers"] && !fields["doh-servers"])
+    )
+      return "Error: Supply name, disabled and at least one DNS or DoH server. Reset clears omitted resolver lists.";
+    if (fields["doh-servers"] && fields["verify-doh-cert"] !== true)
+      return "Error: Specify verify-doh-cert=true for a DoH forwarder reset.";
+  }
+}
+
+export const hiddenDohCheck =
+  "Error: DNS forwarder fields saved, but verify-doh-cert is unconfirmed. RouterOS omitted the flag. Inspect the group before retrying.";
 
 async function writeGroup(ctx: ToolContext, a: Settings, cmd: Cmd, id?: string) {
   const check = a.verify_doh_cert ?? (id ? undefined : true);
@@ -91,12 +122,16 @@ async function writeGroup(ctx: ToolContext, a: Settings, cmd: Cmd, id?: string) 
   if (
     rows?.length !== 1 ||
     !current ||
-    current[".id"] !== target ||
-    (check !== undefined && current["verify-doh-cert"] !== check) ||
+    current[".id"].toUpperCase() !== target.toUpperCase() ||
     (a.dns_servers && current["dns-servers"].join(",") !== a.dns_servers.join(",")) ||
     (a.doh_servers && current["doh-servers"].join(",") !== a.doh_servers.join(","))
   )
     return uncertain;
+  if (check !== undefined && current["verify-doh-cert"] !== check) {
+    if (current["verify-doh-cert"] !== undefined) return uncertain;
+    if (current["doh-servers"].length || a.verify_doh_cert !== undefined) return hiddenDohCheck;
+    return `DNS forwarder ${target} resolvers verified. No DoH servers configured. RouterOS omitted verify-doh-cert.`;
+  }
   return `DNS forwarder ${target} verified.`;
 }
 

@@ -94,7 +94,10 @@ describe("local account handlers", () => {
 
 describe("DNS handlers", () => {
   test("static entry creation sends MX fields together and verifies returned id", async () => {
-    command.mockResolvedValueOnce("*C").mockResolvedValueOnce("0 name=mail.example type=MX");
+    command
+      .mockResolvedValueOnce("*C")
+      .mockResolvedValueOnce("0 name=mail.example type=MX")
+      .mockResolvedValueOnce("found\nv=mail.example\nv=MX\nv=10\nv=mx.example");
     const result = await invoke(dnsTools, "add_dns_static", {
       name: "mail.example",
       type: "MX",
@@ -109,7 +112,10 @@ describe("DNS handlers", () => {
   });
 
   test("static entry update distinguishes a cleared field from an omitted field", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("0 name=example.test ttl=1h");
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("0 name=example.test ttl=1h")
+      .mockResolvedValueOnce("found\nv=\nv=01:00:00");
     const result = await invoke(dnsTools, "update_dns_static", {
       entry_id: "*D",
       address_list: "",

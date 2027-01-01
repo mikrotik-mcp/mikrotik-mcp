@@ -3545,39 +3545,41 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(
-          ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(menu)
-            ? "true"
-            : menu === "/disk/btrfs/transfer"
-              ? "done"
-              : menu === "/interface/lte" ||
-                  menu === "/interface/vxlan/vteps" ||
-                  menu === "/interface/list" ||
-                  menu === "/interface/list/member" ||
-                  menu === "/ipv6/nd/proxy" ||
-                  menu.startsWith("/interface/macsec") ||
-                  menu === "/ip/socks/access" ||
-                  menu === "/ip/reverse-proxy" ||
-                  menu === "/ip/socksify" ||
-                  menu === "/system/keymat-provider" ||
-                  menu.startsWith("/openflow") ||
-                  /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
-                  menu === "/ip/nat-pmp/interfaces" ||
-                  menu === "/ip/upnp/interfaces" ||
-                  menu.startsWith("/ip/kid-control") ||
-                  menu === "/ip/media" ||
-                  menu === "/ip/hotspot" ||
-                  menu === "/ip/hotspot/ip-binding" ||
-                  menu.startsWith("/ip/hotspot/walled-garden") ||
-                  menu.startsWith("/ip/proxy/") ||
-                  menu === "/ip/firewall/layer7-protocol" ||
-                  menu === "/ip/ipsec/mode-config" ||
-                  menu === "/ip/ipsec/policy/group" ||
-                  menu === "/zerotier" ||
-                  menu === "/iot/lora/servers" ||
-                  menu === "/iot/modbus/security-rules" ||
-                  menu === "/certificate/scep-server/ra"
-                ? "1"
-                : "*F\n*A",
+          menu === "/ip/dns/forwarders"
+            ? "found\nv=new-entry"
+            : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(menu)
+              ? "true"
+              : menu === "/disk/btrfs/transfer"
+                ? "done"
+                : menu === "/interface/lte" ||
+                    menu === "/interface/vxlan/vteps" ||
+                    menu === "/interface/list" ||
+                    menu === "/interface/list/member" ||
+                    menu === "/ipv6/nd/proxy" ||
+                    menu.startsWith("/interface/macsec") ||
+                    menu === "/ip/socks/access" ||
+                    menu === "/ip/reverse-proxy" ||
+                    menu === "/ip/socksify" ||
+                    menu === "/system/keymat-provider" ||
+                    menu.startsWith("/openflow") ||
+                    /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
+                    menu === "/ip/nat-pmp/interfaces" ||
+                    menu === "/ip/upnp/interfaces" ||
+                    menu.startsWith("/ip/kid-control") ||
+                    menu === "/ip/media" ||
+                    menu === "/ip/hotspot" ||
+                    menu === "/ip/hotspot/ip-binding" ||
+                    menu.startsWith("/ip/hotspot/walled-garden") ||
+                    menu.startsWith("/ip/proxy/") ||
+                    menu === "/ip/firewall/layer7-protocol" ||
+                    menu === "/ip/ipsec/mode-config" ||
+                    menu === "/ip/ipsec/policy/group" ||
+                    menu === "/zerotier" ||
+                    menu === "/iot/lora/servers" ||
+                    menu === "/iot/modbus/security-rules" ||
+                    menu === "/certificate/scep-server/ra"
+                  ? "1"
+                  : "*F\n*A",
         );
       if (
         (menu.startsWith("/ip/proxy/") ||

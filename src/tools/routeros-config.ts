@@ -210,6 +210,8 @@ import {
   lteHardwareFields,
 } from "../core/routeros-config-fields";
 import type { BondMembers } from "./_interface-refs";
+import { dnsTimers, dnsTtl, resolverError, staticDnsReset, verifyDns } from "./dns";
+import { forwarderError } from "./_dns-forwarders";
 import { exactIsisInstance } from "./routing-isis";
 import {
   resolveInterfaceRefs,
@@ -550,6 +552,23 @@ const resetPemHelp =
 const certificatePemHelp =
   "Error: RouterOS 7.26rc4 accepts /certificate set pem without replacing the certificate. Use create_certificate for a new public certificate or import_certificate for a certificate and key.";
 const databaseMenu = "/user-manager/database";
+const dnsResets: Readonly<Record<string, { required: string[]; warning: string }>> = {
+  "/ip/dns/static": {
+    required: ["disabled"],
+    warning:
+      "Supply disabled explicitly. A bare reset enables the record. Omitted type data can persist. Repeat all desired record data, TTL and match settings.",
+  },
+  "/ip/dns/forwarders": {
+    required: ["name", "disabled"],
+    warning:
+      "Repeat name, disabled and at least one resolver list. Omitted servers are cleared. For DoH specify verify-doh-cert=true.",
+  },
+  "/ip/dns": {
+    required: [],
+    warning:
+      "Reset can clear servers, stop answering clients and disable DoH. Specify verify-doh-cert=true with use-doh-server. Check upstream routing before confirming.",
+  },
+};
 const bondReset = {
   required: ["disabled"],
   warning:
@@ -1923,7 +1942,17 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/vxlan": portTimes,
   "/interface/bridge": timeProperties(bridgeTimers),
   "/interface/bonding": timeProperties(bondTimers),
+  "/ip/dns/static": {
+    ttl: scalarText(dnsTtl),
+    ...Object.fromEntries(
+      ["srv-port", "srv-weight", "srv-priority", "mx-preference"].map((k) => [
+        k,
+        integer(0, 65535),
+      ]),
+    ),
+  },
   "/ip/dns": {
+    ...timeProperties(dnsTimers),
     "max-udp-packet-size": numericField(dnsPacketSize).describe("Use 64..65507 bytes."),
     "cache-size": numericField(dnsCacheSize).describe("Use 64..4294967295 KiB."),
     "max-concurrent-queries": uint32Field,
@@ -4489,6 +4518,10 @@ async function applyFields(
     );
     if (issue) return issue;
   }
+  if (menu === "/ip/dns/forwarders") {
+    const error = forwarderError(changes, reset);
+    if (error) return error;
+  }
   const members: BondMembers = {};
   if (isLinkMenu(menu)) {
     const problem = await linkMemberError(ctx, menu, changes, unset, members);
@@ -6471,7 +6504,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For a bridge port supply bridge, interface and disabled together. For bonding specify disabled and repeat the desired mode. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify local.role and remote.address or an exact local.address interface for unnumbered BGP. Supply instance on RouterOS 7.20+ and omit it on 7.17.2. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. For ND prefix and proxy resets repeat the interface, disabled state and prefix or address. IPv6 pools require a name. On 7.17.2 repeat prefix and prefix-length to prevent a zero allocation. Newer builds can retain both prefix and from-pool. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. For DHCP resets, read reset.required in describe_routeros_fields. Repeat the network address or the reservation identity, server and disabled state. DHCPv6 binding reset restores the row to static. DHCP service resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Reset schedules and traffic monitors only while disabled. Repeat name and disabled=true, specify start-time, start-date unless startup, interval and policy for schedules, or current interface, trigger, threshold and traffic for monitors. Omitted on-event is cleared. For Modbus rules repeat ip-range, disabled=true and allowed-function-codes. Disconnect MQTT and disable auto-connect before reset. For brokers keep TLS on and replace stored passwords and will payloads separately. Repeat broker, topic and qos for subscriptions. Netwatch resets require a disabled probe, disabled=true, current host, type and any existing name. For HTTPS include check-certificate=true and certificate. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. For a static DNS record supply disabled. For a DNS forwarder repeat name, disabled and resolver lists. Use verify-doh-cert=true for DoH on reset. For a bridge port supply bridge, interface and disabled together. For bonding specify disabled and repeat the desired mode. For disabled BGP peers and custom templates supply name and disabled=true. On peers specify local.role and remote.address or an exact local.address interface for unnumbered BGP. Supply instance on RouterOS 7.20+ and omit it on 7.17.2. Replace any TCP key separately with tcp_md5_key. For disabled wireless lists preserve the client MAC and mask, connection interface or passphrase group. Supply action, authentication or connect for rules. Use wifi_passphrase for a group entry. For unused CAPsMAN configuration or security profiles supply the current name. For static disabled WiFi and CAPsMAN interfaces repeat the name and keep the radio or parent unchanged. For disabled WiFi configuration, security, network or network/radio rows, repeat the current name, SSID or labels and disabled=true. Supply any stored PSK or EAP password separately via wifi_passphrase or wifi_eap_password. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. For ND prefix and proxy resets repeat the interface, disabled state and prefix or address. IPv6 pools require a name. On 7.17.2 repeat prefix and prefix-length to prevent a zero allocation. Newer builds can retain both prefix and from-pool. Queue resets require name, plus target and disabled for simple queues or parent and disabled for queue trees. Specify kind when resetting algorithm parameters. For logging actions use an unreferenced custom action, name and target. Supply confirm_scripts=true for a reviewed saved script. For Traffic Flow targets specify src-address, dst-address and disabled. USB requires explicit authorization. For Watchdog specify watch-address, watchdog-timer, automatic-supout and auto-send-supout. Six failed pings may cause repeated reboots. For service settings specify enabled or RADIUS accept. Keep proxy resets disabled and bandwidth authentication on. Supply the exact MAC interface list. Specify use-radius and accounting for AAA and both group fields for user AAA. Service port resets require disabled. For NAT-PMP and UPnP interfaces supply interface, type and disabled. Layer7 resets require name and regexp. Routing filter resets require chain, rule and disabled. A DNS adlist must stay disabled and keep its source type. Supply a file or verified HTTPS URL. For DHCP resets, read reset.required in describe_routeros_fields. Repeat the network address or the reservation identity, server and disabled state. DHCPv6 binding reset restores the row to static. DHCP service resets require interface and disabled, plus name for servers and the IPv4 client or request for the IPv6 client. Reset schedules and traffic monitors only while disabled. Repeat name and disabled=true, specify start-time, start-date unless startup, interval and policy for schedules, or current interface, trigger, threshold and traffic for monitors. Omitted on-event is cleared. For Modbus rules repeat ip-range, disabled=true and allowed-function-codes. Disconnect MQTT and disable auto-connect before reset. For brokers keep TLS on and replace stored passwords and will payloads separately. Repeat broker, topic and qos for subscriptions. Netwatch resets require a disabled probe, disabled=true, current host, type and any existing name. For HTTPS include check-certificate=true and certificate. Omitted event hooks are cleared. To bind a reviewed saved script include its name and confirm_scripts=true. IPsec group resets require name. For mode-config specify name, responder and the DNS mode. Omitted addresses, split routes and DNS servers can persist. OpenFlow resets require disabled and either name, datapath-id and verify-peer for a switch or interface, switch and port-id for a port. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const parsed = z.object(resetInput).parse(input);
@@ -6501,6 +6534,7 @@ export const routerConfigTools: ToolModule = [
       const ndReset = ndResets[menu];
       const listReset = listResets[menu];
       const queue = queueResets[menu];
+      const dnsReset = dnsResets[menu];
       const bond = menu === "/interface/bonding" ? bondReset : undefined;
       const spec = resetFields[menu]!;
       if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
@@ -6632,6 +6666,7 @@ export const routerConfigTools: ToolModule = [
         poolReset?.warning ??
         ndReset?.warning ??
         listReset?.warning ??
+        dnsReset?.warning ??
         bond?.warning ??
         queue?.warning ??
         (menu === "/interface/vpls"
@@ -6740,6 +6775,7 @@ export const routerConfigTools: ToolModule = [
             poolReset?.required ??
             ndReset?.required ??
             listReset?.required ??
+            dnsReset?.required ??
             bond?.required ??
             queue?.required,
           warning,
@@ -7022,6 +7058,21 @@ export const routerConfigTools: ToolModule = [
           properties["last-member-interval"] = properties["last-member-query-interval"];
           delete properties["last-member-query-interval"];
         }
+      }
+      if (menu === "/ip/dns/static") {
+        const types = configChoices[menu]?.type;
+        if (types && properties.type !== undefined && !types.includes(String(properties.type)))
+          return `Error: Expected ${types.join(" or ")} for type.`;
+        const error = staticDnsReset(properties);
+        if (error) return error;
+      }
+      if (menu === "/ip/dns/forwarders" && !Object.keys(properties).length)
+        return "Error: Supply name, disabled and at least one resolver.";
+      if (menu === "/ip/dns") {
+        const error = await resolverError(ctx, properties);
+        if (error) return error;
+        if (properties["use-doh-server"] && properties["verify-doh-cert"] !== true)
+          return "Error: Specify verify-doh-cert=true with a DoH URL during reset.";
       }
       const keys = Object.keys(properties);
       let queueInput: Record<string, unknown> | undefined;
@@ -7774,6 +7825,16 @@ export const routerConfigTools: ToolModule = [
           return (
             (await verifyBridgeSettings(ctx, menu, id, properties)) ??
             "Bridge reset verified. Review omitted defaults."
+          );
+        if (
+          after &&
+          (menu === "/ip/dns" || menu === "/ip/dns/static" || menu === "/ip/dns/forwarders")
+        )
+          return (
+            (await verifyDns(ctx, menu, properties, id)) ??
+            (keys.length
+              ? "Reset accepted. Requested DNS settings verified. Review omitted defaults."
+              : "Reset accepted. Review effective DNS defaults.")
           );
         if (after && id && bond)
           return (
@@ -8985,6 +9046,11 @@ export const routerConfigTools: ToolModule = [
           (await verifyRowSettings(ctx, path, id, changes)) ??
           `Edit accepted. The Dude object settings verified.${dudeServiceNote(menu)}`
         );
+      if (menu === "/ip/dns/forwarders")
+        return (
+          (await verifyDns(ctx, menu, changes, id)) ??
+          "Edit accepted. DNS forwarder changes verified."
+        );
       if (menu === "/interface/bridge/port")
         return (
           (await verifyBridgeSettings(ctx, menu, id, changes, unset)) ??
@@ -9501,14 +9567,16 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        menu === ipsecMode || menu === ipsecGroup
-          ? (id) => verifyIpsecRow(ctx, path, id, changes)
-          : menu === openflow ||
-              menu === openflowPort ||
-              verifiedIpRows.has(menu) ||
-              Object.hasOwn(dudeResetFields, menu)
-            ? (id) => verifyRowSettings(ctx, path, id, changes)
-            : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+        menu === "/ip/dns/forwarders"
+          ? (id) => verifyDns(ctx, menu, changes, id)
+          : menu === ipsecMode || menu === ipsecGroup
+            ? (id) => verifyIpsecRow(ctx, path, id, changes)
+            : menu === openflow ||
+                menu === openflowPort ||
+                verifiedIpRows.has(menu) ||
+                Object.hasOwn(dudeResetFields, menu)
+              ? (id) => verifyRowSettings(ctx, path, id, changes)
+              : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {
@@ -10362,6 +10430,7 @@ export const routerConfigTools: ToolModule = [
       const ndReset = a.operation === "reset" ? ndResets[a.menu] : undefined;
       const listReset = a.operation === "reset" ? listResets[a.menu] : undefined;
       const queue = a.operation === "reset" ? queueResets[a.menu] : undefined;
+      const dnsReset = a.operation === "reset" ? dnsResets[a.menu] : undefined;
       const bond =
         a.operation === "reset" && a.menu === "/interface/bonding" ? bondReset : undefined;
       const poolReset =
@@ -10870,6 +10939,7 @@ export const routerConfigTools: ToolModule = [
                     poolReset?.required ??
                     ndReset?.required ??
                     listReset?.required ??
+                    dnsReset?.required ??
                     bond?.required ??
                     queue?.required,
                   warning:
@@ -10877,6 +10947,7 @@ export const routerConfigTools: ToolModule = [
                     poolReset?.warning ??
                     ndReset?.warning ??
                     listReset?.warning ??
+                    dnsReset?.warning ??
                     bond?.warning ??
                     queue?.warning ??
                     (a.menu === databaseMenu ? databaseWarning : undefined) ??

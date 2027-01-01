@@ -115,3 +115,23 @@ test("empty, unsupported and malformed forwarder tables are distinct", async () 
   for (let i = 0; i < 2; i++)
     expect(await run("list_dns_forwarders")).toMatch(/^Error: Cannot read DNS forwarders/);
 });
+
+test("an omitted forwarder certificate flag never confirms TLS verification", async () => {
+  const saved = { ".id": "*a", name: "secure", "doh-servers": ["https://example.test/dns-query"] };
+  exec
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce(JSON.stringify([saved]));
+  expect(
+    await run("add_dns_forwarder", { name: "secure", doh_servers: saved["doh-servers"] }),
+  ).toContain("verify-doh-cert is unconfirmed");
+  exec
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce(
+      JSON.stringify([{ ".id": "*a", name: "plain", "dns-servers": "192.0.2.1" }]),
+    );
+  expect(await run("add_dns_forwarder", { name: "plain", dns_servers: ["192.0.2.1"] })).toContain(
+    "No DoH servers configured",
+  );
+});

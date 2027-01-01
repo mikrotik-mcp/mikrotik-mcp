@@ -1,8 +1,16 @@
 /** DNS server, static records, cache, and regexp — `/ip dns`. */
 import * as dnsPacket from "dns-packet";
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, routerOSVersion, isRouterOS6Or7172 } from "../core/routeros-v6";
 import { z } from "zod";
-import { routerUint32, dnsCacheSize, dnsPacketSize, dohLimit } from "../core/schema";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import {
+  wholeSecondTimer,
+  wholeMillisecondTimer,
+  routerUint32,
+  dnsCacheSize,
+  dnsPacketSize,
+  dohLimit,
+} from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
 import type { ToolContext } from "../core/context";
@@ -19,8 +27,32 @@ import {
 } from "../core/routeros";
 
 import { projectedRecords } from "./_projected-rows";
-import { rowId } from "./_row-operation";
-import { dnsForwarderTools } from "./_dns-forwarders";
+import {
+  canonicalAddress,
+  interfaceNameError,
+  readDnsValues,
+  readRowValues,
+  referenceCondition,
+  rowId,
+} from "./_row-operation";
+import { dnsForwarderTools, doh, hiddenDohCheck } from "./_dns-forwarders";
+
+export const dnsTtl = wholeSecondTimer("1d");
+export const dnsTimers = {
+  "address-list-extra-time": wholeSecondTimer("0s"),
+  "cache-max-ttl": wholeSecondTimer("1w"),
+  "query-server-timeout": wholeMillisecondTimer(1),
+  "query-total-timeout": wholeMillisecondTimer(1),
+  "doh-timeout": wholeMillisecondTimer(0),
+};
+const serverAddress = z.string().refine((value) => {
+  const [ip, vrf, ...rest] = value.split("@");
+  return (
+    !rest.length &&
+    (vrf === undefined || /^[^,;@\p{Cc}]+$/u.test(vrf)) &&
+    (z.ipv4().safeParse(ip).success || z.ipv6().safeParse(ip).success)
+  );
+}, "Use an IPv4 or IPv6 address with an optional @vrf suffix.");
 
 const recordType = z.enum(["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]);
 const dnsNumber = z.number().int().min(0).max(65535).optional();
@@ -56,7 +88,10 @@ const recordFields = {
     .string()
     .optional()
     .describe("FWD resolver or forwarder name. An empty string resets the override."),
-  match_subdomain: z.boolean().optional().describe("Also match all subdomains of name/regexp"),
+  match_subdomain: z
+    .boolean()
+    .optional()
+    .describe("Also match subdomains of a literal name. Incompatible with regexp."),
   address_list: z
     .string()
     .optional()
@@ -68,7 +103,7 @@ const recordFields = {
   srv_weight: dnsNumber,
   srv_port: dnsNumber,
   srv_target: z.string().min(1).optional(),
-  ttl: z.string().min(1).optional(),
+  ttl: dnsTtl.optional(),
   comment: z.string().optional(),
   disabled: z.boolean().optional(),
 };
@@ -123,6 +158,8 @@ function recordCommand(cmd: Cmd, record: StaticRecord) {
 }
 
 function invalidRecord(a: StaticRecord, creating = false) {
+  if (a.regexp && a.match_subdomain)
+    return "Error: match_subdomain requires a literal name. Remove it when using regexp.";
   if (a.name && a.regexp) return "Error: Provide a DNS name or regexp, not both.";
   const kinds = new Set([a.type]);
   if (a.address) kinds.add(a.address.includes(":") ? "AAAA" : "A");
@@ -150,12 +187,157 @@ function invalidRecord(a: StaticRecord, creating = false) {
   if (type === "SRV" && !a.srv_target) return "Error: Supply srv_target.";
 }
 
+type DnsFields = Record<string, string | number | boolean>;
+function dnsFields(input: Record<string, string | number | boolean | undefined>) {
+  const result: DnsFields = {};
+  for (const [key, value] of Object.entries(input))
+    if (value !== undefined && key !== "copy_from" && key !== "place_before")
+      result[key.replaceAll("_", "-")] = value;
+  return result;
+}
+
+/** Preserve DNS record type rules on generic reset, including zero-valued MX and SRV fields. */
+export function staticDnsReset(fields: DnsFields) {
+  const values: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    const numeric = ["mx-preference", "srv-port", "srv-priority", "srv-weight"].includes(key);
+    values[key.replaceAll("-", "_")] =
+      numeric && typeof value === "string" && /^(?:0|[1-9]\d*)$/.test(value)
+        ? Number(value)
+        : key === "ttl" && typeof value === "number"
+          ? String(value)
+          : value;
+  }
+  const parsed = z.object(recordFields).safeParse(values);
+  if (!parsed.success)
+    return `Error: Invalid DNS ${String(parsed.error.issues[0]?.path[0])}. Check the record fields and timer precision.`;
+  const error = invalidRecord(parsed.data);
+  if (error) return error;
+  if (fields.disabled === undefined)
+    return "Error: Specify disabled. A bare DNS reset enables the record.";
+  if (fields.name !== undefined && fields.name !== parsed.data.name)
+    return "Error: Supply a DNS name without surrounding spaces.";
+  if ((fields.name === "" && !fields.regexp) || (fields.regexp === "" && !fields.name))
+    return "Error: Supply the replacement name or regexp.";
+  // The old selector survives reset unless explicitly cleared.
+  if (fields.regexp) fields.name = "";
+  if (fields.name) fields.regexp = "";
+  if (fields["forward-to"] === "") fields["forward-to"] = "0.0.0.0";
+}
+
+export async function resolverError(ctx: ToolContext, fields: DnsFields) {
+  const newer = [
+    "mdns-repeat-ifaces",
+    "address-list-extra-time",
+    "doh-timeout",
+    "doh-max-concurrent-queries",
+    "doh-max-server-connections",
+    "vrf",
+  ].find((key) => fields[key] !== undefined);
+  if (newer && (await isRouterOS6(ctx)))
+    return `Error: This RouterOS version lacks ${newer} on /ip/dns.`;
+  const servers = fields.servers;
+  if (servers !== undefined && servers !== "") {
+    if (
+      typeof servers !== "string" ||
+      !servers.split(",").every((s) => serverAddress.safeParse(s).success)
+    )
+      return "Error: Supply comma-separated IP addresses with optional @vrf suffixes.";
+    if (servers.includes("@") && isRouterOS6Or7172(await routerOSVersion(ctx.device)))
+      return "Error: Per-server @vrf suffixes are unavailable on this RouterOS release.";
+  }
+  if (fields["mdns-repeat-ifaces"]) {
+    for (const name of String(fields["mdns-repeat-ifaces"]).split(",")) {
+      if (await interfaceNameError(ctx, name))
+        return "Error: Supply exact interface names for mdns-repeat-ifaces.";
+    }
+  }
+  const url = fields["use-doh-server"];
+  if (url !== undefined && url !== "" && !doh.safeParse(url).success)
+    return "Error: Supply a public HTTPS resolver URL.";
+}
+
+function listAddress(value: string) {
+  const [host, vrf] = value.split("@");
+  return canonicalAddress(host!) + (vrf === undefined ? "" : `@${vrf}`);
+}
+
+function dnsMatches(key: string, value: string | number | boolean, saved: string) {
+  const expected = String(value);
+  if (expected === saved) return true;
+  if (key === "ttl" || Object.hasOwn(dnsTimers, key)) {
+    const nanos = routerOSDurationNanos(expected);
+    return nanos !== null && nanos === routerOSDurationNanos(saved);
+  }
+  if (key === "forward-to" && (expected === "" || expected === "0.0.0.0"))
+    return saved === "" || saved === "0.0.0.0";
+  if (key === "address" || key === "forward-to")
+    return canonicalAddress(expected) === canonicalAddress(saved);
+  if (key === "servers" || key === "dns-servers")
+    return (
+      expected.split(",").map(listAddress).join(";") === saved.split(";").map(listAddress).join(";")
+    );
+  if (key === "mdns-repeat-ifaces" || key === "doh-servers")
+    return expected.replaceAll(",", ";") === saved;
+  return false;
+}
+
+/** Check the requested DNS fields on the device. Never include resolver URLs or TXT values in errors. */
+export async function verifyDns(
+  ctx: ToolContext,
+  menu: "/ip/dns" | "/ip/dns/static" | "/ip/dns/forwarders",
+  fields: DnsFields,
+  id?: string,
+) {
+  const keys: string[] = [];
+  const path = menu === "/ip/dns/static" ? "/ip dns static" : "/ip dns forwarders";
+  const find = new Cmd(`${path} find where`).opt(".id", id);
+  if (menu === "/ip/dns/static") find.raw("and !dynamic");
+  for (const [key, value] of Object.entries(fields)) {
+    if (key === "copy-from" || key === "place-before") continue;
+    if (key === "comment" || key === "regexp" || key === "text")
+      find.raw("and").raw(referenceCondition(key, String(value)));
+    else if (key === "match-subdomain" && value === false) find.raw("and !match-subdomain");
+    else keys.push(key);
+  }
+  if (!keys.length && menu === "/ip/dns") return;
+  const saved =
+    menu === "/ip/dns"
+      ? await readDnsValues(ctx, keys)
+      : id
+        ? await readRowValues(ctx, path, find, keys)
+        : undefined;
+  const failed = keys.filter((k, i) => !saved || !dnsMatches(k, fields[k]!, saved[i]!));
+  // v6 omits the default A type even for explicit A records.
+  if (
+    saved &&
+    failed.length === 1 &&
+    failed[0] === "type" &&
+    fields.type === "A" &&
+    saved[keys.indexOf("type")] === "" &&
+    (await isRouterOS6(ctx))
+  )
+    return;
+  if (
+    saved &&
+    menu === "/ip/dns/forwarders" &&
+    failed.length === 1 &&
+    failed[0] === "verify-doh-cert" &&
+    saved[keys.indexOf("verify-doh-cert")] === ""
+  )
+    return hiddenDohCheck;
+  if (!saved || failed.length)
+    return `Error: DNS settings unconfirmed${id ? ` for ID ${id}` : ""}${saved && failed.length ? ` (${failed.join(", ")})` : ""}. Inspect the configuration before retrying.`;
+}
+
 async function addDnsStatic(
   a: StaticRecord & { copy_from?: string; place_before?: string },
   ctx: ToolContext,
 ): Promise<string> {
   const selector = a.regexp || a.name;
   if (!selector) return "Error: Provide a DNS name or regexp.";
+  if ((a.address_list !== undefined || a.match_subdomain !== undefined) && (await isRouterOS6(ctx)))
+    return "Error: RouterOS 6 lacks address-list and match-subdomain on static DNS records.";
   const invalid = invalidRecord(a, !a.copy_from);
   if (invalid) return invalid;
   ctx.info(`Adding static DNS entry: ${selector}`);
@@ -174,6 +356,8 @@ async function addDnsStatic(
   ).catch(() => "");
   if (readBackUnavailable(details))
     return `Static DNS entry added with ID ${id}. Details unavailable.`;
+  const error = await verifyDns(ctx, "/ip/dns/static", dnsFields(a), id);
+  if (error) return error;
   return `Static DNS entry added successfully with ID ${id}:\n\n${details}`;
 }
 
@@ -192,6 +376,14 @@ async function updateDnsStatic(
   if (!Object.values(record).some((value) => value !== undefined)) return "No updates specified.";
   if ((record.name === "" && !record.regexp) || (record.regexp === "" && !record.name))
     return "Error: Supply the replacement name or regexp in the same update.";
+  if (
+    (record.address_list !== undefined || record.match_subdomain !== undefined) &&
+    (await isRouterOS6(ctx))
+  )
+    return "Error: RouterOS 6 lacks address-list and match-subdomain on static DNS records.";
+  // The old match flag survives set and prevents switching to a regexp.
+  if (record.name === "" && record.regexp && !(await isRouterOS6(ctx)))
+    record.match_subdomain ??= false;
   const invalid = invalidRecord(record);
   if (invalid) return invalid;
   const cmd = recordCommand(new Cmd("/ip dns static set").set("numbers", entry_id), record);
@@ -205,6 +397,8 @@ async function updateDnsStatic(
   ).catch(() => "");
   if (readBackUnavailable(details))
     return `Update sent for DNS entry ${entry_id}. Read-back unavailable. Check list_dns_static before retrying.`;
+  const error = await verifyDns(ctx, "/ip/dns/static", dnsFields(record), entry_id);
+  if (error) return error;
   return `Static DNS entry updated successfully:\n\n${details}`;
 }
 
@@ -225,14 +419,18 @@ export const dnsTools: ToolModule = [
       "To read current settings without changing them use get_dns_settings. " +
       "Returns the updated `/ip dns print` output after applying changes.",
     inputSchema: {
-      mdns_repeat_ifaces: z.string().trim().min(1).optional(),
-      address_list_extra_time: z.string().trim().min(1).optional(),
+      mdns_repeat_ifaces: z
+        .string()
+        .trim()
+        .optional()
+        .describe("Comma-separated interface names. Empty text clears mDNS repetition."),
+      address_list_extra_time: dnsTimers["address-list-extra-time"].optional(),
 
       servers: z
-        .array(z.string())
+        .array(serverAddress)
         .optional()
         .describe(
-          'Upstream DNS server addresses, as a list: ["1.1.1.1","8.8.8.8"]. Replaces the whole list. Leave out to keep the servers.',
+          'Ordered upstream IPs, optionally with @vrf, e.g. ["192.0.2.1@main","2001:db8::1"]. Use [] to clear the static list. Leave out to keep the servers.',
         ),
       allow_remote_requests: z
         .boolean()
@@ -249,18 +447,12 @@ export const dnsTools: ToolModule = [
       max_concurrent_tcp_sessions: routerUint32
         .optional()
         .describe("Maximum number of simultaneous TCP DNS sessions"),
-      query_server_timeout: z
-        .string()
-        .optional()
-        .describe('Per-upstream-server query timeout, e.g. "2s"'),
-      query_total_timeout: z
-        .string()
-        .optional()
-        .describe('Total query timeout across all servers, e.g. "10s"'),
+      query_server_timeout: dnsTimers["query-server-timeout"].optional(),
+      query_total_timeout: dnsTimers["query-total-timeout"].optional(),
       cache_size: dnsCacheSize
         .optional()
         .describe("Resolver cache in KiB, including adlist entries."),
-      cache_max_ttl: z.string().optional(),
+      cache_max_ttl: dnsTimers["cache-max-ttl"].optional(),
       use_doh: z
         .boolean()
         .optional()
@@ -268,7 +460,7 @@ export const dnsTools: ToolModule = [
           "false turns DNS-over-HTTPS off (clears the DoH server). true needs doh_server. Leave out to keep DoH as it is.",
         ),
       doh_server: z
-        .string()
+        .union([doh, z.literal("")])
         .optional()
         .describe("DNS-over-HTTPS server URL. Giving it turns DoH on."),
       verify_doh_cert: z
@@ -281,8 +473,13 @@ export const dnsTools: ToolModule = [
       doh_max_concurrent_queries: dohLimit
         .optional()
         .describe("Maximum concurrent queries over DoH"),
-      doh_timeout: z.string().optional().describe('DoH request timeout, e.g. "5s"'),
-      vrf: z.string().optional().describe("VRF the resolver uses for upstream queries"),
+      doh_timeout: dnsTimers["doh-timeout"].optional(),
+      vrf: z
+        .string()
+        .optional()
+        .describe(
+          "VRF in which the resolver answers remote clients. Use address@vrf in servers for upstream routing.",
+        ),
     },
     async handler(a, ctx) {
       if (a.use_doh === true && !a.doh_server)
@@ -293,21 +490,22 @@ export const dnsTools: ToolModule = [
       // Only what the caller gave is written. A setting that is left out keeps
       // its value on the router: this tool once reset allow-remote-requests to
       // "no" on every call, which stops DNS for the clients of the router.
-      const cmd = new Cmd("/ip dns set")
-        .opt("servers", a.servers?.join(","))
+      const cmd = new Cmd("/ip dns set");
+      if (a.servers !== undefined) cmd.set("servers", a.servers.join(","));
+      if (a.mdns_repeat_ifaces !== undefined) cmd.set("mdns-repeat-ifaces", a.mdns_repeat_ifaces);
+      cmd
         .bool("allow-remote-requests", a.allow_remote_requests)
         .opt("max-udp-packet-size", a.max_udp_packet_size)
         .opt("max-concurrent-queries", a.max_concurrent_queries)
         .opt("max-concurrent-tcp-sessions", a.max_concurrent_tcp_sessions)
         .opt("query-server-timeout", a.query_server_timeout)
         .opt("query-total-timeout", a.query_total_timeout)
-        .opt("mdns-repeat-ifaces", a.mdns_repeat_ifaces)
         .opt("address-list-extra-time", a.address_list_extra_time)
         .opt("cache-size", a.cache_size)
         .opt("cache-max-ttl", a.cache_max_ttl)
         .opt("vrf", a.vrf);
 
-      if (a.use_doh === false) cmd.set("use-doh-server", "");
+      if (a.use_doh === false || a.doh_server === "") cmd.set("use-doh-server", "");
       cmd
         .opt("use-doh-server", a.doh_server)
         .bool("verify-doh-cert", a.verify_doh_cert)
@@ -318,11 +516,21 @@ export const dnsTools: ToolModule = [
       const command = cmd.build();
       if (command === "/ip dns set")
         return "Not run: no setting was given. Give at least one, for example servers. Nothing was changed.";
-      ctx.info(`Setting DNS: ${command.slice("/ip dns set ".length)}`);
+      const { use_doh, doh_server, servers, ...rest } = a;
+      const fields = dnsFields({
+        ...rest,
+        servers: servers?.join(","),
+        use_doh_server: use_doh === false ? "" : doh_server,
+      });
+      const problem = await resolverError(ctx, fields);
+      if (problem) return problem;
+      ctx.info("Updating DNS resolver settings");
       const result = await executeMikrotikCommand(command, ctx);
 
       if (looksLikeError(result)) return `Failed to update DNS settings: ${result}`;
 
+      const error = await verifyDns(ctx, "/ip/dns", fields);
+      if (error) return error;
       const details = await executeMikrotikCommand("/ip dns print", ctx);
       return `DNS settings updated successfully:\n\n${details}`;
     },
@@ -547,6 +755,9 @@ export const dnsTools: ToolModule = [
       );
       if (looksLikeError(result)) return `Failed to remove static DNS entry: ${result}`;
 
+      const check = new Cmd("/ip dns static print count-only where").set(".id", a.entry_id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: DNS removal unconfirmed. Read the record before retrying.";
       return `Static DNS entry with ID '${a.entry_id}' removed successfully.`;
     },
   }),
@@ -671,8 +882,8 @@ export const dnsTools: ToolModule = [
     inputSchema: {
       regexp: z.string().trim().min(1),
       place_before: rowId.optional(),
-      address: z.string(),
-      ttl: z.string().default("1d"),
+      address: recordFields.address.unwrap(),
+      ttl: dnsTtl.default("1d"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },

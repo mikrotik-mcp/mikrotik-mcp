@@ -41,7 +41,7 @@
       "type": "string"
     },
     "match_subdomain": {
-      "description": "Also match all subdomains of name/regexp",
+      "description": "Also match subdomains of a literal name. Incompatible with regexp.",
       "type": "boolean"
     },
     "address_list": {
@@ -81,7 +81,7 @@
     },
     "ttl": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 1d or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "comment": {
       "type": "string"

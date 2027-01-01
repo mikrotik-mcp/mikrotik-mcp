@@ -37,7 +37,12 @@ test("resolver updates include DoH options and report failures", async () => {
   command.mockResolvedValueOnce("failure: denied");
   expect(await run("set_dns_servers", args)).toContain("Failed to update");
   expect(command.mock.calls[0][0]).toContain("use-doh-server=");
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("servers: 1.1.1.1");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      "found\nv=true\nv=true\nv=00:00:05\nv=1.1.1.1\nv=https://dns.example/dns-query",
+    )
+    .mockResolvedValueOnce("servers: 1.1.1.1");
   expect(await run("set_dns_servers", args)).toContain("servers: 1.1.1.1");
   expect(await run("get_dns_settings")).toContain("Unable to retrieve");
   command.mockResolvedValueOnce("servers: 1.1.1.1");
@@ -84,6 +89,8 @@ test("set_dns_servers changes only the settings that were given", async () => {
   expect(await sentBy({ allow_remote_requests: false })).toBe(
     "/ip dns set allow-remote-requests=no",
   );
+  expect(await sentBy({ servers: [] })).toBe('/ip dns set servers=""');
+  expect(await sentBy({ mdns_repeat_ifaces: "" })).toBe('/ip dns set mdns-repeat-ifaces=""');
   expect(await sentBy({ cache_size: 4096 })).toBe("/ip dns set cache-size=4096");
   // DoH: the URL turns it on, use_doh=false clears it, and nothing else is touched.
   expect(await sentBy({ doh_server: "https://dns.example/dns-query" })).toBe(

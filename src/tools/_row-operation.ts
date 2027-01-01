@@ -32,6 +32,8 @@ export async function readRowValues(
     | "/queue interface"
     | "/queue simple"
     | "/queue tree"
+    | "/ip dns static"
+    | "/ip dns forwarders"
     | "/interface bonding"
     | "/interface vxlan"
     | "/interface bridge"
@@ -40,9 +42,18 @@ export async function readRowValues(
   keys: string[],
 ) {
   const read = new Cmd(`:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :put "found";`);
+  return readSelectedValues(ctx, read, `${path} get [:pick $ids 0]`, keys);
+}
+
+/** Read resolver configuration without the dynamic counters or wrapped list output of print. */
+export function readDnsValues(ctx: ToolContext, keys: string[]) {
+  return readSelectedValues(ctx, new Cmd(':do { :put "found";'), "/ip dns get", keys);
+}
+
+async function readSelectedValues(ctx: ToolContext, read: Cmd, get: string, keys: string[]) {
   if (keys.length)
     read.raw(
-      `:local saved [${path} get [:pick $ids 0]]; :foreach key in={${keys.map(quoted).join(";")}} do={ :put ("v=" . [:tostr ($saved->$key)]) }`,
+      `:local saved [${get}]; :foreach key in={${keys.map(quoted).join(";")}} do={ :put ("v=" . [:tostr ($saved->$key)]) }`,
     );
   const raw = await executeMikrotikCommand(read.raw("}").build(), ctx).catch(() => "");
   const [status, ...rows] = raw.replace(/\r?\n$/, "").split(/\r?\n/);
@@ -151,6 +162,8 @@ export function referenceCondition(
     | "profile"
     | "address-lists"
     | "comment"
+    | "text"
+    | "regexp"
     | "region-name"
     | "prefix"
     | "from-pool"

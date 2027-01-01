@@ -4,15 +4,15 @@
   "type": "object",
   "properties": {
     "mdns_repeat_ifaces": {
-      "type": "string",
-      "minLength": 1
+      "description": "Comma-separated interface names. Empty text clears mDNS repetition.",
+      "type": "string"
     },
     "address_list_extra_time": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "servers": {
-      "description": "Upstream DNS server addresses, as a list: [\"1.1.1.1\",\"8.8.8.8\"]. Replaces the whole list. Leave out to keep the servers.",
+      "description": "Ordered upstream IPs, optionally with @vrf, e.g. [\"192.0.2.1@main\",\"2001:db8::1\"]. Use [] to clear the static list. Leave out to keep the servers.",
       "type": "array",
       "items": {
         "type": "string"
@@ -41,12 +41,12 @@
       "maximum": 4294967295
     },
     "query_server_timeout": {
-      "description": "Per-upstream-server query timeout, e.g. \"2s\"",
-      "type": "string"
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 1 to 4294967295 ms."
     },
     "query_total_timeout": {
-      "description": "Total query timeout across all servers, e.g. \"10s\"",
-      "type": "string"
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 1 to 4294967295 ms."
     },
     "cache_size": {
       "description": "Resolver cache in KiB, including adlist entries.",
@@ -55,7 +55,8 @@
       "maximum": 4294967295
     },
     "cache_max_ttl": {
-      "type": "string"
+      "type": "string",
+      "description": "Use 1w or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "use_doh": {
       "description": "false turns DNS-over-HTTPS off (clears the DoH server). true needs doh_server. Leave out to keep DoH as it is.",
@@ -63,7 +64,16 @@
     },
     "doh_server": {
       "description": "DNS-over-HTTPS server URL. Giving it turns DoH on.",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "verify_doh_cert": {
       "description": "Whether the DoH server's certificate is checked. Leave out to keep the value.",
@@ -82,11 +92,11 @@
       "maximum": 4294967295
     },
     "doh_timeout": {
-      "description": "DoH request timeout, e.g. \"5s\"",
-      "type": "string"
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 0 to 4294967295 ms."
     },
     "vrf": {
-      "description": "VRF the resolver uses for upstream queries",
+      "description": "VRF in which the resolver answers remote clients. Use address@vrf in servers for upstream routing.",
       "type": "string"
     }
   }

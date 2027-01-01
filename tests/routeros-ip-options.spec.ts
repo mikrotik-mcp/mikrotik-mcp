@@ -660,7 +660,7 @@ test("static DNS updates use RouterOS reset values and preserve zero", async () 
   });
   expect(issued()).toContain('numbers=*B forward-to=0.0.0.0 address-list="" disabled=no');
   await run("update_dns_static", { entry_id: "*A", name: "", regexp: "example", srv_port: 0 });
-  expect(issued()).toContain('numbers=*A name="" regexp=example srv-port=0');
+  expect(issued()).toContain('numbers=*A name="" regexp=example match-subdomain=no srv-port=0');
 });
 
 test("static DNS listing requests stable IDs and matches only nonempty patterns", async () => {
@@ -896,4 +896,96 @@ test("the neighbor and ND lists preserve exact and negated filters", async () =>
     /^Error:/,
   );
   expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("DNS seconds and milliseconds reject silent truncation for edits and resets", async () => {
+  for (const patch of [
+    { cache_max_ttl: "1.5s" },
+    { address_list_extra_time: "10ms" },
+    { query_server_timeout: "0s" },
+    { query_total_timeout: "500us" },
+    { doh_timeout: "4294967296ms" },
+  ]) {
+    expect(() => parse("set_dns_servers", patch)).toThrow();
+    const properties = Object.fromEntries(
+      Object.entries(patch).map(([k, v]) => [k.replaceAll("_", "-"), v]),
+    );
+    expect(await run("reset_routeros_properties", { menu: "/ip/dns", properties })).toContain(
+      "Error:",
+    );
+  }
+  for (const tool of ["add_dns_static", "update_dns_static", "add_dns_regexp"])
+    expect(() =>
+      parse(tool, {
+        name: "lab",
+        entry_id: "*1",
+        regexp: "example",
+        ttl: "250ms",
+        address: "192.0.2.1",
+      }),
+    ).toThrow();
+  expect(() => parse("add_dns_regexp", { regexp: "example", address: "invalid" })).toThrow();
+  expect(() =>
+    parse("set_dns_servers", {
+      servers: ["192.0.2.1@blue", "2001:db8::1"],
+      doh_timeout: "0s",
+      query_server_timeout: "1ms",
+      query_total_timeout: "4294967295ms",
+      cache_max_ttl: "4294967295s",
+    }),
+  ).not.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("DNS resets refuse ambiguous payloads and accidental enablement before preview", async () => {
+  const reset = (menu: string, properties: Record<string, unknown>) =>
+    run("reset_routeros_properties", { menu, id: "*A", properties });
+  for (const p of [
+    { name: "lab" },
+    { disabled: true, type: "A", text: "data" },
+    { disabled: false, "mx-preference": 65536 },
+    { disabled: true, name: "lab", regexp: "other" },
+    { disabled: true, ttl: "1250ms" },
+  ])
+    expect(await reset("/ip/dns/static", p)).toContain("Error:");
+  for (const p of [
+    { name: "lab", disabled: true },
+    { name: "lab", "dns-servers": "192.0.2.1" },
+    { name: "lab", disabled: true, "doh-servers": "https://lab.test/dns-query" },
+  ])
+    expect(await reset("/ip/dns/forwarders", p)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+test("DNS readback checks the payload even if the entry ID exists", async () => {
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("name=lab.test")
+    .mockResolvedValueOnce("found\nv=lab.test\nv=192.0.2.2");
+  expect(await run("add_dns_static", { name: "lab.test", address: "192.0.2.1" })).toContain(
+    "unconfirmed for ID *F (address)",
+  );
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("name=lab.test")
+    .mockResolvedValueOnce("found\nv=\nv=00:01:00");
+  expect(await run("update_dns_static", { entry_id: "*F", forward_to: "", ttl: "60s" })).toContain(
+    "updated successfully",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("remove_dns_static", { entry_id: "*F" })).toContain("removal unconfirmed");
+});
+
+test("regexp replacement clears only the incompatible subdomain flag and checks the result", async () => {
+  const patch = { regexp: "^r[.]test$", address: "192.0.2.1", match_subdomain: true };
+  expect(await run("add_dns_static", patch)).toContain("literal name");
+  expect(await run("update_dns_static", { entry_id: "*A", ...patch })).toContain("literal name");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("regexp=lab")
+    .mockResolvedValueOnce("found\nv=");
+  expect(await run("update_dns_static", { entry_id: "*A", name: "", regexp: "lab" })).toContain(
+    "updated successfully",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("match-subdomain=no");
+  expect(command.mock.calls[2]?.[0]).toContain("!match-subdomain");
 });
