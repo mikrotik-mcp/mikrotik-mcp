@@ -1526,6 +1526,9 @@ const tunnelProperties = {
 const vplsMtu = integer(32, 65535).describe(
   "Use 32..65535 bytes. Interface mtu cannot exceed pw-l2mtu.",
 );
+const vplsPreferenceNote =
+  " Warning: local-pref is unverified. CHR 7.17.2, 7.25.3 and 7.26rc4 advertised 100 over iBGP for RFC 4761 despite custom values. Check list_bgp_advertisements with detail=true and the receiving peer.";
+
 const vplsFields = {
   ...bridgeAttachment,
   "bridge-pvid": bridgeVid,
@@ -1784,9 +1787,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "site-id": integer(0, 65535).describe(
       "Use a site ID from 0 to 65535 for RFC 4761. Omit cisco-id when enabled.",
     ),
-    "local-pref": uint32Field.describe(
-      "Use 0..4294967295. CHR 7.17.2, 7.25.3 and 7.26rc4 accepted this property but omitted it from readback even on enabled rows.",
-    ),
+    "local-pref": uint32Field.describe(`Use 0..4294967295.${vplsPreferenceNote}`),
   },
   "/interface/gre6": tunnelProperties,
   "/interface/ipipv6": tunnelProperties,
@@ -6347,12 +6348,18 @@ export const routerConfigTools: ToolModule = [
               : "Only tunnels without an IPsec secret. CHR 7.26rc4 rejects keys during reset. GRE6 DSCP is not verifiable."
           }`
         : undefined;
+      const preferenceNote =
+        menu === "/routing/bgp/vpls" && properties?.["local-pref"] !== undefined
+          ? vplsPreferenceNote
+          : "";
       const warning =
         (menu === "/interface/vpls"
           ? "Repeat vpls-id or cisco-static-id. Reset keeps mtu but defaults pw-l2mtu to 1500 when omitted."
           : undefined) ??
         (menu === "/routing/bgp/vpls"
-          ? "Reset clears omitted signaling IDs and route targets. Repeat site-id or cisco-id for an enabled row."
+          ? `Reset clears omitted signaling IDs and route targets. Repeat site-id or cisco-id for an enabled row.${
+              preferenceNote
+            }`
           : undefined) ??
         (menu === "/routing/bgp/vpn"
           ? "Reset clears omitted route targets, filters, export.redistribute and legacy import.router-id. Review route exchange before confirming."
@@ -7551,7 +7558,9 @@ export const routerConfigTools: ToolModule = [
           return "Reset accepted. File relay preference verified.";
         }
         if (after)
-          return "Reset accepted. Read the target again to verify effective defaults and overrides.";
+          return `Reset accepted. Read the target again to verify effective defaults and overrides.${
+            preferenceNote
+          }`;
       } catch {
         // A reset may disconnect the session before the readback.
       }
@@ -8578,7 +8587,11 @@ export const routerConfigTools: ToolModule = [
         !(await ntpCommentMatches(id, changes.comment, ctx))
       )
         return "Error: NTP key comment unconfirmed. Other fields may have changed. Check the row before retrying.";
-      return "Edit accepted. Row still present. Read the row to check effective values.";
+      return `Edit accepted. Row still present. Read the row to check effective values.${
+        menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined
+          ? vplsPreferenceNote
+          : ""
+      }`;
     },
   }),
   defineTool({
@@ -9025,6 +9038,10 @@ export const routerConfigTools: ToolModule = [
             : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
+      if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {
+        const receipt = await result;
+        return receipt.startsWith("Error:") ? receipt : receipt + vplsPreferenceNote;
+      }
       return wifi_passphrase ||
         wifi_eap_password ||
         ospf_auth_key ||

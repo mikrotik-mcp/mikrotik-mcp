@@ -114,6 +114,7 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
   "/routing/ospf/interface": ["disabled", "interface", "auth", "auth-id", "passive"],
   ...missingBgp7172,
   "/routing/bgp/advertisements": ["igp-metric", "otc"],
+  "/routing/route": ["bgp.session"],
   ...missingIoT7172,
   "/iot/bluetooth/scanners/advertisements": ["legacy", "phy", "phy-secondary"],
   "/iot/lora": [...missingIoT7172["/iot/lora"], "version"],
@@ -232,9 +233,10 @@ function displayedTextField(menu: string, field: string) {
   // Mesh uses hundredths of a second and legacy wireless stores kHz instead of MHz.
   if (menu === "/interface/mesh") return field === "hwmp-rann-propagation-delay";
   if (menu === "/interface/wireless/channels") return field === "frequency" || field === "width";
+  if (menu === "/routing/route") return field === "dst-address";
   if (menu === "/interface/vpls") return field === "vpls-id";
   if (menu === "/routing/bgp/vpls")
-    return ["rd", "export-route-targets", "import-route-targets"].includes(field);
+    return ["rd", "export-route-targets", "import-route-targets", "current-peers"].includes(field);
   return (
     (menu === "/routing/bgp/evpn" || menu === "/routing/bgp/vpn") &&
     ["rd", "export.route-targets", "import.route-targets"].includes(field)
@@ -788,7 +790,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. BGP advertisements on v7 return rows without IDs. Filter by peer or dst and omit get, id and from. For find use ids_only with optional where filters. Select owner on /system/scheduler, by on /system/history or script and policy on /system/script/job. Job script equality uses the complete name or a saved script ID. For get supply value_name for one field or get_all for the public row, with id, item_name or a find condition (where or filters) matching exactly one row. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. BGP advertisements on v7 return rows without IDs. Filter by peer or IP destination and omit get, id and from. For numeric L2VPN destinations use list_bgp_advertisements with detail=true. Time-coerced dst values return null with a warning. On /routing/route use dst-address for exact route distinguishers and afi=ip or afi=ipv6 for IP families. For find use ids_only with optional where filters. Select owner on /system/scheduler, by on /system/history or script and policy on /system/script/job. Job script equality uses the complete name or a saved script ID. For get supply value_name for one field or get_all for the public row, with id, item_name or a find condition (where or filters) matching exactly one row. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     handler: async function readTable(
       input: z.infer<z.ZodObject<typeof inventoryInput>>,
@@ -931,6 +933,8 @@ export const inventoryTools: ToolModule = [
           ? await routerOSVersion(ctx.device)
           : null;
       const advertisements = a.menu === "/routing/bgp/advertisements";
+      const destinationWarning =
+        "RouterOS converts numeric BGP destinations to times. Use list_bgp_advertisements with detail=true for the original dst.";
       if (advertisements && version?.major === 6)
         return "Error: RouterOS 6 lacks structured advertisement output. Use list_bgp_advertisements.";
       if (version && (version.major < 7 || (version.major === 7 && version.minor < 24))) {
@@ -1153,6 +1157,29 @@ export const inventoryTools: ToolModule = [
         if (!supportsTableFilter(a.menu, filter, matchAny))
           return "Error: Use simple flag values for boolean fields and AND for AH or ESP.";
         const { field, value } = filter;
+        // The route manual uses ip4 in examples and ip in the current enum.
+        if (
+          a.menu === "/routing/route" &&
+          field === "afi" &&
+          (filter.operator === undefined || filter.operator === "=" || filter.operator === "!=")
+        ) {
+          if (isRouterOS7172(version) && (value === "ip" || value === "ipv6")) {
+            filters.push({ ...filter, value: value === "ip" ? "ip4" : "ip6" });
+            continue;
+          }
+          if (version?.major === 7 && version.minor >= 25 && (value === "ip4" || value === "ip6")) {
+            filters.push({ ...filter, value: value === "ip4" ? "ip" : "ipv6" });
+            continue;
+          }
+        }
+        if (
+          advertisements &&
+          field === "dst" &&
+          typeof value === "string" &&
+          /^\d+:\d+$/.test(value) &&
+          (!filter.operator || filter.operator === "=" || filter.operator === "!=")
+        )
+          return `Error: ${destinationWarning}`;
         if (
           a.menu === "/routing/rip/instance" &&
           field === "afi" &&
@@ -1247,15 +1274,21 @@ export const inventoryTools: ToolModule = [
         // 7.17.2 misses numeric AS pairs in find. Compare the same text as the projected page.
         if (
           typeof value === "string" &&
-          (a.menu === "/routing/bgp/vpls" || a.menu === "/interface/vpls") &&
           displayedTextField(a.menu, key) &&
-          (isRouterOS7172(version) || operator === "contains" || operator === "~")
+          ((a.menu === "/routing/route" && (operator === "~" || /^\d+:\d+$/.test(value))) ||
+            ((a.menu === "/routing/bgp/vpls" || a.menu === "/interface/vpls") &&
+              (key === "current-peers" ||
+                isRouterOS7172(version) ||
+                operator === "contains" ||
+                operator === "~")))
         ) {
           const get = new Cmd(`${base} get`)
             .raw('number=$".id"')
             .set("value-name", key)
             .raw("as-string")
             .build();
+          if (key === "dst-address" && (operator === "=" || operator === "!=" || operator === "~"))
+            return `(([:typeof $"dst-address"]="time" && [${get}]${operator}${quoted(value)}) || ([:typeof $"dst-address"]!="time" && ${key}${operator}${quoted(value)}))`;
           if (operator === "contains" && key.endsWith("route-targets"))
             return `([:typeof [:find ("," . [${get}] . ",") ${quoted(`,${value},`)}]]="num")`;
           if (operator === "=" || operator === "!=" || operator === "~")
@@ -1638,6 +1671,10 @@ export const inventoryTools: ToolModule = [
             .build();
           const value = key.endsWith("route-targets") ? `[:toarray [${get}]]` : `[${get}]`;
           const cell = `($selected->${quoted(key)})`;
+          // print omits current-peers. Only time-coerced routes need an extra lookup.
+          if (key === "current-peers") return `:set ${cell} ${value}; `;
+          if (key === "dst-address")
+            return `:if ([:typeof ${cell}]="time") do={ :set ${cell} ${value} }; `;
           return `:if ([:typeof ${cell}]!="nil" && [:typeof ${cell}]!="nothing") do={ :set ${cell} ${value} }; `;
         })
         .join("");
@@ -1730,12 +1767,22 @@ export const inventoryTools: ToolModule = [
         const allowed = new Set(advertisements ? selected : [".id", ...selected]);
         if (fallback && result.reduced) allowed.delete(hardwareField);
         const projection = [...allowed].map((key) => [key, column(key)] as const);
+        let warning: string | undefined;
         const rows = result.rows.map((row) => {
           const item: Record<string, unknown> = {};
           for (const [key, source] of projection)
             if (Object.hasOwn(row, source))
               item[key] =
                 health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
+          // Advertisements have no ID for get. A normalized time loses the original AS pair.
+          if (
+            advertisements &&
+            typeof item.dst === "string" &&
+            /^\d{4}-\d\d-\d\d /.test(item.dst)
+          ) {
+            item.dst = null;
+            warning = destinationWarning;
+          }
           if (legacyRoute && allowed.has("routing-table") && !item["routing-table"])
             item["routing-table"] = "main";
           const distance = wifiDistanceKey(a.menu);
@@ -1799,6 +1846,7 @@ export const inventoryTools: ToolModule = [
           offset: a.offset,
           next: a.offset + rows.length < result.total ? a.offset + rows.length : null,
           fields: [...allowed],
+          warning,
           rows,
         });
       } catch {

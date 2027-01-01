@@ -4000,6 +4000,92 @@ test("VXLAN reset infers IPv6, keeping the name only as a guard on 7.17.2", asyn
   expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vrf");
 });
 
+test("VPLS receipts distinguish row verification from the advertised local preference", async () => {
+  const menu = "/routing/bgp/vpls";
+  const properties = { "site-id": 1, "local-pref": 0 };
+  const id = "*A";
+  command.mockResolvedValueOnce(id).mockResolvedValueOnce("1");
+  const added = await run("add_routeros_item", { menu, properties, confirm_menu: menu });
+  expect(added).toContain("verified *A");
+  expect(added).toContain("local-pref is unverified");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id,
+      properties: { "local-pref": 225 },
+      confirm_target: `${menu} ${id}`,
+    }),
+  ).toContain("advertised 100");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("local-pref=225");
+  command
+    .mockResolvedValueOnce('[{".id":"*A","site-id":1}]')
+    .mockResolvedValueOnce(
+      "self reset cmd\nchild numbers arg\nchild site-id arg\nchild local-pref arg",
+    )
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0 name=lab site-id=1");
+  expect(await run("reset_routeros_properties", { menu, id, properties })).toContain(
+    "local-pref is unverified",
+  );
+});
+
+test("VPLS peers and numeric route destinations use display text on the selected page", async () => {
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  for (const [menu, field, value] of [
+    ["/routing/route", "dst-address", "65011:561"],
+    ["/routing/bgp/vpls", "current-peers", "pref=100"],
+  ]) {
+    await run("read_routeros_table", {
+      menu,
+      fields: [field],
+      filters: [{ field, value, operator: field === "current-peers" ? "~" : "=" }],
+    });
+    const query = command.mock.calls.at(-1)?.[0];
+    expect(query).toContain(`number=$".id" value-name=${field} as-string]`);
+    expect(query).toContain(`number=($item->".id") value-name=${field} as-string]`);
+    if (field === "dst-address")
+      expect(query).toContain('[:typeof ($selected->"dst-address")]="time"');
+  }
+});
+
+test("routing table filters accept legacy and modern AFI names without rewriting regexes", async () => {
+  const menu = "/routing/route";
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  for (const [minor, input, spelling] of [
+    [26, "ip4", "ip"],
+    [25, "ip6", "ipv6"],
+    [17, "ip", "ip4"],
+    [17, "ipv6", "ip6"],
+  ] as const) {
+    version.minor = minor;
+    version.patch = 2;
+    await run("read_routeros_table", { menu, fields: ["afi"], where: `afi=${input}` });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`afi="${spelling}"`);
+  }
+  await run("read_routeros_table", { menu, fields: ["afi"], where: 'afi~"ip"' });
+  expect(command.mock.calls.at(-1)?.[0]).toContain('afi~"ip"');
+  expect(await run("read_routeros_table", { menu, fields: ["bgp.session"] })).toContain("lacks");
+});
+
+test("BGP advertisements keep the peer and preference when dst loses the original AS pair", async () => {
+  const menu = "/routing/bgp/advertisements";
+  for (const where of ['dst="65011:561"', 'dst!="65011:561"'])
+    expect(await run("read_routeros_table", { menu, where })).toContain("list_bgp_advertisements");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 1,
+      rows: [{ peer: "lab", dst: "1977-06-02 04:21:00", "local-pref": 100 }],
+    }),
+  );
+  const result = JSON.parse(
+    (await run("read_routeros_table", { menu, fields: ["peer", "dst", "local-pref"] })) as string,
+  );
+  expect(result.rows).toEqual([{ peer: "lab", dst: null, "local-pref": 100 }]);
+  expect(result.warning).toContain("list_bgp_advertisements");
+});
+
 test("BGP VPLS validates both signaling formats, AS widths and exact names", async () => {
   const menu = "/routing/bgp/vpls";
   const add = (properties: Record<string, unknown>) =>
