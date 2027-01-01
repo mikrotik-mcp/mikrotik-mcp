@@ -2372,6 +2372,15 @@ test("Wi-Fi channel and steering timers cannot truncate to a different policy", 
       properties: { name: "lab", disabled: true, ...fields },
     });
   };
+  for (const time of ["24h", "25:00", "0..1.5s", "1h..2h..3h"]) {
+    expect(await add("channel", { "reselect-time": time })).toContain("reselect-time");
+    expect(await add("configuration", { "channel.reselect-time": time })).toContain(
+      "reselect-time",
+    );
+    await expect(
+      run("update_wireless_interface", { name: "wifi1", channel_reselect_time: time }),
+    ).rejects.toThrow();
+  }
   for (const interval of ["1s..1.5s", "10ms", "2h..1h", "301d"])
     expect(await add("channel", { "reselect-interval": interval })).toContain("reselect-interval");
   for (const key of ["transition-time", "transition-request-period", "transition-threshold-time"])

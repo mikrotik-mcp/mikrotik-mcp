@@ -7545,6 +7545,33 @@ test("BGP verifies confederations and fractional times, retaining template order
   ).toContain("non-default");
 });
 
+test("Wi-Fi reset verifies normalized channel windows, puncturing and HESSID", async () => {
+  const menu = "/interface/wifi/configuration";
+  const row = { ".id": "*A", name: "Lab", disabled: true };
+  const properties = {
+    name: "Lab",
+    disabled: true,
+    "channel.preamble-puncturing": false,
+    "channel.reselect-time": "22h..2h",
+    "channel.reselect-interval": "60m..120m",
+    "interworking.hessid": "02:00:00:00:ab:cd",
+  };
+  const input = { menu, id: "*A", properties };
+  for (const puncturing of ["no", "yes"]) {
+    profileRead(menu, row, {
+      ...row,
+      "channel.preamble-puncturing": puncturing,
+      "channel.reselect-time": "22:00:00..02:00:00",
+      "channel.reselect-interval": "1h..2h",
+      "interworking.hessid": "02:00:00:00:AB:CD",
+    });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+    expect(await run(resetTool, { ...input, confirm_target: plan.confirm_target })).toContain(
+      puncturing === "no" ? "verified" : "unconfirmed",
+    );
+  }
+});
+
 test("WiFi interface reset validates radio settings and rechecks the disabled static interface", async () => {
   const menu = "/interface/wifi";
   const properties = {

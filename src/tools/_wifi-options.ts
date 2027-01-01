@@ -42,6 +42,21 @@ export const wifiTransitionTime = wholeSecondTimer("immediate", 0, 4294967294)
   .describe(
     "Use immediate, unlimited or 0..4294967294 whole seconds. The next value means unlimited.",
   );
+// RouterOS silently wraps 24h and later to the following day. Windows can cross midnight.
+export const wifiReselectTime = value
+  .refine((v) => {
+    const range = v.split("..");
+    return (
+      range.length <= 2 &&
+      range.every((item) => {
+        const n = routerOSDurationNanos(item);
+        return n !== null && n % 1000000000n === 0n && n < 86400000000000n;
+      })
+    );
+  }, "Use whole seconds within one day.")
+  .describe(
+    "Time or range in whole seconds within one day, e.g. 02:00..03:00. Overnight windows are allowed.",
+  );
 const reselectSeconds = wholeSecondTimer("1s", 1, 25920000);
 export const wifiReselectInterval = z
   .string()
@@ -588,7 +603,7 @@ const modern = cliOptions(
     "channel.frequency": value,
     "channel.preamble-puncturing": z.boolean(),
     "channel.reselect-interval": wifiReselectInterval,
-    "channel.reselect-time": value,
+    "channel.reselect-time": wifiReselectTime,
     "channel.secondary-frequency": value,
     "channel.skip-dfs-channels": z.enum(["10min-cac", "all", "disabled"]),
     "channel.width": width,

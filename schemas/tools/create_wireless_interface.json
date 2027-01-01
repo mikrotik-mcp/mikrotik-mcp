@@ -205,7 +205,8 @@
     },
     "channel_reselect_time": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "Time or range in whole seconds within one day, e.g. 02:00..03:00. Overnight windows are allowed."
     },
     "channel_secondary_frequency": {
       "type": "string",

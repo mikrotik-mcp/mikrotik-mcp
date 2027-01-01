@@ -183,7 +183,7 @@ function profileValue(key: string, text: string) {
     return text.replaceAll(",", ";");
   if (key === "transition-request-count" && text === "unlimited") return "4294967295";
   if (key === "transition-time" && text === "immediate") return 0n;
-  if (key === "reselect-interval") {
+  if (key === "reselect-interval" || key === "reselect-time") {
     const [low, high = low] = text.split("..");
     return `${routerOSDurationNanos(low!)}..${routerOSDurationNanos(high!)}`;
   }

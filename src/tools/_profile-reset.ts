@@ -77,6 +77,7 @@ function matches(key: string, value: unknown, want: Values[string]) {
     key === "radio-mac" ||
     key === "mac-address" ||
     key === "mac-address-mask" ||
+    key === "interworking.hessid" ||
     key === "iw-hessid"
   )
     return String(value).toUpperCase() === String(want).toUpperCase();
@@ -714,7 +715,12 @@ export async function profileReset(
         if (
           menu === "/interface/wifi/network/radio" ||
           (menu.startsWith("/interface/wifi") &&
-            (k === "configuration.distance" || k === "distance" || k.endsWith("chains")))
+            (k === "configuration.distance" ||
+              k === "distance" ||
+              k.endsWith("chains") ||
+              (k === "channel.preamble-puncturing" && typeof row[k] === "string") ||
+              k === "channel.reselect-time" ||
+              k === "channel.reselect-interval"))
         )
           return assignmentMatches(k, row[k], v);
         return caps ? capsMatches(k, row[k], v) : matches(k, row[k], v);

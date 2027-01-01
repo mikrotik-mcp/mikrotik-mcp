@@ -573,6 +573,7 @@ import {
   wifiMacCaching,
   wifiInterimUpdate,
   wifiReselectInterval,
+  wifiReselectTime,
   wifiTransitionTime,
   appendInterworkingAuth,
   wifiSignalGrace,
@@ -1824,21 +1825,7 @@ const wifiRadioFields = {
   "configuration.chains": chainList,
   "configuration.tx-chains": chainList,
   "channel.reselect-interval": capsChannelFields["reselect-interval"],
-  "channel.reselect-time": scalarText(
-    z
-      .string()
-      .refine((v) => {
-        const range = v.split("..");
-        return (
-          range.length <= 2 &&
-          range.every((item) => {
-            const n = routerOSDurationNanos(item);
-            return n !== null && n % 1000000000n === 0n && n < 86400000000000n;
-          })
-        );
-      })
-      .describe("Use a time or range within one day, e.g. 02:00..03:00, in whole seconds."),
-  ),
+  "channel.reselect-time": scalarText(wifiReselectTime),
   "channel.frequency": scalarText(
     z
       .string()
@@ -1931,7 +1918,10 @@ const wifiSteering = {
 };
 const saeLimit = integer(0, 65535).or(z.literal("disabled")).describe("Use disabled or 0..65535.");
 const saeFields = { "sae-anti-clogging-threshold": saeLimit, "sae-max-failure-rate": saeLimit };
-const wifiChannelTimers = { "reselect-interval": scalarText(wifiReselectInterval) };
+const wifiChannelTimers = {
+  "reselect-interval": scalarText(wifiReselectInterval),
+  "reselect-time": scalarText(wifiReselectTime),
+};
 const wifiOverrides = profileOverrides({
   channel: wifiChannelTimers,
   datapath: wifiDatapath,
