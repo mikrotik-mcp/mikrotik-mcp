@@ -148,6 +148,11 @@ const agRatesList = ["6Mbps", "9Mbps", "12Mbps", "18Mbps", "24Mbps", "36Mbps", "
 const bRatesList = ["1Mbps", "2Mbps", "5.5Mbps", "11Mbps"];
 const agRates = list(agRatesList);
 const bRates = list(bRatesList);
+export const nstremeRates = {
+  "rates-a/g": list(agRatesList, true),
+  "rates-b": list(bRatesList, true),
+  "ht-rates": list(["1", "2", "3", "4", "5", "6", "7", "8"], true),
+};
 
 // Legacy CAPsMAN exposes HT MCS 0..23. Standalone wireless has a wider range.
 const capsRates = list([...bRatesList, ...agRatesList], true);

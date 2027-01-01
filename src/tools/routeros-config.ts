@@ -567,6 +567,7 @@ import {
   prepareWifiOverrides,
   capsModes,
   capsRateFields,
+  nstremeRates,
   wifiChains,
   wifiDistance,
   wifiMacCaching,
@@ -591,6 +592,10 @@ import {
 import {
   alignDefaults,
   legacyInterworking,
+  wirelessChannels,
+  wirelessWds,
+  nstremeDual,
+  legacyWirelessRow,
   wirelessAlign,
   verifyLegacyWireless,
   wifiProfileResets,
@@ -748,6 +753,21 @@ const linkResets: Readonly<Record<string, { required: readonly string[]; warning
     required: [],
     warning:
       "Reset restores active-mode=true unless overridden. Use active-mode=false to keep alignment passive. This does not start the monitor.",
+  },
+  [wirelessChannels]: {
+    required: ["name", "list", "frequency", "width", "band", "disabled"],
+    warning:
+      "Repeat name, list, frequency, width, band and disabled. Omitted extensions and comments can be cleared.",
+  },
+  [wirelessWds]: {
+    required: ["name", "disabled", "wds-address"],
+    warning:
+      "Repeat the current name, disabled and wds-address. Check the master interface, ARP and MTU before enabling.",
+  },
+  [nstremeDual]: {
+    required: ["name", "disabled", "remote-mac"],
+    warning:
+      "Repeat the current name, disabled and remote-mac. Check both radios, bands, frequencies and rates before enabling.",
   },
   [legacyInterworking]: {
     required: ["name"],
@@ -1857,6 +1877,10 @@ const wifiRadioFields = {
 const signedField = integer(-2147483648, 2147483647).describe("Use a signed 32-bit integer.");
 const radioMtuField = numericField(radioMtu).describe(radioMtu.description!);
 const radioSizes = { mtu: radioMtuField, l2mtu: radioMtuField };
+const radioPeer = adapterMac
+  .refine((v) => v === legacyAnyMac || unicastMac(v))
+  .describe("Use a unicast peer MAC or the all-zero default.");
+const radioLink = { ...radioSizes, "arp-timeout": scalarText(interfaceTimers["arp-timeout"]) };
 const bridgeAttachment = {
   "bridge-cost": integer(1, 200000000).describe("Use 1..200000000."),
   "bridge-horizon": integer(0, 4294967295)
@@ -2192,7 +2216,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "frame-size": scaledInteger(200, 1500),
     "frames-per-second": scaledInteger(1, 100),
   },
-  "/interface/wireless/channels": { frequency: channelMHz, width: channelMHz },
+  [wirelessChannels]: { frequency: channelMHz, width: channelMHz },
   "/interface/wireless/nstreme": { "framer-limit": scaledInteger(100, 4000) },
   "/iot/lora/radios": {
     "center-freq": scaledUint32,
@@ -2365,9 +2389,11 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "pool-prefix-length": numericField(dhcp6PoolLength).describe(dhcp6PoolLength.description!),
   },
   "/mpls/interface": { "mpls-mtu": numericField(mplsMtu).describe(mplsMtu.description!) },
-  "/interface/wireless/wds": radioSizes,
-  "/interface/wireless/nstreme-dual": {
-    ...radioSizes,
+  [wirelessWds]: { ...radioLink, "wds-address": radioPeer },
+  [nstremeDual]: {
+    ...radioLink,
+    ...nstremeRates,
+    "remote-mac": radioPeer,
     "framer-limit": scaledInteger(64, 4000),
     "rx-frequency": scaledUint32,
     "tx-frequency": scaledUint32,
@@ -5236,6 +5262,11 @@ async function applyFields(
       }
     }
   }
+  if (menu === wirelessWds && changes["disable-running-check"] !== undefined) {
+    const version = await routerOSVersion(ctx.device);
+    if (!version || ["6.49.18", "7.17.2", "7.25.3", "7.26rc4"].includes(version.raw))
+      return "Error: Cannot verify disable-running-check on WDS with this wireless build. No change sent.";
+  }
   if (menu === legacyInterworking) {
     if (changes.name !== undefined && (typeof changes.name !== "string" || !changes.name.trim()))
       return "Error: Supply a nonempty Interworking profile name.";
@@ -6102,15 +6133,20 @@ async function applyFields(
   if (
     menu === "/interface/wifi" ||
     menu === "/interface/wireless" ||
-    menu === "/interface/wireless/nstreme-dual" ||
-    menu === "/interface/wireless/wds" ||
+    menu === nstremeDual ||
+    menu === wirelessWds ||
     menu.startsWith("/interface/wifi/") ||
     menu === "/cmr/wifi/radio"
   ) {
     const error = await wifiVersionError(ctx, changes, unset, menu);
     if (error) return error;
-    if (menu.startsWith("/interface/wifi/") || menu === "/interface/wifi")
-      return wifiReferenceError(ctx, menu, changes);
+    if (
+      menu.startsWith("/interface/wifi/") ||
+      menu === "/interface/wifi" ||
+      menu === wirelessWds ||
+      menu === nstremeDual
+    )
+      return wifiReferenceError(ctx, menu, changes, row);
     return;
   }
   if (menu === "/routing/rule") return policyError(ctx, queuePath, changes, unset, row);
@@ -6185,7 +6221,7 @@ const resetHasDynamic = new Set([
   "/ipv6/dhcp-server/binding",
   "/ipv6/neighbor",
   "/caps-man/manager/interface",
-  "/interface/wireless/wds",
+  wirelessWds,
   "/system/ntp/client/servers",
   "/interface/bridge/mdb",
   "/interface/bridge/msti",
@@ -6207,6 +6243,8 @@ const resetHasDynamic = new Set([
   "/routing/table",
 ]);
 const resetInterfaces = new Set([
+  wirelessWds,
+  nstremeDual,
   ...pppBindings,
   "/interface/bridge",
   "/interface/vlan",
@@ -8158,6 +8196,8 @@ export const routerConfigTools: ToolModule = [
         // 7.17.2 rejects these resets with name=. Keep the identity guard and readback.
         const overrides =
           (menu === "/interface/wifi" ||
+            menu === wirelessWds ||
+            menu === nstremeDual ||
             menu === "/interface/bridge" ||
             menu === "/interface/mesh" ||
             menu === "/interface/vlan" ||
@@ -8977,9 +9017,9 @@ export const routerConfigTools: ToolModule = [
             `Alignment reset verified. active-mode=${expected["active-mode"]}. Monitor not started.`
           );
         }
-        if (after && id && menu === legacyInterworking)
+        if (after && id && legacyWirelessRow(menu))
           return (
-            (await verifyLegacyWireless(ctx, properties, id)) ??
+            (await verifyLegacyWireless(ctx, properties, menu, id)) ??
             "Requested wireless reset settings verified. Review omitted fields before use."
           );
         if (after && id && wifiProfileMenu(menu))
@@ -10456,10 +10496,10 @@ export const routerConfigTools: ToolModule = [
           (await verifyIotRow(ctx, menu, id, changes)) ??
           "Edit accepted. Requested settings verified."
         );
-      if (menu === legacyInterworking)
+      if (legacyWirelessRow(menu))
         return (
-          (await verifyLegacyWireless(ctx, changes, id)) ??
-          "Edit accepted. Interworking settings verified."
+          (await verifyLegacyWireless(ctx, changes, menu, id)) ??
+          "Edit accepted. Wireless settings verified."
         );
       if (appNetworkChange || netinstallChange) {
         const check = new Cmd(`${path} print count-only where`)
@@ -10986,8 +11026,8 @@ export const routerConfigTools: ToolModule = [
                           ? (id) => verifyRowSettings(ctx, path, id, changes)
                           : menu === "/routing/ospf/static-neighbor"
                             ? (id) => verifyOspfRow(ctx, path, id, changes)
-                            : menu === legacyInterworking
-                              ? (id) => verifyLegacyWireless(ctx, changes, id)
+                            : legacyWirelessRow(menu)
+                              ? (id) => verifyLegacyWireless(ctx, changes, menu, id)
                               : iotRow(menu)
                                 ? (id) => verifyIotRow(ctx, menu, id, changes)
                                 : (verifyScripts ?? verifyOverrides ?? verifyTarget),

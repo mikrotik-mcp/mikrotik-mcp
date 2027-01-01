@@ -1306,8 +1306,14 @@ test.each([
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("")
         .mockResolvedValueOnce("found\nv=4294967295");
-    if (menu.startsWith("/interface/mesh") || menu.startsWith("/mpls/traffic-eng/")) {
+    if (
+      menu.startsWith("/interface/mesh") ||
+      menu.startsWith("/interface/wireless/") ||
+      menu.startsWith("/mpls/traffic-eng/")
+    ) {
       const saved: Record<string, string> = {
+        frequency: "2412125",
+        width: "20000",
         "hwmp-rann-propagation-delay": "13",
         "path-cost": "1500",
         "affinity-exclude": "4294967295",
@@ -4534,7 +4540,8 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(
-          menu === "/interface/mesh/port" ||
+          (menu === "/interface/wireless/channels" && field === "place-before") ||
+            menu === "/interface/mesh/port" ||
             menu === "/mpls/traffic-eng/interface" ||
             menu === "/mpls/mangle" ||
             (menu.endsWith("-filter") && menu.startsWith("/mpls/"))
@@ -4545,7 +4552,12 @@ test("generic add validates selectors and verifies the inserted position in each
                 ? "found\nv=192.0.2.156"
                 : menu === "/ip/dns/forwarders" ||
                     menu === "/interface/mesh" ||
-                    menu === "/interface/wireless/interworking-profiles" ||
+                    [
+                      "/interface/wireless/channels",
+                      "/interface/wireless/wds",
+                      "/interface/wireless/nstreme-dual",
+                      "/interface/wireless/interworking-profiles",
+                    ].includes(menu) ||
                     menu === "/iot/lora/joineui" ||
                     menu === "/iot/lora/netid" ||
                     menu.startsWith("/mpls/traffic-eng/")
@@ -4602,6 +4614,7 @@ test("generic add validates selectors and verifies the inserted position in each
         (menu === "/routing/bgp/evpn" ||
           menu.startsWith("/ip/proxy/") ||
           menu.startsWith("/routing/filter/community") ||
+          menu === "/interface/wireless/channels" ||
           menu.startsWith("/mpls/ldp/") ||
           menu === "/ip/socks/access" ||
           menu === "/ip/hotspot/ip-binding" ||
@@ -17085,17 +17098,20 @@ test.each([
       });
     expect(await edit(invalid)).toMatch(/^Error:/);
     expect(command).not.toHaveBeenCalled();
+    const radioLink =
+      menu === "/interface/wireless/wds" || menu === "/interface/wireless/nstreme-dual";
+    if (radioLink) command.mockResolvedValueOnce("found\nv=1500\nv=1500");
     if (
       menu === "/interface/bridge/port" ||
       menu === "/mpls/interface" ||
-      menu === "/interface/wireless/interworking-profiles"
+      menu.startsWith("/interface/wireless/")
     )
       command
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("")
         .mockResolvedValueOnce(`found\nv=${valid === "none" ? "0" : valid}`);
     expect(await edit(valid)).toContain("Edit accepted");
-    expect(command.mock.calls[1]?.[0]).toContain(`${key}=${valid}`);
+    expect(command.mock.calls[radioLink ? 2 : 1]?.[0]).toContain(`${key}=${valid}`);
   },
 );
 
@@ -17168,6 +17184,92 @@ test("WDS accepts extended bridge costs only on RouterOS 6", async () => {
     expect(command.mock.calls.some(([cmd]) => cmd.includes("wds-default-cost=0"))).toBe(true);
   } finally {
     version.major = 7;
+  }
+});
+
+test("Legacy radio links reject unreliable flags and invalid peers before writing", async () => {
+  const wds = "/interface/wireless/wds";
+  const dual = "/interface/wireless/nstreme-dual";
+  const add = (menu: string, properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, properties, confirm_menu: menu });
+  for (const properties of [
+    { "rates-a/g": "11Mbps" },
+    { "rates-b": "54Mbps" },
+    { "ht-rates": "1,9" },
+    { "remote-mac": "01:00:00:00:00:01" },
+    { "arp-timeout": "1.5s" },
+    { "rx-radio": "a", "tx-radio": "a" },
+  ])
+    expect(await add(dual, properties)).toMatch(/^Error:/);
+  expect(await add(wds, { "wds-address": "bad" })).toMatch(/^Error:/);
+  const saved = { ...version };
+  try {
+    Object.assign(version, { raw: "7.25.3" });
+    expect(await add(wds, { "disable-running-check": false })).toContain("Cannot verify");
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+    Object.assign(version, saved);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await add(wds, { "master-interface": "wlan" })).toContain("exact");
+  expect(command.mock.calls.map(([line]) => line)).toEqual([
+    "/interface wireless print count-only where name=wlan",
+  ]);
+});
+
+test("A partial wireless size change checks the inherited MTU before writing", async () => {
+  const menu = "/interface/wireless/wds";
+  command.mockResolvedValueOnce("found\nv=1500\nv=1600");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { l2mtu: 1400 },
+    }),
+  ).toContain("cannot exceed");
+  expect(command.mock.calls.map(([text]) => text)).toEqual([
+    expect.stringContaining("find where .id=*A"),
+  ]);
+});
+
+test("Wireless resets require the channel definition or link identity", async () => {
+  for (const [menu, field] of [
+    ["/interface/wireless/channels", "frequency"],
+    ["/interface/wireless/wds", "wds-address"],
+    ["/interface/wireless/nstreme-dual", "remote-mac"],
+  ] as const) {
+    expect(
+      await run("reset_routeros_properties", {
+        menu,
+        id: "*A",
+        properties: { name: "lab", disabled: true },
+      }),
+    ).toContain(field);
+  }
+  expect(command.mock.calls.some(([line]) => line.includes(" reset "))).toBe(false);
+});
+
+test("Dual radio readback checks actual rates, peer MAC and ARP timeout", async () => {
+  const menu = "/interface/wireless/nstreme-dual";
+  for (const saved of ["6Mbps;54Mbps", "6Mbps"]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`found\nv=${saved}\nv=02:00:AA:00:00:01\nv=00:00:07`);
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: {
+          "rates-a/g": "54Mbps,6Mbps,6Mbps",
+          "remote-mac": "02:00:aa:00:00:01",
+          "arp-timeout": "7s",
+        },
+      }),
+    ).toContain(saved.includes(";") ? "verified" : "unconfirmed");
   }
 });
 

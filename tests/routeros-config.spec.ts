@@ -57,6 +57,12 @@ const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
   ":local ids [/interface vxlan find where name=vx57]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }";
+const wirelessReadback = [
+  "/interface/wireless/interworking-profiles",
+  "/interface/wireless/wds",
+  "/interface/wireless/nstreme-dual",
+  "/interface/wireless/channels",
+];
 const iotReadback = ["/system/ups", "/iot/lora/joineui", "/iot/lora/netid"];
 const bgpRows = [
   "/interface/vpls",
@@ -120,6 +126,8 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/interface/wireless/wds")
+    return { properties: { disabled: false }, expected: "disabled=no" };
   if (spec === rowAddFields[menu]) {
     if (menu === "/routing/gmp")
       return {
@@ -516,7 +524,7 @@ test("every supported table edit binds exactly one present row and one selected 
           ? "found\nv=1"
           : menu === "/system/console" ||
               iotReadback.includes(menu) ||
-              menu === "/interface/wireless/interworking-profiles" ||
+              wirelessReadback.includes(menu) ||
               port ||
               menu.startsWith("/mpls/traffic-eng/") ||
               mplsRules.includes(menu) ||
@@ -569,7 +577,7 @@ test("every supported table edit binds exactly one present row and one selected 
             : irq ||
                 menu === "/system/console" ||
                 iotReadback.includes(menu) ||
-                menu === "/interface/wireless/interworking-profiles" ||
+                wirelessReadback.includes(menu) ||
                 menu === "/ip/dns/forwarders" ||
                 menu.startsWith("/mpls/traffic-eng/") ||
                 mplsRules.includes(menu)
@@ -1329,7 +1337,7 @@ test("all creation menus discover their own fields and check the returned stable
     if (menu === "/mpls/traffic-eng/path") command.mockResolvedValueOnce("found\nv=stage");
     if (menu === "/mpls/traffic-eng/tunnel")
       command.mockResolvedValueOnce("found\nv=east\nv=192.0.2.1");
-    if (iotReadback.includes(menu) || menu === "/interface/wireless/interworking-profiles")
+    if (iotReadback.includes(menu) || wirelessReadback.includes(menu))
       command.mockResolvedValueOnce(`found\nv=${Object.values(properties).join("\nv=")}`);
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
@@ -1413,7 +1421,7 @@ test("all creation menus discover their own fields and check the returned stable
         : []),
       ...(menu === "/system/console" ||
       iotReadback.includes(menu) ||
-      menu === "/interface/wireless/interworking-profiles" ||
+      wirelessReadback.includes(menu) ||
       menu === "/ip/dns/forwarders" ||
       menu.startsWith("/mpls/traffic-eng/") ||
       mplsRules.includes(menu)
@@ -2039,7 +2047,10 @@ test.each(["/interface/wireless/sniffer", "/interface/wireless/snooper"])(
 
 test("wireless field exceptions are scoped to their menu and exact CLI spelling", async () => {
   const menu = "/interface/wireless/nstreme-dual";
-  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=6Mbps");
   await run("add_routeros_item", {
     menu,
     confirm_menu: menu,
@@ -2053,7 +2064,7 @@ test("wireless field exceptions are scoped to their menu and exact CLI spelling"
       properties: { "rates-a/g/other": "6Mbps" },
     }),
   ).rejects.toThrow();
-  expect(command).toHaveBeenCalledTimes(2);
+  expect(command).toHaveBeenCalledTimes(3);
   for (const path of ["/interface/wifi/configuration", "/interface/wifi/network"]) {
     const spec = JSON.parse((await run("add_routeros_item", { menu: path })) as string);
     expect(spec.values).toContain("security.multi-passphrase-group");

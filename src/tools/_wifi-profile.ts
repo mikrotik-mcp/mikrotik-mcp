@@ -1,4 +1,5 @@
-import { wifiCountries } from "./_wifi-options";
+import { scaledValue } from "../core/routeros-parse";
+import { nstremeRates, wifiCountries } from "./_wifi-options";
 import type { ToolContext } from "../core/context";
 import { Cmd } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -6,6 +7,19 @@ import { routerOSDurationNanos } from "../core/routeros-time";
 import { readRowValues, readSettingsValues } from "./_row-operation";
 
 export const legacyInterworking = "/interface/wireless/interworking-profiles";
+export const wirelessChannels = "/interface/wireless/channels";
+export const wirelessWds = "/interface/wireless/wds";
+export const nstremeDual = "/interface/wireless/nstreme-dual";
+const legacyRows = {
+  [legacyInterworking]: "/interface wireless interworking-profiles",
+  [wirelessChannels]: "/interface wireless channels",
+  [wirelessWds]: "/interface wireless wds",
+  [nstremeDual]: "/interface wireless nstreme-dual",
+} as const;
+export function legacyWirelessRow(menu: string): menu is keyof typeof legacyRows {
+  return Object.hasOwn(legacyRows, menu);
+}
+
 export const wirelessAlign = "/interface/wireless/align";
 export const alignDefaults = {
   "active-mode": true,
@@ -53,7 +67,39 @@ export async function wifiReferenceError(
   ctx: ToolContext,
   menu: string,
   p: Record<string, unknown>,
+  row?: string,
 ) {
+  if (menu === wirelessWds || menu === nstremeDual) {
+    if ((p.mtu === undefined) !== (p.l2mtu === undefined)) {
+      const path = legacyRows[menu],
+        source = row ?? p["copy-from"];
+      if (source !== undefined && typeof source !== "string")
+        return "Error: Supply a stable source ID.";
+      const sizes = source
+        ? await readRowValues(ctx, path, new Cmd(`${path} find where`).set(".id", source), [
+            "mtu",
+            "l2mtu",
+          ])
+        : ["1500", menu === wirelessWds ? "1600" : "1500"];
+      if (!sizes?.every((size) => /^\d+$/.test(size)))
+        return "Error: Cannot verify the radio MTU limits. Specify mtu and l2mtu together.";
+      if (Number(p.mtu ?? sizes[0]) > Number(p.l2mtu ?? sizes[1]))
+        return "Error: Radio MTU cannot exceed L2MTU.";
+    }
+    if (p["rx-radio"] !== undefined && p["rx-radio"] === p["tx-radio"])
+      return "Error: Supply distinct receive and transmit radios.";
+    for (const key of menu === wirelessWds ? ["master-interface"] : ["rx-radio", "tx-radio"]) {
+      const radio = p[key];
+      if (radio === undefined) continue;
+      if (typeof radio !== "string" || !radio.trim())
+        return `Error: Supply a wireless interface name for ${key}.`;
+      const find = new Cmd("/interface wireless print count-only where").set("name", radio);
+      if (menu === nstremeDual) find.raw("and mode=nstreme-dual-slave");
+      if ((await executeMikrotikCommand(find.build(), ctx)).trim() !== "1")
+        return `Error: Supply one exact existing ${menu === nstremeDual ? "nstreme-dual-slave" : "wireless"} interface name for ${key}.`;
+    }
+    return;
+  }
   const country = p["configuration.country"] ?? p.country ?? p["default-country"];
   if (country !== undefined) {
     const countries = await wifiCountries(ctx, menu === wifiRadioSettings);
@@ -160,18 +206,37 @@ function matchesProfile(keys: string[], saved: string[] | undefined, p: Record<s
   );
 }
 
-/** Legacy Interworking rows have no disabled flag. Compare the saved overrides on the same ID. */
+/** RouterOS returns channel values in kHz and rate sets in device order. */
+function wirelessMatch(key: string, value: string, saved: string) {
+  if (key === "frequency" || key === "width")
+    return String(scaledValue(value.replace(/^\./, "0."), 1000n)) === saved;
+  if (["framer-limit", "rx-frequency", "tx-frequency"].includes(key))
+    return String(scaledValue(value)) === saved;
+  if (Object.hasOwn(nstremeRates, key))
+    return [...new Set(value.split(","))].sort().join(";") === saved.split(";").sort().join(";");
+  if (key === "arp-timeout") {
+    const duration = (v: string) => (v === "auto" ? 0n : routerOSDurationNanos(v));
+    return duration(value) !== null && duration(value) === duration(saved);
+  }
+  if (key === "remote-mac" || key === "wds-address")
+    return value.toUpperCase() === saved.toUpperCase();
+  return profileValue(key, value) === profileValue(key, saved);
+}
+
+/** Verify legacy overrides on the original row or the global alignment settings. */
 export async function verifyLegacyWireless(
   ctx: ToolContext,
   p: Record<string, unknown>,
+  menu?: keyof typeof legacyRows,
   id?: string,
 ) {
-  const keys = Object.keys(p).filter((k) => k !== "copy-from");
-  const path = "/interface wireless interworking-profiles";
-  const saved = id
-    ? await readRowValues(ctx, path, new Cmd(`${path} find where`).set(".id", id), keys)
-    : await readSettingsValues(ctx, "/interface wireless align", keys);
-  if (!matchesProfile(keys, saved, p))
+  const keys = Object.keys(p).filter((k) => k !== "copy-from" && k !== "place-before");
+  const path = menu && legacyRows[menu];
+  const saved =
+    path && id
+      ? await readRowValues(ctx, path, new Cmd(`${path} find where`).set(".id", id), keys)
+      : await readSettingsValues(ctx, "/interface wireless align", keys);
+  if (!saved || !keys.every((key, i) => wirelessMatch(key, String(p[key]), saved[i]!)))
     return "Error: Wireless settings unconfirmed. Read the saved values before retrying.";
 }
 
