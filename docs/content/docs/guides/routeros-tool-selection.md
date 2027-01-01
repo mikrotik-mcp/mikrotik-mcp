@@ -967,6 +967,10 @@ Reset can clear remote AS restrictions, template references and route filters. O
 
 ## OSPF and IS-IS neighbors
 
+Supply the complete instance or area name. On CHR 7.25.3 and 7.26rc4, RouterOS matched abbreviated names in [OSPF neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/neighbor/) and [IS-IS neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/isis/neighbor/) filters. The tools compare the full text. Before creating or copying an OSPF area, range or interface template, check the parent name with `list_ospf_instances` or `list_ospf_areas`.
+
+On 7.17.2, filter OSPF neighbors by area or router ID. This version lacks the neighbor interface column. On 6.49.18, filter by interface or router ID instead of area. For [LSAs](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/lsa/) on v6, supply `originator` to select an advertising router. The `self_originated` flag is unavailable. Use `read_routeros_table` with `fields=["area","type","originator","sequence"]` for the same public columns across versions.
+
 Use `diagnose_ospf_adjacency` with `instance` to select one OSPF process on both devices. Set `instance_a` and `instance_b` when their local names differ. The tool resolves the area name on each interface through the local area table and compares `area-id` and `instance-id`. It leaves ambiguous links unresolved. On a shared network, two routers that are neither DR nor BDR can stay in 2-Way.
 
 Use `list_ospf_neighbors` with the exact `state_filter` (for example `Full`). For learned LSAs use `list_ospf_lsa` with `self_originated=false`. The LSA record ID differs from the RouterOS row ID. To change a link, inspect `list_ospf_interface_templates` and use the displayed stable ID. OSPF interface costs and timers accept 1 through 65535, with whole seconds for timers. Area costs allow 0 through 4294967295.

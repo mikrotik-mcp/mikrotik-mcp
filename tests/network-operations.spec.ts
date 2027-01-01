@@ -1341,7 +1341,7 @@ test("OSPF neighbor and LSA filters preserve exact names, router IDs and absent 
     state_filter: "Full",
   });
   expect(command.mock.calls[0][0]).toBe(
-    '/routing ospf neighbor print detail where instance="v3" area="core 6" interface="ether2" router-id="192.0.2.2" state="Full"',
+    '/routing ospf neighbor print detail where ([:tostr $"instance"]="v3") ([:tostr $"area"]="core 6") ([:tostr $"interface"]="ether2") router-id="192.0.2.2" state="Full"',
   );
   await run("list_ospf_lsa", {
     instance_filter: "v2",
@@ -1351,7 +1351,7 @@ test("OSPF neighbor and LSA filters preserve exact names, router IDs and absent 
     self_originated: false,
   });
   expect(command.mock.calls[1][0]).toBe(
-    '/routing ospf lsa print where instance="v2" type="router" originator="192.0.2.2" id="192.0.2.2" !self-originated',
+    '/routing ospf lsa print where ([:tostr $"instance"]="v2") type="router" originator="192.0.2.2" id="192.0.2.2" !self-originated',
   );
 });
 test("IS-IS prints the requested format and IDs before exact filters", async () => {
@@ -1368,7 +1368,7 @@ test("IS-IS prints the requested format and IDs before exact filters", async () 
   expect(await list({ print_mode: "value-list", show_ids: true })).toContain("omits row IDs");
   await expect(list({ print_mode: "terse; /quit" })).rejects.toThrow();
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
-    '/routing isis neighbor print terse show-ids where instance="test igp" level-type="l1"',
+    '/routing isis neighbor print terse show-ids where ([:tostr $"instance"]="test igp") level-type="l1"',
     '/routing isis lsp print detail show-ids where level="l2"',
     '/routing isis instance print value-list where name="Core"',
   ]);
@@ -1379,9 +1379,9 @@ test("IS-IS selects the right level field without reading unrelated tables", asy
     await run("list_isis_instances", { view, instance_filter: "test igp", ...level });
   }
   expect(command.mock.calls.map(([c]) => c)).toEqual([
-    '/routing isis lsp print where instance="test igp" level="l2"',
-    '/routing isis neighbor print detail where instance="test igp" level-type="l2"',
-    '/routing isis interface print detail where instance="test igp"',
+    '/routing isis lsp print where ([:tostr $"instance"]="test igp") level="l2"',
+    '/routing isis neighbor print detail where ([:tostr $"instance"]="test igp") level-type="l2"',
+    '/routing isis interface print detail where ([:tostr $"instance"]="test igp")',
   ]);
   expect(await run("list_isis_instances", { view: "instance", level_filter: "l1" })).toContain(
     "Error:",
@@ -1411,9 +1411,10 @@ test.each([
 ] as const)("OSPF %s displays, creates and removes verified IDs", async (name, path, id, args) => {
   await run(`list_ospf_${name}s`, {});
   expect(command.mock.calls[0][0]).toContain("print detail show-ids");
-  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   expect(await run(`add_ospf_${name}`, args)).toContain("*F added successfully");
-  expect(command.mock.calls[2][0]).toBe(`/routing ospf ${path} print count-only where .id=*F`);
+  expect(command.mock.calls[1][0]).toBe("/routing ospf area print count-only where name=core");
+  expect(command.mock.calls[3][0]).toBe(`/routing ospf ${path} print count-only where .id=*F`);
   const remove = `remove_ospf_${name}`;
   await expect(run(remove, { [id]: "0" })).rejects.toThrow();
   command.mockResolvedValueOnce("0");

@@ -1107,6 +1107,55 @@ test("update_hotspot_user builds the requested command", async () => {
   expect(issued()).toContain("address=192.0.2.1");
 });
 
+test.each([
+  ["add_ospf_area", { name: "new", area_id: "0.0.0.5", instance: "trans" }, "instance"],
+  ["add_ospf_interface_template", { area: "trans", copy_from: "*B" }, "area"],
+  ["add_ospf_area_range", { area: "trans", prefix: "192.0.2.0/24" }, "area"],
+  [
+    "reset_routeros_properties",
+    { menu: "/routing/ospf/area", id: "*A", properties: { instance: "trans", disabled: true } },
+    "instance",
+  ],
+  [
+    "reset_routeros_properties",
+    { menu: "/routing/ospf/area/range", id: "*A", properties: { area: "trans", disabled: true } },
+    "area",
+  ],
+  [
+    "add_routeros_item",
+    {
+      menu: "/routing/ospf/static-neighbor",
+      confirm_menu: "/routing/ospf/static-neighbor",
+      properties: { area: "trans", address: "192.0.2.1" },
+    },
+    "area",
+  ],
+  [
+    "edit_routeros_item",
+    {
+      menu: "/routing/ospf/area",
+      confirm_target: "/routing/ospf/area *A",
+      id: "*A",
+      properties: { instance: "trans" },
+    },
+    "instance",
+  ],
+] as const)("%s rejects abbreviated OSPF parents before writing", async (tool, args, parent) => {
+  command.mockResolvedValueOnce("0");
+  expect(await run(tool, args)).toContain("exact OSPF");
+  expect(issued()).toBe(`/routing ospf ${parent} print count-only where name=trans`);
+});
+
+test("OSPF distinguishes empty legends and headings from rows", async () => {
+  command
+    .mockResolvedValueOnce("Flags: D - dynamic")
+    .mockResolvedValueOnce("AREA TYPE ID ORIGINATOR")
+    .mockResolvedValueOnce("Flags: D - dynamic\n0 D state=Full");
+  expect(await run("list_ospf_neighbors", {})).toContain("No OSPF neighbors");
+  expect(await run("list_ospf_lsa", {})).toContain("empty");
+  expect(await run("list_ospf_neighbors", {})).toContain("state=Full");
+});
+
 test("add_ospf_interface_template builds the requested command", async () => {
   await run("add_ospf_interface_template", { area: "backbone", use_bfd: true });
   expect(issued()).toContain("use-bfd=yes");
@@ -3388,7 +3437,7 @@ test("protect OSPF credentials in structured events, partial JSON and write fail
   const data = { auth_key: "hidden", "auth-key": "hidden", args: { ospf_auth_key: "hidden" } };
   expect(JSON.stringify(redact(data))).not.toContain("hidden");
   expect(redactAuditText('{"ospf_auth_key":"hidden"')).not.toContain("hidden");
-  command.mockRejectedValueOnce(new Error("hidden"));
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("hidden"));
   const result = await run("add_ospf_interface_template", {
     area: "edge",
     auth: "sha256",

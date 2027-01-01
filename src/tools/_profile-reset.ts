@@ -229,7 +229,9 @@ async function routingGuard(
           return "Error: Supply the current virtual link neighbor ID and transit area without interface or address.";
         find.raw("and type=virtual-link");
         requireCurrent("vlink-neighbor-id");
-        requireCurrent("vlink-transit-area");
+        find
+          .raw("and")
+          .raw(referenceCondition("vlink-transit-area", String(values["vlink-transit-area"])));
       } else {
         if (
           !values.interface ||
@@ -488,6 +490,7 @@ export async function profileReset(
     find.raw(values.labels === undefined ? "and !labels" : `and labels=${quoted(values.labels)}`);
   if (menu === "/user-manager/profile-limitation")
     find.raw("and").raw(referenceCondition("profile", String(identity)));
+  else if (key === "area") find.raw("and").raw(referenceCondition("area", String(identity)));
   else find.raw(wildcard ? "and !mac-address" : `and ${key}=${quoted(identity!)}`);
   if (access) {
     const mask = values["mac-address-mask"];

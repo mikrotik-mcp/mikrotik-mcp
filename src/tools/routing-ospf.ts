@@ -1,7 +1,12 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
 import { prepareRename, replacementName } from "./_checked-write";
-import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
-import { rowId } from "./_row-operation";
+import {
+  isRouterOS6,
+  isRouterOS7172,
+  routerOSVersion,
+  isRouterOS725OrLater,
+} from "../core/routeros-v6";
+import { rowId, referenceCondition } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { originateDefault, unsetProperties, ospfLinkTimer, routerUint32 } from "../core/schema";
 import { z } from "zod";
@@ -21,6 +26,33 @@ import {
 
 const UNSUPPORTED =
   "OSPF is not available on this device (requires RouterOS v7 with the routing package).";
+
+/** Older RouterOS builds can print only the flag legend or LSA column headings. */
+function emptyOspfTable(result: string) {
+  const line = result.trim();
+  return (
+    isEmpty(result) ||
+    (!/[\r\n]/.test(line) &&
+      (line.startsWith("Flags:") || /\bAREA\b.*\bTYPE\b.*\bORIGINATOR\b/.test(line)))
+  );
+}
+
+/** Prevent RouterOS from attaching a link or area to a parent selected by abbreviation. */
+export async function ospfReferenceError(ctx: ToolContext, values: Record<string, unknown>) {
+  for (const field of ["instance", "area", "vlink-transit-area"] as const) {
+    const name = values[field];
+    if (name === undefined) continue;
+    const parent = field === "instance" ? "instance" : "area";
+    if (typeof name === "string" && name.trim()) {
+      const check = new Cmd(`/routing ospf ${parent} print count-only where`).set("name", name);
+      const count = (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim();
+      if (commandUnsupported(count)) return `Error: ${UNSUPPORTED}`;
+      if (!/^\d+$/.test(count)) return `Error: Could not verify the OSPF ${parent} name.`;
+      if (count === "1") continue;
+    }
+    return `Error: Supply the exact OSPF ${parent} name for ${field}.`;
+  }
+}
 
 async function changeOspfRow(path: string, cmd: Cmd, ctx: ToolContext, removeId?: string) {
   if (removeId) {
@@ -288,6 +320,8 @@ export const routingOspfTools: ToolModule = [
     async handler(a, ctx) {
       if (a.nssa_translator !== undefined && a.type !== "nssa")
         return "Error: nssa_translator requires type=nssa.";
+      const error = await ospfReferenceError(ctx, { instance: a.instance });
+      if (error) return error;
       ctx.info(`Adding OSPF area: ${a.name}`);
       const cmd = new Cmd("/routing ospf area add")
         .set("name", a.name)
@@ -372,6 +406,8 @@ export const routingOspfTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const error = await ospfReferenceError(ctx, { area: a.area });
+      if (error) return error;
       ctx.info(`Adding OSPF area range ${a.prefix} to ${a.area}`);
       const cmd = new Cmd("/routing ospf area range add")
         .set("area", a.area)
@@ -519,6 +555,11 @@ export const routingOspfTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: This RouterOS version does not support virtual links in OSPF interface templates.";
+      const error = await ospfReferenceError(ctx, {
+        area: a.area,
+        "vlink-transit-area": a.vlink_transit_area,
+      });
+      if (error) return error;
       ctx.info(`Adding OSPF interface template for area ${a.area}`);
       const cmd = new Cmd("/routing ospf interface-template add")
         .set("area", a.area)
@@ -592,10 +633,14 @@ export const routingOspfTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing OSPF neighbors");
+      if (a.interface_filter && isRouterOS7172(await routerOSVersion(ctx.device)))
+        return "Error: RouterOS 7.17.2 lacks the OSPF neighbor interface field. Filter by area or router ID.";
+      if (a.area_filter && (await isRouterOS6(ctx)))
+        return "Error: RouterOS 6 lacks the OSPF neighbor area field. Filter by interface or router ID.";
       const filters: string[] = [];
-      if (a.instance_filter) filters.push(`instance=${quoted(a.instance_filter)}`);
-      if (a.area_filter) filters.push(`area=${quoted(a.area_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      if (a.instance_filter) filters.push(referenceCondition("instance", a.instance_filter));
+      if (a.area_filter) filters.push(referenceCondition("area", a.area_filter));
+      if (a.interface_filter) filters.push(referenceCondition("interface", a.interface_filter));
       if (a.router_id) filters.push(`router-id=${quoted(a.router_id)}`);
       if (a.state_filter) filters.push(`state=${quoted(a.state_filter)}`);
       const result = await executeMikrotikCommand(
@@ -603,7 +648,7 @@ export const routingOspfTools: ToolModule = [
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
-      return isEmpty(result) ? "No OSPF neighbors found." : `OSPF NEIGHBORS:\n\n${result}`;
+      return emptyOspfTable(result) ? "No OSPF neighbors found." : `OSPF NEIGHBORS:\n\n${result}`;
     },
   }),
 
@@ -635,9 +680,11 @@ export const routingOspfTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing OSPF LSAs");
+      if (a.self_originated !== undefined && (await isRouterOS6(ctx)))
+        return "Error: RouterOS 6 lacks self-originated. Filter LSAs by originator.";
       const filters: string[] = [];
-      if (a.area_filter) filters.push(`area=${quoted(a.area_filter)}`);
-      if (a.instance_filter) filters.push(`instance=${quoted(a.instance_filter)}`);
+      if (a.area_filter) filters.push(referenceCondition("area", a.area_filter));
+      if (a.instance_filter) filters.push(referenceCondition("instance", a.instance_filter));
       if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
       if (a.originator) filters.push(`originator=${quoted(a.originator)}`);
       if (a.lsa_id) filters.push(`id=${quoted(a.lsa_id)}`);
@@ -648,7 +695,9 @@ export const routingOspfTools: ToolModule = [
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
-      return isEmpty(result) ? "OSPF link-state database is empty." : `OSPF LSAs:\n\n${result}`;
+      return emptyOspfTable(result)
+        ? "OSPF link-state database is empty."
+        : `OSPF LSAs:\n\n${result}`;
     },
   }),
 ];

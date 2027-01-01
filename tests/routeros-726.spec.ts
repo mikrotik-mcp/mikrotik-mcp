@@ -1889,14 +1889,21 @@ test.each([
   await expect(run(name, { ...input, copy_from: "0" })).rejects.toThrow();
   await expect(run(name, { ...input, place_before: "*B;quit" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
+  const parent =
+    name === "add_ospf_interface_template"
+      ? ["/routing ospf area print count-only where name=lab"]
+      : [];
+  if (parent.length) command.mockResolvedValueOnce("1");
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
   expect(await run(name, input)).toContain("missing");
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    ...parent,
     `${path} print count-only where .id=*A`,
     `${path} print count-only where .id=*B`,
   ]);
+  command.mockReset();
+  if (parent.length) command.mockResolvedValueOnce("1");
   command
-    .mockReset()
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
@@ -1904,7 +1911,7 @@ test.each([
   if (name === "add_routing_filter_rule") command.mockResolvedValueOnce("1");
   command.mockResolvedValueOnce("*A\n*F\n*B");
   expect(await run(name, input)).toContain("was applied");
-  const write = command.mock.calls[2]?.[0];
+  const write = command.mock.calls[2 + parent.length]?.[0];
   expect(write).toContain(`:put [${path} add `);
   expect(write).toContain("disabled=no");
   expect(write).toContain("copy-from=*A place-before=*B]");
@@ -3561,10 +3568,12 @@ test.each([
 ] as const)(
   "%s preserves inherited defaults and sends explicit disabled=no",
   async (tool, args, key) => {
+    if (tool === "add_ospf_area_range") command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     expect(await run(tool, { ...args, copy_from: "*A", disabled: false })).toContain("verified *F");
-    expect(command.mock.calls[1]?.[0]).not.toContain(` ${key}=`);
-    expect(command.mock.calls[1]?.[0]).toContain("disabled=no copy-from=*A]");
+    const write = command.mock.calls.find(([cmd]) => cmd.includes(" add "))?.[0];
+    expect(write).not.toContain(` ${key}=`);
+    expect(write).toContain("disabled=no copy-from=*A]");
   },
 );
 
@@ -3986,6 +3995,12 @@ test.each([
   ["/user/active", "via"],
   ["/ip/proxy/connections", "state"],
   ["/ip/socks/connections", "type"],
+  ["/routing/ospf/neighbor", "instance"],
+  ["/routing/ospf/lsa", "area"],
+  ["/routing/ospf/area", "type"],
+  ["/routing/isis/lsp", "level"],
+  ["/routing/isis/neighbor", "level-type"],
+  ["/routing/isis/neighbor", "state"],
 ])("exact %s filters compare the entire %s", async (menu, field) => {
   command.mockResolvedValueOnce("");
   await run("read_routeros_table", {
@@ -4000,6 +4015,8 @@ test.each([
   { menu: "/user/active", fields: ["name", "group", "radius"] },
   { menu: "/ip/proxy/connections", fields: ["client", "server"] },
   { menu: "/ip/socks/connections", fields: ["type"] },
+  { menu: "/routing/ospf/area", fields: ["instance"] },
+  { menu: "/routing/ospf/interface", fields: ["area", "state"] },
 ])("v6 $menu listing reads omitted fields on the same ID", async ({ menu, fields }) => {
   version.major = 6;
   try {
@@ -4011,6 +4028,47 @@ test.each([
   } finally {
     version.major = 7;
   }
+});
+
+test("v6 LSA reads project the matched detail row and never return the body", async () => {
+  version.major = 6;
+  try {
+    const menu = "/routing/ospf/lsa";
+    expect(await run("list_ospf_lsa", { self_originated: false })).toContain("originator");
+    expect(await run("list_ospf_neighbors", { area_filter: "core" })).toContain("interface");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1\n2:*A,\n6:router,\n3:123,");
+    const result = await run("read_routeros_table", { menu, fields: ["type", "sequence"] });
+    expect(JSON.parse(z.string().parse(result)).rows).toEqual([
+      { ".id": "*A", type: "router", sequence: "123" },
+    ]);
+    expect(command.mock.lastCall?.[0]).toContain("print as-value detail where .id=$ref");
+    expect(command.mock.lastCall?.[0]).not.toContain("body");
+    command.mockResolvedValueOnce("value=123");
+    await run("read_routeros_table", { menu, id: "*A", value_name: "sequence" });
+    expect(command.mock.lastCall?.[0]).toContain("print as-value detail where .id=*A");
+    expect(command.mock.lastCall?.[0]).toContain('->"sequence-number"');
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("7.17.2 uses network-type for OSPF and rejects missing interface selectors", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  expect(await run("list_ospf_neighbors", { interface_filter: "ether2" })).toContain("7.17.2");
+  expect(
+    await run("read_routeros_table", { menu: "/routing/ospf/neighbor", fields: ["interface"] }),
+  ).toContain("lacks interface");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce('{"total":1,"rows":[{".id":"*A","network-type":"ptp"}]}');
+  const result = await run("read_routeros_table", {
+    menu: "/routing/ospf/interface",
+    fields: ["type"],
+    where: "type=ptp",
+  });
+  expect(JSON.parse(z.string().parse(result)).rows).toEqual([{ ".id": "*A", type: "ptp" }]);
+  expect(command.mock.lastCall?.[0]).toContain('[:tostr $"network-type"]');
 });
 
 test("legacy group copies require the complete v6 permission set and deny unlisted grants", async () => {

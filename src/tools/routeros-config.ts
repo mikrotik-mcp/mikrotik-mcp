@@ -188,6 +188,7 @@ import {
   lteHardwareFields,
 } from "../core/routeros-config-fields";
 import { exactIsisInstance, isisInterfaces, resolveIsisInterfaces } from "./routing-isis";
+import { ospfReferenceError } from "./routing-ospf";
 import { resolveInterfaceRefs } from "./_interface-refs";
 import { readStaticRoute, staticRouteReset } from "./_static-route";
 import { addressInterval, numeric } from "../core/address-interval";
@@ -4299,6 +4300,11 @@ async function applyFields(
   if (menu === "/cmr/alert") {
     const issue = cmrConditionError(changes, !row && changes["copy-from"] === undefined);
     if (issue) return issue;
+  }
+  // Only interface and template resets already compare the saved area in their identity guard.
+  if (menu.startsWith("/routing/ospf/") && (row || spec !== routingResetFields[menu])) {
+    const error = await ospfReferenceError(ctx, changes);
+    if (error) return error;
   }
   if (menu === isisTemplate) {
     if ("instance" in changes && !label.safeParse(changes.instance).success)

@@ -79,11 +79,25 @@ const legacyFields: Partial<Record<Menu, string>> = {
 
 // These columns fail the entire print on 7.17.2, even with no matching rows.
 const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
+  "/routing/ospf/neighbor": ["interface"],
+  "/routing/ospf/interface": ["disabled", "interface", "auth", "auth-id", "passive"],
   ...missingIoT7172,
   "/iot/bluetooth/scanners/advertisements": ["legacy", "phy", "phy-secondary"],
   "/iot/lora": [...missingIoT7172["/iot/lora"], "version"],
   "/iot/mqtt/brokers": [...missingIoT7172["/iot/mqtt/brokers"], "Will message enabled"],
   "/tool/netwatch": netwatchEarlyFields,
+};
+
+const unavailableOspf6: Partial<Record<Menu, readonly string[]>> = {
+  "/routing/ospf/neighbor": ["area", "timeout", "virtual", "dynamic"],
+  "/routing/ospf/lsa": [
+    "dynamic",
+    "self-originated",
+    "flushing",
+    "wraparound",
+    "link",
+    "link-instance-id",
+  ],
 };
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
@@ -265,16 +279,19 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
       : health
         ? `${healthSummary(`[${get.build()}]`)}; :put ("value=" . $brief)`
         : `:put ("value=" . [:tostr [${get.build()}]])`;
+  const legacyLsa = a.menu === "/routing/ospf/lsa" && (await isRouterOS6(ctx));
   const printedRow =
-    a.id && (await usePrintedRow(a, ctx))
-      ? new Cmd(`${path} print as-value`)
-          .set("proplist", a.value_name)
-          .raw("where")
-          .set(".id", a.id)
-          .build()
-      : undefined;
+    a.id && legacyLsa
+      ? new Cmd(`${path} print as-value detail where`).set(".id", a.id).build()
+      : a.id && (await usePrintedRow(a, ctx))
+        ? new Cmd(`${path} print as-value`)
+            .set("proplist", a.value_name)
+            .raw("where")
+            .set(".id", a.id)
+            .build()
+        : undefined;
   const query = printedRow
-    ? `:do { :local rows [${printedRow}]; :if ([:len $rows]=1) do={ :put ("value=" . [:tostr ([:pick $rows 0]->${quoted(a.value_name)})]) } }`
+    ? `:do { :local rows [${printedRow}]; :if ([:len $rows]=1) do={ :put ("value=" . [:tostr ([:pick $rows 0]->${quoted(column ?? a.value_name)})]) } }`
     : exists
       ? `:if ([:len [${exists}]] = 1) do={ ${read} }`
       : read;
@@ -852,11 +869,13 @@ export const inventoryTools: ToolModule = [
         a.menu === "/ipv6/pool/used" ||
         newer ||
         igmpTemplates ||
+        a.menu.startsWith("/routing/ospf/") ||
         a.menu === "/interface/bridge" ||
         a.menu === "/interface/vrrp"
           ? await routerOSVersion(ctx.device)
           : null;
       const legacyRoute = route && version?.major === 6;
+      const legacyLsa = a.menu === "/routing/ospf/lsa" && version?.major === 6;
       if (legacyRoute && a.print_mode === "stats")
         return "Error: RouterOS 6 lacks route stats. Omit print_mode.";
       if (
@@ -871,6 +890,18 @@ export const inventoryTools: ToolModule = [
       // Deprecated names can accept writes but return empty values from get and print.
       const column = (key: string) => {
         if (legacyRoute && key === "routing-table") return "routing-mark";
+        if (legacyLsa && key === "sequence") return "sequence-number";
+        if (a.menu === "/routing/ospf/interface" && key === "type" && isRouterOS6Or7172(version))
+          return "network-type";
+        if (version?.major === 6) {
+          if (a.menu === "/routing/ospf/area/range" && key === "prefix") return "range";
+          if (a.menu === "/routing/ospf/neighbor" && key === "dr") return "dr-address";
+          if (a.menu === "/routing/ospf/neighbor" && key === "bdr") return "backup-dr-address";
+          if (a.menu === "/routing/ospf/interface" && key === "address") return "ip-address";
+          if (a.menu === "/routing/ospf/interface" && key === "auth") return "authentication";
+          if (a.menu === "/routing/ospf/interface" && key === "auth-id")
+            return "authentication-key-id";
+        }
         if (
           a.menu === "/interface/bridge" &&
           (key === "last-member-interval" || key === "last-member-query-interval")
@@ -895,7 +926,9 @@ export const inventoryTools: ToolModule = [
           ? pool
           : early && isRouterOS7172(version)
             ? early
-            : undefined;
+            : version?.major === 6
+              ? unavailableOspf6[a.menu]
+              : undefined;
       const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
       if (
         a.menu === "/ipv6/nd" &&
@@ -1090,12 +1123,25 @@ export const inventoryTools: ToolModule = [
             (a.menu === "/user/active" && (field === "group" || field === "via")) ||
             (a.menu === "/ip/proxy/connections" && field === "state") ||
             (a.menu === "/ip/socks/connections" && field === "type") ||
+            (a.menu.startsWith("/routing/ospf/") &&
+              (field === "instance" ||
+                field === "area" ||
+                field === "vlink-transit-area" ||
+                field === "interface" ||
+                field === "type" ||
+                field === "state")) ||
+            (a.menu.startsWith("/routing/isis/") &&
+              (field === "instance" ||
+                field === "interface" ||
+                field === "level" ||
+                field === "level-type" ||
+                field === "state")) ||
             (a.menu === "/user-manager/user-profile" &&
               (field === "user" || field === "profile")) ||
             (a.menu === "/user-manager/profile-limitation" &&
               (field === "profile" || field === "limitation")))
         )
-          return referenceCondition(field, value, operator);
+          return referenceCondition(key === "network-type" ? key : field, value, operator);
         if (legacyRoute && field === "routing-table") {
           if (a.menu === "/ipv6/route") return String((value === "main") === (operator === "="));
           if (value === "main") return operator === "=" ? "!routing-mark" : "routing-mark";
@@ -1351,8 +1397,10 @@ export const inventoryTools: ToolModule = [
         (nativeOrder || requested) && byId
           ? '; :local indexed [:toarray ""]; :foreach item in=$rows do={ :set ($indexed->[:tostr ($item->".id")]) $item }; :foreach i,ref in=$page do={ :set ($rows->$i) ($indexed->[:tostr $ref]) }'
           : "";
-      const rowGet =
-        a.get_all && (await usePrintedRow(a, ctx))
+      // On v6 an LSA get returns only .id, and print rejects proplist.
+      const rowGet = legacyLsa
+        ? `[:pick [${base} print as-value detail where .id=$ref] 0]`
+        : a.get_all && (await usePrintedRow(a, ctx))
           ? `[:pick [${new Cmd(`${base} print as-value`).set("proplist", fields).raw("where .id=$ref").build()}] 0]`
           : `[${new Cmd(`${base} get`).raw("number=$ref").opt("values", a.values).build()}]`;
       const loadRow = `:local row ${rowGet}; :if ([:tostr ($row->".id")]!=[:tostr $ref]) do={ :error "Row ID changed" }`;
@@ -1397,12 +1445,17 @@ export const inventoryTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && nativeOrder)
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
-      // v6 print as-value drops route flags, login details, HTTP direction and SOCKS type.
+      // v6 print as-value drops route flags, OSPF references, login details, HTTP direction and SOCKS type.
       const readById =
         a.get_all ||
         route ||
         a.menu === "/user/active" ||
         a.menu === "/ip/proxy/connections" ||
+        legacyLsa ||
+        a.menu === "/routing/ospf/area" ||
+        a.menu === "/routing/ospf/interface" ||
+        a.menu === "/routing/ospf/neighbor" ||
+        a.menu === "/routing/ospf/area/range" ||
         a.menu === "/ip/socks/connections";
       const request =
         (ipCalea && !a.get_all) || (legacy && readById)

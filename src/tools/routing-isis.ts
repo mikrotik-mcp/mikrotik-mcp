@@ -1,5 +1,6 @@
 /** IS-IS routing and Routing Engine Stats — `/routing isis` & `/routing stats`. */
 import { cliOptions } from "./_cli-options";
+import { referenceCondition } from "./_row-operation";
 import { resolveInterfaceRefs } from "./_interface-refs";
 import { z } from "zod";
 import { isisPrintModes } from "../core/routeros-menus";
@@ -157,7 +158,11 @@ export const routingIsisTools: ToolModule = [
           continue;
         const filters: string[] = [];
         if (a.instance_filter)
-          filters.push(`${menu === "instance" ? "name" : "instance"}=${quoted(a.instance_filter)}`);
+          filters.push(
+            menu === "instance"
+              ? `name=${quoted(a.instance_filter)}`
+              : referenceCondition("instance", a.instance_filter),
+          );
         if (a.level_filter && (menu === "neighbor" || menu === "lsp"))
           filters.push(`${menu === "neighbor" ? "level-type" : "level"}=${quoted(a.level_filter)}`);
         const format = a.print_mode ?? (menu === "lsp" ? undefined : "detail");
