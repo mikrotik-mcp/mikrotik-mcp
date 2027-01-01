@@ -13,7 +13,8 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { commandUnsupported, looksLikeError } from "../core/routeros";
+import type { ToolContext } from "../core/context";
+import { Cmd, commandUnsupported, looksLikeError } from "../core/routeros";
 import { parseKeyValues, parseRecords } from "../core/routeros-parse";
 import { resolveDeviceName } from "../core/runtime";
 import { SECRET_REF, resolveSecret } from "../core/secret-ref";
@@ -25,7 +26,7 @@ import {
   planWifiMigration,
 } from "../core/wifi-migration";
 import type { WifiMigrationPlan } from "../core/wifi-migration";
-import { routerOSVersion } from "../core/routeros-v6";
+import { legacyProjection, legacyRows, routerOSVersion } from "../core/routeros-v6";
 import { combinedWifiTime } from "../core/wifi-access";
 import { captureSnapshot } from "../snapshots/capture";
 import { applyWritesSafely } from "../utils/safe-mode-apply";
@@ -45,6 +46,63 @@ const fileOf = (device: string): string =>
 interface SavedPlan extends WifiMigrationPlan {
   device: string;
   savedAt: string;
+}
+
+// print as-value omits CAPsMAN conditions and even disabled on v6. Keep key material on-device.
+async function migrationAccessRows(
+  path: "/caps-man access-list" | "/interface wireless access-list",
+  ctx: ToolContext,
+) {
+  const caps = path === "/caps-man access-list";
+  const key = caps ? "private-passphrase" : "private-pre-shared-key";
+  const fields = [
+    ".id",
+    "disabled",
+    "mac-address",
+    "interface",
+    "signal-range",
+    "allow-signal-out-of-range",
+    "time",
+    "ap-tx-limit",
+    "client-tx-limit",
+    "vlan-mode",
+    "vlan-id",
+    "comment",
+    "has-client-key",
+    "has-legacy-key",
+    ...(caps
+      ? [
+          "action",
+          "mac-address-mask",
+          "client-to-client-forwarding",
+          "ssid-regexp",
+          "radius-accounting",
+        ]
+      : ["forwarding", "authentication"]),
+  ];
+  const cmd = new Cmd(
+    `:foreach item in=[${path} find] do={ :local row [${path} get $item]; ` +
+      `:set ($row->"has-client-key") ([:len [:tostr ($row->"${key}")]]>0); ` +
+      ':set ($row->"has-legacy-key") (([:len [:tostr ($row->"private-key")]]>0) || ([:len [:tostr ($row->"management-protection-key")]]>0)); ' +
+      `${legacyProjection(fields)} }; :put "done"`,
+  );
+  try {
+    const raw = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+    if (!raw.endsWith("done")) return;
+    const rows = legacyRows(raw.slice(0, -4), fields);
+    if (
+      rows.every(
+        (row) =>
+          /^\*[\da-f]+$/i.test(row[".id"] ?? "") &&
+          ["disabled", "has-client-key", "has-legacy-key"].every((k) =>
+            ["true", "false"].includes(row[k] ?? ""),
+          ),
+      )
+    )
+      return rows;
+  } catch {
+    // Never echo raw terminal output or save an incomplete access policy.
+  }
 }
 
 /** Select the schedule syntax after a possible RouterOS upgrade. A v6 source needs a v7 target. */
@@ -73,11 +131,11 @@ export const wifiMigrationTools: ToolModule = [
       "`/interface wifi` commands with every setting translated to its new name (ssid, mode, " +
       "band, channel width, frequency, country, hidden SSID, client isolation, VLAN, WPS, " +
       "authentication types, virtual APs, access-list entries). It also reads a legacy CAPsMAN " +
-      "(`/caps-man`: security, channel, datapath, configuration, provisioning, the manager and " +
+      "(`/caps-man`: security, channel, datapath, configuration, access list, provisioning, the manager and " +
       "the CAP setting) and returns the commands for the wifi CAPsMAN. It lists BLOCKERS that the " +
       "new driver cannot do (Nv2 or Nstreme links, WDS, modes with no equivalent, legacy CAPs " +
-      "under a wifi manager) and notes for a person. It changes NOTHING on the router and does " +
-      "not read Wi-Fi passwords: the plan has a CHANGE-ME placeholder for each one. With " +
+      "under a wifi manager) and notes for a person. It changes NOTHING on the router and keeps " +
+      "access keys on the router. The plan uses CHANGE-ME placeholders for passwords. With " +
       "`save=true` the plan is also stored on the MCP host, which you MUST do before the package " +
       "is changed: afterwards the legacy menus are gone and cannot be read. The move is then: " +
       "install the new package, reboot, `apply_wireless_to_wifi_migration`. Fails with a clear " +
@@ -106,12 +164,20 @@ export const wifiMigrationTools: ToolModule = [
           isError: false,
         };
       const interfaces = parseRecords(interfacesOut).rows;
+      const localRules = await migrationAccessRows("/interface wireless access-list", ctx);
+      const managedRules = await migrationAccessRows("/caps-man access-list", ctx);
+      if (!localRules || !managedRules)
+        return {
+          text: `Cannot read the complete ${!localRules ? "Wireless" : "CAPsMAN"} access list. No migration plan was saved.`,
+          isError: true,
+        };
       const radios = planWifiMigration(
         interfaces,
         await rows("/interface wireless security-profiles print detail"),
-        await rows("/interface wireless access-list print detail"),
+        localRules,
       );
       const caps = planCapsmanMigration({
+        accessList: managedRules,
         manager: await values("/caps-man manager print"),
         cap: await values("/interface wireless cap print"),
         configurations: await rows("/caps-man configuration print detail"),
@@ -125,9 +191,30 @@ export const wifiMigrationTools: ToolModule = [
         commands: [...caps.commands, ...radios.commands],
         secretFor: [...caps.secretFor, ...radios.secretFor],
         blockers: [...radios.blockers, ...caps.blockers],
-        combinedAccess: radios.combinedAccess,
+        combinedAccess: { ...caps.combinedAccess, ...radios.combinedAccess },
         notes: Array.from(new Set([...radios.notes, ...caps.notes])),
       };
+      if (managedRules.length && localRules.length)
+        plan.blockers.push(
+          "CAPsMAN rules precede Wireless rules in one first-match WiFi access list. Review interface scope and order before applying.",
+        );
+      const profiles = new Set(
+        plan.secretFor.filter(
+          (_, i) => !plan.commands[i]?.startsWith("/interface wifi access-list add "),
+        ),
+      );
+      if (
+        plan.secretFor.some(
+          (key, i) =>
+            key &&
+            profiles.has(key) &&
+            plan.commands[i]?.startsWith("/interface wifi access-list add "),
+        )
+      )
+        return {
+          text: "A security profile name conflicts with a client key reference. Rename the profile before saving.",
+          isError: true,
+        };
       if (plan.commands.length === 0 && plan.blockers.length === 0)
         return "The `wireless` package is installed, but this router has no wireless interface and no CAPsMAN configuration. Nothing to migrate.";
 
@@ -176,7 +263,7 @@ export const wifiMigrationTools: ToolModule = [
       "Applies the plan that `plan_wireless_to_wifi_migration save=true` stored for this router, " +
       "AFTER you installed the new `wifi` package and rebooted. It refuses to run while the " +
       "router still has no `/interface wifi` menu. Wi-Fi passwords do not pass through this " +
-      "call: `passwords_from` maps each security profile name to a secret reference " +
+      "call: `passwords_from` maps each security profile or client key ID to a secret reference " +
       "(`env:NAME`, `file:/path` or `keyring:service/account`), which the server reads on the " +
       "host. A profile with no reference stops the run. A plan with blockers is refused unless " +
       "`ignore_blockers=true`. DEFAULTS TO A DRY RUN (`apply=false`) that shows the commands with " +
@@ -189,7 +276,9 @@ export const wifiMigrationTools: ToolModule = [
       passwords_from: z
         .record(z.string(), z.string().regex(SECRET_REF))
         .default({})
-        .describe("For each security profile: where its password is (a secret reference)"),
+        .describe(
+          "Secret references for each security profile name and acl:source:id shown in the plan",
+        ),
       ignore_blockers: z.boolean().default(false),
       apply: z.boolean().default(false).describe("false = show the commands; true = apply"),
     },
@@ -207,7 +296,7 @@ export const wifiMigrationTools: ToolModule = [
       if (plan.blockers.length > 0 && !a.ignore_blockers)
         return `Not applied: the plan has ${plan.blockers.length} blocker(s). Resolve them, or pass ignore_blockers=true.\n${plan.blockers.map((b) => `  - ${b}`).join("\n")}`;
 
-      const secrets: Record<string, string> = {};
+      const secrets: Record<string, string> = Object.create(null);
       for (const [profile, reference] of Object.entries(a.passwords_from as Record<string, string>))
         try {
           secrets[profile] = resolveSecret(reference);
@@ -216,6 +305,15 @@ export const wifiMigrationTools: ToolModule = [
         }
       // Resolve the target again after the package change, which can include a firmware upgrade.
       plan.commands = await accessCommands(plan, ctx.device);
+      for (const [i, key] of plan.secretFor.entries()) {
+        if (
+          key &&
+          plan.commands[i]?.startsWith("/interface wifi access-list add ") &&
+          secrets[key] !== undefined &&
+          !/^[ -~]{8,63}$/.test(secrets[key])
+        )
+          return `Not applied: '${key}' needs a client passphrase of 8 to 63 printable ASCII characters.`;
+      }
       const { commands, missing } = fillSecrets(plan, secrets);
       if (missing.length > 0)
         return `Not applied: no password reference for: ${missing.join(", ")}. Add each to passwords_from.`;

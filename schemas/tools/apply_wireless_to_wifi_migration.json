@@ -5,7 +5,7 @@
   "properties": {
     "passwords_from": {
       "default": {},
-      "description": "For each security profile: where its password is (a secret reference)",
+      "description": "Secret references for each security profile name and acl:source:id shown in the plan",
       "type": "object",
       "propertyNames": {
         "type": "string"

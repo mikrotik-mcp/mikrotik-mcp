@@ -221,8 +221,29 @@ The plan also covers a legacy CAPsMAN. The named profiles keep their names:
 | `datapath`, `client-to-client-forwarding=no`             | `datapath`, `client-isolation=yes` |
 | `configuration`                                          | `configuration` with `mode=ap`     |
 | `provisioning`, `hw-supported-modes`                     | `provisioning`, `supported-bands`  |
+| `access-list`                                            | Ordered WiFi access rules          |
 | `manager enabled=yes`                                    | `capsman set enabled=yes`          |
 | `/interface wireless cap`                                | `/interface wifi cap`              |
+
+The planner keeps the [CAPsMAN access list](https://manual.mikrotik.com/docs/cli-reference/caps-man/access-list/)
+in first-match order. It retains MAC masks, SSID expressions, signal thresholds,
+schedules, disabled rules, RADIUS accounting and `query-radius`. Allowing clients
+to forward traffic to each other sets `client-isolation=no`. An explicit
+`use-tag` needs a VLAN ID. An explicit `no-tag` becomes `vlan-id=none`.
+
+A client passphrase on an accept rule for one unicast MAC gets its own entry
+in `passwords_from`. Use the exact ID printed in the saved plan, for example
+`{"acl:capsman:*A":"env:GUEST_DEVICE_PSK"}`. Keep that reference separate
+from profile names. The router reports whether a key exists and keeps its value
+local. The host resolves the reference during apply, including dry runs.
+
+If both legacy lists contain rules, the plan puts CAPsMAN first and blocks
+automatic application. Review which radios each rule should cover and any
+existing WiFi rules that would match first. The plan skips rules with unmapped
+CAP interfaces, traffic limits, service tags, incomplete VLAN settings or
+unsupported keys and lists the reasons as blockers. Rebuild them in the
+correct position before enabling WiFi. Ignoring blockers can change who
+can connect.
 
 Limits to know:
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mac } from "../core/wifi-access";
 import { dedicatedUnset, wifiInputNames } from "../core/routeros-config-fields";
 import { bridgePortCostError, isRouterOS7172, routerOSVersion } from "../core/routeros-v6";
 import { Cmd, quoted } from "../core/routeros";
@@ -46,8 +47,7 @@ export const wifiSignalRange = z
   })
   .describe("Signal in dBm, -120..120. Use one value or an inclusive range such as -80..-45.");
 
-export const mac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
-export const legacyAnyMac = "00:00:00:00:00:00";
+export { mac, legacyAnyMac, singleWifiClient } from "../core/wifi-access";
 export const confirmWifiGroup = z
   .boolean()
   .optional()
@@ -71,16 +71,6 @@ export function wifiGroupError(address: unknown, mask: unknown, confirmed?: bool
     return "Error: Review all clients matched by the rule and set confirm_group=true.";
 }
 
-/** Client keys must never be copied to a group or a wildcard rule. */
-export function singleWifiClient(address: unknown, mask: unknown) {
-  return (
-    typeof address === "string" &&
-    mac.safeParse(address).success &&
-    address !== legacyAnyMac &&
-    !(Number.parseInt(address.slice(0, 2), 16) & 1) &&
-    (mask === undefined || (typeof mask === "string" && mask.toUpperCase() === "FF:FF:FF:FF:FF:FF"))
-  );
-}
 export const wifiDistance = z
   .union([z.number(), z.string()])
   .refine((v) => /^\d+(?:\.\d{1,3})?$/.test(String(v)) && Number(v) <= 4294967.295)

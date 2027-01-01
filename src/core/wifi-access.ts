@@ -1,6 +1,20 @@
 import { z } from "zod";
 import { routerOSDurationNanos } from "./routeros-time";
 
+export const mac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
+export const legacyAnyMac = "00:00:00:00:00:00";
+
+/** Client keys must never be copied to a group or a wildcard rule. */
+export function singleWifiClient(address: unknown, mask: unknown) {
+  return (
+    typeof address === "string" &&
+    mac.safeParse(address).success &&
+    address !== legacyAnyMac &&
+    !(Number.parseInt(address.slice(0, 2), 16) & 1) &&
+    (mask === undefined || (typeof mask === "string" && mask.toUpperCase() === "FF:FF:FF:FF:FF:FF"))
+  );
+}
+
 export const wifiDays = z
   .string()
   .regex(/^(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*$/)

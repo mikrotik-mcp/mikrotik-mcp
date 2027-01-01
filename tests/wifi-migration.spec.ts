@@ -252,6 +252,7 @@ const legacy = async (cmd?: string): Promise<string> => {
   const text = String(cmd);
   if (text === "/interface wireless print detail")
     return ' 0 name="wlan1" mode=ap-bridge ssid="Home" band=2ghz-b/g/n security-profile=home';
+  if (text.startsWith(":foreach item in=")) return "done";
   if (text.includes("security-profiles"))
     return ' 0 name="home" mode=dynamic-keys authentication-types=wpa2-psk';
   if (text.startsWith(":put [:parse")) return "(evl ok)";
@@ -308,6 +309,7 @@ test("the tool only reads, never asks for a password, and says when there is not
   command.mockImplementation(async (cmd?: string) => {
     if (cmd === "/interface wireless print detail")
       return ' 0 name="wlan1" mode=ap-bridge ssid="Home" band=2ghz-b/g/n security-profile=home';
+    if (String(cmd).startsWith(":foreach item in=")) return "done";
     if (String(cmd).includes("security-profiles"))
       return ' 0 name="home" mode=dynamic-keys authentication-types=wpa2-psk';
     return "";
@@ -317,12 +319,23 @@ test("the tool only reads, never asks for a password, and says when there is not
   expect(text).toContain("No blocker found.");
   expect(text).toContain("security.passphrase=CHANGE-ME");
   const sent = command.mock.calls.map((c) => String(c[0]));
-  expect(sent.every((c) => /print(?: detail)?$/.test(c))).toBe(true);
+  const reads = sent.filter((c) => c.startsWith(":foreach item in="));
+  expect(reads).toHaveLength(2);
+  for (const c of reads) {
+    expect(c).toContain("access-list get $item");
+    expect(c).not.toMatch(/access-list (?:add|set|remove)/);
+    const projection = c.split(":foreach k in=")[1]!;
+    expect(projection).toContain("has-client-key");
+    expect(projection).not.toMatch(/passphrase|private-key|shared-key|management-protection-key/);
+  }
+  expect(sent.every((c) => reads.includes(c) || /print(?: detail)?$/.test(c))).toBe(true);
   expect(sent.some((c) => c.includes("show-sensitive"))).toBe(false);
 
   command.mockImplementation(async () => "bad command name wireless (line 1 column 12)");
   expect(await run()).toContain("has no legacy `/interface wireless` menu");
-  command.mockImplementation(async () => "");
+  command.mockImplementation(async (cmd) =>
+    String(cmd).startsWith(":foreach item in=") ? "done" : "",
+  );
   expect(await run()).toContain("no wireless interface and no CAPsMAN configuration");
 });
 test("legacy profiles with missing fields keep unresolved secrets explicit", () => {
@@ -396,4 +409,149 @@ test("standalone and managed CAPs normalize registrations from legacy radio alia
   expect(
     ["1", "2437", "36", "5180", "invalid", "20"].map((channel) => bandFromRow({ channel })),
   ).toEqual(["2ghz", "2ghz", "5ghz", "5ghz", "unknown", "unknown"]);
+});
+
+const emptyManager = {
+  manager: {},
+  cap: {},
+  configurations: [],
+  channels: [],
+  securities: [],
+  datapaths: [],
+  provisioning: [],
+};
+test("CAPsMAN preserves the ordered SSID and MAC policy before provisioning", () => {
+  const plan = planCapsmanMigration({
+    ...emptyManager,
+    provisioning: [{ action: "create-enabled", disabled: "yes" }],
+    accessList: [
+      {
+        "mac-address": "02:00:00:00:00:00",
+        "mac-address-mask": "FF:FF:FF:00:00:00",
+        "ssid-regexp": "^Guest 2$",
+        "client-to-client-forwarding": "false",
+        "radius-accounting": "true",
+        time: "8h-18h,mon,tue",
+        "signal-range": "-87..-2",
+        "allow-signal-out-of-range": "30s",
+        action: "query-radius",
+        "vlan-mode": "use-tag",
+        "vlan-id": "554",
+        disabled: "true",
+      },
+      {
+        "mac-address": "00:00:00:00:00:00",
+        action: "accept",
+        "vlan-mode": "no-tag",
+        "client-to-client-forwarding": "true",
+        "radius-accounting": "false",
+      },
+      { action: "reject", comment: "last" },
+    ],
+  });
+  expect(plan.blockers).toEqual([]);
+  const [first, second, last, provision] = plan.commands;
+  expect(first).toContain(
+    "mac-address=02:00:00:00:00:00 mac-address-mask=FF:FF:FF:00:00:00 action=query-radius disabled=yes client-isolation=yes",
+  );
+  expect(first).toContain(
+    'ssid-regexp="^Guest 2\\$" radius-accounting=yes vlan-id=554 signal-range=-87..-2 allow-signal-out-of-range=30s time=8h-18h days=mon,tue',
+  );
+  expect(plan.combinedAccess?.[first!]).toContain("time=8h-18h,mon,tue");
+  expect(second).toContain(
+    "mac-address=00:00:00:00:00:00 action=accept client-isolation=no radius-accounting=no vlan-id=none",
+  );
+  expect(last).toBe("/interface wifi access-list add action=reject comment=last");
+  expect(provision).toContain("action=create-enabled disabled=yes");
+  expect(plan.secretFor).toHaveLength(4);
+});
+test("unsupported restrictions never become an unrestricted allow rule", () => {
+  const plan = planCapsmanMigration({
+    ...emptyManager,
+    accessList: [
+      { "has-client-key": "true" },
+      { "mac-address-mask": "00:00:00:00:00:00" },
+      { "has-legacy-key": "true" },
+      { "ap-tx-limit": "4000" },
+      { "client-tx-limit": "1M" },
+      { "vlan-mode": "use-service-tag" },
+      { "vlan-mode": "use-tag" },
+      { "vlan-id": "554" },
+      { interface: "cap1" },
+    ],
+  });
+  expect(plan.blockers).toHaveLength(9);
+  expect(plan.commands).toEqual([]);
+  expect(plan.secretFor).toEqual([]);
+});
+test("incomplete access-list reads stop the plan before saving", async () => {
+  for (const bad of ["", "failure: denied", "3:abc,", "1:x,done"]) {
+    command.mockImplementation(async (c: string) =>
+      c.includes("caps-man access-list find") ? bad : legacy(c),
+    );
+    expect(await run(undefined, { save: true })).toContain("complete CAPsMAN access list");
+    expect(await run("apply_wireless_to_wifi_migration")).toContain("No saved plan");
+  }
+});
+test("client keys use distinct host references and stay out of previews", async () => {
+  const acl = (c: string) => {
+    const fields = c
+      .split(":foreach k in={")[1]!
+      .split("}")[0]!
+      .split(";")
+      .map((k) => JSON.parse(k) as string);
+    const row: Record<string, string> = {
+      ".id": "*A",
+      disabled: "true",
+      "mac-address": "02:00:00:00:00:05",
+      "has-client-key": "true",
+      "has-legacy-key": "false",
+      action: "accept",
+      comment: "a=b",
+    };
+    return `${fields
+      .map((field) => {
+        const v = row[field] ?? "";
+        return `${v.length}:${v},\n`;
+      })
+      .join("")}done`;
+  };
+  command.mockImplementation(async (c: string) =>
+    c.includes("access-list find") ? acl(c) : c.startsWith(":put [:parse") ? "(evl ok)" : "",
+  );
+  const plan = await run(undefined, { save: true });
+  expect(plan).toContain("first-match");
+  expect(plan).toContain("acl:capsman:*A, acl:wireless:*A");
+  const apply = "apply_wireless_to_wifi_migration";
+  expect(await run(apply)).toContain("blocker");
+  expect(await run(apply, { ignore_blockers: true })).toContain("no password reference");
+  const args = {
+    ignore_blockers: true,
+    passwords_from: { "acl:capsman:*A": "env:CAP_WIFI", "acl:wireless:*A": "env:RADIO_WIFI" },
+  };
+  vi.stubEnv("CAP_WIFI", "short");
+  vi.stubEnv("RADIO_WIFI", "other123");
+  expect(await run(apply, args)).toContain("8 to 63");
+  vi.stubEnv("CAP_WIFI", "client$&secret");
+  const preview = await run(apply, args);
+  expect(preview.match(/passphrase=«hidden»/g)).toHaveLength(2);
+  expect(preview).not.toMatch(/secret|other123/);
+  expect(
+    fillSecrets(
+      {
+        commands: ["/interface wifi security add name=CHANGE-ME passphrase=CHANGE-ME"],
+        secretFor: ["profile"],
+      },
+      { profile: "client$&secret" },
+    ).commands[0],
+  ).toBe('/interface wifi security add name=CHANGE-ME passphrase="client\\$&secret"');
+  command.mockImplementation(async (c: string) =>
+    c.includes("access-list find")
+      ? acl(c)
+      : c.includes("caps-man security print")
+        ? ' 0 name="acl:capsman:*A" authentication-types=wpa2-psk'
+        : "",
+  );
+  expect(await run()).toContain("conflicts with a client key");
+  vi.unstubAllEnvs();
 });
