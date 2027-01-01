@@ -200,7 +200,8 @@
     },
     "mlag_peer_port": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "Exact MLAG peer interface name, stable interface ID or none."
     },
     "name": {
       "type": "string",
@@ -232,8 +233,9 @@
       "type": "boolean"
     },
     "admin_mac": {
-      "description": "Static bridge MAC address (requires auto_mac=false)",
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$",
+      "description": "Static unicast bridge MAC, e.g. 02:00:00:00:00:01. Use auto_mac=false to activate it."
     },
     "ether_type": {
       "description": "Service VLAN (S-tag) EtherType when VLAN filtering",

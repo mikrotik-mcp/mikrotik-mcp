@@ -14,13 +14,25 @@ import {
 } from "../core/routeros-v6";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { interfaceTimers } from "./_interface-options";
+import type { ToolContext } from "../core/context";
+import { resetFields } from "../core/routeros-config-fields";
 import { linkMemberError } from "./_interface-refs";
-import { resolveSingleRowId, interfaceCondition, rowId, listCondition } from "./_row-operation";
+import {
+  resolveSingleRowId,
+  interfaceCondition,
+  rowId,
+  listCondition,
+  readRowValues,
+  namedReferenceCondition,
+  referenceCondition,
+} from "./_row-operation";
 import { cliOptions } from "./_cli-options";
 import { writeInterface } from "./_checked-write";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import {
+  adapterMac,
+  unicastMac,
   bridgePortPriority,
   bridgeHostMac,
   vlanId,
@@ -129,12 +141,46 @@ const relayId = z
   .max(255)
   .refine((value) => Buffer.byteLength(value) <= 255, "Use at most 255 UTF-8 bytes.")
   .refine(
-    (value) => value.lastIndexOf("$(") <= value.lastIndexOf(")"),
+    (value) => !value.replace(/\$\([^()]*\)/g, "").includes("$("),
     "Close each $(VARIABLE) placeholder.",
   )
   .describe(
     "Relay ID template, 1..255 UTF-8 bytes. Use $(HOSTNAME), $(INTERFACE), $(VID) or $(BRIDGEMAC).",
   );
+const bridgeMac = adapterMac
+  .refine(unicastMac, "Use a nonzero unicast MAC address.")
+  .describe(
+    "Static unicast bridge MAC, e.g. 02:00:00:00:00:01. Use auto_mac=false to activate it.",
+  );
+const peerPort = z
+  .string()
+  .trim()
+  .min(1)
+  .describe("Exact MLAG peer interface name, stable interface ID or none.");
+
+export const bridgeIdentity = { "admin-mac": bridgeMac, "mlag-peer-port": peerPort };
+export const bridgeRelayIds = {
+  "dhcp-agent-circuit-id": relayId,
+  "dhcp-agent-remote-id": relayId,
+  "dhcpv6-agent-circuit-id": relayId,
+  "dhcpv6-agent-remote-id": relayId,
+};
+
+/** The CLI expands even quoted peer prefixes. Bind the exact interface to its stable ID. */
+export async function bridgePeer(ctx: ToolContext, value: string) {
+  if (value === "none") return value;
+  const byId = rowId.safeParse(value).success;
+  return resolveSingleRowId(
+    "/interface",
+    "name",
+    byId ? undefined : value,
+    byId ? value : undefined,
+    ctx,
+  );
+}
+export const peerError =
+  "Error: Supply an exact MLAG peer interface name, stable interface ID or none.";
+
 export const bridgeTimers = {
   "arp-timeout": interfaceTimers["arp-timeout"],
   "ageing-time": wholeSecondTimer("5m", 10, 1000000),
@@ -152,27 +198,103 @@ export const bridgeTimers = {
   "query-response-interval": bridgeInterval,
   "startup-query-interval": bridgeInterval,
 };
+
+function bridgeValueMatches(key: string, expected: string, saved: string) {
+  if (expected === saved) return true;
+  if (key === "admin-mac") return expected.toUpperCase() === saved.toUpperCase();
+  if (key === "dhcp-snooping-vlan-ids") return expected.replaceAll(",", ";") === saved;
+  if (key === "horizon" && expected === "none") return saved === "0";
+  if (key === "mtu" && expected === "auto") return saved === "0";
+  if (key === "max-learned-entries" && saved === "auto") return Number(expected) === 4294967295;
+  if (key === "max-learned-entries" && saved === "unlimited") return Number(expected) === 0;
+  if (key === "priority" || key === "ether-type" || key === "max-learned-entries")
+    return !!saved && Number(expected) === Number(saved);
+  if (Object.hasOwn(bridgeTimers, key)) {
+    const nanos = routerOSDurationNanos(expected);
+    return nanos !== null && nanos === routerOSDurationNanos(saved);
+  }
+  return false;
+}
+
+/** Read the stored settings, including the port multicast mode that print can shadow with live state. */
+export async function verifyBridgeSettings(
+  ctx: ToolContext,
+  menu: "/interface/bridge" | "/interface/bridge/port",
+  id: string | undefined,
+  input: Record<string, unknown>,
+  unset: string[] = [],
+) {
+  const path = menu === "/interface/bridge" ? "/interface bridge" : "/interface bridge port";
+  const find = new Cmd(`${path} find where`);
+  if (id) find.set(".id", id).raw("and");
+  find.raw("!dynamic");
+  const spec = resetFields[menu]!;
+  const fields: Record<string, string> = {};
+  for (const key of [spec.values, spec.switches].join(" ").split(" ")) {
+    const value =
+      key === "name"
+        ? (input.new_name ?? input.name)
+        : (input[key] ?? input[key.replaceAll("-", "_")]);
+    if (value === undefined) continue;
+    if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean")
+      return "Error: Unexpected bridge value. Inspect the row before retrying.";
+    if (key === "name") find.raw("and").set("name", String(value));
+    else if (key === "comment" || key === "region-name")
+      find.raw("and").raw(referenceCondition(key, String(value)));
+    else if (
+      (key === "bridge" || key === "interface" || key === "mlag-peer-port") &&
+      rowId.safeParse(value).success
+    ) {
+      const ref = String(value);
+      const list =
+        key === "interface" &&
+        (
+          await executeMikrotikCommand(
+            new Cmd("/interface list print count-only where").set(".id", ref).build(),
+            ctx,
+          )
+        ).trim() === "1";
+      find
+        .raw("and")
+        .raw(namedReferenceCondition(list ? "/interface list" : "/interface", key, ref, true));
+    } else fields[key] = String(value);
+  }
+  for (const field of unset) fields[field.trim().replace(/^!/, "").replaceAll("_", "-")] = "";
+  const keys = Object.keys(fields);
+  const values = await readRowValues(ctx, path, find, keys);
+  const failed = keys.filter((k, i) => !values || !bridgeValueMatches(k, fields[k]!, values[i]!));
+  if (!values || failed.length)
+    return `Error: Bridge settings unconfirmed${failed.length ? ` (${failed.join(", ")})` : ""}. Some fields are hidden in the current mode. Inspect the row before retrying.`;
+}
+
 const bridgeOptions = cliOptions({
   ...bridgeLimits,
   "hello-time": z
     .string()
     .regex(/^(?:[1-9]|10)s$/)
     .describe("BPDU interval on supporting builds, 1s to 10s. No effect with protocol-mode=none."),
-  "dhcp-agent-circuit-id": relayId,
-  "dhcp-agent-remote-id": relayId,
-  "dhcpv6-agent-circuit-id": relayId,
-  "dhcpv6-agent-remote-id": relayId,
+  ...bridgeRelayIds,
   "forward-reserved-addresses": z.boolean().describe("For protocol-mode=none only."),
   "querier-uses-bridge-address": z.boolean(),
   ...bridgeTimers,
 });
 
-async function bridgeInputs(input: Record<string, unknown>, device?: string) {
+async function bridgeInputs(
+  ctx: ToolContext,
+  builder: Cmd,
+  input: Record<string, unknown> & { mlag_peer_port?: string },
+) {
   const interval = input.last_member_query_interval;
-  if (interval === undefined) return input;
-  if (input.last_member_interval !== undefined) return;
-  if (!legacyBridgeInterval(await routerOSVersion(device))) return input;
-  return { ...input, last_member_interval: interval, last_member_query_interval: undefined };
+  if (interval !== undefined && input.last_member_interval !== undefined)
+    return "Error: Supply last_member_query_interval or its legacy alias, not both.";
+  if (input.mlag_peer_port !== undefined) {
+    const peer = await bridgePeer(ctx, input.mlag_peer_port);
+    if (!peer) return peerError;
+    builder.set("mlag-peer-port", peer);
+  }
+  if (interval !== undefined && legacyBridgeInterval(await routerOSVersion(ctx.device)))
+    return { ...input, last_member_interval: interval, last_member_query_interval: undefined };
+  return input;
 }
 
 export const bridgeTools: ToolModule = [
@@ -197,7 +319,7 @@ export const bridgeTools: ToolModule = [
       mld_version: z.number().int().min(1).max(2).optional(),
       port_cost_mode: z.enum(["short", "long"]).optional(),
       region_revision: z.number().int().min(0).max(65535).optional(),
-      mlag_peer_port: z.string().trim().min(1).optional(),
+      mlag_peer_port: peerPort.optional(),
 
       name: interfaceName("Name for the new bridge, e.g. 'bridge1'"),
       comment: z.string().optional(),
@@ -209,10 +331,7 @@ export const bridgeTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Automatically pick the bridge MAC from a member port"),
-      admin_mac: z
-        .string()
-        .optional()
-        .describe("Static bridge MAC address (requires auto_mac=false)"),
+      admin_mac: bridgeMac.optional(),
       ether_type: EtherType.optional().describe(
         "Service VLAN (S-tag) EtherType when VLAN filtering",
       ),
@@ -321,19 +440,19 @@ export const bridgeTools: ToolModule = [
         .opt("mld-version", a.mld_version)
         .opt("port-cost-mode", a.port_cost_mode)
         .opt("region-revision", a.region_revision)
-        .opt("mlag-peer-port", a.mlag_peer_port)
         .bool("igmp-snooping", a.igmp_snooping)
         .bool("fast-forward", a.fast_forward)
         .bool("mvrp", a.mvrp)
         .opt("transmit-hold-count", a.transmit_hold_count)
         .bool("disabled", a.disabled);
-      const options = await bridgeInputs(a, ctx.device);
-      if (!options)
-        return "Error: Supply last_member_query_interval or its legacy alias, not both.";
+      const options = await bridgeInputs(ctx, builder, a);
+      if (typeof options === "string") return options;
       const cmd = bridgeOptions.append(builder, options);
       const result = await writeInterface("/interface/bridge", "add", a, cmd, ctx);
       if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to create bridge: ${result}`;
+      const issue = await verifyBridgeSettings(ctx, "/interface/bridge", undefined, options);
+      if (issue) return issue;
 
       const details = await executeMikrotikCommand(
         `/interface bridge print detail where name=${quoted(a.name)}`,
@@ -423,7 +542,7 @@ export const bridgeTools: ToolModule = [
       mld_version: z.number().int().min(1).max(2).optional(),
       port_cost_mode: z.enum(["short", "long"]).optional(),
       region_revision: z.number().int().min(0).max(65535).optional(),
-      mlag_peer_port: z.string().trim().min(1).optional(),
+      mlag_peer_port: peerPort.optional(),
 
       unset: unsetProperties,
       name: z.string().describe("Current name of the bridge to update"),
@@ -437,10 +556,7 @@ export const bridgeTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Automatically pick the bridge MAC from a member port"),
-      admin_mac: z
-        .string()
-        .optional()
-        .describe("Static bridge MAC address (requires auto_mac=false)"),
+      admin_mac: bridgeMac.optional(),
       ether_type: EtherType.optional().describe(
         "Service VLAN (S-tag) EtherType when VLAN filtering",
       ),
@@ -529,20 +645,26 @@ export const bridgeTools: ToolModule = [
         .opt("mld-version", a.mld_version)
         .opt("port-cost-mode", a.port_cost_mode)
         .opt("region-revision", a.region_revision)
-        .opt("mlag-peer-port", a.mlag_peer_port)
         .bool("igmp-snooping", a.igmp_snooping)
         .bool("fast-forward", a.fast_forward)
         .bool("mvrp", a.mvrp)
         .opt("transmit-hold-count", a.transmit_hold_count);
-      const options = await bridgeInputs(a, ctx.device);
-      if (!options)
-        return "Error: Supply last_member_query_interval or its legacy alias, not both.";
+      const options = await bridgeInputs(ctx, builder, a);
+      if (typeof options === "string") return options;
       const cmd = bridgeOptions.append(builder, options).unset(a.unset).build().trim();
       if (!cmd) return "No updates specified.";
 
       const result = await writeInterface("/interface/bridge", "set", a, cmd, ctx);
       if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to update bridge: ${result}`;
+      const issue = await verifyBridgeSettings(
+        ctx,
+        "/interface/bridge",
+        undefined,
+        options,
+        a.unset,
+      );
+      if (issue) return issue;
 
       const target = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
@@ -705,21 +827,21 @@ export const bridgeTools: ToolModule = [
         .bool("unknown-unicast-flood", a.unknown_unicast_flood)
         .bool("unknown-multicast-flood", a.unknown_multicast_flood)
         .bool("broadcast-flood", a.broadcast_flood);
-      if (a.place_before || a.copy_from || rowId.safeParse(a.interface).success)
-        return addVerifiedRow("/interface bridge port", cmd, ctx, a);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add bridge port: ${result}`;
-
+      let created: string | undefined;
+      const result = await addVerifiedRow("/interface bridge port", cmd, ctx, a, async (id) => {
+        const error = await verifyBridgeSettings(ctx, "/interface/bridge/port", id, a);
+        if (!error) created = id;
+        return error;
+      });
+      if (!created || a.copy_from || a.place_before || rowId.safeParse(a.interface).success)
+        return result;
       const details = await executeMikrotikCommand(
-        new Cmd("/interface bridge port print detail where")
-          .raw(interfaceCondition(a.interface))
-          .build(),
+        new Cmd("/interface bridge port print detail where").set(".id", created).build(),
         ctx,
-      );
-      return details.trim()
-        ? `Bridge port added successfully:\n\n${details}`
-        : "Bridge port addition completed but unable to verify.";
+      ).catch(() => "");
+      return !details.trim() || looksLikeError(details)
+        ? result
+        : `Bridge port added successfully:\n\n${details}`;
     },
   }),
 

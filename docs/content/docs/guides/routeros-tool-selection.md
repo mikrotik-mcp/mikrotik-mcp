@@ -3057,6 +3057,12 @@ For `update_bridge`, `update_vlan_interface` and `update_ip_dhcp_relay`, supply 
 
 Use the full bridge and interface names with `add_bridge_port`. A member can also be an interface list. Stable IDs must identify a single target. To detach a static port with `remove_bridge_port`, supply its full member name. For [bonding](https://manual.mikrotik.com/docs/cli-reference/interface/bonding/), list each member once in `slaves`, for example `ether2,ether3`. Use `primary="none"` to clear the preferred member. RouterOS can expand a short name to an unintended interface, so these tools check each reference before writing.
 
+For MLAG, supply the complete peer interface name, its stable ID or `none`. RouterOS can interpret a prefix such as `labpeer` as `labpeer576`. The bridge tools resolve the exact interface before writing. To activate a static bridge MAC, supply a nonzero unicast `admin_mac` with `auto_mac=false`.
+
+When resetting a [bridge port](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/), include all three settings, for example `{"bridge":"lab","interface":"ether2","disabled":true}`. The native reset can lose an omitted attachment and enable a disabled port. Use `edit_routeros_item` for a partial change. On CHR 7.17.2, a bridge reset checks the supplied name against the current row and omits it from the command because the device rejects even the unchanged name.
+
+Check the saved values before retrying an unconfirmed write. Some builds hide `hw` on virtual ports. A configured hardware offload preference does not establish that the switch chip is forwarding traffic. A raw bridge MTU of zero represents `auto`.
+
 For live forwarding state, use `read_routeros_table` on `/interface/bridge/port` with `fields: ["interface","role","forwarding"]` or select `print_mode="stats"` in `list_bridge_ports`. Ordinary print can omit these values. On 6.49.18 and 7.17.2 omit newer fields such as `rx-bpdu` and bonding `lacp-system-id`. Bridge port `trusted-ipsg` and bonding `lacp-strict` require 7.26.
 
 For [bridge ports](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/), `add_bridge_port` accepts `path_cost` and `internal_path_cost` from 1 to 200000000. On a confirmed RouterOS 6 device the range is 0 to 4294967295. Use `horizon="none"` to clear a split-horizon group, including when copying a port. RouterOS reports this as zero. Ports in the same nonzero group cannot forward to one another.

@@ -436,12 +436,13 @@ test("every supported table edit binds exactly one present row and one selected 
       continue;
     }
     if (menu === vtepMenu) command.mockResolvedValueOnce("ipv4");
+    const port = menu === "/interface/bridge/port";
     const template = menu === "/routing/isis/interface-template";
     const snapshot = template ? '[{".id":"*A","levels":["l1"]}]' : "1";
     command
       .mockResolvedValueOnce(snapshot)
       .mockResolvedValueOnce("")
-      .mockResolvedValueOnce(snapshot);
+      .mockResolvedValueOnce(port ? "found\nv=false" : snapshot);
     expect(
       await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
     ).toContain("accepted");
@@ -454,7 +455,8 @@ test("every supported table edit binds exactly one present row and one selected 
       ...(menu === vtepMenu ? [vtepParent] : []),
       menu === "/interface/list"
         ? `${check} and !builtin and !dynamic`
-        : menu === "/interface/list/member" ||
+        : port ||
+            menu === "/interface/list/member" ||
             mappingRows.includes(menu) ||
             menu === "/ip/kid-control/device" ||
             menu === "/ip/hotspot/walled-garden" ||
@@ -468,17 +470,21 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
-      menu === "/ip/socksify"
-        ? `${check} and !dynamic and ${expected}`
-        : staged ||
-            dudeCases.some(([path]) => path === menu) ||
-            checkedIpRows.includes(menu) ||
-            ipsecRows.includes(menu) ||
-            menu.startsWith("/openflow") ||
-            menu === "/zerotier/peer/hint" ||
-            menu.startsWith("/interface/macsec")
-          ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
-          : check,
+      port
+        ? expect.stringMatching(
+            /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
+          )
+        : menu === "/ip/socksify"
+          ? `${check} and !dynamic and ${expected}`
+          : staged ||
+              dudeCases.some(([path]) => path === menu) ||
+              checkedIpRows.includes(menu) ||
+              ipsecRows.includes(menu) ||
+              menu.startsWith("/openflow") ||
+              menu === "/zerotier/peer/hint" ||
+              menu.startsWith("/interface/macsec")
+            ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
+            : check,
     ]);
   }
 });

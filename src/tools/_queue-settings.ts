@@ -1,11 +1,17 @@
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
-import { Cmd, quoted, looksLikeError } from "../core/routeros";
+import { Cmd, looksLikeError } from "../core/routeros";
 import { scaledValue } from "../core/routeros-parse";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { wholeUnitTimer, hostOrNetwork } from "../core/schema";
-import { canonicalAddress, resolveSingleRowId, rowId, referenceCondition } from "./_row-operation";
+import {
+  canonicalAddress,
+  resolveSingleRowId,
+  rowId,
+  referenceCondition,
+  readRowValues,
+} from "./_row-operation";
 
 type QueuePath = "/queue tree" | "/queue simple" | "/queue interface";
 const clock = wholeUnitTimer("s");
@@ -194,21 +200,14 @@ export async function verifyQueue(
     find.raw("and").raw(referenceCondition("comment", String(fields.comment)));
   const keys = Object.keys(fields).filter((k) => k !== "name" && k !== "comment");
   if (path === "/queue interface" && !keys.length) keys.push("queue", "default-queue");
-  const read = new Cmd(`:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :put "found";`);
-  if (keys.length)
-    read.raw(
-      `:local saved [${path} get [:pick $ids 0]]; :foreach key in={${keys.map(quoted).join(";")}} do={ :put ("v=" . [:tostr ($saved->$key)]) }`,
-    );
-  const raw = await executeMikrotikCommand(read.raw("}").build(), ctx).catch(() => "");
-  const [status, ...rows] = raw.trim().split(/\r?\n/);
+  const rows = await readRowValues(ctx, path, find, keys);
   const error = "Error: Queue settings unconfirmed. Verify the selected row before retrying.";
-  if (status !== "found" || rows.length !== keys.length || rows.some((v) => !v.startsWith("v=")))
-    return error;
+  if (!rows) return error;
   if (keys.includes("default-queue"))
-    return rows[0] === rows[1] && rows[0] !== "v=" ? undefined : error;
+    return rows[0] === rows[1] && rows[0] !== "" ? undefined : error;
   for (const [i, key] of keys.entries()) {
     const value = String(fields[key] ?? "");
-    const saved = rows[i]!.slice(2);
+    const saved = rows[i]!;
     if (
       path === "/queue simple" &&
       [

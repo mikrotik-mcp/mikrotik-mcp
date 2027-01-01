@@ -25,6 +25,30 @@ export const rowId = z
   .regex(/^\*[0-9a-fA-F]+$/)
   .describe("Stable .id from a fresh listing");
 
+/** Fetch selected values only after the selector matches exactly one row. Reject incomplete replies. */
+export async function readRowValues(
+  ctx: ToolContext,
+  path:
+    | "/queue interface"
+    | "/queue simple"
+    | "/queue tree"
+    | "/interface bridge"
+    | "/interface bridge port",
+  find: Cmd,
+  keys: string[],
+) {
+  const read = new Cmd(`:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :put "found";`);
+  if (keys.length)
+    read.raw(
+      `:local saved [${path} get [:pick $ids 0]]; :foreach key in={${keys.map(quoted).join(";")}} do={ :put ("v=" . [:tostr ($saved->$key)]) }`,
+    );
+  const raw = await executeMikrotikCommand(read.raw("}").build(), ctx).catch(() => "");
+  const [status, ...rows] = raw.replace(/\r?\n$/, "").split(/\r?\n/);
+  if (status !== "found" || rows.length !== keys.length || rows.some((v) => !v.startsWith("v=")))
+    return;
+  return rows.map((v) => v.slice(2));
+}
+
 /** Verify local credential removal in the same router command, without returning key material. */
 export async function clearRowCredentials(
   ctx: ToolContext,
@@ -125,6 +149,7 @@ export function referenceCondition(
     | "profile"
     | "address-lists"
     | "comment"
+    | "region-name"
     | "prefix"
     | "from-pool"
     | "limitation",
@@ -167,6 +192,8 @@ export function namedReferenceCondition(
     | "address-pool"
     | "address"
     | "interface"
+    | "bridge"
+    | "mlag-peer-port"
     | "group-authority"
     | "group-master"
     | "server"

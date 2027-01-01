@@ -1474,10 +1474,14 @@ test.each([
     replies("0");
     expect(await run(name, input)).toContain("unconfirmed");
     replies("1");
+    if (menu === "bridge") command.mockResolvedValueOnce("found");
     command.mockResolvedValueOnce("verified");
     expect(await run(name, input)).toContain("successfully");
-    expect(command.mock.calls.at(op === "set" ? -4 : -3)?.[0]).toContain(`${key}=${value}`);
-    expect(command.mock.calls.at(-2)?.[0]).toBe(
+    const checkIndex = menu === "bridge" ? -3 : -2;
+    expect(command.mock.calls.at(checkIndex - (op === "set" ? 2 : 1))?.[0]).toContain(
+      `${key}=${value}`,
+    );
+    expect(command.mock.calls.at(checkIndex)?.[0]).toBe(
       `/interface ${menu} print count-only where ${op === "set" ? ".id=*F and " : ""}name=${target} and ${key}=${value}`,
     );
   },

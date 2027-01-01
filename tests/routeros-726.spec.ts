@@ -2479,6 +2479,8 @@ test.each([
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
   if (name === "add_routing_filter_rule") command.mockResolvedValueOnce("1");
+  if (name === "add_bridge_port")
+    command.mockResolvedValueOnce("found\nv=bridge1\nv=ether2\nv=false");
   command.mockResolvedValueOnce("*A\n*F\n*B");
   expect(await run(name, input)).toContain("was applied");
   const write = command.mock.calls[2 + parent.length]?.[0];
@@ -2795,6 +2797,87 @@ test.each([
   ).toContain(reason);
   expect(command).not.toHaveBeenCalled();
 });
+test("bridge reset preserves identity and uses the legacy interval spelling on 7.17.2", async () => {
+  Object.assign(version, { minor: 17, patch: 2 });
+  const input = {
+    menu: "/interface/bridge",
+    id: "*A",
+    properties: { name: "lab", "last-member-query-interval": "1.75s" },
+  };
+  command
+    .mockResolvedValueOnce(
+      "self reset cmd\nchild numbers arg\nchild name arg\nchild last-member-interval arg",
+    )
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=lab");
+  const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", input)));
+  expect(plan.command).toBe("/interface bridge reset numbers=*A last-member-interval=1.75s");
+  expect(command.mock.calls[1]?.[0]).toContain("and name=lab");
+});
+
+test("bridge port reset requires explicit attachments and state before a write", async () => {
+  const input = { menu: "/interface/bridge/port", id: "*A" };
+  for (const properties of [
+    {},
+    { disabled: true },
+    { bridge: "br", interface: "ether2" },
+    { interface: "ether2", disabled: true },
+    { bridge: "br", disabled: false },
+  ]) {
+    command.mockResolvedValue("1");
+    expect(await run("reset_routeros_properties", { ...input, properties })).toContain(
+      "bridge, interface and disabled",
+    );
+  }
+  expect(command.mock.calls.some(([cmd]) => cmd.startsWith("/interface bridge port reset"))).toBe(
+    false,
+  );
+});
+
+test("bridge peers use exact IDs and matching saved settings", async () => {
+  for (const tool of ["create_bridge", "update_bridge"]) {
+    command.mockClear().mockResolvedValueOnce("");
+    expect(await run(tool, { name: "lab", mlag_peer_port: "labpeer" })).toContain("exact MLAG");
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      ":put [/interface find where name=labpeer]",
+    ]);
+  }
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=wrong\nv=0");
+  expect(
+    await run("update_bridge", { name: "lab", mlag_peer_port: "labpeer576", mtu: "auto" }),
+  ).toContain("unconfirmed (mlag-peer-port)");
+  expect(command.mock.calls[1]?.[0]).toContain("mlag-peer-port=*B");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=0\nv=32768")
+    .mockResolvedValueOnce("name=lab");
+  expect(await run("update_bridge", { name: "lab", mtu: "auto", priority: "0x8000" })).toContain(
+    "successfully",
+  );
+});
+
+test("bridge reset validates unicast MACs and relay templates before sending commands", async () => {
+  for (const [key, value] of [
+    ["admin-mac", "FF:FF:FF:FF:FF:FF"],
+    ["admin-mac", "00:00:00:00:00:00"],
+    ["dhcp-agent-circuit-id", "$(A$(VID)"],
+    ["dhcpv6-agent-remote-id", "é".repeat(128)],
+  ] as const) {
+    const properties = { [key]: value };
+    expect(
+      await run("reset_routeros_properties", { menu: "/interface/bridge", id: "*A", properties }),
+    ).toContain(key);
+    await expect(
+      run("create_bridge", { name: "lab", [key.replaceAll("-", "_")]: value }),
+    ).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("bridge defaults apply only on creation and reset", async () => {
   for (const fields of [{ protocol_mode: "mstp" }, { forward_reserved_addresses: true }]) {
     expect(await run("create_bridge", { name: "lab", ...fields })).toContain("requires");
@@ -11384,8 +11467,13 @@ test("bridge costs keep the RouterOS 6 range only on ordinary ports", async () =
     expect(command.mock.calls[2]?.[0]).toContain(
       "path-cost=0 internal-path-cost=4294967295 horizon=none",
     );
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("found\nv=4294967295\nv=0");
     expect(await run("edit_routeros_item", { ...row, properties })).toContain("Edit accepted");
-    expect(command.mock.calls[5]?.[0]).toContain("path-cost=0 internal-path-cost=4294967295");
+    expect(command.mock.calls[1]?.[0]).toContain("path-cost=0 internal-path-cost=4294967295");
   } finally {
     version.major = 7;
   }
@@ -14860,6 +14948,11 @@ test.each([
       });
     expect(await edit(invalid)).toMatch(/^Error:/);
     expect(command).not.toHaveBeenCalled();
+    if (menu === "/interface/bridge/port")
+      command
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(`found\nv=${valid === "none" ? "0" : valid}`);
     expect(await edit(valid)).toContain("Edit accepted");
     expect(command.mock.calls[1]?.[0]).toContain(`${key}=${valid}`);
   },
