@@ -19,6 +19,12 @@ test("get_all preserves the public projection for every table and strips unexpec
       tool: "read_routeros_table",
       args,
     });
+    if (menu === "/routing/bgp/advertisements") {
+      const calls = command.mock.calls.length;
+      expect(await run(args)).toContain("no selectable row IDs");
+      expect(command).toHaveBeenCalledTimes(calls);
+      continue;
+    }
     const key = projection.split(",")[0]!;
     command.mockResolvedValueOnce(
       JSON.stringify({
@@ -665,4 +671,41 @@ test("cache get uses one projected print field because RouterOS returns null on 
   expect(command).toHaveBeenCalledTimes(3);
   command.mockResolvedValueOnce("");
   expect(await run({ menu, id, value_name: "file-size" })).toContain("Error:");
+});
+
+test("BGP advertisement pages preserve the projected print without relying on row IDs", async () => {
+  const menu = "/routing/bgp/advertisements";
+  command.mockResolvedValueOnce(
+    JSON.stringify({ total: 2, rows: [{ peer: "lab-1", dst: "192.0.2.1", unexpected: "hidden" }] }),
+  );
+  const result = JSON.parse(
+    (await run({
+      menu,
+      fields: ["peer", "dst"],
+      filters: [{ field: "peer", value: "lab-1" }],
+      limit: 1,
+    })) as string,
+  );
+  expect(result).toMatchObject({
+    total: 2,
+    next: 1,
+    fields: ["peer", "dst"],
+    rows: [{ peer: "lab-1", dst: "192.0.2.1" }],
+  });
+  expect(result.rows[0]).not.toHaveProperty("unexpected");
+  const query = command.mock.calls[0]![0];
+  expect(query).toContain("/routing bgp advertisements print as-value proplist=peer,dst where");
+  expect(query).toContain(":pick $ids 0 1");
+  expect(query).not.toContain("from=$page");
+  expect(await run({ menu, from: ["*1"] })).toContain("distinct supported IDs");
+  expect(command).toHaveBeenCalledOnce();
+});
+
+test("an absent optional BGP attribute returns a projected empty record without leaking peer", async () => {
+  const menu = "/routing/bgp/advertisements";
+  command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [{ peer: "lab-1" }] }));
+  const data = JSON.parse((await run({ menu, fields: ["med"] })) as string);
+  expect(data.rows).toEqual([{}]);
+  expect(data.fields).toEqual(["med"]);
+  expect(command.mock.calls[0]?.[0]).toContain("proplist=med,peer");
 });

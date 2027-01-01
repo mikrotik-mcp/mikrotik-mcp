@@ -10912,6 +10912,11 @@ test("public queries preserve dedicated prints and expose only approved fields",
       expect(await run(tool, { menu })).toContain("Error:");
       expect(command).not.toHaveBeenCalled();
       const id = table ? "*AB" : undefined;
+      if (menu === "/routing/bgp/advertisements") {
+        expect(await run(tool, { menu, id, value_name: "dst" })).toContain("no selectable row IDs");
+        expect(command).not.toHaveBeenCalled();
+        continue;
+      }
       const key = projection.split(",")[0]!;
       command.mockResolvedValueOnce("value=0\r\n");
       expect(JSON.parse((await run(tool, { menu, id, value_name: key })) as string)).toEqual({
@@ -14533,4 +14538,21 @@ test("7.17.2 verifies the native BGP connection reset argument and readback with
     await run("reset_routeros_properties", { ...input, confirm_target: plan.confirm_target }),
   ).toContain("verified");
   expect(written).toBe(true);
+});
+
+test("7.17.2 rejects later advertisement columns and native ordering", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const menu = "/routing/bgp/advertisements";
+  for (const field of ["igp-metric", "otc"])
+    expect(await run("read_routeros_table", { menu, fields: [field] })).toContain("lacks");
+  expect(
+    await run("read_routeros_table", {
+      menu,
+      fields: ["peer"],
+      order_by: "peer",
+      order_scope: "table",
+    }),
+  ).toContain("page sorting");
+  expect(command).not.toHaveBeenCalled();
 });

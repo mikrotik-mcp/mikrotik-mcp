@@ -314,11 +314,12 @@ Lists runtime BGP session state (`/routing bgp session print detail`) — negoti
 
 **List BGP Advertisements** · Risk: **read**
 
-Lists prefixes currently being advertised to BGP peers (`/routing bgp advertisements print`) after output filters are applied — use this to verify exactly what routes this router is sending to a given peer. Read-only operational data; to see session status (prefix counts, uptime) use `list_bgp_sessions`. Filter by peer name substring with `peer_filter`. Returns advertisement entries per peer, or a not-found message. Requires RouterOS v7 with the routing package.
+Lists prefixes currently being advertised to BGP peers (`/routing bgp advertisements print`) after output filters are applied — use this to verify exactly what routes this router is sending to a given peer. Read-only operational data; to see session status (prefix counts, uptime) use `list_bgp_sessions`. Filter by peer name substring with `peer_filter`. Returns advertisement entries per peer, or a not-found message. Use detail on RouterOS v7 for sent attributes. RouterOS v6 supports summary output.
 
-| Parameter     | Required | Definition                                           |
-| ------------- | -------- | ---------------------------------------------------- |
-| `peer_filter` | No       | Substring match on the peer name `{"type":"string"}` |
+| Parameter     | Required | Definition                                                       |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `detail`      | No       | Include sent path attributes on RouterOS v7 `{"type":"boolean"}` |
+| `peer_filter` | No       | Substring match on the peer name `{"type":"string"}`             |
 
 ## manage_bgp_session
 

@@ -85,6 +85,7 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
   "/routing/ospf/neighbor": ["interface"],
   "/routing/ospf/interface": ["disabled", "interface", "auth", "auth-id", "passive"],
   ...missingBgp7172,
+  "/routing/bgp/advertisements": ["igp-metric", "otc"],
   ...missingIoT7172,
   "/iot/bluetooth/scanners/advertisements": ["legacy", "phy", "phy-secondary"],
   "/iot/lora": [...missingIoT7172["/iot/lora"], "version"],
@@ -745,7 +746,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional where filters. Select owner on /system/scheduler, by on /system/history or script and policy on /system/script/job. Job script equality uses the complete name or a saved script ID. For get supply value_name for one field or get_all for the public row, with id, item_name or a find condition (where or filters) matching exactly one row. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. BGP advertisements on v7 return rows without IDs. Filter by peer or dst and omit get, id and from. For find use ids_only with optional where filters. Select owner on /system/scheduler, by on /system/history or script and policy on /system/script/job. Job script equality uses the complete name or a saved script ID. For get supply value_name for one field or get_all for the public row, with id, item_name or a find condition (where or filters) matching exactly one row. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     handler: async function readTable(
       input: z.infer<z.ZodObject<typeof inventoryInput>>,
@@ -879,6 +880,13 @@ export const inventoryTools: ToolModule = [
         a.menu === "/interface/vrrp"
           ? await routerOSVersion(ctx.device)
           : null;
+      const advertisements = a.menu === "/routing/bgp/advertisements";
+      if (advertisements && version?.major === 6)
+        return "Error: RouterOS 6 lacks structured advertisement output. Use list_bgp_advertisements.";
+      if (advertisements && a.order_scope === "table" && isRouterOS7172(version))
+        return "Error: RouterOS 7.17.2 lacks advertisement order-by. Use page sorting.";
+      if (advertisements && (a.id || get))
+        return "Error: BGP advertisements have no selectable row IDs. Print with peer or dst filters.";
       const legacyRoute = route && version?.major === 6;
       const legacyLsa = a.menu === "/routing/ospf/lsa" && version?.major === 6;
       if (legacyRoute && a.print_mode === "stats")
@@ -1051,6 +1059,8 @@ export const inventoryTools: ToolModule = [
       )
         return "Error: Select public fields of this menu. Sort by up to three fields, selected on the page or public for table sorting.";
       const columns = [...new Set(selected.map(column))];
+      // A peer keeps the RouterOS dictionary nonempty when every requested attribute is absent.
+      if (advertisements && !columns.includes("peer")) columns.push("peer");
       const fields = columns.join(",");
       const session = a.menu === "/user-manager/session";
       if (
@@ -1385,7 +1395,9 @@ export const inventoryTools: ToolModule = [
         : sortColumns;
       // Each print of /system/script/job can itself create a new transient job ID.
       // CHR 7.17.2 loses memory rows with ".id in $page" and individual gets can time out.
+      // BGP advertisement prints omit .id and reject from= even for IDs returned by find.
       const snapshotRows =
+        advertisements ||
         (nativeOrder && a.menu === "/system/script/job") ||
         (a.menu === "/routing/stats/memory" && isRouterOS7172(version) && !a.get_all && !oid);
       const ordering =
@@ -1464,7 +1476,7 @@ export const inventoryTools: ToolModule = [
       const fetch = fallback
         ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== hardwareField).join(","))}]; :set reduced true }`
         : assign;
-      const keys = [".id", ...columns];
+      const keys = advertisements ? columns : [".id", ...columns];
       // RouterOS can include comments even with proplist and !comments. Strip
       // unrequested keys on-device before serializing the page over SSH.
       // Re-read only projected formatted fields for the current page. Preserve absent columns and list types.
@@ -1565,7 +1577,7 @@ export const inventoryTools: ToolModule = [
                 }
               : parseInventory(raw),
           );
-        const allowed = new Set([".id", ...selected]);
+        const allowed = new Set(advertisements ? selected : [".id", ...selected]);
         if (fallback && result.reduced) allowed.delete(hardwareField);
         const projection = [...allowed].map((key) => [key, column(key)] as const);
         const rows = result.rows.map((row) => {
@@ -1608,7 +1620,9 @@ export const inventoryTools: ToolModule = [
           return JSON.stringify({ menu: a.menu, id, values });
         }
         if (
-          rows.some((row) => !Object.keys(row).length) ||
+          (advertisements
+            ? result.rows.some((row) => !row.peer)
+            : rows.some((row) => !Object.keys(row).length)) ||
           (!rows.length && result.total > a.offset)
         )
           return "Error: Inventory fields unavailable or table changed. Refresh before continuing.";

@@ -3,6 +3,10 @@
   "title": "list_bgp_advertisements",
   "type": "object",
   "properties": {
+    "detail": {
+      "description": "Include sent path attributes on RouterOS v7",
+      "type": "boolean"
+    },
     "peer_filter": {
       "description": "Substring match on the peer name",
       "type": "string"

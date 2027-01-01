@@ -981,20 +981,26 @@ export const routingBgpTools: ToolModule = [
       "filters are applied — use this to verify exactly what routes this router is sending to a given peer. " +
       "Read-only operational data; to see session status (prefix counts, uptime) use `list_bgp_sessions`. " +
       "Filter by peer name substring with `peer_filter`. Returns advertisement entries per peer, or a not-found message. " +
-      "Requires RouterOS v7 with the routing package.",
+      "Use detail on RouterOS v7 for sent attributes. RouterOS v6 supports summary output.",
     inputSchema: {
+      detail: z.boolean().optional().describe("Include sent path attributes on RouterOS v7"),
       peer_filter: z.string().optional().describe("Substring match on the peer name"),
     },
     async handler(a, ctx) {
       ctx.info("Listing BGP advertisements");
-      const filters: string[] = [];
-      if (a.peer_filter) filters.push(`peer~${quoted(a.peer_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/routing bgp advertisements print${whereClause(filters)}`,
-        ctx,
-      );
+      if (a.detail && (await isRouterOS6(ctx)))
+        return "Error: BGP advertisement detail requires RouterOS v7.";
+      const cmd = new Cmd("/routing bgp advertisements print").raw(a.detail ? "detail" : undefined);
+      if (a.peer_filter)
+        cmd.raw(`where ([:typeof [:find [:tostr $peer] ${quoted(a.peer_filter)}]]="num")`);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
-      return isEmpty(result) ? "No BGP advertisements found." : `BGP ADVERTISEMENTS:\n\n${result}`;
+      if (looksLikeError(result))
+        return `Failed to list BGP advertisements: ${redactSecrets(result)}`;
+      // RouterOS v6 keeps the column header when no prefixes match.
+      return isEmpty(result) || /^PEER\s+PREFIX\b[^\r\n]*$/.test(result.trim())
+        ? "No BGP advertisements found."
+        : `BGP ADVERTISEMENTS:\n\n${result}`;
     },
   }),
   defineTool({

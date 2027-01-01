@@ -239,3 +239,14 @@ test("session IDs are a bare switch before the establishment filter", async () =
   expect(result).toContain("*A");
   expect(result).not.toContain("hidden-test-key");
 });
+
+test("advertisement peer substrings are literal and empty v6 headers contain no routes", async () => {
+  command.mockResolvedValueOnce("PEER      PREFIX       NEXTHOP    AS-PATH     ORIGIN\r\n");
+  expect(await run("list_bgp_advertisements", { peer_filter: "p.1" })).toContain(
+    "No BGP advertisements",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain('[:find [:tostr $peer] "p.1"]');
+  command.mockResolvedValueOnce("peer=lab as-path=64512");
+  expect(await run("list_bgp_advertisements", { detail: true })).toContain("as-path=64512");
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/routing bgp advertisements print detail");
+});
