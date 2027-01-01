@@ -85,6 +85,7 @@ import {
   verifyOspfRow,
   ospfResetWarnings,
 } from "./routing-ospf";
+import { policyWarnings, policyError, verifyPolicy } from "./_routing-policy";
 import { ripSeconds, ripTimerFields, verifyRipRow, ripResetWarning } from "./routing-rip";
 import { bgpTcpKey, bgpReferenceError, evpnError } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
@@ -4630,6 +4631,10 @@ async function applyFields(
     const error = await bgpReferenceError(ctx, changes);
     if (error) return error;
   }
+  if (menu === "/routing/id" || menu === "/routing/table") {
+    const error = await policyError(ctx, queuePath, changes, unset, row);
+    if (error) return error;
+  }
   const legacyOspf = Object.hasOwn(ospfResetWarnings, menu) && (await isRouterOS6(ctx));
   if (legacyOspf) {
     if (menu === "/routing/ospf/static-neighbor")
@@ -5497,6 +5502,7 @@ async function applyFields(
     menu === "/cmr/wifi/radio"
   )
     return wifiVersionError(ctx, changes, unset, menu);
+  if (menu === "/routing/rule") return policyError(ctx, queuePath, changes, unset, row);
 }
 
 /** Read the new path and service flags before reporting a database change as verified. */
@@ -5998,6 +6004,11 @@ async function unsetRowCredentials(menu: string, id: string, keys: string[], ctx
 
 async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolContext) {
   const allowed = dedicatedUnset[menu]!.split(" ");
+  if (Object.hasOwn(policyWarnings, menu)) {
+    if (await isRouterOS6(ctx)) return "Error: On RouterOS 6 use update_routing_rule.";
+    const error = await policyError(ctx, cli(menu), {}, keys);
+    if (error) return error;
+  }
   if (menu === "/container" && keys.includes("layer-dir"))
     return "Error: RouterOS cannot clear layer-dir on an extracted container. Set the path when creating the container.";
   if (new Set(keys).size !== keys.length || keys.some((key) => !allowed.includes(key)))
@@ -6060,6 +6071,10 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
   );
   const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  if (raw.trim() === "accepted" && Object.hasOwn(policyWarnings, menu))
+    return (
+      (await verifyPolicy(ctx, path, id, {}, keys)) ?? "Unset accepted. Routing overrides verified."
+    );
   if (raw.trim() === "accepted" && menu === "/routing/ospf/instance")
     return (
       (await verifyOspfRow(ctx, path, id, {}, keys)) ?? "Unset accepted. OSPF overrides verified."
@@ -6916,6 +6931,8 @@ export const routerConfigTools: ToolModule = [
       }
       if (properties && (mappingDirection(menu) || isMplsRule(menu)) && (await isRouterOS6(ctx)))
         return "Error: RouterOS 6 has no reset for this MPLS table. Use individual edits.";
+      if (properties && Object.hasOwn(policyWarnings, menu) && (await isRouterOS6(ctx)))
+        return "Error: RouterOS 6 does not support this routing reset.";
       if (properties && Object.hasOwn(ospfResetWarnings, menu) && (await isRouterOS6(ctx)))
         return "Error: RouterOS 6 has no reset on this OSPF menu.";
       if (properties && isTeMenu(menu) && (await isRouterOS6(ctx)))
@@ -7047,6 +7064,7 @@ export const routerConfigTools: ToolModule = [
       const warning =
         definition?.warning ??
         poolReset?.warning ??
+        policyWarnings[menu] ??
         ospfResetWarnings[menu] ??
         (menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
         (filterLists.includes(menu) ? filterListWarning : undefined) ??
@@ -7485,7 +7503,11 @@ export const routerConfigTools: ToolModule = [
           spec,
           overrides,
           [],
-          menu === flowMenu || menu === "/ip/pool" || menu === "/routing/ospf/instance" || vpls
+          menu === flowMenu ||
+            menu === "/ip/pool" ||
+            menu === "/routing/ospf/instance" ||
+            menu === "/routing/rule" ||
+            vpls
             ? id
             : undefined,
           true,
@@ -8420,6 +8442,11 @@ export const routerConfigTools: ToolModule = [
           return (
             (await verifyRipRow(ctx, path, id, properties, dedicatedUnset[menu]?.split(" "))) ??
             "RIP reset verified. Check routing policy before enabling."
+          );
+        if (after && id && Object.hasOwn(policyWarnings, menu))
+          return (
+            (await verifyPolicy(ctx, path, id, properties)) ??
+            "Routing reset verified. Check policy before enabling."
           );
         if (after && id && Object.hasOwn(ospfResetWarnings, menu))
           return (
@@ -11440,6 +11467,7 @@ export const routerConfigTools: ToolModule = [
                   warning:
                     definition?.warning ??
                     poolReset?.warning ??
+                    policyWarnings[a.menu] ??
                     ospfResetWarnings[a.menu] ??
                     (a.menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
                     (filterLists.includes(a.menu) ? filterListWarning : undefined) ??

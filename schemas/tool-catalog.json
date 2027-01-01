@@ -45038,14 +45038,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Returns full detail for a single named Router-ID instance (`/routing id print detail where name=...`). Use this to inspect the configured or dynamically-selected 32-bit router identifier for a specific OSPF/BGP process. Use `list_routing_ids` to enumerate all instances and discover names. For IPv4 route table entries use `get_route`; for policy routing rules use `list_routing_rules`. Returns all properties (id, select-dynamic-id, disabled, comment) of the named instance, or a not-found message if the name does not exist.",
+      "description": "Returns full detail for a named Router-ID instance (`/routing id print detail where name=...`). Use this to inspect the configured or dynamically-selected 32-bit router identifier for a specific OSPF/BGP process. Use `list_routing_ids` to enumerate all instances and discover names. For IPv4 route table entries use `get_route`; for policy routing rules use `list_routing_rules`. Returns all properties (id, select-dynamic-id, disabled, comment) of the named instance, or a not-found message if the name does not exist.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Router-ID instance name"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["name"]
@@ -45059,7 +45065,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a new Router-ID instance (`/routing id add`) that assigns a stable 32-bit router identifier to a routing process (OSPF, BGP). Either pin a fixed `id` (an IPv4 address, e.g. '10.0.0.1') or let RouterOS auto-derive it from an interface/loopback via `select_dynamic_id` — at least one of the two should be set. For BGP connections that consume a router-id use `add_bgp_connection`; to modify an existing instance use `update_routing_id`; for IPv4 static routes use `add_route`; for IPv6 static routes use `add_ipv6_route`. Requires RouterOS v7 with the routing package. Returns the created instance's full detail.",
+      "description": "Creates a new Router-ID instance (`/routing id add`) that assigns a stable 32-bit router identifier to a routing process (OSPF, BGP). Either pin a fixed `id` (an IPv4 address, e.g. '10.0.0.1') or let RouterOS auto-derive it from eligible addresses using select_dynamic_id flags and an optional exact select_from_vrf name. For BGP connections that consume a router-id use `add_bgp_connection`; to modify an existing instance use `update_routing_id`; for IPv4 static routes use `add_route`; for IPv6 static routes use `add_ipv6_route`. Requires RouterOS v7 with the routing package. Returns the created instance's full detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -45075,15 +45081,18 @@
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Unique instance name, referenced by OSPF/BGP"
           },
           "id": {
             "description": "Fixed router-id as an IPv4 address, e.g. '10.0.0.1'",
-            "type": "string"
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "select_dynamic_id": {
-            "description": "Interface/loopback name to auto-derive the id from when `id` is omitted",
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated router ID election flags from any, only-static, only-loopback, only-vrf, only-active, lowest."
           },
           "comment": {
             "type": "string"
@@ -45104,7 +45113,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing Router-ID instance (`/routing id set [find name=...]`). Supply any combination of fields to change; omitted fields are left untouched. Pass `\"\"` for `id` to clear the fixed router-id (RouterOS unsets it with `!id`); pass `\"\"` for `select_dynamic_id` to clear dynamic interface selection (`!select-dynamic-id`). Use `add_routing_id` to create a new instance; use `set_routing_id_enabled` to toggle enabled state without changing other properties. For updating IPv4 routes use `update_route`; for policy routing rules use `update_routing_rule`. Returns the updated instance's full detail.",
+      "description": "Modifies an existing Router-ID instance (`/routing id set numbers=ID`). Supply any combination of fields to change; omitted fields are left untouched. Pass `\"\"` for `id` to clear the fixed router-id (RouterOS unsets it with `!id`); pass `\"\"` for `select_dynamic_id` to clear election flags (`!select-dynamic-id`). Use `add_routing_id` to create a new instance; use `set_routing_id_enabled` to toggle enabled state without changing other properties. For updating IPv4 routes use `update_route`; for policy routing rules use `update_routing_rule`. Returns the updated instance's full detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -45129,15 +45138,40 @@
           },
           "name": {
             "type": "string",
-            "description": "Existing Router-ID instance name"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "id": {
             "description": "IPv4 router-id, or \"\" to clear",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "select_dynamic_id": {
-            "description": "Interface/loopback name, or \"\" to clear",
-            "type": "string"
+            "description": "Election flags such as only-loopback,lowest or \"\" to clear",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Comma-separated router ID election flags from any, only-static, only-loopback, only-vrf, only-active, lowest."
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "comment": {
             "type": "string"
@@ -45158,14 +45192,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently deletes a named Router-ID instance (`/routing id remove [find name=...]`). Removing a router-id that is actively referenced by an OSPF or BGP process will break that process's identifier — verify dependencies before removing. Use `list_routing_ids` to discover instance names. To disable without deleting use `set_routing_id_enabled`. For removing IPv4 routes use `remove_route`; for IPv6 routes use `remove_ipv6_route`. Returns a success confirmation or an error message.",
+      "description": "Permanently deletes a named Router-ID instance (`/routing id remove numbers=ID`). Removing a router-id that is actively referenced by an OSPF or BGP process will break that process's identifier — verify dependencies before removing. Use `list_routing_ids` to discover instance names. To disable without deleting use `set_routing_id_enabled`. For removing IPv4 routes use `remove_route`; for IPv6 routes use `remove_ipv6_route`. Returns a success confirmation or an error message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Router-ID instance name to remove"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["name"]
@@ -45180,14 +45220,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Enables or disables a named Router-ID instance (`/routing id set [find name=...] disabled=yes/no`). Disabling prevents the instance from being advertised or used by OSPF/BGP without removing it. Use `add_routing_id` to create a new instance; use `update_routing_id` to change the ID value or other properties; use `remove_routing_id` for permanent deletion. Set `enabled=true` to enable, `enabled=false` to disable. Returns a confirmation string.",
+      "description": "Enables or disables a named Router-ID instance (`/routing id set numbers=ID disabled=yes/no`). Disabling prevents the instance from being advertised or used by OSPF/BGP without removing it. Use `add_routing_id` to create a new instance; use `update_routing_id` to change the ID value or other properties; use `remove_routing_id` for permanent deletion. Set `enabled=true` to enable, `enabled=false` to disable. Returns a confirmation string.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Router-ID instance name"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "enabled": {
             "type": "boolean",
@@ -45465,14 +45511,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Gets the definition of a single named routing table (`/routing table print detail where name=…`) — inspects whether `fib` is active and whether the table is disabled. For listing all tables use `list_routing_tables`. For the IPv4 routes stored inside a table use `list_routes`; for IPv6 routes use `list_ipv6_routes`. Returns the full detail record for the named table, or a not-found message if the name does not exist.",
+      "description": "Gets the definition of a named routing table (`/routing table print detail where name=…`) — inspects whether `fib` is active and whether the table is disabled. For listing all tables use `list_routing_tables`. For the IPv4 routes stored inside a table use `list_routes`; for IPv6 routes use `list_ipv6_routes`. Returns the full detail record for the named table, or a not-found message if the name does not exist.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Routing table name"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["name"]
@@ -45498,6 +45550,7 @@
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Unique table name, referenced by routes and routing rules"
           },
           "fib": {
@@ -45523,7 +45576,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing routing table (`/routing table set [find name=…]`) — changes its `fib` flag, `comment`, or `disabled` state. To create a new table use `add_routing_table`; to toggle only the enabled/disabled state use `set_routing_table_enabled`. No-ops safely if no optional arguments are provided. Returns the updated table's full detail record on success.",
+      "description": "Modifies an existing routing table (`/routing table set numbers=ID`) — changes its `fib` flag, `comment`, or `disabled` state. To create a new table use `add_routing_table`; to toggle only the enabled/disabled state use `set_routing_table_enabled`. No-ops safely if no optional arguments are provided. Returns the updated table's full detail record on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -45544,7 +45597,13 @@
           },
           "name": {
             "type": "string",
-            "description": "Existing routing table name"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "fib": {
             "description": "Install routes into the FIB",
@@ -45569,14 +45628,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently deletes a named routing table (`/routing table remove [find name=…]`). The built-in `main` table cannot be removed. Routes referencing this table should be removed first via `remove_route` to avoid orphaned entries. To disable without deleting use `set_routing_table_enabled`; to modify properties use `update_routing_table`. Confirms deletion by name on success.",
+      "description": "Permanently deletes a named routing table (`/routing table remove numbers=ID`). The built-in `main` table cannot be removed. Routes referencing this table should be removed first via `remove_route` to avoid orphaned entries. To disable without deleting use `set_routing_table_enabled`; to modify properties use `update_routing_table`. Confirms deletion by name on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Routing table name to remove"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["name"]
@@ -45591,14 +45656,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Enables or disables a named routing table (`/routing table set [find name=…] disabled=yes/no`) without removing it — a disabled table is inactive in the routing engine. To permanently delete a table use `remove_routing_table`; to change other properties (fib, comment) use `update_routing_table`. Pass `enabled=true` to enable, `enabled=false` to disable. Confirms the new state by name on success.",
+      "description": "Enables or disables a named routing table (`/routing table set numbers=ID disabled=yes/no`) without removing it — a disabled table is inactive in the routing engine. To permanently delete a table use `remove_routing_table`; to change other properties (fib, comment) use `update_routing_table`. Pass `enabled=true` to enable, `enabled=false` to disable. Confirms the new state by name on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Routing table name"
+            "minLength": 1,
+            "description": "Current name from a fresh listing."
+          },
+          "row_id": {
+            "description": "Stable .id required when several rows share the same name. The name must also match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "enabled": {
             "type": "boolean",
@@ -45617,7 +45688,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List policy routing rules (`/routing rule`) — the ordered table that steers packets into specific routing tables based on src/dst prefix, incoming interface, or routing-mark. Rules are evaluated top-down; requires RouterOS v7 with the routing package. For static routes in the main table use `list_routes`; for IPv6 static routes use `list_ipv6_routes`. Returns all matching rules with full detail, including `.id` values needed by `get_routing_rule`, `update_routing_rule`, `remove_routing_rule`, and `set_routing_rule_enabled`.",
+      "description": "List policy routing rules (`/routing rule`) — the ordered table that steers packets into specific routing tables based on src/dst prefix, incoming interface, or routing-mark. Rules are evaluated top-down; RouterOS 6 uses /ip route rule. For static routes in the main table use `list_routes`; for IPv6 static routes use `list_ipv6_routes`. Returns all matching rules with full detail, including `.id` values needed by `get_routing_rule`, `update_routing_rule`, `remove_routing_rule`, and `set_routing_rule_enabled`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -45642,13 +45713,14 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetch full detail for a single policy routing rule (`/routing rule`) by its `.id` (obtain the `.id` from `list_routing_rules`). Requires RouterOS v7 with the routing package. For static route details use `get_route`. Returns the rule's complete property set, or a not-found message if the id does not exist.",
+      "description": "Fetch full detail for a single policy routing rule (`/routing rule`) by its `.id` (obtain the `.id` from `list_routing_rules`). RouterOS 6 uses /ip route rule. For static route details use `get_route`. Returns the rule's complete property set, or a not-found message if the id does not exist.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "rule_id": {
             "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
             "description": "Rule id from list output, e.g. \"*3\""
           }
         },
@@ -45663,7 +45735,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Add a policy routing rule (`/routing rule add`) to steer matched packets into a specific routing table. Rules are evaluated top-down: `action=lookup` consults `table` then falls through to lower-priority tables on no match; `lookup-only-in-table` stops at that table; `drop`/`unreachable` discard the packet. Match on `src_address` (e.g. `\"192.168.10.0/24\"`), `dst_address`, `routing_mark`, or incoming `interface`. Use `place_before` with a rule `.id` to control insertion order. Requires RouterOS v7 with the routing package. For static routes in the main or a named table use `add_route`; for IPv6 static routes use `add_ipv6_route`. Returns the new rule's `.id`.",
+      "description": "Add a policy routing rule (`/routing rule add`) to steer matched packets into a specific routing table. Rules are evaluated top-down: `action=lookup` consults `table` then falls through to lower-priority tables on no match; `lookup-only-in-table` stops at that table; `drop`/`unreachable` discard the packet. Match on `src_address` (e.g. `\"192.168.10.0/24\"`), `dst_address`, `routing_mark`, or incoming `interface`. Use `place_before` with a rule `.id` to control insertion order. RouterOS 6 uses /ip route rule. For static routes in the main or a named table use `add_route`; for IPv6 static routes use `add_ipv6_route`. Returns the new rule's `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -45674,16 +45746,67 @@
             "enum": ["lookup", "lookup-only-in-table", "drop", "unreachable", "mangle"]
           },
           "table": {
-            "description": "Target routing table for lookup actions",
-            "type": "string"
+            "description": "Exact routing table or local for lookup actions",
+            "type": "string",
+            "minLength": 1
           },
           "src_address": {
             "description": "Source prefix, e.g. \"192.168.10.0/24\"",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "cidrv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+                  }
+                ]
+              }
+            ]
           },
           "dst_address": {
             "description": "Destination prefix",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "cidrv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+                  }
+                ]
+              }
+            ]
           },
           "routing_mark": {
             "description": "Match packets carrying this routing-mark",
@@ -45724,7 +45847,7 @@
             "type": "boolean"
           },
           "place_before": {
-            "description": "Insert before a rule ID or row number. Copies require a stable .id.",
+            "description": "Insert before a rule ID or row number. Prefer a stable .id.",
             "type": "string",
             "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
           }
@@ -45740,7 +45863,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify an existing policy routing rule (`/routing rule set`) by its `.id` (obtain from `list_routing_rules`). Pass `\"\"` for `src_address`, `dst_address`, `routing_mark`, `interface`, or `table` to clear that field. Requires RouterOS v7 with the routing package. For updating static routes use `update_route`. Returns the rule's updated detail after applying changes.",
+      "description": "Modify an existing policy routing rule (`/routing rule set`) by its `.id` (obtain from `list_routing_rules`). Pass `\"\"` for `src_address`, `dst_address`, `routing_mark` or `interface` to clear that field. RouterOS 6 uses /ip route rule. For updating static routes use `update_route`. Returns the rule's updated detail after applying changes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -45755,6 +45878,7 @@
           },
           "rule_id": {
             "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
             "description": "Rule id, e.g. \"*3\""
           },
           "action": {
@@ -45762,13 +45886,82 @@
             "enum": ["lookup", "lookup-only-in-table", "drop", "unreachable", "mangle"]
           },
           "table": {
+            "description": "Exact lookup table. Only RouterOS 6 accepts empty text to clear.",
             "type": "string"
           },
           "src_address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "cidrv4",
+                    "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "ipv6",
+                        "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                      },
+                      {
+                        "type": "string",
+                        "format": "cidrv6",
+                        "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+                      }
+                    ]
+                  }
+                ],
+                "description": "Use a complete IPv4 or IPv6 host or prefix with zero IPv6 host bits."
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "dst_address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "cidrv4",
+                    "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "ipv6",
+                        "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                      },
+                      {
+                        "type": "string",
+                        "format": "cidrv6",
+                        "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+                      }
+                    ]
+                  }
+                ],
+                "description": "Use a complete IPv4 or IPv6 host or prefix with zero IPv6 host bits."
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "routing_mark": {
             "type": "string"
@@ -45814,13 +46007,14 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Delete a policy routing rule (`/routing rule remove`) by its `.id` (obtain from `list_routing_rules`). This is irreversible — confirm the correct rule with `get_routing_rule` before removing. Requires RouterOS v7 with the routing package. For removing static routes use `remove_route`. Returns a confirmation message on success.",
+      "description": "Delete a policy routing rule (`/routing rule remove`) by its `.id` (obtain from `list_routing_rules`). This is irreversible — confirm the correct rule with `get_routing_rule` before removing. RouterOS 6 uses /ip route rule. For removing static routes use `remove_route`. Returns a confirmation message on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "rule_id": {
             "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
             "description": "Rule id, e.g. \"*3\""
           }
         },
@@ -45836,13 +46030,14 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Enable or disable a policy routing rule (`/routing rule set disabled=yes/no`) by its `.id` (obtain from `list_routing_rules`). Set `enabled=true` to activate or `enabled=false` to temporarily suspend the rule without deleting it. Requires RouterOS v7 with the routing package. To permanently delete a rule use `remove_routing_rule`. Returns a confirmation of the new enabled/disabled state.",
+      "description": "Enable or disable a policy routing rule (`/routing rule set disabled=yes/no`) by its `.id` (obtain from `list_routing_rules`). Set `enabled=true` to activate or `enabled=false` to temporarily suspend the rule without deleting it. RouterOS 6 uses /ip route rule. To permanently delete a rule use `remove_routing_rule`. Returns a confirmation of the new enabled/disabled state.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "rule_id": {
             "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
             "description": "Rule id, e.g. \"*3\""
           },
           "enabled": {

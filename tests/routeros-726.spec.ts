@@ -3023,7 +3023,11 @@ test.each([
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
   if (name === "add_mpls_interface") command.mockResolvedValueOnce("found\nv=ether2\nv=false");
-  if (name === "add_routing_filter_rule" || name === "add_routing_filter_num_list")
+  if (
+    name === "add_routing_rule" ||
+    name === "add_routing_filter_rule" ||
+    name === "add_routing_filter_num_list"
+  )
     command.mockResolvedValueOnce("1");
   if (name === "add_bridge_port")
     command.mockResolvedValueOnce("found\nv=bridge1\nv=ether2\nv=false");
@@ -4659,7 +4663,8 @@ test.each([
     expect(await run(name, { ...args, copy_from: "*A" })).toContain("missing");
     expect(command).toHaveBeenCalledOnce();
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
-    if (name === "add_ipv6_nd_prefix") command.mockResolvedValueOnce("1");
+    if (["add_ipv6_nd_prefix", "add_routing_table", "add_routing_id"].includes(name))
+      command.mockResolvedValueOnce("1");
     if (name === "create_ipv6_pool") command.mockResolvedValueOnce("*F name=p");
     expect(await run(name, { ...args, copy_from: "*A" })).toContain("verified *F");
     expect(command.mock.calls[2]?.[0]).toBe(`:put [${commandText} copy-from=*A]`);
@@ -5116,7 +5121,7 @@ test("ND requires an interface for a fresh prefix, DHCP allows no gateway and FI
   );
   command.mockClear();
   await run("add_routing_table", { name: "lab" });
-  expect(command.mock.calls[0]?.[0]).toBe("/routing table add name=lab fib");
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/routing table add name=lab fib]");
 });
 test.each([
   ["ip", "add_address_list_entry", "192.0.2.1"],
@@ -10066,6 +10071,128 @@ test("IPv4 route type cannot be set and unset in the same write", async () => {
   expect(command).not.toHaveBeenCalled();
 });
 
+test("Router ID election uses flags, verifies canonical order and rejects abbreviated VRFs", async () => {
+  const name = "edge";
+  for (const fields of [
+    { id: "not-an-ip" },
+    { select_dynamic_id: "ether1" },
+    { select_dynamic_id: "lowest,,only-active" },
+  ])
+    await expect(run("add_routing_id", { name, ...fields })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("add_routing_id", { name, select_from_vrf: "ma" })).toContain("exact");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F name=edge");
+  expect(
+    await run("add_routing_id", {
+      name,
+      select_from_vrf: "main",
+      select_dynamic_id: "lowest, only-vrf",
+    }),
+  ).toContain("success");
+  expect(command.mock.calls[1][0]).toContain("select-dynamic-id=lowest,only-vrf");
+  expect(command.mock.calls[2][0]).toContain('[:tostr $"select-dynamic-id"]="only-vrf;lowest"');
+});
+
+test.each(["id", "table"])("routing %s changes only the matching static row", async (kind) => {
+  const name = "edge";
+  command.mockResolvedValue("*A;*B");
+  for (const tool of [`remove_routing_${kind}`, `set_routing_${kind}_enabled`])
+    expect(await run(tool, { name, enabled: false })).toContain("exactly one");
+  expect(
+    command.mock.calls.every(([line]) => line.includes("find where name=edge and !dynamic")),
+  ).toBe(true);
+  command.mockClear().mockResolvedValueOnce("0");
+  const input = { name, row_id: "*B" };
+  expect(await run(`remove_routing_${kind}`, input)).toContain("editable");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0][0]).toContain(".id=*B and name=edge and !dynamic");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await run(`remove_routing_${kind}`, input)).toContain("success");
+  expect(command.mock.calls[1][0]).toBe(`/routing ${kind} remove numbers=*B`);
+});
+
+test("routing rules reject discarded lookup fields even when inheriting the action", async () => {
+  for (const action of ["mangle", "drop", "unreachable"]) {
+    for (const field of [{ table: "main" }, { realm: 0 }])
+      expect(await run("add_routing_rule", { action, ...field })).toContain("Only lookup");
+  }
+  expect(await run("update_routing_rule", { rule_id: "*A", table: "" })).toContain("cannot clear");
+  expect(
+    await run("update_routing_rule", { rule_id: "*A", interface: "ether1", unset: ["interface"] }),
+  ).toContain("unset");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("drop");
+  expect(await run("update_routing_rule", { rule_id: "*A", realm: 5 })).toContain("Only lookup");
+  expect(await run("add_routing_rule", { copy_from: "*A", table: "main" })).toContain(
+    "Only lookup",
+  );
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/routing/rule",
+      id: "*A",
+      properties: { table: "main" },
+    }),
+  ).toContain("Only lookup");
+  expect(
+    command.mock.calls.every(([line]) => line.includes("get number=*A value-name=action")),
+  ).toBe(true);
+});
+
+test("rule resets emit the VRF switch and check cleared match conditions before success", async () => {
+  const input = { menu: "/routing/rule", id: "*A", properties: { action: "lookup", vrf: true } };
+  command.mockImplementation(async (line) => {
+    if (line.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild action arg\nchild vrf arg";
+    if (line.includes("print detail")) return "*A X action=lookup";
+    if (line.includes(" reset numbers=")) return "";
+    if (line.includes('[:tostr $"src-address"]')) return "0";
+    return "1";
+  });
+  const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", input)));
+  expect(plan.command).toContain("action=lookup vrf");
+  expect(JSON.stringify(plan)).toContain("removing all match conditions");
+  expect(
+    await run("reset_routeros_properties", { ...input, confirm_target: plan.confirm_target }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("and vrf");
+});
+
+test("7.17.2 rules lack chains, realm, VRF and mangle", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  for (const fields of [{ chain: "user" }, { realm: 0 }, { vrf: false }, { action: "mangle" }])
+    expect(await run("add_routing_rule", fields)).toContain("7.17.2");
+  expect(await run("update_routing_rule", { rule_id: "*A", unset: ["realm"] })).toContain("7.17.2");
+  expect(await run("read_routeros_table", { menu: "/routing/rule", fields: ["vrf"] })).toContain(
+    "vrf",
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("RouterOS 6 uses the IPv4 rule menu and stores host matches as /32", async () => {
+  version.major = 6;
+  try {
+    expect(await run("add_routing_rule", { min_prefix: 0 })).toContain("requires RouterOS 7");
+    expect(await run("add_routing_rule", { src_address: "2001:db8::1" })).toContain("IPv4");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*A").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+    expect(await run("add_routing_rule", { src_address: "192.0.2.1" })).toContain("verified");
+    expect(command.mock.calls[0][0]).toContain("/ip route rule add");
+    expect(command.mock.calls[2][0]).toContain("src-address=192.0.2.1/32");
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("routing table renames protect main and reject name conflicts before I/O", async () => {
   for (const patch of [
     { name: "main" },
@@ -11015,8 +11142,8 @@ test.each([
   ],
   [
     "add_routing_rule",
-    { action: "mangle", chain: "mangle", realm: 0, vrf: true },
-    "action=mangle chain=mangle realm=0 vrf",
+    { action: "lookup", chain: "mangle", realm: 0, vrf: true },
+    "action=lookup chain=mangle realm=0 vrf",
   ],
   ["update_routing_rule", { rule_id: "*A", vrf: false }, "!vrf"],
   [

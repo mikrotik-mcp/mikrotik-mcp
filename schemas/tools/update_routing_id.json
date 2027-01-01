@@ -23,15 +23,40 @@
     },
     "name": {
       "type": "string",
-      "description": "Existing Router-ID instance name"
+      "minLength": 1,
+      "description": "Current name from a fresh listing."
+    },
+    "row_id": {
+      "description": "Stable .id required when several rows share the same name. The name must also match.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "id": {
       "description": "IPv4 router-id, or \"\" to clear",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "select_dynamic_id": {
-      "description": "Interface/loopback name, or \"\" to clear",
-      "type": "string"
+      "description": "Election flags such as only-loopback,lowest or \"\" to clear",
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "Comma-separated router ID election flags from any, only-static, only-loopback, only-vrf, only-active, lowest."
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "comment": {
       "type": "string"

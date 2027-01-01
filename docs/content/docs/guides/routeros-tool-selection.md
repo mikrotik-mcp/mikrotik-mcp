@@ -717,6 +717,16 @@ The [OSPF domain tag](https://manual.mikrotik.com/docs/cli-reference/routing/osp
 
 `configure_routeros_settings` uses the selected menu's field list. Omit `properties` to see the accepted names without sending a command. For example, `/user/settings` exposes the category and length requirements for new passwords. A settings change requires a reason and a matching `confirm_menu`. Provide booleans for `switches` and scalar strings or numbers for `values`. The server rejects the entire request if any field is invalid. The router validates device-specific values and combinations. Read the settings again after the change. Never include secret material or script source in property values.
 
+### Select routing IDs, tables and rules
+
+Use `list_routing_ids` and `list_routing_tables` to read stable row IDs. On CHR 7.17.2, 7.25.3 and 7.26rc4 multiple rows could have the same name. To select one, supply its current `name` and `row_id` together. Updates, toggles and removal require one static match. For example, `update_routing_id` with `{"name":"edge","row_id":"*B","id":"192.0.2.1"}` changes the fixed IPv4 identifier on row `*B`. Use `new_name` to rename the selected row.
+
+- For [router ID election](https://manual.mikrotik.com/docs/cli-reference/routing/id/), `select_dynamic_id` takes comma-separated flags. To prefer the lowest active address in a VRF, use `only-active,only-vrf,lowest` with the exact `select_from_vrf` name. Clear a fixed ID with `unset: ["id"]`. An empty reset clears all three settings and can change the ID used by OSPF or BGP.
+- For a [routing table](https://manual.mikrotik.com/docs/cli-reference/routing/table/), `add_routing_table` defaults to `fib=true`. Copies inherit the source flag unless overridden. An empty reset clears it. Include `fib: true` to keep installing the table's routes in the forwarding plane.
+- For [policy rules](https://manual.mikrotik.com/docs/cli-reference/routing/rule/), use `rule_id` from `list_routing_rules`. Supply full table, routing mark and interface names. Only lookup actions store `table` and `realm`. Switching to `drop`, `unreachable` or `mangle` can discard both settings. An empty reset can retain the lookup action and table while clearing **every match condition**. Stage changes disabled and review before enabling. Use `update_routing_rule` for partial edits.
+
+In `reset_routeros_properties`, supply native keys such as `select-dynamic-id` and `src-address`. On CHR 7.25.3 and 7.26rc4 the rule property `vrf` is a boolean switch. CHR 7.17.2 and 6.49.18 lack that switch, `chain`, `realm` and the `mangle` action. On 6.49.18 the rule tools use `/ip route rule` with IPv4 hosts or aligned networks. Copies support `place_before`. Use individual updates there because `min_prefix` and the v7 reset operation are unavailable.
+
 ### Choose system dashboard uplinks
 
 Read [`/system/dashboard/settings`](https://manual.mikrotik.com/docs/cli-reference/system/dashboard/settings/) with `read_routeros_settings`. An empty `values` object means there is no override. An explicit `{"uplink-interfaces":[]}` selects an empty list.

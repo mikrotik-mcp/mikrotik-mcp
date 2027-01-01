@@ -5,6 +5,7 @@
   "properties": {
     "rule_id": {
       "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
       "description": "Rule id from list output, e.g. \"*3\""
     }
   },

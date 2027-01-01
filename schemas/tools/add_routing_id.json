@@ -14,15 +14,18 @@
     },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Unique instance name, referenced by OSPF/BGP"
     },
     "id": {
       "description": "Fixed router-id as an IPv4 address, e.g. '10.0.0.1'",
-      "type": "string"
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "select_dynamic_id": {
-      "description": "Interface/loopback name to auto-derive the id from when `id` is omitted",
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated router ID election flags from any, only-static, only-loopback, only-vrf, only-active, lowest."
     },
     "comment": {
       "type": "string"

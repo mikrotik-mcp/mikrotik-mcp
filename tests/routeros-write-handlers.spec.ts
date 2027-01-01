@@ -367,6 +367,8 @@ beforeEach(() => {
       text.startsWith(":put [/queue simple find where ") ||
       text.startsWith(":put [/queue tree find where ") ||
       text.startsWith(":put ([/queue tree find where ") ||
+      text.startsWith(":put [/routing id find where name=") ||
+      text.startsWith(":put [/routing table find where name=") ||
       text.startsWith(":put [/routing ospf instance find where name=") ||
       text.startsWith(":put [/routing rip instance find where name=")
     )
@@ -497,6 +499,32 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       });
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_bfd_configuration") delete args.match_all; // The fixture supplies selectors.
+    if (
+      [
+        "update_routing_table",
+        "update_routing_id",
+        "add_routing_rule",
+        "update_routing_rule",
+      ].includes(tool.name)
+    ) {
+      delete args.new_name;
+      delete args.unset;
+      if (tool.name.endsWith("_routing_rule"))
+        Object.assign(args, {
+          action: "lookup",
+          src_address: "192.0.2.0/24",
+          dst_address: "198.51.100.0/24",
+          interface: "ether1",
+          table: "main",
+          routing_mark: "main",
+        });
+      if (tool.name === "update_routing_id")
+        Object.assign(args, {
+          id: "192.0.2.1",
+          select_dynamic_id: "only-vrf,lowest",
+          select_from_vrf: "main",
+        });
+    }
     if (tool.name === "add_ospf_area") args.type = "nssa";
     if (tool.name === "add_ospf_instance" || tool.name === "update_ospf_instance") {
       for (const key of Object.keys(args))
@@ -603,6 +631,7 @@ test.each(optionalCases)(
   "$name applies valid optional settings within its RouterOS scope",
   async ({ tool, args, menu }) => {
     if (
+      tool.name.endsWith("_routing_rule") ||
       tool.name.includes("_dot1x_") ||
       tool.name.endsWith("_ipv6_pool") ||
       tool.name === "add_ipv6_address" ||

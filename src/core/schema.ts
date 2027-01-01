@@ -791,9 +791,10 @@ const routingSelection = z
       .join(","),
   );
 // CHR preserves host bits in IPv4 prefixes but silently masks them in IPv6.
-export const ospfNetwork = z
+export const routingMatch = z
   .union([z.ipv4(), z.cidrv4(), network6])
   .describe("Use a complete IPv4 or IPv6 host or prefix with zero IPv6 host bits.");
+export const ospfNetwork = routingMatch;
 export const ospfNetworks = routingSelection
   .refine(
     (list) => list === "" || list.split(",").every((entry) => ospfNetwork.safeParse(entry).success),
@@ -1191,6 +1192,20 @@ export const routeSources = [
   "bgp-mpls-vpn",
   "slaac",
 ];
+export const routerIdFlags = [
+  "any",
+  "only-static",
+  "only-loopback",
+  "only-vrf",
+  "only-active",
+  "lowest",
+];
+export const routerIdSelection = routingList(
+  routerIdFlags,
+  "router ID election flags",
+  false,
+  routingSelection,
+);
 export const ospfRedistribute = routingList(
   routeSources,
   "OSPF route sources",

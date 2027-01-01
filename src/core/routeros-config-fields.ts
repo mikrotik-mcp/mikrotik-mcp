@@ -1846,8 +1846,9 @@ const otherResetFields: FieldMap = {
   },
   "/routing/rule": {
     values:
-      "action chain comment dst-address interface min-prefix realm routing-mark src-address table vrf",
+      "action chain comment dst-address interface min-prefix realm routing-mark src-address table",
     switches: "disabled",
+    bare: "vrf",
   },
   "/routing/table": { values: "comment name", switches: "disabled", bare: "fib" },
   "/ip/pool": { values: "comment name next-pool ranges" },

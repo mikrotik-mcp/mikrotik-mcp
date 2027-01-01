@@ -5,7 +5,13 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "Routing table name"
+      "minLength": 1,
+      "description": "Current name from a fresh listing."
+    },
+    "row_id": {
+      "description": "Stable .id required when several rows share the same name. The name must also match.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "enabled": {
       "type": "boolean",

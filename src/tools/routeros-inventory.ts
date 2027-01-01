@@ -136,6 +136,7 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
     "rem-csum",
     "ttl",
   ],
+  "/routing/rule": ["chain", "realm", "vrf"],
   "/routing/ospf/neighbor": ["interface"],
   "/routing/ospf/interface": ["disabled", "interface", "auth", "auth-id", "passive"],
   ...missingBgp7172,
@@ -157,6 +158,7 @@ const unavailable6: Partial<Record<Menu, readonly string[]>> = {
   "/mpls/ldp/advertise-filter": ["vrf"],
   "/ip/route": ["suppress-hw-offload"],
   "/ipv6/route": ["suppress-hw-offload"],
+  "/routing/rule": ["chain", "realm", "vrf", "min-prefix", "default", "inactive"],
   "/routing/ospf/neighbor": ["area", "timeout", "virtual", "dynamic"],
   "/routing/ospf/lsa": [
     "dynamic",
@@ -305,6 +307,7 @@ async function usePrintedRow(a: ValueInput, ctx: ToolContext) {
 
 /** Use the same native table for individual values and paged inventory reads. */
 async function inventoryPath(menu: string, ctx: ToolContext) {
+  if (menu === "/routing/rule" && (await isRouterOS6(ctx))) return "/ip route rule";
   if (menu === "/mpls/settings" && (await isRouterOS6(ctx))) return "/mpls";
   if (isTeMenu(menu)) return tePath(menu, await isRouterOS6(ctx));
   const direction = mappingDirection(menu);
@@ -1931,6 +1934,7 @@ export const inventoryTools: ToolModule = [
         a.menu === "/user/active" ||
         a.menu === "/ip/proxy/connections" ||
         legacyLsa ||
+        a.menu === "/routing/rule" ||
         a.menu === "/routing/ospf/area" ||
         a.menu === "/routing/ospf/interface" ||
         a.menu === "/routing/ospf/neighbor" ||

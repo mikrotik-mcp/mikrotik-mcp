@@ -609,7 +609,13 @@ test("dedicated tables expose only the approved unset keys and keep the original
       continue;
     }
     command.mockResolvedValueOnce("accepted\r\n");
-    const verifyPolicy = menu === "/routing/rip/instance" || menu === "/routing/ospf/instance";
+    const verifyPolicy = [
+      "/routing/id",
+      "/routing/table",
+      "/routing/rule",
+      "/routing/rip/instance",
+      "/routing/ospf/instance",
+    ].includes(menu);
     if (verifyPolicy) command.mockResolvedValueOnce("1");
     expect(await run("edit_routeros_item", { ...args, unset: [unset[0]] })).toContain(
       "Unset accepted",

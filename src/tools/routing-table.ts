@@ -1,12 +1,13 @@
 /** Routing tables (FIB) — `/routing table` (RouterOS v7). */
-import { prepareRename, replacementName } from "./_checked-write";
+import { replacementName } from "./_checked-write";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
-import { addVerifiedRow, addSelectors } from "./_create-rule";
+import { addPolicy, changePolicy, policySelector } from "./_routing-policy";
+import { addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { yesno, looksLikeError, isEmpty, commandUnsupported, Cmd, quoted } from "../core/routeros";
+import { isEmpty, commandUnsupported, Cmd, quoted } from "../core/routeros";
 
 const UNSUPPORTED =
   "Routing tables are not available on this device (requires RouterOS v7 with the routing package).";
@@ -68,7 +69,10 @@ export const routingTableTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Listing routing tables");
       const where = a.name_filter ? ` where name~${quoted(a.name_filter)}` : "";
-      const result = await executeMikrotikCommand(`/routing table print detail${where}`, ctx);
+      const result = await executeMikrotikCommand(
+        `/routing table print detail show-ids${where}`,
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No routing tables found." : `ROUTING TABLES:\n\n${result}`;
     },
@@ -79,18 +83,17 @@ export const routingTableTools: ToolModule = [
     title: "Get Routing Table Definition",
     annotations: READ,
     description:
-      "Gets the definition of a single named routing table (`/routing table print detail where name=…`) — " +
+      "Gets the definition of a named routing table (`/routing table print detail where name=…`) — " +
       "inspects whether `fib` is active and whether the table is disabled. " +
       "For listing all tables use `list_routing_tables`. " +
       "For the IPv4 routes stored inside a table use `list_routes`; for IPv6 routes use `list_ipv6_routes`. " +
       "Returns the full detail record for the named table, or a not-found message if the name does not exist.",
-    inputSchema: { name: z.string().describe("Routing table name") },
+    inputSchema: policySelector,
     async handler(a, ctx) {
       ctx.info(`Getting routing table: ${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/routing table print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
+      const query = new Cmd("/routing table print detail show-ids where").set("name", a.name);
+      if (a.row_id) query.raw("and").set(".id", a.row_id);
+      const result = await executeMikrotikCommand(query.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? `Routing table '${a.name}' not found.`
@@ -113,25 +116,24 @@ export const routingTableTools: ToolModule = [
       "Returns the new table's full detail record on success.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      name: z.string().describe("Unique table name, referenced by routes and routing rules"),
+      name: z.string().min(1).describe("Unique table name, referenced by routes and routing rules"),
       fib: z.boolean().optional().describe("Install routes into the FIB (forwarding plane)"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding routing table: ${a.name}`);
-      const builder = tableBuilder(a);
-      if (a.copy_from) return addVerifiedRow("/routing table", builder, ctx, a);
-      const cmd = builder.build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add routing table: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/routing table print detail where name=${quoted(a.name)}`,
+      return addPolicy(
         ctx,
+        "/routing table",
+        {
+          name: a.name,
+          fib: a.fib ?? (a.copy_from ? undefined : true),
+          comment: a.comment,
+          disabled: a.disabled,
+        },
+        a,
+        tableBuilder(a),
       );
-      return `Routing table '${a.name}' added successfully:\n\n${details}`;
     },
   }),
 
@@ -140,7 +142,7 @@ export const routingTableTools: ToolModule = [
     title: "Update Routing Table Definition",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing routing table (`/routing table set [find name=…]`) — changes its `fib` flag, " +
+      "Modifies an existing routing table (`/routing table set numbers=ID`) — changes its `fib` flag, " +
       "`comment`, or `disabled` state. " +
       "To create a new table use `add_routing_table`; to toggle only the enabled/disabled state use `set_routing_table_enabled`. " +
       "No-ops safely if no optional arguments are provided. " +
@@ -148,33 +150,19 @@ export const routingTableTools: ToolModule = [
     inputSchema: {
       new_name: replacementName,
       unset: unsetProperties,
-      name: z.string().describe("Existing routing table name"),
+      ...policySelector,
       fib: z.boolean().optional().describe("Install routes into the FIB"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Updating routing table: ${a.name}`);
-      const rename = await prepareRename("/routing table", a, ctx);
-      if (typeof rename === "string") return rename;
-      const base = rename?.base ?? `/routing table set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base).opt("name", a.new_name);
-      cmd.raw(fibToken(a.fib, true)); // value-less flag: `fib` / `!fib`, never `fib=yes`
-      if (a.comment !== undefined) cmd.set("comment", a.comment);
-      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
-
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
-      if (rename) return rename.write(built);
-
-      const result = await executeMikrotikCommand(built, ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to update routing table: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/routing table print detail where name=${quoted(a.name)}`,
+      return changePolicy(
         ctx,
+        "/routing table",
+        a,
+        { name: a.new_name, fib: a.fib, comment: a.comment, disabled: a.disabled },
+        a.unset,
       );
-      return `Routing table '${a.name}' updated successfully:\n\n${details}`;
     },
   }),
 
@@ -183,21 +171,14 @@ export const routingTableTools: ToolModule = [
     title: "Remove Routing Table Definition",
     annotations: DESTRUCTIVE,
     description:
-      "Permanently deletes a named routing table (`/routing table remove [find name=…]`). " +
+      "Permanently deletes a named routing table (`/routing table remove numbers=ID`). " +
       "The built-in `main` table cannot be removed. " +
       "Routes referencing this table should be removed first via `remove_route` to avoid orphaned entries. " +
       "To disable without deleting use `set_routing_table_enabled`; to modify properties use `update_routing_table`. " +
       "Confirms deletion by name on success.",
-    inputSchema: { name: z.string().describe("Routing table name to remove") },
+    inputSchema: { ...policySelector },
     async handler(a, ctx) {
-      ctx.info(`Removing routing table: ${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/routing table remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove routing table: ${result}`;
-      return `Routing table '${a.name}' removed successfully.`;
+      return changePolicy(ctx, "/routing table", a);
     },
   }),
 
@@ -206,24 +187,17 @@ export const routingTableTools: ToolModule = [
     title: "Enable or Disable Routing Table",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Enables or disables a named routing table (`/routing table set [find name=…] disabled=yes/no`) without " +
+      "Enables or disables a named routing table (`/routing table set numbers=ID disabled=yes/no`) without " +
       "removing it — a disabled table is inactive in the routing engine. " +
       "To permanently delete a table use `remove_routing_table`; to change other properties (fib, comment) use `update_routing_table`. " +
       "Pass `enabled=true` to enable, `enabled=false` to disable. " +
       "Confirms the new state by name on success.",
     inputSchema: {
-      name: z.string().describe("Routing table name"),
+      ...policySelector,
       enabled: z.boolean().describe("true to enable, false to disable"),
     },
     async handler(a, ctx) {
-      ctx.info(`Setting routing table ${a.name} enabled=${a.enabled}`);
-      const result = await executeMikrotikCommand(
-        `/routing table set [find name=${quoted(a.name)}] disabled=${yesno(!a.enabled)}`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to update routing table: ${result}`;
-      return `Routing table '${a.name}' ${a.enabled ? "enabled" : "disabled"}.`;
+      return changePolicy(ctx, "/routing table", a, { disabled: !a.enabled });
     },
   }),
 ];
