@@ -31,7 +31,7 @@ export const deviceModeTools: ToolModule = [
     title: "Get RouterOS Device Mode",
     annotations: READ,
     description:
-      "Read `/system device-mode print` to see which restricted RouterOS features are available and whether physical confirmation is pending.",
+      "Read effective RouterOS device-mode features and attempt-count. Use list_script_jobs with the returned job_id before confirmation. After boot, check the requested feature here.",
     async handler(_a, ctx) {
       const result = await executeMikrotikCommand("/system device-mode print", ctx);
       return isEmpty(result) ? "Device mode unavailable on this RouterOS version." : result;
@@ -42,10 +42,12 @@ export const deviceModeTools: ToolModule = [
     title: "Request Device Mode Feature Update",
     annotations: DANGEROUS,
     description:
-      "Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit progress options for a pending job. Sampling or logging can end the request early. Never power cycle based on a sample alone. Read back after physical confirmation.",
+      "Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit all progress options to start a router-local job and obtain its job_id. Verify it with list_script_jobs before authorized confirmation. Closing a sampled SSH command can end the request. Never power cycle based on a sample. Normal reboot cancels the request. On CHR confirm the host can cold power cycle the VM. Check get_device_mode after boot.",
     inputSchema: {
       ...progressOptions,
-      once: progressOptions.once.describe("One sample can end the request and consume an attempt."),
+      once: progressOptions.once.describe(
+        "Sample only. The SSH command can exit and cancel the request while consuming an attempt. Omit all progress options for activation.",
+      ),
       ...confirmedLogOptions,
       progress_file: confirmedLogOptions.progress_file.describe(
         "Private .txt sample. Can end the request immediately even with duration. Confirm with confirm_file.",
@@ -139,6 +141,8 @@ export const deviceModeTools: ToolModule = [
         .opt("activation-timeout", a.activation_timeout)
         .bool("flagging-enabled", a.flagging_enabled)
         .bool("flagged", a.flagged);
+      const sampleWarning =
+        "Sample only. Pending state unverified. Do not power cycle based on this sample. Closing the SSH command can end the request and consume an attempt. Inspect get_device_mode before any new request.";
       if (a.progress_file) {
         const invalid = await applyFileProgress(
           cmd,
@@ -165,7 +169,7 @@ export const deviceModeTools: ToolModule = [
           if (!update) return failure;
           return a.as_value
             ? JSON.stringify({ update, pending_verified: false })
-            : `Sample only. Pending state unverified. Do not power cycle based on this sample.\n${line}`;
+            : `${sampleWarning}\n${line}`;
         } catch {
           return failure;
         }
@@ -181,18 +185,23 @@ export const deviceModeTools: ToolModule = [
           { maxMs: 12000 },
         ).catch(() => "");
         if (raw.trim() === "limit" || /too many unsuccessful attempts/i.test(raw)) return limit;
-        return progressResult(raw, a, "update", failure);
+        const sample = progressResult(raw, a, "update", failure);
+        if (sample === failure) return failure;
+        return a.as_value
+          ? JSON.stringify({ ...JSON.parse(sample), pending_verified: false })
+          : `${sampleWarning}\n${sample}`;
       }
       // The update holds SSH open until physical confirmation or expiry. Only
       // report a pending request when this exact job survived validation.
       const request = new Cmd(":local job [:execute {")
         .raw(cmd.build())
-        .raw("}]; :delay 1s; /system script job print count-only where .id=$job");
-      const result = await executeMikrotikCommand(guardAttempts(request), ctx);
+        .raw("}]; :delay 1s; :put $job; /system script job print count-only where .id=$job");
+      const result = await executeMikrotikCommand(guardAttempts(request), ctx).catch(() => "");
       if (result.trim() === "limit") return limit;
-      if (looksLikeError(result) || result.trim() !== "1")
+      const job = /^(\*[0-9a-f]+)\r?\n1$/i.exec(result.trim())?.[1];
+      if (looksLikeError(result) || !job)
         return "Error: Could not verify a pending device-mode request. Check the router before retrying.";
-      return "Device-mode update pending. Local physical confirmation is required. Verify device-mode after reboot.";
+      return `Device-mode update pending at the last check. Local physical confirmation is required. Before confirming, run list_script_jobs with job_id="${job}" and count_only=true. A zero count means this job ended. A normal reboot cancels the request. On CHR, verify the host supports a cold power cycle rather than an ACPI guest shutdown. After boot, verify the requested feature with get_device_mode. Do not automatically retry.`;
     },
   }),
 ];

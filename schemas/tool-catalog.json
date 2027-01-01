@@ -72843,7 +72843,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read `/system device-mode print` to see which restricted RouterOS features are available and whether physical confirmation is pending.",
+      "description": "Read effective RouterOS device-mode features and attempt-count. Use list_script_jobs with the returned job_id before confirmation. After boot, check the requested feature here.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -72858,13 +72858,13 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit progress options for a pending job. Sampling or logging can end the request early. Never power cycle based on a sample alone. Read back after physical confirmation.",
+      "description": "Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit all progress options to start a router-local job and obtain its job_id. Verify it with list_script_jobs before authorized confirmation. Closing a sampled SSH command can end the request. Never power cycle based on a sample. Normal reboot cancels the request. On CHR confirm the host can cold power cycle the VM. Check get_device_mode after boot.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "once": {
-            "description": "One sample can end the request and consume an attempt.",
+            "description": "Sample only. The SSH command can exit and cancel the request while consuming an attempt. Omit all progress options for activation.",
             "type": "boolean"
           },
           "duration": {

@@ -12,7 +12,7 @@ description: "Read device-mode capabilities and request physically confirmed fea
 
 **Get RouterOS Device Mode** · Risk: **read**
 
-Read `/system device-mode print` to see which restricted RouterOS features are available and whether physical confirmation is pending.
+Read effective RouterOS device-mode features and attempt-count. Use list_script_jobs with the returned job_id before confirmation. After boot, check the requested feature here.
 
 No tool-specific parameters.
 
@@ -20,11 +20,11 @@ No tool-specific parameters.
 
 **Request Device Mode Feature Update** · Risk: **dangerous**
 
-Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit progress options for a pending job. Sampling or logging can end the request early. Never power cycle based on a sample alone. Read back after physical confirmation.
+Request a device-mode feature or mode setting. Changing mode replaces per-feature overrides. Inspect get_device_mode first. Clearing flagged requires a security audit. Updates consume limited attempts and can cancel a previous request. Omit all progress options to start a router-local job and obtain its job_id. Verify it with list_script_jobs before authorized confirmation. Closing a sampled SSH command can end the request. Never power cycle based on a sample. Normal reboot cancels the request. On CHR confirm the host can cold power cycle the VM. Check get_device_mode after boot.
 
 | Parameter                         | Required | Definition                                                                                                                                                                                                                           |
 | --------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `once`                            | No       | One sample can end the request and consume an attempt. `{"type":"boolean"}`                                                                                                                                                          |
+| `once`                            | No       | Sample only. The SSH command can exit and cancel the request while consuming an attempt. Omit all progress options for activation. `{"type":"boolean"}`                                                                              |
 | `duration`                        | No       | Read samples for 20ms through 5s. At most 25 intervals. `{"type":"string","maxLength":32}`                                                                                                                                           |
 | `interval`                        | No       | Sampling interval from 20ms to 5s with duration. Defaults to 1s. `{"type":"string","maxLength":32}`                                                                                                                                  |
 | `freeze_frame_interval`           | No       | Display refresh from 20ms to 30s. `{"type":"string","maxLength":32}`                                                                                                                                                                 |

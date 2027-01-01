@@ -190,7 +190,7 @@ test("proxy access move uses a stable ID instead of an ordinal", async () => {
 });
 
 test("device-mode update is a pending physical request, not a claim of activation", async () => {
-  command.mockResolvedValue("1");
+  command.mockResolvedValue("*A\r\n1");
   const result = await run(deviceModeTools, "update_device_mode_features", {
     proxy: true,
     hotspot: true,
@@ -202,6 +202,8 @@ test("device-mode update is a pending physical request, not a claim of activatio
     "/system device-mode update proxy=yes hotspot=yes email=yes",
   );
   expect(result).toContain("physical confirmation is required");
+  expect(result).toContain('job_id="*A"');
+  expect(result).toContain("normal reboot cancels");
 });
 
 test("device-mode separates physical timeout from the progress window and sends one request", async () => {
@@ -230,12 +232,14 @@ test("device-mode separates physical timeout from the progress window and sends 
       without_paging: true,
       as_value: true,
     }),
-  ).toBe('{"update":"turn off power in 9s to activate changes"}');
+  ).toBe('{"update":"turn off power in 9s to activate changes","pending_verified":false}');
   expect(command.mock.calls[0]?.[0]).toContain(
     "scheduler=yes activation-timeout=10s duration=500ms interval=200ms freeze-frame-interval=200ms without-paging as-value",
   );
   command.mockResolvedValueOnce("update: turn off power in 10s to activate changes");
-  expect(await update({ once: true })).toContain("10s");
+  expect(await update({ once: true })).toMatch(
+    /Pending state unverified.*Do not power cycle.*SSH command.*\n.*10s/,
+  );
   for (const sample of ['{"update":""}', '{"update":"failed"}', "{}"]) {
     command.mockResolvedValueOnce(sample);
     expect(await update({ as_value: true })).toMatch(/^Error/);
@@ -333,7 +337,7 @@ test("device-mode exposes every documented feature and maps API names to RouterO
     "routerboard",
   ];
   for (const key of featureKeys) expect(key in tool.inputSchema!).toBe(true);
-  command.mockResolvedValue("1");
+  command.mockResolvedValue("*A\r\n1");
   await run(deviceModeTools, "update_device_mode_features", {
     ...Object.fromEntries(featureKeys.map((key) => [key, true])),
     activation_timeout: "5m",
