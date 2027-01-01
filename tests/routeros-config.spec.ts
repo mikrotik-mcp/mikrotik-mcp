@@ -57,7 +57,9 @@ const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
   ":local ids [/interface vxlan find where name=vx57]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }";
+const iotReadback = ["/system/ups", "/iot/lora/joineui", "/iot/lora/netid"];
 const bgpRows = [
+  "/interface/vpls",
   "/routing/bgp/evpn",
   "/routing/bgp/instance",
   "/routing/bgp/vpn",
@@ -362,7 +364,13 @@ test("each singleton previews its exact field set and emits only the confirmed p
     if (menu === "/system/health/settings")
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
+    if (menu === "/interface/lte/settings")
+      command.mockResolvedValueOnce("self set cmd\nchild esim-channel arg");
     command.mockResolvedValueOnce("");
+    if (menu === "/interface/lte/settings")
+      command.mockResolvedValueOnce(expected.replace("=", ": "));
+    if (menu === "/iot/lora/traffic/options" || menu === "/iot/wiliot/options")
+      command.mockResolvedValueOnce(`found\nv=${Object.values(properties)[0]}`);
     if (menu === "/interface/wireless/align") command.mockResolvedValueOnce("found\nv=false");
     if (menu === "/tool/graphing") command.mockResolvedValueOnce("page-refresh: 1");
     if (menu === "/system/clock/manual") command.mockResolvedValueOnce("found\nv=3600");
@@ -410,7 +418,13 @@ test("each singleton previews its exact field set and emits only the confirmed p
       await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
     ).toContain("accepted");
     expect(
-      command.mock.calls[menu === "/system/health/settings" || menu === bootMenu ? 1 : 0]?.[0],
+      command.mock.calls[
+        menu === "/system/health/settings" ||
+        menu === bootMenu ||
+        menu === "/interface/lte/settings"
+          ? 1
+          : 0
+      ]?.[0],
     ).toBe(`/${menu.slice(1).replaceAll("/", " ")} set ${expected}`);
   }
 });
@@ -501,6 +515,7 @@ test("every supported table edit binds exactly one present row and one selected 
         irq
           ? "found\nv=1"
           : menu === "/system/console" ||
+              iotReadback.includes(menu) ||
               menu === "/interface/wireless/interworking-profiles" ||
               port ||
               menu.startsWith("/mpls/traffic-eng/") ||
@@ -553,6 +568,7 @@ test("every supported table edit binds exactly one present row and one selected 
             ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
             : irq ||
                 menu === "/system/console" ||
+                iotReadback.includes(menu) ||
                 menu === "/interface/wireless/interworking-profiles" ||
                 menu === "/ip/dns/forwarders" ||
                 menu.startsWith("/mpls/traffic-eng/") ||
@@ -1313,7 +1329,7 @@ test("all creation menus discover their own fields and check the returned stable
     if (menu === "/mpls/traffic-eng/path") command.mockResolvedValueOnce("found\nv=stage");
     if (menu === "/mpls/traffic-eng/tunnel")
       command.mockResolvedValueOnce("found\nv=east\nv=192.0.2.1");
-    if (menu === "/interface/wireless/interworking-profiles")
+    if (iotReadback.includes(menu) || menu === "/interface/wireless/interworking-profiles")
       command.mockResolvedValueOnce(`found\nv=${Object.values(properties).join("\nv=")}`);
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
@@ -1396,6 +1412,7 @@ test("all creation menus discover their own fields and check the returned stable
         ? [expect.stringContaining(`${path} find where .id=*F and !dynamic`)]
         : []),
       ...(menu === "/system/console" ||
+      iotReadback.includes(menu) ||
       menu === "/interface/wireless/interworking-profiles" ||
       menu === "/ip/dns/forwarders" ||
       menu.startsWith("/mpls/traffic-eng/") ||

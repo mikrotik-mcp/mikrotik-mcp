@@ -1,5 +1,13 @@
 /** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
 import { addSelectors, addVerifiedRow } from "./_create-rule";
+import {
+  upsMenu,
+  upsRuntime,
+  upsOffline,
+  upsCommentError,
+  upsPortError,
+  verifyIotRow,
+} from "./_iot-settings";
 import { inspectArguments } from "./_checked-write";
 import { gpsMonitorFields, settingsQueryFields } from "../core/routeros-menus";
 import {
@@ -16,7 +24,6 @@ import {
   isRouterOS7172,
   missingIoT7172,
   isRouterOS725OrLater,
-  isRouterOS7253,
 } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { parseKeyValues } from "../core/routeros-parse";
@@ -541,33 +548,46 @@ export const iotTelemetryTools: ToolModule = [
       check_capabilities: z.boolean().optional(),
       alarm_setting: z.enum(["immediate", "delayed", "low-battery", "none"]).optional(),
 
-      name: z.string(),
-      port: z.string().describe("Serial/USB port, e.g. 'usbhid1' or 'serial0'"),
-      min_runtime: z.string().optional().describe("Hibernate threshold runtime, e.g. '5m'"),
-      offline_time: z.string().optional(),
+      name: z.string().trim().min(1),
+      port: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe(
+          "Serial/USB port, e.g. 'usbhid1' or 'serial0'. Omit only when staging disabled or copying an existing monitor.",
+        ),
+      min_runtime: upsRuntime.optional(),
+      offline_time: upsOffline.optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      if (a.comment !== undefined && (await isRouterOS7253(ctx)))
-        return "Error: RouterOS 7.25.3 ignores UPS comments. Omit comment.";
-      ctx.info(`Adding UPS: name=${a.name}, port=${a.port}`);
-      const cmd = new Cmd("/system ups add")
-        .set("name", a.name)
-        .set("port", a.port)
-        .bool("check-capabilities", a.check_capabilities)
-        .opt("alarm-setting", a.alarm_setting)
-        .opt("min-runtime", a.min_runtime)
-        .opt("offline-time", a.offline_time)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/system ups", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add UPS: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/system ups print detail where name=${quoted(a.name)}`,
-        ctx,
+      if (a.comment !== undefined) {
+        const issue = await upsCommentError(ctx);
+        if (issue) return issue;
+      }
+      const error = await upsPortError(ctx, a.port);
+      if (error) return error;
+      if (!a.port && !a.copy_from && a.disabled !== true)
+        return "Error: Supply a UPS port or stage the monitor with disabled=true.";
+      const settings = {
+        name: a.name,
+        port: a.port,
+        "check-capabilities": a.check_capabilities,
+        "alarm-setting": a.alarm_setting,
+        "min-runtime": a.min_runtime,
+        "offline-time": a.offline_time,
+        comment: a.comment,
+        disabled: a.disabled,
+      };
+      const cmd = new Cmd("/system ups add");
+      for (const [key, value] of Object.entries(settings)) {
+        if (typeof value === "boolean") cmd.bool(key, value);
+        else cmd.opt(key, value);
+      }
+      return addVerifiedRow("/system ups", cmd, ctx, a, (id) =>
+        verifyIotRow(ctx, upsMenu, id, settings),
       );
-      return `UPS added successfully:\n\n${details}`;
     },
   }),
 

@@ -1,4 +1,16 @@
 import {
+  upsMenu,
+  netIdMenu,
+  joinEuiMenu,
+  upsRuntime,
+  upsOffline,
+  upsCommentError,
+  upsPortError,
+  validLoraRanges,
+  iotRow,
+  verifyIotRow,
+} from "./_iot-settings";
+import {
   poolPrefix,
   poolLists,
   poolLengthError,
@@ -233,7 +245,6 @@ import {
   verifiedResetSettings,
   serviceResetFields,
   globalSetFields,
-  lteHardwareFields,
 } from "../core/routeros-config-fields";
 import type { BondMembers } from "./_interface-refs";
 import {
@@ -613,6 +624,7 @@ import {
   resolveSingleRowId,
   vrfNameError,
   readRowValues,
+  readSettingsValues,
   namedReferenceCondition,
   nextPoolError,
   peerHintWrite,
@@ -717,6 +729,21 @@ const linkResets: Readonly<Record<string, { required: readonly string[]; warning
   ...addressResets,
   ...deviceResets,
   ...wifiProfileResets,
+  [upsMenu]: {
+    required: ["name", "port", "disabled"],
+    warning:
+      "Repeat name, port and disabled. Reset can detach the UPS and restore immediate alarms, zero offline time and never for minimum runtime. Verify the shutdown policy separately.",
+  },
+  [netIdMenu]: {
+    required: ["name", "netids"],
+    warning:
+      "Repeat name and netids. Specify type where supported or a blacklist can become a whitelist. Omitted logging resets to false.",
+  },
+  [joinEuiMenu]: {
+    required: ["name", "joineuis"],
+    warning:
+      "Repeat name and joineuis. Specify type where supported or a blacklist can become a whitelist. Omitted logging resets to false.",
+  },
   [wirelessAlign]: {
     required: [],
     warning:
@@ -850,6 +877,54 @@ function fieldsOf(spec: FieldList, creating = false) {
   };
 }
 const lteSettings = "/interface/lte/settings";
+const loraOptions = "/iot/lora/traffic/options";
+const wiliotOptions = "/iot/wiliot/options";
+const radioDefaults: Record<string, string | number | boolean> = {
+  mode: "auto",
+  "firmware-path": "firmware",
+  "esim-channel": "auto",
+  "link-recovery-timer": 120,
+  "info-polling-interval": "",
+  "pckt-limit": 128,
+  "token-refresh-handicap": 3600,
+  "crc-errors": false,
+};
+
+function radioSettingText(key: string, value: unknown) {
+  if (
+    value !== "" &&
+    [
+      "link-recovery-timer",
+      "info-polling-interval",
+      "pckt-limit",
+      "token-refresh-handicap",
+    ].includes(key)
+  )
+    return String(scaledValue(String(value)));
+  return String(value);
+}
+
+/** Compare stored controls without starting a radio or assuming a registered modem. */
+async function verifyRadioSettings(
+  ctx: ToolContext,
+  menu: typeof lteSettings | typeof loraOptions | typeof wiliotOptions,
+  changes: Record<string, unknown>,
+) {
+  const path =
+    menu === lteSettings
+      ? "/interface lte settings"
+      : menu === loraOptions
+        ? "/iot lora traffic options"
+        : "/iot wiliot options";
+  const keys = Object.keys(changes);
+  const row = await readSettingsValues(ctx, path, keys);
+  if (
+    !row ||
+    !keys.every((k, i) => changes[k] !== undefined && row[i] === radioSettingText(k, changes[k]))
+  )
+    return "Error: Radio settings unconfirmed. Inspect the device before retrying.";
+  return "Settings accepted. Saved radio settings verified. Check hardware operation separately.";
+}
 const lteWarning =
   "Use an independent management connection. SIM, antenna or mode changes can disconnect LTE. Select a slot supported by the board. Use sim-link only for a routable onboard eSIM. Check free space and modem log destinations before writing.";
 const wirelessSniffer = "/interface/wireless/sniffer";
@@ -1142,7 +1217,7 @@ async function writeLteSettings(
   try {
     if ((await executeMikrotikCommand(cmd.build(), ctx)).trim()) return unknown;
     const saved = parseKeyValues(await executeMikrotikCommand(`${cli(menu)} print`, ctx));
-    if (keys.some((key) => saved[key] !== String(changes[key]))) return unknown;
+    if (keys.some((key) => saved[key] !== radioSettingText(key, changes[key]))) return unknown;
     return "Settings accepted. LTE settings verified. Check modem registration separately.";
   } catch {
     return unknown;
@@ -1918,6 +1993,7 @@ const missingOn7172: Readonly<Record<string, readonly string[]>> = {
   "/console/settings": ["tab-width", "log-script-errors"],
   "/system/package/update": ["mode", "check-certificate", "ip-version"],
   "/interface/lte/settings": ["link-recovery-timer"],
+  "/system/leds": ["color"],
   "/caps-man/configuration": ["hw-protection-threshold"],
   "/caps-man/interface": ["configuration.hw-protection-threshold"],
   "/caps-man/actual-interface-configuration": ["configuration.hw-protection-threshold"],
@@ -2073,7 +2149,14 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     l2mtu: scaledInteger(0, 65536),
     "sfp-shutdown-temperature": scaledInteger(0, 4294967295, "C"),
   },
+  [upsMenu]: {
+    "min-runtime": scalarText(upsRuntime),
+    "offline-time": scalarText(upsOffline),
+  },
   [lteSettings]: {
+    "info-polling-interval": scaledInteger(1, 4294967295).describe(
+      "Use 1..4294967295 seconds. Requires tr069-client and an advertised setting.",
+    ),
     "link-recovery-timer": scaledInteger(120, 4294967295),
     "log-file-count": uint32Field,
     "log-dir": dataPath.describe("Use a relative modem log directory."),
@@ -2232,6 +2315,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   [wirelessSnooper]: { "channel-time": radioChannelTime },
   "/interface/vpls": {
     ...vplsFields,
+    "mac-address": adapterMac.refine(unicastMac).describe("Use a nonzero unicast MAC address."),
     mtu: vplsMtu,
     "arp-timeout": scalarText(interfaceTimers["arp-timeout"]),
     "cisco-static-id": uint32Field,
@@ -4677,7 +4761,29 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .partial(),
   "/iot/lora/channels": z.object({ "freq-off": integer(-400000, 400000) }).partial(),
   "/ip/packing": z.object({ "aggregated-size": integer(20, 16384) }).partial(),
-  "/system/leds": z.object({ "modem-signal-threshold": integer(-113, -51) }).partial(),
+  "/system/leds": z
+    .object({
+      "modem-signal-threshold": integer(-113, -51),
+      color: z.union([
+        z.enum([
+          "none",
+          "red",
+          "orange",
+          "yellow",
+          "green-yellow",
+          "green",
+          "green-cyan",
+          "cyan",
+          "blue-cyan",
+          "blue",
+          "blue-magenta",
+          "magenta",
+          "red-magenta",
+        ]),
+        scaledInteger(0, 0xffffff),
+      ]),
+    })
+    .partial(),
   "/user/settings": z
     .object({
       "minimum-categories": integer(0, 4),
@@ -5101,6 +5207,34 @@ async function applyFields(
       version?.raw === "7.26rc4"
     )
       return "Error: This RouterOS build does not save tunnel priorities, affinities, record-route or reoptimize-interval. Configure them on /mpls/traffic-eng/path and reference it with primary-path.";
+  }
+  if (menu === "/system/leds") {
+    const version = await routerOSVersion(ctx.device);
+    if (version?.major === 6 && (changes.color !== undefined || unset.includes("color")))
+      return "Error: RouterOS 6 lacks LED color control.";
+    // 7.26rc4 only accepts the numeric form of the documented zero color.
+    if (version?.raw === "7.26rc4" && changes.color === "none") changes.color = 0;
+    if (changes.interface !== undefined) {
+      if (typeof changes.interface !== "string") return "Error: Supply a complete interface name.";
+      const error = await interfaceNameError(ctx, changes.interface);
+      if (error) return error;
+    }
+    for (const key of ["type", "leds"]) {
+      const value = changes[key];
+      if (value === undefined) continue;
+      if (typeof value !== "string") return `Error: Supply exact LED ${key} names.`;
+      const names = key === "leds" ? value.split(",") : [value];
+      const wanted = new Set(names);
+      if (names.some((n) => !n.trim()) || wanted.size !== names.length)
+        return "Error: Supply distinct, nonempty LED names.";
+      if (version?.major !== 6) {
+        const allowed = await inspectFieldNames(`/system/leds/add ${key}=`, ctx, wanted).catch(
+          () => undefined,
+        );
+        if (!allowed || names.some((n) => !allowed.has(n)))
+          return `Error: Choose exact ${key} values advertised by this board.`;
+      }
+    }
   }
   if (menu === legacyInterworking) {
     if (changes.name !== undefined && (typeof changes.name !== "string" || !changes.name.trim()))
@@ -5915,8 +6049,29 @@ async function applyFields(
     }
   }
   if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
-  if (menu === "/system/ups" && changes.comment !== undefined && (await isRouterOS7253(ctx)))
-    return "Error: RouterOS 7.25.3 ignores UPS comments. Omit comment.";
+  if (iotRow(menu)) {
+    if (changes.name !== undefined && (typeof changes.name !== "string" || !changes.name.trim()))
+      return "Error: Supply a nonempty name.";
+    if (menu === upsMenu) {
+      if (changes.comment !== undefined) {
+        const issue = await upsCommentError(ctx);
+        if (issue) return issue;
+      }
+      return upsPortError(ctx, changes.port);
+    } else {
+      const key = menu === netIdMenu ? "netids" : "joineuis";
+      const width = key === "netids" ? 6 : 16;
+      if (
+        changes[key] !== undefined &&
+        !validLoraRanges(
+          changes[key],
+          width,
+          key === "netids" && isRouterOS7172(await routerOSVersion(ctx.device)),
+        )
+      )
+        return `Error: Use comma-separated ascending ${key} ranges with ${width} hexadecimal digits per endpoint.`;
+    }
+  }
   if (menu === ipsecMode) return ipsecModeError(ctx, changes, row);
   if (menu === ipsecGroup && changes.comment !== undefined) {
     const version = await routerOSVersion(ctx.device);
@@ -7565,6 +7720,7 @@ export const routerConfigTools: ToolModule = [
         dnsReset?.warning ??
         linkReset?.warning ??
         queue?.warning ??
+        (menu === lteSettings ? lteWarning : undefined) ??
         (menu === "/interface/vpls"
           ? "Repeat vpls-id or cisco-static-id. Reset keeps mtu but defaults pw-l2mtu to 1500 when omitted."
           : undefined) ??
@@ -8322,6 +8478,12 @@ export const routerConfigTools: ToolModule = [
       const args = resetArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
+      if (
+        (menu === netIdMenu || menu === joinEuiMenu) &&
+        args.has("type") &&
+        properties.type === undefined
+      )
+        return "Error: Specify type explicitly. Reset defaults to whitelist.";
       if (menu === vteps && args.has("disabled") && properties.disabled === undefined)
         return "Error: Repeat disabled explicitly to avoid enabling a remote VTEP.";
       if (menu === databaseMenu && args.size !== 1)
@@ -8791,6 +8953,22 @@ export const routerConfigTools: ToolModule = [
           if ([...args].every((k) => current[k] === String(properties[k] ?? "")))
             return "Radio settings reset verified. Check local regulatory requirements before enabling radios.";
           return "Error: Radio reset unconfirmed. Check the hardware and regulatory settings.";
+        }
+        if (after && id && iotRow(menu))
+          return (
+            (await verifyIotRow(ctx, menu, id, properties)) ??
+            "Requested row settings verified. Review omitted defaults."
+          );
+        if (after && id && menu === "/interface/vpls")
+          return (
+            (await verifyBgpRow(ctx, path, id, properties)) ??
+            "VPLS reset verified. Check the bridge and the peer separately."
+          );
+        if (after && (menu === lteSettings || menu === loraOptions || menu === wiliotOptions)) {
+          const expected = Object.fromEntries(
+            [...args].map((k) => [k, properties[k] ?? radioDefaults[k]]),
+          );
+          return verifyRadioSettings(ctx, menu, expected);
         }
         if (after && menu === wirelessAlign) {
           const expected = { ...alignDefaults, ...properties };
@@ -9373,8 +9551,7 @@ export const routerConfigTools: ToolModule = [
       if (
         menu === "/system/routerboard/sim" ||
         menu === "/system/routerboard/modem" ||
-        (menu === lteSettings &&
-          (changes.mode === "user" || lteHardwareFields.some((key) => Object.hasOwn(changes, key))))
+        menu === lteSettings
       )
         return writeLteSettings(menu, cmd, changes, ctx);
       if (trap_community_id) {
@@ -9399,6 +9576,8 @@ export const routerConfigTools: ToolModule = [
         verifySnmp || cmr
           ? await executeMikrotikCommand(actual, ctx).catch(() => "failed")
           : await executeMikrotikCommand(actual, ctx);
+      if ((menu === loraOptions || menu === wiliotOptions) && !looksLikeError(result))
+        return verifyRadioSettings(ctx, menu, changes);
       if (menu === wirelessAlign && !looksLikeError(result))
         return (
           (await verifyLegacyWireless(ctx, changes)) ??
@@ -10242,7 +10421,7 @@ export const routerConfigTools: ToolModule = [
           (await verifyRipRow(ctx, path, id, changes)) ??
           "Edit accepted. RIP static neighbor verified."
         );
-      if (Object.hasOwn(bgpWarnings, menu)) {
+      if (Object.hasOwn(bgpWarnings, menu) || menu === "/interface/vpls") {
         const note =
           menu === "/routing/bgp/vpls" &&
           (changes["local-pref"] !== undefined || unset?.includes("local-pref"))
@@ -10271,6 +10450,11 @@ export const routerConfigTools: ToolModule = [
         return (
           (await verifyRowSettings(ctx, path, id, changes, unset)) ??
           "Edit accepted. Requested OpenFlow settings verified."
+        );
+      if (iotRow(menu))
+        return (
+          (await verifyIotRow(ctx, menu, id, changes)) ??
+          "Edit accepted. Requested settings verified."
         );
       if (menu === legacyInterworking)
         return (
@@ -10783,7 +10967,7 @@ export const routerConfigTools: ToolModule = [
           ? (id) => verifyDeviceRow(ctx, menu, id, changes)
           : menu === ntpSource
             ? (id) => verifyTime(ctx, menu, changes, id)
-            : Object.hasOwn(bgpWarnings, menu)
+            : Object.hasOwn(bgpWarnings, menu) || menu === "/interface/vpls"
               ? (id) => verifyBgpRow(ctx, path, id, changes)
               : isMplsRule(menu)
                 ? (id) => verifyMpls(ctx, menu, id, changes)
@@ -10804,7 +10988,9 @@ export const routerConfigTools: ToolModule = [
                             ? (id) => verifyOspfRow(ctx, path, id, changes)
                             : menu === legacyInterworking
                               ? (id) => verifyLegacyWireless(ctx, changes, id)
-                              : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+                              : iotRow(menu)
+                                ? (id) => verifyIotRow(ctx, menu, id, changes)
+                                : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {

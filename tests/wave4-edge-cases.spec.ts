@@ -330,6 +330,8 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
 
     for (const [mod, name, args] of cases) {
       command.mockReset();
+      if (name === "add_system_ups")
+        command.mockResolvedValueOnce('[{"type":"completion","completion":"usbhid1"}]');
       const checkInstance = name === "add_isis_interface_template";
       const relay = name === "add_ip_dhcp_relay";
       const checkMember =
@@ -347,13 +349,14 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       command.mockResolvedValueOnce("failure: already have interface with such name");
       const out = await getTool(mod, name).handler(args as never, ctx);
       expect(out, `${name} must report failure`).toContain(
-        name === "add_special_login" || checkInstance || bond || mpls
+        name === "add_special_login" || name === "add_system_ups" || checkInstance || bond || mpls
           ? "RouterOS rejected creation"
           : "Failed to",
       );
       if (
         name === "add_back_to_home_user" ||
         name === "add_special_login" ||
+        name === "add_system_ups" ||
         checkInstance ||
         mpls ||
         bond ||
@@ -362,7 +365,11 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
         expect(out).not.toContain("already have");
       else expect(out).toContain("already have");
       expect(command).toHaveBeenCalledTimes(
-        checkInstance ? 3 : checkMember || mpls || name === "create_ip_vrf" ? 2 : 1,
+        checkInstance
+          ? 3
+          : checkMember || mpls || name === "create_ip_vrf" || name === "add_system_ups"
+            ? 2
+            : 1,
       ); // No follow-up print on failure
     }
   });

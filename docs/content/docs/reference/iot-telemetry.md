@@ -142,10 +142,10 @@ Registers a connected UPS unit (`/system ups add`) for battery monitoring and gr
 | `comment`            | No       | `{"type":"string"}`                                                                                                                                                  |
 | `check_capabilities` | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `alarm_setting`      | No       | `{"type":"string","enum":["immediate","delayed","low-battery","none"]}`                                                                                              |
-| `name`               | Yes      | `{"type":"string"}`                                                                                                                                                  |
-| `port`               | Yes      | Serial/USB port, e.g. 'usbhid1' or 'serial0' `{"type":"string"}`                                                                                                     |
-| `min_runtime`        | No       | Hibernate threshold runtime, e.g. '5m' `{"type":"string"}`                                                                                                           |
-| `offline_time`       | No       | `{"type":"string"}`                                                                                                                                                  |
+| `name`               | Yes      | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `port`               | No       | Serial/USB port, e.g. 'usbhid1' or 'serial0'. Omit only when staging disabled or copying an existing monitor. `{"type":"string","minLength":1}`                      |
+| `min_runtime`        | No       | Use never or a RouterOS duration in whole seconds (0..4294967294). `{"type":"string"}`                                                                               |
+| `offline_time`       | No       | Use 0s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                  |
 | `disabled`           | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_system_ups

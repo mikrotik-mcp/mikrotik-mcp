@@ -42,6 +42,9 @@ export async function readRowValues(
   path:
     | "/port"
     | "/system console"
+    | "/system ups"
+    | "/iot lora netid"
+    | "/iot lora joineui"
     | "/system resource irq"
     | "/system logging"
     | "/system ntp client servers"
@@ -98,6 +101,9 @@ export function readSettingsValues(
   path:
     | "/interface wifi radio settings"
     | "/interface wireless align"
+    | "/iot lora traffic options"
+    | "/iot wiliot options"
+    | "/interface lte settings"
     | "/ip dns"
     | "/system clock manual"
     | "/system ntp client"

@@ -73983,24 +73983,27 @@
             "enum": ["immediate", "delayed", "low-battery", "none"]
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "port": {
+            "description": "Serial/USB port, e.g. 'usbhid1' or 'serial0'. Omit only when staging disabled or copying an existing monitor.",
             "type": "string",
-            "description": "Serial/USB port, e.g. 'usbhid1' or 'serial0'"
+            "minLength": 1
           },
           "min_runtime": {
-            "description": "Hibernate threshold runtime, e.g. '5m'",
-            "type": "string"
+            "type": "string",
+            "description": "Use never or a RouterOS duration in whole seconds (0..4294967294)."
           },
           "offline_time": {
-            "type": "string"
+            "type": "string",
+            "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
           },
           "disabled": {
             "type": "boolean"
           }
         },
-        "required": ["name", "port"]
+        "required": ["name"]
       }
     },
     {

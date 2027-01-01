@@ -1,6 +1,7 @@
 import { isRouterOS6 } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
 import { Cmd, quoted, yesno } from "../core/routeros";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { scaledValue } from "../core/routeros-parse";
 import { routeSources, rpkiSeconds } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -39,6 +40,11 @@ function savedValue(key: string, value: string | number | boolean) {
   if (key === "as") return bgpAsText(text);
   if (key === "multipath") return String(scaledValue(text));
   if (key === "address") return canonicalAddress(text);
+  if (key === "peer") {
+    const [ip, vrf] = text.split("@");
+    return canonicalAddress(ip!) + (vrf ? `@${vrf}` : "");
+  }
+  if (key === "mac-address") return text.toUpperCase();
   if (key === "bridge-horizon" && text === "0") return "none";
   if (key.endsWith("-interval")) return String(rpkiSeconds(value));
   if (key === "export.redistribute") {
@@ -88,6 +94,15 @@ export async function verifyBgpRow(
       continue;
     }
     const saved = `[:tostr [${path} get number=$".id" value-name=${quoted(key)} as-string]]`;
+    if (key === "arp-timeout" && value !== undefined) {
+      const auto = value === "auto" || routerOSDurationNanos(String(value)) === 0n;
+      check.raw(
+        auto
+          ? `and (${saved}="auto")`
+          : `and ([:totime ${saved}]=[:totime ${quoted(String(value))}])`,
+      );
+      continue;
+    }
     // VPN, EVPN and VPLS assign a generated name on reset.
     if (key === "name" && value === undefined) check.raw(`and ([:len ${saved}]>0)`);
     else check.raw(`and (${saved}=${quoted(value === undefined ? "" : savedValue(key, value))})`);

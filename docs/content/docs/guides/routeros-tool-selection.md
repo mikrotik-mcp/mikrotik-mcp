@@ -1424,6 +1424,7 @@ CHR 7.26rc4 ignored environment comments. It advertised `reset` for [running job
 Use a management connection independent of LTE. Changing the SIM, antenna or operating mode can interrupt connectivity.
 Preview `configure_routeros_settings` with `menu="/interface/lte/settings"` on RouterOS 7. Repeat that path in `confirm_menu` and pass the selected [LTE settings](https://manual.mikrotik.com/docs/cli-reference/interface/lte/settings/) in `properties`.
 
+- For [LTE settings](https://manual.mikrotik.com/docs/cli-reference/interface/lte/settings/), check the device's advertised fields. `info-polling-interval` takes 1..4294967295 whole seconds and requires `tr069-client`. On CHR 7.25.3 and 7.26rc4 a reset cleared this interval and restored mode and eSIM channel to `auto`, firmware path to `firmware` and link recovery to 120 seconds. CHR 7.17.2 offered the setter without link recovery and no settings reset.
 - For a [switchable SIM](https://manual.mikrotik.com/docs/mobile-networking/lte-5g/), use `sim-slot`. LtAP uses 2 or 3, LtAP mini uses `up` or `down`, SXT R uses `a` or `b`, and ATL 5G uses `sim` or `esim`. The requested slot must appear in device completion.
 - For a board with a routable onboard eSIM, use `sim-link` alone to select `esim-to-onboard`, `esim-to-expansion` or `esim-disconnected`. Do not combine the two SIM selectors.
 - Use `external-antenna` for `auto`, `main`, `div`, `both` or `none` on supported boards. Read `external-antenna-selected` for the actual selection.
@@ -2167,10 +2168,20 @@ Use `reset_routeros_properties` to preview a reset and review the command before
 
 For Wiliot settings and LoRa gateway edits, supply both `lat` and `long` in decimal degrees with up to six decimal places when selecting `spoof-gps=true`. Omit them when setting it to false. On Wiliot, turning the option off hides the previous coordinates and leaves them stored. The tool checks Wiliot coordinates against the router's millionths of a degree. Configuration checks on CHR do not test radio transmissions or server connectivity.
 
+## Configure UPS monitoring and LEDs
+
+Use `add_system_ups` with a name and the exact serial or USB port. To stage a monitor before attaching hardware, set `disabled=true` and omit the port. For a [UPS reset](https://manual.mikrotik.com/docs/cli-reference/system/ups/), supply `name`, `port` and `disabled` together. Omitting the port can detach monitoring. Check the shutdown policy and the physical UPS separately.
+
+- Supply `min_runtime` and `offline_time` on creation, or `min-runtime` and `offline-time` in generic edits and resets. Use whole seconds or durations such as `5m`. The maximums are 4294967294 and 4294967295 seconds respectively. For unlimited minimum runtime, pass `never` explicitly.
+- RouterOS omits the [default capability check](https://manual.mikrotik.com/docs/system-information-and-utilities/ups/) when true. CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4 accepted UPS comments without saving them. The tools reject comments on these builds.
+- For [LED entries](https://manual.mikrotik.com/docs/cli-reference/system/leds/), use the exact type and a comma-separated list of distinct hardware LED names advertised by the board. Choose an existing interface for interface-specific types. Use a named color or a number from 0 through `0xffffff` on supported LEDs. Version 7.26rc4 requires the numeric form of `none` (zero). Hardware LED behavior requires a physical board.
+
 ## Reset Bluetooth and LoRa settings
 
 Use `reset_routeros_properties` with a stable row ID, review the preview and return `confirm_target` only while the same hardware is idle. CHR with the IoT package listed all six reset commands. Tests use simulated rows because the VM has no Bluetooth or LoRa hardware.
 
+- For [NetID](https://manual.mikrotik.com/docs/cli-reference/iot/lora/netid/) and [JoinEUI](https://manual.mikrotik.com/docs/cli-reference/iot/lora/joineui/) filters, repeat the name and the full comma-separated range list on reset. Use six hex digits per NetID endpoint and sixteen per JoinEUI endpoint. Repeat an identifier for a single match, such as `000013-000013`. Choose `whitelist` or `blacklist` explicitly when `type` is available. An empty list clears the ranges. Omit `type` on 7.17.2.
+- On CHR 7.25.3 and 7.26rc4 both LoRa traffic and Wiliot options reset the packet limit to 128. LoRa reset also disabled CRC error inclusion. Wiliot restored `token-refresh-handicap` to 3600. The tools check saved values without starting a receiver.
 - For the [Bluetooth chip](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/), stop its scanner and advertiser and repeat its name, antenna and random static address. The top two bits of the address must be set. The other bits must include both zeros and ones.
 - Keep scanners and advertisers disabled with `disabled=true`. Repeat `own-address-type` and the current scanner type and filter policy or advertiser payload list and `legacy` flag. Scanner windows cannot exceed the interval. Use distinct advertising channels from `37,38,39`.
 - Disable both the [whitelist entry](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/whitelist/) and its scanner. Repeat `device`, `address-type` and `address`. Wildcards may replace complete trailing octets, as in `AA:BB:CC:*:*:*`.
@@ -2495,6 +2506,8 @@ For an ordinary port, use `reset_routeros_properties` with [`/interface/ethernet
 Even the generic reset changes underlying Ethernet settings. On CHR 7.26rc4 it changed `arp=reply-only` to `enabled` and `loop-protect=on` to `default`. Use `update_interface` for a targeted MTU or comment change. To retain Ethernet settings during a reset, use the Ethernet menu and specify them explicitly. The tool checks the port for each requested hardware option before writing. CHR accepts some unsupported options without storing them. Inspect omitted settings before enabling the port and check the negotiated link afterwards.
 
 ## Configure VPLS tunnel IDs and MTUs
+
+Use an exact bridge name and a nonzero unicast MAC address. On RouterOS 7, create, edit and reset check the requested values on the same row using `get as-string`. This keeps VPLS IDs distinct from clock values. On CHR, reset removed the bridge and pseudowire overrides but could retain the MAC, ARP mode, comment and running check. Inspect these before enabling the tunnel.
 
 For a new [VPLS interface](https://manual.mikrotik.com/docs/cli-reference/interface/vpls/), supply `peer` and exactly one of `vpls-id` or `cisco-static-id` in `add_routeros_item`. Set `mtu` and `pw-l2mtu` together when moving both beyond their 1500-byte defaults. Each accepts 32–65535 bytes and the interface MTU must fit inside the pseudowire MTU. Use whole seconds or `auto` for `arp-timeout`.
 

@@ -1351,8 +1351,17 @@ test.each([
       command.mockResolvedValueOnce("").mockResolvedValueOnce(`found\nv=${valid}`);
     if (menu === "/ipv6/nd/settings" || menu === "/console/settings")
       command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
+    if (menu === "/interface/lte/settings")
+      command
+        .mockResolvedValueOnce(`self set cmd\nchild ${key} arg`)
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(`${key}: ${valid}`);
+    if (menu === "/iot/lora/traffic/options")
+      command.mockResolvedValueOnce("").mockResolvedValueOnce(`found\nv=${valid}`);
     expect(await set(valid)).toContain("accepted");
-    expect(command.mock.calls[0]?.[0]).toContain(`${key}=${valid}`);
+    expect(command.mock.calls[menu === "/interface/lte/settings" ? 1 : 0]?.[0]).toContain(
+      `${key}=${valid}`,
+    );
   },
 );
 
@@ -3936,9 +3945,13 @@ test.each([
 ] as const)(
   "%s copies without overwriting omitted settings",
   async (name, fields, expected, absent) => {
+    if (name === "add_system_ups")
+      command.mockResolvedValueOnce('[{"type":"completion","completion":"serial0"}]');
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+    if (name === "add_system_ups")
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce("found\nv=backup\nv=serial0");
     expect(await run(name, { ...fields, copy_from: "*A" })).toContain("verified *F");
-    const write = command.mock.calls[1]?.[0];
+    const write = command.mock.calls[name === "add_system_ups" ? 2 : 1]?.[0];
     expect(write).toContain(expected);
     expect(write).toContain("copy-from=*A]");
     expect(write).not.toContain(absent);
@@ -3995,6 +4008,54 @@ test.each([
     expect(command.mock.calls[2]?.[0]).not.toContain("disabled=");
   },
 );
+
+test("UPS timers must survive whole-second storage without colliding with never", async () => {
+  const menu = "/system/ups";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  for (const [field, value] of [
+    ["offline-time", "1.5s"],
+    ["min-runtime", "4294967295s"],
+    ["min-runtime", "1001ms"],
+  ] as const) {
+    expect(await edit({ [field]: value })).toContain(field);
+    await expect(
+      run("add_system_ups", { name: "monitor", disabled: true, [field.replace("-", "_")]: value }),
+    ).rejects.toThrow();
+  }
+  expect(
+    await run("reset_routeros_properties", {
+      menu,
+      id: "*A",
+      properties: { name: "backup", disabled: true },
+    }),
+  ).toContain("port");
+  expect(await run("add_system_ups", { name: "backup" })).toContain("port");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=never\nv=00:01:00\nv=");
+  expect(
+    await edit({ "min-runtime": "never", "offline-time": "60s", "check-capabilities": true }),
+  ).toContain("verified");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("found\nv=");
+  expect(await edit({ "check-capabilities": false })).toContain("unconfirmed");
+});
+
+test("UPS stages an unbound monitor disabled and refuses ambiguous serial port names", async () => {
+  command.mockResolvedValueOnce('[{"type":"completion","completion":"serial1"}]');
+  expect(await run("add_system_ups", { name: "backup", port: "serial" })).toContain(
+    "exact UPS port",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce("*D")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=backup\nv=true");
+  expect(await run("add_system_ups", { name: "backup", disabled: true })).toContain("verified *D");
+  expect(command.mock.calls[1]?.[0]).toContain("add name=backup disabled=yes");
+});
 
 test("7.25.3 discards UPS comments on add, copy and edit", async () => {
   Object.assign(version, { minor: 25, patch: 3 });
@@ -4485,6 +4546,8 @@ test("generic add validates selectors and verifies the inserted position in each
                 : menu === "/ip/dns/forwarders" ||
                     menu === "/interface/mesh" ||
                     menu === "/interface/wireless/interworking-profiles" ||
+                    menu === "/iot/lora/joineui" ||
+                    menu === "/iot/lora/netid" ||
                     menu.startsWith("/mpls/traffic-eng/")
                   ? "found\nv=new-entry"
                   : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(
@@ -4495,6 +4558,7 @@ test("generic add validates selectors and verifies the inserted position in each
                       ? "done"
                       : menu === "/interface/lte" ||
                           menu === "/interface/vxlan/vteps" ||
+                          menu === "/interface/vpls" ||
                           menu === "/interface/list" ||
                           menu === "/interface/list/member" ||
                           menu === "/ipv6/nd/proxy" ||
@@ -6344,6 +6408,23 @@ test("BGP VPLS filters use complete target members and preserve regex matching",
     expect(cmd).toContain('get number=$".id" value-name=import-route-targets as-string');
     expect(cmd).toContain(operator === "contains" ? '",65011:3,"' : '~"^65011:"');
   }
+});
+
+test("VPLS verifies the rendered peer and MAC and rejects invalid station addresses", async () => {
+  const menu = "/interface/vpls";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  for (const mac of ["00:00:00:00:00:00", "01:00:00:00:00:01"])
+    expect(await edit({ "mac-address": mac })).toContain("mac-address");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await edit({ peer: "2001:0db8::10", "mac-address": "02:00:00:00:00:ab", "arp-timeout": "60s" }),
+  ).toContain("unconfirmed");
+  const check = command.mock.calls.at(-1)?.[0];
+  expect(check).toContain('value-name="peer" as-string]]="2001:db8::10"');
+  expect(check).toContain("02:00:00:00:00:AB");
+  expect(check).toContain("[:totime");
 });
 
 test("VPLS reset retains interface MTU and guards the old interface name", async () => {
@@ -13113,6 +13194,20 @@ const lteChange = (properties: Record<string, unknown>, menu = lteMenu) =>
 const lteArgs = (...keys: string[]) =>
   ["self set cmd", ...keys.map((k) => `child ${k} arg`)].join("\n");
 
+test("LTE polling requires the installed setting and a nonzero whole number of seconds", async () => {
+  const key = "info-polling-interval";
+  for (const v of [0, 1.1, 4294967296]) expect(await lteChange({ [key]: v })).toContain(key);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(lteArgs("mode"));
+  expect(await lteChange({ [key]: 90 })).toContain("Cannot verify support");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce(lteArgs(key))
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(`${key}: 89`);
+  expect(await lteChange({ [key]: 90 })).toContain("unconfirmed");
+});
+
 test("LTE setting discovery separates switchable SIM and eSIM wiring from reset and read-only antenna status", async () => {
   const view = JSON.parse(
     z.string().parse(await run("configure_routeros_settings", { menu: lteMenu })),
@@ -14743,6 +14838,66 @@ test("7.17.2 keeps supported IoT columns and rejects unavailable reads and edits
   command.mockResolvedValueOnce('{"total":1,"rows":[{".id":"*1","netids":["000013-000015"]}]}');
   expect(await run(name, { menu, id: "*1", get_all: true })).toContain("000013-000015");
   expect(command.mock.calls[1]?.[0]).not.toContain('"type"');
+});
+
+test("LoRa ranges reject reversed 64-bit endpoints, invalid widths and missing filter state", async () => {
+  const menu = "/iot/lora/joineui";
+  const edit = (joineuis: string) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { joineuis },
+    });
+  for (const ranges of [
+    "0-1",
+    "ffffffffffffffff-fffffffffffffffe",
+    "1234567890abcdef-g123456789abcdef",
+  ])
+    expect(await edit(ranges)).toContain("hexadecimal");
+  expect(
+    await run("reset_routeros_properties", { menu, id: "*A", properties: { name: "lab" } }),
+  ).toContain("joineuis");
+  expect(command).not.toHaveBeenCalled();
+  const ranges = "fffffffffffffffe-ffffffffffffffff,0000000000000001-0000000000000002";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(`found\nv=${ranges.replace(",", ";")}`);
+  expect(await edit(ranges)).toContain("verified");
+  command.mockResolvedValueOnce(
+    "self reset cmd\nchild numbers arg\nchild type arg\nchild joineuis arg\nchild name arg",
+  );
+  expect(
+    await run("reset_routeros_properties", {
+      menu,
+      id: "*A",
+      properties: { name: "lab", joineuis: ranges },
+    }),
+  ).toContain("Specify type");
+});
+
+test("LEDs check hardware names, color limits and version support before writes", async () => {
+  const menu = "/system/leds";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  expect(await edit({ color: "0x1000000" })).toContain("color");
+  expect(await edit({ leds: "led1,led1" })).toContain("distinct");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce('[{"type":"completion","completion":"led10"}]');
+  expect(await edit({ leds: "led1" })).toContain("advertised");
+  expect(command).toHaveBeenCalledTimes(1);
+  Object.assign(version, { raw: "7.26rc4" });
+  try {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(await edit({ color: "none" })).toContain("accepted");
+    expect(command.mock.calls[2]?.[0]).toContain("color=0");
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+  }
+  version.minor = 17;
+  version.patch = 2;
+  expect(await edit({ color: "red" })).toContain("7.17.2");
 });
 
 test("7.17.2 MQTT copies and resets verify the old argument list and retain password guards", async () => {

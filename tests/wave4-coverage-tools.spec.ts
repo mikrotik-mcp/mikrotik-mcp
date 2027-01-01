@@ -1049,14 +1049,18 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       ),
     ).toContain("100%");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="ups1"');
+    command.mockResolvedValueOnce('[{"type":"completion","completion":"usbhid1"}]');
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("found\nv=ups1\nv=usbhid1\nv=lab UPS\nv=false");
     expect(
       await getTool(iotTelemetryTools, "add_system_ups").handler(
         { name: "ups1", port: "usbhid1", disabled: false, comment: "lab UPS" } as never,
         ctx,
       ),
-    ).toContain("ups1");
-    expect(command.mock.calls.at(-2)?.[0]).toContain('comment="lab UPS"');
+    ).toContain("verified *A");
+    expect(command.mock.calls.at(-3)?.[0]).toContain('comment="lab UPS"');
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
     expect(
       await getTool(iotTelemetryTools, "remove_system_ups").handler({ name: "ups1" } as never, ctx),
