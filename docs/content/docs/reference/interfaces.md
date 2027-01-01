@@ -112,24 +112,34 @@ Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and
 
 **List Interface Lists** · Risk: **read**
 
-Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, and custom firewall/routing groups. To see which interfaces belong to each list use `list_interface_list_members`.
+Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, and custom firewall/routing groups. Use detail for include/exclude and list_interface_list_members for direct members.
 
-| Parameter     | Required | Definition                                            |
-| ------------- | -------- | ----------------------------------------------------- |
-| `name_filter` | No       | Partial interface-list name match `{"type":"string"}` |
+| Parameter     | Required | Definition                                                                                                                                                                                   |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `print_mode`  | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                   |
+| `show_ids`    | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                            |
+| `exact_name`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                            |
+| `dynamic`     | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `builtin`     | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `name_filter` | No       | Partial interface-list name match `{"type":"string"}`                                                                                                                                        |
 
 ## list_interface_list_members
 
 **List Interface List Members** · Risk: **read**
 
-Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`. Use show_ids for stable IDs. D marks dynamic rows.
+Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Members inherited via include/exclude are absent. Use exact_list or exact_interface for full names, show_ids for stable IDs.
 
-| Parameter          | Required | Definition                                                                 |
-| ------------------ | -------- | -------------------------------------------------------------------------- |
-| `list_filter`      | No       | Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN' `{"type":"string"}` |
-| `interface_filter` | No       | Partial interface name match `{"type":"string"}`                           |
-| `dynamic_only`     | No       | Only show dynamic members `{"default":false,"type":"boolean"}`             |
-| `show_ids`         | No       | `{"type":"boolean"}`                                                       |
+| Parameter          | Required | Definition                                                                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_filter`      | No       | Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN' `{"type":"string"}`                                                                                                                   |
+| `interface_filter` | No       | Partial interface name match `{"type":"string"}`                                                                                                                                             |
+| `dynamic_only`     | No       | Only show dynamic members `{"default":false,"type":"boolean"}`                                                                                                                               |
+| `exact_list`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                            |
+| `exact_interface`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                            |
+| `disabled`         | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `dynamic`          | No       | Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no. `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no"]}]}` |
+| `print_mode`       | No       | Native layout. Terse is limited to 100 rows and 16 KiB. `{"type":"string","enum":["brief","detail","terse","value-list"]}`                                                                   |
+| `show_ids`         | No       | Include RouterOS IDs except in value-list, which omits them. `{"type":"boolean"}`                                                                                                            |
 
 ## get_disabled_flags
 

@@ -515,7 +515,10 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
       "ether1 WAN",
     );
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("detect-interface-list: WAN");
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("detect-interface-list: WAN");
     expect(
       await getTool(macvlanTools, "update_detect_internet").handler(
         { detect_interface_list: "WAN" } as never,

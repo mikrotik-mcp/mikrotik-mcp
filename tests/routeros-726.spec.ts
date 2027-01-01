@@ -3355,6 +3355,8 @@ test("generic add validates selectors and verifies the inserted position in each
               ? "done"
               : menu === "/interface/lte" ||
                   menu === "/interface/vxlan/vteps" ||
+                  menu === "/interface/list" ||
+                  menu === "/interface/list/member" ||
                   menu === "/ipv6/nd/proxy" ||
                   menu.startsWith("/interface/macsec") ||
                   menu === "/ip/socks/access" ||

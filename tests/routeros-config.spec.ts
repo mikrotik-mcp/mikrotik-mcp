@@ -51,6 +51,8 @@ const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
   ":local ids [/interface vxlan find where name=vx57]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }";
 const checkedIpRows = [
+  "/interface/list",
+  "/interface/list/member",
   "/ipv6/nd/prefix",
   "/ipv6/nd/proxy",
   vtepMenu,
@@ -450,16 +452,19 @@ test("every supported table edit binds exactly one present row and one selected 
       : `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       ...(menu === vtepMenu ? [vtepParent] : []),
-      mappingRows.includes(menu) ||
-      menu === "/ip/kid-control/device" ||
-      menu === "/ip/hotspot/walled-garden" ||
-      menu === "/ip/media" ||
-      menu === "/ip/smb/shares" ||
-      menu === "/ip/reverse-proxy"
-        ? `${check} and !dynamic`
-        : menu === "/cmr/device"
-          ? `${check} and (!ids or ${expected} )`
-          : check,
+      menu === "/interface/list"
+        ? `${check} and !builtin and !dynamic`
+        : menu === "/interface/list/member" ||
+            mappingRows.includes(menu) ||
+            menu === "/ip/kid-control/device" ||
+            menu === "/ip/hotspot/walled-garden" ||
+            menu === "/ip/media" ||
+            menu === "/ip/smb/shares" ||
+            menu === "/ip/reverse-proxy"
+          ? `${check} and !dynamic`
+          : menu === "/cmr/device"
+            ? `${check} and (!ids or ${expected} )`
+            : check,
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
@@ -11260,4 +11265,76 @@ test("Flow edits reject invalid fields or an unreadable source family", async ()
   command.mockResolvedValueOnce("failure: no such item");
   expect(await edit({ "src-address": "0.0.0.0" })).toContain("Cannot verify");
   expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("interface list resets cannot silently drop a name or re-enable a member", async () => {
+  for (const [menu, properties, missing] of [
+    ["/interface/list", {}, "name"],
+    ["/interface/list/member", { interface: "ether1", list: "WAN" }, "disabled"],
+  ] as const) {
+    const fields = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "reset" })) as string,
+    );
+    expect(fields.reset.required).toContain(missing);
+    expect(await run(resetTool, { menu, id: "*A", properties })).toContain(missing);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("membership changes reject partial names and check both stored references", async () => {
+  const menu = "/interface/list/member",
+    input = { menu, id: "*A", confirm_target: `${menu} *A` };
+  command.mockResolvedValueOnce("");
+  expect(await run("edit_routeros_item", { ...input, properties: { list: "WA" } })).toContain(
+    "exact",
+  );
+  expect(command.mock.calls).toHaveLength(1);
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", {
+      ...input,
+      properties: { list: "WAN", interface: "ether1", disabled: false },
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("list=*F interface=*B disabled=no");
+  expect(command.mock.lastCall?.[0]).toContain(
+    '([:tostr $"list"]="WAN") and ([:tostr $"interface"]="ether1")',
+  );
+});
+test("Detect Internet verifies the saved duration and rejects unsupported timers before setting", async () => {
+  for (const request_interval of ["59s", "60500ms", "1d1s"])
+    await expect(run("update_detect_internet", { request_interval })).rejects.toThrow();
+  command.mockResolvedValueOnce("detect-interface-list: none");
+  expect(await run("update_detect_internet", { request_interval: "60s" })).toContain("support");
+  expect(command.mock.calls).toHaveLength(1);
+  for (const value of ["1m", "2m"]) {
+    command
+      .mockResolvedValueOnce("request-interval: 2m")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`request-interval: ${value}`);
+    expect(await run("update_detect_internet", { request_interval: "60s" })).toContain(
+      value === "1m" ? "success" : "unconfirmed",
+    );
+  }
+});
+test("interface list layouts preserve exact references and native flags", async () => {
+  command.mockResolvedValueOnce("*2 WAN ether1");
+  await run("list_interface_list_members", {
+    exact_list: "WAN",
+    exact_interface: "ether1",
+    dynamic: false,
+    disabled: "no",
+    print_mode: "detail",
+    show_ids: true,
+  });
+  expect(command.mock.lastCall?.[0]).toBe(
+    '/interface list member print detail show-ids where ([:tostr $"list"]="WAN") ([:tostr $"interface"]="ether1") !dynamic disabled=no',
+  );
+  expect(await run("list_interface_lists", { print_mode: "value-list", show_ids: true })).toContain(
+    "omits IDs",
+  );
 });

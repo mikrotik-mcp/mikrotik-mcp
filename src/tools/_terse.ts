@@ -31,6 +31,8 @@ import { redactContainerText } from "../utils/container-redaction";
 
 const inventoryLabels = {
   "/interface": "interfaces",
+  "/interface list": "interface lists",
+  "/interface list member": "interface list members",
   "/interface bridge": "bridges",
   "/interface bridge port": "bridge ports",
   "/interface bridge vlan": "bridge VLANs",
@@ -450,7 +452,7 @@ export async function printInventory(
   if (hasConsoleError(output)) return `Error: Failed to list ${label}.`;
   // CHR 6 and 7.17 can leave a legend and a column heading after the last row is filtered out.
   const legendOnly =
-    menu.startsWith("/interface bridge ") &&
+    (menu.startsWith("/interface bridge ") || menu.startsWith("/interface list")) &&
     /^Flags:[^\r\n]*(?:\r?\n\s*#[^\r\n]*)?$/i.test(output.trim());
   if (mdb && (legendOnly || isEmpty(output))) return "No bridge multicast database entries found.";
   return (

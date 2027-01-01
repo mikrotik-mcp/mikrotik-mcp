@@ -942,6 +942,7 @@ export const inventoryTools: ToolModule = [
         route ||
         previous ||
         vteps ||
+        a.menu === "/interface/list/member" ||
         a.menu === "/interface/vpls" ||
         vpn ||
         container ||
@@ -1421,9 +1422,20 @@ export const inventoryTools: ToolModule = [
           if (time) return time;
         }
         if ((operator === "=" || operator === "!=") && typeof value === "string") {
+          if (a.menu === "/interface/list" && (field === "include" || field === "exclude"))
+            return listCondition(field, value, operator);
+          if (a.menu === "/interface/list/member" && (field === "list" || field === "interface"))
+            return namedReferenceCondition(
+              field === "list" ? "/interface list" : "/interface",
+              field,
+              value,
+              isRouterOS6Or7172(version),
+              operator,
+            );
           // Quoted yes/no can miss on older CHR. Keep explicit no distinct from !flag.
           if (
             // Neighbor discovery reports a list of running services.
+            (a.menu === "/interface/list" && key === "builtin") ||
             (commonFlags.has(key) && !(key === "running" && a.menu === "/ip/neighbor")) ||
             ((route || a.menu === "/routing/route") && routeFlags.has(key)) ||
             ((a.menu === "/interface/ethernet" || a.menu === "/interface/ethernet/poe") &&

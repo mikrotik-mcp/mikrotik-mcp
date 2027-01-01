@@ -8,9 +8,9 @@ import {
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
 import { nativePrintModes, interfaceTypePattern } from "../core/routeros-menus";
 /** Generic interfaces — `/interface`. */
-import { terse, printInventory } from "./_terse";
+import { terse, printInventory, bridgePrintInput, nativeFlag, pushFlag } from "./_terse";
 import { redactSecrets } from "../utils/redact-secrets";
-import { rowId } from "./_row-operation";
+import { rowId, referenceCondition } from "./_row-operation";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
@@ -250,22 +250,23 @@ export const interfaceTools: ToolModule = [
     annotations: READ,
     description:
       "Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, " +
-      "and custom firewall/routing groups. To see which interfaces belong to each list use " +
-      "`list_interface_list_members`.",
+      "and custom firewall/routing groups. Use detail for include/exclude and list_interface_list_members for direct members.",
     inputSchema: {
+      print_mode: bridgePrintInput.print_mode,
+      show_ids: bridgePrintInput.show_ids,
+      exact_name: z.string().min(1).optional(),
+      dynamic: nativeFlag,
+      builtin: nativeFlag,
       name_filter: z.string().optional().describe("Partial interface-list name match"),
     },
     async handler(a, ctx) {
       ctx.info("Listing interface lists");
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/interface list print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No interface lists found matching the criteria."
-        : `INTERFACE LISTS:\n\n${result}`;
+      if (a.exact_name) filters.push(new Cmd("").set("name", a.exact_name).build().trim());
+      pushFlag(filters, "dynamic", a.dynamic);
+      pushFlag(filters, "builtin", a.builtin);
+      return printInventory("/interface list", filters, a, ctx);
     },
   }),
 
@@ -276,7 +277,7 @@ export const interfaceTools: ToolModule = [
     description:
       "Lists interface-list membership entries (`/interface list member print`), including " +
       "dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). " +
-      "Filter by `list_filter`, `interface_filter`, or `dynamic_only`. Use show_ids for stable IDs. D marks dynamic rows.",
+      "Members inherited via include/exclude are absent. Use exact_list or exact_interface for full names, show_ids for stable IDs.",
     inputSchema: {
       list_filter: z
         .string()
@@ -284,25 +285,25 @@ export const interfaceTools: ToolModule = [
         .describe("Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN'"),
       interface_filter: z.string().optional().describe("Partial interface name match"),
       dynamic_only: z.boolean().default(false).describe("Only show dynamic members"),
-      show_ids: z.boolean().optional(),
+      exact_list: z.string().min(1).optional(),
+      exact_interface: z.string().min(1).optional(),
+      disabled: nativeFlag,
+      dynamic: nativeFlag,
+      print_mode: bridgePrintInput.print_mode,
+      show_ids: bridgePrintInput.show_ids,
     },
     async handler(a, ctx) {
       ctx.info("Listing interface list members");
       const filters: string[] = [];
       if (a.list_filter) filters.push(`list~${quoted(a.list_filter)}`);
       if (a.interface_filter) filters.push(`interface~${quoted(a.interface_filter)}`);
-      if (a.dynamic_only) filters.push("dynamic=yes");
-      const result = await executeMikrotikCommand(
-        new Cmd("/interface list member print")
-          .raw(a.show_ids ? "show-ids" : undefined)
-          .raw(whereClause(filters).trim())
-          .build(),
-        ctx,
-      );
-      if (looksLikeError(result)) return "Error: Interface membership listing failed.";
-      return isEmpty(result)
-        ? "No interface list members found matching the criteria."
-        : `INTERFACE LIST MEMBERS:\n\n${result}`;
+      if (a.dynamic_only && a.dynamic !== undefined)
+        return "Error: Choose dynamic_only or dynamic.";
+      if (a.exact_list) filters.push(referenceCondition("list", a.exact_list));
+      if (a.exact_interface) filters.push(referenceCondition("interface", a.exact_interface));
+      pushFlag(filters, "dynamic", a.dynamic_only ? "yes" : a.dynamic);
+      pushFlag(filters, "disabled", a.disabled);
+      return printInventory("/interface list member", filters, a, ctx);
     },
   }),
 

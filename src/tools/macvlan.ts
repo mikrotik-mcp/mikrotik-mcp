@@ -1,4 +1,5 @@
 /** MACVLAN interfaces and Detect Internet — `/interface macvlan` & `/interface detect-internet`. */
+import { listField, detectInterval, detectionMatches } from "./_interface-list";
 import { Arp, bridgePortFields } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
@@ -171,28 +172,49 @@ export const macvlanTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, " +
-      "`wan_interface_list`, or `internet_interface_list` (pass 'none' to disable).",
+      "`wan_interface_list`, or `internet_interface_list` by full name or ID (none disables). request_interval sets the cloud check interval.",
     inputSchema: {
-      request_interval: z.string().trim().min(1).optional(),
-
-      detect_interface_list: z.string().optional().describe("Interface list to probe, or 'none'"),
-      lan_interface_list: z.string().optional(),
-      wan_interface_list: z.string().optional(),
-      internet_interface_list: z.string().optional(),
+      request_interval: detectInterval.optional(),
+      detect_interface_list: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Interface list to probe, or 'none'"),
+      lan_interface_list: z.string().min(1).optional(),
+      wan_interface_list: z.string().min(1).optional(),
+      internet_interface_list: z.string().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info("Updating /interface detect-internet settings");
-      const cmd = new Cmd("/interface detect-internet set")
-        .opt("request-interval", a.request_interval)
-        .opt("detect-interface-list", a.detect_interface_list)
-        .opt("lan-interface-list", a.lan_interface_list)
-        .opt("wan-interface-list", a.wan_interface_list)
-        .opt("internet-interface-list", a.internet_interface_list)
-        .build();
-      if (cmd === "/interface detect-internet set") return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update detect-internet settings: ${result}`;
-      const details = await executeMikrotikCommand("/interface detect-internet print", ctx);
+      const cmd = new Cmd("/interface detect-internet set");
+      const read = "/interface detect-internet print";
+      if (
+        a.request_interval !== undefined &&
+        !/^[ \t]*request-interval:/m.test(await executeMikrotikCommand(read, ctx))
+      )
+        return "Error: Cannot verify request-interval support on this router.";
+      const expected: Record<string, string> = {};
+      for (const field of [
+        "request_interval",
+        "detect_interface_list",
+        "lan_interface_list",
+        "wan_interface_list",
+        "internet_interface_list",
+      ] as const) {
+        const value = a[field];
+        if (value === undefined) continue;
+        const key = field.replaceAll("_", "-");
+        const name = await listField(ctx, cmd, key, value);
+        if (!name)
+          return "Error: Supply an exact interface list name or stable ID and a supported interval.";
+        expected[key] = name;
+      }
+      if (!Object.keys(expected).length) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the Detect Internet settings.";
+      const details = await executeMikrotikCommand(read, ctx).catch(() => "");
+      if (!detectionMatches(details, expected))
+        return "Error: Detect Internet settings unconfirmed. Verify state before retrying.";
       return `Detect-internet settings updated successfully:\n\n${details}`;
     },
   }),

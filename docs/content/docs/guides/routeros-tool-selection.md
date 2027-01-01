@@ -1067,6 +1067,14 @@ For `reset_routeros_properties` on `/routing/isis/interface-template`, repeat `i
 
 Changing an [IS-IS instance](https://manual.mikrotik.com/docs/cli-reference/routing/isis/instance/) restarts its adjacencies. On `/routing/isis/instance`, review filters and redistribution before confirming a reset. The system ID, areas, address families, VRF and comment can survive. For `create_isis_instance` and `update_isis_instance` use `af`, `l1_redistribute` and `l2_redistribute`. An empty string explicitly clears a list. Use `afi`, `l1.redistribute` and `l2.redistribute` inside reset properties. For a targeted edit, `unset=["l1_redistribute"]` removes the override.
 
+## Interface lists and Detect Internet
+
+Use `list_interface_lists` with `print_mode=detail` to see [include and exclude](https://manual.mikrotik.com/docs/cli-reference/interface/list/). The [member table](https://manual.mikrotik.com/docs/cli-reference/interface/list/member/) omits inherited members. Use `exact_list` and `exact_interface` on `list_interface_list_members` for full names. Both tools support brief, detail, terse and value-list. Choose a layout other than value-list to show IDs.
+
+For adds and edits, use exact names or stable IDs. Supply comma-separated lists in order for `include` and `exclude`. An empty string clears either field. A list reset needs `name` and clears any omitted lists and comment. A membership reset needs `list`, `interface` and an explicit `disabled` boolean. Review firewall rules that depend on the list before confirming.
+
+In `update_detect_internet`, `detect_interface_list=none` stops probing. [Detect Internet](https://manual.mikrotik.com/docs/cli-reference/interface/detect-internet/) can create DHCP clients and send cloud requests. CHR 7.25.3 and 7.26rc4 accept `request_interval` from 1m through 1d in whole seconds. CHR 6.49.18 and 7.17.2 lack this setting. On the newer builds, reset restores omitted list assignments to `none` and the omitted interval to `2m`.
+
 ## IPv6 advertisements and neighbors
 
 On CHR 6.49.18 and 7.17.2, IPv6 neighbor rows lack `vrf`, `dynamic` and `disabled`. Use `interface_filter`, `exact_address` or `router` to identify a neighbor on these builds.

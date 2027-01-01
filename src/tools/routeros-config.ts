@@ -18,6 +18,7 @@ import {
   resolveDhcpAssignment,
   dhcpAssignmentCondition,
 } from "./_dhcp-options";
+import { listField, listResets, detectionMatches } from "./_interface-list";
 import { checkNdProperties, ndResets, ndFields, verifyNdRow, verifyNdSettings } from "./ipv6-nd";
 import { inactivitySettings, resetGroupPolicy } from "./users";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
@@ -494,6 +495,8 @@ import {
   peerHintWrite,
   clearRowCredentials,
   interfaceCondition,
+  referenceCondition,
+  listCondition,
   interfaceNameError,
   vtepError,
   vplsError,
@@ -987,6 +990,8 @@ const policyRows = new Set([
 ]);
 const vteps = "/interface/vxlan/vteps";
 const verifiedIpRows = new Set([
+  "/interface/list",
+  "/interface/list/member",
   "/ipv6/nd/prefix",
   "/ipv6/nd/proxy",
   vteps,
@@ -3171,6 +3176,14 @@ async function verifyRowSettings(
   }
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (path === "/interface list" && (key === "include" || key === "exclude")) {
+      check.raw("and").raw(listCondition(key, String(value)));
+      continue;
+    }
+    if (path === "/interface list member" && (key === "list" || key === "interface")) {
+      check.raw("and").raw(referenceCondition(key, String(value)));
+      continue;
+    }
     if (path === "/disk" && key === "ramdisk-size") {
       const result = await verifyRamdiskReset(ctx, id, value);
       if (result.startsWith("Error:")) return result;
@@ -4651,6 +4664,21 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      if (menu === "/interface/list" && key === "name" && !String(scalar).trim())
+        return "Error: Supply a nonempty interface list name.";
+      if (
+        (menu === "/interface/list" && (key === "include" || key === "exclude")) ||
+        (menu === "/interface/list/member" && (key === "interface" || key === "list")) ||
+        menu === "/interface/detect-internet"
+      ) {
+        const name = await listField(ctx, cmd, key, String(scalar));
+        if (name === undefined)
+          return key === "request-interval"
+            ? "Error: Use 60 to 86400 whole seconds."
+            : `Error: Supply exact names or stable IDs for ${key}.`;
+        changes[key] = name;
+        continue;
+      }
       if (menu === "/ip/dhcp-server/lease" && key === "address") {
         const address = await resolveLeaseAddress(ctx, String(scalar).trim());
         if (!address) return "Error: Use an IPv4 address or one existing address pool.";
@@ -5476,6 +5504,9 @@ async function exists(
   expectedName?: string,
 ) {
   const count = new Cmd(`${path} print count-only where`).set(".id", id).raw(guard);
+  if (path === "/interface list") count.raw("and !builtin");
+  if (!guard && (path === "/interface list" || path === "/interface list member"))
+    count.raw("and !dynamic");
   if (expectedName !== undefined) count.raw("and").set("name", expectedName);
   return (await executeMikrotikCommand(count.build(), ctx)).trim() === "1";
 }
@@ -6398,6 +6429,7 @@ export const routerConfigTools: ToolModule = [
       const definition = dhcpDefinitionReset(menu);
       const poolReset = menu === "/ipv6/pool" ? await ipv6PoolReset(ctx.device) : undefined;
       const ndReset = ndResets[menu];
+      const listReset = listResets[menu];
       const spec = resetFields[menu]!;
       if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
         return "Error: Supply confirm_drop=true only with empty new-dst-ports on a switch rule.";
@@ -6527,6 +6559,7 @@ export const routerConfigTools: ToolModule = [
         definition?.warning ??
         poolReset?.warning ??
         ndReset?.warning ??
+        listReset?.warning ??
         (menu === "/interface/vpls"
           ? "Repeat vpls-id or cisco-static-id. Reset keeps mtu but defaults pw-l2mtu to 1500 when omitted."
           : undefined) ??
@@ -6628,7 +6661,8 @@ export const routerConfigTools: ToolModule = [
           menu,
           ...fieldsOf(spec, true),
           id_required: row,
-          required: definition?.required ?? poolReset?.required ?? ndReset?.required,
+          required:
+            definition?.required ?? poolReset?.required ?? ndReset?.required ?? listReset?.required,
           warning,
           credential_inputs: resetCredentials[menu]
             ? Object.values(resetCredentials[menu])
@@ -6640,6 +6674,10 @@ export const routerConfigTools: ToolModule = [
           : "Error: This settings menu takes no row ID.";
       const path = cli(menu);
       const cmd = new Cmd(`${path} reset`).opt("numbers", id);
+      if (
+        listReset?.required.some((key) => properties[key] === undefined || properties[key] === "")
+      )
+        return `Error: ${listReset.warning}`;
       if (ndReset) {
         const version = await routerOSVersion(ctx.device);
         if (version?.major === 6 || (menu !== "/ipv6/nd/prefix" && isRouterOS7172(version)))
@@ -7469,11 +7507,13 @@ export const routerConfigTools: ToolModule = [
           ? [command, account.expected]
           : (guarded?.approval ??
             (cmr_identity_secret ? [command, properties["local-id"]] : command)),
-        menu === systemDashboard
-          ? [state, properties["uplink-interfaces"]]
-          : menu === isisTemplate
-            ? [state, properties.interfaces]
-            : state,
+        listReset
+          ? [state, properties]
+          : menu === systemDashboard
+            ? [state, properties["uplink-interfaces"]]
+            : menu === isisTemplate
+              ? [state, properties.interfaces]
+              : state,
       ]);
       if (confirm_target === undefined)
         return JSON.stringify({
@@ -7680,6 +7720,18 @@ export const routerConfigTools: ToolModule = [
             "MQTT subscription and event binding verified. Review before connecting."
           );
         }
+        if (after && menu === "/interface/detect-internet")
+          return detectionMatches(after, properties, true)
+            ? "Detect Internet reset verified."
+            : "Error: Detect Internet reset unconfirmed. Verify state before retrying.";
+        if (after && id && listReset)
+          return (
+            (await verifyRowSettings(ctx, path, id, {
+              ...(menu === "/interface/list" ? { include: "", exclude: "" } : {}),
+              comment: "",
+              ...properties,
+            })) ?? "Interface list reset verified."
+          );
         if (after && !id && ndReset)
           return (await verifyNdSettings(ctx, menu, properties, true))
             ? "ND settings reset verified. Review the effective advertisements."
@@ -8796,7 +8848,9 @@ export const routerConfigTools: ToolModule = [
       if (verifiedIpRows.has(menu))
         return (
           (await verifyRowSettings(ctx, path, id, changes, unset)) ??
-          "Edit accepted. Requested IP settings verified."
+          (listResets[menu]
+            ? "Edit accepted. Interface list settings verified."
+            : "Edit accepted. Requested IP settings verified.")
         );
       if (menu === ipsecMode || menu === ipsecGroup)
         return (
@@ -10161,6 +10215,7 @@ export const routerConfigTools: ToolModule = [
       const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
       const definition = a.operation === "reset" ? dhcpDefinitionReset(a.menu) : undefined;
       const ndReset = a.operation === "reset" ? ndResets[a.menu] : undefined;
+      const listReset = a.operation === "reset" ? listResets[a.menu] : undefined;
       const poolReset =
         a.operation === "reset" && a.menu === "/ipv6/pool"
           ? await ipv6PoolReset(ctx.device)
@@ -10662,11 +10717,16 @@ export const routerConfigTools: ToolModule = [
               ? {
                   tool: "reset_routeros_properties",
                   id_required: !Object.hasOwn(resetSettingsFields, a.menu),
-                  required: definition?.required ?? poolReset?.required ?? ndReset?.required,
+                  required:
+                    definition?.required ??
+                    poolReset?.required ??
+                    ndReset?.required ??
+                    listReset?.required,
                   warning:
                     definition?.warning ??
                     poolReset?.warning ??
                     ndReset?.warning ??
+                    listReset?.warning ??
                     (a.menu === databaseMenu ? databaseWarning : undefined) ??
                     cmrResetWarnings[a.menu] ??
                     resetWarnings[a.menu] ??

@@ -91,6 +91,9 @@ export function referenceCondition(
   field:
     | "interface"
     | "interfaces"
+    | "list"
+    | "include"
+    | "exclude"
     | "bridge"
     | "on-interface"
     | "ports"
@@ -153,12 +156,14 @@ export function namedReferenceCondition(
     | "/ip pool"
     | "/ipv6 pool"
     | "/interface"
+    | "/interface list"
     | "/ip dhcp-server"
     | "/ipv6 dhcp-server"
     | "/ip dhcp-server option sets",
   field:
     | "pool"
     | "next-pool"
+    | "list"
     | "address-pool"
     | "address"
     | "interface"
@@ -397,6 +402,8 @@ export function addressLiteral(value: string, legacyRoute = false) {
 /** Never replay a name or MAC search inside a write. New matches could join between calls. */
 export async function resolveSingleRowId(
   menu:
+    | "/interface"
+    | "/interface list"
     | "/system logging action"
     | "/user group"
     | "/ip cloud back-to-home-user"

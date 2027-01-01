@@ -1811,6 +1811,25 @@ export const tablePrintViews = new Map<
     },
   ],
   [
+    "/interface/list",
+    {
+      modes: nativePrintModes,
+      filters: { name: "exact_name", dynamic: "dynamic", builtin: "builtin" },
+    },
+  ],
+  [
+    "/interface/list/member",
+    {
+      modes: nativePrintModes,
+      filters: {
+        list: "exact_list",
+        interface: "exact_interface",
+        dynamic: "dynamic",
+        disabled: "disabled",
+      },
+    },
+  ],
+  [
     "/interface/bridge",
     {
       modes: nativePrintModes,

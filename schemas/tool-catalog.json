@@ -19074,11 +19074,48 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, and custom firewall/routing groups. To see which interfaces belong to each list use `list_interface_list_members`.",
+      "description": "Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, and custom firewall/routing groups. Use detail for include/exclude and list_interface_list_members for direct members.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
+          "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
+            "type": "boolean"
+          },
+          "exact_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "builtin": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
           "name_filter": {
             "description": "Partial interface-list name match",
             "type": "string"
@@ -19095,7 +19132,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`. Use show_ids for stable IDs. D marks dynamic rows.",
+      "description": "Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Members inherited via include/exclude are absent. Use exact_list or exact_interface for full names, show_ids for stable IDs.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19113,7 +19150,45 @@
             "description": "Only show dynamic members",
             "type": "boolean"
           },
+          "exact_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exact_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disabled": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "dynamic": {
+            "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
+          },
+          "print_mode": {
+            "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+            "type": "string",
+            "enum": ["brief", "detail", "terse", "value-list"]
+          },
           "show_ids": {
+            "description": "Include RouterOS IDs except in value-list, which omits them.",
             "type": "boolean"
           }
         }
@@ -20642,27 +20717,31 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, `wan_interface_list`, or `internet_interface_list` (pass 'none' to disable).",
+      "description": "Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, `wan_interface_list`, or `internet_interface_list` by full name or ID (none disables). request_interval sets the cloud check interval.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "request_interval": {
             "type": "string",
-            "minLength": 1
+            "description": "Use 60..86400 whole seconds in RouterOS duration syntax."
           },
           "detect_interface_list": {
             "description": "Interface list to probe, or 'none'",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "lan_interface_list": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "wan_interface_list": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "internet_interface_list": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         }
       }

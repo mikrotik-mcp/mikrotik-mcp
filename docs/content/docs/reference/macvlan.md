@@ -91,12 +91,12 @@ No tool-specific parameters.
 
 **Update Detect-Internet Settings** · Risk: **write-idempotent**
 
-Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, `wan_interface_list`, or `internet_interface_list` (pass 'none' to disable).
+Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, `wan_interface_list`, or `internet_interface_list` by full name or ID (none disables). request_interval sets the cloud check interval.
 
-| Parameter                 | Required | Definition                                             |
-| ------------------------- | -------- | ------------------------------------------------------ |
-| `request_interval`        | No       | `{"type":"string","minLength":1}`                      |
-| `detect_interface_list`   | No       | Interface list to probe, or 'none' `{"type":"string"}` |
-| `lan_interface_list`      | No       | `{"type":"string"}`                                    |
-| `wan_interface_list`      | No       | `{"type":"string"}`                                    |
-| `internet_interface_list` | No       | `{"type":"string"}`                                    |
+| Parameter                 | Required | Definition                                                                   |
+| ------------------------- | -------- | ---------------------------------------------------------------------------- |
+| `request_interval`        | No       | Use 60..86400 whole seconds in RouterOS duration syntax. `{"type":"string"}` |
+| `detect_interface_list`   | No       | Interface list to probe, or 'none' `{"type":"string","minLength":1}`         |
+| `lan_interface_list`      | No       | `{"type":"string","minLength":1}`                                            |
+| `wan_interface_list`      | No       | `{"type":"string","minLength":1}`                                            |
+| `internet_interface_list` | No       | `{"type":"string","minLength":1}`                                            |
