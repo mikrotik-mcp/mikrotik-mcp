@@ -35,7 +35,7 @@
     },
     "interface": {
       "type": "string",
-      "description": "Parent interface, e.g. 'ether1' or 'bridge'"
+      "description": "Exact parent interface name or stable ID"
     },
     "comment": {
       "type": "string"
@@ -49,8 +49,9 @@
       "maximum": 65535
     },
     "forced_mac_address": {
-      "description": "RouterOS 7.25+ forced VLAN interface MAC address",
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$",
+      "description": "RouterOS 7.25+ nonzero unicast VLAN MAC address, e.g. 02:00:00:00:00:01"
     },
     "use_service_tag": {
       "description": "Use 802.1ad service tag (QinQ)",

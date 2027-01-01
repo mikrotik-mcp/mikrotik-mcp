@@ -212,7 +212,10 @@ describe("Bonding & VRRP tools", () => {
   });
 
   test("VRRP CRUD", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="vrrp1" vrid=10');
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('name="vrrp1" vrid=10');
     expect(
       await getTool(vrrpTools, "create_vrrp_interface").handler(
         {

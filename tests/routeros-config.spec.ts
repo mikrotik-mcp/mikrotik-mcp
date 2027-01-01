@@ -4513,6 +4513,7 @@ test.each([
       if (text.startsWith(":put [/system script find")) return "*5";
       if (text.startsWith("/iot mqtt brokers print count-only where name=")) return "1";
       if (text === "/interface print count-only where name=ether2") return "1";
+      if (text === '/interface print count-only where name="ether3"') return "1";
       if (text.startsWith(":put [/port get") || text.startsWith("/file print count-only where"))
         return "1";
       if (text.startsWith(":put [/system script get")) return "read;test";

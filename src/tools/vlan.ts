@@ -7,11 +7,12 @@
  * `Cmd` and runs it through `executeMikrotikCommand`.
  */
 import { interfaceTimers } from "./_interface-options";
+import { namedReferenceCondition } from "./_row-operation";
 import { writeInterface } from "./_checked-write";
 import { switchRouting } from "./_switch-update";
 import { z } from "zod";
 import { addSelectors } from "./_create-rule";
-import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, unsetProperties, vlanForcedMac } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -41,14 +42,11 @@ export const vlanTools: ToolModule = [
 
       name: interfaceName("Name for the new VLAN interface, e.g. 'vlan100'"),
       vlan_id: z.number().int().min(1).max(4094).describe("802.1Q VLAN ID (1-4094)"),
-      interface: z.string().describe("Parent interface, e.g. 'ether1' or 'bridge'"),
+      interface: z.string().describe("Exact parent interface name or stable ID"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       mtu: mtuBytes().optional(),
-      forced_mac_address: z
-        .string()
-        .optional()
-        .describe("RouterOS 7.25+ forced VLAN interface MAC address"),
+      forced_mac_address: vlanForcedMac.optional(),
       use_service_tag: z.boolean().optional().describe("Use 802.1ad service tag (QinQ)"),
       arp: ArpMode.optional(),
       arp_timeout: interfaceTimers["arp-timeout"].optional(),
@@ -108,7 +106,7 @@ export const vlanTools: ToolModule = [
       name_filter: z.string().optional().describe("Partial name match"),
       exact_name: z.string().min(1).optional().describe("Exact interface name. Omit name_filter."),
       vlan_id_filter: z.number().int().min(1).max(4094).optional(),
-      interface_filter: z.string().optional().describe("Exact parent interface name"),
+      interface_filter: z.string().optional().describe("Exact parent interface name or stable ID"),
     },
     async handler(a, ctx) {
       ctx.info("Listing VLAN interfaces");
@@ -117,7 +115,8 @@ export const vlanTools: ToolModule = [
       if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.vlan_id_filter !== undefined) filters.push(`vlan-id=${quoteValue(a.vlan_id_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      if (a.interface_filter)
+        filters.push(namedReferenceCondition("/interface", "interface", a.interface_filter, true));
       if (a.disabled_only) filters.push("disabled=yes");
       return printInventory("/interface vlan", filters, a, ctx);
     },
@@ -164,14 +163,14 @@ export const vlanTools: ToolModule = [
       name: z.string().describe("Current name of the VLAN interface to update"),
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
       vlan_id: z.number().int().min(1).max(4094).optional(),
-      interface: z.string().optional(),
+      interface: z
+        .string()
+        .optional()
+        .describe("Exact replacement parent interface name or stable ID"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       mtu: mtuBytes().optional(),
-      forced_mac_address: z
-        .string()
-        .optional()
-        .describe("RouterOS 7.25+ forced VLAN interface MAC address"),
+      forced_mac_address: vlanForcedMac.optional(),
       use_service_tag: z.boolean().optional(),
       arp: ArpMode.optional(),
       arp_timeout: interfaceTimers["arp-timeout"].optional(),

@@ -19319,7 +19319,7 @@
           },
           "interface": {
             "type": "string",
-            "description": "Parent interface, e.g. 'ether1' or 'bridge'"
+            "description": "Exact parent interface name or stable ID"
           },
           "comment": {
             "type": "string"
@@ -19333,8 +19333,9 @@
             "maximum": 65535
           },
           "forced_mac_address": {
-            "description": "RouterOS 7.25+ forced VLAN interface MAC address",
-            "type": "string"
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$",
+            "description": "RouterOS 7.25+ nonzero unicast VLAN MAC address, e.g. 02:00:00:00:00:01"
           },
           "use_service_tag": {
             "description": "Use 802.1ad service tag (QinQ)",
@@ -19407,7 +19408,7 @@
             "maximum": 4094
           },
           "interface_filter": {
-            "description": "Exact parent interface name",
+            "description": "Exact parent interface name or stable ID",
             "type": "string"
           }
         }
@@ -19485,6 +19486,7 @@
             "maximum": 4094
           },
           "interface": {
+            "description": "Exact replacement parent interface name or stable ID",
             "type": "string"
           },
           "comment": {
@@ -19499,8 +19501,9 @@
             "maximum": 65535
           },
           "forced_mac_address": {
-            "description": "RouterOS 7.25+ forced VLAN interface MAC address",
-            "type": "string"
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$",
+            "description": "RouterOS 7.25+ nonzero unicast VLAN MAC address, e.g. 02:00:00:00:00:01"
           },
           "use_service_tag": {
             "type": "boolean"
@@ -20164,7 +20167,7 @@
           },
           "interface": {
             "type": "string",
-            "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
+            "description": "Exact parent interface name or stable ID"
           },
           "vrid": {
             "type": "integer",
@@ -20173,10 +20176,10 @@
             "description": "Use 1..255 for VRRP. RouterOS also stores reserved ID 0."
           },
           "priority": {
-            "description": "Priority (higher becomes master)",
+            "description": "Higher priority wins. Use 1..254, or 255 on a confirmed RouterOS 6 device.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 254
+            "maximum": 255
           },
           "interval": {
             "type": "string",
@@ -20216,7 +20219,7 @@
             "type": "string"
           },
           "group_authority": {
-            "description": "Group authority VRRP interface name",
+            "description": "Exact VRRP name or ID, self to lead the group, or none to leave it.",
             "type": "string"
           },
           "on_master": {
@@ -20260,7 +20263,7 @@
             "type": "string"
           },
           "interface_filter": {
-            "description": "Exact parent interface name",
+            "description": "Exact parent interface name or stable ID",
             "type": "string"
           }
         }
@@ -20316,6 +20319,7 @@
             "description": "Optional new name"
           },
           "interface": {
+            "description": "Exact replacement parent interface name or stable ID",
             "type": "string"
           },
           "vrid": {
@@ -20325,9 +20329,10 @@
             "description": "Use 1..255 for VRRP. RouterOS also stores reserved ID 0."
           },
           "priority": {
+            "description": "Higher priority wins. Use 1..254, or 255 on a confirmed RouterOS 6 device.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 254
+            "maximum": 255
           },
           "interval": {
             "type": "string",
@@ -20363,6 +20368,7 @@
             "type": "string"
           },
           "group_authority": {
+            "description": "Exact VRRP name or ID, self to lead the group, or none to leave it.",
             "type": "string"
           },
           "on_master": {

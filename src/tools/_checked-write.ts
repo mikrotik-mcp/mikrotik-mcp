@@ -1,3 +1,4 @@
+import { linkMemberError } from "./_interface-refs";
 import { interfaceCondition } from "./_row-operation";
 import { z } from "zod";
 import { eventScriptName } from "../core/schema";
@@ -315,6 +316,10 @@ export async function writeInterface(
   if (value !== undefined) {
     const args = await inspectArguments(`${menu}/${operation}`, ctx).catch(() => undefined);
     if (!args?.has(key)) return `Error: ${key} unavailable for ${operation}. No change sent.`;
+  }
+  if (menu === "/interface/vlan") {
+    const error = await linkMemberError(ctx, menu, input, input.unset);
+    if (error) return error;
   }
   const path = menu.replace("/interface/", "/interface ");
   const rename = operation === "set" ? await prepareRename(path, input, ctx) : undefined;

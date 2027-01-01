@@ -283,6 +283,7 @@ import {
 import {
   vlanId,
   bridgeHostMac,
+  vlanForcedMac,
   vlanRanges,
   routeDistance,
   routerDateTime,
@@ -3475,7 +3476,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/vrrp": z
     .object({
       vrid: integer(0, 255),
-      priority: integer(1, 254),
+      priority: integer(1, 255),
       version: integer(2, 3),
       interval: scalarText(vrrpInterval),
       "arp-timeout": scalarText(wholeSecondTimer("auto")),
@@ -3672,7 +3673,11 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     })
     .partial(),
   "/interface/vlan": z
-    .object({ "vlan-id": numericField(vlanId()), mtu: numericField(mtuBytes()) })
+    .object({
+      "vlan-id": numericField(vlanId()),
+      mtu: numericField(mtuBytes()),
+      "forced-mac-address": vlanForcedMac,
+    })
     .partial(),
   "/interface/macvlan": z.object({ mtu: numericField(mtuBytes()).optional() }),
   "/interface/vxlan": z

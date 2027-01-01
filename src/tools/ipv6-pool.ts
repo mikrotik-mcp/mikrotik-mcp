@@ -1,6 +1,6 @@
 /** IPv6 address/prefix pools — `/ipv6 pool`. */
 import { inspectArguments } from "./_checked-write";
-import { poolCondition, resolveSingleRowId } from "./_row-operation";
+import { namedReferenceCondition, resolveSingleRowId } from "./_row-operation";
 import { bridgePrintInput, printInventory, nativeFlag } from "./_terse";
 import { printWithRowIds, isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
@@ -244,7 +244,7 @@ export const ipv6PoolTools: ToolModule = [
       const filters: string[] = [];
       if (a.pool_name)
         filters.push(
-          poolCondition(
+          namedReferenceCondition(
             "/ipv6 pool",
             "pool",
             a.pool_name,

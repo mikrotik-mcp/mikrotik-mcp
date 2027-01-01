@@ -137,10 +137,10 @@ export function listCondition(
   );
 }
 
-/** Resolve the pinned pool's current name on builds where an ID comparison silently misses references. */
-export function poolCondition(
-  menu: "/ip pool" | "/ipv6 pool",
-  field: "pool" | "next-pool" | "address-pool",
+/** Resolve the pinned row's current name on builds where an ID comparison silently misses references. */
+export function namedReferenceCondition(
+  menu: "/ip pool" | "/ipv6 pool" | "/interface",
+  field: "pool" | "next-pool" | "address-pool" | "interface" | "group-authority" | "group-master",
   value: string,
   legacy: boolean,
   operator: "=" | "!=" = "=",

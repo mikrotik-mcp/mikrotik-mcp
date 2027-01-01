@@ -41,7 +41,7 @@
     },
     "interface": {
       "type": "string",
-      "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
+      "description": "Exact parent interface name or stable ID"
     },
     "vrid": {
       "type": "integer",
@@ -50,10 +50,10 @@
       "description": "Use 1..255 for VRRP. RouterOS also stores reserved ID 0."
     },
     "priority": {
-      "description": "Priority (higher becomes master)",
+      "description": "Higher priority wins. Use 1..254, or 255 on a confirmed RouterOS 6 device.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 254
+      "maximum": 255
     },
     "interval": {
       "type": "string",
@@ -93,7 +93,7 @@
       "type": "string"
     },
     "group_authority": {
-      "description": "Group authority VRRP interface name",
+      "description": "Exact VRRP name or ID, self to lead the group, or none to leave it.",
       "type": "string"
     },
     "on_master": {

@@ -2,7 +2,7 @@
 import {
   nextPoolError,
   resolveNextPool,
-  poolCondition,
+  namedReferenceCondition,
   resolveSingleRowId,
 } from "./_row-operation";
 import { bridgePrintInput, printInventory } from "./_terse";
@@ -46,7 +46,7 @@ async function poolResult(
     read.raw("and");
     if (next === "none") read.switch("next-pool", false);
     else if (isRouterOS6Or7172(await routerOSVersion(ctx.device)))
-      read.raw(poolCondition("/ip pool", "next-pool", next, true));
+      read.raw(namedReferenceCondition("/ip pool", "next-pool", next, true));
     else read.set("next-pool", next);
   }
   const details = await executeMikrotikCommand(await printWithRowIds(read.build(), ctx), ctx).catch(
@@ -144,7 +144,8 @@ export const ipPoolTools: ToolModule = [
       if (a.exact_ranges && a.ranges_filter) return "Error: Choose exact_ranges or ranges_filter.";
       if (a.exact_ranges) filters.push(`ranges=${quoted(a.exact_ranges)}`);
       const legacy = isRouterOS6Or7172(await routerOSVersion(ctx.device));
-      if (a.next_pool) filters.push(poolCondition("/ip pool", "next-pool", a.next_pool, legacy));
+      if (a.next_pool)
+        filters.push(namedReferenceCondition("/ip pool", "next-pool", a.next_pool, legacy));
       for (const field of ["available", "total", "used"] as const) {
         if (a[field] === undefined) continue;
         if (legacy)
@@ -188,7 +189,7 @@ export const ipPoolTools: ToolModule = [
       if (isEmpty(result)) return `IP pool '${a.name}' not found.`;
 
       const usedCount = await executeMikrotikCommand(
-        `/ip pool used print count-only where ${poolCondition("/ip pool", "pool", a.name, isRouterOS6Or7172(await routerOSVersion(ctx.device)))}`,
+        `/ip pool used print count-only where ${namedReferenceCondition("/ip pool", "pool", a.name, isRouterOS6Or7172(await routerOSVersion(ctx.device)))}`,
         ctx,
       );
       if (/^\d+$/.test(usedCount.trim())) {
@@ -278,7 +279,7 @@ export const ipPoolTools: ToolModule = [
         ["/ip pool", "next-pool", "other pool(s) reference it as next-pool"],
       ] as const) {
         const check = new Cmd(`${menu} print count-only where`);
-        if (legacy) check.raw(poolCondition("/ip pool", key, id, true));
+        if (legacy) check.raw(namedReferenceCondition("/ip pool", key, id, true));
         else check.set(key, id);
         const count = (await executeMikrotikCommand(check.build(), ctx)).trim();
         if (!/^\d+$/.test(count))
@@ -331,7 +332,7 @@ export const ipPoolTools: ToolModule = [
       const filters: string[] = [];
       if (a.pool_name)
         filters.push(
-          poolCondition(
+          namedReferenceCondition(
             "/ip pool",
             "pool",
             a.pool_name,

@@ -132,6 +132,7 @@ describe("RouterOS 7.25 command compatibility", () => {
   });
 
   test("new VLAN and DHCP settings reach the corresponding RouterOS properties", async () => {
+    command.mockResolvedValueOnce("1");
     await invoke(vlanTools, "create_vlan_interface", {
       name: "vlan20",
       interface: "ether1",
@@ -141,7 +142,7 @@ describe("RouterOS 7.25 command compatibility", () => {
       use_service_tag: false,
       arp: "enabled",
     });
-    expect(command.mock.calls[0][0]).toContain("forced-mac-address=02:00:00:00:00:20");
+    expect(command.mock.calls[1][0]).toContain("forced-mac-address=02:00:00:00:00:20");
     command.mockClear();
     command.mockResolvedValueOnce("1");
     await invoke(dhcpTools, "create_dhcp_server", {

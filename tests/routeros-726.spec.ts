@@ -416,6 +416,95 @@ test("Bond copies require a free MLAG ID or explicit zero when the source has on
   expect(await run(tool, { ...base, mlag_id: 0 })).toContain("verified *F");
   expect(command.mock.calls[4]?.[0]).toContain("mlag-id=0");
 });
+test.each(["vrrp", "vlan"])(
+  "Exact %s parents are required when reading and changing membership",
+  async (kind) => {
+    const menu = `/interface/${kind}`;
+    const args = { name: "lab", interface: "upl", ...(kind === "vlan" ? { vlan_id: 123 } : {}) };
+    command.mockResolvedValue("0");
+    for (const op of ["create", "update"]) {
+      expect(await run(`${op}_${kind}_interface`, args)).toContain("exact existing");
+    }
+    const check = '/interface print count-only where name="upl"';
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([check, check]);
+    await run(`list_${kind}_interfaces`, { interface_filter: "upl" });
+    expect(command.mock.calls.at(-1)?.[0]).toContain('([:tostr $"interface"]="upl")');
+    await run("read_routeros_table", {
+      menu,
+      fields: ["name"],
+      filters: [{ field: "interface", value: "upl", operator: "!=" }],
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toContain('([:tostr $"interface"]!="upl")');
+  },
+);
+test("Link filters compare the name behind a pinned parent or VRRP group ID", async () => {
+  const name = "[/interface get number=*A value-name=name]";
+  for (const kind of ["vlan", "vrrp"]) {
+    await run(`list_${kind}_interfaces`, { interface_filter: "*A" });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`([:tostr $"interface"]=${name})`);
+    await run("read_routeros_table", {
+      menu: `/interface/${kind}`,
+      fields: ["name"],
+      filters: [
+        { field: kind === "vlan" ? "interface" : "group-master", value: "*A", operator: "!=" },
+      ],
+    });
+    const field = kind === "vlan" ? "interface" : "group-authority";
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`([:tostr $"${field}"]!=${name})`);
+  }
+});
+test("VRRP checks the exact group leader and preserves the none sentinel", async () => {
+  const menu = "/interface/vrrp";
+  command.mockResolvedValueOnce("0");
+  expect(await run("update_vrrp_interface", { name: "member", group_master: "auth" })).toContain(
+    "exact",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe('/interface vrrp print count-only where name="auth"');
+  await run("read_routeros_table", {
+    menu,
+    fields: ["name"],
+    filters: [{ field: "group-master", value: "none" }],
+  });
+  expect(command.mock.calls[1]?.[0]).toContain('([:tostr $"group-authority"]="")');
+});
+test("VRRP priority 255 is accepted only on verified RouterOS 6", async () => {
+  const tool = "update_vrrp_interface",
+    args = { name: "lab", priority: 255 };
+  expect(await run(tool, args)).toContain("1..254");
+  await expect(run(tool, { ...args, priority: 256 })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  version.major = 6;
+  try {
+    await run(tool, args);
+    expect(command.mock.calls[0]?.[0]).toContain("priority=255");
+    await run("read_routeros_table", {
+      menu: "/interface/vrrp",
+      fields: ["master", "backup", "running"],
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toContain("/interface vrrp get");
+  } finally {
+    version.major = 7;
+  }
+});
+test("VLAN forced MAC must be a nonzero unicast address and available on the target", async () => {
+  const tool = "update_vlan_interface",
+    name = "guest";
+  for (const forced_mac_address of ["bad", "00:00:00:00:00:00", "01:00:5E:01:02:03"])
+    await expect(run(tool, { name, forced_mac_address })).rejects.toThrow();
+  version.minor = 24;
+  expect(await run(tool, { name, forced_mac_address: "02:00:00:00:05:47" })).toContain(
+    "lacks forced-mac-address",
+  );
+  version.minor = 17;
+  version.patch = 2;
+  expect(await run("update_vrrp_interface", { name, connection_tracking_port: 8125 })).toContain(
+    "lacks connection-tracking-port",
+  );
+  expect(
+    await run("read_routeros_table", { menu: "/interface/vrrp", fields: ["v3-checksum-as-v2"] }),
+  ).toContain("lacks v3-checksum-as-v2");
+  expect(command).not.toHaveBeenCalled();
+});
 test("VRRP interval checks use the new, current or copied protocol version", async () => {
   const name = "branch",
     create = "create_vrrp_interface",
@@ -425,7 +514,7 @@ test("VRRP interval checks use the new, current or copied protocol version", asy
   expect(await run(edit, { name, version: "3", interval: "41s" })).toContain("40.96s");
   expect(command).not.toHaveBeenCalled();
   await run(create, { ...input, interval: "40960ms" });
-  expect(command.mock.calls[0]?.[0]).toContain("interval=40960ms");
+  expect(command.mock.calls[1]?.[0]).toContain("interval=40960ms");
   command.mockClear();
   command.mockResolvedValueOnce("3").mockResolvedValueOnce("00:04:15").mockResolvedValueOnce("3");
   expect(await run(edit, { name, interval: "41s" })).toContain("40.96s");
@@ -3407,6 +3496,8 @@ test.each([
   ["/interface/bridge", 26, "last-member-interval", "last-member-query-interval", "5s"],
   ["/interface/bridge", 24, "last-member-query-interval", "last-member-interval", "5s"],
   ["/interface/vrrp", 26, "group-master", "group-authority", "self"],
+  ["/interface/vrrp", 10, "group-master", "group-authority", "self"],
+  ["/interface/vrrp", 9, "group-authority", "group-master", "self"],
 ] as const)(
   "%s on 7.%s reads the stored column for %s and preserves public keys",
   async (menu, minor, alias, stored, value) => {
@@ -3430,7 +3521,11 @@ test.each([
     expect(one.rows).toEqual([{ ".id": "*A", [alias]: value }]);
     const query = command.mock.calls[1]![0];
     expect(query).toContain(`order-by=name,-${stored}`);
-    expect(query).toContain(`where ${stored}="${value}"`);
+    expect(query).toContain(
+      menu === "/interface/vrrp"
+        ? `where ([:tostr $"${stored}"]="${value}")`
+        : `where ${stored}="${value}"`,
+    );
     expect(query).not.toContain(alias);
     expect((await read({ fields: [stored, alias] })).rows).toEqual([
       { ".id": "*A", [alias]: value, [stored]: value },
@@ -3450,7 +3545,7 @@ test.each(["create_bridge", "update_bridge", "create_vrrp_interface", "update_vr
     expect(await run(name, { ...base, ...alias, ...current })).toContain("legacy alias");
     expect(command).not.toHaveBeenCalled();
     await run(name, { ...base, ...alias });
-    expect(command.mock.calls[0]?.[0]).toContain(
+    expect(command.mock.calls[bridge ? 0 : 1]?.[0]).toContain(
       bridge ? "last-member-interval=5s" : "group-master=self",
     );
     if (bridge) {
@@ -3867,10 +3962,11 @@ test("VLAN copies preserve the tag and ARP mode unless explicitly changed", asyn
       .mockClear()
       .mockResolvedValueOnce("0")
       .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("1");
     await run("create_vlan_interface", { ...args, ...options });
-    const write = command.mock.calls[2]?.[0];
+    const write = command.mock.calls[3]?.[0];
     expect(write).toContain("copy-from=*A]");
     if (options.arp) expect(write).toContain("use-service-tag=no arp=enabled");
     else expect(write).not.toMatch(/use-service-tag=| arp=/);

@@ -1283,6 +1283,10 @@ export function unicastMac(value: string) {
   return (Number.parseInt(value.slice(0, 2), 16) & 1) === 0 && value !== "00:00:00:00:00:00";
 }
 
+export const vlanForcedMac = adapterMac
+  .refine(unicastMac, "Use one nonzero unicast MAC address.")
+  .describe("RouterOS 7.25+ nonzero unicast VLAN MAC address, e.g. 02:00:00:00:00:01");
+
 // Torch and quick diagnostics share RouterOS service and protocol names. Only Torch accepts any.
 export const trafficPortName = z.enum(
   `any acap activision afpovertcp agentx aol apple-licman appleqtc appleqtcsrvr appleugcontrol

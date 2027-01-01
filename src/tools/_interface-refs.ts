@@ -112,15 +112,24 @@ export async function linkMemberError(
       unset.includes(key.replaceAll("-", "_")),
   );
   if (missing) return `Error: This RouterOS version lacks ${missing} on ${menu}.`;
+  const vrrp = menu === "/interface/vrrp";
+  if (vrrp && Number(values.priority) === 255 && version?.major !== 6)
+    return "Error: Use VRRP priority 1..254. Priority 255 requires a confirmed RouterOS 6 device.";
   const vlan = menu === "/interface/bridge/vlan";
-  const refs = vlan
-    ? ["bridge", "tagged", "untagged", "mvrp-forbidden"]
-    : menu === "/interface/bonding"
-      ? ["slaves", "primary"]
-      : ["bridge", "interface"];
+  const refs = {
+    "/interface/bridge/vlan": ["bridge", "tagged", "untagged", "mvrp-forbidden"],
+    "/interface/bridge/port": ["bridge", "interface"],
+    "/interface/bridge/host": ["bridge", "interface"],
+    "/interface/bridge/mdb": ["bridge", "interface"],
+    "/interface/bonding": ["slaves", "primary"],
+    "/interface/vlan": ["interface"],
+    "/interface/vrrp": ["interface", "group-authority", "group-master"],
+  }[menu];
   for (const key of refs) {
     const value = values[key] ?? values[key.replaceAll("-", "_")];
     const vlanMembers = vlan && key !== "bridge";
+    const authority = key === "group-authority" || key === "group-master";
+    if (authority && (value === "self" || value === "none")) continue;
     if (
       value === undefined ||
       (key === "primary" && value === "none") ||
@@ -147,7 +156,9 @@ export async function linkMemberError(
         : new Cmd(
             key === "bridge"
               ? "/interface bridge print count-only where"
-              : "/interface print count-only where",
+              : authority
+                ? "/interface vrrp print count-only where"
+                : "/interface print count-only where",
           ).raw(selector);
       const count = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
       if (count.trim() !== "1") return `Error: Supply an exact existing name or ID for ${key}.`;

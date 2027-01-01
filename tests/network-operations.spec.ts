@@ -594,7 +594,7 @@ test.each([
     "list_vlan_interfaces",
     "vlan",
     { vlan_id_filter: 41, interface_filter: "core" },
-    'vlan-id=41 interface="core"',
+    'vlan-id=41 ([:tostr $"interface"]="core")',
   ],
   [
     "list_bridge_mdb",

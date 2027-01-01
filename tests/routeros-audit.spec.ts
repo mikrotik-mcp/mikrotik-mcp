@@ -1312,6 +1312,7 @@ test.each([
     expect(issued()).toContain(`interface,${menu},${op}`);
     const replies = (count: string) => {
       command.mockResolvedValueOnce(inspect);
+      if (name === "create_vlan_interface") command.mockResolvedValueOnce("1");
       if (op === "set") command.mockResolvedValueOnce("*F").mockResolvedValueOnce("0");
       command.mockResolvedValueOnce("");
       if (op === "set") command.mockResolvedValueOnce("1");

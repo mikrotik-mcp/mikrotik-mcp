@@ -1,4 +1,6 @@
 /** VRRP High Availability — `/interface vrrp`. */
+import { linkMemberError } from "./_interface-refs";
+import { namedReferenceCondition } from "./_row-operation";
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
@@ -59,6 +61,16 @@ const vrid = z
   .min(0)
   .max(255)
   .describe("Use 1..255 for VRRP. RouterOS also stores reserved ID 0.");
+const priority = z
+  .int()
+  .min(1)
+  .max(255)
+  .optional()
+  .describe("Higher priority wins. Use 1..254, or 255 on a confirmed RouterOS 6 device.");
+const authority = z
+  .string()
+  .optional()
+  .describe("Exact VRRP name or ID, self to lead the group, or none to leave it.");
 const VrrpAuth = z.enum(["none", "simple", "ah"]);
 const VrrpVersion = z.enum(["2", "3"]);
 const VrrpV3Proto = z.enum(["ipv4", "ipv6"]);
@@ -85,15 +97,9 @@ export const vrrpTools: ToolModule = [
       copy_from: addSelectors.copy_from,
       ...vrrpOptions.schema,
       name: interfaceName("VRRP interface name, e.g. 'vrrp-lan'"),
-      interface: z.string().describe("Underlying parent interface, e.g. 'bridge' or 'ether1'"),
+      interface: z.string().describe("Exact parent interface name or stable ID"),
       vrid: vrid.optional(),
-      priority: z
-        .number()
-        .int()
-        .min(1)
-        .max(254)
-        .optional()
-        .describe("Priority (higher becomes master)"),
+      priority,
       interval: vrrpInterval.optional(),
       preemption_mode: z
         .boolean()
@@ -111,7 +117,7 @@ export const vrrpTools: ToolModule = [
         .string()
         .optional()
         .describe("Deprecated alias of group_authority. Supply only one."),
-      group_authority: z.string().optional().describe("Group authority VRRP interface name"),
+      group_authority: authority,
       on_master: z.string().optional().describe("Script to run when transitioning to master"),
       on_backup: z.string().optional().describe("Script to run when transitioning to backup"),
       on_fail: z.string().optional().describe("Script to run on VRRP failure"),
@@ -135,6 +141,8 @@ export const vrrpTools: ToolModule = [
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
           return "Error: Could not exclude inherited VRRP hooks. Copy with disabled=true and review before enabling.";
       }
+      const problem = await linkMemberError(ctx, "/interface/vrrp", a);
+      if (problem) return problem;
       ctx.info(
         `Creating VRRP interface: name=${a.name}, interface=${a.interface}, vrid=${a.vrid ?? (a.copy_from ? "inherited" : 1)}`,
       );
@@ -184,13 +192,14 @@ export const vrrpTools: ToolModule = [
       "VRID, priority, and parent interface.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
-      interface_filter: z.string().optional().describe("Exact parent interface name"),
+      interface_filter: z.string().optional().describe("Exact parent interface name or stable ID"),
     },
     async handler(a, ctx) {
       ctx.info("Listing VRRP interfaces");
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      if (a.interface_filter)
+        filters.push(namedReferenceCondition("/interface", "interface", a.interface_filter, true));
       const result = await executeMikrotikCommand(
         `/interface vrrp print detail${whereClause(filters)}`,
         ctx,
@@ -212,9 +221,12 @@ export const vrrpTools: ToolModule = [
       ...vrrpOptions.schema,
       name: z.string().describe("Current VRRP interface name"),
       new_name: interfaceName("Optional new name").optional(),
-      interface: z.string().optional(),
+      interface: z
+        .string()
+        .optional()
+        .describe("Exact replacement parent interface name or stable ID"),
       vrid: vrid.optional(),
-      priority: z.number().int().min(1).max(254).optional(),
+      priority,
       interval: vrrpInterval.optional(),
       preemption_mode: z.boolean().optional(),
       version: VrrpVersion.optional(),
@@ -226,7 +238,7 @@ export const vrrpTools: ToolModule = [
         .string()
         .optional()
         .describe("Deprecated alias of group_authority. Supply only one."),
-      group_authority: z.string().optional(),
+      group_authority: authority,
       on_master: z.string().optional(),
       on_backup: z.string().optional(),
       on_fail: z.string().optional(),
@@ -239,6 +251,8 @@ export const vrrpTools: ToolModule = [
         return "Error: Supply group_authority or its legacy alias, not both.";
       const error = await vrrpTimingError(ctx, a.version, a.interval, { name: a.name });
       if (error) return error;
+      const problem = await linkMemberError(ctx, "/interface/vrrp", a, a.unset);
+      if (problem) return problem;
       ctx.info(`Updating VRRP interface: name=${a.name}`);
       const events = await prepareEventChange(
         ctx,

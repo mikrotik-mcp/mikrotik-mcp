@@ -140,6 +140,8 @@ in any layout except `value-list`. Terse output is limited to 100 rows and 16 Ki
 - For `list_vlan_interfaces`, use `vlan_id_filter` with a single ID and
   `interface_filter` for the parent. Use `exact_name` for equality on VLAN or bridge names.
 
+Use the full parent interface name or stable ID for [VLAN](https://manual.mikrotik.com/docs/cli-reference/interface/vlan/) and VRRP changes. RouterOS can expand a short name to an unintended interface. Both list tools match the exact parent with `interface_filter`. On [RouterOS 7.25](https://forum.mikrotik.com/t/7-25-stable-is-released/273987/1) and later, `forced_mac_address` takes a nonzero unicast MAC. Use `unset=["forced-mac-address"]` to restore the inherited MAC.
+
 For `add_bridge_vlan`, use full interface names or IDs. RouterOS 7.17 and later also accept interface lists. When copying a VLAN, omit `tagged`, `untagged` or `mvrp_forbidden` to inherit that list. Pass `""` to clear it. Check the returned row ID and confirm `current-tagged` and `current-untagged` before enabling filtering.
 
 Create a static host or MDB entry with `add_routeros_item` and edit it by ID with `edit_routeros_item`. A host takes one interface and a MAC address. A [static MDB entry](https://help.mikrotik.com/docs/spaces/ROS/pages/59277403/Bridge%2BIGMP%2BMLD%2Bsnooping) requires RouterOS 7.7 or later. Supply a multicast group and a comma-separated list of individual ports. RouterOS always floods `224.0.0.0/24` and `ff02::1`. On 6.49.18, use explicit host and VLAN edits. The reset preview cannot verify the native arguments on this build.
@@ -2234,6 +2236,10 @@ On [bonding interfaces](https://manual.mikrotik.com/docs/cli-reference/interface
 Use `lacp_system_priority` from 1 to 65535. RouterOS 7.26rc4 accepts `mlag_id` from 0 to 1023, while 7.25.3 accepts 0 to 4294967295. Zero clears the ID. For a copy of a bond with an MLAG ID, specify a free ID or explicitly pass zero. Both versions store `min_links` up to 4294967295 and `mtu` from 68 to 65536. A threshold above the number of usable links can prevent activation. Check member MTUs and LACP state before relying on the link.
 
 For [VRRP](https://manual.mikrotik.com/docs/cli-reference/interface/vrrp/), use 10ms increments starting at 10ms. The default protocol is v3 with a maximum of 40.96s. Version 2 allows up to 255s. Intervals below 1s can cause unintended failover. If moving a v2 interface with a longer interval to v3, include a compatible interval in the same edit.
+
+Use priority 1–254 on RouterOS 7. The tools also accept 255 on a confirmed RouterOS 6 device. For groups, set `group_authority` to the full VRRP name or ID, `self` to lead or `none` to leave. Use `group_master` on releases before the [7.10 rename](https://forum.mikrotik.com/t/v7-10-7-10-1-and-more-stable-are-released/167423). RouterOS 6.49.18 lacks both group fields.
+
+Check election results with `read_routeros_table`, menu `/interface/vrrp` and fields `["name","master","backup","running"]`. On supported releases, disabling connection tracking sync hides the stored remote address and port. Check them again when sync is enabled.
 
 ## Reset disabled WireGuard, MACsec and VRRP interfaces
 

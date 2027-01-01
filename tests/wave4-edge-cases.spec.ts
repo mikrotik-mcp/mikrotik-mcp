@@ -328,7 +328,8 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       command.mockReset();
       const checkInstance = name === "add_isis_interface_template";
       const relay = name === "add_ip_dhcp_relay";
-      const checkMember = relay || name === "create_bonding_interface";
+      const checkMember =
+        relay || name === "create_bonding_interface" || name === "create_vrrp_interface";
       if (checkMember) command.mockResolvedValueOnce("1");
       if (checkInstance)
         command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
@@ -506,7 +507,10 @@ describe("Corner-cases: specialized logic, quoting, unset, renames, and short-ci
   });
 
   test("quoting & escaping of special characters in comments and names", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="vrrp-quote"');
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('name="vrrp-quote"');
     await getTool(vrrpTools, "create_vrrp_interface").handler(
       {
         name: "vrrp-quote",
@@ -519,7 +523,7 @@ describe("Corner-cases: specialized logic, quoting, unset, renames, and short-ci
       } as never,
       ctx,
     );
-    const sent = String(command.mock.calls[0]?.[0]);
+    const sent = String(command.mock.calls[1]?.[0]);
     expect(sent).toContain('comment="branch \\"A\\" \\$100; test"');
     expect(sent).toContain("disabled=yes");
   });

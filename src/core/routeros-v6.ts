@@ -125,6 +125,8 @@ const earlyPortFields = [
 const earlyBondFields = ["lacp-mode", "lacp-system-id", "lacp-system-priority", "mlag-id"];
 
 const linkMenus = [
+  "/interface/vlan",
+  "/interface/vrrp",
   "/interface/bridge/port",
   "/interface/bonding",
   "/interface/bridge/host",
@@ -143,12 +145,40 @@ export function mdbPortField(version: Awaited<ReturnType<typeof routerOSVersion>
     : "interface";
 }
 
+/** RouterOS 7.10 renamed the group selector. Later builds can return an empty legacy column. */
+export function vrrpGroupField(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return version?.major === 7 && version.minor < 10 ? "group-master" : "group-authority";
+}
+
 /** Unsupported columns reject a whole print. Check the same names before changing a link. */
 export function missingLinkFields(
   menu: LinkMenu,
   version: Awaited<ReturnType<typeof routerOSVersion>>,
 ) {
   if (!version || version.major > 7 || (version.major === 7 && version.minor >= 26)) return [];
+  if (menu === "/interface/vlan") {
+    const missing: string[] = [];
+    if (version.major === 6 || version.minor < 25) missing.push("forced-mac-address");
+    if (isRouterOS6Or7172(version)) missing.push("arp-accept", "hw-offloaded", "l3-hw-offloading");
+    if (version.major === 6) missing.push("mvrp");
+    return missing;
+  }
+  if (menu === "/interface/vrrp") {
+    const missing = ["hw-offloaded"];
+    if (isRouterOS6Or7172(version))
+      missing.push("connection-tracking-mode", "connection-tracking-port", "v3-checksum-as-v2");
+    if (version.major === 6)
+      missing.push(
+        "remote-address",
+        "failure",
+        "grp-authority",
+        "grp-member",
+        "group-authority",
+        "group-master",
+        "sync-connection-tracking",
+      );
+    return missing;
+  }
   if (menu === "/interface/bridge/host")
     return isRouterOS6Or7172(version)
       ? [

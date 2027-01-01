@@ -11,6 +11,7 @@ import {
   missingLinkFields,
   isLinkMenu,
   mdbPortField,
+  vrrpGroupField,
   missingIoT7172,
   isRouterOS6Or7172,
   missingPoolFields,
@@ -33,7 +34,7 @@ import {
   addressLiteral,
   referenceCondition,
   listCondition,
-  poolCondition,
+  namedReferenceCondition,
   jobScriptCondition,
   sharedLeaseCondition,
 } from "./_row-operation";
@@ -124,7 +125,6 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
   "/cmr/upgrade": ["dynamic"],
   "/cmr/upgrade/job": ["disabled"],
   "/routing/bgp/evpn/esi": ["inactive"],
-  "/interface/vrrp": ["hw-offloaded"],
   "/iot/lora": ["ftime-mode"],
   "/ip/dhcp-client": ["cmr-address"],
   "/ip/dhcp-server/network": ["cmr-none", "cmr-server"],
@@ -880,8 +880,7 @@ export const inventoryTools: ToolModule = [
         newer ||
         igmpTemplates ||
         a.menu.startsWith("/routing/ospf/") ||
-        a.menu === "/interface/bridge" ||
-        a.menu === "/interface/vrrp"
+        a.menu === "/interface/bridge"
           ? await routerOSVersion(ctx.device)
           : null;
       const advertisements = a.menu === "/routing/bgp/advertisements";
@@ -935,12 +934,8 @@ export const inventoryTools: ToolModule = [
           return legacyBridgeInterval(version)
             ? "last-member-interval"
             : "last-member-query-interval";
-        if (
-          a.menu === "/interface/vrrp" &&
-          key === "group-master" &&
-          (!version || version.major > 7 || (version.major === 7 && version.minor >= 12))
-        )
-          return "group-authority";
+        if (link === "/interface/vrrp" && (key === "group-master" || key === "group-authority"))
+          return vrrpGroupField(version);
         return key;
       };
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
@@ -1164,6 +1159,17 @@ export const inventoryTools: ToolModule = [
           )
             return listCondition(field, value, operator);
           if (
+            ((link === "/interface/vlan" || link === "/interface/vrrp") && key === "interface") ||
+            (link === "/interface/vrrp" && (key === "group-master" || key === "group-authority"))
+          )
+            return namedReferenceCondition(
+              "/interface",
+              key,
+              key !== "interface" && value === "none" ? "" : value,
+              true,
+              operator,
+            );
+          if (
             link === "/interface/bridge/mdb" &&
             (key === "ports" ||
               key === "on-ports" ||
@@ -1233,7 +1239,7 @@ export const inventoryTools: ToolModule = [
           ((a.menu === "/ip/pool" && field === "next-pool") ||
             ((a.menu === "/ip/pool/used" || a.menu === "/ipv6/pool/used") && field === "pool"))
         )
-          return poolCondition(
+          return namedReferenceCondition(
             a.menu === "/ipv6/pool/used" ? "/ipv6 pool" : "/ip pool",
             field,
             value,

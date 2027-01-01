@@ -31,7 +31,7 @@
       "maximum": 4094
     },
     "interface_filter": {
-      "description": "Exact parent interface name",
+      "description": "Exact parent interface name or stable ID",
       "type": "string"
     }
   }
