@@ -1209,6 +1209,14 @@ test.each([
   );
   expect(result).not.toMatch(/Best match|private-input|ABC|run_routeros_command|stop_script_job/);
 });
+test("MAC session inspection describes the live write rejection and separate login IDs", async () => {
+  const reply = await run("find_tools", { query: "/tool/mac-server/sessions/set" });
+  expect(reply).toContain("src-address");
+  expect(reply).toContain("Reset timed out");
+  expect(reply).toContain("/user/active");
+  expect(reply).not.toContain("remains unverified");
+});
+
 test("session commands retain their selected method and execution tool", async () => {
   for (const method of ["remove", "request-logout"]) {
     const result = await run("find_tools", {

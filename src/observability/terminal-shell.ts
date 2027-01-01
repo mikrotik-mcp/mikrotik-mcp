@@ -28,6 +28,7 @@ import { isMacTelnetDevice, resolveJump, sshOptionsOf } from "../core/transport"
 import { getConfig, getDevice, onConfigChanged } from "../core/runtime";
 import { logger } from "../logger";
 import { MikroTikSSHClient } from "../ssh/client";
+import { routerOSVersion } from "../core/routeros-v6";
 import { shellActionCommand } from "../core/routeros-shell";
 import { recordToolCall } from "./recorder";
 
@@ -292,7 +293,7 @@ export async function openShell(
 }
 
 /** Bind a single toolbar action to the exact output the operator has seen. */
-export function grantShellAction(
+export async function grantShellAction(
   id: string,
   action: string,
   outputBytes: unknown,
@@ -301,9 +302,21 @@ export function grantShellAction(
   const command = shellActionCommand(action, target);
   const session = sessions.get(id);
   if (!session || session.awaitingOutput || session.outputBytes !== outputBytes || !command) return;
-  const token = crypto.randomUUID();
-  session.grant = { command, token, expires: Date.now() + 60_000 };
-  return token;
+  const grant = { command, token: crypto.randomUUID(), expires: 0 };
+  session.grant = grant;
+  if (action === "/tool mac-telnet" && command.includes(" interface=")) {
+    const version = await routerOSVersion(session.device);
+    // Input, output, resize or another request can revoke this grant during the probe.
+    if (sessions.get(id) !== session || session.grant !== grant) return;
+    if (version && (version.major < 7 || (version.major === 7 && version.minor < 22))) {
+      session.grant = undefined;
+      return {
+        error: "Choosing a MAC Telnet interface requires RouterOS 7.22+ on the source router.",
+      };
+    }
+  }
+  grant.expires = Date.now() + 60_000;
+  return { token: grant.token };
 }
 
 /** Send only the exact command issued by the toolbar. Never return the shell ID or its output. */

@@ -34,7 +34,7 @@ export function shellCommandHint(input: string): string | undefined {
   if (/^\/?system[ /\t]+telnet(?:[ \t]|$)/i.test(command))
     return "Use /system telnet in an interactive Shell pane on the source router. For control_routeros_shell, issue a token for the exact address, port and vrf in Shell controls. Check fields with describe_routeros_fields. Prefer SSH for encrypted access.";
   if (/^\/?tool[ /\t]+mac-telnet(?:[ \t]|$)/i.test(command))
-    return "Use /tool mac-telnet in an interactive Shell pane on the source router. For control_routeros_shell, issue a token for the exact host and interface in Shell controls. Check fields with describe_routeros_fields. Specify a trusted interface, since omitting it sends attempts on all interfaces. Prefer SSH for encrypted access.";
+    return "Use /tool mac-telnet in an interactive Shell pane on the source router. For control_routeros_shell, issue a token for the exact host and interface in Shell controls. Check fields with describe_routeros_fields. Specifying an interface requires RouterOS 7.22+. Omitting it sends attempts on all interfaces. Prefer SSH for encrypted access.";
 }
 
 /**

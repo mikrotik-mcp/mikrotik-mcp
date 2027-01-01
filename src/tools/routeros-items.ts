@@ -1962,7 +1962,7 @@ export const itemTools: ToolModule = [
     title: "Switch tasks, quit or open a Telnet client in a RouterOS shell",
     annotations: { ...DANGEROUS, openWorldHint: true },
     description:
-      "Send /task next (Ctrl+T), /quit (including Enter), /system telnet (address, optional port and vrf) or /tool mac-telnet (host, optional interface) in the selected interactive Shell pane. Match the exact target approved in the pane. Use Telnet only on trusted networks. Login stays in the pane. Do not send credentials. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
+      "Send /task next (Ctrl+T), /quit (including Enter), /system telnet (address, optional port and vrf) or /tool mac-telnet (host, optional interface on RouterOS 7.22+) in the selected interactive Shell pane. Match the exact target approved in the pane. Use Telnet only on trusted networks. Login stays in the pane. Do not send credentials. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
     inputSchema: {
       ...shellActionFields,
       token: z.uuid().describe("Single-use code from Shell controls on the selected router."),

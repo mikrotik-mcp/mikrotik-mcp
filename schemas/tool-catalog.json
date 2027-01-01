@@ -9681,7 +9681,7 @@
         "destructiveHint": true,
         "openWorldHint": true
       },
-      "description": "Send /task next (Ctrl+T), /quit (including Enter), /system telnet (address, optional port and vrf) or /tool mac-telnet (host, optional interface) in the selected interactive Shell pane. Match the exact target approved in the pane. Use Telnet only on trusted networks. Login stays in the pane. Do not send credentials. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
+      "description": "Send /task next (Ctrl+T), /quit (including Enter), /system telnet (address, optional port and vrf) or /tool mac-telnet (host, optional interface on RouterOS 7.22+) in the selected interactive Shell pane. Match the exact target approved in the pane. Use Telnet only on trusted networks. Login stays in the pane. Do not send credentials. Get a single-use token for this command from Shell controls in the dashboard. Expires in 60 seconds or when the pane changes. Never supply the dashboard or session token. Returns dispatch status only. Check the pane for the outcome.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9716,7 +9716,7 @@
             "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "interface": {
-            "description": "MAC Telnet outgoing interface or interface list. Omitting it uses every interface.",
+            "description": "MAC Telnet outgoing interface or interface list on RouterOS 7.22+. Omitting it uses every interface.",
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
@@ -78382,14 +78382,14 @@
     },
     {
       "name": "list_mac_server_sessions",
-      "title": "List Active MAC-Telnet Sessions",
+      "title": "List MAC-Telnet Session Rows",
       "risk": "read",
       "annotations": {
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List active MAC-Telnet sessions (`/tool mac-server sessions`). Shows currently connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access to the router without an IP. Filter by interface, client MAC and inclusive uptime in seconds. Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ `update_mac_winbox`). Returns all active session entries or a no-sessions message.",
+      "description": "List MAC-Telnet session rows (/tool mac-server sessions). MAC WinBox connections are excluded. Filter by interface, client MAC and inclusive uptime in seconds. A stale row can have a zero MAC. Check get_active_users for authenticated logins and their separate session IDs.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

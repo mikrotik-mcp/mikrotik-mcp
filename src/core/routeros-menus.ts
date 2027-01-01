@@ -2798,7 +2798,7 @@ export const runtimeRowCommands: readonly [
   [
     "/tool/mac-server/sessions",
     rowEdits,
-    "CHR 7.26rc4 rejected changes to interface and uptime on a MAC Telnet session. Changing src-address remains unverified.",
+    "CHR 7.26rc4 rejected set for interface, uptime and src-address on a MAC Telnet session. Reset timed out and the tested login disappeared. Do not retry. Check /user/active for authenticated logins. Its IDs are separate.",
   ],
   ["/ppp/active", ["reset"], rejectedReset],
   ["/ip/hotspot/host", ["reset"], rejectedReset],

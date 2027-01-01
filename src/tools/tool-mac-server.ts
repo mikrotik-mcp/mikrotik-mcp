@@ -1,5 +1,6 @@
 /** MAC server — `/tool mac-server` (MAC-Telnet, MAC-Winbox, MAC-ping). */
 import { z } from "zod";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -159,13 +160,12 @@ export const macServerTools: ToolModule = [
   // ── Sessions ────────────────────────────────────────────────────────────────
   defineTool({
     name: "list_mac_server_sessions",
-    title: "List Active MAC-Telnet Sessions",
+    title: "List MAC-Telnet Session Rows",
     annotations: READ,
     description:
-      "List active MAC-Telnet sessions (`/tool mac-server sessions`). Shows currently " +
-      "connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access " +
-      "to the router without an IP. Filter by interface, client MAC and inclusive uptime in seconds. Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ " +
-      "`update_mac_winbox`). Returns all active session entries or a no-sessions message.",
+      "List MAC-Telnet session rows (/tool mac-server sessions). MAC WinBox connections are excluded. " +
+      "Filter by interface, client MAC and inclusive uptime in seconds. A stale row can have a zero MAC. " +
+      "Check get_active_users for authenticated logins and their separate session IDs.",
     inputSchema: {
       interface_filter: z.string().optional(),
       src_address: z.mac().optional().describe("Exact client MAC address."),
@@ -191,10 +191,16 @@ export const macServerTools: ToolModule = [
         filters.push(`uptime>=${quoted(`${a.min_uptime_seconds}s`)}`);
       if (a.max_uptime_seconds !== undefined)
         filters.push(`uptime<=${quoted(`${a.max_uptime_seconds}s`)}`);
+      const legacy = await isRouterOS6(ctx);
+      // RouterOS 6 prints a header on empty tables and rejects show-ids.
       const cmd = new Cmd("/tool mac-server sessions print")
-        .raw(a.show_ids ? "detail show-ids" : undefined)
+        .raw(a.show_ids ? "detail show-ids" : legacy ? "detail" : undefined)
         .raw(filters.length ? `where ${filters.join(" and ")}` : undefined);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      const query = cmd.build();
+      const result = await executeMikrotikCommand(
+        legacy && a.show_ids ? legacyPrint(query, ".id,interface,src-address,uptime") : query,
+        ctx,
+      );
       if (looksLikeError(result)) return "Error: Unable to read MAC server sessions.";
       return isEmpty(result)
         ? "No active MAC-server sessions."

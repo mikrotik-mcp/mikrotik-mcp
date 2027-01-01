@@ -177,7 +177,7 @@ For MCP, enter the destination in **Shell controls**, then approve the connectio
 Repeat the exact fields alongside the token and reason. Leave omitted options out of the request.
 
 - For `/system telnet`, set `address` to an IP address (include the interface for link-local IPv6, such as `fe80::2%ether2`). Optionally set `port` (1–65535, default 23) and `vrf`.
-- For `/tool mac-telnet`, set `host` to one unicast MAC address. Optionally set `interface` to an interface or interface list.
+- For `/tool mac-telnet`, set `host` to one unicast MAC address. [RouterOS 7.22](https://forum.mikrotik.com/t/v7-22-stable-is-released/269092) and later accept `interface` for an outgoing interface or interface list. Shell controls reject that option on known older source routers. The approved interface stays part of the one-time permission.
 
 MCP starts the client and receives no login prompt or session output.
 The block terminal and raw MCP command return guidance because the login needs an open console.

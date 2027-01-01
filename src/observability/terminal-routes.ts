@@ -554,10 +554,14 @@ export function createTerminalRoutes(options: TerminalRouteOptions) {
       // Interactive shell: keys and size go to an open session by its id.
       if (key === "POST /api/terminal/shell/grant") {
         if (getConfig().readOnly) return json({ error: "Read-only server." }, 403);
-        const token = grantShellAction(text("id"), text("command"), body.outputBytes, body.target);
-        return token
-          ? json({ token })
-          : json({ error: "Shell changed. Check the prompt and try again." }, 409);
+        const grant = await grantShellAction(
+          text("id"),
+          text("command"),
+          body.outputBytes,
+          body.target,
+        );
+        if (!grant) return json({ error: "Shell changed. Check the prompt and try again." }, 409);
+        return json(grant, grant.error ? 422 : 200);
       }
       if (key === "POST /api/terminal/shell/input")
         return json({ ok: shellInput(text("id"), text("data")) });

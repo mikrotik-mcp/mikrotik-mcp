@@ -33,7 +33,7 @@
       "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "interface": {
-      "description": "MAC Telnet outgoing interface or interface list. Omitting it uses every interface.",
+      "description": "MAC Telnet outgoing interface or interface list on RouterOS 7.22+. Omitting it uses every interface.",
       "type": "string",
       "minLength": 1,
       "maxLength": 255,

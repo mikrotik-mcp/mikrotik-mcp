@@ -14916,3 +14916,25 @@ test("table ordering requires 7.24 and grouping requires 7.17 even for ordinary 
   await run("read_routeros_table", sorted);
   expect(command.mock.lastCall?.[0]).toContain("order-by=name");
 });
+
+test("RouterOS 6 MAC session lists suppress empty headers and retain IDs with public columns", async () => {
+  version.major = 6;
+  try {
+    const name = "list_mac_server_sessions";
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(".id=*8;interface=ether2;src-address=52:54:00:51:40:02;uptime=5s");
+    expect(await run(name, {})).toContain("No active MAC-server sessions.");
+    expect(command.mock.calls[0]?.[0]).toBe("/tool mac-server sessions print detail");
+    expect(
+      await run(name, { show_ids: true, interface_filter: "ether2", min_uptime_seconds: 0 }),
+    ).toContain(".id=*8");
+    const query = command.mock.calls[1]?.[0];
+    expect(query).toContain('print as-value where interface="ether2" and uptime>="0s"');
+    for (const field of [".id", "interface", "src-address", "uptime"])
+      expect(query).toContain(`($row->"${field}")`);
+    expect(query).not.toContain("show-ids");
+  } finally {
+    version.major = 7;
+  }
+});

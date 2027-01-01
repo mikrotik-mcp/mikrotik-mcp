@@ -327,6 +327,17 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       }
     }
   }
+  it("returns an empty MAC session list with or without IDs when the client is absent", async () => {
+    const src_address = "02:00:00:00:55:01";
+    expect(
+      await query("/tool mac-server sessions print count-only where src-address=02:00:00:00:55:01"),
+    ).toBe("0");
+    for (const show_ids of [false, true])
+      expect(await call("list_mac_server_sessions", { src_address, show_ids })).toContain(
+        "No active MAC-server sessions.",
+      );
+  }, 30000);
+
   it("persists identity across SSH connections", async () => {
     await call("set_system_identity", { name: "mcp-chr-test" });
     expect(await call("get_system_identity")).toContain("mcp-chr-test");

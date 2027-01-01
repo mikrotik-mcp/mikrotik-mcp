@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
+const routerOSVersion = vi.hoisted(() => vi.fn());
+vi.mock("../../src/core/routeros-v6", () => ({ routerOSVersion }));
 const ssh = vi.hoisted(() => ({ connect: vi.fn(), shell: vi.fn(), disconnect: vi.fn() }));
 vi.mock("../../src/ssh/client", () => ({
   MikroTikSSHClient: class {
@@ -76,10 +78,10 @@ test("a client grant binds the complete destination and permits a single dispatc
   channel.emit("data", Buffer.from("> "));
   const grant = (target: unknown) => shell.grantShellAction(id, "/system telnet", 2, target);
   const address = "192.0.2.2";
-  expect(grant({ address, password: "unexpected" })).toBeUndefined();
-  expect(grant({ address, vrf: "main\n/quit" })).toBeUndefined();
-  expect(grant({ address, interface: "ether2" })).toBeUndefined();
-  const token = grant({ address, port: 2323 })!;
+  expect(await grant({ address, password: "unexpected" })).toBeUndefined();
+  expect(await grant({ address, vrf: "main\n/quit" })).toBeUndefined();
+  expect(await grant({ address, interface: "ether2" })).toBeUndefined();
+  const token = (await grant({ address, port: 2323 }))!.token!;
   const line = "/system telnet address=192.0.2.2 port=2323";
   expect(shell.sendShellAction("lab", `${line} vrf=main`, token)).toBe(false);
   expect(shell.sendShellAction("lab", line.replace("2323", "23"), token)).toBe(false);
@@ -88,6 +90,35 @@ test("a client grant binds the complete destination and permits a single dispatc
   expect(channel.write.mock.calls).toEqual([[`${line}\r`]]);
   abort.abort();
 });
+test("MAC Telnet grants preserve the outgoing interface and recheck the prompt after the version probe", async () => {
+  const channel = channelFixture();
+  const response = await shell.openShell("lab", {}, new AbortController().signal);
+  const id = response.headers.get("x-shell-id")!;
+  channel.emit("data", Buffer.from("> "));
+  const host = "52:54:00:51:40:02";
+  const issue = () =>
+    shell.grantShellAction(id, "/tool mac-telnet", 2, { host, interface: "ether2" });
+  for (const [major, minor] of [
+    [6, 49],
+    [7, 21],
+  ]) {
+    routerOSVersion.mockResolvedValueOnce({ major, minor });
+    expect(await issue()).toEqual({ error: expect.stringContaining("7.22+") });
+  }
+  expect(routerOSVersion).toHaveBeenCalledWith("lab");
+  routerOSVersion.mockResolvedValue({ major: 7, minor: 22 });
+  const granted = await issue();
+  const line = `/tool mac-telnet host=${host}`;
+  expect(shell.sendShellAction("lab", line, granted!.token!)).toBe(false);
+  const pending = issue();
+  shell.shellResize(id, 90, 30);
+  expect(await pending).toBeUndefined();
+  expect(shell.sendShellAction("lab", `${line} interface=ether2`, granted!.token!)).toBe(false);
+  expect(channel.write).not.toHaveBeenCalled();
+  const next = await issue();
+  expect(shell.sendShellAction("lab", `${line} interface=ether2`, next!.token!)).toBe(true);
+});
+
 test("only the chosen shell can receive one exact MCP action while its view is unchanged", async () => {
   vi.useFakeTimers();
   const channel = channelFixture();
@@ -97,26 +128,27 @@ test("only the chosen shell can receive one exact MCP action while its view is u
   const other = channelFixture();
   await shell.openShell("lab", {}, new AbortController().signal);
   const prompt = Buffer.from("[admin@CHR] > ");
-  expect(shell.grantShellAction(id, "/quit", 0)).toBeUndefined();
+  expect(await shell.grantShellAction(id, "/quit", 0)).toBeUndefined();
   channel.emit("data", prompt);
-  const allow = (command = "/quit") => shell.grantShellAction(id, command, prompt.length)!;
-  expect(allow("/quit; /system reboot")).toBeUndefined();
-  expect(shell.grantShellAction(id, "/quit", 1)).toBeUndefined();
-  const token = allow("/task next");
+  const allow = async (command = "/quit") =>
+    (await shell.grantShellAction(id, command, prompt.length))?.token;
+  expect(await allow("/quit; /system reboot")).toBeUndefined();
+  expect(await shell.grantShellAction(id, "/quit", 1)).toBeUndefined();
+  const token = (await allow("/task next"))!;
   expect(token).not.toBe(id);
   expect(shell.sendShellAction("lab", "/task next", id)).toBe(false);
   expect(shell.sendShellAction("other", "/task next", token)).toBe(false);
   expect(shell.sendShellAction("lab", "/quit", token)).toBe(false);
   expect(shell.sendShellAction("lab", "/task next", token)).toBe(true);
   expect(shell.sendShellAction("lab", "/task next", token)).toBe(false);
-  expect(allow()).toBeUndefined();
+  expect(await allow()).toBeUndefined();
   channel.emit("data", prompt);
-  const grant = () => shell.grantShellAction(id, "/quit", prompt.length * 2)!;
-  const stale = grant();
+  const grant = async () => (await shell.grantShellAction(id, "/quit", prompt.length * 2))!.token!;
+  const stale = await grant();
   vi.advanceTimersByTime(60000);
   expect(shell.sendShellAction("lab", "/quit", stale)).toBe(false);
-  const old = grant(),
-    fresh = grant();
+  const old = await grant(),
+    fresh = await grant();
   expect(shell.sendShellAction("lab", "/quit", old)).toBe(false);
   expect(shell.sendShellAction("lab", "/quit", fresh)).toBe(true);
   expect(channel.write.mock.calls).toEqual([["\x14"], ["/quit\r"]]);
@@ -131,7 +163,7 @@ test.each(["input", "resize", "output", "close"])(
     const response = await shell.openShell("lab", {}, abort.signal);
     const id = response.headers.get("x-shell-id")!;
     channel.emit("data", Buffer.from("> "));
-    const token = shell.grantShellAction(id, "/quit", 2)!;
+    const token = (await shell.grantShellAction(id, "/quit", 2))!.token!;
     expect(token).toBeTruthy();
     if (change === "input") shell.shellInput(id, "x");
     if (change === "resize") shell.shellResize(id, 100, 30);

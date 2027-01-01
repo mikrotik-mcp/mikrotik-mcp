@@ -28,7 +28,9 @@ const target = z.strictObject({
     .describe("MAC Telnet destination, one nonzero unicast MAC."),
   interface: consoleName
     .optional()
-    .describe("MAC Telnet outgoing interface or interface list. Omitting it uses every interface."),
+    .describe(
+      "MAC Telnet outgoing interface or interface list on RouterOS 7.22+. Omitting it uses every interface.",
+    ),
 });
 
 export const shellActionFields = {

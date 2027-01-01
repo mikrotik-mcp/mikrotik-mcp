@@ -26,6 +26,7 @@ import type { TextInputProps } from "../../kit";
 import { Led, TextInput } from "../../kit";
 import { shellLineView, followTheme, xtermFont, xtermTheme } from "./terminal-xterm";
 
+const grantHint = "Check the destination fields and current shell view.";
 type ClientCommand = "/system telnet" | "/tool mac-telnet";
 type Target = Record<string, string | number>;
 type Link = "connecting" | "online" | "closed";
@@ -71,7 +72,7 @@ export function ShellPane(
     );
   const [client, setClient] = useState<ClientCommand>();
   const [permission, setPermission] = useState<{ command: string; token: string }>();
-  const [grantError, setGrantError] = useState(false);
+  const [grantError, setGrantError] = useState("");
   useEffect(() => {
     if (!permission) return;
     const expiry = setTimeout(() => setPermission(undefined), 60_000);
@@ -122,7 +123,7 @@ export function ShellPane(
     };
     grant.current = async (command, target) => {
       invalidate();
-      setGrantError(false);
+      setGrantError("");
       const current = revision;
       await queue;
       const screen = shellView(term);
@@ -133,7 +134,7 @@ export function ShellPane(
         screen === "busy" ||
         (command !== "/task next" && screen !== "prompt")
       ) {
-        setGrantError(true);
+        setGrantError(grantHint);
         return;
       }
       try {
@@ -142,8 +143,8 @@ export function ShellPane(
           { id, command, outputBytes, target },
           abort.signal,
         );
-        const data = (await res.json()) as { token?: string };
-        if (!res.ok || !data.token || current !== revision) setGrantError(true);
+        const data = (await res.json()) as { token?: string; error?: string };
+        if (!res.ok || !data.token || current !== revision) setGrantError(data.error || grantHint);
         else {
           const label = [
             command,
@@ -153,7 +154,7 @@ export function ShellPane(
           setClient(undefined);
         }
       } catch {
-        if (!abort.signal.aborted) setGrantError(true);
+        if (!abort.signal.aborted) setGrantError(grantHint);
       }
     };
     const typing = term.onData((data) => {
@@ -252,7 +253,7 @@ export function ShellPane(
           <>
             <Popover
               onOpenChange={() => {
-                setGrantError(false);
+                setGrantError("");
                 setClient(undefined);
               }}
             >
@@ -330,7 +331,8 @@ export function ShellPane(
                               <TargetInput name="interface" placeholder="All interfaces" />
                             </label>
                             <span>
-                              Leaving this blank sends connection attempts on every interface.
+                              Choosing an interface requires RouterOS 7.22+. Leaving this blank
+                              sends connection attempts on every interface.
                             </span>
                           </>
                         )}
@@ -344,7 +346,7 @@ export function ShellPane(
                             variant="outline"
                             onClick={() => {
                               setClient(undefined);
-                              setGrantError(false);
+                              setGrantError("");
                             }}
                           >
                             Back
@@ -401,7 +403,7 @@ export function ShellPane(
                     )}
                     {grantError && (
                       <p role="alert" className="text-sm">
-                        Check the destination fields and current shell view.
+                        {grantError}
                       </p>
                     )}
                   </div>
