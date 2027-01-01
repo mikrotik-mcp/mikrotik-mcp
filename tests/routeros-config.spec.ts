@@ -99,6 +99,17 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (spec === rowAddFields[menu]) {
+    if (menu === "/mpls/traffic-eng/interface")
+      return { properties: { interface: "ether2" }, expected: "interface=*2" };
+    if (menu === "/mpls/traffic-eng/path")
+      return { properties: { name: "stage" }, expected: "name=stage" };
+    if (menu === "/mpls/traffic-eng/tunnel")
+      return {
+        properties: { name: "east", "to-address": "192.0.2.1" },
+        expected: "name=east to-address=192.0.2.1",
+      };
+  }
   if (menu === "/interface/mesh/port" && spec === rowAddFields[menu])
     return {
       properties: { interface: "ether2", mesh: "stage", disabled: true },
@@ -448,7 +459,10 @@ test("every supported table edit binds exactly one present row and one selected 
       .mockResolvedValueOnce(snapshot)
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce(
-        port || menu.startsWith("/interface/mesh") || menu === "/ip/dns/forwarders"
+        port ||
+          menu.startsWith("/mpls/traffic-eng/") ||
+          menu.startsWith("/interface/mesh") ||
+          menu === "/ip/dns/forwarders"
           ? "found\nv=false"
           : snapshot,
       );
@@ -482,8 +496,8 @@ test("every supported table edit binds exactly one present row and one selected 
         : `${path} set numbers=*A ${expected}`,
       menu.startsWith("/interface/mesh")
         ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
-        : menu === "/ip/dns/forwarders"
-          ? expect.stringContaining("/ip dns forwarders find where .id=*A")
+        : menu === "/ip/dns/forwarders" || menu.startsWith("/mpls/traffic-eng/")
+          ? expect.stringContaining(`${path} find where .id=*A`)
           : port
             ? expect.stringMatching(
                 /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
@@ -1188,6 +1202,7 @@ test("all creation menus discover their own fields and check the returned stable
     if (transfer || mappingRows.includes(menu)) command.mockResolvedValueOnce("0");
     if (menu === provider || menu === "/ip/kid-control/device") command.mockResolvedValueOnce("1");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    if (menu === "/mpls/traffic-eng/interface") command.mockResolvedValueOnce("*2");
     if (menu === "/interface/mesh/port")
       command.mockResolvedValueOnce("*2").mockResolvedValueOnce("*5");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
@@ -1204,6 +1219,10 @@ test("all creation menus discover their own fields and check the returned stable
     if (menu === "/ip/dns/forwarders" || menu === "/interface/mesh")
       command.mockResolvedValueOnce("found\nv=false");
     if (menu === "/interface/mesh/port") command.mockResolvedValueOnce("found\nv=true");
+    if (menu === "/mpls/traffic-eng/interface") command.mockResolvedValueOnce("found\nv=ether2");
+    if (menu === "/mpls/traffic-eng/path") command.mockResolvedValueOnce("found\nv=stage");
+    if (menu === "/mpls/traffic-eng/tunnel")
+      command.mockResolvedValueOnce("found\nv=east\nv=192.0.2.1");
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
@@ -1237,6 +1256,9 @@ test("all creation menus discover their own fields and check the returned stable
         ? ["/ip kid-control print count-only where name=lab"]
         : []),
       ...(mappingRows.includes(menu) ? [`${path} print count-only where interface=ether2`] : []),
+      ...(menu === "/mpls/traffic-eng/interface"
+        ? [":put [/interface find where name=ether2]"]
+        : []),
       ...(menu === "/interface/mesh/port"
         ? [
             ":put [/interface find where name=ether2]",
@@ -1265,8 +1287,8 @@ test("all creation menus discover their own fields and check the returned stable
       ...(menu.startsWith("/interface/mesh")
         ? [expect.stringContaining(`${path} find where .id=*F and !dynamic`)]
         : []),
-      ...(menu === "/ip/dns/forwarders"
-        ? [expect.stringContaining("/ip dns forwarders find where .id=*F")]
+      ...(menu === "/ip/dns/forwarders" || menu.startsWith("/mpls/traffic-eng/")
+        ? [expect.stringContaining(`${path} find where .id=*F`)]
         : []),
       ...(transfer ? [":put [/disk btrfs transfer get number=*F value-name=status]"] : []),
     ]);

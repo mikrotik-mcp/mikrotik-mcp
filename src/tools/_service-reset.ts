@@ -109,6 +109,12 @@ const routeWarning =
   "Static routes only. Repeat the gateway or blackhole flag to retain it. Omitting both removes the next hop. The comment may persist. Check the management path before confirming.";
 
 export const resetWarnings: Readonly<Record<string, string>> = {
+  "/mpls/traffic-eng/interface":
+    "Reset removes omitted reservation limits, refresh timers and flood thresholds. Confirm the interface and review available bandwidth.",
+  "/mpls/traffic-eng/path":
+    "Reset clears omitted hops, priorities and affinities on a shared path. Review every tunnel that references it.",
+  "/mpls/traffic-eng/tunnel":
+    "Repeat the primary and secondary paths, VRF and bandwidth settings to retain them. Reset can change forwarding. Configure priorities, affinities, record-route and reoptimize-interval on the path on affected RouterOS 7 builds.",
   "/routing/isis/instance":
     "Changing an IS-IS instance restarts its adjacencies. Reset can retain the system ID, areas, address families, VRF and comment while clearing filters and redistribution. Review both levels before confirming.",
   "/routing/isis/interface-template":

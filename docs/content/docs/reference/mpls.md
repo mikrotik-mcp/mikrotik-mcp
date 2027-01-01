@@ -119,7 +119,7 @@ Inspects the live MPLS label forwarding table (`/mpls forwarding-table print`), 
 
 **List MPLS Traffic Engineering Tunnels & Paths** · Risk: **read**
 
-Lists MPLS Traffic Engineering interfaces, tunnels, and explicit paths (`/mpls traffic-eng interface|tunnel|tunnel-path print detail`).
+List MPLS Traffic Engineering interfaces, tunnels and paths with stable IDs. RouterOS 6 uses /interface traffic-eng and /mpls traffic-eng tunnel-path.
 
 No tool-specific parameters.
 

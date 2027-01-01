@@ -1213,10 +1213,14 @@ test.each([
       });
     expect(await edit(invalid)).toContain(`Error: ${key}`);
     expect(command).not.toHaveBeenCalled();
-    if (menu.startsWith("/interface/mesh")) {
+    if (menu.startsWith("/interface/mesh") || menu.startsWith("/mpls/traffic-eng/")) {
       const saved: Record<string, string> = {
         "hwmp-rann-propagation-delay": "13",
         "path-cost": "1500",
+        "affinity-exclude": "4294967295",
+        "te-metric": "1500",
+        "bandwidth-limit": "55",
+        bandwidth: valid === "2.5Mbps" ? "2500000" : valid,
         "arp-timeout": "auto",
         "hwmp-preq-waiting-time": "00:00:30",
         "hwmp-prep-lifetime": "01:00:00",
@@ -1257,6 +1261,115 @@ test.each([
   },
 );
 
+test("TE rejects invalid hops, rate ranges and truncated timer values before writing", async () => {
+  for (const [table, properties] of [
+    ["interface", { "up-flood-thresholds": "0,101" }],
+    ["interface", { "down-flood-thresholds": "15,,30" }],
+    ["interface", { "resource-class": "4294967296" }],
+    ["interface", { "refresh-time": "1257ms" }],
+    ["path", { hops: "192.0.2.1/strict,2001:db8::1/loose" }],
+    ["path", { hops: "192.0.2.1" }],
+    ["path", { "reoptimize-interval": "1.5s" }],
+    ["tunnel", { "auto-bandwidth-range": "10M-1M" }],
+    ["tunnel", { "auto-bandwidth-range": "1-9223372036854775808" }],
+    ["tunnel", { "auto-bandwidth-avg-interval": "990ms" }],
+    ["tunnel", { "auto-bandwidth-update-interval": "59s" }],
+    ["tunnel", { "to-address": "2001:db8::2", "from-address": "192.0.2.1" }],
+  ] as const) {
+    const menu = `/mpls/traffic-eng/${table}`;
+    expect(
+      await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("TE tunnel edits bind ordered path IDs and check both the rate range and the selected paths", async () => {
+  const menu = "/mpls/traffic-eng/tunnel",
+    id = "*A";
+  const edit = (properties: Record<string, string>) =>
+    run("edit_routeros_item", { menu, id, confirm_target: `${menu} *A`, properties });
+  let stored = "east;west";
+  command.mockImplementation(async (line) => {
+    if (line.startsWith(":put [/mpls traffic-eng path find where"))
+      return line.endsWith("name=east]") ? "*1" : line.endsWith("name=west]") ? "*2" : "";
+    if (line.includes("count-only")) return "1";
+    if (line.startsWith(":local ids")) return `found\nv=${stored}\nv=2500kbps-10Mbps`;
+    return "";
+  });
+  expect(await edit({ "primary-path": "ea" })).toContain("exact");
+  expect(command.mock.calls.every(([cmd]) => !cmd.includes(" set "))).toBe(true);
+  const settings = { "secondary-paths": "east,west", "auto-bandwidth-range": "2.5Mbps-10Mbps" };
+  expect(await edit(settings)).toContain("verified");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("secondary-paths=*1,*2"))).toBe(true);
+  stored = "west;east";
+  expect(await edit(settings)).toContain("unconfirmed (secondary-paths)");
+});
+
+test("RouterOS 6 TE uses legacy menus, strict hop syntax and millisecond refresh timers", async () => {
+  version.major = 6;
+  try {
+    const menu = "/mpls/traffic-eng/path";
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("found\nv=192.0.2.1:strict;192.0.2.2:loose");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { hops: "192.0.2.1/strict,192.0.2.2/loose" },
+      }),
+    ).toContain("verified");
+    expect(command.mock.calls[1]?.[0]).toContain(
+      "/mpls traffic-eng tunnel-path set numbers=*A hops=192.0.2.1:strict,192.0.2.2:loose",
+    );
+    command.mockResolvedValueOnce("value=west");
+    await run("read_routeros_table", {
+      menu: "/mpls/traffic-eng/tunnel",
+      id: "*A",
+      value_name: "name",
+    });
+    expect(command.mock.lastCall?.[0]).toContain("/interface traffic-eng get");
+    const link = "/mpls/traffic-eng/interface";
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("found\nv=00:00:01.257");
+    expect(
+      await run("edit_routeros_item", {
+        menu: link,
+        id: "*B",
+        confirm_target: `${link} *B`,
+        properties: { "refresh-time": "1257ms" },
+      }),
+    ).toContain("verified");
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("TE reset verifies explicit hops and catches ignored changes", async () => {
+  const tool = "reset_routeros_properties",
+    menu = "/mpls/traffic-eng/path";
+  const args = { menu, id: "*A", properties: { hops: "192.0.2.1/strict", disabled: true } };
+  let hops = "192.0.2.1/strict";
+  command.mockImplementation(async (line) => {
+    if (line.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild hops arg\nchild disabled arg";
+    if (line.includes("count-only")) return "1";
+    if (line.includes("print detail")) return "*A name=west";
+    if (line.startsWith(":local ids")) return `found\nv=${hops}\nv=true${"\nv=".repeat(8)}`;
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run(tool, args)));
+  const approved = { ...args, confirm_target: plan.confirm_target };
+  expect(await run(tool, approved)).toContain("reset verified");
+  hops = "192.0.2.1/loose";
+  expect(await run(tool, approved)).toContain("unconfirmed (hops)");
+});
+
 test("MPLS tunnel edits cannot silently lose path settings on affected builds", async () => {
   const menu = "/mpls/traffic-eng/tunnel";
   version.minor = 25;
@@ -1278,6 +1391,11 @@ test("MPLS tunnel edits cannot silently lose path settings on affected builds", 
       properties: { "affinity-include-all": 0 },
     }),
   ).toContain("primary-path");
+  for (const properties of [{ "record-route": true }, { "reoptimize-interval": "1m" }]) {
+    expect(await run("reset_routeros_properties", { menu, id: "*A", properties })).toContain(
+      "primary-path",
+    );
+  }
   expect(command).not.toHaveBeenCalled();
 });
 test.each([
@@ -3681,9 +3799,11 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(
-          menu === "/interface/mesh/port"
+          menu === "/interface/mesh/port" || menu === "/mpls/traffic-eng/interface"
             ? "found\nv=true"
-            : menu === "/ip/dns/forwarders" || menu === "/interface/mesh"
+            : menu === "/ip/dns/forwarders" ||
+                menu === "/interface/mesh" ||
+                menu.startsWith("/mpls/traffic-eng/")
               ? "found\nv=new-entry"
               : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(menu)
                 ? "true"

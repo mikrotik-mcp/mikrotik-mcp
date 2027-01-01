@@ -303,6 +303,7 @@ import {
   pppSessions,
 } from "./_interface-options";
 import ipaddr from "ipaddr.js";
+import { tePathOnly, teHops, teRange, teField, teThresholds, verifyTe } from "./mpls";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { combinedWifiTime, wifiAccessTime, wifiDays } from "../core/wifi-access";
@@ -394,6 +395,8 @@ import {
   zerotierControllerFields,
   zerotierNetwork,
   wholeSecondTimer,
+  wholeMillisecondTimer,
+  peerAddress,
   mtuBytes,
   interfaceName,
   byteQuota,
@@ -447,6 +450,8 @@ import {
   bridgePortCostHint,
   bridgePortCostError,
   isRouterOS6,
+  isTeMenu,
+  tePath as teCli,
   pppQueueError,
   tlsVersionError,
   isRouterOS7172,
@@ -1656,17 +1661,31 @@ const vplsFields = {
   "bridge-pvid": bridgeVid,
   "pw-l2mtu": vplsMtu,
 };
-const radioChannelTime = scalarText(
-  z
-    .string()
-    .refine((value) => {
-      const ns = routerOSDurationNanos(value);
-      return ns !== null && ns <= 42949672950000000n && ns % 10000000n === 0n;
-    })
-    .describe(
-      "Use a multiple of 10ms from 0 to 42949672.95s. The driver truncates smaller fractions.",
-    ),
-);
+const tickTimer = (minimum: number) =>
+  scalarText(
+    z
+      .string()
+      .refine((value) => {
+        const ns = routerOSDurationNanos(value);
+        return (
+          ns !== null &&
+          ns >= BigInt(minimum) * 1000000000n &&
+          ns <= 42949672950000000n &&
+          ns % 10000000n === 0n
+        );
+      })
+      .describe(
+        `Use a multiple of 10ms from ${minimum} to 42949672.95s. The driver truncates smaller fractions.`,
+      ),
+  );
+const radioChannelTime = tickTimer(0);
+const teLegacyTimers: Record<string, z.ZodType> = {
+  "refresh-time": scalarText(wholeMillisecondTimer(0)),
+  "igp-flood-period": scalarText(wholeSecondTimer("0s")),
+  "auto-bandwidth-avg-interval": scalarText(wholeSecondTimer("1s", 1)),
+  "auto-bandwidth-update-interval": scalarText(wholeSecondTimer("60s", 60)),
+  "primary-retry-interval": scalarText(wholeSecondTimer("0s")),
+};
 const scaledUint32 = scaledInteger(0, 4294967295);
 const distanceField = scaledInteger(1, 255);
 const missingOn7172: Readonly<Record<string, readonly string[]>> = {
@@ -1895,14 +1914,30 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/ipv6/nd/settings": { "router-advertisement-route-distance": distanceField },
   "/mpls/traffic-eng/interface": {
+    "refresh-time": tickTimer(0),
+    "igp-flood-period": tickTimer(0),
+    "resource-class": scaledUint32,
+    "up-flood-thresholds": teThresholds,
+    "down-flood-thresholds": teThresholds,
     "te-metric": scaledUint32,
     "k-factor": scaledUint32,
     "blockade-k-factor": scaledUint32,
     bandwidth: teBandwidth,
   },
-  "/mpls/traffic-eng/path": tePath,
+  "/mpls/traffic-eng/path": {
+    ...tePath,
+    hops: teHops,
+    "reoptimize-interval": scalarText(wholeSecondTimer("0s")),
+  },
   "/mpls/traffic-eng/tunnel": {
     ...tePath,
+    "to-address": peerAddress.describe("Use a tunnel destination IPv4 or IPv6 address."),
+    "from-address": peerAddress.describe("Use a tunnel source IPv4 or IPv6 address."),
+    "auto-bandwidth-range": teRange,
+    "auto-bandwidth-avg-interval": tickTimer(1),
+    "auto-bandwidth-update-interval": tickTimer(60),
+    "primary-retry-interval": tickTimer(0),
+    "reoptimize-interval": scalarText(wholeSecondTimer("0s")),
     bandwidth: teBandwidth,
     "bandwidth-limit": tePercent,
     "auto-bandwidth-reserve": tePercent,
@@ -4598,18 +4633,22 @@ async function applyFields(
   const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
   if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))
     return `Error: RouterOS 7.17.2 lacks ${missing} on ${menu}.`;
-  // These builds accept priority and affinity on tunnels but omit them from get and export.
-  if (
-    menu === "/mpls/traffic-eng/tunnel" &&
-    Object.keys(tePath).some((k) => Object.hasOwn(changes, k))
-  ) {
+  const legacyTe = isTeMenu(menu) && (await isRouterOS6(ctx));
+  if (legacyTe) {
+    const missing = ["vrf", "secondary-standby"].find(
+      (k) => Object.hasOwn(changes, k) || unset.includes(k),
+    );
+    if (missing) return `Error: RouterOS 6 lacks ${missing} on this tunnel.`;
+  }
+  // These builds accept the path controls on tunnels but omit them from get and export.
+  if (menu === "/mpls/traffic-eng/tunnel" && tePathOnly.some((k) => Object.hasOwn(changes, k))) {
     const version = await routerOSVersion(ctx.device);
     if (
       isRouterOS7172(version) ||
       (version?.major === 7 && version.minor === 25 && version.patch === 3) ||
       version?.raw === "7.26rc4"
     )
-      return "Error: This RouterOS build does not save tunnel priorities or affinities. Configure them on /mpls/traffic-eng/path and reference it with primary-path.";
+      return "Error: This RouterOS build does not save tunnel priorities, affinities, record-route or reoptimize-interval. Configure them on /mpls/traffic-eng/path and reference it with primary-path.";
   }
   if (menu === wirelessSniffer) {
     if (
@@ -4791,7 +4830,9 @@ async function applyFields(
         (key === "priority" || key === "holdtime") &&
         isRouterOS7172(await routerOSVersion(ctx.device))
           ? uint32Field
-          : propertyValidators[menu]?.[key];
+          : legacyTe && Object.hasOwn(teLegacyTimers, key)
+            ? teLegacyTimers[key]
+            : propertyValidators[menu]?.[key];
       if (validator) {
         const parsed = validator.safeParse(value);
         if (!parsed.success) return `Error: ${key} — ${validator.description}`;
@@ -4816,6 +4857,17 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      if (isTeMenu(menu) && key === "name" && (typeof scalar !== "string" || !scalar.trim()))
+        return "Error: Supply a nonempty MPLS TE name.";
+      if (
+        isTeMenu(menu) &&
+        ["interface", "hops", "primary-path", "secondary-paths", "vrf"].includes(key)
+      ) {
+        if (typeof scalar !== "string") return `Error: Supply text for ${key}.`;
+        const problem = await teField(ctx, cmd, key, scalar, changes, legacyTe);
+        if (problem) return problem;
+        continue;
+      }
       if (menu === "/interface/mesh/port" && (key === "mesh" || key === "interface")) {
         const byId = stableId.safeParse(scalar).success;
         const ref =
@@ -4986,6 +5038,13 @@ async function applyFields(
     );
     if (problem) return problem;
   }
+  if (
+    menu === "/mpls/traffic-eng/tunnel" &&
+    changes["to-address"] &&
+    changes["from-address"] &&
+    String(changes["to-address"]).includes(":") !== String(changes["from-address"]).includes(":")
+  )
+    return "Error: Supply tunnel endpoints in the same address family.";
   if (menu === "/interface/mesh") {
     // Edits and copies inherit omitted timers. A fresh add or reset uses 10s and 22s.
     const defaults = !row && changes["copy-from"] === undefined;
@@ -6632,6 +6691,8 @@ export const routerConfigTools: ToolModule = [
       const dnsReset = dnsResets[menu];
       const linkReset = linkResets[menu];
       const spec = resetFields[menu]!;
+      if (properties && isTeMenu(menu) && (await isRouterOS6(ctx)))
+        return "Error: RouterOS 6 has no MPLS TE reset. Use edit_routeros_item.";
       if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
         return "Error: Supply confirm_drop=true only with empty new-dst-ports on a switch rule.";
       const row = !Object.hasOwn(resetSettingsFields, menu);
@@ -7915,6 +7976,16 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (after && id && isTeMenu(menu))
+          return (
+            (await verifyTe(
+              ctx,
+              menu,
+              id,
+              properties,
+              fieldsOf(rowSetFields[menu]!).unset.filter((key) => !Object.hasOwn(properties, key)),
+            )) ?? "MPLS TE reset verified. Check path selection and reservations separately."
+          );
         if (after && id && (menu === "/interface/mesh" || menu === "/interface/mesh/port"))
           return (
             (await verifyMesh(ctx, menu, id, properties)) ??
@@ -8665,7 +8736,7 @@ export const routerConfigTools: ToolModule = [
         const error = await ntpSourceError(changes, false, ctx, id);
         if (error) return error;
       }
-      const path = cli(menu);
+      const path = isTeMenu(menu) ? teCli(menu, await isRouterOS6(ctx)) : cli(menu);
       const cmd = new Cmd(`${path} set`);
       if (currentMac || groupAccess) cmd.raw("numbers=$hits");
       else cmd.set("numbers", id);
@@ -9151,6 +9222,11 @@ export const routerConfigTools: ToolModule = [
           (await verifyDns(ctx, menu, changes, id)) ??
           "Edit accepted. DNS forwarder changes verified."
         );
+      if (isTeMenu(menu))
+        return (
+          (await verifyTe(ctx, menu, id, changes, unset)) ??
+          "Edit accepted. MPLS TE settings verified."
+        );
       if (menu === "/interface/mesh" || menu === "/interface/mesh/port")
         return (
           (await verifyMesh(ctx, menu, id, changes)) ?? "Edit accepted. Mesh settings verified."
@@ -9279,7 +9355,7 @@ export const routerConfigTools: ToolModule = [
         const error = await ntpSourceError(changes, true, ctx);
         if (error) return error;
       }
-      const path = cli(menu);
+      const path = isTeMenu(menu) ? teCli(menu, await isRouterOS6(ctx)) : cli(menu);
       const cmd = new Cmd(`${path} add`);
       if (wifi_passphrase || wifi_eap_password || changes["copy-from"]) {
         const error = applyWifiCredentials(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
@@ -9363,7 +9439,8 @@ export const routerConfigTools: ToolModule = [
       if (
         (dhcpCodeFields[menu] ||
           dhcpAssignment(menu, "options") ||
-          menu === "/interface/mesh/port") &&
+          menu === "/interface/mesh/port" ||
+          isTeMenu(menu)) &&
         !changes["copy-from"]
       ) {
         for (const field of requiredOnCreate[menu]?.split(" ") ?? []) {
@@ -9678,18 +9755,20 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        menu === "/interface/mesh" || menu === "/interface/mesh/port"
-          ? (id) => verifyMesh(ctx, menu, id, changes)
-          : menu === "/ip/dns/forwarders"
-            ? (id) => verifyDns(ctx, menu, changes, id)
-            : menu === ipsecMode || menu === ipsecGroup
-              ? (id) => verifyIpsecRow(ctx, path, id, changes)
-              : menu === openflow ||
-                  menu === openflowPort ||
-                  verifiedIpRows.has(menu) ||
-                  Object.hasOwn(dudeResetFields, menu)
-                ? (id) => verifyRowSettings(ctx, path, id, changes)
-                : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+        isTeMenu(menu)
+          ? (id) => verifyTe(ctx, menu, id, changes)
+          : menu === "/interface/mesh" || menu === "/interface/mesh/port"
+            ? (id) => verifyMesh(ctx, menu, id, changes)
+            : menu === "/ip/dns/forwarders"
+              ? (id) => verifyDns(ctx, menu, changes, id)
+              : menu === ipsecMode || menu === ipsecGroup
+                ? (id) => verifyIpsecRow(ctx, path, id, changes)
+                : menu === openflow ||
+                    menu === openflowPort ||
+                    verifiedIpRows.has(menu) ||
+                    Object.hasOwn(dudeResetFields, menu)
+                  ? (id) => verifyRowSettings(ctx, path, id, changes)
+                  : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {

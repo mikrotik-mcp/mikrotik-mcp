@@ -1,6 +1,17 @@
 /** MPLS & LDP & Traffic Engineering — `/mpls`. */
-import { rowOperation } from "./_row-operation";
-import { isRouterOS6, ldpKeyVersionError } from "../core/routeros-v6";
+import type { TeMenu } from "../core/routeros-v6";
+import type { ToolContext } from "../core/context";
+import ipaddr from "ipaddr.js";
+import { scaledValue } from "../core/routeros-parse";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import {
+  rowOperation,
+  readRowValues,
+  rowId,
+  resolveSingleRowId,
+  referenceCondition,
+} from "./_row-operation";
+import { isRouterOS6, ldpKeyVersionError, tePath, printWithRowIds } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -8,7 +19,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { ldpTimers, mplsMtu, unsetProperties } from "../core/schema";
+import { scaledInteger, peerAddress, ldpTimers, mplsMtu, unsetProperties } from "../core/schema";
 
 const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
 
@@ -31,6 +42,182 @@ async function ldpKeyError(
 ) {
   if (input.tcp_md5_key === undefined) return;
   return ldpKeyVersionError(ctx);
+}
+
+type TeProperties = Record<string, string | number | boolean>;
+
+/** Convert explicit hops to the canonical spelling and reject mixed address families. */
+function explicitHops(value: string) {
+  if (!value) return "";
+  const result: string[] = [];
+  let family: string | undefined;
+  for (const item of value.split(",")) {
+    const match = /^(.+)[/:](strict|loose)$/.exec(item);
+    if (!match || !peerAddress.safeParse(match[1]).success) return;
+    const ip = ipaddr.parse(match[1]!);
+    if (family && family !== ip.kind()) return;
+    family = ip.kind();
+    result.push(`${ip.toString()}/${match[2]}`);
+  }
+  return result.join(",");
+}
+
+function bandwidthRange(value: string) {
+  const parts = value.split("-");
+  if (parts.length > 2) return;
+  const min = scaledValue(parts[0]!.replace(/bps$/, ""));
+  const max = parts[1] === undefined ? min : scaledValue(parts[1].replace(/bps$/, ""));
+  if (!min || !max || min > max || max > 9223372036854775807n) return;
+  return min === max ? String(min) : `${min}-${max}`;
+}
+
+export const teHops = z
+  .string()
+  .refine((v) => explicitHops(v) !== undefined)
+  .describe(
+    "Use comma-separated IP/strict or IP/loose hops of one address family. Empty text clears hops.",
+  );
+export const teRange = z
+  .union([z.int().positive(), z.string()])
+  .refine((v) => bandwidthRange(String(v)) !== undefined)
+  .describe(
+    "Supply a positive bit rate or min-max in whole bps through 9223372036854775807, e.g. 1Mbps-10Mbps.",
+  );
+const teThreshold = scaledInteger(0, 100);
+export const teThresholds = z
+  .string()
+  .refine((v) => !v || v.split(",").every((x) => teThreshold.safeParse(x).success))
+  .describe("Use comma-separated thresholds from 0 to 100 without a percent sign.");
+export const tePathOnly = [
+  "holding-priority",
+  "setup-priority",
+  "affinity-exclude",
+  "affinity-include-all",
+  "affinity-include-any",
+  "record-route",
+  "reoptimize-interval",
+];
+
+/** Resolve complete reference names before RouterOS can expand a prefix to an unintended path. */
+export async function teField(
+  ctx: ToolContext,
+  cmd: Cmd,
+  key: string,
+  value: string,
+  changes: TeProperties,
+  legacy: boolean,
+) {
+  if (key === "hops") {
+    const hops = explicitHops(value)!;
+    if (legacy && hops.includes(":")) return "Error: RouterOS 6 requires IPv4 hops.";
+    cmd.set(key, legacy ? hops.replaceAll("/", ":") : hops);
+    changes[key] = hops;
+    return;
+  }
+  const parent =
+    key === "interface"
+      ? "/interface"
+      : key === "vrf"
+        ? "/ip vrf"
+        : tePath("/mpls/traffic-eng/path", legacy);
+  const items = key === "secondary-paths" ? (value ? value.split(",") : []) : [value];
+  const ids: string[] = [],
+    names: string[] = [];
+  for (const item of items) {
+    const byId = rowId.safeParse(item).success;
+    const id = await resolveSingleRowId(
+      parent,
+      "name",
+      byId ? undefined : item,
+      byId ? item : undefined,
+      ctx,
+    );
+    if (!id) return `Error: Supply an exact existing name or ID for ${key}.`;
+    const name = byId
+      ? (
+          await executeMikrotikCommand(
+            new Cmd(`:put [${parent} get`).set("number", id).raw("value-name=name]").build(),
+            ctx,
+          )
+        ).trim()
+      : item;
+    if (
+      !name ||
+      looksLikeError(name) ||
+      /[;\r\n]/.test(name) ||
+      (key === "secondary-paths" && name.includes(","))
+    )
+      return `Error: Cannot verify ${key}.`;
+    ids.push(id);
+    names.push(name);
+  }
+  cmd.set(key, ids.join(","));
+  changes[key] = names.join(",");
+}
+
+function teMatches(key: string, value: string, saved: string, legacy: boolean) {
+  if (value === saved) return true;
+  if (key === "hops") return explicitHops(saved.replaceAll(";", ",")) === value;
+  if (key === "secondary-paths") return value.replaceAll(",", ";") === saved;
+  if (key.endsWith("-thresholds")) {
+    const requested = value.split(",").map((x) => Number(scaledValue(x)));
+    if (legacy) requested.sort((a, b) => a - b);
+    return requested.join(";") === saved;
+  }
+  if (key === "auto-bandwidth-range") return bandwidthRange(value) === bandwidthRange(saved);
+  if (key === "to-address" || key === "from-address")
+    return (
+      ipaddr.isValid(value) &&
+      ipaddr.isValid(saved) &&
+      ipaddr.parse(value).toString() === ipaddr.parse(saved).toString()
+    );
+  if (key.endsWith("-interval") || key === "refresh-time" || key === "igp-flood-period") {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns === routerOSDurationNanos(saved);
+  }
+  if (
+    [
+      "bandwidth",
+      "bandwidth-limit",
+      "auto-bandwidth-reserve",
+      "te-metric",
+      "k-factor",
+      "blockade-k-factor",
+      "resource-class",
+      "setup-priority",
+      "holding-priority",
+      "affinity-exclude",
+      "affinity-include-all",
+      "affinity-include-any",
+    ].includes(key)
+  )
+    return String(scaledValue(value.replace(/(?:bps|%)$/, ""))) === saved;
+  return false;
+}
+
+/** Distinguish a stored TE configuration from an accepted command or an active reservation. */
+export async function verifyTe(
+  ctx: ToolContext,
+  menu: TeMenu,
+  id: string,
+  changes: TeProperties,
+  unset: string[] = [],
+) {
+  const legacy = await isRouterOS6(ctx);
+  const path = tePath(menu, legacy);
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  if (changes.comment !== undefined)
+    find.raw("and").raw(referenceCondition("comment", String(changes.comment)));
+  const keys = [
+    ...Object.keys(changes).filter((k) => k !== "comment" && k !== "copy-from"),
+    ...unset,
+  ];
+  const values = await readRowValues(ctx, path, find, keys);
+  const failed = keys.filter(
+    (k, i) => !values || !teMatches(k, String(changes[k] ?? ""), values[i]!, legacy),
+  );
+  if (!values || failed.length)
+    return `Error: MPLS TE settings unconfirmed${failed.length ? ` (${failed.join(", ")})` : ""}. Inspect the row before retrying.`;
 }
 
 export const mplsTools: ToolModule = [
@@ -279,13 +466,20 @@ export const mplsTools: ToolModule = [
     title: "List MPLS Traffic Engineering Tunnels & Paths",
     annotations: READ,
     description:
-      "Lists MPLS Traffic Engineering interfaces, tunnels, and explicit paths " +
-      "(`/mpls traffic-eng interface|tunnel|tunnel-path print detail`).",
+      "List MPLS Traffic Engineering interfaces, tunnels and paths with stable IDs. RouterOS 6 uses /interface traffic-eng and /mpls traffic-eng tunnel-path.",
     async handler(_a, ctx) {
       ctx.info("Listing MPLS Traffic Engineering");
-      const ifaces = await executeMikrotikCommand("/mpls traffic-eng interface print detail", ctx);
-      const tunnels = await executeMikrotikCommand("/mpls traffic-eng tunnel print detail", ctx);
-      const paths = await executeMikrotikCommand("/mpls traffic-eng path print detail", ctx);
+      const legacy = await isRouterOS6(ctx);
+      const list = async (menu: TeMenu) =>
+        executeMikrotikCommand(
+          await printWithRowIds(`${tePath(menu, legacy)} print detail show-ids`, ctx),
+          ctx,
+        );
+      const ifaces = await list("/mpls/traffic-eng/interface");
+      const tunnels = await list("/mpls/traffic-eng/tunnel");
+      const paths = await list("/mpls/traffic-eng/path");
+      if ([ifaces, tunnels, paths].some((r) => looksLikeError(r)))
+        return "Error: Could not read all MPLS TE tables. Check MPLS support and access.";
       return [
         `MPLS TE INTERFACES:\n\n${isEmpty(ifaces) ? "(none)" : ifaces}`,
         `MPLS TE TUNNELS:\n\n${isEmpty(tunnels) ? "(none)" : tunnels}`,

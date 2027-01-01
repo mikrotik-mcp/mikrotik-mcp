@@ -636,7 +636,9 @@ describe("Priority 2: LTE, MPLS, IS-IS, IPv6 Tunnels, Extra Diagnostics", () => 
     expect(await getTool(mplsTools, "list_mpls_traffic_eng").handler({} as never, ctx)).toContain(
       "path1",
     );
-    expect(command.mock.calls.map((c) => c[0])).toContain("/mpls traffic-eng path print detail");
+    expect(command.mock.calls.map((c) => c[0])).toContain(
+      "/mpls traffic-eng path print detail show-ids",
+    );
 
     command.mockResolvedValueOnce("").mockResolvedValueOnce("propagate-ttl: yes");
     expect(

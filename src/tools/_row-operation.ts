@@ -38,6 +38,11 @@ export async function readRowValues(
     | "/interface vxlan"
     | "/interface mesh"
     | "/interface mesh port"
+    | "/mpls traffic-eng interface"
+    | "/mpls traffic-eng path"
+    | "/mpls traffic-eng tunnel"
+    | "/mpls traffic-eng tunnel-path"
+    | "/interface traffic-eng"
     | "/interface bridge"
     | "/interface bridge port",
   find: Cmd,
@@ -450,6 +455,9 @@ export async function resolveSingleRowId(
     | "/interface"
     | "/interface list"
     | "/system logging action"
+    | "/ip vrf"
+    | "/mpls traffic-eng path"
+    | "/mpls traffic-eng tunnel-path"
     | "/user group"
     | "/ip cloud back-to-home-user"
     | "/port"

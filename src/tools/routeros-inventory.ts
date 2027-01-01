@@ -14,6 +14,8 @@ import {
   bgpFamilyField,
   missingBgp7172,
   missingLinkFields,
+  tePath,
+  isTeMenu,
   isLinkMenu,
   mdbPortField,
   legacyVteps,
@@ -293,7 +295,9 @@ async function usePrintedRow(a: ValueInput, ctx: ToolContext) {
 }
 
 async function readValue(a: ValueInput, available: string[], ctx: ToolContext, column?: string) {
-  const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
+  const path = isTeMenu(a.menu)
+    ? tePath(a.menu, await isRouterOS6(ctx))
+    : `/${a.menu.slice(1).replaceAll("/", " ")}`;
   const find = a.id ? new Cmd(`${path} find where`).set(".id", a.id) : undefined;
   const exists = find?.build();
   if (find && a.value_name && statusOnlyFlags[a.menu]?.includes(a.value_name)) {
@@ -1185,7 +1189,9 @@ export const inventoryTools: ToolModule = [
         !order
       )
         return "Error: Select public fields of this menu. Sort by up to three fields, selected on the page or public for table sorting.";
-      const path = a.menu.replaceAll("/", " ").trimStart();
+      const path = isTeMenu(a.menu)
+        ? tePath(a.menu, await isRouterOS6(ctx)).slice(1)
+        : a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
       // An unknown hardware property can match every row with !field or field!=yes.
       if (route || a.menu === "/interface/ethernet") {
@@ -1882,6 +1888,7 @@ export const inventoryTools: ToolModule = [
       const readById =
         a.get_all ||
         !!link ||
+        isTeMenu(a.menu) ||
         a.menu === "/interface/mesh" ||
         (a.menu === "/interface/mesh/port" && !a.print_mode) ||
         (a.menu === "/interface/ethernet" && !a.print_mode) ||

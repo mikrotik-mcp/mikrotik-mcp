@@ -34340,7 +34340,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists MPLS Traffic Engineering interfaces, tunnels, and explicit paths (`/mpls traffic-eng interface|tunnel|tunnel-path print detail`).",
+      "description": "List MPLS Traffic Engineering interfaces, tunnels and paths with stable IDs. RouterOS 6 uses /interface traffic-eng and /mpls traffic-eng tunnel-path.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
