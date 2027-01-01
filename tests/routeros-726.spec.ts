@@ -4594,6 +4594,8 @@ test.each([
 });
 
 test.each([
+  { menu: "/caps-man/access-list", fields: ["disabled", "ssid-regexp", "time", "vlan-id"] },
+  { menu: "/interface/wireless/access-list", fields: ["disabled", "authentication", "time"] },
   { menu: "/user/active", fields: ["name", "group", "radius"] },
   { menu: "/ip/proxy/connections", fields: ["client", "server"] },
   { menu: "/ip/socks/connections", fields: ["type"] },

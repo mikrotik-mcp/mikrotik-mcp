@@ -1596,11 +1596,13 @@ export const inventoryTools: ToolModule = [
         `:do { ${prelude}${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
       const legacy = await isRouterOS6(ctx);
-      // v6 print as-value drops route flags, OSPF references, login details, HTTP direction and SOCKS type.
+      // v6 print as-value omits access conditions, flags, OSPF references and session details.
       const readById =
         a.get_all ||
         !!link ||
         route ||
+        a.menu === "/caps-man/access-list" ||
+        a.menu === "/interface/wireless/access-list" ||
         a.menu === "/user/active" ||
         a.menu === "/ip/proxy/connections" ||
         legacyLsa ||
